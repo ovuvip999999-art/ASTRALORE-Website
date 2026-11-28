@@ -631,7 +631,7 @@ After the executor is verified, continue with host capability/preflight, model-l
 ## GPU crash quarantine hardening — migration 0017 (2026-11-28)
 - Added `backend/migrations/0017_astra_gpu_crash_quarantine.sql` (commit `9f68703774ce62f1e37639dea3138fa0ea25a0d8`).
 - Corrected a safety weakness in the initial 0016 behavior: a fixed two-minute quarantine is not evidence that a Docker sandbox stopped. Expired GPU leases now release the job reservation but set `quarantined_until = 'infinity'`.
-- Migration upgrades any prior lease-expiry quarantine to infinity and removes the legacy origin-scoped logical-only claim RPC, preventing it from bypassing GPU reservations after worker integration.
+- Migration upgrades any prior lease-expiry quarantine to infinity and retains the legacy claim RPC temporarily; it must be removed in the same migration that switches all worker callers to GPU-bound claims, so there is no compatibility gap.
 - Added migration 0017 to ephemeral PostgreSQL CI sequence and a contract test proving indefinite quarantine + legacy claim removal.
 - Updated the model-server README and GPU scheduling design.
 - The only safe future release path is a trusted host-side reconciliation agent proving all reservation-associated sandbox containers have stopped. No timed auto-release or user-facing unquarantine endpoint exists.
