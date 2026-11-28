@@ -20,6 +20,20 @@ class ClaimRequest(BaseModel):
     lease_seconds: StrictInt = Field(default=120, ge=30, le=600)
 
 
+class GpuObservationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+    model_name: StrictStr = Field(min_length=1, max_length=128)
+    total_vram_mb: StrictInt = Field(ge=1024, le=1048576)
+    free_vram_mb: StrictInt = Field(ge=0, le=1048576)
+    driver_version: StrictStr = Field(min_length=1, max_length=64)
+    observed_at: StrictStr = Field(min_length=20, max_length=40)
+
+class GpuReconcileRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reservation_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+
 class LeaseRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
@@ -41,6 +55,17 @@ class FailRequest(BaseModel):
     error_code: StrictStr = Field(min_length=2, max_length=64, pattern=r"^[A-Z][A-Z0-9_]{1,63}$")
     retryable: StrictBool = False
 
+
+def _gpu_agent_host(value: str | None) -> str:
+    if os.environ.get("ASTRA_GPU_AGENT_API_ENABLED", "").strip().lower() != "true":
+        raise HTTPException(status_code=503, detail="ASTRA GPU agent API is disabled.")
+    expected = os.environ.get("ASTRA_GPU_AGENT_TOKEN", "")
+    host_id = os.environ.get("ASTRA_GPU_AGENT_HOST_ID", "").strip()
+    if len(expected) < 32 or not 1 <= len(host_id) <= 128:
+        raise HTTPException(status_code=503, detail="ASTRA GPU agent identity is not configured.")
+    if not value or not hmac.compare_digest(value, expected):
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    return host_id
 
 def _worker_auth(value: str | None) -> str:
     if os.environ.get("ASTRA_WORKER_API_ENABLED", "").strip().lower() != "true":
@@ -94,6 +119,50 @@ def _lease_token(value: str) -> str:
         raise HTTPException(status_code=422, detail="Invalid worker lease token.")
     return str(parsed)
 
+
+@router.post("/internal/v1/gpu/observe")
+def record_gpu_observation(
+    body: GpuObservationRequest,
+    x_astra_gpu_agent_token: str | None = Header(default=None),
+):
+    host_id = _gpu_agent_host(x_astra_gpu_agent_token)
+    try:
+        device_id = _store().record_gpu_observation(
+            host_id=host_id, gpu_uuid=body.gpu_uuid, model_name=body.model_name,
+            total_vram_mb=body.total_vram_mb, free_vram_mb=body.free_vram_mb,
+            driver_version=body.driver_version, observed_at=body.observed_at,
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely record GPU inventory.") from None
+    return {"device_id": device_id, "status": "recorded"}
+
+@router.get("/internal/v1/gpu/reconcile/pending")
+def list_gpu_reconciliation_candidates(
+    x_astra_gpu_agent_token: str | None = Header(default=None),
+):
+    host_id = _gpu_agent_host(x_astra_gpu_agent_token)
+    try:
+        candidates = _store().list_gpu_reconciliation_candidates(host_id=host_id)
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely list quarantined GPU reservations.") from None
+    return {"reservations": candidates}
+
+@router.post("/internal/v1/gpu/reconcile/confirm")
+def confirm_gpu_sandbox_stopped(
+    body: GpuReconcileRequest,
+    x_astra_gpu_agent_token: str | None = Header(default=None),
+):
+    host_id = _gpu_agent_host(x_astra_gpu_agent_token)
+    try:
+        confirmed = _store().confirm_gpu_sandbox_stopped(
+            host_id=host_id, gpu_uuid=body.gpu_uuid,
+            reservation_id=_job_id(body.reservation_id),
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely confirm sandbox termination.") from None
+    if not confirmed:
+        raise HTTPException(status_code=409, detail="GPU reservation is no longer eligible for reconciliation.")
+    return {"reservation_id": body.reservation_id, "status": "confirmed_stopped"}
 
 @router.post("/internal/v1/worker/claim")
 def claim_jobs(
