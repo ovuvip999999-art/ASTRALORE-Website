@@ -9,6 +9,8 @@ from app import app
 WORKER_TOKEN = "private-astra-worker-token-value-32chars-minimum"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
 LEASE_ID = "33333333-3333-4333-8333-333333333333"
+RESERVATION_ID = "55555555-5555-4555-8555-555555555555"
+GPU_UUID = "GPU-abcdef12-1234-1234-1234-123456789abc"
 
 
 class FakeWorkerStore:
@@ -19,7 +21,7 @@ class FakeWorkerStore:
         self.fail_result = "queued"
         self.calls = []
 
-    def claim_jobs(self, **kwargs):
+    def claim_gpu_job(self, **kwargs):
         self.claim_args = kwargs
         return [{
             "id": JOB_ID,
@@ -30,6 +32,7 @@ class FakeWorkerStore:
             "attempts": 1,
             "max_attempts": 3,
             "lease_token": LEASE_ID,
+            "gpu_reservation_id": RESERVATION_ID,
             "lease_expires_at": "2026-11-28T12:02:00+00:00",
             "cancel_requested": False,
         }]
@@ -65,6 +68,9 @@ class WorkerApiTests(unittest.TestCase):
     def headers(self, token=WORKER_TOKEN):
         return {"X-ASTRA-Worker-Token": token}
 
+    def claim_body(self, **extra):
+        return {"worker_id": "worker-test", "host_id": "test-host", "gpu_uuid": GPU_UUID, **extra}
+
     def lease_body(self):
         return {"job_id": JOB_ID, "lease_token": LEASE_ID, "lease_seconds": 90}
 
@@ -72,7 +78,7 @@ class WorkerApiTests(unittest.TestCase):
         with patch.dict(os.environ, {"ASTRA_WORKER_API_ENABLED": "false"}):
             response = self.client.post(
                 "/internal/v1/worker/claim",
-                json={"worker_id": "worker-test"},
+                json=self.claim_body(),
                 headers=self.headers(),
             )
         self.assertEqual(response.status_code, 503)
@@ -96,23 +102,24 @@ class WorkerApiTests(unittest.TestCase):
     def test_claim_uses_bounded_parameters_and_returns_worker_lease(self):
         response = self.client.post(
             "/internal/v1/worker/claim",
-            json={"worker_id": "worker-test", "batch_size": 2, "lease_seconds": 90},
+            json=self.claim_body(lease_seconds=90),
             headers=self.headers(),
         )
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.store.claim_args, {
-            "worker_id": "worker-test", "request_origin": "internal", "batch_size": 2, "lease_seconds": 90,
+            "worker_id": "worker-test", "request_origin": "internal", "host_id": "test-host", "gpu_uuid": GPU_UUID, "lease_seconds": 90,
         })
         job = response.json()["jobs"][0]
         self.assertEqual(job["id"], JOB_ID)
         self.assertEqual(job["lease_token"], LEASE_ID)
+        self.assertEqual(job["gpu_reservation_id"], RESERVATION_ID)
         self.assertNotIn("storage_path", job)
 
     def test_public_worker_identity_can_claim_only_public_origin(self):
         public_token = "separate-public-worker-token-value-32chars-minimum"
         response = self.client.post(
             "/internal/v1/worker/claim",
-            json={"worker_id": "public-worker"},
+            json=self.claim_body(worker_id="public-worker"),
             headers=self.headers(public_token),
         )
         self.assertEqual(response.status_code, 200)
