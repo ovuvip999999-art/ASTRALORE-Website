@@ -875,3 +875,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Commits: `e4293e11989e75c5e7b5c7fced08b146caefcf35` (build helper), `2e1b594b87f444ffce55c66d2c95b843012d54c7` (tests).
 - This only makes a local, trusted experimental FP16 image build selectable. No Docker build was run, no image was created, no model weights downloaded, and no inference performed. The runtime image build still needs a permitted machine with Docker and network access to the pinned base image and Python packages.
 - **Next:** run CI on the current branch head. If green, the next actual engineering/hardware milestone remains adult-owner license review followed by an authorized local runtime-image build and controlled model load/inference test. No production activation or generation guard change.
+
+
+## Latest runtime build-helper CI verification — 29 November 2026
+
+- Verified GitHub Actions run `46178485182` on commit `09c0820032cc4ed9023116bb208a62e9cdb5bd1b`: both `model-server` and `syntax` jobs completed successfully.
+- This validates the runtime build-helper precision selection and its tests, plus the configured source/syntax checks. It does not build a Docker runtime image, download model weights, load Wan, or perform GPU inference.
+- PR #20 remains open/draft/unmerged on `feature/astra-creative-skills`; no production deployment, migration, license acceptance, model download, or generation activation occurred.
+- **Next practical milestone:** after adult project-owner license review and authorization, validate the FP16 runtime image on an authorized free Docker/GPU environment, then attempt a short Wan model-load/inference experiment. Keep generation fail-closed until real moderation and all runtime gates are available.
