@@ -18,24 +18,67 @@ test("provider registry does not silently fall back for unknown providers", () =
   assert.equal(registry.get("video"), null);
 });
 
-test("Cloudflare image adapter normalizes output behind the provider boundary", async () => {
-  let calledModel = "";
+test("Cloudflare image adapter sends the exact multipart prompt and dimensions", async () => {
+  const cases = [
+    ["1:1", "1024", "1024"],
+    ["9:16", "768", "1365"],
+    ["16:9", "1365", "768"]
+  ];
+
+  for (const [aspectRatio, expectedWidth, expectedHeight] of cases) {
+    let calledModel = "";
+    let runOptions;
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+      AI: {
+        async run(model, options) {
+          calledModel = model;
+          runOptions = options;
+          return { image: "ZmFrZS1pbWFnZQ==" };
+        }
+      }
+    });
+
+    const provider = registry.get("image");
+    assert.ok(provider);
+    const result = await provider.generateImage({
+      prompt: "A calm starry sky",
+      aspectRatio
+    });
+
+    assert.equal(calledModel, "@cf/black-forest-labs/flux-2-klein-4b");
+    assert.ok(runOptions?.multipart?.body);
+    assert.match(runOptions.multipart.contentType, /^multipart\\/form-data; boundary=/);
+    const multipartResponse = new Response(runOptions.multipart.body, {
+      headers: { "Content-Type": runOptions.multipart.contentType }
+    });
+    const form = await multipartResponse.formData();
+    assert.equal(form.get("prompt"), "A calm starry sky");
+    assert.equal(form.get("width"), expectedWidth);
+    assert.equal(form.get("height"), expectedHeight);
+    assert.equal(result.image, "ZmFrZS1pbWFnZQ==");
+    assert.equal(result.provider, "cloudflare-workers-ai");
+    assert.equal(result.costBasis, "provider-metered-neurons");
+  }
+});
+
+test("Cloudflare image adapter rejects unsupported dimensions and missing bindings", async () => {
   const registry = createCreativeProviderRegistry({
     ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-    AI: {
-      async run(model) {
-        calledModel = model;
-        return { image: "ZmFrZS1pbWFnZQ==" };
-      }
-    }
+    AI: { async run() { throw new Error("must not run for invalid dimensions"); } }
   });
-  const provider = registry.get("image");
-  assert.ok(provider);
-  const result = await provider.generateImage({ prompt: "A calm starry sky", aspectRatio: "1:1" });
-  assert.equal(calledModel, "@cf/black-forest-labs/flux-2-klein-4b");
-  assert.equal(result.image, "ZmFrZS1pbWFnZQ==");
-  assert.equal(result.provider, "cloudflare-workers-ai");
-  assert.equal(result.costBasis, "provider-metered-neurons");
+  await assert.rejects(
+    registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "4:3" }),
+    /Unsupported image aspect ratio/
+  );
+
+  const unbound = createCreativeProviderRegistry({
+    ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai"
+  });
+  await assert.rejects(
+    unbound.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+    /provider is not configured/
+  );
 });
 
 test("Cloudflare video adapter reports its metered cost and validates HTTPS output", async () => {
