@@ -177,6 +177,37 @@ class SupabaseQueueStore:
             raise QueueStoreError("Supabase returned an invalid job claim response.")
         return result
 
+    def claim_gpu_job(
+        self, *, worker_id: str, request_origin: str, host_id: str,
+        gpu_uuid: str, lease_seconds: int = 120,
+    ) -> dict[str, Any] | None:
+        if not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100:
+            raise QueueStoreError("worker_id must contain 1–100 characters.")
+        if request_origin not in {"internal", "public"}:
+            raise QueueStoreError("request_origin must be internal or public.")
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+            raise QueueStoreError("gpu_uuid must be a stable NVIDIA GPU UUID.")
+        if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 600:
+            raise QueueStoreError("lease_seconds must be between 30 and 600.")
+        result = self._call("POST", "/rest/v1/rpc/astra_claim_generation_job_on_gpu", body={
+            "p_worker_id": worker_id.strip(),
+            "p_request_origin": request_origin,
+            "p_host_id": host_id.strip(),
+            "p_gpu_uuid": gpu_uuid,
+            "p_lease_seconds": lease_seconds,
+        })
+        if not isinstance(result, list) or len(result) > 1 or any(not isinstance(row, dict) for row in result):
+            raise QueueStoreError("Supabase returned an invalid GPU claim response.")
+        if not result:
+            return None
+        row = result[0]
+        self._uuid(row.get("id"), "job_id")
+        self._uuid(row.get("lease_token"), "lease_token")
+        self._uuid(row.get("gpu_reservation_id"), "gpu_reservation_id")
+        return row
+
     def heartbeat(self, *, job_id: str, lease_token: str, lease_seconds: int = 120) -> dict[str, Any] | None:
         self._uuid(job_id, "job_id")
         self._uuid(lease_token, "lease_token")
