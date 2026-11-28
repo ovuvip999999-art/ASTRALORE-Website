@@ -440,3 +440,14 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Mirrored the exact API import/callability checks in `Dockerfile.runtime` so both the image build and the standalone smoke command catch missing runtime symbols.
 - Added unit assertions that the smoke command contains all required symbols and does not invoke model `from_pretrained()` loading.
 - CI pending. No Docker build was run locally; no model downloads, GPU use, paid compute, deployment or migration.
+
+
+## Model-specific video duration routing — 29 November 2026
+
+- Added explicit `max_duration_seconds` capability metadata for video models in the server-owned model catalog. Video catalog entries must declare a positive cap no greater than the global 120-second safety ceiling; image entries cannot declare a video cap.
+- Model routing now requires the requested video duration and rejects durations above the selected model's declared capability.
+- The authenticated queue API passes its normalized duration (default 5 seconds) into model routing, so a 6-second Wan request is rejected before queue admission rather than failing later inside the adapter.
+- The standalone `POST /v1/models/route` contract accepts the optional duration field and enforces the same check.
+- Added registry, HTTP route, and queue API regression tests for a 1-second accepted video request, a 6-second rejected request, and missing video capability metadata.
+- Code commits: `bc2b305` registry; `175bdf` queue API; `0e39b9` route contract; `7fc640`, `9a1738`, `07f1f4` tests.
+- CI verification is pending. No catalog was enabled, no model weights were downloaded, and all generation/production guards remain unchanged.
