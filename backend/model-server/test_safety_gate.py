@@ -67,6 +67,53 @@ class SafetyGateTests(unittest.TestCase):
             with self.assertRaises(SafetyGateError):
                 gate.check_output(missing, "image")
 
+
+    def test_output_block_review_low_confidence_and_provider_errors_fail_closed(self):
+        for decision in (
+            SafetyDecision("block", "policy", 0.99),
+            SafetyDecision("review", "policy", 0.99),
+            SafetyDecision("allow", "unknown", 0.99),
+            SafetyDecision("allow", "benign", 0.50),
+        ):
+            with tempfile.TemporaryDirectory() as root:
+                output = Path(root) / "result.bin"
+                output.write_bytes(b"generated")
+                gate = SafetyGate(FakeModerationProvider(output=decision))
+                with self.subTest(decision=decision), self.assertRaises(SafetyGateError):
+                    gate.check_output(output, "video")
+
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "result.bin"
+            output.write_bytes(b"generated")
+            gate = SafetyGate(FakeModerationProvider(error=True))
+            with self.assertRaises(SafetyGateError) as raised:
+                gate.check_output(output, "video")
+            self.assertEqual(raised.exception.error_code, "MODERATION_UNAVAILABLE")
+            self.assertTrue(raised.exception.retryable)
+
+    def test_non_finite_and_out_of_range_confidence_never_pass(self):
+        for confidence in (float("nan"), float("inf"), float("-inf"), -0.01, 1.01):
+            gate = SafetyGate(FakeModerationProvider(
+                prompt=SafetyDecision("allow", "benign", confidence)
+            ))
+            with self.subTest(confidence=confidence), self.assertRaises(SafetyGateError):
+                gate.check_prompt("A neutral landscape", "image")
+
+    def test_output_symlink_and_invalid_modality_are_rejected(self):
+        gate = SafetyGate(FakeModerationProvider())
+        with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as other:
+            target = Path(other) / "media.bin"
+            target.write_bytes(b"media")
+            link = Path(root) / "media.bin"
+            try:
+                link.symlink_to(target)
+            except (OSError, NotImplementedError):
+                self.skipTest("Symlinks unavailable on this test host.")
+            with self.assertRaises(SafetyGateError):
+                gate.check_output(link, "image")
+            with self.assertRaises(SafetyGateError):
+                gate.check_output(target, "audio")
+
     def test_missing_provider_and_invalid_confidence_threshold_are_rejected(self):
         with self.assertRaises(ValueError):
             SafetyGate(None)
