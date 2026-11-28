@@ -179,6 +179,7 @@ begin
     join public.astra_generation_jobs j
       on j.model_id = p.model_id
      and j.request->>'model_revision' = p.model_revision
+     and j.request->>'runtime_image_digest' = p.runtime_image_digest
     where p.owner_reviewed = true and p.enabled = true
       and p.benchmark_gpu_model = v_device.model_name
       and p.benchmark_driver_version = v_device.driver_version
