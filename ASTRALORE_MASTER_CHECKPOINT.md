@@ -774,3 +774,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Cache parsed shard headers during a single package inspection to avoid reparsing the same shard when validating its index.
 - Added regression tests for aggregate header, tensor-count, and index-entry budget exhaustion.
 - **Next:** verify latest CI, then add no-follow descriptor reads for header/index metadata to reduce path-swap exposure during inspection.
+
+
+## No-follow descriptor-based model metadata reads — 28 November 2026
+- Replaced separate pathname `lstat()` + reopen patterns for model component JSON, Safetensors headers, and shard-index JSON with descriptor-based reads using `os.open`, `O_NOFOLLOW` where supported, and `fstat` on the opened descriptor.
+- Added bounded descriptor reads for JSON metadata/index files, header-only reads for Safetensors, and before/after descriptor identity checks (device, inode, size, mtime).
+- Added regression tests rejecting symlinked model metadata and Safetensors files and duplicate keys in model metadata. Added a fallback pre-open symlink check for platforms without `O_NOFOLLOW`.
+- Latest push CI run: `46174539303` on commit `88c9ce209c2ef2315d42406a775cc3470e0450c4`; syntax and model-server jobs were still in progress at checkpoint time. The immediately preceding aggregate-limit CI run `46174200951` completed successfully in both syntax and model-server jobs.
+- **Next:** verify CI for descriptor-based reads. If green, stop expanding offline metadata hardening and prioritize the first permitted ephemeral GPU notebook test path, beginning with Wan2.1 video (Apache 2.0) and resolving a suitable image model/license path before any gated SD 3.5 use. No model weights downloaded, no license accepted, no GPU provisioned, no inference, no deployment, no production migration, and no merge.
