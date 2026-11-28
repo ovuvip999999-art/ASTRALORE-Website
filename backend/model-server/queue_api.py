@@ -134,6 +134,7 @@ def create_generation_job(
             aspect_ratio=body.aspect_ratio,
             width=body.width,
             height=body.height,
+            duration_seconds=body.duration_seconds,
         )
     except BriefValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
