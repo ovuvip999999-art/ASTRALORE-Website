@@ -1,0 +1,94 @@
+# ASTRA GPU-aware scheduling design
+
+**Status:** design checkpoint only. No scheduler migration or runtime behavior has been changed by this document.
+
+## Why the current logical slots are not GPU reservations
+
+The queue migration `0014_astra_worker_capacity_fairness.sql` limits the number of running jobs globally and by request origin. It does not bind a job to a physical GPU or account for that device's free VRAM.
+
+The current worker process has one configured `ASTRA_GPU_DEVICE`, and each process claims one job at a time. However, two or more worker processes can still be configured for the same GPU. Their startup preflights can observe the same free memory before either process starts inference. A database-wide count of four jobs therefore cannot prove that four jobs fit on the available hardware.
+
+The runtime manifest already carries `min_vram_mb`. This is a minimum admission threshold, not a reliable peak-memory estimate. Actual demand depends on model revision, image dimensions, video duration, batch size, precision, attention implementation, allocator overhead, and runtime version.
+
+## Required invariants
+
+1. **One active generation per physical GPU by default.** Do not enable multi-job sharing on a device until measured peak VRAM profiles and isolation tests justify it.
+2. **Reserve before claim.** A worker must atomically reserve a specific GPU capacity slot and claim one compatible queued job. It must never claim first and hope the GPU is free.
+3. **Reservation is device-scoped.** A reservation identifies a stable host ID and GPU UUID, not just a mutable `nvidia-smi` index.
+4. **Lease and reservation lifetimes are linked.** Heartbeats extend both; lease loss, cancellation, process exit, or expiry releases the reservation. Recovery must be safe after crashes.
+5. **No stale capacity claims.** A worker must revalidate its reservation immediately before launching the sandbox. A stale or missing reservation means no inference.
+6. **Internal/public fairness remains separate.** Keep origin-scoped claims and public caps, but calculate physical capacity across both origins so the same GPU cannot be double-booked.
+7. **Fail closed when telemetry is unavailable.** Missing GPU UUID, invalid telemetry, unknown model profile, or reservation-store failure means no job claim.
+8. **Logical slot limits remain upper bounds.** They never imply dedicated GPUs or guaranteed VRAM.
+
+## Proposed components
+
+### A. Stable GPU inventory agent
+
+A small host-side component periodically reads `nvidia-smi` and publishes:
+- stable host identifier;
+- GPU UUID and model name;
+- total and currently free VRAM;
+- driver/runtime compatibility;
+- agent heartbeat and observation timestamp.
+
+It must reject malformed or stale observations. GPU index is retained only as a local launch selector; UUID is the identity used for scheduling.
+
+### B. Model execution resource profile
+
+Extend the reviewed model/runtime profile with conservative resource requirements. The profile must be keyed by immutable model ID + revision + runtime image digest and include:
+- minimum free VRAM admission threshold;
+- measured peak VRAM for each supported generation profile;
+- safety headroom reserved for CUDA context, allocator fragmentation, and unrelated host use;
+- supported dimensions/durations and precision;
+- profile evidence: hardware, driver, runtime, settings, sample count, and measurement date.
+
+Until real measurements exist, the profile is **unbenchmarked** and cannot authorize production scheduling. The manifest's existing `min_vram_mb` remains a coarse preflight check only.
+
+### C. Atomic database reservation and claim
+
+Introduce a new migration rather than editing migrations 0012–0014. The proposed schema has:
+- registered GPU devices (host ID + GPU UUID, capacity and heartbeat);
+- resource reservations linked to job ID, lease token, origin, device ID, reserved VRAM and expiry;
+- uniqueness preventing more than one active reservation per GPU under the initial single-job policy.
+
+A single service-role-only RPC, protected by a transaction-scoped advisory lock, must:
+1. recover expired job leases and their reservations;
+2. select a fresh, eligible GPU device with sufficient reported free capacity;
+3. lock a compatible queued job using `FOR UPDATE SKIP LOCKED`;
+4. verify the immutable model execution profile is approved and fits;
+5. atomically create the reservation and claim the job with a lease;
+6. return the job and reservation identity together.
+
+The RPC must preserve `request_origin` filtering and existing internal/public fairness. Public jobs cannot consume internal-reserved logical capacity. Internal jobs may use otherwise-idle public capacity, but neither origin can bypass physical GPU reservation.
+
+### D. Worker lifecycle
+
+- Worker startup identifies its configured GPU by UUID and registers/heartbeats that device.
+- The claim request asks for one job compatible with that worker/device.
+- The worker confirms the reservation token and fresh heartbeat before launching Docker.
+- The sandbox is pinned to the local GPU index resolved from the reserved UUID.
+- Worker heartbeats extend the job lease and reservation together.
+- Completion/failure/cancellation releases the reservation in the same trusted transition where possible; a reaper handles crash leftovers.
+- A worker process remains single-job. Multi-job GPU sharing is a later, separately benchmarked design.
+
+## Important design risks to resolve before implementation
+
+- **Telemetry is not a reservation:** free VRAM can change after sampling. The atomic reservation table prevents ASTRA workers from double-booking each other, but cannot prevent unrelated host processes from consuming VRAM. The host must be dedicated or have an enforced operational policy; the worker should recheck free VRAM immediately before launch.
+- **Database/host split-brain:** a host can lose database connectivity while a container is running. Lease loss must cancel the container; reservation expiry alone must not allow another worker to start until the old process/container is known to be stopped or a conservative quarantine interval has elapsed.
+- **Crash recovery:** a database lease can expire while a container survives. The host agent needs a local process/container inventory and cleanup/reconciliation loop before advertising the GPU as available again.
+- **Stale agent:** device inventory heartbeats need a short expiry and fail-closed behavior.
+- **Measurement uncertainty:** do not use `min_vram_mb` as a peak estimate or assume image/video profiles are interchangeable.
+- **No real host in current CI:** database tests can prove atomic reservation logic, but only an authorized GPU host can validate telemetry, UUID mapping, CUDA memory behavior, and container cleanup.
+
+## Implementation sequence
+
+1. Add pure Python types/validation for GPU inventory and immutable execution profiles; test malformed, stale, duplicate and under-capacity inputs without GPU access.
+2. Add the new database migration and PostgreSQL integration tests for atomic reservation, origin fairness, contention, expiry, and crash/quarantine states.
+3. Add worker API/client contract and a host-side inventory/lease agent; keep all generation flags off.
+4. Add mocked lifecycle tests proving no sandbox starts without a live matching reservation and that lease loss terminates the container before the device is re-advertised.
+5. Run CI; only then arrange an authorized real-GPU smoke test. Do not raise concurrency above one job per GPU until measured evidence supports it.
+
+## Current gate
+
+This is a design only. No migration has been applied, no GPU host or agent exists, no model weights or moderation classifier are provisioned, and no generation is enabled. Keep public/internal queue flags off and do not merge or deploy without explicit owner approval.
