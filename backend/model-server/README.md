@@ -599,3 +599,8 @@ In addition to the per-file 64 MiB Safetensors header cap, model readiness now e
 ## No-follow descriptor-based metadata reads
 
 Model config JSON, Safetensors headers, and shard-index JSON are opened through file descriptors with `O_NOFOLLOW` where supported. Validation uses `fstat` on the opened descriptor, bounded reads, and a before/after file-identity check rather than trusting a separate pathname check followed by a later reopen. The fallback path rejects a symlink before opening and still validates the opened descriptor. Regression tests cover symlinked model metadata and weight files plus duplicate JSON keys. This reduces final-component path-swap exposure; it does not make untrusted parent directories or concurrently mutable model roots safe by itself. Keep model roots owner-controlled and read-only during validation. CI verification is pending.
+
+
+## First free-compute gate: GPU preflight notebook
+
+The repository now includes `notebooks/ASTRA_GPU_PREFLIGHT.ipynb`. It reports the interactive session's GPU model, compute capability, CUDA/PyTorch versions, bfloat16/float16 support, free/total VRAM, system RAM, and free disk. It deliberately does not download model weights, request credentials, accept a license, start a server, or upload artifacts. A successful hardware report is not proof of inference compatibility. The current Wan adapter still requires CUDA bfloat16 support; do not force float16 on an unsupported GPU without a separately reviewed and tested adapter change.
