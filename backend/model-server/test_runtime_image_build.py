@@ -21,10 +21,12 @@ class RuntimeImageBuildTests(unittest.TestCase):
         )
         self.assertEqual(result["status"], "build_and_import_smoke_test_passed")
         self.assertEqual(result["registry_digest"], "not_published")
+        self.assertEqual(result["wan_precision"], "bf16")
         self.assertEqual(runner.call_count, 2)
         build_args = runner.call_args_list[0].args[0]
         smoke_args = runner.call_args_list[1].args[0]
         self.assertIn("--no-cache", build_args)
+        self.assertIn("ASTRA_WAN_PRECISION=bf16", build_args)
         self.assertIn("--network", smoke_args)
         self.assertIn("none", smoke_args)
         self.assertNotIn("push", build_args)
@@ -37,6 +39,34 @@ class RuntimeImageBuildTests(unittest.TestCase):
             with self.subTest(symbol=symbol):
                 self.assertIn(symbol, smoke_code)
         self.assertNotIn("from_pretrained(", smoke_code)
+
+    def test_fp16_is_explicitly_passed_as_a_trusted_image_build_arg(self):
+        runner = Mock(side_effect=[
+            subprocess.CompletedProcess([], 0, "build ok"),
+            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
+        ])
+        result = build_runtime_image(
+            base_image=BASE,
+            local_tag="astra-model-runtime:fp16-test",
+            wan_precision="fp16",
+            runner=runner,
+        )
+        build_args = runner.call_args_list[0].args[0]
+        self.assertIn("ASTRA_WAN_PRECISION=fp16", build_args)
+        self.assertEqual(result["wan_precision"], "fp16")
+
+    def test_rejects_invalid_precision_before_docker(self):
+        runner = Mock()
+        for precision in ("fp32", "", None):
+            with self.subTest(precision=precision):
+                with self.assertRaises(RuntimeBuildError):
+                    build_runtime_image(
+                        base_image=BASE,
+                        local_tag="astra-model-runtime:test",
+                        wan_precision=precision,
+                        runner=runner,
+                    )
+        runner.assert_not_called()
 
     def test_rejects_mutable_or_placeholder_base_image_before_docker(self):
         runner = Mock()
