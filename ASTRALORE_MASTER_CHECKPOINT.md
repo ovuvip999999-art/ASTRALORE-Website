@@ -615,3 +615,14 @@ After the executor is verified, continue with host capability/preflight, model-l
 - **Important:** this is registry storage only. Existing worker claim RPC is unchanged and does not yet reserve a GPU. Do not describe ASTRA as GPU-aware or schedule inference against this registry yet.
 - CI run `46162624659` passed both `syntax` and `model-server` on commit `80e8022703813c1c2698c9ddf09a03f880826789`. The model-server suite ran 285 tests successfully, with one expected opt-in Docker/GPU test skipped. PostgreSQL 16 applied migrations 0010–0015 in the ephemeral CI database; all four new GPU-registry integration tests passed. A first test run exposed that the test was querying private tables as `service_role`; tests were corrected to inspect via the database owner, preserving the intended no-direct-grants security boundary.
 - Migration 0015 is not applied to Supabase. No host agent, GPU, model, classifier, generation, deployment, or merge was activated.
+
+
+## Atomic GPU reservation and job claim — implementation added, CI pending (2026-11-28)
+- Added migration `0016_astra_gpu_atomic_reservations.sql` (commit `f101bd43aed806ed9dc8408a4c6b99abf57334c8`, subsequently hardened in `da59d2f` and `25174e6`).
+- Added private `astra_gpu_reservations` table with partial unique indexes enforcing at most one active reservation per physical GPU and per job. Reservation history is retained across retries.
+- Added `astra_claim_generation_job_on_gpu`: shares the existing logical-capacity advisory lock, preserves internal/public capacity rules, locks a specific fresh enabled device, rejects active/quarantined devices, requires an enabled owner-reviewed profile matching exact model revision/runtime digest/GPU model/driver, checks measured peak VRAM plus safety headroom, and claims one compatible job with its reservation in one transaction.
+- Added a job trigger to extend reservation expiry with lease heartbeats, release reservations on completion/failure/cancellation/retry, and quarantine a device for two minutes after an expired worker lease.
+- Added PostgreSQL integration coverage for atomic reservation, heartbeat extension, completion release, same-GPU concurrent contention, and expired-lease quarantine. Added migration contract checks and included migration 0016 in the ephemeral PostgreSQL migration sequence.
+- Updated the GPU scheduling design and model-server README.
+- **Scope boundary:** Python worker still calls the legacy origin-scoped claim RPC and does not yet call the GPU claim RPC. No physical GPU-aware scheduling is active until worker/client/host-agent integration is complete. Migration 0016 is not applied to Supabase; no host, model, classifier, inference, deployment, or merge was activated.
+- CI pending for latest head.
