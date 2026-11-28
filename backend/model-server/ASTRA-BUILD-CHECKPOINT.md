@@ -557,3 +557,15 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Its package dependency declarations are lower bounds and no resolved lockfile is included; exact transitive dependency versions/licences remain unresolved.
 - Its video result exposes separate truncation and early-stop flags, while the convenience safety property does not enforce completeness. ASTRA would have to reject either incomplete condition.
 - Candidate remains uninstalled and not production-approved. No weights downloaded. Existing ASTRA fail-closed gate remains the only active protection and generation remains disabled.
+
+
+## Cloudflare Workers AI free-tier image route audit — 29 November 2026
+
+- Official Cloudflare documentation currently states Workers AI is available on Workers Free and Paid plans, with a shared allocation of 10,000 Neurons/day. The Free plan cannot continue inference beyond that daily allocation; Paid plans meter usage above it. This is not an unlimited or dedicated ASTRA allowance.
+- Official FLUX.2 Klein 4B model documentation confirms the model is Cloudflare-hosted and callable through the existing `env.AI` binding. Its published image pricing is neuron-metered by output megapixel/tile. The existing ASTRA `cloudflare-workers-ai` image adapter already targets `@cf/black-forest-labs/flux-2-klein-4b` and accepts the studio's three aspect ratios.
+- The existing adapter is an integration boundary only. Its test uses a mocked `env.AI.run`; it does not prove a live model call, available free quota, or the account's current Workers plan.
+- The current Worker deliberately returns HTTP 503 for every creative request before reaching the provider/quota path. Keep this guard: ASTRA's existing Supabase reservation is per ASTRA account and does not measure the Cloudflare account's shared Neuron consumption from chat or other Workers. It therefore cannot guarantee zero billing on a Paid plan or guarantee remaining free capacity.
+- Video is not covered by this free image route. The existing Cloudflare provider's video method targets a separately metered third-party model and must remain disabled under the zero-budget requirement.
+- Safe next step is a non-deploying plan/usage verification and an image-only quota design. Do not remove the guard, enable video, add billing, or deploy until the account's plan and shared usage ceiling can be verified without charging.
+- Primary documentation: Cloudflare Workers AI pricing (10,000 shared Neurons/day; Free vs Paid behavior), FLUX.2 Klein model catalog, and Workers AI binding/model invocation docs.
+- No Worker code, account configuration, plan, secrets, Supabase migration, or deployment changed by this audit. No live image generation was attempted.
