@@ -468,3 +468,10 @@ These are database-enforced logical concurrency slots, not dedicated physical GP
 ### Per-process lease safety
 
 Each worker process claims exactly one job per polling cycle and completes or safely fails that lease before it can claim another. `ASTRA_WORKER_BATCH_SIZE` is restricted to `1`; values above one fail startup. This avoids claiming multiple leases and then processing them sequentially while later lease timers expire. It also keeps one inference container active per worker process/GPU by default. Higher per-process concurrency is intentionally disabled until GPU-memory-aware scheduling and cancellation/lease supervision are implemented and benchmarked. To scale logical throughput, use separately capacity-limited worker processes/hosts rather than increasing a single process's batch size. This does not create or guarantee additional physical GPU capacity.
+
+
+## GPU resource profile primitives (offline only)
+
+`gpu_resources.py` defines validated, immutable GPU inventory observations and model execution resource profiles. Device observations use stable NVIDIA GPU UUIDs, timezone-aware timestamps, bounded VRAM values, and a freshness check. Model profiles are not schedulable until they include at least three benchmark samples and complete evidence (GPU model, driver, settings digest, and measurement timestamp); admission VRAM is the greater of the manifest minimum and measured peak plus safety headroom.
+
+These are pure validation primitives only. They do not query a GPU, reserve VRAM, register a host, claim a queue job, or authorize inference. The database reservation/claim RPC and host inventory agent are separate future milestones. Unit tests use synthetic observations; no GPU host is required.
