@@ -91,6 +91,21 @@ class SafetyGateTests(unittest.TestCase):
             self.assertEqual(raised.exception.error_code, "MODERATION_UNAVAILABLE")
             self.assertTrue(raised.exception.retryable)
 
+    def test_video_output_requires_explicit_non_truncated_result(self):
+        for truncated in (None, True):
+            with tempfile.TemporaryDirectory() as root:
+                output = Path(root) / "clip.mp4"
+                output.write_bytes(b"video")
+                decision = SafetyDecision("allow", "benign", 0.99, truncated=truncated)
+                gate = SafetyGate(FakeModerationProvider(output=decision))
+                with self.subTest(truncated=truncated), self.assertRaises(SafetyGateError):
+                    gate.check_output(output, "video")
+        with tempfile.TemporaryDirectory() as root:
+            output = Path(root) / "clip.mp4"
+            output.write_bytes(b"video")
+            gate = SafetyGate(FakeModerationProvider(output=SafetyDecision("allow", "benign", 0.99, truncated=False)))
+            gate.check_output(output, "video")
+
     def test_non_finite_and_out_of_range_confidence_never_pass(self):
         for confidence in (float("nan"), float("inf"), float("-inf"), -0.01, 1.01):
             gate = SafetyGate(FakeModerationProvider(
