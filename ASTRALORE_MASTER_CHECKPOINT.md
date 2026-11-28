@@ -836,3 +836,22 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Corrected both Wan VAE and pipeline initialization to pass `torch_dtype`, and updated mocked tests to assert the exact keyword. This closes a real integration mismatch that mocked tests using generic kwargs would not detect.
 - Source: https://huggingface.co/docs/diffusers/v0.33.0/en/api/pipelines/auto_pipeline
 - CI must be rechecked on the new commits. This still does not constitute real model loading or inference.
+
+
+## CI verification and Wan 0.33 API follow-up — 29 November 2026
+
+### Verified repository state
+- PR #20 remains OPEN and DRAFT, head branch `feature/astra-creative-skills`, base `feature/astra-cloud-memory`; latest inspected PR head: `732569674517bc6fd123652fa15d4732433cac89`.
+- GitHub Actions runs `46177958933` and `46177954283` both completed successfully on that exact head commit. Both are ASTRA Cloud Memory Validation workflow runs; they must not be represented as proof of GPU inference or as a substitute for the model-server suite unless their job contents establish that coverage.
+- No merge, deployment, production migration, model download, license acceptance, or generation activation occurred.
+
+### Wan runtime compatibility review
+- Runtime dependency file pins `diffusers==0.33.0`, `transformers==4.46.3`, and the other direct runtime dependencies. `Dockerfile.runtime` expects an explicit PyTorch 2.5.1 / CUDA 12.4 base-image reference; its comment records the candidate linux/amd64 manifest digest. The image has not been built.
+- Wan adapter uses `torch_dtype` for both VAE and pipeline `from_pretrained` calls, matching the versioned Diffusers 0.33.0 API. Scheduler setup uses `UniPCMultistepScheduler.from_config(..., flow_shift=3.0)`; versioned Wan docs describe this scheduler configuration and require frame counts satisfying `(num_frames - 1) % 4 == 0`. The current 81-frame setting satisfies that constraint and corresponds to five seconds at 16 fps.
+- Official versioned docs reviewed: https://huggingface.co/docs/diffusers/v0.33.0/en/api/pipelines/wan and https://huggingface.co/docs/diffusers/v0.33.0/en/using-diffusers/loading
+- These checks validate API-level compatibility only. Mocked tests do not validate dependency installation, real pipeline loading, actual memory peaks, video encoding, model quality, or successful inference.
+
+### T4 status and remaining gates
+- The previously shared Colab preflight reported a Tesla T4, 14.41 GiB free at the time of the check, and compute capability 7.5. The runtime defaults to BF16 and has an explicit trusted-image FP16 option; the T4 result means BF16 must not be assumed supported on that GPU. The tiny notebook smoke test is not proof that Wan inference works.
+- The adapter manifest currently requires 13,312 MiB free VRAM and the video profile is 832x480, 81 frames, 16 fps. The free-memory snapshot leaves limited headroom and does not prove peak memory sufficiency. Do not lower the threshold or claim a successful T4 run without a measured controlled experiment.
+- Next safe engineering action: verify the exact runtime dependency set and runtime-image build contract in a controlled non-production environment, without downloading model weights or enabling inference. Any model-license review and acquisition must be handled by the appropriate adult account owner. Real inference still additionally requires an authorized host, actual model artifacts, a real moderation service, and owner approval for any infrastructure costs.
