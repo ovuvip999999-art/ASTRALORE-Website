@@ -68,7 +68,8 @@ class ModelRegistryTests(unittest.TestCase):
     def test_runtime_image_must_be_pinned_by_sha256_digest(self):
         with self.assertRaises(ModelRegistryError):
             validate_catalog([model(runtime_image_digest="registry.example/astra:latest")])
-\n    def test_catalog_json_is_validated(self):
+
+    def test_catalog_json_is_validated(self):
         import json
         catalog = load_catalog_json(json.dumps([model()]))
         self.assertEqual(catalog[0]["provider"], "local")
