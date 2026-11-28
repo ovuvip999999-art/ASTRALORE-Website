@@ -605,7 +605,7 @@ After the executor is verified, continue with host capability/preflight, model-l
 - This is design only. No migration, host agent, GPU reservation, model weights, moderation classifier, generation, deployment, or merge was activated. Existing generation flags remain off.
 
 
-## GPU inventory and model resource registry — implementation added, CI pending (2026-11-28)
+## GPU inventory and model resource registry — CI verified (2026-11-28)
 - Added migration `0015_astra_gpu_resource_registry.sql` (commit `a3349369c82d8f7765e09539f62e1fadd46d2156`). It creates private GPU device inventory and model/runtime benchmark profile tables.
 - GPU observations use stable host ID + NVIDIA GPU UUID, bounded total/free VRAM, driver/model metadata, and monotonic observation timestamps. The service-role RPC rejects stale/future telemetry and does not allow an older observation to overwrite a newer one.
 - Model resource profiles require immutable model revision and runtime image digest, at least three benchmark samples, measured peak VRAM, safety headroom, GPU/driver identity, settings SHA-256 and measurement timestamp.
@@ -613,4 +613,5 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Added PostgreSQL integration tests for telemetry validation, stale update rejection, insufficient benchmark samples, and the non-approval invariant. Added migration contract tests and included migration 0015 in the ephemeral PostgreSQL CI migration sequence.
 - Updated `backend/model-server/README.md`.
 - **Important:** this is registry storage only. Existing worker claim RPC is unchanged and does not yet reserve a GPU. Do not describe ASTRA as GPU-aware or schedule inference against this registry yet.
-- CI pending for the new migration and tests. Migration 0015 is not applied to Supabase. No host agent, GPU, model, classifier, generation, deployment, or merge was activated.
+- CI run `46162624659` passed both `syntax` and `model-server` on commit `80e8022703813c1c2698c9ddf09a03f880826789`. The model-server suite ran 285 tests successfully, with one expected opt-in Docker/GPU test skipped. PostgreSQL 16 applied migrations 0010–0015 in the ephemeral CI database; all four new GPU-registry integration tests passed. A first test run exposed that the test was querying private tables as `service_role`; tests were corrected to inspect via the database owner, preserving the intended no-direct-grants security boundary.
+- Migration 0015 is not applied to Supabase. No host agent, GPU, model, classifier, generation, deployment, or merge was activated.
