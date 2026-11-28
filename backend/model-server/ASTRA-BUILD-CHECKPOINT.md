@@ -417,3 +417,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Node suite: 35 tests passed. Python model-server suite: 193 tests passed, including PostgreSQL 16 integration and the sandbox policy tests.
 - This verifies the current code state on that head; it does not mean a Docker sandbox has been launched or that real GPU inference has occurred.
 - PR #20 remains open/draft/unmerged. Production and PR #19 remain untouched. Migrations 0010/0011 remain unapplied, and generation remains blocked.
+
+## Exact Diffusers API compatibility smoke test — 28 November 2026
+- Strengthened `runtime_image_build.py` to import the exact SD3.5 and Wan APIs used by the model adapters: `StableDiffusion3Pipeline`, `WanPipeline`, `AutoModel`, `UniPCMultistepScheduler`, and `export_to_video`.
+- Smoke test also checks the pinned PyTorch 2.5.1 and CUDA 12.4 versions and callable API entry points. It runs in a network-disabled container and never loads weights or performs inference.
+- Mirrored the exact API import/callability checks in `Dockerfile.runtime` so both the image build and the standalone smoke command catch missing runtime symbols.
+- Added unit assertions that the smoke command contains all required symbols and does not invoke model `from_pretrained()` loading.
+- CI pending. No Docker build was run locally; no model downloads, GPU use, paid compute, deployment or migration.
