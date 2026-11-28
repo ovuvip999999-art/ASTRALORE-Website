@@ -6,6 +6,7 @@ downloads weights, or claims that inference will succeed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import stat
@@ -20,6 +21,8 @@ WAN_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
 PROFILES = {
     SD35_ID: {
         "pinned_revision": "b940f670f0eda2d07fbb75229e779da1ad11eb80",
+        "model_index_diffusers_version": "0.30.3.dev0",
+        "model_index_sha256": "a1481b76a2671ba7380975f5a670b06f48cf896b4100286a9a93409deb84f10e",
         "runtime": "diffusers",
         "modality": "image",
         "pipeline_class": "StableDiffusion3Pipeline",
@@ -49,6 +52,8 @@ PROFILES = {
     },
     WAN_ID: {
         "pinned_revision": "0fad780a534b6463e45facd96134c9f345acfa5b",
+        "model_index_diffusers_version": "0.33.0.dev0",
+        "model_index_sha256": "04f94bc2845359c15816acad1ed3c469da3a1136ec67b5439d22b3a0a4cae20e",
         "runtime": "wan-video",
         "modality": "video",
         "pipeline_class": "WanPipeline",
@@ -121,6 +126,14 @@ def _safetensors_files(component_dir: Path) -> list[Path]:
     return found
 
 
+def _model_index_fingerprint(model_index: dict[str, Any], profile: dict[str, Any]) -> str:
+    """Hash a canonical projection of the pinned pipeline metadata, not raw JSON formatting."""
+    fields = ("_class_name", "_diffusers_version", *profile["model_index_components"].keys())
+    projection = {key: model_index.get(key) for key in fields}
+    canonical = json.dumps(projection, sort_keys=True, separators=(",", ":"), ensure_ascii=True).encode("utf-8")
+    return hashlib.sha256(canonical).hexdigest()
+
+
 def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> dict[str, Any]:
     """Check one already checksum-verified model's expected Diffusers layout."""
     profile = PROFILES.get(model.get("model_id"))
@@ -148,6 +161,10 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
     for component, expected_class in profile["model_index_components"].items():
         if model_index.get(component) != expected_class:
             raise ModelReadinessError("MODEL_COMPONENT_CLASS_MISMATCH")
+    if model_index.get("_diffusers_version") != profile["model_index_diffusers_version"]:
+        raise ModelReadinessError("MODEL_DIFFUSERS_METADATA_VERSION_MISMATCH")
+    if _model_index_fingerprint(model_index, profile) != profile["model_index_sha256"]:
+        raise ModelReadinessError("MODEL_INDEX_FINGERPRINT_MISMATCH")
 
     checked_components = []
     required_metadata = {"model_index.json"}
