@@ -15,7 +15,8 @@ router = APIRouter()
 class ClaimRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     worker_id: StrictStr = Field(min_length=1, max_length=100)
-    batch_size: StrictInt = Field(default=1, ge=1, le=4)
+    host_id: StrictStr = Field(min_length=1, max_length=128)
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
     lease_seconds: StrictInt = Field(default=120, ge=30, le=600)
 
 
@@ -91,14 +92,16 @@ def claim_jobs(
 ):
     request_origin = _worker_auth(x_astra_worker_token)
     try:
-        rows = _store().claim_jobs(
+        row = _store().claim_gpu_job(
             worker_id=body.worker_id,
             request_origin=request_origin,
-            batch_size=body.batch_size,
+            host_id=body.host_id,
+            gpu_uuid=body.gpu_uuid,
             lease_seconds=body.lease_seconds,
         )
     except QueueStoreError:
         raise HTTPException(status_code=503, detail="ASTRA could not safely claim generation jobs.") from None
+    rows = [] if row is None else [row]
     return {
         "jobs": [
             {
@@ -111,6 +114,7 @@ def claim_jobs(
                 "max_attempts": row["max_attempts"],
                 "lease_token": row["lease_token"],
                 "lease_expires_at": row["lease_expires_at"],
+                "gpu_reservation_id": row["gpu_reservation_id"],
                 "cancel_requested": row["cancel_requested"],
             }
             for row in rows
