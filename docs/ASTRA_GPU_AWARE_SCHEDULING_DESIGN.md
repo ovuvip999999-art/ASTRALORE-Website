@@ -62,14 +62,14 @@ The service-role-only `astra_claim_generation_job_on_gpu` RPC, protected by the 
 
 The RPC must preserve `request_origin` filtering and existing internal/public fairness. Public jobs cannot consume internal-reserved logical capacity. Internal jobs may use otherwise-idle public capacity, but neither origin can bypass physical GPU reservation.
 
-### D. Worker lifecycle (not yet integrated)
+### D. Worker lifecycle (partially integrated in source)
 
-- Worker startup identifies its configured GPU by UUID and registers/heartbeats that device.
-- The claim request asks for one job compatible with that worker/device.
+- Implemented: worker startup requires a configured host ID + stable GPU UUID. The API server binds each origin token to expected host/GPU environment values; request JSON cannot override that binding. A trusted publisher to register/heartbeat inventory is still missing.
+- Implemented: worker API calls the GPU-bound claim RPC for exactly one job and returns the reservation ID. The client and runner validate the reservation ID before inference.
 - The worker confirms the reservation token and fresh heartbeat before launching Docker.
-- The sandbox is pinned to the local GPU index resolved from the reserved UUID.
-- Worker heartbeats extend the job lease and reservation together.
-- Completion/failure/cancellation releases the reservation in the same trusted transition where possible; a reaper handles crash leftovers.
+- Existing sandbox launch still uses the configured numeric GPU index. UUID-to-index verification is still required. Sandbox containers now receive Docker labels containing job ID and reservation ID for future host reconciliation.
+- Existing worker heartbeat renews the job lease; the database trigger extends the linked GPU reservation in the same transaction.
+- Database job transitions release reservations on terminal/retry paths. Expired leases permanently quarantine the device; a trusted reconciliation agent must prove the labeled sandbox is stopped before quarantine can be cleared.
 - A worker process remains single-job. Multi-job GPU sharing is a later, separately benchmarked design.
 
 ## Important design risks to resolve before worker integration
@@ -91,4 +91,4 @@ The RPC must preserve `request_origin` filtering and existing internal/public fa
 
 ## Current gate
 
-Migrations 0015–0017 now contain source-only inventory, atomic reservation and indefinite crash-quarantine logic. None has been applied to Supabase. Worker integration and the trusted host inventory/reconciliation agent do not exist yet; no GPU host, model weights or moderation classifier are provisioned, and no generation is enabled. Keep public/internal queue flags off and do not merge or deploy without explicit owner approval.
+Migrations 0015–0017 now contain source-only inventory, atomic reservation and indefinite crash-quarantine logic. None has been applied to Supabase. Worker API/client integration is present in source but not fully end-to-end. The trusted host inventory/reconciliation agent and UUID-to-index verification do not exist yet; no GPU host, model weights or moderation classifier are provisioned, and no generation is enabled. Keep public/internal queue flags off and do not merge or deploy without explicit owner approval.
