@@ -468,3 +468,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Updated the candidate review and first-inference runbook. For this exact Wan model, keep `license_reviewed_by_owner=false`; do not fabricate an attestation.
 - This narrow code change is not legal advice and does not waive source-platform age/account terms, third-party component licences, Apache notice obligations, safety/moderation, artifact verification, or infrastructure approval. Do not bypass platform age or account rules.
 - No weights were downloaded, no licence agreement was accepted, no Docker image was built, no inference was run, and generation remains fail-closed. CI for these changes is pending.
+
+
+## Moderation integration contract — 29 November 2026
+
+- Audited the full worker path: `worker_process.py` loads the HTTPS moderation provider from environment, checks `/health/ready`, and only then constructs the worker. `worker_runner.py` checks prompts before generation and generated media before publishing. The worker refuses to claim jobs without adapters and a safety gate.
+- Clarified internal error/doc wording: the moderation service must be configured and ready; this is not a parent-signature or owner-licence-review requirement.
+- Added `MODERATION-SERVICE-CONTRACT.md` documenting readiness, prompt/output routes, exact response schema, image/video requirements, fail-closed behavior, privacy/operational requirements, and current missing pieces.
+- The HTTPS transport and gate are implemented, but the actual classifier/service, endpoint, credentials, and live readiness check are not. Mocks are test-only and must never be treated as production moderation.
+- CI for these latest wording/documentation commits is pending. No moderation service was installed or configured; generation remains disabled.
