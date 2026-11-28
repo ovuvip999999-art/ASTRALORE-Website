@@ -25,6 +25,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0016_astra_gpu_atomic_reservations.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0017_astra_gpu_crash_quarantine.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0018_astra_gpu_host_reconciliation.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0019_retire_logical_only_worker_claims.sql",
 ]
 
 
@@ -111,10 +112,16 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         return row
 
     def claim(self, conn, worker="integration-worker", request_origin="internal"):
-        return conn.execute(
-            "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
-            (worker, request_origin),
-        ).fetchone()
+        # Historical capacity regression tests exercise the retired logical
+        # claim implementation as its owner. Production service_role is denied.
+        conn.execute("reset role")
+        try:
+            return conn.execute(
+                "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
+                (worker, request_origin),
+            ).fetchone()
+        finally:
+            conn.execute("set role service_role")
 
 
 
@@ -419,6 +426,14 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 conn.execute(
                     "select public.astra_enqueue_generation_job_v2(%s, %s, %s, %s, %s, %s)",
                     (USER_A, "image", "astra-image-test", Jsonb({"prompt": "internal"}), "origin-key-0001", "public"),
+                )
+
+    def test_legacy_logical_claim_rpc_is_not_executable_by_service_role(self):
+        with self.connect("service_role") as conn:
+            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+                conn.execute(
+                    "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
+                    ("blocked-worker", "internal"),
                 )
 
     def test_worker_claims_are_strictly_scoped_to_authenticated_origin(self):
