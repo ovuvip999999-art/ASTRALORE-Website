@@ -594,3 +594,8 @@ Before a staged weight shard can pass model readiness, ASTRA reads only its fixe
 ## Aggregate metadata resource budgets
 
 In addition to the per-file 64 MiB Safetensors header cap, model readiness now enforces a 128 MiB aggregate header budget, a 2,000,000 total tensor-entry budget, a 16 MiB per-index JSON cap, a 4,096 index-file cap, a 2,000,000 aggregate index-entry cap, and a 4,096 shard-per-index cap. Parsed shard headers are cached during one package inspection so shard-index validation does not parse the same header twice. These bounds constrain metadata processing only; they do not limit the model's tensor payload size beyond the pre-existing artifact inventory limits.
+
+
+## No-follow descriptor-based metadata reads
+
+Model config JSON, Safetensors headers, and shard-index JSON are opened through file descriptors with `O_NOFOLLOW` where supported. Validation uses `fstat` on the opened descriptor, bounded reads, and a before/after file-identity check rather than trusting a separate pathname check followed by a later reopen. The fallback path rejects a symlink before opening and still validates the opened descriptor. Regression tests cover symlinked model metadata and weight files plus duplicate JSON keys. This reduces final-component path-swap exposure; it does not make untrusted parent directories or concurrently mutable model roots safe by itself. Keep model roots owner-controlled and read-only during validation. CI verification is pending.
