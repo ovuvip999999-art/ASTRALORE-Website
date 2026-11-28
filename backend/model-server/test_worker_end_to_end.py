@@ -98,6 +98,10 @@ class WorkerEndToEndTests(unittest.TestCase):
             "ASTRA_WORKER_API_ENABLED": "true",
             "ASTRA_INTERNAL_WORKER_TOKEN": WORKER_TOKEN,
             "ASTRA_PUBLIC_WORKER_TOKEN": "separate-public-e2e-worker-token-value-123456",
+            "ASTRA_INTERNAL_GPU_HOST_ID": "test-host",
+            "ASTRA_INTERNAL_GPU_UUID": GPU_UUID,
+            "ASTRA_PUBLIC_GPU_HOST_ID": "test-host",
+            "ASTRA_PUBLIC_GPU_UUID": GPU_UUID,
         }, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
