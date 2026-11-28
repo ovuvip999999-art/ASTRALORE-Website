@@ -17,6 +17,7 @@ REQUIRED_FIELDS = {
     "model_id", "revision", "provider", "modalities", "aspect_ratios",
     "max_width", "max_height", "max_pixels", "min_vram_mb", "runtime_image_digest", "enabled",
 }
+OPTIONAL_FIELDS = {"max_duration_seconds"}
 
 
 class ModelRegistryError(ValueError):
@@ -38,7 +39,7 @@ def validate_catalog(catalog: Any) -> list[dict[str, Any]]:
         if not isinstance(item, dict):
             raise ModelRegistryError("each model catalog entry must be an object")
         missing = REQUIRED_FIELDS - item.keys()
-        unknown = item.keys() - REQUIRED_FIELDS
+        unknown = item.keys() - REQUIRED_FIELDS - OPTIONAL_FIELDS
         if missing or unknown:
             details = []
             if missing:
