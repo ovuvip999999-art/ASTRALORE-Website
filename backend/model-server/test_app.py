@@ -62,6 +62,7 @@ class AuthTests(unittest.TestCase):
             "max_height": 512,
             "max_pixels": 262144,
             "min_vram_mb": 8000,
+            "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "a" * 64,
             "enabled": True,
         }]
         body = ModelRouteRequest(model_id="astra-image-test-v1", modality="image",
