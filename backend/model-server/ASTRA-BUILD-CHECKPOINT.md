@@ -495,3 +495,14 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - The reviewed image-safety candidate is image-only and has separate Gemma terms; the reviewed 12B multimodal candidate's published 24 GB VRAM requirement exceeds the previously measured T4 capacity and it is gated.
 - No classifier was installed, no weights were downloaded, no licence terms were accepted, and no service was configured. The fail-closed production guard remains unchanged.
 - The new candidate review commit is documentation-only. CI status is pending.
+
+
+## Moderation candidate source audit — 29 November 2026
+
+- Confirmed CI for the previous candidate-review checkpoint passed both jobs (run `46183017626`).
+- Audited the upstream openmoderate source at immutable repository commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`, package version `1.1.6`.
+- The package declares Apache-2.0, but dependency ranges are not exactly pinned. Its default OpenCLIP model uses the LAION ViT-B-32 pretrained identifier. The LAION model card lists MIT; however, the exact file/revision fetched by the package's loader has not yet been proven against a pinned artifact and checksum.
+- Found an important video integration limitation: frame sampling is not exhaustive (default 1 fps), and the result exposes a truncation flag while its convenience `is_safe` property only checks detected segments. Any ASTRA adapter would have to treat truncated/incomplete scans as indeterminate and fail closed.
+- Upstream security guidance recommends isolating video decoding of untrusted files in a restricted container. ASTRA must not expose URL fetching in a local prototype.
+- Updated `MODERATION-CANDIDATE-REVIEW.md` with the source pin, checkpoint provenance status, dependency lock/SBOM requirement, and video limitations (commit `0c7db7d9c6c124718311255fa4c9d7b6f76360b1`).
+- This is a source audit only. No package or weights installed/downloaded, no inference run, no production classifier approved, and generation remains disabled.
