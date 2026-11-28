@@ -476,4 +476,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Clarified internal error/doc wording: the moderation service must be configured and ready; this is not a parent-signature or owner-licence-review requirement.
 - Added `MODERATION-SERVICE-CONTRACT.md` documenting readiness, prompt/output routes, exact response schema, image/video requirements, fail-closed behavior, privacy/operational requirements, and current missing pieces.
 - The HTTPS transport and gate are implemented, but the actual classifier/service, endpoint, credentials, and live readiness check are not. Mocks are test-only and must never be treated as production moderation.
-- CI for these latest wording/documentation commits is pending. No moderation service was installed or configured; generation remains disabled.
+- CI for the moderation integration contract and wording commits passed both syntax and model-server jobs (run `46182752381`, commit `27a3c63a88bfa77af9f829ecd32b632ffbfd57f0`). No moderation service was installed or configured; generation remains disabled.
+
+
+## Moderation fail-closed regression coverage — 29 November 2026
+
+- Expanded `test_safety_gate.py` to verify generated video output is rejected for block/review/unknown/low-confidence decisions and provider failures.
+- Added regression coverage for NaN, positive/negative infinity, and out-of-range confidence values, plus symlink and invalid output modality rejection.
+- These are test-only contract checks. They do not provide or claim a real moderation classifier.
+- New test commit: `4bd1210a0a86e4cf174f82589395ca5aded64774`. CI for this commit is pending.
