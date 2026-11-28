@@ -20,6 +20,16 @@ from wan21_adapter import make_wan_factory
 MAX_REQUEST_BYTES = 1_000_000
 MODEL_ROOT = Path("/models")
 OUTPUT_ROOT = Path("/outputs")
+WAN_PRECISION_ENV = "ASTRA_WAN_PRECISION"
+WAN_PRECISIONS = {"bf16", "fp16"}
+
+
+def _wan_precision() -> str:
+    """Read precision only from trusted runtime-image configuration, never job input."""
+    precision = os.environ.get(WAN_PRECISION_ENV, "bf16")
+    if precision not in WAN_PRECISIONS:
+        raise EntrypointError("WAN_PRECISION_CONFIGURATION_INVALID")
+    return precision
 
 
 class EntrypointError(RuntimeError):
@@ -63,7 +73,7 @@ def _factory(runtime: str, model: dict[str, Any]):
     if runtime == "diffusers":
         return make_sd35_factory(model_dir=model_dir)(model)
     if runtime == "wan-video":
-        return make_wan_factory(model_dir=model_dir)(model)
+        return make_wan_factory(model_dir=model_dir, precision=_wan_precision())(model)
     raise EntrypointError("RUNTIME_NOT_ALLOWED")
 
 
