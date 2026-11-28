@@ -888,3 +888,12 @@ After the executor is verified, continue with host capability/preflight, model-l
 ## Wan Apache-2.0 licence clarification — 29 November 2026
 
 The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate as Apache-2.0. Apache 2.0 itself does not require a parent signature or gated click-through acceptance. ASTRA's earlier generic adult-owner attestation gate was an internal safeguard, not a requirement of that licence. A narrow code-owned exception now covers only model ID `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`, revision `0fad780a534b6463e45facd96134c9f345acfa5b`, and `apache-2.0`; all other models retain the existing review gate. This does not waive platform age/account terms, third-party component licences, Apache notices, safety/moderation, artifact verification, or infrastructure approval. No model weights have been downloaded and no inference has occurred; CI verification is pending.
+
+
+## Moderation integration contract — 29 November 2026
+
+- Audited the full worker path: `worker_process.py` loads the HTTPS moderation provider from environment, checks `/health/ready`, and only then constructs the worker. `worker_runner.py` checks prompts before generation and generated media before publishing. The worker refuses to claim jobs without adapters and a safety gate.
+- Clarified internal error/doc wording: the moderation service must be configured and ready; this is not a parent-signature or owner-licence-review requirement.
+- Added `MODERATION-SERVICE-CONTRACT.md` documenting readiness, prompt/output routes, exact response schema, image/video requirements, fail-closed behavior, privacy/operational requirements, and current missing pieces.
+- The HTTPS transport and gate are implemented, but the actual classifier/service, endpoint, credentials, and live readiness check are not. Mocks are test-only and must never be treated as production moderation.
+- CI for these latest wording/documentation commits is pending. No moderation service was installed or configured; generation remains disabled.
