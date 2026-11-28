@@ -94,7 +94,7 @@ class WorkerApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         response = self.client.post(
             "/internal/v1/worker/claim",
-            json={"worker_id": "worker-test"},
+            json=self.claim_body(),
             headers=self.headers("wrong-worker-token"),
         )
         self.assertEqual(response.status_code, 401)
@@ -128,7 +128,7 @@ class WorkerApiTests(unittest.TestCase):
     def test_equal_worker_tokens_fail_closed(self):
         with patch.dict(os.environ, {"ASTRA_PUBLIC_WORKER_TOKEN": WORKER_TOKEN}):
             response = self.client.post(
-                "/internal/v1/worker/claim", json={"worker_id": "worker-test"}, headers=self.headers()
+                "/internal/v1/worker/claim", json=self.claim_body(), headers=self.headers()
             )
         self.assertEqual(response.status_code, 503)
         self.assertIsNone(self.store.claim_args)
