@@ -590,8 +590,16 @@ After the executor is verified, continue with host capability/preflight, model-l
 - The CI result validates logical database scheduling only. No real GPU scheduling, host isolation, model inference, or production deployment was exercised. Migration 0014 remains unapplied to Supabase.
 
 
-## Per-process lease safety — implementation added, CI pending
-- GenerationWorker now claims exactly one job per polling cycle and processes that lease before another claim. It rejects batch sizes above one; the environment parser also rejects `ASTRA_WORKER_BATCH_SIZE` values above one before startup.
+## Per-process lease safety — CI verified 2026-11-28
+- GenerationWorker claims exactly one job per polling cycle and processes that lease before another claim. It rejects batch sizes above one; the environment parser also rejects `ASTRA_WORKER_BATCH_SIZE` values above one before startup.
 - This removes batch pre-claiming followed by sequential processing, which could let later leases expire while waiting. It limits each process to one active inference job.
-- Added regression tests for single-job claim behavior and rejection of unsafe batch-size configuration. Higher same-process concurrency remains disabled until GPU-memory-aware capacity budgeting, concurrent cancellation and lease supervision are designed and tested.
-- CI verification pending. No production settings or infrastructure were changed.
+- Added regression tests for single-job claim behavior and rejection of unsafe batch-size configuration.
+- CI run `46161622965` completed successfully on the implementation head: both `syntax` and `model-server` jobs passed. This verifies the configured CI checks only; it is not a real GPU inference test.
+- No production settings or infrastructure were changed.
+
+## GPU-aware scheduling — design checkpoint 2026-11-28
+- Added `docs/ASTRA_GPU_AWARE_SCHEDULING_DESIGN.md` (commit `666d1b799a6e8f3509e466494b22402fb3c29025`).
+- Identified the central gap: logical database slots and one-job-per-process do not stop multiple worker processes from targeting the same physical GPU and observing the same free VRAM.
+- The design specifies stable GPU UUID inventory, immutable model/runtime resource profiles based on measured peak VRAM, atomic device-scoped reservation + job claim, linked reservation/job leases, stale-agent handling, crash cleanup/quarantine, and preservation of internal/public fairness.
+- Implementation sequence begins with pure validation types, then a new unapplied migration and PostgreSQL contention/expiry tests, then host-agent and worker lifecycle integration.
+- This is design only. No migration, host agent, GPU reservation, model weights, moderation classifier, generation, deployment, or merge was activated. Existing generation flags remain off.
