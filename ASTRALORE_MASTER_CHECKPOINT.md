@@ -757,3 +757,12 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Validator now rejects a mismatched Diffusers metadata version or fingerprint; added regression tests. Fingerprints are hashes of a canonical metadata projection, not raw upstream file bytes and not model weights.
 - Official Wan pinned model-index page confirms the Wan pipeline, Diffusers metadata version, and component mapping. Official SD 3.5 model card confirms its Diffusers pipeline integration; its published model-index listing contains the expected component map. <https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers/blob/0fad780a534b6463e45facd96134c9f345acfa5b/model_index.json> and <https://huggingface.co/stabilityai/stable-diffusion-3.5-medium>.
 - **Next:** CI for the fingerprint gate; then implement Safetensors header-only validation (no tensor loading) and reject malformed shard indexes before any inference is considered.
+
+
+## Safetensors header and shard-index validation — 28 November 2026
+- Added bounded header-only Safetensors inspection: validates the 8-byte little-endian header length, UTF-8 JSON, duplicate keys, metadata types, dtype, shape, tensor byte counts, in-range offsets, and complete non-overlapping data-buffer coverage.
+- No tensor payload is loaded. The validator reads only the prefix and header, and caps the header at 64 MiB.
+- Added sharded index checks tying each tensor name to the exact shard header, requiring safe local shard names and exact shard/index inclusion in the model manifest.
+- Updated synthetic fixtures to contain valid minimal Safetensors headers; added regressions for truncated headers, duplicate keys, size mismatch, and data gaps.
+- References: official Safetensors format and dtype definitions. <https://github.com/safetensors/safetensors> and <https://github.com/safetensors/safetensors/blob/main/safetensors/src/tensor.rs>.
+- **Next:** CI for header/index validation; then add model component-to-shard-index discovery coverage and resource bounds for aggregate header parsing.
