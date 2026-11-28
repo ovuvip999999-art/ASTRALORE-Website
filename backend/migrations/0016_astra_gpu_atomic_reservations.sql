@@ -56,7 +56,8 @@ begin
   end if;
 
   v_reason := case
-    when new.last_error_code = 'WORKER_LEASE_EXPIRED' then 'lease_expired'
+    when (new.status = 'running' and new.lease_expires_at is not null and new.lease_expires_at <= now())
+      or new.last_error_code = 'WORKER_LEASE_EXPIRED' then 'lease_expired'
     when new.status = 'succeeded' then 'completed'
     when new.status = 'cancelled' then 'cancelled'
     else 'failed'
