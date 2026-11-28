@@ -1,0 +1,115 @@
+import json
+import unittest
+from unittest.mock import Mock
+
+import httpx
+
+from gpu_host_agent import (
+    GpuHostAgent,
+    GpuHostAgentConfig,
+    GpuHostAgentError,
+    parse_nvidia_smi_csv,
+)
+
+HOST = "gpu-host-test"
+GPU = "GPU-abcdef12-1234-1234-1234-123456789abc"
+RESERVATION = "55555555-5555-4555-8555-555555555555"
+TOKEN = "gpu-agent-secret-value-with-more-than-32-characters"
+
+
+class GpuHostAgentTests(unittest.TestCase):
+    def config(self):
+        return GpuHostAgentConfig("https://worker.example", TOKEN)
+
+    def test_nvidia_smi_parser_validates_stable_identity_and_memory(self):
+        parsed = parse_nvidia_smi_csv(
+            f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n"
+        )
+        self.assertEqual(parsed[0]["gpu_uuid"], GPU)
+        self.assertEqual(parsed[0]["total_vram_mb"], 24576)
+        self.assertEqual(parsed[0]["index"], 0)
+
+    def test_nvidia_smi_parser_rejects_duplicate_or_invalid_devices(self):
+        row = f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n"
+        with self.assertRaises(GpuHostAgentError):
+            parse_nvidia_smi_csv(row + row)
+        with self.assertRaises(GpuHostAgentError):
+            parse_nvidia_smi_csv("GPU-bad, Test GPU, 24576, 18000, 550.90, 0")
+
+    def test_agent_reconciles_only_after_docker_confirms_container_stopped_then_publishes(self):
+        api_calls = []
+        def api_handler(request):
+            api_calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+            if request.url.path.endswith("/reconcile/pending"):
+                return httpx.Response(200, json={"reservations": [{
+                    "reservation_id": RESERVATION, "gpu_uuid": GPU,
+                    "job_id": "22222222-2222-4222-8222-222222222222",
+                }]})
+            if request.url.path.endswith("/reconcile/confirm"):
+                return httpx.Response(200, json={"reservation_id": RESERVATION, "status": "confirmed_stopped"})
+            return httpx.Response(200, json={"device_id": "66666666-6666-4666-8666-666666666666", "status": "recorded"})
+
+        command_calls = []
+        def command_runner(args, **kwargs):
+            command_calls.append(args)
+            if args[1:3] == ["ps", "-aq"]:
+                return Mock(returncode=0, stdout="abcdef012345\n")
+            if args[1] == "inspect":
+                return Mock(returncode=0, stdout="false\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
+
+        agent = GpuHostAgent(
+            self.config(),
+            transport=httpx.MockTransport(api_handler),
+            run_command=command_runner,
+        )
+        result = agent.run_once()
+        self.assertEqual(result, {"reconciled_reservations": 1, "published_devices": 1})
+        self.assertEqual(len(command_calls), 3)
+        self.assertEqual(api_calls[0][1], "/internal/v1/gpu/reconcile/pending")
+        self.assertEqual(api_calls[1][1], "/internal/v1/gpu/reconcile/confirm")
+        self.assertEqual(api_calls[2][1], "/internal/v1/gpu/observe")
+        self.assertEqual(api_calls[1][2]["reservation_id"], RESERVATION)
+        self.assertEqual(api_calls[2][2]["gpu_uuid"], GPU)
+
+    def test_running_container_prevents_quarantine_release(self):
+        api_calls = []
+        def api_handler(request):
+            api_calls.append(request.url.path)
+            if request.url.path.endswith("/reconcile/pending"):
+                return httpx.Response(200, json={"reservations": [{
+                    "reservation_id": RESERVATION, "gpu_uuid": GPU,
+                    "job_id": "22222222-2222-4222-8222-222222222222",
+                }]})
+            return httpx.Response(200, json={"device_id": "66666666-6666-4666-8666-666666666666", "status": "recorded"})
+
+        def command_runner(args, **kwargs):
+            if args[1:3] == ["ps", "-aq"]:
+                return Mock(returncode=0, stdout="abcdef012345\n")
+            if args[1] == "inspect":
+                return Mock(returncode=0, stdout="true\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
+
+        agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
+        result = agent.run_once()
+        self.assertEqual(result["reconciled_reservations"], 0)
+        self.assertNotIn("/internal/v1/gpu/reconcile/confirm", api_calls)
+
+    def test_docker_failure_fails_closed_without_publishing_inventory(self):
+        api_calls = []
+        def api_handler(request):
+            api_calls.append(request.url.path)
+            return httpx.Response(200, json={"reservations": [{
+                "reservation_id": RESERVATION, "gpu_uuid": GPU,
+                "job_id": "22222222-2222-4222-8222-222222222222",
+            }]})
+        def command_runner(args, **kwargs):
+            return Mock(returncode=1, stdout="")
+        agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
+        with self.assertRaises(GpuHostAgentError):
+            agent.run_once()
+        self.assertEqual(api_calls, ["/internal/v1/gpu/reconcile/pending"])
+
+
+if __name__ == "__main__":
+    unittest.main()
