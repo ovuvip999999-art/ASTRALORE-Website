@@ -30,6 +30,7 @@ def build_generation_worker(
     asset_store: Any,
     worker_id: str,
     output_root: str | Path,
+    expected_gpu_uuid: str,
     batch_size: int = 1,
     lease_seconds: int = 120,
     heartbeat_interval: float = 20.0,
@@ -55,7 +56,11 @@ def build_generation_worker(
             for model in verified
             if model.get("license_reviewed_by_owner") is True
         )
-        run_host_preflight(sandbox_executor.config, required_vram_mb=required_vram_mb)
+        run_host_preflight(
+            sandbox_executor.config,
+            required_vram_mb=required_vram_mb,
+            expected_gpu_uuid=expected_gpu_uuid,
+        )
     except (RuntimeManifestError, HostPreflightError, OSError, ValueError):
         raise WorkerStartupError("ASTRA model manifest or trusted runtime registry failed verification.") from None
     except Exception:
