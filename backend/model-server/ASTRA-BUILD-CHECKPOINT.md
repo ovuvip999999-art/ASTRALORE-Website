@@ -453,3 +453,5 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - CI verification is pending. No catalog was enabled, no model weights were downloaded, and all generation/production guards remain unchanged.
 
 - Follow-up contract alignment: the standalone video request schema now accepts 1–5 seconds (rather than only exactly 5), with a regression test for a 1-second smoke request. Commits `a4440c0` and `8055949`; CI verification pending.
+
+- Initial CI exposed a strict-catalog allowlist omission for the new optional duration field; added it to the explicit optional-field set while retaining mandatory validation for video entries. Fix commit `0ddf2df`. The earlier CI failure is not treated as a pass; fresh CI is pending.
