@@ -91,7 +91,7 @@ def build_worker_from_env(environ: dict[str, str] | None = None) -> GenerationWo
             asset_store=asset_store,
             worker_id=_required(env, "ASTRA_WORKER_ID"),
             output_root=_required(env, "ASTRA_WORKER_OUTPUT_ROOT"),
-            batch_size=_bounded_int(env, "ASTRA_WORKER_BATCH_SIZE", 1, 1, 4),
+            batch_size=_bounded_int(env, "ASTRA_WORKER_BATCH_SIZE", 1, 1, 1),
             lease_seconds=_bounded_int(env, "ASTRA_WORKER_LEASE_SECONDS", 120, 30, 600),
             heartbeat_interval=float(env.get("ASTRA_WORKER_HEARTBEAT_SECONDS", "20")),
         )
