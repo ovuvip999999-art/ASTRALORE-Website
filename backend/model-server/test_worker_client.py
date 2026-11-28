@@ -13,17 +13,21 @@ from worker_client import (
 TOKEN = "private-worker-client-token-value-with-32chars"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
 LEASE_ID = "33333333-3333-4333-8333-333333333333"
+RESERVATION_ID = "55555555-5555-4555-8555-555555555555"
+GPU_UUID = "GPU-abcdef12-1234-1234-1234-123456789abc"
 
 
 class WorkerClientTests(unittest.TestCase):
     def config(self):
-        return WorkerClientConfig("https://worker.internal.example", TOKEN)
+        return WorkerClientConfig("https://worker.internal.example", TOKEN, "test-host", GPU_UUID)
 
     def test_config_requires_https_and_long_token(self):
         with self.assertRaises(WorkerClientError):
             WorkerClientConfig.from_env({
                 "ASTRA_WORKER_API_URL": "http://public.example",
                 "ASTRA_WORKER_TOKEN": TOKEN,
+                "ASTRA_GPU_HOST_ID": "test-host",
+                "ASTRA_GPU_UUID": GPU_UUID,
             })
         with self.assertRaises(WorkerClientError):
             WorkerClientConfig.from_env({
@@ -37,15 +41,18 @@ class WorkerClientTests(unittest.TestCase):
             self.assertEqual(request.headers["x-astra-worker-token"], TOKEN)
             body = json.loads(request.content)
             self.assertEqual(body["worker_id"], "worker-one")
-            self.assertEqual(body["batch_size"], 2)
+            self.assertEqual(body["host_id"], "test-host")
+            self.assertEqual(body["gpu_uuid"], GPU_UUID)
+            self.assertNotIn("batch_size", body)
             return httpx.Response(200, json={"jobs": [{
                 "id": JOB_ID,
                 "lease_token": LEASE_ID,
+                "gpu_reservation_id": RESERVATION_ID,
                 "modality": "image",
                 "request": {"compiled_prompt": "A blue planet"},
             }]})
         client = PrivateWorkerClient(self.config(), transport=httpx.MockTransport(handler))
-        jobs = client.claim(worker_id="worker-one", batch_size=2)
+        jobs = client.claim(worker_id="worker-one", batch_size=1)
         self.assertEqual(jobs[0]["id"], JOB_ID)
 
     def test_claim_rejects_invalid_parameters_and_malformed_response(self):
