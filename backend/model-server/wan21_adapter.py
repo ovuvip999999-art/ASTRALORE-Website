@@ -5,6 +5,7 @@ import hashlib
 from pathlib import Path
 from typing import Any
 
+from license_policy import model_license_gate_satisfied
 from runtime_errors import GenerationError
 
 MODEL_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
@@ -39,7 +40,7 @@ def _verified_model_directory(model: dict[str, Any], model_dir: str | Path) -> P
         model.get("model_id") != MODEL_ID
         or model.get("modality") != "video"
         or model.get("runtime") != "wan-video"
-        or model.get("license_reviewed_by_owner") is not True
+        or not model_license_gate_satisfied(model)
         or model.get("license_id") != "apache-2.0"
         or model.get("allow_remote_code") is not False
     ):
