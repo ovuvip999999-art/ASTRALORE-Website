@@ -36,13 +36,13 @@ class FakeAssetStore:
 
 
 class WorkerBootstrapTests(unittest.TestCase):
-    def build_manifest(self, root, *, owner_reviewed=True):
+    def build_manifest(self, root, *, owner_reviewed=True, model_id=MODEL_ID, revision=REVISION, license_id="test-license"):
         weight = Path(root) / "weights.bin"
         weight.write_bytes(b"ASTRA-TEST-WEIGHTS")
         payload = {
             "models": [{
-                "model_id": MODEL_ID,
-                "revision": REVISION,
+                "model_id": model_id,
+                "revision": revision,
                 "modality": "image",
                 "files": [{
                     "path": "weights.bin",
@@ -55,13 +55,13 @@ class WorkerBootstrapTests(unittest.TestCase):
                 "max_pixels": 262144,
                 "runtime": "diffusers",
                 "allow_remote_code": False,
-                "license_id": "test-license",
+                "license_id": license_id,
                 "license_reviewed_by_owner": owner_reviewed,
             }]
         }
         return json.dumps(payload)
 
-    def build(self, root, *, owner_reviewed=True, moderation=FakeModerationProvider(), executor=None):
+    def build(self, root, *, owner_reviewed=True, moderation=FakeModerationProvider(), executor=None, model_id=MODEL_ID, revision=REVISION, license_id="test-license"):
         client = FakeClient()
         sandbox = executor or DockerSandboxExecutor(
             config=SandboxConfig(
@@ -74,7 +74,7 @@ class WorkerBootstrapTests(unittest.TestCase):
             "gpu_free_vram_mb": 16000,
         }):
             worker = build_generation_worker(
-                manifest_json=self.build_manifest(root, owner_reviewed=owner_reviewed),
+                manifest_json=self.build_manifest(root, owner_reviewed=owner_reviewed, model_id=model_id, revision=revision, license_id=license_id),
                 model_root=root,
                 sandbox_executor=sandbox,
                 moderation_provider=moderation,
@@ -121,6 +121,21 @@ class WorkerBootstrapTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             with self.assertRaises(WorkerStartupError):
                 self.build(root, owner_reviewed=True, executor=object())
+
+
+    def test_startup_accepts_exact_pinned_wan_apache_model_without_owner_flag(self):
+        with tempfile.TemporaryDirectory() as root:
+            worker, _ = self.build(
+                root,
+                owner_reviewed=False,
+                model_id="Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+                revision="0fad780a534b6463e45facd96134c9f345acfa5b",
+                license_id="apache-2.0",
+            )
+            self.assertEqual(
+                list(worker.adapters),
+                [("Wan-AI/Wan2.1-T2V-1.3B-Diffusers", "0fad780a534b6463e45facd96134c9f345acfa5b")],
+            )
 
     def test_startup_refuses_host_preflight_failure(self):
         with tempfile.TemporaryDirectory() as root:
