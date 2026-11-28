@@ -24,7 +24,7 @@ RUN python -m pip install --no-cache-dir -r requirements-runtime.txt \
 COPY runtime_errors.py runtime_manifest.py runtime_registry.py ./
 COPY sd35_adapter.py wan21_adapter.py astra_sandbox_entrypoint.py ./
 RUN python -m py_compile runtime_errors.py runtime_manifest.py runtime_registry.py sd35_adapter.py wan21_adapter.py astra_sandbox_entrypoint.py \
-    && python -c "import astra_sandbox_entrypoint, diffusers, transformers; from diffusers import AutoModel, StableDiffusion3Pipeline, WanPipeline; from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler; from diffusers.utils import export_to_video; assert callable(StableDiffusion3Pipeline.from_pretrained); assert callable(WanPipeline.from_pretrained); assert callable(AutoModel.from_pretrained); assert callable(UniPCMultistepScheduler.from_config); assert callable(export_to_video); print('ASTRA runtime compatibility OK')"
+    && python -c "import astra_sandbox_entrypoint, diffusers, transformers; from diffusers import AutoencoderKLWan, StableDiffusion3Pipeline, WanPipeline; from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler; from diffusers.utils import export_to_video; assert callable(StableDiffusion3Pipeline.from_pretrained); assert callable(WanPipeline.from_pretrained); assert diffusers.__version__ == '0.33.0'; assert callable(AutoencoderKLWan.from_pretrained); assert callable(UniPCMultistepScheduler.from_config); assert callable(export_to_video); print('ASTRA runtime compatibility OK')"
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin astra
 USER 10001:10001
