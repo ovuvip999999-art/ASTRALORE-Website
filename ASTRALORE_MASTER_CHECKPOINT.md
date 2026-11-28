@@ -662,3 +662,13 @@ After the executor is verified, continue with host capability/preflight, model-l
 - CI run `46165824096` passed both syntax and model-server jobs on commit `5bba116a3d1bb23d4258c634737e2dc40d7424fc`, including migration 0018 and mocked host-agent tests. Latest docs-only head `8ae91e3` triggered fresh CI run `46165874916` (still running at last poll).
 - **Still required before enabling:** real authorized GPU host test, UUID-to-local-index verification, and a final migration retiring the legacy logical-only claim RPC once all legacy tests/callers are migrated. Agent API, worker API, and generation flags remain off.
 - No model weights/classifier, real inference, production Supabase migration, deployment, or merge has occurred.
+
+
+## GPU UUID-to-local-index identity verification — implementation + CI pending (2026-11-28)
+- Extended `host_preflight.py` to query `nvidia-smi --query-gpu=index,uuid,memory.total,memory.free`, require a syntactically valid expected NVIDIA UUID, and compare the exact UUID reported for the configured numeric GPU index against that expected identity.
+- The CUDA container probe is not started if the selected index is missing, the UUID output is malformed, or the UUID does not match. Successful preflight returns the verified GPU UUID.
+- Threaded mandatory `ASTRA_GPU_UUID` from the worker process environment through `worker_bootstrap.py` into host preflight. The standalone preflight CLI now also requires `--gpu-uuid`.
+- Added mocked tests for the UUID query, matching identity, mismatch fail-closed behavior, invalid expected UUID, and worker bootstrap propagation.
+- Latest head at implementation time: `2daf126b21e15586f646576b282a8d17cc8fadc8`. GitHub Actions run `46166952247`: syntax job passed; model-server job was still initializing its PostgreSQL service at last check. CI is not yet fully verified.
+- This remains mocked CI coverage only. No real NVIDIA host/Docker test has run; no GPU has been rented or provisioned. Migrations remain unapplied, no weights/classifier/inference/deployment, no merge.
+- **Next:** confirm model-server CI result, fix any failures, then move to legacy logical-claim RPC retirement only after confirming all remaining callers and tests have migrated.
