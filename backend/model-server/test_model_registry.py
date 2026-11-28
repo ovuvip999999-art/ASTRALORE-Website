@@ -51,6 +51,37 @@ class ModelRegistryTests(unittest.TestCase):
             route_model([model()], model_id="astra-image-test-v1", modality="image",
                         aspect_ratio="1:1", width=2048, height=2048)
 
+    def test_video_model_duration_capability_is_required_and_enforced(self):
+        video = model(
+            model_id="astra-video-test-v1",
+            modalities=["video"],
+            aspect_ratios=["16:9"],
+            max_width=832,
+            max_height=480,
+            max_pixels=399360,
+            max_duration_seconds=5,
+        )
+        result = route_model(
+            [video], model_id="astra-video-test-v1", modality="video",
+            aspect_ratio="16:9", width=832, height=480, duration_seconds=1,
+        )
+        self.assertEqual(result["duration_seconds"], 1)
+        self.assertEqual(result["max_duration_seconds"], 5)
+        with self.assertRaises(ModelRegistryError):
+            route_model(
+                [video], model_id="astra-video-test-v1", modality="video",
+                aspect_ratio="16:9", width=832, height=480, duration_seconds=6,
+            )
+        with self.assertRaises(ModelRegistryError):
+            route_model(
+                [video], model_id="astra-video-test-v1", modality="video",
+                aspect_ratio="16:9", width=832, height=480,
+            )
+        without_cap = dict(video)
+        without_cap.pop("max_duration_seconds")
+        with self.assertRaises(ModelRegistryError):
+            validate_catalog([without_cap])
+
     def test_dimension_ratio_mismatch_is_rejected(self):
         with self.assertRaises(ModelRegistryError):
             route_model([model()], model_id="astra-image-test-v1", modality="image",
