@@ -6,6 +6,7 @@ downloads weights, or claims that inference will succeed.
 from __future__ import annotations
 
 import argparse
+import errno
 import hashlib
 import json
 import os
@@ -95,7 +96,9 @@ def _open_regular_file_nofollow(path: Path, *, unsafe_error: str, read_error: st
     try:
         fd = os.open(path, flags)
         info = os.fstat(fd)
-    except OSError:
+    except OSError as exc:
+        if exc.errno == errno.ELOOP:
+            raise ModelReadinessError(unsafe_error) from None
         raise ModelReadinessError(read_error) from None
     if not stat.S_ISREG(info.st_mode):
         os.close(fd)
