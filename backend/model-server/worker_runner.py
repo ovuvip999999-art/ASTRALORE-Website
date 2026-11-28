@@ -46,8 +46,8 @@ class GenerationWorker:
     ) -> None:
         if not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100:
             raise ValueError("worker_id must contain 1–100 characters.")
-        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 4:
-            raise ValueError("batch_size must be between 1 and 4.")
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size != 1:
+            raise ValueError("batch_size must be exactly 1 until bounded concurrent GPU execution is implemented.")
         if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 600:
             raise ValueError("lease_seconds must be between 30 and 600.")
         if not isinstance(heartbeat_interval, (int, float)) or not 1 <= heartbeat_interval <= lease_seconds / 3:
@@ -75,7 +75,7 @@ class GenerationWorker:
         self.safety_gate = safety_gate
         self.worker_id = worker_id.strip()
         self.output_root = root
-        self.batch_size = batch_size
+        self.batch_size = 1
         self.lease_seconds = lease_seconds
         self.heartbeat_interval = float(heartbeat_interval)
 
@@ -84,16 +84,18 @@ class GenerationWorker:
         # explicitly registered, exact-revision inference adapter exists.
         if not self.adapters or self.safety_gate is None:
             return 0
+        # Do not pre-claim jobs that would wait locally while their lease clocks run.
         jobs = self.client.claim(
             worker_id=self.worker_id,
-            batch_size=self.batch_size,
+            batch_size=1,
             lease_seconds=self.lease_seconds,
         )
-        processed = 0
-        for job in jobs:
-            self._process_job(job)
-            processed += 1
-        return processed
+        if not isinstance(jobs, list) or len(jobs) > 1:
+            raise RuntimeError("Worker claim exceeded the single-job execution limit.")
+        if not jobs:
+            return 0
+        self._process_job(jobs[0])
+        return 1
 
     def _heartbeat_loop(
         self,
