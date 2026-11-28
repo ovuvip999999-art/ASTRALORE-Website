@@ -59,11 +59,9 @@ where exists (
     and r.release_reason = 'lease_expired'
 );
 
--- The logical-only claim RPC must not remain available as a bypass once the
--- worker moves to GPU-bound claims. No worker API should call this RPC.
-revoke all on function public.astra_claim_generation_jobs_v2(text,text,integer,integer)
-  from public, anon, authenticated, service_role;
-drop function if exists public.astra_claim_generation_jobs_v2(text,text,integer,integer);
+-- The legacy claim RPC remains present until the worker API/client is switched
+-- atomically to GPU-bound claims in a later migration. The worker API stays
+-- disabled by default; migration 0018 will close the old path with that switch.
 
 comment on function public.astra_sync_gpu_reservation_from_job() is
   'Synchronizes reservation leases. Expired worker leases permanently quarantine the physical GPU until trusted host-side reconciliation verifies sandbox termination.';
