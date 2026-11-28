@@ -240,12 +240,12 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (claimed["gpu_reservation_id"],),
             ).fetchone()
             device = admin.execute(
-                "select quarantined_until from public.astra_gpu_devices where id = %s",
+                "select quarantined_until::text as quarantined_until from public.astra_gpu_devices where id = %s",
                 (device_id,),
             ).fetchone()
         self.assertIsNotNone(reservation["released_at"])
         self.assertEqual(reservation["release_reason"], "lease_expired")
-        self.assertGreater(device["quarantined_until"], datetime.now(timezone.utc))
+        self.assertEqual(device["quarantined_until"], "infinity")
 
     def test_gpu_observation_rpc_records_fresh_device_and_ignores_older_updates(self):
         with self.connect("service_role") as conn:
