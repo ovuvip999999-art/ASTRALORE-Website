@@ -27,6 +27,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0017_astra_gpu_crash_quarantine.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0018_astra_gpu_host_reconciliation.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0019_retire_logical_only_worker_claims.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0020_drop_logical_only_worker_claims.sql",
 ]
 
 
