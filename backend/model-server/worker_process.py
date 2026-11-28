@@ -1,8 +1,8 @@
 """Environment-driven ASTRA worker process and graceful polling loop.
 
 This process is separate from the API server. Startup validates private
-services, model files, moderation readiness, Docker image digest and GPU
-availability before it can claim a generation job.
+services, model files, moderation readiness, Docker image digest and the
+configured NVIDIA GPU UUID/index identity before it can claim a generation job.
 """
 from __future__ import annotations
 
@@ -63,6 +63,7 @@ def build_worker_from_env(environ: dict[str, str] | None = None) -> GenerationWo
     try:
         model_root = Path(_required(env, "ASTRA_MODEL_ROOT"))
         manifest = _read_manifest(_required(env, "ASTRA_RUNTIME_MANIFEST_PATH"))
+        expected_gpu_uuid = _required(env, "ASTRA_GPU_UUID")
         limits = SandboxLimits(
             memory_bytes=_bounded_int(env, "ASTRA_SANDBOX_MEMORY_BYTES", 16 * 1024**3, 4 * 1024**3, 128 * 1024**3),
             cpu_count=float(env.get("ASTRA_SANDBOX_CPU_COUNT", "4")),
@@ -91,6 +92,7 @@ def build_worker_from_env(environ: dict[str, str] | None = None) -> GenerationWo
             asset_store=asset_store,
             worker_id=_required(env, "ASTRA_WORKER_ID"),
             output_root=_required(env, "ASTRA_WORKER_OUTPUT_ROOT"),
+            expected_gpu_uuid=expected_gpu_uuid,
             batch_size=_bounded_int(env, "ASTRA_WORKER_BATCH_SIZE", 1, 1, 1),
             lease_seconds=_bounded_int(env, "ASTRA_WORKER_LEASE_SECONDS", 120, 30, 600),
             heartbeat_interval=float(env.get("ASTRA_WORKER_HEARTBEAT_SECONDS", "20")),
@@ -120,8 +122,6 @@ def run_worker_loop(
         try:
             processed = worker.run_once()
         except Exception:
-            # Keep the long-lived process alive, but never expose exception
-            # details that may contain remote response data or secrets.
             print("ASTRA_WORKER_LOOP_ERROR", flush=True)
             stop_event.wait(backoff)
             backoff = min(float(max_backoff_seconds), backoff * 2)
