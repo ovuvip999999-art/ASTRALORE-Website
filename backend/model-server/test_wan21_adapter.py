@@ -43,6 +43,7 @@ class FakeGenerator:
 class FakeTorch:
     float32 = "float32"
     bfloat16 = "bfloat16"
+    float16 = "float16"
     cuda = FakeCuda()
     Generator = FakeGenerator
 
@@ -144,7 +145,7 @@ class WanAdapterTests(unittest.TestCase):
         manifest = load_manifest_json(json.dumps(payload))
         return verify_model_artifacts(manifest, model_root=root)[0]
 
-    def load_adapter(self, model, root, torch_module=FakeTorch):
+    def load_adapter(self, model, root, torch_module=FakeTorch, precision="bf16"):
         FakeExporter.calls.clear()
         return Wan21T2VAdapter.load(
             model,
@@ -154,6 +155,7 @@ class WanAdapterTests(unittest.TestCase):
             scheduler_class=FakeScheduler,
             exporter=FakeExporter.export,
             torch_module=torch_module,
+            precision=precision,
         )
 
     def test_loads_only_verified_local_weights_with_cpu_offload_and_480p_scheduler(self):
@@ -168,6 +170,7 @@ class WanAdapterTests(unittest.TestCase):
         self.assertTrue(FakePipelineClass.options["use_safetensors"])
         self.assertEqual(FakeWanVae.options["dtype"], FakeTorch.float32)
         self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.bfloat16)
+        self.assertEqual(adapter.precision, "bf16")
         self.assertEqual(FakeScheduler.options["flow_shift"], 3.0)
         self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
         self.assertTrue(FakePipelineClass.pipeline.progress_disabled)
@@ -196,6 +199,27 @@ class WanAdapterTests(unittest.TestCase):
             low_gpu = SimpleNamespace(cuda=FakeCuda(free_mb=2048, bf16=True), bfloat16="bf16", float32="f32")
             with self.assertRaises(WanAdapterError):
                 self.load_adapter(model, root, low_gpu)
+
+    def test_fp16_is_explicit_opt_in_and_does_not_require_bf16_support(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = self.build_model(root)
+            no_bf16 = SimpleNamespace(
+                cuda=FakeCuda(bf16=False),
+                float16=FakeTorch.float16,
+                float32=FakeTorch.float32,
+                Generator=FakeGenerator,
+                inference_mode=FakeTorch.inference_mode,
+            )
+            adapter = self.load_adapter(model, root, torch_module=no_bf16, precision="fp16")
+        self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.float16)
+        self.assertEqual(adapter.precision, "fp16")
+        self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
+
+    def test_unknown_precision_is_rejected(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = self.build_model(root)
+            with self.assertRaises(WanAdapterError):
+                self.load_adapter(model, root, precision="fp32")
 
     def test_load_rechecks_checksums_and_rejects_undeclared_files(self):
         with tempfile.TemporaryDirectory() as root:
