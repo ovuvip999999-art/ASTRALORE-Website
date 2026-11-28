@@ -732,3 +732,12 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Replaced the generic `AutoModel` VAE loader in `wan21_adapter.py` with the explicit `AutoencoderKLWan` class used by the Wan pipeline integration. The runtime image compatibility check now requires `AutoencoderKLWan` as well.
 - Updated mocked adapter and runtime-build tests to verify the revised API contract. No model weights downloaded, no Docker image built, no GPU used, no inference run, no deployment, and no migration applied.
 - **Next:** run CI for the adapter/runtime contract change. If green, inspect the official model repository's pinned revision/component metadata and validate the offline package profile against that exact revision before any model artifact staging.
+
+
+## Exact model component metadata validation — 28 November 2026
+- Reviewed the official Wan2.1 T2V 1.3B Diffusers model index and component directories. The current published model index declares `WanPipeline`, `UniPCMultistepScheduler`, `UMT5EncoderModel`, `T5TokenizerFast`, `WanTransformer3DModel`, and `AutoencoderKLWan`; the repository exposes the expected scheduler/text_encoder/tokenizer/transformer/vae component folders and safetensors shards.
+- Reviewed the published SD 3.5 Medium Diffusers layout: StableDiffusion3Pipeline, FlowMatchEulerDiscreteScheduler, two CLIPTextModelWithProjection encoders, T5EncoderModel, CLIPTokenizer pairs, T5TokenizerFast, SD3Transformer2DModel and AutoencoderKL.
+- Hardened `model_readiness.py` to compare each `model_index.json` component declaration exactly (library + class), not only the pipeline class and folder names. Added regressions for incorrect and missing component declarations; synthetic fixtures now use the published component maps.
+- Updated README and this checkpoint. This is metadata/layout validation only; it does not parse tensor shapes, load weights, establish upstream revision integrity, or run inference. Exact immutable model revisions still must be selected and pinned before staging; no weights downloaded.
+- Sources reviewed: official Wan2.1 T2V 1.3B model index and component trees; Stability AI SD 3.5 Medium model card and published Diffusers file layout.
+- **Next:** run CI for exact component-map validation. If green, add an upstream-revision lock and metadata-only lock verification for the approved model commits before any artifact staging.
