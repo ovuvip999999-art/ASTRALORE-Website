@@ -43,7 +43,7 @@ class VideoRequest(BaseModel):
     task: Literal["video"]
     prompt: str = Field(min_length=5, max_length=1000)
     aspectRatio: Literal["1:1", "9:16", "16:9"]
-    durationSeconds: Literal[5]
+    durationSeconds: Literal[1, 2, 3, 4, 5]
     resolution: Literal["480p"]
     output: Literal["https-url"]
 
