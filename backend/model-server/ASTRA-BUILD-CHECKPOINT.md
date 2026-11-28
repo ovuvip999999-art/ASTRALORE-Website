@@ -506,3 +506,14 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Upstream security guidance recommends isolating video decoding of untrusted files in a restricted container. ASTRA must not expose URL fetching in a local prototype.
 - Updated `MODERATION-CANDIDATE-REVIEW.md` with the source pin, checkpoint provenance status, dependency lock/SBOM requirement, and video limitations (commit `0c7db7d9c6c124718311255fa4c9d7b6f76360b1`).
 - This is a source audit only. No package or weights installed/downloaded, no inference run, no production classifier approved, and generation remains disabled.
+
+
+## Wan licence-gate adapter consistency fix — 29 November 2026
+
+- A source audit found the final Wan adapter still directly required `license_reviewed_by_owner=true`, despite the shared code-owned policy allowing the exact pinned Wan Apache-2.0 revision without that redundant flag.
+- Updated `wan21_adapter.py` to use the shared `model_license_gate_satisfied` policy at the final load boundary. The exception remains restricted to the exact model ID, revision, and licence; other revisions and licences still fail without owner attestation.
+- Added regression tests for: exact pinned revision accepted with the flag false; a different revision rejected; and the exact revision with a different licence rejected.
+- Corrected runbook wording so the generated verified manifest keeps `license_reviewed_by_owner=false` for this exact model.
+- Commits: adapter `4c24c5c5037e4fd0434c7efaeb5ecb7e9146c400`; tests `334e53b40263f683b3e4372c19d7b72c78056688`; runbook `53d9094e84b148e3a7fe1e11f70d112e07b18652`.
+- This fixes a real code-path inconsistency; it does not waive platform age/account terms, third-party component licences, verified artifact hashes, hardware preflight, moderation, or runtime approval. No model weights downloaded and no inference run.
+- CI for these latest commits is pending.
