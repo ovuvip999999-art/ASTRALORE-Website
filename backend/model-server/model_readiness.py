@@ -83,7 +83,15 @@ class ModelReadinessError(ValueError):
 
 def _open_regular_file_nofollow(path: Path, *, unsafe_error: str, read_error: str):
     """Open one regular file without following a final-component symlink."""
-    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
+    nofollow = getattr(os, "O_NOFOLLOW", 0)
+    if not nofollow:
+        try:
+            preopen = path.lstat()
+        except OSError:
+            raise ModelReadinessError(read_error) from None
+        if stat.S_ISLNK(preopen.st_mode):
+            raise ModelReadinessError(unsafe_error)
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | nofollow
     try:
         fd = os.open(path, flags)
         info = os.fstat(fd)
@@ -236,12 +244,13 @@ def _read_safetensors_header(path: Path, *, budget: dict[str, int] | None = None
             raise ModelReadinessError("MODEL_SAFETENSORS_AGGREGATE_HEADER_LIMIT")
         if header_size > info.st_size - 8:
             raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_TRUNCATED")
-        raw_header = b""
-        while len(raw_header) < header_size:
-            chunk = os.read(fd, min(65536, header_size - len(raw_header)))
+        header_chunks = bytearray()
+        while len(header_chunks) < header_size:
+            chunk = os.read(fd, min(65536, header_size - len(header_chunks)))
             if not chunk:
                 raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
-            raw_header += chunk
+            header_chunks.extend(chunk)
+        raw_header = bytes(header_chunks)
         _verify_fd_unchanged(fd, info)
         if not raw_header.startswith(b"{"):
             raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
