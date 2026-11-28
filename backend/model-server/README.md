@@ -516,7 +516,7 @@ The worker control API now calls `astra_claim_generation_job_on_gpu` instead of 
 
 Model catalog entries must now include an immutable `runtime_image_digest`. Queue admission stores that exact digest in the job request so the database can match the job to the approved benchmark profile. The sandbox adapter forwards only the reservation identifier into the supervised executor, which labels each Docker container with `astra.job_id` and `astra.reservation_id`. These labels are the lookup key for future host-side crash reconciliation; lease tokens and owner/storage secrets never enter the container payload.
 
-**Not yet production-ready:** no trusted GPU inventory publisher or container reconciliation agent exists. The GPU device must already be registered/enabled and its profile reviewed/enabled by an administrator; the worker/API flags remain off. Expired leases now quarantine GPUs indefinitely. The old logical claim RPC remains temporarily for legacy integration tests/compatibility and must be removed in the same database cutover that retires every legacy caller. Do not start or enable a real worker until host telemetry, UUID-to-local-index verification, sandbox-stop reconciliation, and the atomic claim cutover are tested together.
+**Not yet production-ready:** no trusted GPU inventory publisher or container reconciliation agent exists. The GPU device must already be registered/enabled and its profile reviewed/enabled by an administrator; the worker/API flags remain off. Expired leases now quarantine GPUs indefinitely. Migration 0019 revokes execution of the legacy logical-only claim RPC from public, anon, authenticated, and service_role. The obsolete Python queue-store method was removed; only owner-run historical PostgreSQL regression tests still exercise the SQL function. It cannot be called by runtime roles. A future cleanup can drop the function once equivalent historical tests are fully GPU-backed. Do not start or enable a real worker until host telemetry, UUID-to-local-index verification, sandbox-stop reconciliation, and the atomic claim path are tested together.
 
 
 ## Trusted GPU host inventory + crash reconciliation (migration 0018)
@@ -540,3 +540,12 @@ The GPU-agent API uses a separate `ASTRA_GPU_AGENT_TOKEN`, `ASTRA_GPU_AGENT_HOST
 Before the worker can become ready, host preflight now requires `ASTRA_GPU_UUID` and queries NVIDIA with `nvidia-smi --query-gpu=index,uuid,memory.total,memory.free`. It requires the UUID reported for the configured `ASTRA_GPU_DEVICE` index to exactly match the configured stable UUID; a mismatch or malformed identity fails closed before the CUDA container probe. The preflight result includes the verified UUID. The standalone preflight CLI also requires `--gpu-uuid`.
 
 This protects against numeric GPU indices changing their physical-card mapping after host or driver changes. It does not replace the real-host test: a permitted NVIDIA host and Docker runtime are still required to verify actual hardware behavior.
+
+
+## Legacy logical-only claim retirement (migration 0019)
+
+Migration `0019_retire_logical_only_worker_claims.sql` revokes execution of `astra_claim_generation_jobs_v2` from `public`, `anon`, `authenticated`, and `service_role`. The Python `SupabaseQueueStore.claim_jobs` method and its unit-test path have been removed; worker clients use only `claim_gpu_job`, which requires a physical host/GPU identity and a reservation UUID.
+
+The SQL function is retained temporarily for historical PostgreSQL regression tests of the original origin/capacity/lease logic. Those tests call it as the database owner, not as a runtime role. A dedicated test verifies that `service_role` receives insufficient privilege. This is an intermediate retirement step, not a schema drop; the function can be dropped after the historical tests are replaced with equivalent GPU-backed tests.
+
+Migration 0019 has not been applied to Supabase. No production behavior changes until an administrator separately reviews and applies the migration.
