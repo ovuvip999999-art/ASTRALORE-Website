@@ -143,7 +143,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
     def enqueue_gpu_job(self, conn, *, key, request_origin="internal"):
         return self.enqueue(
             conn, key=key, request_origin=request_origin,
-            request={"prompt": "GPU reservation test", "model_revision": "d" * 40,\n                    "runtime_image_digest": "registry.example/astra@sha256:" + "e" * 64},
+            request={"prompt": "GPU reservation test", "model_revision": "d" * 40,
+                    "runtime_image_digest": "registry.example/astra@sha256:" + "e" * 64},
         )
 
     def claim_on_gpu(self, conn, worker, host_id, gpu_uuid, request_origin="internal"):
