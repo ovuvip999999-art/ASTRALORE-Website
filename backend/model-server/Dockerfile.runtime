@@ -1,11 +1,11 @@
 # Official PyTorch 2.5.1 CUDA 12.4 runtime, linux/amd64 manifest digest:
 # pytorch/pytorch@sha256:c8268a92a69bd500f8be0e665b2630ee006dadaf7bfbc24249141b15ff622755
 ARG PYTORCH_BASE_IMAGE
-ARG ASTRA_WAN_PRECISION=bf16
 FROM ${PYTORCH_BASE_IMAGE}
+ARG ASTRA_WAN_PRECISION=bf16
 
 # Trusted image-build setting only; never supplied by a generation request.
-ENV ASTRA_WAN_PRECISION=${ASTRA_WAN_PRECISION} \\
+ENV ASTRA_WAN_PRECISION=${ASTRA_WAN_PRECISION} \
     PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     HF_HUB_OFFLINE=1 \
@@ -22,7 +22,7 @@ WORKDIR /opt/astra
 COPY requirements-runtime.txt ./
 RUN python -m pip install --no-cache-dir -r requirements-runtime.txt \
     && python -m pip check \
-    && python -c "import os; assert os.environ.get('ASTRA_WAN_PRECISION') in {'bf16', 'fp16'}" \\
+    && python -c "import os; assert os.environ.get('ASTRA_WAN_PRECISION') in {'bf16', 'fp16'}" \
     && python -c "import torch; assert torch.__version__.split('+')[0] == '2.5.1'; assert torch.version.cuda and torch.version.cuda.startswith('12.4')"
 
 COPY runtime_errors.py runtime_manifest.py runtime_registry.py ./
