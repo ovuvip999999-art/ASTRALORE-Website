@@ -579,3 +579,8 @@ The offline readiness profiles now require exact upstream commit IDs:
 - Wan2.1 T2V 1.3B Diffusers: `0fad780a534b6463e45facd96134c9f345acfa5b`
 
 A manifest referencing any other revision is rejected before package inspection. These pins identify reviewed upstream metadata snapshots, not an approval to download/use gated weights. SD 3.5's access and Stability Community License review remain separate owner/guardian decisions; `license_reviewed_by_owner` remains false by default. Changing a pin requires deliberate review of the new upstream model index, component layout, license, and immutable commit.
+
+
+## Pinned model-index metadata fingerprints
+
+In addition to immutable model commit IDs and component-class checks, the readiness validator fingerprints a canonical JSON projection containing `_class_name`, `_diffusers_version`, and every required component declaration. This projection is serialized with sorted keys and compact separators, so harmless JSON whitespace/key-order changes do not alter the digest. A changed pipeline class, component mapping, or Diffusers metadata version fails closed. The expected digests are code-owned profile constants; they are not hashes of the full upstream file bytes and do not validate model weight tensors.
