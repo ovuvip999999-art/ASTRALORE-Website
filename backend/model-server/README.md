@@ -463,3 +463,8 @@ Migration `0014_astra_worker_capacity_fairness.sql` adds service-role-only logic
 Capacity accounting and claims are serialized with a transaction-scoped advisory lock before counting running jobs and selecting rows. This prevents concurrent internal/public claim requests from oversubscribing the configured logical limit. Expired leases are recovered before occupancy is counted. Administrators may adjust the singleton row's `global_slots` and `public_slots`; the database constraint requires public capacity to remain below global capacity.
 
 These are database-enforced logical concurrency slots, not dedicated physical GPU reservations, GPU-memory isolation, autoscaling, or a guarantee of available compute. The default values are conservative placeholders and must be benchmarked against the actual host before deployment. Migration 0014 is a repository artifact only and has not been applied to Supabase. No worker process or GPU host is provisioned by this change.
+
+
+### Per-process lease safety
+
+Each worker process claims exactly one job per polling cycle and completes or safely fails that lease before it can claim another. `ASTRA_WORKER_BATCH_SIZE` is restricted to `1`; values above one fail startup. This avoids claiming multiple leases and then processing them sequentially while later lease timers expire. It also keeps one inference container active per worker process/GPU by default. Higher per-process concurrency is intentionally disabled until GPU-memory-aware scheduling and cancellation/lease supervision are implemented and benchmarked. To scale logical throughput, use separately capacity-limited worker processes/hosts rather than increasing a single process's batch size. This does not create or guarantee additional physical GPU capacity.
