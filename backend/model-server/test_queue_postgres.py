@@ -1,6 +1,7 @@
 import json
 import os
 import unittest
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import UUID
@@ -21,6 +22,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0013_astra_origin_scoped_worker_claims.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0014_astra_worker_capacity_fairness.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0015_astra_gpu_resource_registry.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0016_astra_gpu_atomic_reservations.sql",
 ]
 
 
@@ -82,6 +84,7 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
 
     def setUp(self):
         with psycopg.connect(DSN, autocommit=True) as conn:
+            conn.execute("delete from public.astra_gpu_reservations")
             conn.execute("delete from public.astra_generation_jobs")
             conn.execute("delete from public.astra_gpu_devices")
             conn.execute("delete from public.astra_model_resource_profiles")
@@ -110,6 +113,133 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             (worker, request_origin),
         ).fetchone()
 
+
+
+    def register_gpu_for_test(self, *, free_vram_mb=18000):
+        host_id = "host-gpu-atomic-test"
+        gpu_uuid = "GPU-abcdef12-1234-1234-1234-123456789abc"
+        with self.connect("service_role") as conn:
+            device_id = conn.execute(
+                """select public.astra_record_gpu_observation(
+                   %s, %s, %s, %s, %s, %s, now()) as id""",
+                (host_id, gpu_uuid, "NVIDIA Test GPU", 24576, free_vram_mb, "550.90"),
+            ).fetchone()["id"]
+            profile_id = conn.execute(
+                """select public.astra_record_model_resource_profile(
+                   %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) as id""",
+                ("astra-image-test", "d" * 40,
+                 "registry.example/astra@sha256:" + "e" * 64, "image",
+                 8000, 2000, 10000, 3, "NVIDIA Test GPU", "550.90", "f" * 64),
+            ).fetchone()["id"]
+        with self.connect() as admin:
+            admin.execute("update public.astra_gpu_devices set enabled = true where id = %s", (device_id,))
+            admin.execute(
+                "update public.astra_model_resource_profiles set owner_reviewed = true, enabled = true where id = %s",
+                (profile_id,),
+            )
+        return host_id, gpu_uuid, device_id
+
+    def enqueue_gpu_job(self, conn, *, key, request_origin="internal"):
+        return self.enqueue(
+            conn, key=key, request_origin=request_origin,
+            request={"prompt": "GPU reservation test", "model_revision": "d" * 40},
+        )
+
+    def claim_on_gpu(self, conn, worker, host_id, gpu_uuid, request_origin="internal"):
+        return conn.execute(
+            """select * from public.astra_claim_generation_job_on_gpu(%s, %s, %s, %s, 90)""",
+            (worker, request_origin, host_id, gpu_uuid),
+        ).fetchone()
+
+    def test_gpu_claim_atomically_reserves_device_and_job_heartbeat_releases_it(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            created = self.enqueue_gpu_job(conn, key="gpu-atomic-job-0001")
+            claimed = self.claim_on_gpu(conn, "gpu-worker-1", host_id, gpu_uuid)
+            self.assertEqual(claimed["id"], created["id"])
+            self.assertIsNotNone(claimed["gpu_reservation_id"])
+            reservation = conn.execute(
+                "select * from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertEqual(reservation["gpu_device_id"], device_id)
+            self.assertEqual(reservation["job_id"], created["id"])
+            self.assertIsNone(reservation["released_at"])
+
+            heartbeat = conn.execute(
+                "select * from public.astra_heartbeat_generation_job(%s, %s, 120)",
+                (claimed["id"], claimed["lease_token"]),
+            ).fetchone()
+            self.assertFalse(heartbeat["cancel_requested"])
+            extended = conn.execute(
+                "select lease_expires_at from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()["lease_expires_at"]
+            self.assertEqual(extended, heartbeat["lease_expires_at"])
+
+            asset = {
+                "asset_id": ASSET_ID, "sha256": "a" * 64, "mime_type": "image/png",
+                "size_bytes": 2048, "width": 512, "height": 512,
+                "storage_path": f"{USER_A}/{claimed['id']}/{ASSET_ID}.png",
+            }
+            self.assertTrue(conn.execute(
+                "select public.astra_complete_generation_job(%s, %s, %s) as completed",
+                (claimed["id"], claimed["lease_token"], Jsonb(asset)),
+            ).fetchone()["completed"])
+            released = conn.execute(
+                "select released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertIsNotNone(released["released_at"])
+            self.assertEqual(released["release_reason"], "completed")
+
+    def test_two_workers_cannot_reserve_the_same_physical_gpu_concurrently(self):
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-race-job-0001")
+            self.enqueue_gpu_job(conn, key="gpu-race-job-0002")
+
+        def claim_for(worker):
+            with self.connect("service_role") as conn:
+                row = self.claim_on_gpu(conn, worker, host_id, gpu_uuid)
+                return row["id"] if row else None
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            ids = list(pool.map(claim_for, ["gpu-race-worker-a", "gpu-race-worker-b"]))
+        claimed_ids = [value for value in ids if value is not None]
+        self.assertEqual(len(claimed_ids), 1)
+        with self.connect() as admin:
+            active = admin.execute(
+                """select count(*) as n from public.astra_gpu_reservations r
+                   join public.astra_gpu_devices d on d.id = r.gpu_device_id
+                   where d.gpu_uuid = %s and r.released_at is null""",
+                (gpu_uuid,),
+            ).fetchone()["n"]
+        self.assertEqual(active, 1)
+
+    def test_expired_gpu_job_releases_reservation_and_quarantines_device(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-expiry-job-0001")
+            claimed = self.claim_on_gpu(conn, "gpu-expiry-worker", host_id, gpu_uuid)
+            conn.execute(
+                "update public.astra_generation_jobs set lease_expires_at = now() - interval '1 second' where id = %s",
+                (claimed["id"],),
+            )
+            # The next GPU claim performs the normal expired-lease recovery.
+            self.assertIsNone(self.claim_on_gpu(conn, "gpu-expiry-worker-2", host_id, gpu_uuid))
+        with self.connect() as admin:
+            reservation = admin.execute(
+                "select released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            device = admin.execute(
+                "select quarantined_until from public.astra_gpu_devices where id = %s",
+                (device_id,),
+            ).fetchone()
+        self.assertIsNotNone(reservation["released_at"])
+        self.assertEqual(reservation["release_reason"], "lease_expired")
+        self.assertGreater(device["quarantined_until"], datetime.now(timezone.utc))
 
     def test_gpu_observation_rpc_records_fresh_device_and_ignores_older_updates(self):
         with self.connect("service_role") as conn:
