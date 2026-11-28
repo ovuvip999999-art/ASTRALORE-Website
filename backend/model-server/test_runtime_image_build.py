@@ -12,7 +12,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
     def test_builds_and_smoke_tests_digest_pinned_image_without_push(self):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
-            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_IMPORTS_OK"),
+            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -28,6 +28,15 @@ class RuntimeImageBuildTests(unittest.TestCase):
         self.assertIn("--network", smoke_args)
         self.assertIn("none", smoke_args)
         self.assertNotIn("push", build_args)
+        smoke_code = smoke_args[smoke_args.index("-c") + 1]
+        for symbol in (
+            "StableDiffusion3Pipeline", "WanPipeline", "AutoModel",
+            "UniPCMultistepScheduler", "export_to_video",
+            "ASTRA_RUNTIME_COMPAT_OK",
+        ):
+            with self.subTest(symbol=symbol):
+                self.assertIn(symbol, smoke_code)
+        self.assertNotIn("from_pretrained(", smoke_code)
 
     def test_rejects_mutable_or_placeholder_base_image_before_docker(self):
         runner = Mock()
