@@ -741,3 +741,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Updated README and this checkpoint. This is metadata/layout validation only; it does not parse tensor shapes, load weights, establish upstream revision integrity, or run inference. Exact immutable model revisions still must be selected and pinned before staging; no weights downloaded.
 - Sources reviewed: official Wan2.1 T2V 1.3B model index and component trees; Stability AI SD 3.5 Medium model card and published Diffusers file layout.
 - **Next:** run CI for exact component-map validation. If green, add an upstream-revision lock and metadata-only lock verification for the approved model commits before any artifact staging.
+
+
+## Immutable model revision pinning — 28 November 2026
+- Added explicit upstream commit pins to both model-readiness profiles. SD 3.5 Medium is pinned to `b940f670f0eda2d07fbb75229e779da1ad11eb80` (Hugging Face model API metadata); Wan2.1 T2V 1.3B Diffusers is pinned to `0fad780a534b6463e45facd96134c9f345acfa5b` (official model-index revision).
+- Model readiness now rejects a manifest revision that differs from the exact pinned commit, with a regression test. Synthetic fixtures now use the pinned IDs.
+- This locks metadata identity only; artifact checksums still verify staged bytes, and no model files were downloaded. SD 3.5 remains gated and requires separate adult/owner review of access and Stability Community License terms before any acceptance or use. No license was accepted, and `license_reviewed_by_owner` remains false by default.
+- Sources: Hugging Face model metadata for SD 3.5 Medium; official Wan2.1 T2V 1.3B Diffusers model index at commit `0fad780a...`.
+- **Next:** run CI for the immutable revision guard, then add metadata-only consistency checks tying the manifest's revision to the recorded upstream model-index digest before any model staging.
