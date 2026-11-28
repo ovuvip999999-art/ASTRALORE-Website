@@ -554,3 +554,12 @@ Migrations 0019 and 0020 have not been applied to Supabase. No production behavi
 ## Exact model-runtime API smoke test
 
 The digest-pinned runtime image build now imports the exact Diffusers APIs used by the SD3.5 and Wan adapters (`StableDiffusion3Pipeline`, `WanPipeline`, `AutoModel`, `UniPCMultistepScheduler`, and `export_to_video`) and verifies the pinned PyTorch 2.5.1/CUDA 12.4 versions. This is a network-disabled API compatibility check only: it does not load model weights or perform inference.
+
+
+## Diffusers / Wan runtime compatibility correction — 28 November 2026
+
+- Official Wan2.1 Diffusers model metadata identifies a `0.33.0.dev0` development build, while the previous runtime pinned `diffusers==0.32.2`; the old import smoke test did not assert the package version.
+- Pinned the runtime to stable `diffusers==0.33.0` and made both the Docker build check and offline smoke test assert that exact version.
+- Replaced the generic `AutoModel` VAE loader with the model-specific `AutoencoderKLWan` class used by the official Wan pipeline integration. The runtime smoke test now checks that exact class.
+- Updated mocked Wan adapter tests and runtime-build tests. These checks still do not download weights or execute inference; a real Docker build and authorized GPU run remain outstanding.
+- Primary references: official Wan2.1 Diffusers model metadata and Diffusers 0.33.0 package release. See the linked sources in the project checkpoint conversation.
