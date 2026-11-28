@@ -13,6 +13,7 @@ from typing import Any
 
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
 from runtime_errors import GenerationError
+from license_policy import model_license_gate_satisfied
 
 
 class SandboxGenerationAdapter:
@@ -33,9 +34,9 @@ class SandboxGenerationAdapter:
             not isinstance(model_id, str) or not model_id
             or not isinstance(revision, str) or not revision
             or not isinstance(files, list) or not files
-            or verified_model.get("license_reviewed_by_owner") is not True
+            or not model_license_gate_satisfied(verified_model)
         ):
-            raise ValueError("Verified, owner-reviewed model metadata is required.")
+            raise ValueError("Verified model metadata and its applicable licence gate are required.")
         self.executor = executor
         self.model_id = model_id
         self.revision = revision
@@ -144,7 +145,7 @@ def build_sandbox_adapter_registry(
     model_root = Path(executor.config.model_directory).resolve(strict=True)
     registry: dict[tuple[str, str], SandboxGenerationAdapter] = {}
     for model in verified_models:
-        if not isinstance(model, dict) or model.get("license_reviewed_by_owner") is not True:
+        if not isinstance(model, dict) or not model_license_gate_satisfied(model):
             continue
         model_id, revision = model.get("model_id"), model.get("revision")
         files = model.get("files")
