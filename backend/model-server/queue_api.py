@@ -149,6 +149,7 @@ def create_generation_job(
         "height": body.height,
         "aspect_ratio": body.aspect_ratio,
         "model_revision": route["revision"],
+        "runtime_image_digest": route["runtime_image_digest"],
         "duration_seconds": body.duration_seconds,
     }
     try:
