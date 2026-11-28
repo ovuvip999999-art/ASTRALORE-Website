@@ -828,3 +828,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - The adapter FP16 path and sandbox wiring are still experimental. No actual Wan weights were downloaded or loaded; no inference, quality, stability, or peak-memory behavior has been measured. The user's Colab T4 showed 14.41 GiB free at preflight, but this does not guarantee the 480p pipeline fits at peak.
 - No Docker image build, GPU host setup, deployment, production migration, moderation bypass, or generation activation. PR #20 remains open/draft/unmerged.
 - **Next:** wait for CI on the sandbox-wiring commit. If green, the remaining blocker is an owner-approved model acquisition and a controlled real T4 model-load/inference test on a permitted runtime; the temporary Colab notebook alone is not the production Docker host.
+
+
+## Pinned Diffusers loading API correction — 29 November 2026
+
+- Reviewed the pinned runtime dependency (`diffusers==0.33.0`) against its versioned documentation. The 0.33 API documents `torch_dtype` for `from_pretrained`; the newer `dtype` spelling is documented in later releases.
+- Corrected both Wan VAE and pipeline initialization to pass `torch_dtype`, and updated mocked tests to assert the exact keyword. This closes a real integration mismatch that mocked tests using generic kwargs would not detect.
+- Source: https://huggingface.co/docs/diffusers/v0.33.0/en/api/pipelines/auto_pipeline
+- CI must be rechecked on the new commits. This still does not constitute real model loading or inference.
