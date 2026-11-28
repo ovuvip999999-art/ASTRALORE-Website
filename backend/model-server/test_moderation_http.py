@@ -73,6 +73,21 @@ class ModerationHTTPTests(unittest.TestCase):
         with self.assertRaises(ModerationTransportError):
             provider.check_ready()
 
+    def test_readiness_rejects_malformed_capability_entries(self):
+        for capabilities in (
+            ["prompt", "image", {"video": True}],
+            ["prompt", "image", None],
+            "prompt,image,video",
+        ):
+            response = FakeResponse(json.dumps({
+                "status": "ready",
+                "model_version": "moderation-v1",
+                "capabilities": capabilities,
+            }).encode())
+            provider, _ = self.provider(response)
+            with self.subTest(capabilities=capabilities), self.assertRaises(ModerationTransportError):
+                provider.check_ready()
+
     def test_prompt_is_sent_to_fixed_route_with_bearer_auth(self):
         provider, opener = self.provider()
         result = provider.moderate_prompt("A mountain landscape", "image")
