@@ -86,6 +86,21 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
         self.assertNotIn("owner-secret", json.dumps(payload))
         self.assertNotIn("internal_control", json.dumps(payload))
 
+
+    def test_exact_pinned_wan_apache_model_can_be_adapted_without_owner_flag(self):
+        wan = dict(self.model)
+        wan.update({
+            "model_id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+            "revision": "0fad780a534b6463e45facd96134c9f345acfa5b",
+            "modality": "video",
+            "runtime": "wan-video",
+            "license_id": "apache-2.0",
+            "license_reviewed_by_owner": False,
+        })
+        adapter = SandboxGenerationAdapter(executor=self.executor, verified_model=wan)
+        self.assertEqual(adapter.model_id, wan["model_id"])
+        self.assertEqual(adapter.revision, wan["revision"])
+
     def test_rejects_runtime_modality_mismatch(self):
         invalid_model = dict(self.model)
         invalid_model["runtime"] = "wan-video"
