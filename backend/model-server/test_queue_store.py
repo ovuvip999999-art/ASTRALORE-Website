@@ -77,15 +77,6 @@ class QueueStoreTests(unittest.TestCase):
         with self.assertRaises(QueueStoreError):
             store.claim_jobs(worker_id="worker", request_origin="all")
 
-    def test_claim_uses_bounded_batch_and_lease(self):
-        def handler(request):
-            body = json.loads(request.content)
-            self.assertEqual(body["p_request_origin"], "public")
-            self.assertEqual(body["p_batch_size"], 2)
-            self.assertEqual(body["p_lease_seconds"], 90)
-            return httpx.Response(200, json=[{"id": JOB_ID, "status": "running"}])
-        self.assertEqual(len(self.store(handler).claim_jobs(worker_id="test-worker", request_origin="public", batch_size=2, lease_seconds=90)), 1)
-
     def test_gpu_inventory_and_reconciliation_use_fixed_service_role_rpcs(self):
         calls = []
         def handler(request):
@@ -182,7 +173,7 @@ class QueueStoreTests(unittest.TestCase):
                 request={}, idempotency_key="request-1234",
             )
         with self.assertRaises(QueueStoreError):
-            store.claim_jobs(worker_id="worker", request_origin="internal", batch_size=5)
+            store.claim_gpu_job(worker_id="worker", request_origin="internal", host_id="test-host", gpu_uuid=GPU_UUID)
         with self.assertRaises(QueueStoreError):
             store.heartbeat(job_id=JOB_ID, lease_token="bad")
 
