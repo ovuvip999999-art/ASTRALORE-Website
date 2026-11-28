@@ -63,7 +63,7 @@ The same route accepts `video` modality and video media. The service must decode
 
 ## Decision response
 
-Both POST routes return exactly this JSON shape:
+Prompt and image-output responses use exactly this JSON shape:
 
 ```json
 {
@@ -75,6 +75,8 @@ Both POST routes return exactly this JSON shape:
 
 The worker only accepts `action=allow`, category `benign` or `none`, and confidence at least 0.90. All other decisions are rejected for review. The service must return a valid decision for every request; uncertain, malformed, unsupported, or failed classifications must never be converted to allow.
 
+Video-output responses have one additional required boolean field, `truncated`, alongside the three decision fields. The service must set `truncated=false` only after it has successfully inspected the complete clip according to its documented scan policy. A missing, non-boolean, or `true` value is rejected; it is never treated as an allow. This flag is an explicit completeness assertion, not proof of classifier quality.
+
 ## Operational and safety requirements
 
 - Use authenticated HTTPS; do not redirect requests.
@@ -82,6 +84,7 @@ The worker only accepts `action=allow`, category `benign` or `none`, and confide
 - Do not expose the moderation endpoint or bearer token to the browser.
 - Apply request size limits, rate limits, timeouts, and bounded concurrency.
 - Treat provider timeouts, HTTP failures, invalid JSON, missing capabilities, and unknown decisions as unavailable/review-required.
+- For video output, require an explicit boolean `truncated=false`; incomplete or uncertain scans must be rejected.
 - Do not use a fake provider or unit-test mock as production moderation.
 - Keep ASTRA generation disabled until the service has been independently tested on both prompt and output paths for image and video, including failure/timeout cases.
 - A green CI run validates ASTRA's client contract and fail-closed behavior only; it does not validate classifier quality or real service availability.
