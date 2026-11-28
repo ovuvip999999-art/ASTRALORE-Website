@@ -532,3 +532,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Confirmed OpenCLIP's pretrained registry maps the candidate tag `ViT-B-32 / laion2b_s34b_b79k` to the LAION Hugging Face repository. The visible repository revision and one safetensors file checksum are recorded in `MODERATION-CANDIDATE-REVIEW.md` (commit `24af016d66f1345bb11bca41eedbe5e2f00387bb`).
 - The package's default tag does not establish an immutable model revision or prove which weight filename the loader selects. Exact package-to-file mapping remains unverified; do not install or download the candidate yet.
 - Required before any isolated prototype: immutable revision + exact selected-file checksum, complete dependency lock/SBOM, and explicit local-path loading. No weights downloaded, no model loaded, no inference, no classifier configured, and generation remains disabled.
+
+
+## Upstream video truncation semantics checkpoint — 29 November 2026
+
+- Reviewed the candidate's public video guide: default sampling is 1 fps; unsampled intervals are not observed; optional maximum-duration scans expose `result.truncated`; oversized inputs are rejected instead of being reported as fully checked.
+- Recorded ASTRA's required fail-closed interpretation in `MODERATION-CANDIDATE-REVIEW.md` (commit `6c62134c0f476b76e9942c60290a5075cffabb48`): missing or true truncation flag, invalid scan metadata, decode failure, or timeout must never map to allow.
+- This is an integration requirement, not a completed adapter or a validated classifier. Candidate remains uninstalled and unapproved for production. No weights downloaded, no inference, and generation remains disabled.
