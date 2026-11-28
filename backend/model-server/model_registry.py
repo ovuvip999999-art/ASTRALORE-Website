@@ -69,6 +69,13 @@ def validate_catalog(catalog: Any) -> list[dict[str, Any]]:
             raise ModelRegistryError(f"modalities are invalid for {model_id}")
         if len(set(modalities)) != len(modalities):
             raise ModelRegistryError(f"modalities contain duplicates for {model_id}")
+        max_duration = item.get("max_duration_seconds")
+        if "video" in modalities:
+            normalized["max_duration_seconds"] = _positive_int(max_duration, "max_duration_seconds", model_id)
+            if normalized["max_duration_seconds"] > 120:
+                raise ModelRegistryError(f"max_duration_seconds exceeds the global safety limit for {model_id}")
+        elif max_duration is not None:
+            raise ModelRegistryError(f"max_duration_seconds is only valid for video models ({model_id})")
         if not isinstance(ratios, list) or not ratios or any(not isinstance(x, str) or x not in VALID_RATIOS for x in ratios):
             raise ModelRegistryError(f"aspect_ratios are invalid for {model_id}")
         if len(set(ratios)) != len(ratios):
@@ -100,6 +107,7 @@ def route_model(
     aspect_ratio: str,
     width: int,
     height: int,
+    duration_seconds: int | None = None,
 ) -> dict[str, Any]:
     """Validate one explicitly requested model; never silently choose another."""
     validated = validate_catalog(catalog)
@@ -123,6 +131,13 @@ def route_model(
         raise ModelRegistryError("requested model is disabled")
     if modality not in model["modalities"]:
         raise ModelRegistryError("requested model does not support this modality")
+    if modality == "video":
+        if type(duration_seconds) is not int or duration_seconds < 1:
+            raise ModelRegistryError("a positive duration_seconds is required for video routing")
+        if duration_seconds > model["max_duration_seconds"]:
+            raise ModelRegistryError("requested video duration exceeds this model's declared limit")
+    elif duration_seconds is not None:
+        raise ModelRegistryError("image routing cannot specify video duration")
     if aspect_ratio not in model["aspect_ratios"]:
         raise ModelRegistryError("requested model does not support this aspect ratio")
     if width > model["max_width"] or height > model["max_height"]:
@@ -140,6 +155,8 @@ def route_model(
         "aspect_ratio": aspect_ratio,
         "width": width,
         "height": height,
+        "duration_seconds": duration_seconds,
+        "max_duration_seconds": model.get("max_duration_seconds"),
         "min_vram_mb": model["min_vram_mb"],
         "routing_policy": "explicit-model-no-fallback",
         "runtime_preflight_required": True,
