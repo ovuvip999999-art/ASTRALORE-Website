@@ -766,3 +766,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Updated synthetic fixtures to contain valid minimal Safetensors headers; added regressions for truncated headers, duplicate keys, size mismatch, and data gaps.
 - References: official Safetensors format and dtype definitions. <https://github.com/safetensors/safetensors> and <https://github.com/safetensors/safetensors/blob/main/safetensors/src/tensor.rs>.
 - **Next:** CI for header/index validation; then add model component-to-shard-index discovery coverage and resource bounds for aggregate header parsing.
+
+
+## Aggregate Safetensors metadata budgets — 28 November 2026
+- Added a package-wide 128 MiB header budget and 2,000,000 tensor-entry budget, in addition to the 64 MiB per-header limit.
+- Added shard-index bounds: 16 MiB per index, at most 4,096 index files, 2,000,000 aggregate weight-map entries, and 4,096 shards per index.
+- Cache parsed shard headers during a single package inspection to avoid reparsing the same shard when validating its index.
+- Added regression tests for aggregate header, tensor-count, and index-entry budget exhaustion.
+- **Next:** verify latest CI, then add no-follow descriptor reads for header/index metadata to reduce path-swap exposure during inspection.
