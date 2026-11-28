@@ -42,6 +42,7 @@ class FakeClient:
     def __init__(self, jobs=None):
         self.jobs = [make_job()] if jobs is None else jobs
         self.claim_calls = 0
+        self.claim_arguments = []
         self.failures = []
         self.completed = []
         self.heartbeat_result = {"cancel_requested": False}
@@ -50,6 +51,7 @@ class FakeClient:
 
     def claim(self, **kwargs):
         self.claim_calls += 1
+        self.claim_arguments.append(kwargs)
         return self.jobs
 
     def heartbeat(self, **kwargs):
@@ -191,6 +193,27 @@ class WorkerRunnerTests(unittest.TestCase):
         self.assertEqual(client.failures[0]["error_code"], "MODERATION_UNAVAILABLE")
         self.assertTrue(client.failures[0]["retryable"])
         self.assertEqual(assets.uploads, [])
+
+    def test_worker_claims_only_one_job_per_process_to_avoid_unserviced_leases(self):
+        client = FakeClient([make_job()])
+        with tempfile.TemporaryDirectory() as root:
+            worker, _, _ = self.build_worker(root, adapter=PngAdapter(), client=client)
+            self.assertEqual(worker.run_once(), 1)
+        self.assertEqual(client.claim_arguments[0]["batch_size"], 1)
+
+    def test_worker_rejects_batch_size_above_single_job_safety_limit(self):
+        with tempfile.TemporaryDirectory() as root:
+            with self.assertRaisesRegex(ValueError, "exactly 1"):
+                GenerationWorker(
+                    client=FakeClient(),
+                    asset_store=FakeAssetStore(),
+                    adapters={(MODEL_ID, REVISION): PngAdapter()},
+                    safety_gate=FakeSafetyGate(),
+                    worker_id="single-job-limit",
+                    output_root=root,
+                    batch_size=2,
+                    heartbeat_interval=1,
+                )
 
     def test_worker_claims_validated_job_and_completes_with_private_asset(self):
         with tempfile.TemporaryDirectory() as root:
