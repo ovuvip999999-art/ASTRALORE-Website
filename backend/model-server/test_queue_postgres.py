@@ -20,6 +20,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0012_astra_job_access_modes.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0013_astra_origin_scoped_worker_claims.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0014_astra_worker_capacity_fairness.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0015_astra_gpu_resource_registry.sql",
 ]
 
 
@@ -67,6 +68,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 grant execute on function auth.uid() to authenticated, service_role;
                 grant usage on schema public to anon, authenticated, service_role;
                 drop table if exists public.astra_generation_jobs cascade;
+                drop table if exists public.astra_gpu_devices cascade;
+                drop table if exists public.astra_model_resource_profiles cascade;
                 drop policy if exists "ASTRA generated assets remain server private" on storage.objects;
                 delete from storage.buckets where id = 'astra-generated-private';
             """)
@@ -80,6 +83,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
     def setUp(self):
         with psycopg.connect(DSN, autocommit=True) as conn:
             conn.execute("delete from public.astra_generation_jobs")
+            conn.execute("delete from public.astra_gpu_devices")
+            conn.execute("delete from public.astra_model_resource_profiles")
             conn.execute("update public.astra_worker_capacity set global_slots = 4, public_slots = 2 where singleton = true")
             conn.execute("delete from storage.objects")
 
@@ -104,6 +109,75 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
             (worker, request_origin),
         ).fetchone()
+
+
+    def test_gpu_observation_rpc_records_fresh_device_and_ignores_older_updates(self):
+        with self.connect("service_role") as conn:
+            device_id = conn.execute(
+                """select public.astra_record_gpu_observation(
+                   %s, %s, %s, %s, %s, %s, now()) as id""",
+                ("host-test-01", "GPU-12345678-1234-1234-1234-123456789abc",
+                 "NVIDIA Test GPU", 24576, 18000, "550.90"),
+            ).fetchone()["id"]
+            self.assertIsNotNone(device_id)
+            conn.execute(
+                """select public.astra_record_gpu_observation(
+                   %s, %s, %s, %s, %s, %s, now() - interval '30 seconds')""",
+                ("host-test-01", "GPU-12345678-1234-1234-1234-123456789abc",
+                 "Stale GPU Name", 24576, 1000, "old-driver"),
+            )
+            row = conn.execute(
+                "select model_name, free_vram_mb from public.astra_gpu_devices where id = %s",
+                (device_id,),
+            ).fetchone()
+            self.assertEqual(row["model_name"], "NVIDIA Test GPU")
+            self.assertEqual(row["free_vram_mb"], 18000)
+
+    def test_gpu_observation_rpc_rejects_stale_or_invalid_memory(self):
+        with self.connect("service_role") as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select public.astra_record_gpu_observation(
+                       %s, %s, %s, %s, %s, %s, now() - interval '5 minutes')""",
+                    ("host-test-01", "GPU-12345678-1234-1234-1234-123456789abc",
+                     "NVIDIA Test GPU", 24576, 18000, "550.90"),
+                )
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select public.astra_record_gpu_observation(
+                       %s, %s, %s, %s, %s, %s, now())""",
+                    ("host-test-01", "GPU-12345678-1234-1234-1234-123456789abc",
+                     "NVIDIA Test GPU", 24576, 25000, "550.90"),
+                )
+
+    def test_model_resource_profile_rpc_records_evidence_but_never_approves_it(self):
+        with self.connect("service_role") as conn:
+            profile_id = conn.execute(
+                """select public.astra_record_model_resource_profile(
+                   %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) as id""",
+                ("astra-image-test", "a" * 40,
+                 "registry.example/astra@sha256:" + "b" * 64, "image",
+                 8000, 2000, 12000, 5, "NVIDIA Test GPU", "550.90", "c" * 64),
+            ).fetchone()["id"]
+            row = conn.execute(
+                "select owner_reviewed, enabled, measured_peak_vram_mb, benchmark_sample_count from public.astra_model_resource_profiles where id = %s",
+                (profile_id,),
+            ).fetchone()
+            self.assertFalse(row["owner_reviewed"])
+            self.assertFalse(row["enabled"])
+            self.assertEqual(row["measured_peak_vram_mb"], 12000)
+            self.assertEqual(row["benchmark_sample_count"], 5)
+
+    def test_model_resource_profile_rpc_rejects_insufficient_benchmark_samples(self):
+        with self.connect("service_role") as conn:
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select public.astra_record_model_resource_profile(
+                       %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now())""",
+                    ("astra-image-test", "a" * 40,
+                     "registry.example/astra@sha256:" + "b" * 64, "image",
+                     8000, 2000, 12000, 2, "NVIDIA Test GPU", "550.90", "c" * 64),
+                )
 
     def test_private_storage_bucket_is_nonpublic_and_restricts_broad_user_policies(self):
         with self.connect("service_role") as conn:
