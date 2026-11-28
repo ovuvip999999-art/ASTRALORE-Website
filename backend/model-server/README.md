@@ -549,3 +549,8 @@ Migration `0019_retire_logical_only_worker_claims.sql` revokes execution of `ast
 GPU-backed PostgreSQL regression coverage verifies public-capacity reservation, internal capacity use, origin isolation, lease heartbeat/recovery and quarantine, atomic single-device exclusion, concurrent claims across separate GPUs, retryable/terminal failure release, cooperative cancellation release, generic queue lifecycle, and host reconciliation. Historical queue lifecycle helpers now use a rotating simulated GPU fleet; a dedicated integration test verifies the legacy SQL function is absent after migration 0020.
 
 Migrations 0019 and 0020 have not been applied to Supabase. No production behavior changes until an administrator separately reviews and applies the migrations.
+
+
+## Exact model-runtime API smoke test
+
+The digest-pinned runtime image build now imports the exact Diffusers APIs used by the SD3.5 and Wan adapters (`StableDiffusion3Pipeline`, `WanPipeline`, `AutoModel`, `UniPCMultistepScheduler`, and `export_to_video`) and verifies the pinned PyTorch 2.5.1/CUDA 12.4 versions. This is a network-disabled API compatibility check only: it does not load model weights or perform inference.
