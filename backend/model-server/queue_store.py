@@ -177,6 +177,54 @@ class SupabaseQueueStore:
             raise QueueStoreError("Supabase returned an invalid job claim response.")
         return result
 
+    def record_gpu_observation(self, *, host_id: str, gpu_uuid: str, model_name: str, total_vram_mb: int, free_vram_mb: int, driver_version: str, observed_at: str) -> str:
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+            raise QueueStoreError("gpu_uuid must be a stable NVIDIA GPU UUID.")
+        if not isinstance(model_name, str) or not 1 <= len(model_name.strip()) <= 128:
+            raise QueueStoreError("model_name must contain 1–128 characters.")
+        if isinstance(total_vram_mb, bool) or not isinstance(total_vram_mb, int) or not 1024 <= total_vram_mb <= 1048576:
+            raise QueueStoreError("total_vram_mb is outside supported bounds.")
+        if isinstance(free_vram_mb, bool) or not isinstance(free_vram_mb, int) or not 0 <= free_vram_mb <= total_vram_mb:
+            raise QueueStoreError("free_vram_mb is outside supported bounds.")
+        if not isinstance(driver_version, str) or not 1 <= len(driver_version.strip()) <= 64:
+            raise QueueStoreError("driver_version must contain 1–64 characters.")
+        if not isinstance(observed_at, str) or not observed_at.endswith("Z"):
+            raise QueueStoreError("observed_at must be a UTC ISO timestamp.")
+        result = self._call("POST", "/rest/v1/rpc/astra_record_gpu_observation", body={
+            "p_host_id": host_id.strip(), "p_gpu_uuid": gpu_uuid, "p_model_name": model_name.strip(),
+            "p_total_vram_mb": total_vram_mb, "p_free_vram_mb": free_vram_mb,
+            "p_driver_version": driver_version.strip(), "p_observed_at": observed_at,
+        })
+        return self._uuid(result, "gpu_device_id")
+
+    def list_gpu_reconciliation_candidates(self, *, host_id: str) -> list[dict[str, Any]]:
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        result = self._call("POST", "/rest/v1/rpc/astra_list_gpu_reconciliation_candidates", body={"p_host_id": host_id.strip()})
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise QueueStoreError("Supabase returned invalid GPU reconciliation candidates.")
+        for row in result:
+            self._uuid(row.get("reservation_id"), "reservation_id")
+            self._uuid(row.get("job_id"), "job_id")
+            if not isinstance(row.get("gpu_uuid"), str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", row["gpu_uuid"]):
+                raise QueueStoreError("Supabase returned an invalid GPU reconciliation identity.")
+        return result
+
+    def confirm_gpu_sandbox_stopped(self, *, host_id: str, gpu_uuid: str, reservation_id: str) -> bool:
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+            raise QueueStoreError("gpu_uuid must be a stable NVIDIA GPU UUID.")
+        self._uuid(reservation_id, "reservation_id")
+        result = self._call("POST", "/rest/v1/rpc/astra_confirm_gpu_sandbox_stopped", body={
+            "p_host_id": host_id.strip(), "p_gpu_uuid": gpu_uuid, "p_reservation_id": reservation_id,
+        })
+        if not isinstance(result, bool):
+            raise QueueStoreError("Supabase returned an invalid GPU reconciliation response.")
+        return result
+
     def claim_gpu_job(
         self, *, worker_id: str, request_origin: str, host_id: str,
         gpu_uuid: str, lease_seconds: int = 120,
