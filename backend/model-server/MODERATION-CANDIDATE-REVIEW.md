@@ -102,3 +102,15 @@ The package is self-hostable and advertises CPU operation, so it may be testable
 - Integration rule for ASTRA: only a complete result with an explicit `truncated == false`, a valid scan result, and no review flags may proceed to the ordinary decision policy. Missing/invalid truncation metadata, truncated results, decode errors, and timeouts must map to indeterminate/review or unavailable—not allow. A sampled scan is never proof that every moment was inspected.
 - This is a contract-level requirement only. The candidate package remains uninstalled; no model weights or media were downloaded, and no classifier was run.
 - Decision remains unchanged: the candidate is not approved as ASTRA's production moderation service. It may only be considered for an isolated non-production evaluation after exact artifact mapping and dependency/SBOM work.
+
+
+## Runtime loader and dependency declaration audit — 29 November 2026
+
+The pinned upstream source tree was inspected directly at commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`:
+
+- `pyproject.toml` declares lower-bounded dependencies (`torch>=2.0`, `open_clip_torch>=2.20`, `pillow>=9.0`, `numpy>=1.21`, `pyyaml>=6.0`) and does not include a resolved dependency lockfile. The video extra adds `opencv-python-headless>=4.10`.
+- `src/openmoderate/engine/clip_engine.py` calls `open_clip.create_model_and_transforms(model_name, pretrained=pretrained, cache_dir=cache_dir)`. The default `pretrained` value is the mutable OpenCLIP registry tag `laion2b_s34b_b79k`; this call does not pass an immutable Hugging Face revision, artifact filename, or expected checksum.
+- Therefore the previously identified repository revision and safetensors checksum are not proven to be the exact artifact selected by this loader. The mapping is not immutable or verified, and the runtime dependency graph is not locked.
+- `src/openmoderate/video.py` reports `truncated` and `stopped_early` separately. Its result's `is_safe` property is based on absence of detected segments and does not itself require a complete scan. ASTRA's adapter must independently reject either incomplete condition and must never rely on `is_safe` alone.
+
+Decision unchanged: no installation or weight download. The candidate remains unsuitable as ASTRA's sole production moderation provider. A non-production experiment would require an independently resolved lockfile/SBOM, immutable artifact verification, sandboxing of native video decoding, and independent safety coverage. No production integration is authorized.
