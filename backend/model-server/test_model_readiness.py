@@ -21,7 +21,7 @@ def write_json(path: Path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
-def write_safetensors(path: Path, *, tensor_name="fixture", dtype="F32", shape=None, payload=b"\\x00\\x00\\x00\\x00"):
+def write_safetensors(path: Path, *, tensor_name="fixture", dtype="F32", shape=None, payload=bytes(4)):
     shape = [1] if shape is None else shape
     header = json.dumps({
         tensor_name: {"dtype": dtype, "shape": shape, "data_offsets": [0, len(payload)]}
@@ -196,7 +196,7 @@ class ModelReadinessTests(unittest.TestCase):
     def test_rejects_safetensors_tensor_payload_size_mismatch(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "bad.safetensors"
-            write_safetensors(path, shape=[2], payload=b"\\x00\\x00\\x00\\x00")
+            write_safetensors(path, shape=[2], payload=bytes(4))
             from model_readiness import _read_safetensors_header
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_TENSOR_SIZE_MISMATCH"):
                 _read_safetensors_header(path)
@@ -205,7 +205,7 @@ class ModelReadinessTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "duplicate.safetensors"
             header = b'{"x":{"dtype":"F32","shape":[1],"data_offsets":[0,4]},"x":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
-            path.write_bytes(struct.pack("<Q", len(header)) + header + b"\\x00\\x00\\x00\\x00")
+            path.write_bytes(struct.pack("<Q", len(header)) + header + bytes(4))
             from model_readiness import _read_safetensors_header
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_HEADER_JSON_INVALID"):
                 _read_safetensors_header(path)
@@ -216,7 +216,7 @@ class ModelReadinessTests(unittest.TestCase):
             header = json.dumps({
                 "x": {"dtype": "F32", "shape": [1], "data_offsets": [1, 5]}
             }, separators=(",", ":")).encode("utf-8")
-            path.write_bytes(struct.pack("<Q", len(header)) + header + b"\\x00" * 5)
+            path.write_bytes(struct.pack("<Q", len(header)) + header + bytes(5))
             from model_readiness import _read_safetensors_header
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_DATA_GAP_OR_OVERLAP"):
                 _read_safetensors_header(path)
