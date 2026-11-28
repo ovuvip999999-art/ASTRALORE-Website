@@ -4,16 +4,16 @@ Status: PREPARATION ONLY — no weights are downloaded and no generation is enab
 
 ## Purpose
 
-Run one controlled, private Wan2.1 T2V 1.3B experiment after model ownership/licence review and runtime-host approval. The first target is a **1-second, 480p, 16 FPS smoke clip** (17 frames), not a public generation service.
+Run one controlled, private Wan2.1 T2V 1.3B experiment after checking the exact pinned Apache-2.0 model revision, third-party component licences, applicable source-platform terms, and runtime-host approval. The first target is a **1-second, 480p, 16 FPS smoke clip** (17 frames), not a public generation service.
 
 ## Hard gates — all must be true
 
-1. An adult project owner has reviewed the exact pinned model revision, its licence, model card, and usage restrictions, and has explicitly approved local acquisition. Do not treat repository metadata alone as legal approval.
-2. The model files have been obtained by the approved owner through the official source and staged locally. This runbook does not download them.
+1. The exact pinned model revision is identified by its official model card as Apache-2.0. Apache 2.0 itself does not require a separate adult signature or gated click-through acceptance. Check the complete Apache licence, model card, notices, third-party component licences, and source-platform terms. Do not bypass any platform age or account rules.
+2. The model files have been obtained from the official source in a manner permitted by the source/platform terms and staged locally. This runbook does not download them.
 3. A Linux x86_64 host has Docker plus a working NVIDIA Container Toolkit. The user's earlier Colab T4 CUDA smoke test did **not** verify Docker GPU passthrough or full model inference.
 4. The runtime image is built locally from the pinned PyTorch CUDA base digest with `--wan-precision fp16`; the image compatibility smoke test passes.
 5. A read-only GPU host preflight passes against the exact image digest and expected GPU UUID. The earlier T4 reading (about 14.4 GiB free) is close to ASTRA's configured 13 GiB minimum; actual peak memory may still exceed available VRAM.
-6. The model artifact inventory is generated, checksums are verified, and the adult owner explicitly changes the manifest's `license_reviewed_by_owner` field to true only after completing review.
+6. The model artifact inventory is generated and checksums are verified. For the exact pinned Wan Apache-2.0 model, leave `license_reviewed_by_owner=false`: ASTRA's narrow code-owned exception covers only this model ID, revision, and licence. Do not fabricate an owner attestation. Other models still require the applicable owner review before their flag is set.
 7. Prompt and output moderation, private storage, and runtime owner approvals are in place before any production queue/Worker integration. The current fail-closed generation guard remains enabled.
 
 ## Preparation commands (only after the relevant gates)
@@ -48,7 +48,7 @@ The normal adapter default remains 5 seconds / 81 frames. A successful 1-second 
 
 ## Stop conditions
 
-Stop without retrying if the host preflight fails, free VRAM is below the configured threshold, the model hash/revision differs, owner review is absent, the runtime image digest is not verified, output validation fails, or moderation is unavailable. Do not reduce safeguards or expose the private worker/API to make a demo work.
+Stop without retrying if the host preflight fails, free VRAM is below the configured threshold, the model hash/revision differs, the applicable licence gate is not satisfied, the runtime image digest is not verified, output validation fails, or moderation is unavailable. Do not reduce safeguards or expose the private worker/API to make a demo work.
 
 ## Current state
 
