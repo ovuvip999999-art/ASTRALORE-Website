@@ -749,3 +749,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - This locks metadata identity only; artifact checksums still verify staged bytes, and no model files were downloaded. SD 3.5 remains gated and requires separate adult/owner review of access and Stability Community License terms before any acceptance or use. No license was accepted, and `license_reviewed_by_owner` remains false by default.
 - Sources: Hugging Face model metadata for SD 3.5 Medium; official Wan2.1 T2V 1.3B Diffusers model index at commit `0fad780a...`.
 - **Next:** run CI for the immutable revision guard, then add metadata-only consistency checks tying the manifest's revision to the recorded upstream model-index digest before any model staging.
+
+
+## Canonical model-index fingerprint gate — 28 November 2026
+- Added a deterministic SHA-256 fingerprint over the canonical JSON projection of each pinned model's `_class_name`, `_diffusers_version`, and all required component declarations. This avoids relying on raw JSON whitespace/key ordering while binding the expected component metadata.
+- SD 3.5 expected projection SHA-256: `a1481b76a2671ba7380975f5a670b06f48cf896b4100286a9a93409deb84f10e`; Wan2.1 expected projection SHA-256: `04f94bc2845359c15816acad1ed3c469da3a1136ec67b5439d22b3a0a4cae20e`.
+- Validator now rejects a mismatched Diffusers metadata version or fingerprint; added regression tests. Fingerprints are hashes of a canonical metadata projection, not raw upstream file bytes and not model weights.
+- Official Wan pinned model-index page confirms the Wan pipeline, Diffusers metadata version, and component mapping. Official SD 3.5 model card confirms its Diffusers pipeline integration; its published model-index listing contains the expected component map. <https://huggingface.co/Wan-AI/Wan2.1-T2V-1.3B-Diffusers/blob/0fad780a534b6463e45facd96134c9f345acfa5b/model_index.json> and <https://huggingface.co/stabilityai/stable-diffusion-3.5-medium>.
+- **Next:** CI for the fingerprint gate; then implement Safetensors header-only validation (no tensor loading) and reject malformed shard indexes before any inference is considered.
