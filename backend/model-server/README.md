@@ -589,3 +589,8 @@ In addition to immutable model commit IDs and component-class checks, the readin
 ## Safetensors header-only validation
 
 Before a staged weight shard can pass model readiness, ASTRA reads only its fixed 8-byte little-endian header-length prefix and bounded JSON header. It checks duplicate JSON keys, UTF-8/JSON structure, supported dtype names, non-negative shapes, offset bounds, exact tensor byte lengths, and complete non-overlapping coverage of the tensor-data region. Tensor payload bytes are not loaded or interpreted. Sharded index JSON is checked against the exact shard filenames and tensor names found in each shard header; index and shard files must also be present in the signed manifest inventory. This is structural metadata validation, not proof that weights are numerically correct or inference-compatible.
+
+
+## Aggregate metadata resource budgets
+
+In addition to the per-file 64 MiB Safetensors header cap, model readiness now enforces a 128 MiB aggregate header budget, a 2,000,000 total tensor-entry budget, a 16 MiB per-index JSON cap, a 4,096 index-file cap, a 2,000,000 aggregate index-entry cap, and a 4,096 shard-per-index cap. Parsed shard headers are cached during one package inspection so shard-index validation does not parse the same header twice. These bounds constrain metadata processing only; they do not limit the model's tensor payload size beyond the pre-existing artifact inventory limits.
