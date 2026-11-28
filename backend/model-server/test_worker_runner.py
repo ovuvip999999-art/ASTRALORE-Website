@@ -13,6 +13,7 @@ from sandbox_executor import DockerSandboxExecutor
 from sandbox_policy import SandboxConfig, SandboxLimits
 from worker_client import WorkerLeaseLost
 from worker_runner import GenerationError, GenerationWorker
+from safety_gate import SafetyDecision, SafetyGate
 
 USER_ID = "11111111-1111-4111-8111-111111111111"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
@@ -240,6 +241,54 @@ class WorkerRunnerTests(unittest.TestCase):
             self.assertEqual(output["height"], 24)
             self.assertEqual(output["storage_path"], f"{USER_ID}/{JOB_ID}/{output['asset_id']}.png")
             self.assertEqual(client.failures, [])
+
+    def test_incomplete_video_moderation_never_uploads_or_completes(self):
+        class Provider:
+            def __init__(self, truncated):
+                self.truncated = truncated
+
+            def moderate_prompt(self, prompt, modality):
+                return SafetyDecision("allow", "benign", 0.99)
+
+            def moderate_output(self, media_path, modality):
+                return SafetyDecision("allow", "benign", 0.99, truncated=self.truncated)
+
+        for truncated in (None, True):
+            job = make_job()
+            job["modality"] = "video"
+            job["model_id"] = "astra-video-test"
+            job["request"].update({
+                "width": 832,
+                "height": 480,
+                "duration_seconds": 5,
+                "model_revision": "wan-revision",
+            })
+            client = FakeClient([job])
+            assets = FakeAssetStore()
+            with tempfile.TemporaryDirectory() as root:
+                worker = GenerationWorker(
+                    client=client,
+                    asset_store=assets,
+                    adapters={("astra-video-test", "wan-revision"): FakeVideoAdapter()},
+                    safety_gate=SafetyGate(Provider(truncated)),
+                    worker_id="video-worker",
+                    output_root=root,
+                    heartbeat_interval=1,
+                )
+                with patch("worker_runner.inspect_media_file", return_value={
+                    "asset_id": "44444444-4444-4444-8444-444444444444",
+                    "sha256": "a" * 64,
+                    "mime_type": "video/mp4",
+                    "size_bytes": 1024,
+                    "width": 832,
+                    "height": 480,
+                    "duration_ms": 5000,
+                }):
+                    worker.run_once()
+            with self.subTest(truncated=truncated):
+                self.assertEqual(client.failures[0]["error_code"], "SAFETY_REVIEW_REQUIRED")
+                self.assertEqual(assets.uploads, [])
+                self.assertEqual(client.completed, [])
 
     def test_video_job_requires_matching_actual_duration_before_upload(self):
         job = make_job()
