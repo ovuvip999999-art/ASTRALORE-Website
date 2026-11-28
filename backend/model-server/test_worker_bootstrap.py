@@ -82,6 +82,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                 asset_store=FakeAssetStore(),
                 worker_id="bootstrap-test-worker",
                 output_root=Path(root) / "worker-output",
+                expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
             )
         return worker, client
 
@@ -110,6 +111,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                     asset_store=FakeAssetStore(),
                     worker_id="test",
                     output_root=Path(root) / "output",
+                    expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
                 )
 
     def test_startup_refuses_unreviewed_or_unavailable_model_runtime(self):
@@ -139,6 +141,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                         asset_store=FakeAssetStore(),
                         worker_id="test",
                         output_root=Path(root) / "output",
+                        expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
                     )
 
     def test_startup_refuses_sandbox_mount_mismatch(self):
