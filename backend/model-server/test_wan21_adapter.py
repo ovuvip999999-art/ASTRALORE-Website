@@ -13,6 +13,7 @@ from wan21_adapter import MODEL_ID, Wan21T2VAdapter, WanAdapterError, make_wan_f
 from worker_runner import GenerationError
 
 REVISION = "b" * 40
+WAN_APACHE2_REVISION = "0fad780a534b6463e45facd96134c9f345acfa5b"
 
 
 class FakeCuda:
@@ -110,7 +111,7 @@ class FakeExporter:
 
 
 class WanAdapterTests(unittest.TestCase):
-    def build_model(self, root):
+    def build_model(self, root, *, revision=REVISION, license_reviewed_by_owner=True):
         model_dir = Path(root)
         (model_dir / "transformer").mkdir(parents=True)
         (model_dir / "transformer" / "weights.safetensors").write_bytes(b"wanweights")
@@ -118,7 +119,7 @@ class WanAdapterTests(unittest.TestCase):
         payload = {
             "models": [{
                 "model_id": MODEL_ID,
-                "revision": REVISION,
+                "revision": revision,
                 "modality": "video",
                 "files": [
                     {
@@ -139,7 +140,7 @@ class WanAdapterTests(unittest.TestCase):
                 "runtime": "wan-video",
                 "allow_remote_code": False,
                 "license_id": "apache-2.0",
-                "license_reviewed_by_owner": True,
+                "license_reviewed_by_owner": license_reviewed_by_owner,
             }]
         }
         manifest = load_manifest_json(json.dumps(payload))
@@ -174,6 +175,34 @@ class WanAdapterTests(unittest.TestCase):
         self.assertEqual(FakeScheduler.options["flow_shift"], 3.0)
         self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
         self.assertTrue(FakePipelineClass.pipeline.progress_disabled)
+
+    def test_exact_pinned_wan_apache2_revision_loads_without_owner_attestation(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = self.build_model(
+                root,
+                revision=WAN_APACHE2_REVISION,
+                license_reviewed_by_owner=False,
+            )
+            adapter = self.load_adapter(model, root)
+        self.assertEqual(adapter.model_id, MODEL_ID)
+        self.assertEqual(adapter.revision, WAN_APACHE2_REVISION)
+
+    def test_unreviewed_different_revision_still_cannot_load(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = self.build_model(root, license_reviewed_by_owner=False)
+            with self.assertRaises(WanAdapterError):
+                self.load_adapter(model, root)
+
+    def test_exact_wan_revision_with_wrong_license_cannot_use_exception(self):
+        with tempfile.TemporaryDirectory() as root:
+            model = self.build_model(
+                root,
+                revision=WAN_APACHE2_REVISION,
+                license_reviewed_by_owner=False,
+            )
+            model["license_id"] = "other-license"
+            with self.assertRaises(WanAdapterError):
+                self.load_adapter(model, root)
 
     def test_load_refuses_unreviewed_license_wrong_runtime_cpu_non_bf16_and_low_vram(self):
         with tempfile.TemporaryDirectory() as root:
