@@ -6,6 +6,7 @@ has been explicitly supplied by a separately reviewed inference runtime.
 from __future__ import annotations
 
 import tempfile
+from uuid import UUID
 import threading
 from pathlib import Path
 from typing import Any, Protocol
@@ -94,6 +95,13 @@ class GenerationWorker:
             raise RuntimeError("Worker claim exceeded the single-job execution limit.")
         if not jobs:
             return 0
+        reservation_id = jobs[0].get("gpu_reservation_id")
+        try:
+            parsed_reservation_id = UUID(reservation_id)
+        except (TypeError, ValueError, AttributeError):
+            raise RuntimeError("GPU claim response did not contain a valid reservation identity.") from None
+        if str(parsed_reservation_id) != reservation_id.lower():
+            raise RuntimeError("GPU claim response did not contain a canonical reservation identity.")
         self._process_job(jobs[0])
         return 1
 
