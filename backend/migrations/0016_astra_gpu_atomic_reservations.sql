@@ -9,7 +9,7 @@ alter table public.astra_generation_jobs
 create table if not exists public.astra_gpu_reservations (
   id uuid primary key default gen_random_uuid(),
   gpu_device_id uuid not null references public.astra_gpu_devices(id) on delete restrict,
-  job_id uuid not null unique references public.astra_generation_jobs(id) on delete restrict,
+  job_id uuid not null references public.astra_generation_jobs(id) on delete restrict,
   worker_id text not null check (char_length(trim(worker_id)) between 1 and 100),
   lease_token uuid not null,
   lease_expires_at timestamptz not null,
@@ -19,6 +19,9 @@ create table if not exists public.astra_gpu_reservations (
   created_at timestamptz not null default now()
 );
 
+create unique index if not exists astra_gpu_one_active_reservation_per_job_idx
+  on public.astra_gpu_reservations(job_id)
+  where released_at is null;
 create unique index if not exists astra_gpu_one_active_reservation_per_device_idx
   on public.astra_gpu_reservations(gpu_device_id)
   where released_at is null;
@@ -28,9 +31,8 @@ create index if not exists astra_gpu_reservations_active_expiry_idx
 
 alter table public.astra_gpu_reservations enable row level security;
 revoke all on public.astra_gpu_reservations from public, anon, authenticated, service_role;
-revoke all on public.astra_generation_jobs from public, anon, authenticated;
--- service_role already has narrowly scoped RPC access to jobs; no direct table
--- grants are added here.
+-- Existing generation-job grants and RLS remain unchanged; this migration adds
+-- no new direct table grants. Reservation access is only through fixed RPCs/triggers.
 
 create or replace function public.astra_sync_gpu_reservation_from_job()
 returns trigger
@@ -174,10 +176,18 @@ begin
   -- are unusable unless an administrator has reviewed and enabled them.
   select p.* into v_profile
     from public.astra_model_resource_profiles p
+    join public.astra_generation_jobs j
+      on j.model_id = p.model_id
+     and j.request->>'model_revision' = p.model_revision
     where p.owner_reviewed = true and p.enabled = true
       and p.benchmark_gpu_model = v_device.model_name
       and p.benchmark_driver_version = v_device.driver_version
-    order by p.created_at
+      and j.status = 'queued'
+      and j.request_origin = p_request_origin
+      and j.cancel_requested = false
+      and j.available_at <= now()
+      and j.attempts < j.max_attempts
+    order by j.available_at, j.created_at, p.created_at
     limit 1;
   if not found then
     return;
