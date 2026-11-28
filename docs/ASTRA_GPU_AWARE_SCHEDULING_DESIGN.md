@@ -85,7 +85,7 @@ The RPC must preserve `request_origin` filtering and existing internal/public fa
 
 1. Add pure Python types/validation for GPU inventory and immutable execution profiles; test malformed, stale, duplicate and under-capacity inputs without GPU access.
 2. Add the new database migration and PostgreSQL integration tests for atomic reservation, origin fairness, contention, expiry, and crash/quarantine states.
-3. Next: add the worker API/client contract for GPU-bound claims and a host-side inventory/lease/reconciliation agent; keep all generation flags off. The legacy logical-only claim RPC is removed by migration 0017 to prevent bypass.
+3. Next: add the worker API/client contract for GPU-bound claims and a host-side inventory/lease/reconciliation agent; keep all generation flags off. The legacy logical-only claim RPC must be disabled/removed in the same migration that switches all worker callers to GPU-bound claims; until then, worker API remains disabled by default.
 4. Add mocked lifecycle tests proving no sandbox starts without a live matching reservation and that lease loss terminates the container before the device is re-advertised.
 5. Run CI; only then arrange an authorized real-GPU smoke test. Do not raise concurrency above one job per GPU until measured evidence supports it.
 
