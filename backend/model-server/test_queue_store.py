@@ -86,6 +86,30 @@ class QueueStoreTests(unittest.TestCase):
             return httpx.Response(200, json=[{"id": JOB_ID, "status": "running"}])
         self.assertEqual(len(self.store(handler).claim_jobs(worker_id="test-worker", request_origin="public", batch_size=2, lease_seconds=90)), 1)
 
+    def test_gpu_inventory_and_reconciliation_use_fixed_service_role_rpcs(self):
+        calls = []
+        def handler(request):
+            calls.append(request.url.path)
+            if request.url.path.endswith("astra_record_gpu_observation"):
+                return httpx.Response(200, json="66666666-6666-4666-8666-666666666666")
+            if request.url.path.endswith("astra_list_gpu_reconciliation_candidates"):
+                return httpx.Response(200, json=[{
+                    "reservation_id": RESERVATION_ID, "gpu_uuid": GPU_UUID, "job_id": JOB_ID,
+                }])
+            return httpx.Response(200, json=True)
+        store = self.store(handler)
+        device_id = store.record_gpu_observation(
+            host_id="test-host", gpu_uuid=GPU_UUID, model_name="Test GPU",
+            total_vram_mb=24576, free_vram_mb=18000, driver_version="550.90",
+            observed_at="2026-11-28T12:00:00Z",
+        )
+        self.assertEqual(device_id, "66666666-6666-4666-8666-666666666666")
+        candidates = store.list_gpu_reconciliation_candidates(host_id="test-host")
+        self.assertEqual(candidates[0]["reservation_id"], RESERVATION_ID)
+        self.assertTrue(store.confirm_gpu_sandbox_stopped(
+            host_id="test-host", gpu_uuid=GPU_UUID, reservation_id=RESERVATION_ID,
+        ))
+        self.assertEqual(len(calls), 3)
     def test_gpu_claim_uses_atomic_rpc_and_requires_reservation_identity(self):
         def handler(request):
             self.assertEqual(request.url.path, "/rest/v1/rpc/astra_claim_generation_job_on_gpu")
