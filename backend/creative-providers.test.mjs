@@ -48,7 +48,7 @@ test("Cloudflare image adapter sends the exact multipart prompt and dimensions",
 
     assert.equal(calledModel, "@cf/black-forest-labs/flux-2-klein-4b");
     assert.ok(runOptions?.multipart?.body);
-    assert.match(runOptions.multipart.contentType, /^multipart\\/form-data; boundary=/);
+    assert.ok(runOptions.multipart.contentType.startsWith("multipart/form-data; boundary="));
     const multipartResponse = new Response(runOptions.multipart.body, {
       headers: { "Content-Type": runOptions.multipart.contentType }
     });
