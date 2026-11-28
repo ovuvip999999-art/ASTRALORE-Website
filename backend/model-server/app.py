@@ -27,6 +27,7 @@ class ModelRouteRequest(BaseModel):
     aspect_ratio: Literal["1:1", "9:16", "16:9"]
     width: StrictInt
     height: StrictInt
+    duration_seconds: StrictInt | None = None
 
 
 class ImageRequest(BaseModel):
@@ -84,6 +85,7 @@ def route_creative_model(body: ModelRouteRequest, authorization: str | None = He
             aspect_ratio=body.aspect_ratio,
             width=body.width,
             height=body.height,
+            duration_seconds=body.duration_seconds,
         )
     except ModelRegistryError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
