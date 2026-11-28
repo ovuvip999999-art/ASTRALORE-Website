@@ -3,6 +3,7 @@ import os
 import unittest
 from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
+from itertools import count
 from pathlib import Path
 from uuid import UUID
 
@@ -94,6 +95,10 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             conn.execute("delete from public.astra_model_resource_profiles")
             conn.execute("update public.astra_worker_capacity set global_slots = 4, public_slots = 2 where singleton = true")
             conn.execute("delete from storage.objects")
+        self.claim_host_id, self.claim_gpu_uuids, _ = self.register_gpu_fleet_for_test(
+            8, host_id="host-gpu-legacy-replacement-test"
+        )
+        self._claim_gpu_index = count()
 
     def connect(self, role=None, user_id=None):
         conn = psycopg.connect(DSN, autocommit=True, row_factory=dict_row)
@@ -104,7 +109,10 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         return conn
 
     def enqueue(self, conn, *, user_id=USER_A, key="request-key-0001", modality="image", request=None, request_origin="internal"):
-        payload = request if request is not None else {"prompt": "A calm blue planet"}
+        payload = request if request is not None else {
+            "prompt": "A calm blue planet", "model_revision": "d" * 40,
+            "runtime_image_digest": "registry.example/astra@sha256:" + "e" * 64,
+        }
         row = conn.execute(
             """select * from public.astra_enqueue_generation_job_v2(%s, %s, %s, %s, %s, %s)""",
             (user_id, modality, "astra-" + modality + "-test", Jsonb(payload), key, request_origin),
@@ -112,16 +120,12 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         return row
 
     def claim(self, conn, worker="integration-worker", request_origin="internal"):
-        # Historical capacity regression tests exercise the retired logical
-        # claim implementation as its owner. Production service_role is denied.
-        conn.execute("reset role")
-        try:
-            return conn.execute(
-                "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
-                (worker, request_origin),
-            ).fetchone()
-        finally:
-            conn.execute("set role service_role")
+        # Historical queue lifecycle tests now exercise the physical-GPU claim
+        # path using a rotating fleet of simulated devices.
+        index = next(self._claim_gpu_index) % len(self.claim_gpu_uuids)
+        return self.claim_on_gpu(
+            conn, worker, self.claim_host_id, self.claim_gpu_uuids[index], request_origin
+        )
 
 
 
@@ -149,8 +153,7 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             )
         return host_id, gpu_uuid, device_id
 
-    def register_gpu_fleet_for_test(self, count):
-        host_id = "host-gpu-fleet-test"
+    def register_gpu_fleet_for_test(self, count, host_id="host-gpu-fleet-test"):
         gpu_uuids = [
             "GPU-abcdef12-0000-0000-0000-" + f"{index:012d}"
             for index in range(1, count + 1)
@@ -163,18 +166,20 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                        %s, %s, %s, %s, %s, %s, now()) as id""",
                     (host_id, gpu_uuid, "NVIDIA Test GPU", 24576, 18000, "550.90"),
                 ).fetchone()["id"])
-            profile_id = conn.execute(
-                """select public.astra_record_model_resource_profile(
-                   %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) as id""",
-                ("astra-image-test", "d" * 40,
-                 "registry.example/astra@sha256:" + "e" * 64, "image",
-                 8000, 2000, 10000, 3, "NVIDIA Test GPU", "550.90", "f" * 64),
-            ).fetchone()["id"]
+            profile_ids = []
+            for modality in ("image", "video"):
+                profile_ids.append(conn.execute(
+                    """select public.astra_record_model_resource_profile(
+                       %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, now()) as id""",
+                    ("astra-" + modality + "-test", "d" * 40,
+                     "registry.example/astra@sha256:" + "e" * 64, modality,
+                     8000, 2000, 10000, 3, "NVIDIA Test GPU", "550.90", "f" * 64),
+                ).fetchone()["id"])
         with self.connect() as admin:
             admin.execute("update public.astra_gpu_devices set enabled = true where id = any(%s)", (device_ids,))
             admin.execute(
-                "update public.astra_model_resource_profiles set owner_reviewed = true, enabled = true where id = %s",
-                (profile_id,),
+                "update public.astra_model_resource_profiles set owner_reviewed = true, enabled = true where id = any(%s)",
+                (profile_ids,),
             )
         return host_id, gpu_uuids, device_ids
 
@@ -654,13 +659,12 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                     (USER_A, "image", "astra-image-test", Jsonb({"prompt": "internal"}), "origin-key-0001", "public"),
                 )
 
-    def test_legacy_logical_claim_rpc_is_not_executable_by_service_role(self):
+    def test_legacy_logical_claim_rpc_has_been_dropped(self):
         with self.connect("service_role") as conn:
-            with self.assertRaises(psycopg.errors.InsufficientPrivilege):
-                conn.execute(
-                    "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
-                    ("blocked-worker", "internal"),
-                )
+            exists = conn.execute(
+                "select to_regprocedure('public.astra_claim_generation_jobs_v2(text,text,integer,integer)') is not null as present"
+            ).fetchone()["present"]
+            self.assertFalse(exists)
 
     def test_worker_claims_are_strictly_scoped_to_authenticated_origin(self):
         with self.connect("service_role") as conn:
@@ -673,10 +677,7 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             self.assertEqual(claimed_internal["id"], internal["id"])
             self.assertEqual(claimed_internal["request_origin"], "internal")
             with self.assertRaises(psycopg.Error):
-                conn.execute(
-                    "select * from public.astra_claim_generation_jobs_v2(%s, %s, 1, 90)",
-                    ("worker", "all"),
-                )
+                self.claim(conn, worker="worker", request_origin="all")
 
     def test_public_capacity_cannot_consume_reserved_internal_slots(self):
         with self.connect("service_role") as conn:
