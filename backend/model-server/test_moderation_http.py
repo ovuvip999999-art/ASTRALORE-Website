@@ -124,6 +124,27 @@ class ModerationHTTPTests(unittest.TestCase):
             gate.check_prompt("A landscape", "image")
         self.assertEqual(caught.exception.error_code, "MODERATION_UNAVAILABLE")
 
+    def test_video_output_requires_explicit_boolean_truncation_status(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "clip.mp4"
+            path.write_bytes(b"video")
+            for payload in (
+                {"action": "allow", "category": "benign", "confidence": 0.99},
+                {"action": "allow", "category": "benign", "confidence": 0.99, "truncated": "false"},
+            ):
+                provider, _ = self.provider(FakeResponse(json.dumps(payload).encode()))
+                with self.subTest(payload=payload), self.assertRaises(ModerationTransportError):
+                    provider.moderate_output(path, "video")
+
+    def test_video_output_returns_explicit_truncation_status(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "clip.mp4"
+            path.write_bytes(b"video")
+            provider, _ = self.provider(FakeResponse(json.dumps({
+                "action": "allow", "category": "benign", "confidence": 0.99, "truncated": False,
+            }).encode()))
+            self.assertIs(provider.moderate_output(path, "video").truncated, False)
+
     def test_rejects_oversized_output_media(self):
         provider, _ = self.provider()
         with tempfile.TemporaryDirectory() as root:
