@@ -7,6 +7,7 @@ and use a digest-pinned image containing astra_sandbox_entrypoint.
 from __future__ import annotations
 
 import threading
+from uuid import UUID
 from pathlib import Path
 from typing import Any
 
@@ -94,11 +95,19 @@ class SandboxGenerationAdapter:
         job_id = job.get("id")
         if not isinstance(job_id, str) or not 1 <= len(job_id) <= 128:
             raise GenerationError("INVALID_JOB_REQUEST", retryable=False)
+        reservation_id = job.get("gpu_reservation_id")
+        try:
+            parsed_reservation_id = UUID(reservation_id)
+        except (TypeError, ValueError, AttributeError):
+            raise GenerationError("GPU_RESERVATION_REQUIRED", retryable=False) from None
+        if str(parsed_reservation_id) != reservation_id.lower():
+            raise GenerationError("GPU_RESERVATION_REQUIRED", retryable=False)
         payload = {
             "model_id": self.model_id,
             "model_revision": self.revision,
             "job": {
                 "id": job_id,
+                "reservation_id": reservation_id,
                 "model_id": self.model_id,
                 "modality": self.modality,
                 "request": safe_request,
