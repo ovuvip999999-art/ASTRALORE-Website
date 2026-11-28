@@ -122,6 +122,26 @@ class ModelReadinessTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_NOT_IN_MANIFEST"):
                 inspect_model_package(model, model_root=root)
 
+    def test_rejects_model_index_with_wrong_diffusers_metadata_version(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            index = json.loads((root / "model_index.json").read_text(encoding="utf-8"))
+            index["_diffusers_version"] = "0.32.2"
+            write_json(root / "model_index.json", index)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_DIFFUSERS_METADATA_VERSION_MISMATCH"):
+                inspect_model_package(model, model_root=root)
+
+    def test_rejects_model_index_fingerprint_drift(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            index = json.loads((root / "model_index.json").read_text(encoding="utf-8"))
+            index["scheduler"] = ["diffusers", "EulerDiscreteScheduler"]
+            write_json(root / "model_index.json", index)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_COMPONENT_CLASS_MISMATCH"):
+                inspect_model_package(model, model_root=root)
+
     def test_rejects_model_revision_outside_pinned_upstream_commit(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
