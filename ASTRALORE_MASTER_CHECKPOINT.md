@@ -865,3 +865,13 @@ After the executor is verified, continue with host capability/preflight, model-l
 - No source-code change was required by this review. The existing mocked tests remain the current validation level; a real runtime-image build and controlled inference test are still outstanding.
 - **Next:** before any model acquisition, the appropriate adult project owner must review and approve the model's license and acquisition. After that, the next technical milestone is a controlled, non-production runtime-image validation and short, measured T4 experiment only if an authorized free runtime and moderation path are available. Do not represent CI as inference success.
 - No model weights downloaded, no license accepted, no Docker runtime image built, no GPU inference run, no production deployment/migration, and no PR merge. PR #20 remains open/draft/unmerged.
+
+
+## Explicit FP16 runtime-image build selection — 29 November 2026
+
+- Found a practical gap in the non-production runtime build helper: `Dockerfile.runtime` supported the trusted `ASTRA_WAN_PRECISION` build argument, but `runtime_image_build.py` always built the default BF16 image and offered no CLI selection.
+- Added a validated `wan_precision` build-helper argument, defaulting to `bf16`; only `bf16` and `fp16` are accepted. The helper now passes the value as the Docker build argument and includes it in the local result. CLI exposes `--wan-precision {bf16,fp16}`; no request or browser value controls this.
+- Added tests for BF16 default, explicit FP16 build argument, result reporting, and rejection of invalid precision before Docker is invoked.
+- Commits: `e4293e11989e75c5e7b5c7fced08b146caefcf35` (build helper), `2e1b594b87f444ffce55c66d2c95b843012d54c7` (tests).
+- This only makes a local, trusted experimental FP16 image build selectable. No Docker build was run, no image was created, no model weights downloaded, and no inference performed. The runtime image build still needs a permitted machine with Docker and network access to the pinned base image and Python packages.
+- **Next:** run CI on the current branch head. If green, the next actual engineering/hardware milestone remains adult-owner license review followed by an authorized local runtime-image build and controlled model load/inference test. No production activation or generation guard change.
