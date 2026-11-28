@@ -74,3 +74,12 @@ The package is self-hostable and advertises CPU operation, so it may be testable
 - Real moderation classifier/service: not installed or configured.
 - Wan weights and real inference: still not completed.
 - Public generation: remains disabled.
+
+
+## PyPI release provenance follow-up — 29 November 2026
+
+- PyPI release metadata for `openmoderate==1.1.6` reports Trusted Publishing provenance tied to upstream repository commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`.
+- Published wheel SHA-256: `399202983f8df8e2c1721238c2c2e1611acbd6dca7f9093313cb0b91a77e54fa`.
+- Published source archive SHA-256: `a6df780135bae3cb26418cf4f7626bd975cd3e70105a716dbe98d67b6b740ce9`.
+- This improves package-artifact traceability, but does not verify the exact model checkpoint revision/file fetched by the runtime, the complete transitive dependency licence set, or the runtime's actual video scan completeness. PyPI provenance is not a security or suitability audit.
+- Decision unchanged: do not install or execute the package yet. First produce a complete dependency lock/SBOM and verify the immutable model artifact mapping. Any later experiment must remain isolated, local-only, synthetic-fixture-only, and non-authoritative; incomplete video scans remain indeterminate.
