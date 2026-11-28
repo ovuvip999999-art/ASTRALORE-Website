@@ -548,3 +548,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Added transport and gate tests for missing status, wrong type, truncated clips, and a complete clip.
 - This validates the integration contract only. It does not establish that any real moderation provider scans every frame or that its classification quality is adequate.
 - No model weights, classifier, endpoint, credentials, GPU service, or generation activation were added.
+
+
+## Moderation candidate source-loader audit — 29 November 2026
+
+- Inspected OpenModerate source at pinned upstream commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`.
+- Its OpenCLIP loader calls `create_model_and_transforms` with a pretrained registry tag, without an immutable model revision, artifact filename, or expected checksum.
+- Its package dependency declarations are lower bounds and no resolved lockfile is included; exact transitive dependency versions/licences remain unresolved.
+- Its video result exposes separate truncation and early-stop flags, while the convenience safety property does not enforce completeness. ASTRA would have to reject either incomplete condition.
+- Candidate remains uninstalled and not production-approved. No weights downloaded. Existing ASTRA fail-closed gate remains the only active protection and generation remains disabled.
