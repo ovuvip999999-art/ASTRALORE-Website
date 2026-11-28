@@ -14,6 +14,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.worker_claim_sql = (MIGRATION.parent / "0013_astra_origin_scoped_worker_claims.sql").read_text(encoding="utf-8").lower()
         cls.capacity_sql = (MIGRATION.parent / "0014_astra_worker_capacity_fairness.sql").read_text(encoding="utf-8").lower()
         cls.gpu_sql = (MIGRATION.parent / "0015_astra_gpu_resource_registry.sql").read_text(encoding="utf-8").lower()
+        cls.gpu_reservation_sql = (MIGRATION.parent / "0016_astra_gpu_atomic_reservations.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -113,6 +114,34 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("values", self.gpu_sql)
         self.assertIn("false, false", self.gpu_sql)
         self.assertIn("to service_role", self.gpu_sql)
+
+
+    def test_gpu_reservations_are_private_and_unique_per_active_device_and_job(self):
+        self.assertIn("create table if not exists public.astra_gpu_reservations", self.gpu_reservation_sql)
+        self.assertIn("where released_at is null", self.gpu_reservation_sql)
+        self.assertIn("on public.astra_gpu_reservations(gpu_device_id)", self.gpu_reservation_sql)
+        self.assertIn("on public.astra_gpu_reservations(job_id)", self.gpu_reservation_sql)
+        self.assertIn("alter table public.astra_gpu_reservations enable row level security", self.gpu_reservation_sql)
+        self.assertIn("revoke all on public.astra_gpu_reservations from public, anon, authenticated, service_role", self.gpu_reservation_sql)
+
+    def test_gpu_claim_is_atomic_origin_scoped_and_requires_approved_fresh_profile(self):
+        self.assertIn("astra_claim_generation_job_on_gpu", self.gpu_reservation_sql)
+        self.assertIn("pg_advisory_xact_lock(0, 10011)", self.gpu_reservation_sql)
+        self.assertIn("for update skip locked", self.gpu_reservation_sql)
+        self.assertIn("for update", self.gpu_reservation_sql)
+        self.assertIn("v_device.enabled", self.gpu_reservation_sql)
+        self.assertIn("v_device.observed_at < now() - interval '30 seconds'", self.gpu_reservation_sql)
+        self.assertIn("p.owner_reviewed = true and p.enabled = true", self.gpu_reservation_sql)
+        self.assertIn("request_origin = p_request_origin", self.gpu_reservation_sql)
+        self.assertIn("grant execute on function public.astra_claim_generation_job_on_gpu", self.gpu_reservation_sql)
+
+    def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
+        self.assertIn("astra_sync_gpu_reservation_from_job", self.gpu_reservation_sql)
+        self.assertIn("after update of status, lease_token, lease_expires_at, gpu_reservation_id", self.gpu_reservation_sql)
+        self.assertIn("set lease_expires_at = new.lease_expires_at", self.gpu_reservation_sql)
+        self.assertIn("release_reason = coalesce(release_reason, v_reason)", self.gpu_reservation_sql)
+        self.assertIn("interval '2 minutes'", self.gpu_reservation_sql)
+        self.assertIn("lease_expired", self.gpu_reservation_sql)
 
     def test_generated_asset_bucket_is_private_and_user_policies_are_restricted(self):
         self.assertIn("'astra-generated-private'", self.storage_sql)
