@@ -30,9 +30,9 @@ class RuntimeImageBuildTests(unittest.TestCase):
         self.assertNotIn("push", build_args)
         smoke_code = smoke_args[smoke_args.index("-c") + 1]
         for symbol in (
-            "StableDiffusion3Pipeline", "WanPipeline", "AutoModel",
+            "StableDiffusion3Pipeline", "WanPipeline", "AutoencoderKLWan",
             "UniPCMultistepScheduler", "export_to_video",
-            "ASTRA_RUNTIME_COMPAT_OK",
+            "diffusers.__version__ == '0.33.0'", "ASTRA_RUNTIME_COMPAT_OK",
         ):
             with self.subTest(symbol=symbol):
                 self.assertIn(symbol, smoke_code)
