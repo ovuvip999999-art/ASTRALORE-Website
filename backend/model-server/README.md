@@ -570,3 +570,12 @@ The digest-pinned runtime image build now imports the exact Diffusers APIs used 
 The offline model-readiness validator checks more than folder names: it verifies the `model_index.json` pipeline class and every declared Diffusers/Transformers component class against the supported SD 3.5 Medium and Wan2.1 T2V 1.3B profiles. For example, Wan requires `WanPipeline`, `UMT5EncoderModel`, `WanTransformer3DModel`, and `AutoencoderKLWan`; SD 3.5 requires its three encoder/tokenizer pairs, `SD3Transformer2DModel`, and `AutoencoderKL`. A folder with the right name but a wrong or missing class declaration is rejected.
 
 This remains metadata-level compatibility validation. It does not validate tensor shapes, load weights, verify model quality, or establish inference readiness. Pin the exact immutable model revision in the runtime manifest before any artifact staging.
+
+
+## Immutable upstream model revision pins
+
+The offline readiness profiles now require exact upstream commit IDs:
+- SD 3.5 Medium: `b940f670f0eda2d07fbb75229e779da1ad11eb80`
+- Wan2.1 T2V 1.3B Diffusers: `0fad780a534b6463e45facd96134c9f345acfa5b`
+
+A manifest referencing any other revision is rejected before package inspection. These pins identify reviewed upstream metadata snapshots, not an approval to download/use gated weights. SD 3.5's access and Stability Community License review remain separate owner/guardian decisions; `license_reviewed_by_owner` remains false by default. Changing a pin requires deliberate review of the new upstream model index, component layout, license, and immutable commit.
