@@ -717,3 +717,10 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Updated `backend/model-server/README.md` to reflect completed claim cutover.
 - PR #20 remains open/draft/unmerged; base remains `feature/astra-cloud-memory`. Migrations 0015–0020 remain unapplied to Supabase. No GPU host, model weights, moderation classifier, real inference, deployment or merge.
 - **Next:** verify the latest documentation-only CI runs, then continue with the next queued ASTRA milestone. The real GPU host/inference/moderation dependencies remain external and unfunded under the zero-investment constraint.
+
+## Runtime compatibility gate — 28 November 2026
+- Strengthened the digest-pinned runtime image smoke test to import exact APIs used by SD3.5/Wan adapters: `StableDiffusion3Pipeline`, `WanPipeline`, `AutoModel`, `UniPCMultistepScheduler`, and `export_to_video`.
+- Verifies callable API entry points plus PyTorch 2.5.1/CUDA 12.4 versions. Runs network-disabled; it does not load model weights or perform inference.
+- Dockerfile and standalone build helper use the same compatibility contract; unit tests assert required symbols and that no `from_pretrained()` model load is invoked by the smoke check.
+- CI pending on latest branch head. No Docker image build, model download, GPU, external paid service, deployment, or migration.
+- **Next:** verify CI; then use a permitted ephemeral GPU session only after confirming provider terms and runtime compatibility. Free notebook compute is not assumed to support Docker or persistent worker hosting.
