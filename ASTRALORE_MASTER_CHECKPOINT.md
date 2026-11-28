@@ -683,3 +683,12 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Latest fully verified CI before this change: run `46167016519` passed both syntax and model-server jobs, including GPU UUID-to-index preflight tests.
 - **Next:** run CI for migration 0019 and verify the new privilege test + PostgreSQL historical regression suite. If green, next inspect whether legacy logical function can be safely dropped only after replacing the owner-run tests with GPU-backed equivalents. No GPU host is available under the zero-budget constraint.
 - No paid services, GPU, model weights, moderation classifier, real inference, production migration, deployment, or merge.
+
+
+## Legacy logical-only claim retirement — CI verification update (2026-11-28)
+- First CI run `46170890985` exposed three stale unit-test references to the removed `claim_jobs` method (two errors + one assertion failure). The production code and PostgreSQL privilege test were not the cause.
+- Fixed all remaining `claim_jobs` unit-test calls to exercise the GPU-bound `claim_gpu_job` interface, including invalid-origin, invalid-UUID and sanitized HTTP-error cases.
+- Verified by repository inspection: `queue_store.py`, `test_queue_store.py`, and `worker_client.py` contain no legacy logical claim RPC/method references. `worker_api.py` still has a route handler named `claim_jobs`, but it exclusively calls `claim_gpu_job`; the remaining direct SQL references are limited to owner-run historical PostgreSQL tests and the migration contract.
+- CI run `46171010492` on head `2b0382ee79834fe13d79055285b24db727f2c2b2` passed both `syntax` and `model-server`. Model-server ran 311 tests, 1 expected opt-in hardware test skipped. PostgreSQL 16 migration/integration tests, including the service_role permission-denial check for the legacy RPC, passed.
+- PR #20 remains open/draft and unmerged. Migrations 0015–0019 remain unapplied to Supabase.
+- **Next:** assess whether historical logical-capacity/lease tests can be rewritten as GPU-backed integration tests without relying on a real GPU, then drop the legacy SQL function in a subsequent migration only if equivalent coverage remains. No real GPU host is available or funded under the zero-budget constraint.
