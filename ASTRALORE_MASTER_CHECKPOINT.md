@@ -707,3 +707,13 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Updated `backend/model-server/README.md` to correct stale scheduler wording and document the current coverage/retirement boundary.
 - PR #20 remains open/draft and unmerged; base remains `feature/astra-cloud-memory`. No production migration applied, no GPU host/model weights/moderation classifier provisioned, no inference/deployment/merge.
 - **Next:** migrate the remaining owner-only PostgreSQL test cases to GPU-backed fixtures where meaningful, while retaining tests for RLS, queue lifecycle and exact origin scoping. Only then add a narrowly scoped DROP migration and re-run the complete CI suite.
+
+## GPU-backed PostgreSQL cutover complete — migration 0020 (2026-11-28)
+- Replaced the historical PostgreSQL `claim()` test helper with a GPU-bound claim helper backed by a rotating fleet of eight simulated devices. Default test enqueue payloads now carry the immutable model revision/runtime digest required by approved test profiles; both image and video test profiles are registered.
+- Ported the remaining historical queue tests to the GPU claim path, including origin isolation, capacity fairness, heartbeat/lease recovery, completion metadata, retry/final failure, cooperative cancellation and concurrent distinct-job claims. No owner-role bypass remains in the test helper.
+- Added migration `0020_drop_logical_only_worker_claims.sql`, which drops `astra_claim_generation_jobs_v2` after migration 0019 has revoked it from all runtime roles. PostgreSQL integration now applies migration 0020 and asserts the legacy function is absent. Migration contract tests verify the revoke-then-drop sequence.
+- CI runs `46172106061` (push) and `46172109781` (PR) passed both syntax and model-server jobs on head `d6d2fbc8f312559733eb53af84da0cf04d5e0c95`. Model-server suite: 316 tests, 1 expected opt-in hardware test skipped. This includes the new GPU-backed regression cases and the migration 0020 absence assertion.
+- An earlier intermediate CI run failed because migration 0020 had not yet been added to the PostgreSQL test migration list; the test setup was corrected to apply 0020, and the final head above is green.
+- Updated `backend/model-server/README.md` to reflect completed claim cutover.
+- PR #20 remains open/draft/unmerged; base remains `feature/astra-cloud-memory`. Migrations 0015–0020 remain unapplied to Supabase. No GPU host, model weights, moderation classifier, real inference, deployment or merge.
+- **Next:** verify the latest documentation-only CI runs, then continue with the next queued ASTRA milestone. The real GPU host/inference/moderation dependencies remain external and unfunded under the zero-investment constraint.
