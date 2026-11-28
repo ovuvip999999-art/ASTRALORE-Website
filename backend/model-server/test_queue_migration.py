@@ -15,6 +15,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.capacity_sql = (MIGRATION.parent / "0014_astra_worker_capacity_fairness.sql").read_text(encoding="utf-8").lower()
         cls.gpu_sql = (MIGRATION.parent / "0015_astra_gpu_resource_registry.sql").read_text(encoding="utf-8").lower()
         cls.gpu_reservation_sql = (MIGRATION.parent / "0016_astra_gpu_atomic_reservations.sql").read_text(encoding="utf-8").lower()
+        cls.gpu_quarantine_sql = (MIGRATION.parent / "0017_astra_gpu_crash_quarantine.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -135,6 +136,14 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("request_origin = p_request_origin", self.gpu_reservation_sql)
         self.assertIn("j.request->>'runtime_image_digest' = p.runtime_image_digest", self.gpu_reservation_sql)
         self.assertIn("grant execute on function public.astra_claim_generation_job_on_gpu", self.gpu_reservation_sql)
+
+
+    def test_expired_gpu_lease_quarantine_is_indefinite_and_legacy_claim_is_removed(self):
+        self.assertIn("quarantined_until = 'infinity'::timestamptz", self.gpu_quarantine_sql)
+        self.assertNotIn("interval '2 minutes'", self.gpu_quarantine_sql)
+        self.assertIn("revoke all on function public.astra_claim_generation_jobs_v2", self.gpu_quarantine_sql)
+        self.assertIn("drop function if exists public.astra_claim_generation_jobs_v2", self.gpu_quarantine_sql)
+        self.assertIn("release_reason = 'lease_expired'", self.gpu_quarantine_sql)
 
     def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
         self.assertIn("astra_sync_gpu_reservation_from_job", self.gpu_reservation_sql)
