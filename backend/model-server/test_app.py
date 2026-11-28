@@ -75,6 +75,31 @@ class AuthTests(unittest.TestCase):
         self.assertEqual(result["model_id"], "astra-image-test-v1")
         self.assertEqual(result["routing_policy"], "explicit-model-no-fallback")
 
+    def test_video_model_route_requires_and_enforces_duration_capability(self):
+        catalog = [{
+            "model_id": "astra-video-test-v1",
+            "revision": "sha256:video-test",
+            "provider": "local",
+            "modalities": ["video"],
+            "aspect_ratios": ["16:9"],
+            "max_width": 832,
+            "max_height": 480,
+            "max_pixels": 399360,
+            "min_vram_mb": 13312,
+            "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "b" * 64,
+            "enabled": True,
+            "max_duration_seconds": 5,
+        }]
+        body = ModelRouteRequest(model_id="astra-video-test-v1", modality="video",
+                                 aspect_ratio="16:9", width=832, height=480, duration_seconds=6)
+        with patch.dict(os.environ, {
+            "ASTRA_MODEL_SERVER_TOKEN": "correct-secret-value-with-at-least-32-characters",
+            "ASTRA_MODEL_CATALOG_JSON": json.dumps(catalog),
+        }):
+            with self.assertRaises(HTTPException) as raised:
+                route_creative_model(body, "Bearer correct-secret-value-with-at-least-32-characters")
+        self.assertEqual(raised.exception.status_code, 422)
+
     def test_model_route_endpoint_fails_closed_without_catalog(self):
         body = ModelRouteRequest(model_id="astra-image-test-v1", modality="image",
                                  aspect_ratio="1:1", width=512, height=512)
