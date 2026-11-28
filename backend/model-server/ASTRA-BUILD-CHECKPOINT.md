@@ -539,3 +539,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Reviewed the candidate's public video guide: default sampling is 1 fps; unsampled intervals are not observed; optional maximum-duration scans expose `result.truncated`; oversized inputs are rejected instead of being reported as fully checked.
 - Recorded ASTRA's required fail-closed interpretation in `MODERATION-CANDIDATE-REVIEW.md` (commit `6c62134c0f476b76e9942c60290a5075cffabb48`): missing or true truncation flag, invalid scan metadata, decode failure, or timeout must never map to allow.
 - This is an integration requirement, not a completed adapter or a validated classifier. Candidate remains uninstalled and unapproved for production. No weights downloaded, no inference, and generation remains disabled.
+
+
+## Video moderation completeness gate — 29 November 2026
+
+- Extended the moderation decision contract with an optional `truncated` field; existing prompt and image responses remain unchanged.
+- Video-output responses now require an explicit boolean `truncated` value. The worker's safety gate accepts video output only when the value is exactly `false`; missing, malformed, or `true` values fail closed.
+- Added transport and gate tests for missing status, wrong type, truncated clips, and a complete clip.
+- This validates the integration contract only. It does not establish that any real moderation provider scans every frame or that its classification quality is adequate.
+- No model weights, classifier, endpoint, credentials, GPU service, or generation activation were added.
