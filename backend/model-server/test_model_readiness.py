@@ -215,6 +215,36 @@ class ModelReadinessTests(unittest.TestCase):
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_WEIGHT_MAP_MISMATCH"):
                 inspect_model_package(model, model_root=root)
 
+    def test_rejects_symlinked_model_metadata_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "target.json"
+            write_json(target, {"safe": True})
+            link = root / "model_index.json"
+            link.symlink_to(target)
+            from model_readiness import _read_json_object
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_METADATA_FILE_UNSAFE"):
+                _read_json_object(link)
+
+    def test_rejects_symlinked_safetensors_file(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            target = root / "target.safetensors"
+            write_safetensors(target)
+            link = root / "linked.safetensors"
+            link.symlink_to(target)
+            from model_readiness import _read_safetensors_header
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_UNSAFE"):
+                _read_safetensors_header(link)
+
+    def test_rejects_duplicate_keys_in_model_metadata(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "model_index.json"
+            path.write_text('{"_class_name":"WanPipeline","_class_name":"Other"}', encoding="utf-8")
+            from model_readiness import _read_json_object
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_METADATA_FILE_INVALID"):
+                _read_json_object(path)
+
     def test_rejects_truncated_safetensors_header(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
