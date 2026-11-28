@@ -7,6 +7,8 @@ from __future__ import annotations
 
 from typing import Any, Callable
 
+from license_policy import model_license_gate_satisfied
+
 
 class RuntimeRegistryError(ValueError):
     """Raised when verified model metadata cannot be bound to a trusted adapter."""
@@ -42,9 +44,9 @@ def build_adapter_registry(
             raise RuntimeRegistryError("Duplicate model ID and revision in adapter registry.")
         seen_keys.add(key)
 
-        # License terms must be reviewed and explicitly attested by the
-        # project owner before any adapter can be registered.
-        if model.get("license_reviewed_by_owner") is not True:
+        # Only the exact un-gated Wan Apache-2.0 model revision has a
+        # code-owned exception; every other model needs owner attestation.
+        if not model_license_gate_satisfied(model):
             continue
 
         factory = factories.get(runtime)
