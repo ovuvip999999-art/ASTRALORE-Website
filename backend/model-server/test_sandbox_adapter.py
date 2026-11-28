@@ -36,7 +36,8 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
 
     def job(self):
         return {
-            "id": "job-1",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "gpu_reservation_id": "55555555-5555-4555-8555-555555555555",
             "user_id": "owner-secret",
             "lease_token": "lease-secret",
             "storage_path": "private/internal/path",
@@ -71,7 +72,8 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
         })
         self.assertNotIn("resolved_path", payload["manifest"]["models"][0]["files"][0])
         self.assertEqual(payload["job"], {
-            "id": "job-1",
+            "id": "22222222-2222-4222-8222-222222222222",
+            "reservation_id": "55555555-5555-4555-8555-555555555555",
             "model_id": self.model["model_id"],
             "modality": "image",
             "request": {
