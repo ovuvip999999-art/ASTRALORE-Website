@@ -517,3 +517,19 @@ The worker control API now calls `astra_claim_generation_job_on_gpu` instead of 
 Model catalog entries must now include an immutable `runtime_image_digest`. Queue admission stores that exact digest in the job request so the database can match the job to the approved benchmark profile. The sandbox adapter forwards only the reservation identifier into the supervised executor, which labels each Docker container with `astra.job_id` and `astra.reservation_id`. These labels are the lookup key for future host-side crash reconciliation; lease tokens and owner/storage secrets never enter the container payload.
 
 **Not yet production-ready:** no trusted GPU inventory publisher or container reconciliation agent exists. The GPU device must already be registered/enabled and its profile reviewed/enabled by an administrator; the worker/API flags remain off. Expired leases now quarantine GPUs indefinitely. The old logical claim RPC remains temporarily for legacy integration tests/compatibility and must be removed in the same database cutover that retires every legacy caller. Do not start or enable a real worker until host telemetry, UUID-to-local-index verification, sandbox-stop reconciliation, and the atomic claim cutover are tested together.
+
+
+## Trusted GPU host inventory + crash reconciliation (migration 0018)
+
+Migration `0018_astra_gpu_host_reconciliation.sql` adds service-role-only RPCs to list unresolved expired reservations and record host-agent proof that their Docker sandboxes stopped. A GPU remains quarantined until **every** expired reservation for that device has been reconciled and no active reservation remains. The claim RPC is also redeclared to require exact modality + runtime image digest matches in both profile and final job selection.
+
+`gpu_host_agent.py` is a one-shot process intended to run on the GPU host:
+1. Fetch pending quarantined reservations through the separate GPU-agent API.
+2. Query Docker for all containers labeled `astra.reservation_id=<id>` (including stopped containers).
+3. Inspect every matching container; if any is running, leave the GPU quarantined. If Docker is unavailable or state is ambiguous, fail closed.
+4. Confirm stopped state through the authenticated API, which calls the fixed reconciliation RPC.
+5. Publish fresh `nvidia-smi` UUID/model/VRAM/driver observations.
+
+The GPU-agent API uses a separate `ASTRA_GPU_AGENT_TOKEN`, `ASTRA_GPU_AGENT_HOST_ID`, and `ASTRA_GPU_AGENT_API_ENABLED=true` server configuration. The agent process uses `ASTRA_WORKER_API_URL` and `ASTRA_GPU_AGENT_TOKEN`; it must run on the same host as the Docker daemon and NVIDIA driver. Device enablement and model-profile approval remain administrator-only.
+
+**No host is provisioned and this agent has not run against real Docker/NVIDIA hardware.** CI uses mocked commands and PostgreSQL 16. Do not enable the agent API or worker until a dedicated, authorized GPU host is available and UUID-to-local-index verification is completed.
