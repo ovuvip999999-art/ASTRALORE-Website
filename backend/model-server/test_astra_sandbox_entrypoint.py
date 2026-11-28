@@ -41,7 +41,25 @@ class EntrypointProtocolTests(unittest.TestCase):
         with patch.object(entrypoint, "_model_directory", return_value=Path("/models/wan")), \
              patch.object(entrypoint, "make_wan_factory", return_value=lambda _model: expected) as factory:
             self.assertIs(entrypoint._factory("wan-video", model), expected)
-        factory.assert_called_once_with(model_dir=Path("/models/wan"))
+        factory.assert_called_once_with(model_dir=Path("/models/wan"), precision="bf16")
+
+    def test_wan_factory_fp16_is_selected_only_by_trusted_image_environment(self):
+        expected = object()
+        model = {"runtime": "wan-video"}
+        with patch.dict("os.environ", {"ASTRA_WAN_PRECISION": "fp16"}), \
+             patch.object(entrypoint, "_model_directory", return_value=Path("/models/wan")), \
+             patch.object(entrypoint, "make_wan_factory", return_value=lambda _model: expected) as factory:
+            self.assertIs(entrypoint._factory("wan-video", model), expected)
+        factory.assert_called_once_with(model_dir=Path("/models/wan"), precision="fp16")
+
+    def test_wan_factory_rejects_invalid_trusted_precision_configuration(self):
+        model = {"runtime": "wan-video"}
+        with patch.dict("os.environ", {"ASTRA_WAN_PRECISION": "tf32"}), \
+             patch.object(entrypoint, "_model_directory", return_value=Path("/models/wan")), \
+             patch.object(entrypoint, "make_wan_factory") as factory:
+            with self.assertRaises(entrypoint.EntrypointError):
+                entrypoint._factory("wan-video", model)
+        factory.assert_not_called()
 
     def test_model_directory_must_remain_inside_model_root(self):
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
