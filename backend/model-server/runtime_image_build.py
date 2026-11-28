@@ -38,6 +38,7 @@ def build_runtime_image(
     base_image: str,
     local_tag: str,
     docker_executable: str = "docker",
+    wan_precision: str = "bf16",
     runner: Callable[..., Any] = subprocess.run,
     timeout_seconds: int = 7200,
 ) -> dict[str, str]:
@@ -47,6 +48,8 @@ def build_runtime_image(
         raise RuntimeBuildError("LOCAL_IMAGE_TAG_INVALID")
     if not isinstance(docker_executable, str) or not docker_executable.strip():
         raise RuntimeBuildError("DOCKER_EXECUTABLE_INVALID")
+    if wan_precision not in {"bf16", "fp16"}:
+        raise RuntimeBuildError("WAN_PRECISION_INVALID")
     if type(timeout_seconds) is not int or not 60 <= timeout_seconds <= 14400:
         raise RuntimeBuildError("BUILD_TIMEOUT_INVALID")
 
@@ -54,6 +57,7 @@ def build_runtime_image(
         docker_executable, "build", "--pull", "--no-cache",
         "--platform", "linux/amd64",
         "--build-arg", "PYTORCH_BASE_IMAGE=" + base_image,
+        "--build-arg", "ASTRA_WAN_PRECISION=" + wan_precision,
         "--tag", local_tag,
         "--file", "Dockerfile.runtime", ".",
     ]
@@ -95,6 +99,7 @@ def build_runtime_image(
     return {
         "local_tag": local_tag,
         "base_image": base_image,
+        "wan_precision": wan_precision,
         "status": "build_and_import_smoke_test_passed",
         "registry_digest": "not_published",
     }
@@ -105,12 +110,14 @@ def main() -> int:
     parser.add_argument("--base-image", required=True, help="PyTorch CUDA base image pinned by @sha256 digest.")
     parser.add_argument("--tag", default="astra-model-runtime:validation")
     parser.add_argument("--docker", default="docker")
+    parser.add_argument("--wan-precision", choices=("bf16", "fp16"), default="bf16")
     args = parser.parse_args()
     try:
         result = build_runtime_image(
             base_image=args.base_image,
             local_tag=args.tag,
             docker_executable=args.docker,
+            wan_precision=args.wan_precision,
         )
     except RuntimeBuildError as exc:
         print(exc.args[0])
