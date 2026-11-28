@@ -14,6 +14,7 @@ import subprocess
 import threading
 import time
 import uuid
+from uuid import UUID
 from pathlib import Path
 from typing import Any, Callable
 
@@ -198,7 +199,25 @@ class DockerSandboxExecutor:
 
         command = build_docker_command(self.config)
         command.remove("--rm")
-        command[2:2] = ["--name", name]
+        labels = ["--name", name]
+        sandbox_job = payload.get("job")
+        if sandbox_job is not None:
+            if not isinstance(sandbox_job, dict):
+                raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+            job_id = sandbox_job.get("id")
+            reservation_id = sandbox_job.get("reservation_id")
+            try:
+                parsed_job_id = UUID(job_id)
+                parsed_reservation_id = UUID(reservation_id)
+            except (TypeError, ValueError, AttributeError):
+                raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID") from None
+            if str(parsed_job_id) != job_id.lower() or str(parsed_reservation_id) != reservation_id.lower():
+                raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+            labels.extend([
+                "--label", "astra.job_id=" + str(parsed_job_id),
+                "--label", "astra.reservation_id=" + str(parsed_reservation_id),
+            ])
+        command[2:2] = labels
         process = None
         try:
             process = self.popen_factory(
