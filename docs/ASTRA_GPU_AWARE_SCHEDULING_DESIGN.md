@@ -1,6 +1,6 @@
 # ASTRA GPU-aware scheduling design
 
-**Status:** design checkpoint only. No scheduler migration or runtime behavior has been changed by this document.
+**Status:** partial database implementation added in migrations 0015–0016; worker/host integration remains unimplemented and no runtime behavior has switched to GPU-aware claims.
 
 ## Why the current logical slots are not GPU reservations
 
@@ -47,22 +47,22 @@ Until real measurements exist, the profile is **unbenchmarked** and cannot autho
 
 ### C. Atomic database reservation and claim
 
-Introduce a new migration rather than editing migrations 0012–0014. The proposed schema has:
+Migrations 0015–0016 add the private device registry, benchmark profile registry, reservation table, job link and atomic GPU claim RPC. The schema has:
 - registered GPU devices (host ID + GPU UUID, capacity and heartbeat);
 - resource reservations linked to job ID, lease token, origin, device ID, reserved VRAM and expiry;
 - uniqueness preventing more than one active reservation per GPU under the initial single-job policy.
 
-A single service-role-only RPC, protected by a transaction-scoped advisory lock, must:
-1. recover expired job leases and their reservations;
-2. select a fresh, eligible GPU device with sufficient reported free capacity;
-3. lock a compatible queued job using `FOR UPDATE SKIP LOCKED`;
-4. verify the immutable model execution profile is approved and fits;
-5. atomically create the reservation and claim the job with a lease;
-6. return the job and reservation identity together.
+The service-role-only `astra_claim_generation_job_on_gpu` RPC, protected by the same transaction-scoped advisory lock used by logical claims, currently:
+1. recover expired job leases; the job trigger releases the linked reservation and quarantines the device;
+2. lock the requested GPU device by host ID + UUID, requiring fresh telemetry, enabled state and no active reservation;
+3. require an owner-reviewed/enabled model profile matching exact model revision, runtime digest, GPU model and driver, with sufficient measured VRAM;
+4. lock one compatible queued job using `FOR UPDATE SKIP LOCKED`;
+5. atomically create the device reservation and claim the job with a lease;
+6. return the job and reservation identity together. Partial unique indexes prevent multiple active reservations for one GPU or job.
 
 The RPC must preserve `request_origin` filtering and existing internal/public fairness. Public jobs cannot consume internal-reserved logical capacity. Internal jobs may use otherwise-idle public capacity, but neither origin can bypass physical GPU reservation.
 
-### D. Worker lifecycle
+### D. Worker lifecycle (not yet integrated)
 
 - Worker startup identifies its configured GPU by UUID and registers/heartbeats that device.
 - The claim request asks for one job compatible with that worker/device.
@@ -72,7 +72,7 @@ The RPC must preserve `request_origin` filtering and existing internal/public fa
 - Completion/failure/cancellation releases the reservation in the same trusted transition where possible; a reaper handles crash leftovers.
 - A worker process remains single-job. Multi-job GPU sharing is a later, separately benchmarked design.
 
-## Important design risks to resolve before implementation
+## Important design risks to resolve before worker integration
 
 - **Telemetry is not a reservation:** free VRAM can change after sampling. The atomic reservation table prevents ASTRA workers from double-booking each other, but cannot prevent unrelated host processes from consuming VRAM. The host must be dedicated or have an enforced operational policy; the worker should recheck free VRAM immediately before launch.
 - **Database/host split-brain:** a host can lose database connectivity while a container is running. Lease loss must cancel the container; reservation expiry alone must not allow another worker to start until the old process/container is known to be stopped or a conservative quarantine interval has elapsed.
