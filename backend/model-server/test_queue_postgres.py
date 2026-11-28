@@ -23,6 +23,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0014_astra_worker_capacity_fairness.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0015_astra_gpu_resource_registry.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0016_astra_gpu_atomic_reservations.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0017_astra_gpu_crash_quarantine.sql",
 ]
 
 
