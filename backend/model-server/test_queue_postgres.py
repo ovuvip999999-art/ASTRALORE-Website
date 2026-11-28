@@ -126,7 +126,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 ("host-test-01", "GPU-12345678-1234-1234-1234-123456789abc",
                  "Stale GPU Name", 24576, 1000, "old-driver"),
             )
-            row = conn.execute(
+        with self.connect() as admin:
+            row = admin.execute(
                 "select model_name, free_vram_mb from public.astra_gpu_devices where id = %s",
                 (device_id,),
             ).fetchone()
@@ -159,7 +160,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                  "registry.example/astra@sha256:" + "b" * 64, "image",
                  8000, 2000, 12000, 5, "NVIDIA Test GPU", "550.90", "c" * 64),
             ).fetchone()["id"]
-            row = conn.execute(
+        with self.connect() as admin:
+            row = admin.execute(
                 "select owner_reviewed, enabled, measured_peak_vram_mb, benchmark_sample_count from public.astra_model_resource_profiles where id = %s",
                 (profile_id,),
             ).fetchone()
