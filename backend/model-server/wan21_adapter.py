@@ -209,8 +209,11 @@ class Wan21T2VAdapter:
             raise GenerationError("INVALID_JOB_REQUEST", retryable=False)
         if width != WIDTH or height != HEIGHT:
             raise GenerationError("OUTPUT_DIMENSION_MISMATCH", retryable=False)
-        if type(duration) is not int or duration != 5:
+        if type(duration) is not int or not 1 <= duration <= 5:
             raise GenerationError("INVALID_JOB_REQUEST", retryable=False)
+        # Wan requires (num_frames - 1) % 4 == 0. At 16 fps,
+        # this yields 17 frames for a 1-second smoke clip and 81 for 5 seconds.
+        num_frames = duration * FPS + 1
         if type(steps) is not int or not 20 <= steps <= 50:
             raise GenerationError("INVALID_JOB_REQUEST", retryable=False)
         if isinstance(guidance, bool) or not isinstance(guidance, (int, float)) or not 1 <= guidance <= 10:
@@ -242,7 +245,7 @@ class Wan21T2VAdapter:
                     negative_prompt=negative_prompt,
                     height=HEIGHT,
                     width=WIDTH,
-                    num_frames=NUM_FRAMES,
+                    num_frames=num_frames,
                     num_inference_steps=steps,
                     guidance_scale=float(guidance),
                     generator=generator,
