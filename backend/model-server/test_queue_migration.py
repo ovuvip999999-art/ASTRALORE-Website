@@ -154,6 +154,9 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("d.gpu_uuid = p_gpu_uuid", self.gpu_reconcile_sql)
         self.assertIn("grant execute on function public.astra_confirm_gpu_sandbox_stopped", self.gpu_reconcile_sql)
         self.assertIn("not exists (", self.gpu_reconcile_sql)
+        self.assertIn("j.request->>'runtime_image_digest' = v_profile.runtime_image_digest", self.gpu_reconcile_sql)
+        self.assertIn("j.modality = v_profile.modality", self.gpu_reconcile_sql)
+        self.assertIn("j.modality = p.modality", self.gpu_reconcile_sql)
     def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
         self.assertIn("astra_sync_gpu_reservation_from_job", self.gpu_reservation_sql)
         self.assertIn("after update of status, lease_token, lease_expires_at, gpu_reservation_id", self.gpu_reservation_sql)
