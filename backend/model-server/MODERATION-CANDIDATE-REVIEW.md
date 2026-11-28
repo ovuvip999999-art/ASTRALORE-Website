@@ -83,3 +83,13 @@ The package is self-hostable and advertises CPU operation, so it may be testable
 - Published source archive SHA-256: `a6df780135bae3cb26418cf4f7626bd975cd3e70105a716dbe98d67b6b740ce9`.
 - This improves package-artifact traceability, but does not verify the exact model checkpoint revision/file fetched by the runtime, the complete transitive dependency licence set, or the runtime's actual video scan completeness. PyPI provenance is not a security or suitability audit.
 - Decision unchanged: do not install or execute the package yet. First produce a complete dependency lock/SBOM and verify the immutable model artifact mapping. Any later experiment must remain isolated, local-only, synthetic-fixture-only, and non-authoritative; incomplete video scans remain indeterminate.
+
+
+## OpenCLIP checkpoint repository follow-up — 29 November 2026
+
+- The OpenCLIP pretrained registry maps the `ViT-B-32` / `laion2b_s34b_b79k` tag to Hugging Face repository `laion/CLIP-ViT-B-32-laion2B-s34B-b79K` (registry source: `mlfoundations/open_clip`).
+- Hugging Face identifies that repository as MIT-licensed. Its current visible repository revision is `1a25a446712ba5ee05982a381eed697ef9b435cf`.
+- The repository exposes a 605 MB safetensors artifact named `model.safetensors`; its published SHA-256 is `74813fbcdc750f235c9784c367ca1394d2a5c25eb0aac92761752ac239db7cff`. The repository also exposes other weight filenames/variants, so this checksum alone does not establish which file the OpenCLIP loader will select for the package's default tag.
+- Important unresolved point: the package's default model tag does not itself pin an immutable Hugging Face revision. We have not verified the exact file-selection path used by the package at the reviewed source commit, nor that the selected file is byte-identical to the recorded safetensors artifact. Therefore the package-to-checkpoint mapping remains **unverified** and the package remains **not approved for installation**.
+- A safe future prototype would need an explicit immutable model revision, a verified selected-file checksum, and a controlled local-path load (not a moving default tag), plus a complete dependency lock/SBOM. This is a design requirement only; no model was downloaded or loaded.
+- Decision unchanged: no package installation, no weights download, no inference, no production moderation approval, and no generation activation.
