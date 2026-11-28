@@ -26,6 +26,13 @@ The provider boundary is intentionally not tied to one vendor, but current free 
 
 **Current decision:** keep Cloudflare as an optional image-provider adapter, not a mandatory dependency. Do not add a hosted provider whose free tier cannot be verified. Keep video paused until a genuinely no-cost hosting route is available or an account owner explicitly approves a funded option.
 
+### Account-usage API finding — 29 November 2026
+
+- Cloudflare's Billable Usage API can report account-wide usage and cost across usage-based products, including Workers AI. However, Cloudflare states that these usage/cost rows are updated daily while it works toward more real-time data: [Billable Usage API announcement](https://blog.cloudflare.com/billable-usage-api).
+- Daily-lagged billing data is useful for retrospective monitoring and reconciliation, not for a safe pre-inference reservation or a real-time hard stop. It cannot guarantee that a request will remain within the shared daily free allocation.
+- Cloudflare's Workers AI pricing page confirms the 10,000-Neuron daily shared free allocation and that Workers Paid usage above it is billed. The Workers Free plan instead stops further inference after the allowance is exceeded: [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/).
+- Decision: do not wire the Billable Usage API into the request path or treat it as an atomic budget. Keep the creative-generation guard active. Any later account monitoring must be read-only, least-privilege, and kept separate from the generation authorization decision.
+
 ## Why generation is still blocked
 
 A provider adapter is not a spending-control system. We do not yet have a reliable shared budget that measures and reserves the real cost across all ASTRA image and video requests. Cloudflare's free Workers AI allowance is shared with other account AI traffic, and the current video model has a per-second price.
