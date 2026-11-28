@@ -626,3 +626,15 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Updated the GPU scheduling design and model-server README.
 - **Scope boundary:** Python worker still calls the legacy origin-scoped claim RPC and does not yet call the GPU claim RPC. No physical GPU-aware scheduling is active until worker/client/host-agent integration is complete. Migration 0016 is not applied to Supabase; no host, model, classifier, inference, deployment, or merge was activated.
 - CI run `46163424778` found one lease-expiry regression: the trigger initially classified a reservation as a generic failure when the lease timestamp expired before job recovery. Fixed in commit `5a317dace88212f7c751254627e8c8d43f54076d` so an expired running lease immediately releases with `lease_expired` and quarantines the device. The prior escaped-newline test fixture compile issue was corrected in `20f4973`. Latest run `46163527643`: syntax job passed; model-server job is still in PostgreSQL service initialization at last poll.
+
+
+## GPU crash quarantine hardening — migration 0017 (2026-11-28)
+- Added `backend/migrations/0017_astra_gpu_crash_quarantine.sql` (commit `9f68703774ce62f1e37639dea3138fa0ea25a0d8`).
+- Corrected a safety weakness in the initial 0016 behavior: a fixed two-minute quarantine is not evidence that a Docker sandbox stopped. Expired GPU leases now release the job reservation but set `quarantined_until = 'infinity'`.
+- Migration upgrades any prior lease-expiry quarantine to infinity and removes the legacy origin-scoped logical-only claim RPC, preventing it from bypassing GPU reservations after worker integration.
+- Added migration 0017 to ephemeral PostgreSQL CI sequence and a contract test proving indefinite quarantine + legacy claim removal.
+- Updated the model-server README and GPU scheduling design.
+- The only safe future release path is a trusted host-side reconciliation agent proving all reservation-associated sandbox containers have stopped. No timed auto-release or user-facing unquarantine endpoint exists.
+- **Latest full CI before migration 0017:** run `46163575683` passed both `syntax` and `model-server`, including 291 tests (one expected opt-in Docker/GPU test skipped). Migration 0017 has not yet completed CI.
+- **Next:** finish CI for migration 0017, then integrate worker API/client with `astra_claim_generation_job_on_gpu`, add reservation ID to worker/sandbox lifecycle, and build a trusted host inventory + container reconciliation agent. The worker must remain disabled until that end-to-end path is tested.
+- Migrations 0015–0017 remain source-only and are not applied to Supabase. No GPU host, weights, classifier, inference, deployment or merge is activated.
