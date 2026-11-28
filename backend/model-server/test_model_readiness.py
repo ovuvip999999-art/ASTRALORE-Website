@@ -1,6 +1,7 @@
 import hashlib
 import json
 import tempfile
+import struct
 import unittest
 from pathlib import Path
 
@@ -20,7 +21,40 @@ def write_json(path: Path, value):
     path.write_text(json.dumps(value), encoding="utf-8")
 
 
+def write_safetensors(path: Path, *, tensor_name="fixture", dtype="F32", shape=None, payload=b"\\x00\\x00\\x00\\x00"):
+    shape = [1] if shape is None else shape
+    header = json.dumps({
+        tensor_name: {"dtype": dtype, "shape": shape, "data_offsets": [0, len(payload)]}
+    }, separators=(",", ":")).encode("utf-8")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(struct.pack("<Q", len(header)) + header + payload)
+
+
 class ModelReadinessTests(unittest.TestCase):
+    def _manifest_model_from_package(self, root: Path, model_id: str):
+        profile = PROFILES[model_id]
+        is_image = model_id == SD35_ID
+        files = []
+        for path in sorted(p for p in root.rglob("*") if p.is_file()):
+            files.append({
+                "path": path.relative_to(root).as_posix(),
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "size_bytes": path.stat().st_size,
+                "resolved_path": str(path.resolve()),
+            })
+        return {
+            "model_id": model_id,
+            "revision": profile["pinned_revision"],
+            "modality": "image" if is_image else "video",
+            "files": files,
+            "min_vram_mb": 16000,
+            "max_width": 1024 if is_image else 832,
+            "max_height": 1024 if is_image else 480,
+            "max_pixels": 1_000_000 if is_image else 399360,
+            "runtime": "diffusers" if is_image else "wan-video",
+            "license_reviewed_by_owner": True,
+        }
+
     def build_package(self, root: Path, model_id: str, *, reviewed=False):
         is_image = model_id == SD35_ID
         pipeline = "StableDiffusion3Pipeline" if is_image else "WanPipeline"
@@ -58,10 +92,10 @@ class ModelReadinessTests(unittest.TestCase):
                     write_json(path, {"fixture": True})
                 else:
                     path.parent.mkdir(parents=True, exist_ok=True)
-                    path.write_bytes(b"fixture-safetensors-data")
+                    write_safetensors(path, tensor_name="fixture_" + component)
         weight_components = ("text_encoder", "text_encoder_2", "text_encoder_3", "transformer", "vae") if is_image else ("text_encoder", "transformer", "vae")
         for component in weight_components:
-            (root / component / "model-00001-of-00001.safetensors").write_bytes(b"fixture-safetensors-data")
+            write_safetensors(root / component / "model-00001-of-00001.safetensors", tensor_name="weight_" + component)
         for path in sorted(p for p in root.rglob("*") if p.is_file()):
             relative = path.relative_to(root).as_posix()
             files.append({
@@ -121,6 +155,44 @@ class ModelReadinessTests(unittest.TestCase):
             # The new shard is deliberately absent from the manifest.
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_NOT_IN_MANIFEST"):
                 inspect_model_package(model, model_root=root)
+
+    def test_rejects_truncated_safetensors_header(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.build_package(root, WAN_ID, reviewed=True)
+            shard = root / "transformer" / "model-00001-of-00001.safetensors"
+            shard.write_bytes(struct.pack("<Q", 500) + b"{}")
+            model = self._manifest_model_from_package(root, WAN_ID)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_HEADER_TRUNCATED"):
+                inspect_model_package(model, model_root=root)
+
+    def test_rejects_safetensors_tensor_payload_size_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "bad.safetensors"
+            write_safetensors(path, shape=[2], payload=b"\\x00\\x00\\x00\\x00")
+            from model_readiness import _read_safetensors_header
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_TENSOR_SIZE_MISMATCH"):
+                _read_safetensors_header(path)
+
+    def test_rejects_safetensors_duplicate_json_keys(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "duplicate.safetensors"
+            header = b'{"x":{"dtype":"F32","shape":[1],"data_offsets":[0,4]},"x":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+            path.write_bytes(struct.pack("<Q", len(header)) + header + b"\\x00\\x00\\x00\\x00")
+            from model_readiness import _read_safetensors_header
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_HEADER_JSON_INVALID"):
+                _read_safetensors_header(path)
+
+    def test_rejects_safetensors_data_gap(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "gap.safetensors"
+            header = json.dumps({
+                "x": {"dtype": "F32", "shape": [1], "data_offsets": [1, 5]}
+            }, separators=(",", ":")).encode("utf-8")
+            path.write_bytes(struct.pack("<Q", len(header)) + header + b"\\x00" * 5)
+            from model_readiness import _read_safetensors_header
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_DATA_GAP_OR_OVERLAP"):
+                _read_safetensors_header(path)
 
     def test_rejects_model_index_with_wrong_diffusers_metadata_version(self):
         with tempfile.TemporaryDirectory() as temp:
