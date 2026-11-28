@@ -517,3 +517,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Commits: adapter `4c24c5c5037e4fd0434c7efaeb5ecb7e9146c400`; tests `334e53b40263f683b3e4372c19d7b72c78056688`; runbook `53d9094e84b148e3a7fe1e11f70d112e07b18652`.
 - This fixes a real code-path inconsistency; it does not waive platform age/account terms, third-party component licences, verified artifact hashes, hardware preflight, moderation, or runtime approval. No model weights downloaded and no inference run.
 - CI for these latest commits is pending.
+
+
+## Moderation package provenance checkpoint — 29 November 2026
+
+- Confirmed PyPI Trusted Publishing provenance for the reviewed `openmoderate==1.1.6` release points to upstream source commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`.
+- Recorded published wheel and source-archive SHA-256 values in `MODERATION-CANDIDATE-REVIEW.md` (commit `a8ba1d78aae23f21ea4a03ee9f30039d873b696f`).
+- Package provenance does not establish the exact model checkpoint file/revision mapping or all transitive dependency licences. Do not install or run it until those checks are complete.
+- No moderation package or weights installed/downloaded; no classifier configured; no real inference; generation remains disabled.
