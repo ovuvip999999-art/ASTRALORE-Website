@@ -116,7 +116,7 @@ class Wan21T2VAdapter:
         model: dict[str, Any],
         *,
         model_dir: str | Path,
-        auto_model_class: Any | None = None,
+        vae_class: Any | None = None,
         pipeline_class: Any | None = None,
         scheduler_class: Any | None = None,
         exporter: Any | None = None,
@@ -126,8 +126,8 @@ class Wan21T2VAdapter:
         try:
             if torch_module is None:
                 import torch as torch_module
-            if auto_model_class is None:
-                from diffusers import AutoModel as auto_model_class
+            if vae_class is None:
+                from diffusers import AutoencoderKLWan as vae_class
             if pipeline_class is None:
                 from diffusers import WanPipeline as pipeline_class
             if scheduler_class is None:
@@ -153,7 +153,7 @@ class Wan21T2VAdapter:
             raise WanAdapterError("Insufficient free GPU memory for the configured Wan runtime.")
 
         try:
-            vae = auto_model_class.from_pretrained(
+            vae = vae_class.from_pretrained(
                 str(local_dir),
                 subfolder="vae",
                 dtype=torch_module.float32,
@@ -258,7 +258,7 @@ class Wan21T2VAdapter:
 def make_wan_factory(
     *,
     model_dir: str | Path,
-    auto_model_class: Any | None = None,
+    vae_class: Any | None = None,
     pipeline_class: Any | None = None,
     scheduler_class: Any | None = None,
     exporter: Any | None = None,
@@ -269,7 +269,7 @@ def make_wan_factory(
         return Wan21T2VAdapter.load(
             model,
             model_dir=model_dir,
-            auto_model_class=auto_model_class,
+            vae_class=vae_class,
             pipeline_class=pipeline_class,
             scheduler_class=scheduler_class,
             exporter=exporter,
