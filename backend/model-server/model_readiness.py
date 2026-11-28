@@ -19,6 +19,7 @@ WAN_ID = "Wan-AI/Wan2.1-T2V-1.3B-Diffusers"
 
 PROFILES = {
     SD35_ID: {
+        "pinned_revision": "b940f670f0eda2d07fbb75229e779da1ad11eb80",
         "runtime": "diffusers",
         "modality": "image",
         "pipeline_class": "StableDiffusion3Pipeline",
@@ -47,6 +48,7 @@ PROFILES = {
         "weight_components": ("text_encoder", "text_encoder_2", "text_encoder_3", "transformer", "vae"),
     },
     WAN_ID: {
+        "pinned_revision": "0fad780a534b6463e45facd96134c9f345acfa5b",
         "runtime": "wan-video",
         "modality": "video",
         "pipeline_class": "WanPipeline",
@@ -126,6 +128,8 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
         raise ModelReadinessError("MODEL_PROFILE_UNSUPPORTED")
     if model.get("runtime") != profile["runtime"] or model.get("modality") != profile["modality"]:
         raise ModelReadinessError("MODEL_PROFILE_MISMATCH")
+    if model.get("revision") != profile["pinned_revision"]:
+        raise ModelReadinessError("MODEL_REVISION_NOT_PINNED")
 
     root_input = Path(model_root)
     if root_input.is_symlink():
