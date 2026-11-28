@@ -93,3 +93,12 @@ The package is self-hostable and advertises CPU operation, so it may be testable
 - Important unresolved point: the package's default model tag does not itself pin an immutable Hugging Face revision. We have not verified the exact file-selection path used by the package at the reviewed source commit, nor that the selected file is byte-identical to the recorded safetensors artifact. Therefore the package-to-checkpoint mapping remains **unverified** and the package remains **not approved for installation**.
 - A safe future prototype would need an explicit immutable model revision, a verified selected-file checksum, and a controlled local-path load (not a moving default tag), plus a complete dependency lock/SBOM. This is a design requirement only; no model was downloaded or loaded.
 - Decision unchanged: no package installation, no weights download, no inference, no production moderation approval, and no generation activation.
+
+
+## Video API semantics verified against upstream guide — 29 November 2026
+
+- The upstream video guide documents a default sampling rate of 1 frame per second; it explicitly warns that content between sampled frames is not observed. Increasing the sampling rate reduces, but does not eliminate, temporal blind spots.
+- The guide documents an optional `max_duration` and a `result.truncated` indicator when analysis stops early. The service rejects inputs beyond its configured maximum rather than treating a partial scan as complete.
+- Integration rule for ASTRA: only a complete result with an explicit `truncated == false`, a valid scan result, and no review flags may proceed to the ordinary decision policy. Missing/invalid truncation metadata, truncated results, decode errors, and timeouts must map to indeterminate/review or unavailable—not allow. A sampled scan is never proof that every moment was inspected.
+- This is a contract-level requirement only. The candidate package remains uninstalled; no model weights or media were downloaded, and no classifier was run.
+- Decision remains unchanged: the candidate is not approved as ASTRA's production moderation service. It may only be considered for an isolated non-production evaluation after exact artifact mapping and dependency/SBOM work.
