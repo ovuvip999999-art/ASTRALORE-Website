@@ -75,7 +75,7 @@ class QueueStoreTests(unittest.TestCase):
     def test_claim_rejects_unknown_origin_before_network(self):
         store = self.store(lambda request: self.fail("Network must not be called"))
         with self.assertRaises(QueueStoreError):
-            store.claim_jobs(worker_id="worker", request_origin="all")
+            store.claim_gpu_job(worker_id="worker", request_origin="all", host_id="test-host", gpu_uuid=GPU_UUID)
 
     def test_gpu_inventory_and_reconciliation_use_fixed_service_role_rpcs(self):
         calls = []
