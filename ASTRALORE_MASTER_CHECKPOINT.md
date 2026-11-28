@@ -638,3 +638,16 @@ After the executor is verified, continue with host capability/preflight, model-l
 - **Latest full CI before migration 0017:** run `46163575683` passed both `syntax` and `model-server`, including 291 tests (one expected opt-in Docker/GPU test skipped). Migration 0017 has not yet completed CI.
 - **Next:** finish CI for migration 0017, then integrate worker API/client with `astra_claim_generation_job_on_gpu`, add reservation ID to worker/sandbox lifecycle, and build a trusted host inventory + container reconciliation agent. The worker must remain disabled until that end-to-end path is tested.
 - Migrations 0015–0017 remain source-only and are not applied to Supabase. No GPU host, weights, classifier, inference, deployment or merge is activated.
+
+
+## GPU-bound worker claim integration — source implementation (2026-11-28)
+- Added `SupabaseQueueStore.claim_gpu_job` calling `astra_claim_generation_job_on_gpu` and returning exactly one job with a validated reservation UUID.
+- Switched the private worker API claim route to require host ID + stable GPU UUID and to call the GPU-bound claim method. API server configuration binds each internal/public worker token to its expected host/GPU pair; a worker cannot spoof another host/GPU by changing request JSON.
+- Updated `WorkerClientConfig` to require `ASTRA_GPU_HOST_ID` and `ASTRA_GPU_UUID`; client validates one-job claims and reservation identity. Worker runner refuses to start inference if the claim response lacks a canonical reservation ID.
+- Model catalog now requires an immutable `runtime_image_digest`; queue admission persists the exact digest into each job so the DB can match the approved benchmark profile.
+- Sandbox adapter passes only the reservation ID (not lease secrets) into the executor. Docker containers are labeled `astra.job_id` and `astra.reservation_id` so a future trusted host agent can locate crash-leftover sandboxes.
+- Added/updated unit and end-to-end tests for GPU claim RPC shape, token-to-host binding, runtime digest routing, reservation validation and sandbox labels.
+- CI run `46165262698` passed both syntax and model-server jobs on commit `3d405005204b1e439030467740f94ac83e99405b`. This included the worker API/client, model digest and indefinite-quarantine integration before the later sandbox-label commits.
+- Latest full head `7c6f87e` run `46165321316`: syntax passed; model-server job is still initializing PostgreSQL at last poll.
+- **Remaining before worker enablement:** trusted GPU inventory publisher, UUID-to-local-index verification, trusted Docker reconciliation agent + quarantine-release RPC, fix exact profile/job compatibility in the GPU claim SQL, and remove the legacy logical-only claim RPC in the same migration that completes cutover. Keep all generation/worker flags off.
+- No GPU host, moderation classifier, model weights, real inference, deployment, Supabase migration, or merge is active.
