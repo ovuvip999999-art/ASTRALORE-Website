@@ -451,3 +451,5 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Added registry, HTTP route, and queue API regression tests for a 1-second accepted video request, a 6-second rejected request, and missing video capability metadata.
 - Code commits: `bc2b305` registry; `175bdf` queue API; `0e39b9` route contract; `7fc640`, `9a1738`, `07f1f4` tests.
 - CI verification is pending. No catalog was enabled, no model weights were downloaded, and all generation/production guards remain unchanged.
+
+- Follow-up contract alignment: the standalone video request schema now accepts 1–5 seconds (rather than only exactly 5), with a regression test for a 1-second smoke request. Commits `a4440c0` and `8055949`; CI verification pending.
