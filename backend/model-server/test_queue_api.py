@@ -137,7 +137,7 @@ class QueueApiTests(unittest.TestCase):
             model_id="astra-video-test",
             aspect_ratio="16:9",
             width=832,
-            height=480,
+            height=468,
             brief={"prompt": "A cinematic sunrise", "modality": "video", "aspect_ratio": "16:9"},
             idempotency_key="video-request-001",
         )
