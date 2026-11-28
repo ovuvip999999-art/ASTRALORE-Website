@@ -16,6 +16,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.gpu_sql = (MIGRATION.parent / "0015_astra_gpu_resource_registry.sql").read_text(encoding="utf-8").lower()
         cls.gpu_reservation_sql = (MIGRATION.parent / "0016_astra_gpu_atomic_reservations.sql").read_text(encoding="utf-8").lower()
         cls.gpu_quarantine_sql = (MIGRATION.parent / "0017_astra_gpu_crash_quarantine.sql").read_text(encoding="utf-8").lower()
+        cls.gpu_reconcile_sql = (MIGRATION.parent / "0018_astra_gpu_host_reconciliation.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -144,6 +145,15 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("legacy claim rpc remains present until the worker api/client is switched", self.gpu_quarantine_sql)
         self.assertIn("release_reason = 'lease_expired'", self.gpu_quarantine_sql)
 
+    def test_gpu_reconciliation_requires_host_scoped_expired_reservation(self):
+        self.assertIn("astra_list_gpu_reconciliation_candidates", self.gpu_reconcile_sql)
+        self.assertIn("astra_confirm_gpu_sandbox_stopped", self.gpu_reconcile_sql)
+        self.assertIn("r.release_reason = 'lease_expired'", self.gpu_reconcile_sql)
+        self.assertIn("r.sandbox_stopped_at is null", self.gpu_reconcile_sql)
+        self.assertIn("d.host_id = trim(p_host_id)", self.gpu_reconcile_sql)
+        self.assertIn("d.gpu_uuid = p_gpu_uuid", self.gpu_reconcile_sql)
+        self.assertIn("grant execute on function public.astra_confirm_gpu_sandbox_stopped", self.gpu_reconcile_sql)
+        self.assertIn("not exists (", self.gpu_reconcile_sql)
     def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
         self.assertIn("astra_sync_gpu_reservation_from_job", self.gpu_reservation_sql)
         self.assertIn("after update of status, lease_token, lease_expires_at, gpu_reservation_id", self.gpu_reservation_sql)
