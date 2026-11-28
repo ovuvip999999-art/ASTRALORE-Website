@@ -133,6 +133,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("v_device.observed_at < now() - interval '30 seconds'", self.gpu_reservation_sql)
         self.assertIn("p.owner_reviewed = true and p.enabled = true", self.gpu_reservation_sql)
         self.assertIn("request_origin = p_request_origin", self.gpu_reservation_sql)
+        self.assertIn("j.request->>'runtime_image_digest' = p.runtime_image_digest", self.gpu_reservation_sql)
         self.assertIn("grant execute on function public.astra_claim_generation_job_on_gpu", self.gpu_reservation_sql)
 
     def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
