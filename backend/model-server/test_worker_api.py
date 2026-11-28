@@ -23,7 +23,7 @@ class FakeWorkerStore:
 
     def claim_gpu_job(self, **kwargs):
         self.claim_args = kwargs
-        return [{
+        return {
             "id": JOB_ID,
             "user_id": "11111111-1111-4111-8111-111111111111",
             "modality": "image",
@@ -35,7 +35,7 @@ class FakeWorkerStore:
             "gpu_reservation_id": RESERVATION_ID,
             "lease_expires_at": "2026-11-28T12:02:00+00:00",
             "cancel_requested": False,
-        }]
+        }
 
     def heartbeat(self, **kwargs):
         self.calls.append(("heartbeat", kwargs))
@@ -88,7 +88,7 @@ class WorkerApiTests(unittest.TestCase):
         with patch.dict(os.environ, {"ASTRA_INTERNAL_WORKER_TOKEN": "weak"}):
             response = self.client.post(
                 "/internal/v1/worker/claim",
-                json={"worker_id": "worker-test"},
+                json=self.claim_body(),
                 headers=self.headers(),
             )
         self.assertEqual(response.status_code, 503)
@@ -136,13 +136,13 @@ class WorkerApiTests(unittest.TestCase):
     def test_claim_rejects_unbounded_or_extra_fields(self):
         response = self.client.post(
             "/internal/v1/worker/claim",
-            json={"worker_id": "worker-test", "batch_size": 5},
+            json=self.claim_body(batch_size=5),
             headers=self.headers(),
         )
         self.assertEqual(response.status_code, 422)
         response = self.client.post(
             "/internal/v1/worker/claim",
-            json={"worker_id": "worker-test", "user_id": "attacker"},
+            json=self.claim_body(user_id="attacker"),
             headers=self.headers(),
         )
         self.assertEqual(response.status_code, 422)
