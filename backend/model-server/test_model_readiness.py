@@ -188,7 +188,7 @@ class ModelReadinessTests(unittest.TestCase):
             root = Path(temp)
             self.build_package(root, WAN_ID, reviewed=True)
             shard = root / "transformer" / "model-00001-of-00001.safetensors"
-            shard.write_bytes(struct.pack("<Q", 500) + b"{}")
+            shard.write_bytes(struct.pack("<Q", 500) + b"{}" + bytes(20))
             model = self._manifest_model_from_package(root, WAN_ID)
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_HEADER_TRUNCATED"):
                 inspect_model_package(model, model_root=root)
