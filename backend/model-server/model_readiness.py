@@ -81,19 +81,69 @@ class ModelReadinessError(ValueError):
     """Sanitized offline model package validation failure."""
 
 
-def _read_json_object(path: Path) -> dict[str, Any]:
+def _open_regular_file_nofollow(path: Path, *, unsafe_error: str, read_error: str):
+    """Open one regular file without following a final-component symlink."""
+    flags = os.O_RDONLY | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NOFOLLOW", 0)
     try:
-        info = path.lstat()
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-            raise ModelReadinessError("MODEL_METADATA_FILE_UNSAFE")
+        fd = os.open(path, flags)
+        info = os.fstat(fd)
+    except OSError:
+        raise ModelReadinessError(read_error) from None
+    if not stat.S_ISREG(info.st_mode):
+        os.close(fd)
+        raise ModelReadinessError(unsafe_error)
+    return fd, info
+
+
+def _read_fd_bounded(fd: int, *, expected_size: int, max_bytes: int) -> bytes:
+    if not 1 <= expected_size <= max_bytes:
+        raise ValueError("file size outside bounds")
+    chunks = []
+    remaining = expected_size
+    while remaining:
+        chunk = os.read(fd, min(65536, remaining))
+        if not chunk:
+            raise ValueError("file changed while reading")
+        chunks.append(chunk)
+        remaining -= len(chunk)
+    if os.read(fd, 1):
+        raise ValueError("file grew while reading")
+    return b"".join(chunks)
+
+
+def _verify_fd_unchanged(fd: int, before) -> None:
+    after = os.fstat(fd)
+    if (
+        not stat.S_ISREG(after.st_mode)
+        or (before.st_dev, before.st_ino, before.st_size, before.st_mtime_ns)
+        != (after.st_dev, after.st_ino, after.st_size, after.st_mtime_ns)
+    ):
+        raise ValueError("file changed while reading")
+
+
+def _read_json_object(path: Path) -> dict[str, Any]:
+    fd = None
+    try:
+        fd, info = _open_regular_file_nofollow(
+            path, unsafe_error="MODEL_METADATA_FILE_UNSAFE",
+            read_error="MODEL_METADATA_FILE_INVALID",
+        )
         if not 1 <= info.st_size <= 1_000_000:
             raise ModelReadinessError("MODEL_METADATA_FILE_SIZE_INVALID")
-        with path.open("r", encoding="utf-8") as handle:
-            value = json.load(handle)
+        raw = _read_fd_bounded(fd, expected_size=info.st_size, max_bytes=1_000_000)
+        _verify_fd_unchanged(fd, info)
+        value = json.loads(
+            raw.decode("utf-8"),
+            object_pairs_hook=_reject_duplicate_json_keys,
+            parse_constant=_reject_json_constant,
+        )
     except ModelReadinessError:
         raise
-    except (OSError, UnicodeDecodeError, ValueError):
+    except (OSError, UnicodeDecodeError, ValueError, TypeError):
         raise ModelReadinessError("MODEL_METADATA_FILE_INVALID") from None
+    finally:
+        if fd is not None:
+            os.close(fd)
     if not isinstance(value, dict):
         raise ModelReadinessError("MODEL_METADATA_MUST_BE_JSON_OBJECT")
     return value
@@ -168,30 +218,42 @@ def _reject_json_constant(_value):
 
 def _read_safetensors_header(path: Path, *, budget: dict[str, int] | None = None) -> dict[str, Any]:
     """Validate Safetensors metadata and byte ranges without reading tensor payloads."""
+    fd = None
     try:
-        info = path.lstat()
-        if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-            raise ModelReadinessError("MODEL_WEIGHT_FILE_UNSAFE")
+        fd, info = _open_regular_file_nofollow(
+            path, unsafe_error="MODEL_WEIGHT_FILE_UNSAFE",
+            read_error="MODEL_SAFETENSORS_READ_FAILED",
+        )
         if info.st_size < 10:
             raise ModelReadinessError("MODEL_SAFETENSORS_FILE_TOO_SMALL")
-        with path.open("rb") as handle:
-            prefix = handle.read(8)
-            if len(prefix) != 8:
+        prefix = os.read(fd, 8)
+        if len(prefix) != 8:
+            raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
+        header_size = struct.unpack("<Q", prefix)[0]
+        if header_size < 2 or header_size > MAX_SAFETENSORS_HEADER_BYTES:
+            raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_SIZE_INVALID")
+        if budget is not None and budget["header_bytes"] + header_size > MAX_TOTAL_SAFETENSORS_HEADER_BYTES:
+            raise ModelReadinessError("MODEL_SAFETENSORS_AGGREGATE_HEADER_LIMIT")
+        if header_size > info.st_size - 8:
+            raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_TRUNCATED")
+        raw_header = b""
+        while len(raw_header) < header_size:
+            chunk = os.read(fd, min(65536, header_size - len(raw_header)))
+            if not chunk:
                 raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
-            header_size = struct.unpack("<Q", prefix)[0]
-            if header_size < 2 or header_size > MAX_SAFETENSORS_HEADER_BYTES:
-                raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_SIZE_INVALID")
-            if budget is not None and budget["header_bytes"] + header_size > MAX_TOTAL_SAFETENSORS_HEADER_BYTES:
-                raise ModelReadinessError("MODEL_SAFETENSORS_AGGREGATE_HEADER_LIMIT")
-            if header_size > info.st_size - 8:
-                raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_TRUNCATED")
-            raw_header = handle.read(header_size)
-            if len(raw_header) != header_size or not raw_header.startswith(b"{"):
-                raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
+            raw_header += chunk
+        _verify_fd_unchanged(fd, info)
+        if not raw_header.startswith(b"{"):
+            raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_INVALID")
     except ModelReadinessError:
         raise
     except OSError:
         raise ModelReadinessError("MODEL_SAFETENSORS_READ_FAILED") from None
+    except ValueError:
+        raise ModelReadinessError("MODEL_SAFETENSORS_READ_FAILED") from None
+    finally:
+        if fd is not None:
+            os.close(fd)
 
     try:
         header = json.loads(
@@ -281,14 +343,20 @@ def _validate_safetensors_shard_indexes(
         raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_FILE_LIMIT")
     total_index_entries = 0
     for index_path in indexes:
+        fd = None
         try:
-            info = index_path.lstat()
-            if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
-                raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_UNSAFE")
+            fd, info = _open_regular_file_nofollow(
+                index_path, unsafe_error="MODEL_SAFETENSORS_INDEX_UNSAFE",
+                read_error="MODEL_SAFETENSORS_INDEX_INVALID",
+            )
             if not 1 <= info.st_size <= MAX_SAFETENSORS_INDEX_BYTES:
                 raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_SIZE_INVALID")
+            raw_index = _read_fd_bounded(
+                fd, expected_size=info.st_size, max_bytes=MAX_SAFETENSORS_INDEX_BYTES,
+            )
+            _verify_fd_unchanged(fd, info)
             index = json.loads(
-                index_path.read_text(encoding="utf-8"),
+                raw_index.decode("utf-8"),
                 object_pairs_hook=_reject_duplicate_json_keys,
                 parse_constant=_reject_json_constant,
             )
@@ -296,6 +364,9 @@ def _validate_safetensors_shard_indexes(
             raise
         except (OSError, UnicodeDecodeError, ValueError, TypeError):
             raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_INVALID") from None
+        finally:
+            if fd is not None:
+                os.close(fd)
         if not isinstance(index, dict) or not isinstance(index.get("weight_map"), dict) or not index["weight_map"]:
             raise ModelReadinessError("MODEL_SAFETENSORS_WEIGHT_MAP_INVALID")
         total_index_entries += len(index["weight_map"])
