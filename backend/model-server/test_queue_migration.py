@@ -17,6 +17,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.gpu_reservation_sql = (MIGRATION.parent / "0016_astra_gpu_atomic_reservations.sql").read_text(encoding="utf-8").lower()
         cls.gpu_quarantine_sql = (MIGRATION.parent / "0017_astra_gpu_crash_quarantine.sql").read_text(encoding="utf-8").lower()
         cls.gpu_reconcile_sql = (MIGRATION.parent / "0018_astra_gpu_host_reconciliation.sql").read_text(encoding="utf-8").lower()
+        cls.claim_retirement_sql = (MIGRATION.parent / "0019_retire_logical_only_worker_claims.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -144,6 +145,12 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertNotIn("interval '2 minutes'", self.gpu_quarantine_sql)
         self.assertIn("legacy claim rpc remains present until the worker api/client is switched", self.gpu_quarantine_sql)
         self.assertIn("release_reason = 'lease_expired'", self.gpu_quarantine_sql)
+
+    def test_legacy_logical_claim_rpc_is_revoked_from_all_runtime_roles(self):
+        self.assertIn("revoke all on function public.astra_claim_generation_jobs_v2(text, text, integer, integer)", self.claim_retirement_sql)
+        self.assertIn("from public, anon, authenticated, service_role", self.claim_retirement_sql)
+        self.assertIn("astra_claim_generation_job_on_gpu", self.claim_retirement_sql)
+        self.assertNotIn("drop function", self.claim_retirement_sql)
 
     def test_gpu_reconciliation_requires_host_scoped_expired_reservation(self):
         self.assertIn("astra_list_gpu_reconciliation_candidates", self.gpu_reconcile_sql)
