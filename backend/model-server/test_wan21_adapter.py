@@ -168,8 +168,8 @@ class WanAdapterTests(unittest.TestCase):
         self.assertTrue(FakeWanVae.options["use_safetensors"])
         self.assertTrue(FakePipelineClass.options["local_files_only"])
         self.assertTrue(FakePipelineClass.options["use_safetensors"])
-        self.assertEqual(FakeWanVae.options["dtype"], FakeTorch.float32)
-        self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.bfloat16)
+        self.assertEqual(FakeWanVae.options["torch_dtype"], FakeTorch.float32)
+        self.assertEqual(FakePipelineClass.options["torch_dtype"], FakeTorch.bfloat16)
         self.assertEqual(adapter.precision, "bf16")
         self.assertEqual(FakeScheduler.options["flow_shift"], 3.0)
         self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
@@ -211,7 +211,7 @@ class WanAdapterTests(unittest.TestCase):
                 inference_mode=FakeTorch.inference_mode,
             )
             adapter = self.load_adapter(model, root, torch_module=no_bf16, precision="fp16")
-        self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.float16)
+        self.assertEqual(FakePipelineClass.options["torch_dtype"], FakeTorch.float16)
         self.assertEqual(adapter.precision, "fp16")
         self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
 
