@@ -156,18 +156,20 @@ class HTTPSModerationProvider:
             value = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             raise ModerationTransportError("MODERATION_RESPONSE_INVALID") from None
+        if not isinstance(value, dict) or set(value) != {"status", "model_version", "capabilities"}:
+            raise ModerationTransportError("MODERATION_NOT_READY")
+        model_version = value.get("model_version")
+        capabilities = value.get("capabilities")
         if (
-            not isinstance(value, dict)
-            or set(value) != {"status", "model_version", "capabilities"}
-            or value.get("status") != "ready"
-            or not isinstance(value.get("model_version"), str)
-            or not 1 <= len(value["model_version"]) <= 128
-            or not isinstance(value.get("capabilities"), list)
-            or not {"prompt", "image", "video"}.issubset(value["capabilities"])
-            or any(not isinstance(item, str) for item in value["capabilities"])
+            value.get("status") != "ready"
+            or not isinstance(model_version, str)
+            or not 1 <= len(model_version) <= 128
+            or not isinstance(capabilities, list)
+            or any(not isinstance(item, str) for item in capabilities)
+            or not {"prompt", "image", "video"}.issubset(capabilities)
         ):
             raise ModerationTransportError("MODERATION_NOT_READY")
-        return {"status": "ready", "model_version": value["model_version"]}
+        return {"status": "ready", "model_version": model_version}
 
     def moderate_prompt(self, prompt: str, modality: str) -> SafetyDecision:
         if (
