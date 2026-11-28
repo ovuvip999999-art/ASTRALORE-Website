@@ -138,11 +138,10 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("grant execute on function public.astra_claim_generation_job_on_gpu", self.gpu_reservation_sql)
 
 
-    def test_expired_gpu_lease_quarantine_is_indefinite_and_legacy_claim_is_removed(self):
+    def test_expired_gpu_lease_quarantine_is_indefinite_and_fail_closed(self):
         self.assertIn("quarantined_until = 'infinity'::timestamptz", self.gpu_quarantine_sql)
         self.assertNotIn("interval '2 minutes'", self.gpu_quarantine_sql)
-        self.assertIn("revoke all on function public.astra_claim_generation_jobs_v2", self.gpu_quarantine_sql)
-        self.assertIn("drop function if exists public.astra_claim_generation_jobs_v2", self.gpu_quarantine_sql)
+        self.assertIn("legacy claim rpc remains present until the worker api/client is switched", self.gpu_quarantine_sql)
         self.assertIn("release_reason = 'lease_expired'", self.gpu_quarantine_sql)
 
     def test_job_lease_updates_reservation_and_expiry_quarantines_gpu(self):
