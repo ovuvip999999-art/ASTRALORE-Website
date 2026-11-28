@@ -23,8 +23,9 @@ What appears useful:
 Why it is not production-cleared:
 - The public benchmark is only 475 reviewed photos, with a small number of examples per category and the maintainers themselves caution that results have wide uncertainty.
 - Its published benchmark explicitly does not cover several critical safety domains, including sexual content and self-harm. Those gaps make it unsuitable as the only ASTRA safety classifier.
-- Video inspection samples frames; this is not equivalent to exhaustive inspection of every frame or temporal understanding.
-- The package licence alone does not settle the licences and provenance of every dependency and downloaded pretrained weight. The exact weight source, licence, immutable revision, checksum, and redistribution/use conditions still need verification.
+- Video inspection samples frames (default 1 frame/second), not every frame and not temporal content. More importantly, the upstream result exposes a `truncated` flag but its `is_safe` property is computed only from detected segments; an adapter must explicitly reject any truncated or incomplete scan instead of trusting `is_safe` alone. The upstream security guidance also says video decoding runs FFmpeg on untrusted input and recommends a restricted container with no internal-network access.
+- Source audit pinned to upstream repository commit `5c2c734fe5774726237eeb19d28cacb6f08b386f` (package version `1.1.6`). Its package metadata declares Apache-2.0, but runtime dependencies are lower-bounded rather than exactly pinned (`torch>=2.0`, `open_clip_torch>=2.20`, etc.); ASTRA would need a reviewed lockfile/SBOM before even an isolated install. The default preset resolves `ViT-B-32` / `laion2b_s34b_b79k` through OpenCLIP. The corresponding LAION Hugging Face model card declares MIT; one 605 MB safetensors artifact page exposes SHA-256 `74813fbcdc750f235c9784c367ca1394d2a5c25eb0aac92761752ac239db7cff`. This identifies a candidate artifact, but does not prove the current package loader fetches that exact file/revision. That exact mapping and all dependency licences remain unverified.
+- The upstream `io.py` supports URL input; ASTRA's prototype must accept only already-staged local files and must not expose URL fetching.
 - We have not independently reproduced the benchmark or tested it on ASTRA-style generated anime/illustration frames.
 
 Permitted next use if separately approved: isolated, non-production experiment to assess image/frame signal quality on benign, synthetic test fixtures. Its result must never override the existing fail-closed gate or independently authorize publication.
@@ -54,8 +55,8 @@ Decision: not a fit for the known T4 test hardware and not cleared for acquisiti
 ## Next engineering step
 
 1. Keep the production moderation service contract and fail-closed generation guard unchanged.
-2. Audit openmoderate's exact pinned release, dependency tree, pretrained checkpoint source/licence/checksum, video sampling implementation, and security posture before any install.
-3. If that audit is satisfactory, build a separate local-only adapter/prototype and test only benign synthetic fixtures plus safe edge cases. Record false positives, misses, latency, RAM/VRAM, and frame sampling coverage.
+2. Complete a lockfile/SBOM and verify the exact OpenCLIP checkpoint revision/file/hash mapping. The source-level audit found a video truncation semantic that must be handled fail-closed, plus a default sampling rate that is not exhaustive.
+3. Only after the provenance and dependency audit, consider a separate local-only experiment on benign synthetic fixtures. Keep it outside the production worker and treat any incomplete/truncated video scan as indeterminate. Record false positives, misses, latency, RAM/VRAM, and frame sampling coverage.
 4. Do not present the prototype as complete moderation. A separate validated solution is still required for the uncovered safety domains and for reliable prompt and generated-media checks.
 5. No production endpoint, credentials, cloud host, model download, licence acceptance, deployment, or generation activation is authorized by this review.
 
@@ -67,7 +68,9 @@ The package is self-hostable and advertises CPU operation, so it may be testable
 
 - Moderation HTTPS transport and fail-closed gate: implemented.
 - Moderation service contract: documented.
-- Candidate selection: no production candidate approved.
+- Candidate selection: no production candidate approved; openmoderate source audit found material limitations and an adapter-level fail-closed requirement.
+- Audited upstream source: `karammm/openmoderate-image-moderation` commit `5c2c734fe5774726237eeb19d28cacb6f08b386f`, package version `1.1.6`.
+- Audited default CLIP candidate: `ViT-B-32` / `laion2b_s34b_b79k`; LAION model card lists MIT, but exact loader-to-artifact immutable revision mapping is not verified.
 - Real moderation classifier/service: not installed or configured.
 - Wan weights and real inference: still not completed.
 - Public generation: remains disabled.
