@@ -563,3 +563,10 @@ The digest-pinned runtime image build now imports the exact Diffusers APIs used 
 - Replaced the generic `AutoModel` VAE loader with the model-specific `AutoencoderKLWan` class used by the official Wan pipeline integration. The runtime smoke test now checks that exact class.
 - Updated mocked Wan adapter tests and runtime-build tests. These checks still do not download weights or execute inference; a real Docker build and authorized GPU run remain outstanding.
 - Primary references: official Wan2.1 Diffusers model metadata and Diffusers 0.33.0 package release. See the linked sources in the project checkpoint conversation.
+
+
+## Exact model component compatibility gate
+
+The offline model-readiness validator checks more than folder names: it verifies the `model_index.json` pipeline class and every declared Diffusers/Transformers component class against the supported SD 3.5 Medium and Wan2.1 T2V 1.3B profiles. For example, Wan requires `WanPipeline`, `UMT5EncoderModel`, `WanTransformer3DModel`, and `AutoencoderKLWan`; SD 3.5 requires its three encoder/tokenizer pairs, `SD3Transformer2DModel`, and `AutoencoderKL`. A folder with the right name but a wrong or missing class declaration is rejected.
+
+This remains metadata-level compatibility validation. It does not validate tensor shapes, load weights, verify model quality, or establish inference readiness. Pin the exact immutable model revision in the runtime manifest before any artifact staging.
