@@ -533,3 +533,10 @@ Migration `0018_astra_gpu_host_reconciliation.sql` adds service-role-only RPCs t
 The GPU-agent API uses a separate `ASTRA_GPU_AGENT_TOKEN`, `ASTRA_GPU_AGENT_HOST_ID`, and `ASTRA_GPU_AGENT_API_ENABLED=true` server configuration. The agent process uses `ASTRA_WORKER_API_URL` and `ASTRA_GPU_AGENT_TOKEN`; it must run on the same host as the Docker daemon and NVIDIA driver. Device enablement and model-profile approval remain administrator-only.
 
 **No host is provisioned and this agent has not run against real Docker/NVIDIA hardware.** CI uses mocked commands and PostgreSQL 16. Do not enable the agent API or worker until a dedicated, authorized GPU host is available and UUID-to-local-index verification is completed.
+
+
+## GPU UUID-to-index identity preflight
+
+Before the worker can become ready, host preflight now requires `ASTRA_GPU_UUID` and queries NVIDIA with `nvidia-smi --query-gpu=index,uuid,memory.total,memory.free`. It requires the UUID reported for the configured `ASTRA_GPU_DEVICE` index to exactly match the configured stable UUID; a mismatch or malformed identity fails closed before the CUDA container probe. The preflight result includes the verified UUID. The standalone preflight CLI also requires `--gpu-uuid`.
+
+This protects against numeric GPU indices changing their physical-card mapping after host or driver changes. It does not replace the real-host test: a permitted NVIDIA host and Docker runtime are still required to verify actual hardware behavior.
