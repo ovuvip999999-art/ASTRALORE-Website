@@ -56,6 +56,16 @@ def _worker_auth(value: str | None) -> str:
     raise HTTPException(status_code=401, detail="Unauthorized.")
 
 
+def _worker_gpu_identity(request_origin: str, host_id: str, gpu_uuid: str) -> tuple[str, str]:
+    prefix = "ASTRA_INTERNAL" if request_origin == "internal" else "ASTRA_PUBLIC"
+    expected_host = os.environ.get(prefix + "_GPU_HOST_ID", "").strip()
+    expected_uuid = os.environ.get(prefix + "_GPU_UUID", "").strip()
+    if not expected_host or not expected_uuid:
+        raise HTTPException(status_code=503, detail="ASTRA worker GPU identity is not configured.")
+    if not hmac.compare_digest(host_id, expected_host) or not hmac.compare_digest(gpu_uuid, expected_uuid):
+        raise HTTPException(status_code=403, detail="Worker is not authorized for this GPU identity.")
+    return expected_host, expected_uuid
+
 def _store():
     try:
         return create_store()
@@ -91,12 +101,13 @@ def claim_jobs(
     x_astra_worker_token: str | None = Header(default=None),
 ):
     request_origin = _worker_auth(x_astra_worker_token)
+    host_id, gpu_uuid = _worker_gpu_identity(request_origin, body.host_id, body.gpu_uuid)
     try:
         row = _store().claim_gpu_job(
             worker_id=body.worker_id,
             request_origin=request_origin,
-            host_id=body.host_id,
-            gpu_uuid=body.gpu_uuid,
+            host_id=host_id,
+            gpu_uuid=gpu_uuid,
             lease_seconds=body.lease_seconds,
         )
     except QueueStoreError:
