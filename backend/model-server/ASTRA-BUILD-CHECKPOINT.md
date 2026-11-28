@@ -64,6 +64,14 @@ Self-hosting removes a third-party inference API dependency; it does not remove 
 - The public job API accepts longer video durations, but this specific Wan adapter deliberately rejects durations above 5 seconds; route/model capability metadata must keep this mismatch from being exposed as a supported public capability.
 - Model weights remain unacquired pending adult owner license review. Generation remains fail-closed and no production services were changed.
 
+## Verified short-clip CI and first-inference runbook — 29 November 2026
+
+- Wan adapter commit `b83266b634f16b509f3a65ee68f4c46599d062ca`: syntax and model-server CI passed in run `46179182043`.
+- Wan adapter regression-test commit `84b9ce2c573e437fc86285bf7335a407ac6d1b07`: syntax and model-server CI passed in run `46179185025`.
+- Added `WAN-FIRST-INFERENCE-RUNBOOK.md` (commit `47ce47173bde6a1a25ae61fb8879fab6d05ae66e`) with explicit owner/licence, Docker/NVIDIA, FP16, GPU preflight, checksum, moderation, and stop-condition gates.
+- The runbook makes clear that the earlier Colab T4 CUDA smoke test does not prove Docker GPU passthrough or full Wan inference.
+- No model files were downloaded, no Docker image was built, no real model load/inference occurred, and no MP4 exists.
+
 ## Handover instruction
 
 When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI status and current branch head, then continue from the first unfinished item above. Do not assume this document's listed head is still current; verify GitHub before editing.
