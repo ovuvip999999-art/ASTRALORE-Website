@@ -3,6 +3,7 @@ import json
 import tempfile
 import struct
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from runtime_manifest import verify_model_artifacts
@@ -155,6 +156,37 @@ class ModelReadinessTests(unittest.TestCase):
             # The new shard is deliberately absent from the manifest.
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_NOT_IN_MANIFEST"):
                 inspect_model_package(model, model_root=root)
+
+    def test_rejects_aggregate_safetensors_header_budget_exhaustion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            with patch("model_readiness.MAX_TOTAL_SAFETENSORS_HEADER_BYTES", 1):
+                with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_AGGREGATE_HEADER_LIMIT"):
+                    inspect_model_package(model, model_root=root)
+
+    def test_rejects_aggregate_safetensors_tensor_count_exhaustion(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            with patch("model_readiness.MAX_TOTAL_SAFETENSORS_TENSORS", 1):
+                with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_AGGREGATE_TENSOR_LIMIT"):
+                    inspect_model_package(model, model_root=root)
+
+    def test_rejects_shard_index_entry_limit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.build_package(root, WAN_ID, reviewed=True)
+            shard = root / "transformer" / "model-00001-of-00001.safetensors"
+            from model_readiness import _read_safetensors_header
+            tensor_names = list(_read_safetensors_header(shard))
+            write_json(root / "transformer" / "diffusion_pytorch_model.safetensors.index.json", {
+                "weight_map": {name: shard.name for name in tensor_names},
+            })
+            model = self._manifest_model_from_package(root, WAN_ID)
+            with patch("model_readiness.MAX_SAFETENSORS_INDEX_ENTRIES", 0):
+                with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_INDEX_ENTRY_LIMIT"):
+                    inspect_model_package(model, model_root=root)
 
     def test_accepts_consistent_safetensors_shard_index(self):
         with tempfile.TemporaryDirectory() as temp:
