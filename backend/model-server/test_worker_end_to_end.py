@@ -16,6 +16,8 @@ WORKER_TOKEN = "private-worker-end-to-end-token-32-characters-minimum"
 USER_ID = "11111111-1111-4111-8111-111111111111"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
 LEASE_ID = "33333333-3333-4333-8333-333333333333"
+RESERVATION_ID = "55555555-5555-4555-8555-555555555555"
+GPU_UUID = "GPU-abcdef12-1234-1234-1234-123456789abc"
 MODEL_ID = "astra-image-test"
 REVISION = "a" * 40
 
@@ -25,8 +27,8 @@ class FakeQueueStore:
         self.completed = []
         self.failed = []
 
-    def claim_jobs(self, **kwargs):
-        return [{
+    def claim_gpu_job(self, **kwargs):
+        return {
             "id": JOB_ID,
             "user_id": USER_ID,
             "modality": "image",
@@ -40,9 +42,10 @@ class FakeQueueStore:
             "attempts": 1,
             "max_attempts": 3,
             "lease_token": LEASE_ID,
+            "gpu_reservation_id": RESERVATION_ID,
             "lease_expires_at": "2026-11-28T12:02:00+00:00",
             "cancel_requested": False,
-        }]
+        }
 
     def heartbeat(self, **kwargs):
         return {
@@ -120,7 +123,7 @@ class WorkerEndToEndTests(unittest.TestCase):
 
     def test_worker_client_and_runner_complete_the_full_mocked_pipeline(self):
         client = PrivateWorkerClient(
-            WorkerClientConfig("https://worker.internal.example", WORKER_TOKEN),
+            WorkerClientConfig("https://worker.internal.example", WORKER_TOKEN, "test-host", GPU_UUID),
             transport=self.transport(),
         )
         with tempfile.TemporaryDirectory() as root:
