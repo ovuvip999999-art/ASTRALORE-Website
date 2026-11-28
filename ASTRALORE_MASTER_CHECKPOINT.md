@@ -805,3 +805,15 @@ After the executor is verified, continue with host capability/preflight, model-l
 - This notebook change does not prove that either dtype works with the full Wan pipeline. The current adapter still requires BF16, and FP16 support remains diagnostic only.
 - **Next:** verify the notebook's Python cell in CI or a local syntax check, then have the user run it in a permitted free interactive GPU session and share the JSON report. Do not download weights or change the Wan dtype until the actual hardware report and a separate reviewed adapter test support that path.
 - No model weights downloaded, no license accepted, no paid compute used, no production deployment, no migrations applied, and PR #20 remains open/draft/unmerged.
+
+
+## Explicit opt-in Wan FP16 compatibility path — 29 November 2026
+
+- Updated `backend/model-server/wan21_adapter.py` to accept a code-owned precision setting: `bf16` (unchanged default) or `fp16`.
+- BF16 mode retains the original CUDA BF16 capability requirement. FP16 mode selects `torch.float16` and does not require BF16 support; unknown precision values fail closed.
+- `make_wan_factory(..., precision="fp16")` is the explicit opt-in point for trusted server-side composition. Existing call sites remain BF16 by default; no environment variable, client request, model catalog value, or browser input can select precision.
+- Added mocked tests for the unchanged BF16 default, FP16 initialization on a simulated non-BF16 GPU, and rejection of unknown precision.
+- NVIDIA's CUDA programming guide identifies T4 as compute capability 7.5, lists BF16 operations as unsupported on 7.x, and lists FP16 Tensor Core input support for 7.5. Source: https://docs.nvidia.com/cuda/cuda-programming-guide/05-appendices/compute-capabilities.html
+- This is an adapter compatibility code path only. It does NOT establish full Wan FP16 numerical stability, successful model loading, memory sufficiency, video quality, or actual inference. The user's T4 report showed 14.41 GiB free at probe time, while the existing model profile requires at least 13 GiB free; that narrow margin is not a guarantee against peak memory use.
+- No model weights downloaded, no license accepted, no GPU inference run, no deployment, no production migration, no paid compute, and no generation guard change. PR #20 remains open/draft/unmerged.
+- **Next:** inspect CI for the new adapter tests; if green, review the exact Wan FP16 pipeline/component behavior and runtime package before any separately authorized model acquisition or inference experiment.
