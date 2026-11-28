@@ -579,9 +579,12 @@ After the executor is verified, continue with host capability/preflight, model-l
 - No worker secrets have been created or configured, no worker deployment has been provisioned, and migrations 0012/0013 have not been applied to Supabase. Public/internal production flags remain off; no generation, deployment or merge occurred.
 
 
-## Worker scheduling and resource fairness — implementation added, CI pending
+## Worker scheduling and resource fairness — CI verified 2026-11-28
 - Added migration `0014_astra_worker_capacity_fairness.sql` with a service-role-only capacity row. Default logical capacity is four total running jobs, with public jobs capped at two; this leaves two slots reserved from public consumption for internal work.
 - Internal jobs may use any free slot (including idle public capacity), while public claims are bounded by both the public cap and the global cap. Claims serialize capacity accounting with a transaction-scoped advisory lock before counting active leases and atomically selecting queued jobs.
 - Expired leases are recovered before capacity is counted. Batch claims are reduced to the number of available slots. A PostgreSQL integration test exercises a saturated public pool while proving two internal slots remain claimable; migration contract coverage checks the reservation and serialization invariants.
 - Added README documentation distinguishing logical concurrency limits from physical GPU reservation. Defaults are placeholders requiring benchmark-based tuning; this does not create separate GPUs or provision capacity.
 - Migration 0014 remains unapplied to Supabase. No worker secrets, GPU host, moderation service, deployment, paid resource, generation, or merge was activated. CI verification is pending.
+
+- CI run `46161009043` passed both `syntax` and `model-server` on commit `4cbb80fa1aa20193b99d8b74e1791180bc653806`. The model-server suite ran 266 tests successfully; one expected opt-in Docker/GPU integration test was skipped. PostgreSQL 16 executed migrations 0010–0014, and the reserved-capacity integration test passed.
+- The CI result validates logical database scheduling only. No real GPU scheduling, host isolation, model inference, or production deployment was exercised. Migration 0014 remains unapplied to Supabase.
