@@ -8,6 +8,8 @@ from queue_store import QueueStoreError, SupabaseQueueConfig, SupabaseQueueStore
 USER_ID = "11111111-1111-4111-8111-111111111111"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
 LEASE_ID = "33333333-3333-4333-8333-333333333333"
+RESERVATION_ID = "55555555-5555-4555-8555-555555555555"
+GPU_UUID = "GPU-abcdef12-1234-1234-1234-123456789abc"
 ANON = "anon-key-value-with-sufficient-length-123456"
 SERVICE = "service-role-key-value-with-sufficient-length-123456"
 USER_TOKEN = "user-access-token-value-with-sufficient-length-123456"
@@ -83,6 +85,32 @@ class QueueStoreTests(unittest.TestCase):
             self.assertEqual(body["p_lease_seconds"], 90)
             return httpx.Response(200, json=[{"id": JOB_ID, "status": "running"}])
         self.assertEqual(len(self.store(handler).claim_jobs(worker_id="test-worker", request_origin="public", batch_size=2, lease_seconds=90)), 1)
+
+    def test_gpu_claim_uses_atomic_rpc_and_requires_reservation_identity(self):
+        def handler(request):
+            self.assertEqual(request.url.path, "/rest/v1/rpc/astra_claim_generation_job_on_gpu")
+            body = json.loads(request.content)
+            self.assertEqual(body["p_worker_id"], "gpu-worker")
+            self.assertEqual(body["p_request_origin"], "internal")
+            self.assertEqual(body["p_host_id"], "test-host")
+            self.assertEqual(body["p_gpu_uuid"], GPU_UUID)
+            return httpx.Response(200, json=[{
+                "id": JOB_ID, "lease_token": LEASE_ID,
+                "gpu_reservation_id": RESERVATION_ID,
+            }])
+        result = self.store(handler).claim_gpu_job(
+            worker_id="gpu-worker", request_origin="internal",
+            host_id="test-host", gpu_uuid=GPU_UUID,
+        )
+        self.assertEqual(result["gpu_reservation_id"], RESERVATION_ID)
+
+    def test_gpu_claim_rejects_bad_identity_before_network(self):
+        store = self.store(lambda request: self.fail("Network must not be called"))
+        with self.assertRaises(QueueStoreError):
+            store.claim_gpu_job(
+                worker_id="worker", request_origin="internal",
+                host_id="test-host", gpu_uuid="not-a-gpu",
+            )
 
     def test_heartbeat_returns_cancellation_state(self):
         def handler(request):
