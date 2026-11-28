@@ -15,7 +15,7 @@ VALID_MODALITIES = {"image", "video"}
 VALID_RATIOS = {"1:1", "9:16", "16:9"}
 REQUIRED_FIELDS = {
     "model_id", "revision", "provider", "modalities", "aspect_ratios",
-    "max_width", "max_height", "max_pixels", "min_vram_mb", "enabled",
+    "max_width", "max_height", "max_pixels", "min_vram_mb", "runtime_image_digest", "enabled",
 }
 
 
@@ -52,6 +52,12 @@ def validate_catalog(catalog: Any) -> list[dict[str, Any]]:
         if model_id in seen:
             raise ModelRegistryError(f"duplicate model_id: {model_id}")
         seen.add(model_id)
+        digest = item["runtime_image_digest"]
+        if (
+            not isinstance(digest, str)
+            or not re.fullmatch(r"[A-Za-z0-9._/-]+@sha256:[0-9a-f]{64}", digest)
+        ):
+            raise ModelRegistryError(f"runtime_image_digest must be an immutable image digest for {model_id}")
         for field in ("revision", "provider"):
             if not isinstance(item[field], str) or not item[field].strip() or len(item[field]) > 160:
                 raise ModelRegistryError(f"{field} must be non-empty text for {model_id}")
@@ -128,6 +134,7 @@ def route_model(
     return {
         "model_id": model["model_id"],
         "revision": model["revision"],
+        "runtime_image_digest": model["runtime_image_digest"],
         "provider": model["provider"],
         "modality": modality,
         "aspect_ratio": aspect_ratio,
