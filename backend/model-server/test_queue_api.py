@@ -65,6 +65,7 @@ CATALOG = [{
     "max_height": 1024,
     "max_pixels": 1048576,
     "min_vram_mb": 8000,
+    "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "a" * 64,
     "enabled": True,
 }]
 
@@ -192,6 +193,7 @@ class QueueApiTests(unittest.TestCase):
         self.assertEqual(job["request"]["brief"]["prompt"], self.body()["brief"]["prompt"])
         self.assertIn("Lighting: soft sunrise", job["request"]["compiled_prompt"])
         self.assertEqual(job["request"]["model_revision"], CATALOG[0]["revision"])
+        self.assertEqual(job["request"]["runtime_image_digest"], CATALOG[0]["runtime_image_digest"])
         self.assertEqual(self.store.enqueued[0].get("request_origin", "internal"), "internal")
 
     def test_public_route_sets_public_origin_server_side(self):
