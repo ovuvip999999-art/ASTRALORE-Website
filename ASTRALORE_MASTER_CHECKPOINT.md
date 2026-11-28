@@ -817,3 +817,14 @@ After the executor is verified, continue with host capability/preflight, model-l
 - This is an adapter compatibility code path only. It does NOT establish full Wan FP16 numerical stability, successful model loading, memory sufficiency, video quality, or actual inference. The user's T4 report showed 14.41 GiB free at probe time, while the existing model profile requires at least 13 GiB free; that narrow margin is not a guarantee against peak memory use.
 - No model weights downloaded, no license accepted, no GPU inference run, no deployment, no production migration, no paid compute, and no generation guard change. PR #20 remains open/draft/unmerged.
 - **Next:** inspect CI for the new adapter tests; if green, review the exact Wan FP16 pipeline/component behavior and runtime package before any separately authorized model acquisition or inference experiment.
+
+
+## T4 FP16 sandbox wiring — 29 November 2026
+
+- GitHub Actions for the prior adapter-only commit completed successfully: model-server and syntax jobs passed. This validates mocked tests and source checks, not real GPU inference.
+- Wired the optional precision into the actual isolated sandbox entrypoint. `astra_sandbox_entrypoint.py` now reads `ASTRA_WAN_PRECISION` from the runtime container's trusted environment (default `bf16`), validates exactly `bf16` or `fp16`, and passes it to the code-owned Wan factory. The generation request schema does not accept this setting.
+- `Dockerfile.runtime` now exposes a build-time `ARG ASTRA_WAN_PRECISION=bf16` as an image environment variable. A separately built, reviewed T4 experiment image can set `--build-arg ASTRA_WAN_PRECISION=fp16`; normal builds remain BF16 by default. This is not enabled in any deployed image because no runtime image has been built or deployed.
+- Added sandbox-entrypoint tests for BF16 default, trusted FP16 image selection, and rejection of invalid precision values.
+- The adapter FP16 path and sandbox wiring are still experimental. No actual Wan weights were downloaded or loaded; no inference, quality, stability, or peak-memory behavior has been measured. The user's Colab T4 showed 14.41 GiB free at preflight, but this does not guarantee the 480p pipeline fits at peak.
+- No Docker image build, GPU host setup, deployment, production migration, moderation bypass, or generation activation. PR #20 remains open/draft/unmerged.
+- **Next:** wait for CI on the sandbox-wiring commit. If green, the remaining blocker is an owner-approved model acquisition and a controlled real T4 model-load/inference test on a permitted runtime; the temporary Colab notebook alone is not the production Docker host.
