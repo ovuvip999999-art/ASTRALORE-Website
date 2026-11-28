@@ -115,7 +115,10 @@ class HTTPSModerationProvider:
             value = json.loads(raw.decode("utf-8"))
         except (UnicodeDecodeError, ValueError):
             raise ModerationTransportError("MODERATION_RESPONSE_INVALID") from None
-        if not isinstance(value, dict) or set(value) != {"action", "category", "confidence"}:
+        required = {"action", "category", "confidence"}
+        is_video_output = route == "/v1/moderate/output" and payload.get("modality") == "video"
+        expected = required | ({"truncated"} if is_video_output else set())
+        if not isinstance(value, dict) or set(value) != expected:
             raise ModerationTransportError("MODERATION_RESPONSE_INVALID")
         action, category, confidence = value["action"], value["category"], value["confidence"]
         if (
@@ -123,9 +126,10 @@ class HTTPSModerationProvider:
             or not isinstance(category, str)
             or isinstance(confidence, bool)
             or not isinstance(confidence, (int, float))
+            or (is_video_output and not isinstance(value["truncated"], bool))
         ):
             raise ModerationTransportError("MODERATION_RESPONSE_INVALID")
-        return SafetyDecision(action, category, float(confidence))
+        return SafetyDecision(action, category, float(confidence), truncated=value.get("truncated"))
 
     def check_ready(self) -> dict[str, str]:
         """Require the service to confirm all ASTRA moderation modalities at startup."""
