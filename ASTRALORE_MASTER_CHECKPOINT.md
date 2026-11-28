@@ -672,3 +672,14 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Latest head at implementation time: `2daf126b21e15586f646576b282a8d17cc8fadc8`. GitHub Actions run `46166952247`: syntax job passed; model-server job was still initializing its PostgreSQL service at last check. CI is not yet fully verified.
 - This remains mocked CI coverage only. No real NVIDIA host/Docker test has run; no GPU has been rented or provisioned. Migrations remain unapplied, no weights/classifier/inference/deployment, no merge.
 - **Next:** confirm model-server CI result, fix any failures, then move to legacy logical-claim RPC retirement only after confirming all remaining callers and tests have migrated.
+
+
+## Legacy logical-only claim path retirement — migration 0019 (2026-11-28)
+- Confirmed the production worker API already calls only the GPU-bound `astra_claim_generation_job_on_gpu` path; remaining references were the obsolete `SupabaseQueueStore.claim_jobs` method/unit test and PostgreSQL historical regression tests for origin fairness, logical capacity and lease recovery.
+- Removed `claim_jobs` from the Python queue-store adapter and removed its legacy unit test. The worker client has no logical-only claim adapter remaining.
+- Added `0019_retire_logical_only_worker_claims.sql`: explicitly revokes function execution from `public`, `anon`, `authenticated`, and `service_role`. The function remains temporarily for owner-run historical PostgreSQL regression tests, not runtime use.
+- Updated PostgreSQL integration setup to apply migration 0019 and added a privilege regression test proving `service_role` cannot invoke the legacy function. Historical capacity/lease tests temporarily execute as database owner through a narrow test helper; the runtime role is restored immediately afterward.
+- Updated migration contract tests, README, and this checkpoint. Migration 0019 is source-only and has NOT been applied to Supabase.
+- Latest fully verified CI before this change: run `46167016519` passed both syntax and model-server jobs, including GPU UUID-to-index preflight tests.
+- **Next:** run CI for migration 0019 and verify the new privilege test + PostgreSQL historical regression suite. If green, next inspect whether legacy logical function can be safely dropped only after replacing the owner-run tests with GPU-backed equivalents. No GPU host is available under the zero-budget constraint.
+- No paid services, GPU, model weights, moderation classifier, real inference, production migration, deployment, or merge.
