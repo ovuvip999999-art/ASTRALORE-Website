@@ -44,6 +44,7 @@ class SandboxExecutorTests(unittest.TestCase):
         self.output = self.root / "output"
         self.output.mkdir()
         self.commands = []
+        self.launch_commands = []
         self.process = FakeProcess()
 
         def run_command(command, **kwargs):
@@ -64,7 +65,7 @@ class SandboxExecutorTests(unittest.TestCase):
                 gpu_device="0",
                 limits=SandboxLimits(timeout_seconds=timeout),
             ),
-            popen_factory=lambda *args, **kwargs: selected,
+            popen_factory=lambda command, **kwargs: self.launch_commands.append(command) or selected,
             run_command=self.run_command,
             poll_interval=0.01,
             cleanup_timeout=0.5,
@@ -80,6 +81,17 @@ class SandboxExecutorTests(unittest.TestCase):
         self.assertTrue(result.is_file())
         self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
 
+    def test_job_sandbox_is_labeled_with_its_reservation_for_host_reconciliation(self):
+        reservation_id = "55555555-5555-4555-8555-555555555555"
+        job_id = "22222222-2222-4222-8222-222222222222"
+        self.executor().execute(
+            {"job": {"id": job_id, "reservation_id": reservation_id}},
+            output_dir=self.output,
+            cancel_event=threading.Event(),
+        )
+        command = self.launch_commands[0]
+        self.assertIn("astra.job_id=" + job_id, command)
+        self.assertIn("astra.reservation_id=" + reservation_id, command)
     def test_cancel_kills_container_and_returns_sanitized_error(self):
         event = threading.Event()
         event.set()
