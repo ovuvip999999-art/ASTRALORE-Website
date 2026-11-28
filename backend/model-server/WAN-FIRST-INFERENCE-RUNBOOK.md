@@ -29,7 +29,7 @@ python runtime_image_build.py \
 
 The build helper performs a local Docker build and an offline Python/Diffusers import smoke test. It does not publish the image, download model weights, or run inference.
 
-Generate a checksum inventory for the already-staged model files using `model_artifact_inventory.py`. Its output intentionally sets `license_reviewed_by_owner=false`; never bypass that gate. The owner-reviewed manifest must identify the pinned model revision and exact file hashes. Then run `host_preflight.py` using the image's immutable registry digest, selected GPU index/UUID, model directory, and the configured minimum VRAM.
+Generate a checksum inventory for the already-staged model files using `model_artifact_inventory.py`. Its output intentionally sets `license_reviewed_by_owner=false`; never bypass that gate. The verified manifest must identify the pinned model revision and exact file hashes; do not change the owner-attestation flag for this exact model. Then run `host_preflight.py` using the image's immutable registry digest, selected GPU index/UUID, model directory, and the configured minimum VRAM.
 
 ## First experiment settings
 
