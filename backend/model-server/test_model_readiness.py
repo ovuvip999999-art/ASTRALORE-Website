@@ -11,6 +11,7 @@ from model_readiness import (
     inspect_model_package,
     SD35_ID,
     WAN_ID,
+    PROFILES,
 )
 
 REVISION = "b" * 40
@@ -25,6 +26,7 @@ class ModelReadinessTests(unittest.TestCase):
     def build_package(self, root: Path, model_id: str, *, reviewed=False):
         is_image = model_id == SD35_ID
         pipeline = "StableDiffusion3Pipeline" if is_image else "WanPipeline"
+        profile = PROFILES[model_id]
         components = (
             {
                 "scheduler": ("scheduler_config.json",),
@@ -44,7 +46,12 @@ class ModelReadinessTests(unittest.TestCase):
                 "vae": ("config.json",),
             }
         )
-        write_json(root / "model_index.json", {"_class_name": pipeline})
+        model_index = {
+            "_class_name": pipeline,
+            "_diffusers_version": "0.30.3.dev0" if is_image else "0.33.0.dev0",
+            **profile["model_index_components"],
+        }
+        write_json(root / "model_index.json", model_index)
         files = []
         for component, names in components.items():
             for name in names:
@@ -123,6 +130,26 @@ class ModelReadinessTests(unittest.TestCase):
             model = self.build_package(root, WAN_ID, reviewed=True)
             write_json(root / "model_index.json", {"_class_name": "WrongPipeline"})
             with self.assertRaises(ModelReadinessError):
+                inspect_model_package(model, model_root=root)
+
+    def test_rejects_wrong_component_class_even_when_pipeline_class_matches(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            index = json.loads((root / "model_index.json").read_text(encoding="utf-8"))
+            index["vae"] = ["diffusers", "AutoencoderKL"]
+            write_json(root / "model_index.json", index)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_COMPONENT_CLASS_MISMATCH"):
+                inspect_model_package(model, model_root=root)
+
+    def test_rejects_missing_model_index_component_declaration(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, SD35_ID, reviewed=True)
+            index = json.loads((root / "model_index.json").read_text(encoding="utf-8"))
+            del index["text_encoder_3"]
+            write_json(root / "model_index.json", index)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_COMPONENT_CLASS_MISMATCH"):
                 inspect_model_package(model, model_root=root)
 
     def test_inspect_manifest_verifies_checksums_before_package_inspection(self):
