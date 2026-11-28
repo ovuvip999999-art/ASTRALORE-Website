@@ -58,6 +58,10 @@ class WorkerApiTests(unittest.TestCase):
             "ASTRA_WORKER_API_ENABLED": "true",
             "ASTRA_INTERNAL_WORKER_TOKEN": WORKER_TOKEN,
             "ASTRA_PUBLIC_WORKER_TOKEN": "separate-public-worker-token-value-32chars-minimum",
+            "ASTRA_INTERNAL_GPU_HOST_ID": "test-host",
+            "ASTRA_INTERNAL_GPU_UUID": GPU_UUID,
+            "ASTRA_PUBLIC_GPU_HOST_ID": "test-host",
+            "ASTRA_PUBLIC_GPU_UUID": GPU_UUID,
         }, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -133,6 +137,14 @@ class WorkerApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIsNone(self.store.claim_args)
 
+    def test_worker_token_cannot_claim_another_hosts_gpu(self):
+        response = self.client.post(
+            "/internal/v1/worker/claim",
+            json=self.claim_body(host_id="other-host"),
+            headers=self.headers(),
+        )
+        self.assertEqual(response.status_code, 403)
+        self.assertIsNone(self.store.claim_args)
     def test_claim_rejects_unbounded_or_extra_fields(self):
         response = self.client.post(
             "/internal/v1/worker/claim",
