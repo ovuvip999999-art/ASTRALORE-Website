@@ -497,7 +497,14 @@ Migration `0016_astra_gpu_atomic_reservations.sql` introduces the first database
 - `astra_claim_generation_job_on_gpu` serializes against the existing global capacity lock, locks the selected device row, checks its enabled state and 30-second inventory freshness, rejects quarantined devices, and enforces existing internal/public capacity.
 - Admission requires an enabled, owner-reviewed model profile with at least three benchmark samples, exact model revision, exact runtime image digest, and matching GPU model/driver. Available VRAM must cover the greater of the profile minimum and measured peak plus safety headroom.
 - One active reservation per GPU and one active reservation per job are enforced by partial unique indexes. The RPC claims one job and creates its reservation in the same database transaction.
-- A database trigger follows job lease extensions, releases reservations on terminal/retry transitions, and places a device in a two-minute quarantine after an expired worker lease.
+- A database trigger follows job lease extensions, releases reservations on terminal/retry transitions, and places a device in quarantine after an expired worker lease.
 - Reservation tables have RLS and no direct grants, including service-role table grants. Access is through the fixed claim RPC and a security-definer synchronization trigger.
 
 **Scope boundary:** this is the database reservation primitive, not a completed scheduler integration. The current Python worker still calls the legacy origin-scoped claim RPC; it does not yet invoke the GPU claim RPC or pass/verify a reservation identity. Do not enable a GPU host or describe production inference as GPU-reserved until the worker client, API, heartbeat/cancellation lifecycle, and host inventory agent are integrated and tested. Existing worker claim behavior and feature flags are unchanged. Migration 0016 is not applied to Supabase.
+
+
+## Crash quarantine hardening (migration 0017)
+
+Migration `0017_astra_gpu_crash_quarantine.sql` replaces the initial timed quarantine with an **indefinite quarantine**. An expired database lease is not proof that a Docker sandbox stopped. The GPU therefore remains unavailable until a trusted host-side reconciliation process can verify that all containers associated with the reservation have terminated. The legacy logical-only claim RPC is removed so it cannot bypass GPU reservation checks after the GPU worker route is integrated.
+
+The host reconciliation agent is not yet implemented. There is deliberately no timer-based unquarantine RPC or user-facing way to clear this state. Migration 0017 is source-only and has not been applied to Supabase.
