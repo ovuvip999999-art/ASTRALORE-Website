@@ -14,8 +14,6 @@ from model_readiness import (
     PROFILES,
 )
 
-REVISION = "b" * 40
-
 
 def write_json(path: Path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,7 +71,7 @@ class ModelReadinessTests(unittest.TestCase):
             })
         model = {
             "model_id": model_id,
-            "revision": REVISION,
+            "revision": profile["pinned_revision"],
             "modality": "image" if is_image else "video",
             "files": files,
             "min_vram_mb": 16000,
@@ -122,6 +120,14 @@ class ModelReadinessTests(unittest.TestCase):
             (transformer / "model-00002-of-00002.safetensors").write_bytes(b"second-shard-data")
             # The new shard is deliberately absent from the manifest.
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_NOT_IN_MANIFEST"):
+                inspect_model_package(model, model_root=root)
+
+    def test_rejects_model_revision_outside_pinned_upstream_commit(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            model = self.build_package(root, WAN_ID, reviewed=True)
+            model["revision"] = "b" * 40
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_REVISION_NOT_PINNED"):
                 inspect_model_package(model, model_root=root)
 
     def test_rejects_wrong_pipeline_class(self):
