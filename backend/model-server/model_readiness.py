@@ -22,6 +22,17 @@ PROFILES = {
         "runtime": "diffusers",
         "modality": "image",
         "pipeline_class": "StableDiffusion3Pipeline",
+        "model_index_components": {
+            "scheduler": ["diffusers", "FlowMatchEulerDiscreteScheduler"],
+            "text_encoder": ["transformers", "CLIPTextModelWithProjection"],
+            "text_encoder_2": ["transformers", "CLIPTextModelWithProjection"],
+            "text_encoder_3": ["transformers", "T5EncoderModel"],
+            "tokenizer": ["transformers", "CLIPTokenizer"],
+            "tokenizer_2": ["transformers", "CLIPTokenizer"],
+            "tokenizer_3": ["transformers", "T5TokenizerFast"],
+            "transformer": ["diffusers", "SD3Transformer2DModel"],
+            "vae": ["diffusers", "AutoencoderKL"],
+        },
         "components": {
             "scheduler": ("scheduler_config.json",),
             "text_encoder": ("config.json",),
@@ -39,6 +50,13 @@ PROFILES = {
         "runtime": "wan-video",
         "modality": "video",
         "pipeline_class": "WanPipeline",
+        "model_index_components": {
+            "scheduler": ["diffusers", "UniPCMultistepScheduler"],
+            "text_encoder": ["transformers", "UMT5EncoderModel"],
+            "tokenizer": ["transformers", "T5TokenizerFast"],
+            "transformer": ["diffusers", "WanTransformer3DModel"],
+            "vae": ["diffusers", "AutoencoderKLWan"],
+        },
         "components": {
             "scheduler": ("scheduler_config.json",),
             "text_encoder": ("config.json",),
@@ -123,6 +141,9 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
     model_index = _read_json_object(model_index_path)
     if model_index.get("_class_name") != profile["pipeline_class"]:
         raise ModelReadinessError("MODEL_PIPELINE_CLASS_MISMATCH")
+    for component, expected_class in profile["model_index_components"].items():
+        if model_index.get(component) != expected_class:
+            raise ModelReadinessError("MODEL_COMPONENT_CLASS_MISMATCH")
 
     checked_components = []
     required_metadata = {"model_index.json"}
