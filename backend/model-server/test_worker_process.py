@@ -65,6 +65,30 @@ class WorkerProcessTests(unittest.TestCase):
         self.assertEqual(worker.calls, 0)
         self.assertEqual(stop.waits, [])
 
+    def test_worker_batch_size_cannot_be_configured_above_one(self):
+        with tempfile.TemporaryDirectory() as root:
+            model_root = Path(root) / "models"
+            model_root.mkdir()
+            manifest_path = Path(root) / "manifest.json"
+            manifest_path.write_text(json.dumps({"models": []}), encoding="utf-8")
+            env = {
+                "ASTRA_MODEL_ROOT": str(model_root),
+                "ASTRA_RUNTIME_MANIFEST_PATH": str(manifest_path),
+                "ASTRA_RUNTIME_IMAGE": "registry.example/astra/runtime@sha256:" + "a" * 64,
+                "ASTRA_GPU_DEVICE": "0",
+                "ASTRA_WORKER_API_URL": "https://worker.example",
+                "ASTRA_WORKER_TOKEN": "w" * 40,
+                "SUPABASE_URL": "https://project.supabase.co",
+                "SUPABASE_SERVICE_ROLE_KEY": "s" * 40,
+                "ASTRA_MODERATION_URL": "https://moderation.example",
+                "ASTRA_MODERATION_TOKEN": "m" * 40,
+                "ASTRA_WORKER_ID": "test-worker",
+                "ASTRA_WORKER_OUTPUT_ROOT": str(Path(root) / "output"),
+                "ASTRA_WORKER_BATCH_SIZE": "2",
+            }
+            with self.assertRaises(WorkerStartupError):
+                build_worker_from_env(env)
+
     def test_startup_requires_all_worker_configuration(self):
         with self.assertRaises(WorkerStartupError):
             build_worker_from_env({})
