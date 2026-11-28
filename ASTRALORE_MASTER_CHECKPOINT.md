@@ -909,3 +909,14 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Commits: `4c24c5c5037e4fd0434c7efaeb5ecb7e9146c400` (adapter), `334e53b40263f683b3e4372c19d7b72c78056688` (tests), `53d9094e84b148e3a7fe1e11f70d112e07b18652` (runbook).
 - CI for the latest Wan loader/runbook commits is pending as of this checkpoint. No model weights downloaded, no Docker image built, no real model load/inference, and no MP4 generated.
 - PR #20 remains open, draft and unmerged on `feature/astra-creative-skills`; no production deployment, migration, or generation activation.
+
+
+## 12. Cloudflare zero-cost guard regression and usage API audit — 29 November 2026
+
+- Confirmed the previous checkpoint CI run 46191054365 passed both syntax and model-server jobs on commit 66291c2affedb47df822923816db90002779d266; the Cloudflare Pages Preview for that checkpoint also reported success. Preview only; no production deployment.
+- Added an end-to-end Worker regression test in backend/creative-providers.test.mjs (commit 8fa4256e541b6fe00f9ca84dce99ad079084a504). It enables both creative feature flags and configures both Cloudflare providers in the test environment, then verifies image and video requests still return HTTP 503 before quota or provider calls. The mocked auth request is the only network request; env.AI.run must never be invoked.
+- CI for the test commit: syntax job passed; model-server job was still initializing at the time of this checkpoint update. Workflow runs: 46191356599 and duplicate 46191361079; inspect final conclusions before claiming the full suite is green.
+- Audited Cloudflare's Billable Usage API. It provides account-level usage/cost reporting, but Cloudflare says the data is updated daily, not in real time. It is therefore useful for retrospective monitoring, not atomic pre-call reservation or a hard spending cap. Documented this in backend/CREATIVE-GENERATION-SAFETY.md (commit 25cfb524fb6c3a0d879995436145213dd4a89daf).
+- Workers AI currently documents 10,000 shared Neurons/day; Workers Free stops after that daily allocation, while Workers Paid bills usage above it. The account's actual plan and usage have not been checked. Do not assume either plan.
+- Decision unchanged: keep image/video generation blocked at the Worker guard; do not add billing credentials, call the Billable Usage API from the Worker, remove the guard, apply migrations 0008/0009, enable video, or deploy.
+- Next: finish CI verification for the regression test; then choose the next isolated engineering task without weakening the no-cost guard. Any account-plan/usage check must be read-only and must not ask the user to paste secrets or tokens into chat.
