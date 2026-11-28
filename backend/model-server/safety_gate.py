@@ -11,6 +11,7 @@ class SafetyDecision:
     action: str
     category: str
     confidence: float
+    truncated: bool | None = None
 
 
 class ModerationProvider(Protocol):
@@ -43,9 +44,11 @@ class SafetyGate:
         self.provider = provider
         self.minimum_confidence = float(minimum_confidence)
 
-    def _enforce(self, decision: SafetyDecision) -> None:
+    def _enforce(self, decision: SafetyDecision, *, require_complete_video: bool = False) -> None:
         if not isinstance(decision, SafetyDecision):
             raise SafetyGateError("MODERATION_UNAVAILABLE", retryable=True)
+        if require_complete_video and decision.truncated is not False:
+            raise SafetyGateError("SAFETY_REVIEW_REQUIRED", retryable=False)
         if (
             not isinstance(decision.action, str)
             or not isinstance(decision.category, str)
@@ -67,7 +70,7 @@ class SafetyGate:
             decision = self.provider.moderate_prompt(prompt, modality)
         except Exception:
             raise SafetyGateError("MODERATION_UNAVAILABLE", retryable=True) from None
-        self._enforce(decision)
+        self._enforce(decision, require_complete_video=(modality == "video"))
 
     def check_output(self, media_path: str | Path, modality: str) -> None:
         path = Path(media_path)
