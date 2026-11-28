@@ -51,7 +51,7 @@ class FakeTorch:
         return nullcontext()
 
 
-class FakeAutoModel:
+class FakeWanVae:
     options = None
 
     @classmethod
@@ -149,7 +149,7 @@ class WanAdapterTests(unittest.TestCase):
         return Wan21T2VAdapter.load(
             model,
             model_dir=root,
-            auto_model_class=FakeAutoModel,
+            vae_class=FakeWanVae,
             pipeline_class=FakePipelineClass,
             scheduler_class=FakeScheduler,
             exporter=FakeExporter.export,
@@ -162,11 +162,11 @@ class WanAdapterTests(unittest.TestCase):
             adapter = self.load_adapter(model, root)
         self.assertEqual(adapter.model_id, MODEL_ID)
         self.assertEqual(adapter.revision, REVISION)
-        self.assertTrue(FakeAutoModel.options["local_files_only"])
-        self.assertTrue(FakeAutoModel.options["use_safetensors"])
+        self.assertTrue(FakeWanVae.options["local_files_only"])
+        self.assertTrue(FakeWanVae.options["use_safetensors"])
         self.assertTrue(FakePipelineClass.options["local_files_only"])
         self.assertTrue(FakePipelineClass.options["use_safetensors"])
-        self.assertEqual(FakeAutoModel.options["dtype"], FakeTorch.float32)
+        self.assertEqual(FakeWanVae.options["dtype"], FakeTorch.float32)
         self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.bfloat16)
         self.assertEqual(FakeScheduler.options["flow_shift"], 3.0)
         self.assertTrue(FakePipelineClass.pipeline.offload_enabled)
@@ -215,7 +215,7 @@ class WanAdapterTests(unittest.TestCase):
             model = self.build_model(root)
             factory = make_wan_factory(
                 model_dir=root,
-                auto_model_class=FakeAutoModel,
+                vae_class=FakeWanVae,
                 pipeline_class=FakePipelineClass,
                 scheduler_class=FakeScheduler,
                 exporter=FakeExporter.export,
