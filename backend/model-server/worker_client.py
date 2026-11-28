@@ -10,6 +10,7 @@ from uuid import UUID
 import httpx
 
 ERROR_CODE_RE = re.compile(r"^[A-Z][A-Z0-9_]{1,63}$")
+GPU_UUID_RE = re.compile(r"^GPU-[A-Fa-f0-9-]{16,80}$")
 
 
 class WorkerClientError(RuntimeError):
@@ -24,6 +25,8 @@ class WorkerLeaseLost(WorkerClientError):
 class WorkerClientConfig:
     base_url: str
     token: str
+    host_id: str = ""
+    gpu_uuid: str = ""
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "WorkerClientConfig":
@@ -41,7 +44,11 @@ class WorkerClientConfig:
             raise WorkerClientError("ASTRA_WORKER_API_URL must be HTTPS (loopback HTTP is allowed for local tests).")
         if len(token) < 32 or len(token) > 512:
             raise WorkerClientError("ASTRA_WORKER_TOKEN must contain 32–512 characters.")
-        return cls(base_url, token)
+        host_id = source.get("ASTRA_GPU_HOST_ID", "").strip()
+        gpu_uuid = source.get("ASTRA_GPU_UUID", "").strip()
+        if not 1 <= len(host_id) <= 128 or not GPU_UUID_RE.fullmatch(gpu_uuid):
+            raise WorkerClientError("ASTRA_GPU_HOST_ID and ASTRA_GPU_UUID must identify one registered GPU.")
+        return cls(base_url, token, host_id, gpu_uuid)
 
 
 class PrivateWorkerClient:
@@ -97,13 +104,16 @@ class PrivateWorkerClient:
     def claim(self, *, worker_id: str, batch_size: int = 1, lease_seconds: int = 120) -> list[dict[str, Any]]:
         if not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100:
             raise WorkerClientError("worker_id must contain 1–100 characters.")
-        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or not 1 <= batch_size <= 4:
-            raise WorkerClientError("batch_size must be between 1 and 4.")
+        if isinstance(batch_size, bool) or not isinstance(batch_size, int) or batch_size != 1:
+            raise WorkerClientError("GPU-bound worker claims must request exactly one job.")
+        if not 1 <= len(self.config.host_id) <= 128 or not GPU_UUID_RE.fullmatch(self.config.gpu_uuid):
+            raise WorkerClientError("A configured GPU host ID and stable GPU UUID are required.")
         if isinstance(lease_seconds, bool) or not isinstance(lease_seconds, int) or not 30 <= lease_seconds <= 600:
             raise WorkerClientError("lease_seconds must be between 30 and 600.")
         result = self._post("/internal/v1/worker/claim", {
             "worker_id": worker_id.strip(),
-            "batch_size": batch_size,
+            "host_id": self.config.host_id,
+            "gpu_uuid": self.config.gpu_uuid,
             "lease_seconds": lease_seconds,
         })
         jobs = result.get("jobs") if isinstance(result, dict) else None
@@ -112,6 +122,7 @@ class PrivateWorkerClient:
         for job in jobs:
             self._uuid(job.get("id"), "job_id")
             self._uuid(job.get("lease_token"), "lease_token")
+            self._uuid(job.get("gpu_reservation_id"), "gpu_reservation_id")
             if job.get("modality") not in {"image", "video"} or not isinstance(job.get("request"), dict):
                 raise WorkerClientError("ASTRA worker API returned an invalid claimed job.")
         return jobs
