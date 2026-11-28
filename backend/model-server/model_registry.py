@@ -64,6 +64,7 @@ def validate_catalog(catalog: Any) -> list[dict[str, Any]]:
                 raise ModelRegistryError(f"{field} must be non-empty text for {model_id}")
         if not isinstance(item["enabled"], bool):
             raise ModelRegistryError(f"enabled must be boolean for {model_id}")
+        normalized = dict(item)
         modalities = item["modalities"]
         ratios = item["aspect_ratios"]
         if not isinstance(modalities, list) or not modalities or any(not isinstance(x, str) or x not in VALID_MODALITIES for x in modalities):
@@ -81,7 +82,6 @@ def validate_catalog(catalog: Any) -> list[dict[str, Any]]:
             raise ModelRegistryError(f"aspect_ratios are invalid for {model_id}")
         if len(set(ratios)) != len(ratios):
             raise ModelRegistryError(f"aspect_ratios contain duplicates for {model_id}")
-        normalized = dict(item)
         for field in ("max_width", "max_height", "max_pixels", "min_vram_mb"):
             normalized[field] = _positive_int(item[field], field, model_id)
         validated.append(normalized)
