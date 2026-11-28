@@ -1,13 +1,15 @@
 """Read-only preflight for an explicitly digest-pinned ASTRA GPU runtime host.
 
-Checks Docker daemon/image availability, NVIDIA device memory, and an actual
-CUDA allocation/matmul inside the selected digest-pinned runtime container.
-It does not mount models, download weights, or enable generation.
+Checks Docker daemon/image availability, NVIDIA device UUID/index identity,
+device memory, and an actual CUDA allocation/matmul inside the selected
+digest-pinned runtime container. It does not mount models, download weights,
+or enable generation.
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import subprocess
 from typing import Any, Callable
 
@@ -54,11 +56,16 @@ def run_host_preflight(
     config: SandboxConfig,
     *,
     required_vram_mb: int,
+    expected_gpu_uuid: str,
     docker_runner: Callable[..., Any] = subprocess.run,
     gpu_runner: Callable[..., Any] = subprocess.run,
 ) -> dict[str, int | str]:
     if type(required_vram_mb) is not int or not 1024 <= required_vram_mb <= 131072:
         raise HostPreflightError("HOST_PREFLIGHT_REQUIREMENT_INVALID")
+    if not isinstance(expected_gpu_uuid, str) or not re.fullmatch(
+        r"GPU-[0-9a-fA-F-]{16,}", expected_gpu_uuid
+    ):
+        raise HostPreflightError("GPU_UUID_REQUIREMENT_INVALID")
     try:
         validate_config(config)
     except Exception:
@@ -92,7 +99,7 @@ def run_host_preflight(
     gpu_output = _run(
         [
             "nvidia-smi",
-            "--query-gpu=index,memory.total,memory.free",
+            "--query-gpu=index,uuid,memory.total,memory.free",
             "--format=csv,noheader,nounits",
         ],
         gpu_runner,
@@ -100,15 +107,21 @@ def run_host_preflight(
     selected = None
     for line in gpu_output.splitlines():
         fields = [part.strip() for part in line.split(",")]
-        if len(fields) != 3 or not all(part.isdigit() for part in fields):
+        if len(fields) != 4:
             continue
-        index, total_mb, free_mb = map(int, fields)
-        if index == int(config.gpu_device):
-            selected = (total_mb, free_mb)
+        index_text, gpu_uuid, total_text, free_text = fields
+        if not index_text.isdigit() or not total_text.isdigit() or not free_text.isdigit():
+            continue
+        if not re.fullmatch(r"GPU-[0-9a-fA-F-]{16,}", gpu_uuid):
+            continue
+        if int(index_text) == int(config.gpu_device):
+            selected = (gpu_uuid, int(total_text), int(free_text))
             break
     if selected is None:
         raise HostPreflightError("GPU_DEVICE_UNAVAILABLE")
-    total_mb, free_mb = selected
+    gpu_uuid, total_mb, free_mb = selected
+    if gpu_uuid != expected_gpu_uuid:
+        raise HostPreflightError("GPU_DEVICE_UUID_MISMATCH")
     if total_mb < required_vram_mb or free_mb < required_vram_mb:
         raise HostPreflightError("GPU_VRAM_INSUFFICIENT")
 
@@ -136,6 +149,7 @@ def run_host_preflight(
         "docker_server_version": docker_version,
         "runtime_image_digest": config.image,
         "gpu_device": config.gpu_device,
+        "gpu_uuid": gpu_uuid,
         "gpu_total_vram_mb": total_mb,
         "gpu_free_vram_mb": free_mb,
         "required_vram_mb": required_vram_mb,
@@ -148,6 +162,7 @@ def main() -> int:
     parser.add_argument("--image", required=True, help="Immutable image@sha256 digest reference.")
     parser.add_argument("--model-root", required=True, help="Existing administrator-controlled model directory.")
     parser.add_argument("--gpu-device", required=True, help="Explicit numeric NVIDIA GPU index.")
+    parser.add_argument("--gpu-uuid", required=True, help="Stable NVIDIA GPU UUID expected for that index.")
     parser.add_argument("--min-vram-mb", required=True, type=int)
     args = parser.parse_args()
     config = SandboxConfig(
@@ -156,7 +171,11 @@ def main() -> int:
         gpu_device=args.gpu_device,
     )
     try:
-        result = run_host_preflight(config, required_vram_mb=args.min_vram_mb)
+        result = run_host_preflight(
+            config,
+            required_vram_mb=args.min_vram_mb,
+            expected_gpu_uuid=args.gpu_uuid,
+        )
     except HostPreflightError as exc:
         print(exc.args[0])
         return 1
