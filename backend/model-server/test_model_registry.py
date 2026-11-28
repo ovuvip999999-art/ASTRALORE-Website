@@ -63,19 +63,19 @@ class ModelRegistryTests(unittest.TestCase):
         )
         result = route_model(
             [video], model_id="astra-video-test-v1", modality="video",
-            aspect_ratio="16:9", width=832, height=480, duration_seconds=1,
+            aspect_ratio="16:9", width=832, height=468, duration_seconds=1,
         )
         self.assertEqual(result["duration_seconds"], 1)
         self.assertEqual(result["max_duration_seconds"], 5)
         with self.assertRaises(ModelRegistryError):
             route_model(
                 [video], model_id="astra-video-test-v1", modality="video",
-                aspect_ratio="16:9", width=832, height=480, duration_seconds=6,
+                aspect_ratio="16:9", width=832, height=468, duration_seconds=6,
             )
         with self.assertRaises(ModelRegistryError):
             route_model(
                 [video], model_id="astra-video-test-v1", modality="video",
-                aspect_ratio="16:9", width=832, height=480,
+                aspect_ratio="16:9", width=832, height=468,
             )
         without_cap = dict(video)
         without_cap.pop("max_duration_seconds")
