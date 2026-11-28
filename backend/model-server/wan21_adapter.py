@@ -103,12 +103,13 @@ def _verified_model_directory(model: dict[str, Any], model_dir: str | Path) -> P
 
 
 class Wan21T2VAdapter:
-    def __init__(self, pipeline: Any, torch_module: Any, exporter: Any, model: dict[str, Any]):
+    def __init__(self, pipeline: Any, torch_module: Any, exporter: Any, model: dict[str, Any], precision: str):
         self.pipeline = pipeline
         self.torch = torch_module
         self.exporter = exporter
         self.model_id = model["model_id"]
         self.revision = model["revision"]
+        self.precision = precision
 
     @classmethod
     def load(
@@ -121,6 +122,7 @@ class Wan21T2VAdapter:
         scheduler_class: Any | None = None,
         exporter: Any | None = None,
         torch_module: Any | None = None,
+        precision: str = "bf16",
     ) -> "Wan21T2VAdapter":
         local_dir = _verified_model_directory(model, model_dir)
         try:
@@ -137,11 +139,17 @@ class Wan21T2VAdapter:
         except ImportError:
             raise WanAdapterError("The reviewed PyTorch/Diffusers video runtime is not installed.") from None
 
+        if precision not in {"bf16", "fp16"}:
+            raise WanAdapterError("Wan precision must be explicitly set to bf16 or fp16.")
         if not torch_module.cuda.is_available():
             raise WanAdapterError("Wan requires an approved CUDA GPU runtime.")
-        supports_bf16 = getattr(torch_module.cuda, "is_bf16_supported", None)
-        if not callable(supports_bf16) or not supports_bf16():
-            raise WanAdapterError("Wan requires a CUDA GPU with bfloat16 support.")
+        if precision == "bf16":
+            supports_bf16 = getattr(torch_module.cuda, "is_bf16_supported", None)
+            if not callable(supports_bf16) or not supports_bf16():
+                raise WanAdapterError("Wan BF16 mode requires a CUDA GPU with bfloat16 support.")
+        elif not hasattr(torch_module, "float16"):
+            raise WanAdapterError("Wan FP16 mode is unavailable in this PyTorch runtime.")
+        compute_dtype = torch_module.bfloat16 if precision == "bf16" else torch_module.float16
         minimum_vram_mb = model.get("min_vram_mb")
         if type(minimum_vram_mb) is not int or not 1024 <= minimum_vram_mb <= 131072:
             raise WanAdapterError("Wan minimum VRAM requirement is not configured.")
@@ -163,7 +171,7 @@ class Wan21T2VAdapter:
             pipeline = pipeline_class.from_pretrained(
                 str(local_dir),
                 vae=vae,
-                dtype=torch_module.bfloat16,
+                dtype=compute_dtype,
                 local_files_only=True,
                 use_safetensors=True,
             )
@@ -182,7 +190,7 @@ class Wan21T2VAdapter:
             raise
         except Exception:
             raise WanAdapterError("Wan local model initialization failed.") from None
-        return cls(pipeline, torch_module, exporter, model)
+        return cls(pipeline, torch_module, exporter, model, precision)
 
     def generate(self, job: dict[str, Any], *, output_dir: Path, cancel_event) -> Path:
         request = job.get("request")
@@ -263,8 +271,9 @@ def make_wan_factory(
     scheduler_class: Any | None = None,
     exporter: Any | None = None,
     torch_module: Any | None = None,
+    precision: str = "bf16",
 ):
-    """Return a code-owned factory suitable for runtime_registry.build_adapter_registry."""
+    """Return a code-owned factory; FP16 must be opted into explicitly by trusted server code."""
     def factory(model: dict[str, Any]) -> Wan21T2VAdapter:
         return Wan21T2VAdapter.load(
             model,
@@ -274,5 +283,6 @@ def make_wan_factory(
             scheduler_class=scheduler_class,
             exporter=exporter,
             torch_module=torch_module,
+            precision=precision,
         )
     return factory
