@@ -692,3 +692,18 @@ After the executor is verified, continue with host capability/preflight, model-l
 - CI run `46171010492` on head `2b0382ee79834fe13d79055285b24db727f2c2b2` passed both `syntax` and `model-server`. Model-server ran 311 tests, 1 expected opt-in hardware test skipped. PostgreSQL 16 migration/integration tests, including the service_role permission-denial check for the legacy RPC, passed.
 - PR #20 remains open/draft and unmerged. Migrations 0015–0019 remain unapplied to Supabase.
 - **Next:** assess whether historical logical-capacity/lease tests can be rewritten as GPU-backed integration tests without relying on a real GPU, then drop the legacy SQL function in a subsequent migration only if equivalent coverage remains. No real GPU host is available or funded under the zero-budget constraint.
+
+## GPU-backed queue regression coverage — CI verified (2026-11-28)
+- CI runs `46171648687` (push) and `46171652983` (PR) both completed successfully on commit `4b49b83f5f7607875fc131c7027fe2d60081be84`; syntax and model-server jobs passed in both.
+- Model-server/PostgreSQL suite ran 316 tests with 1 expected opt-in hardware test skipped. The added PostgreSQL tests all passed:
+  - Public capacity remains capped while internal jobs can use remaining global GPU slots.
+  - Expired lease requeues the job, releases the old reservation, and keeps the old GPU quarantined.
+  - Retryable and terminal failure release reservations.
+  - Cooperative user cancellation releases its reservation after worker acknowledgement.
+  - Two concurrent workers on distinct simulated GPUs claim distinct jobs/reservations.
+  - Existing same-GPU concurrency and host reconciliation coverage remains green.
+- The previous commit `c62c52d` also passed both CI workflows (runs `46171385365` and `46171390126`).
+- **Legacy SQL function retirement decision:** do NOT add migration 0020 DROP yet. The new GPU-backed tests cover physical reservation, fairness and recovery, but the wider historical PostgreSQL suite still uses the owner-only logical RPC for some origin-scoping and generic queue lifecycle tests. Migration 0019 continues to deny all runtime roles, including service_role. Keep the function until those remaining owner-only tests are ported or replaced with equivalent coverage; preserve the dedicated privilege-denial regression.
+- Updated `backend/model-server/README.md` to correct stale scheduler wording and document the current coverage/retirement boundary.
+- PR #20 remains open/draft and unmerged; base remains `feature/astra-cloud-memory`. No production migration applied, no GPU host/model weights/moderation classifier provisioned, no inference/deployment/merge.
+- **Next:** migrate the remaining owner-only PostgreSQL test cases to GPU-backed fixtures where meaningful, while retaining tests for RLS, queue lifecycle and exact origin scoping. Only then add a narrowly scoped DROP migration and re-run the complete CI suite.
