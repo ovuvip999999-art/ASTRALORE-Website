@@ -80,4 +80,4 @@ class SafetyGate:
             decision = self.provider.moderate_output(path, modality)
         except Exception:
             raise SafetyGateError("MODERATION_UNAVAILABLE", retryable=True) from None
-        self._enforce(decision)
+        self._enforce(decision, require_complete_video=(modality == "video"))
