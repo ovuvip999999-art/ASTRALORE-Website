@@ -162,6 +162,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                     asset_store=FakeAssetStore(),
                     worker_id="test",
                     output_root=Path(root) / "output",
+                    expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
                 )
 
     def test_startup_refuses_model_artifact_tampering(self):
@@ -182,6 +183,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                     asset_store=FakeAssetStore(),
                     worker_id="test",
                     output_root=Path(root) / "output",
+                    expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
                 )
 
     def test_startup_refuses_missing_queue_client_or_asset_store(self):
@@ -201,6 +203,7 @@ class WorkerBootstrapTests(unittest.TestCase):
                     asset_store=FakeAssetStore(),
                     worker_id="test",
                     output_root=Path(root) / "output",
+                    expected_gpu_uuid="GPU-abcdef12-1234-1234-1234-123456789abc",
                 )
 
 
