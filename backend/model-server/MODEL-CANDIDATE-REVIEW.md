@@ -57,3 +57,15 @@ Decision: **keep as the first video evaluation candidate for 480p text-to-video*
 - No GPU host, paid inference, or deployment is configured.
 - The Cloudflare Worker fail-closed generation guard remains in place.
 - These candidates do not make ASTRA an independently trained foundation model. ASTRA owns its orchestration and serving system; these would be self-hosted third-party open-weight models under their respective licenses.
+
+
+## Hosted image route: Cloudflare Workers AI FLUX.2 Klein 4B — 29 November 2026
+
+- Model ID: `@cf/black-forest-labs/flux-2-klein-4b`.
+- Cloudflare's official model page describes it as a Cloudflare-hosted text-to-image model and documents invocation through `env.AI.run()`. The repository already contains an adapter targeting this model with portrait, landscape, and square output dimensions.
+- Cloudflare's current pricing page states that Workers AI has a shared 10,000-Neuron daily allocation on Workers Free. Workers Free requests beyond the allowance fail; Workers Paid usage above the allowance is billable. The allocation is shared across models and account workloads, not reserved for ASTRA.
+- Consequently this is a plausible route for a limited image proof-of-life only if the account is confirmed to be on Workers Free and the shared usage budget is monitored. It is not a zero-cost guarantee on Workers Paid and not an unlimited generation plan.
+- ASTRA currently has an unconditional creative-generation 503 guard because its per-user Supabase quota cannot account for other Workers AI consumption. Do not remove it based only on the published free allocation.
+- The same provider's video path targets a separately metered third-party video model; it is not a free video route and must stay disabled for the zero-budget project.
+- This hosted model is not ASTRA's own trained model. ASTRA remains the product/orchestration layer; the inference model is provided by Cloudflare.
+- Primary sources: https://developers.cloudflare.com/workers-ai/models/flux-2-klein-4b/ ; https://developers.cloudflare.com/workers-ai/platform/pricing/ ; https://developers.cloudflare.com/workers-ai/configuration/bindings/
