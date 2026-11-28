@@ -67,6 +67,19 @@ CATALOG = [{
     "min_vram_mb": 8000,
     "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "a" * 64,
     "enabled": True,
+}, {
+    "model_id": "astra-video-test",
+    "revision": "sha256:immutable-video-test-revision",
+    "provider": "local",
+    "modalities": ["video"],
+    "aspect_ratios": ["16:9"],
+    "max_width": 832,
+    "max_height": 480,
+    "max_pixels": 399360,
+    "min_vram_mb": 13312,
+    "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "b" * 64,
+    "enabled": True,
+    "max_duration_seconds": 5,
 }]
 
 
@@ -151,6 +164,26 @@ class QueueApiTests(unittest.TestCase):
                 idempotency_key="image-request-001",
                 duration_seconds=5,
             )
+
+    def test_video_duration_is_checked_against_selected_model_before_enqueue(self):
+        body = {
+            "modality": "video",
+            "model_id": "astra-video-test",
+            "aspect_ratio": "16:9",
+            "width": 832,
+            "height": 480,
+            "brief": {"prompt": "A cinematic sunrise", "modality": "video", "aspect_ratio": "16:9"},
+            "idempotency_key": "video-request-002",
+            "duration_seconds": 1,
+        }
+        response = self.client.post("/v1/internal/jobs", json=body, headers=self.headers())
+        self.assertEqual(response.status_code, 202)
+        self.assertEqual(self.store.enqueued[-1]["request"]["duration_seconds"], 1)
+        body["duration_seconds"] = 6
+        body["idempotency_key"] = "video-request-003"
+        response = self.client.post("/v1/internal/jobs", json=body, headers=self.headers())
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(len(self.store.enqueued), 1)
 
     def test_queue_api_is_disabled_by_default(self):
         with patch.dict(os.environ, {"ASTRA_QUEUE_API_ENABLED": "false"}):
