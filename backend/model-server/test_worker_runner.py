@@ -17,6 +17,7 @@ from worker_runner import GenerationError, GenerationWorker
 USER_ID = "11111111-1111-4111-8111-111111111111"
 JOB_ID = "22222222-2222-4222-8222-222222222222"
 LEASE_ID = "33333333-3333-4333-8333-333333333333"
+RESERVATION_ID = "55555555-5555-4555-8555-555555555555"
 MODEL_ID = "astra-image-test"
 REVISION = "sha256:immutable-test-revision"
 
@@ -34,6 +35,7 @@ def make_job():
             "height": 24,
         },
         "lease_token": LEASE_ID,
+        "gpu_reservation_id": RESERVATION_ID,
         "cancel_requested": False,
     }
 
@@ -214,6 +216,16 @@ class WorkerRunnerTests(unittest.TestCase):
                     batch_size=2,
                     heartbeat_interval=1,
                 )
+
+    def test_worker_refuses_to_start_inference_without_gpu_reservation(self):
+        job = make_job()
+        job.pop("gpu_reservation_id")
+        client = FakeClient([job])
+        with tempfile.TemporaryDirectory() as root:
+            worker, _, assets = self.build_worker(root, adapter=PngAdapter(), client=client)
+            with self.assertRaisesRegex(RuntimeError, "reservation identity"):
+                worker.run_once()
+        self.assertEqual(assets.uploads, [])
 
     def test_worker_claims_validated_job_and_completes_with_private_asset(self):
         with tempfile.TemporaryDirectory() as root:
