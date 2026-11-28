@@ -724,3 +724,11 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Dockerfile and standalone build helper use the same compatibility contract; unit tests assert required symbols and that no `from_pretrained()` model load is invoked by the smoke check.
 - CI pending on latest branch head. No Docker image build, model download, GPU, external paid service, deployment, or migration.
 - **Next:** verify CI; then use a permitted ephemeral GPU session only after confirming provider terms and runtime compatibility. Free notebook compute is not assumed to support Docker or persistent worker hosting.
+
+
+## Wan/Diffusers version compatibility correction — 28 November 2026
+- Identified a real mismatch in the previous runtime contract: `requirements-runtime.txt` pinned `diffusers==0.32.2`, but the official Wan2.1 Diffusers model repository's `model_index.json` records `_diffusers_version: 0.33.0.dev0`; the old import smoke test did not assert the installed Diffusers version.
+- Updated the runtime pin to stable `diffusers==0.33.0` and added an exact `diffusers.__version__` assertion to both Docker build validation and the network-disabled runtime smoke test.
+- Replaced the generic `AutoModel` VAE loader in `wan21_adapter.py` with the explicit `AutoencoderKLWan` class used by the Wan pipeline integration. The runtime image compatibility check now requires `AutoencoderKLWan` as well.
+- Updated mocked adapter and runtime-build tests to verify the revised API contract. No model weights downloaded, no Docker image built, no GPU used, no inference run, no deployment, and no migration applied.
+- **Next:** run CI for the adapter/runtime contract change. If green, inspect the official model repository's pinned revision/component metadata and validate the offline package profile against that exact revision before any model artifact staging.
