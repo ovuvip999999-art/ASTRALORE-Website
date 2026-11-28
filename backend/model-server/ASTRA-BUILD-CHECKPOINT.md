@@ -485,3 +485,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Added regression coverage for NaN, positive/negative infinity, and out-of-range confidence values, plus symlink and invalid output modality rejection.
 - These are test-only contract checks. They do not provide or claim a real moderation classifier.
 - New test commit: `4bd1210a0a86e4cf174f82589395ca5aded64774`. CI for this commit is pending.
+
+
+## Zero-cost moderation candidate evaluation — 29 November 2026
+
+- Confirmed the latest moderation safety regression suite passed both CI jobs on run `46182880040` (commit `4bd1210a0a86e4cf174f82589395ca5aded64774`).
+- Added `MODERATION-CANDIDATE-REVIEW.md` (commit `9ae06bc6f1b2377ae66a0748a95e10ace3684f76`) to record an evidence-based comparison of candidate readiness and hardware/terms constraints.
+- No candidate is approved as ASTRA's production moderation service. The reviewed lightweight self-hosted package may be considered only for a separate local-only experiment after its pretrained-weight provenance, licence, dependency tree, and video sampling implementation are audited.
+- The reviewed image-safety candidate is image-only and has separate Gemma terms; the reviewed 12B multimodal candidate's published 24 GB VRAM requirement exceeds the previously measured T4 capacity and it is gated.
+- No classifier was installed, no weights were downloaded, no licence terms were accepted, and no service was configured. The fail-closed production guard remains unchanged.
+- The new candidate review commit is documentation-only. CI status is pending.
