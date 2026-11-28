@@ -37,6 +37,18 @@ class FakeWorkerStore:
             "cancel_requested": False,
         }
 
+    def record_gpu_observation(self, **kwargs):
+        self.calls.append(("gpu_observation", kwargs))
+        return "66666666-6666-4666-8666-666666666666"
+
+    def list_gpu_reconciliation_candidates(self, **kwargs):
+        self.calls.append(("gpu_reconcile_list", kwargs))
+        return [{"reservation_id": RESERVATION_ID, "gpu_uuid": GPU_UUID, "job_id": JOB_ID}]
+
+    def confirm_gpu_sandbox_stopped(self, **kwargs):
+        self.calls.append(("gpu_reconcile_confirm", kwargs))
+        return True
+
     def heartbeat(self, **kwargs):
         self.calls.append(("heartbeat", kwargs))
         return self.heartbeat_result
@@ -62,6 +74,9 @@ class WorkerApiTests(unittest.TestCase):
             "ASTRA_INTERNAL_GPU_UUID": GPU_UUID,
             "ASTRA_PUBLIC_GPU_HOST_ID": "test-host",
             "ASTRA_PUBLIC_GPU_UUID": GPU_UUID,
+            "ASTRA_GPU_AGENT_API_ENABLED": "true",
+            "ASTRA_GPU_AGENT_TOKEN": "gpu-agent-secret-value-with-more-than-32-characters",
+            "ASTRA_GPU_AGENT_HOST_ID": "test-host",
         }, clear=True)
         self.env.start()
         self.addCleanup(self.env.stop)
@@ -78,6 +93,41 @@ class WorkerApiTests(unittest.TestCase):
     def lease_body(self):
         return {"job_id": JOB_ID, "lease_token": LEASE_ID, "lease_seconds": 90}
 
+    def test_gpu_agent_publishes_inventory_and_reconciliation_is_host_bound(self):
+        token = "gpu-agent-secret-value-with-more-than-32-characters"
+        headers = {"X-ASTRA-GPU-Agent-Token": token}
+        observed = self.client.post(
+            "/internal/v1/gpu/observe",
+            json={"gpu_uuid": GPU_UUID, "model_name": "NVIDIA Test GPU",
+                  "total_vram_mb": 24576, "free_vram_mb": 18000,
+                  "driver_version": "550.90", "observed_at": "2026-11-28T12:00:00Z"},
+            headers=headers,
+        )
+        self.assertEqual(observed.status_code, 200)
+        self.assertEqual(self.store.calls[-1][1]["host_id"], "test-host")
+        pending = self.client.get("/internal/v1/gpu/reconcile/pending", headers=headers)
+        self.assertEqual(pending.status_code, 200)
+        self.assertEqual(len(pending.json()["reservations"]), 1)
+        confirmed = self.client.post(
+            "/internal/v1/gpu/reconcile/confirm",
+            json={"reservation_id": RESERVATION_ID, "gpu_uuid": GPU_UUID},
+            headers=headers,
+        )
+        self.assertEqual(confirmed.status_code, 200)
+        self.assertEqual(self.store.calls[-1][1]["host_id"], "test-host")
+
+    def test_gpu_agent_api_is_separate_and_disabled_or_unauthorized_fails_closed(self):
+        response = self.client.get(
+            "/internal/v1/gpu/reconcile/pending",
+            headers={"X-ASTRA-GPU-Agent-Token": "wrong-token"},
+        )
+        self.assertEqual(response.status_code, 401)
+        with patch.dict(os.environ, {"ASTRA_GPU_AGENT_API_ENABLED": "false"}):
+            response = self.client.get(
+                "/internal/v1/gpu/reconcile/pending",
+                headers={"X-ASTRA-GPU-Agent-Token": "gpu-agent-secret-value-with-more-than-32-characters"},
+            )
+        self.assertEqual(response.status_code, 503)
     def test_worker_api_is_disabled_by_default(self):
         with patch.dict(os.environ, {"ASTRA_WORKER_API_ENABLED": "false"}):
             response = self.client.post(
