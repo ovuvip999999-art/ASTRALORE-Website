@@ -584,3 +584,8 @@ A manifest referencing any other revision is rejected before package inspection.
 ## Pinned model-index metadata fingerprints
 
 In addition to immutable model commit IDs and component-class checks, the readiness validator fingerprints a canonical JSON projection containing `_class_name`, `_diffusers_version`, and every required component declaration. This projection is serialized with sorted keys and compact separators, so harmless JSON whitespace/key-order changes do not alter the digest. A changed pipeline class, component mapping, or Diffusers metadata version fails closed. The expected digests are code-owned profile constants; they are not hashes of the full upstream file bytes and do not validate model weight tensors.
+
+
+## Safetensors header-only validation
+
+Before a staged weight shard can pass model readiness, ASTRA reads only its fixed 8-byte little-endian header-length prefix and bounded JSON header. It checks duplicate JSON keys, UTF-8/JSON structure, supported dtype names, non-negative shapes, offset bounds, exact tensor byte lengths, and complete non-overlapping coverage of the tensor-data region. Tensor payload bytes are not loaded or interpreted. Sharded index JSON is checked against the exact shard filenames and tensor names found in each shard header; index and shard files must also be present in the signed manifest inventory. This is structural metadata validation, not proof that weights are numerically correct or inference-compatible.
