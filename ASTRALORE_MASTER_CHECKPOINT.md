@@ -793,3 +793,15 @@ After the executor is verified, continue with host capability/preflight, model-l
 - Hardware finding: current `wan21_adapter.py` explicitly requires CUDA BF16. Official Colab free GPU docs say hardware types and quotas vary; official Colab notes T4 is a free-tier option subject to quota. Kaggle docs list P100 and T4 x2 options. We must not assume these are BF16-capable or compatible; run the preflight first. Sources: https://research.google.com/colaboratory/faq.html and https://www.kaggle.com/docs/notebooks.
 - Official Diffusers Wan docs give varying context figures: the 1.3B model is described as 8.19 GB in upstream notes, while the current T2V memory guide says about 13 GB for its example. Treat this as planning information, not ASTRA benchmark evidence. https://huggingface.co/docs/diffusers/api/pipelines/wan
 - **Next:** inspect and test the notebook's compatibility report on an actually available free session. If it lacks BF16, do not silently change dtype; separately assess a reviewed FP16 implementation or a different permitted model path. Then pursue the first real inference experiment only after model/license owner review. No model files downloaded, no inference, no paid compute, no deployment, no migration, and no PR merge.
+
+
+## 29. GPU preflight dtype smoke-test improvement — 2026-11-28
+
+- Updated `notebooks/ASTRA_GPU_PREFLIGHT.ipynb` in commit `68c158e858028c4f781aab53d76b9f68efe85762`.
+- The notebook now tests BF16 and FP16 with tiny actual CUDA matrix multiplications and synchronizes the device, rather than inferring FP16 support only from compute capability.
+- `bf16_supported` now requires both PyTorch's CUDA capability report and a successful BF16 operation; `fp16_supported` requires a successful FP16 operation. The report includes separate smoke-test statuses and sanitized exception class names.
+- The probe still downloads no models, requests no credentials, starts no service, uploads no data, and incurs no paid compute.
+- GitHub confirmed the notebook is valid JSON with three cells. The commit is on `feature/astra-creative-skills`; no associated Actions run was returned at the time of this checkpoint. Cloudflare's automatic **branch Preview** for commit `68c158e` reported deployment successful; this is not a production deployment.
+- This notebook change does not prove that either dtype works with the full Wan pipeline. The current adapter still requires BF16, and FP16 support remains diagnostic only.
+- **Next:** verify the notebook's Python cell in CI or a local syntax check, then have the user run it in a permitted free interactive GPU session and share the JSON report. Do not download weights or change the Wan dtype until the actual hardware report and a separate reviewed adapter test support that path.
+- No model weights downloaded, no license accepted, no paid compute used, no production deployment, no migrations applied, and PR #20 remains open/draft/unmerged.
