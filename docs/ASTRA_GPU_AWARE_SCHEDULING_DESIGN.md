@@ -53,7 +53,7 @@ Migrations 0015–0016 add the private device registry, benchmark profile regist
 - uniqueness preventing more than one active reservation per GPU under the initial single-job policy.
 
 The service-role-only `astra_claim_generation_job_on_gpu` RPC, protected by the same transaction-scoped advisory lock used by logical claims, currently:
-1. recover expired job leases; the job trigger releases the linked reservation and quarantines the device;
+1. recover expired job leases; the job trigger releases the linked reservation and indefinitely quarantines the device until host-side proof of sandbox termination;
 2. lock the requested GPU device by host ID + UUID, requiring fresh telemetry, enabled state and no active reservation;
 3. require an owner-reviewed/enabled model profile matching exact model revision, runtime digest, GPU model and driver, with sufficient measured VRAM;
 4. lock one compatible queued job using `FOR UPDATE SKIP LOCKED`;
@@ -75,7 +75,7 @@ The RPC must preserve `request_origin` filtering and existing internal/public fa
 ## Important design risks to resolve before worker integration
 
 - **Telemetry is not a reservation:** free VRAM can change after sampling. The atomic reservation table prevents ASTRA workers from double-booking each other, but cannot prevent unrelated host processes from consuming VRAM. The host must be dedicated or have an enforced operational policy; the worker should recheck free VRAM immediately before launch.
-- **Database/host split-brain:** a host can lose database connectivity while a container is running. Lease loss must cancel the container; reservation expiry alone must not allow another worker to start until the old process/container is known to be stopped or a conservative quarantine interval has elapsed.
+- **Database/host split-brain:** a host can lose database connectivity while a container is running. Lease loss must cancel the container; reservation expiry alone must never allow another worker to start. A trusted host agent must prove all containers for the reservation are stopped before clearing quarantine.
 - **Crash recovery:** a database lease can expire while a container survives. The host agent needs a local process/container inventory and cleanup/reconciliation loop before advertising the GPU as available again.
 - **Stale agent:** device inventory heartbeats need a short expiry and fail-closed behavior.
 - **Measurement uncertainty:** do not use `min_vram_mb` as a peak estimate or assume image/video profiles are interchangeable.
@@ -85,10 +85,10 @@ The RPC must preserve `request_origin` filtering and existing internal/public fa
 
 1. Add pure Python types/validation for GPU inventory and immutable execution profiles; test malformed, stale, duplicate and under-capacity inputs without GPU access.
 2. Add the new database migration and PostgreSQL integration tests for atomic reservation, origin fairness, contention, expiry, and crash/quarantine states.
-3. Add worker API/client contract and a host-side inventory/lease agent; keep all generation flags off.
+3. Next: add the worker API/client contract for GPU-bound claims and a host-side inventory/lease/reconciliation agent; keep all generation flags off. The legacy logical-only claim RPC is removed by migration 0017 to prevent bypass.
 4. Add mocked lifecycle tests proving no sandbox starts without a live matching reservation and that lease loss terminates the container before the device is re-advertised.
 5. Run CI; only then arrange an authorized real-GPU smoke test. Do not raise concurrency above one job per GPU until measured evidence supports it.
 
 ## Current gate
 
-This is a design only. No migration has been applied, no GPU host or agent exists, no model weights or moderation classifier are provisioned, and no generation is enabled. Keep public/internal queue flags off and do not merge or deploy without explicit owner approval.
+Migrations 0015–0017 now contain source-only inventory, atomic reservation and indefinite crash-quarantine logic. None has been applied to Supabase. Worker integration and the trusted host inventory/reconciliation agent do not exist yet; no GPU host, model weights or moderation classifier are provisioned, and no generation is enabled. Keep public/internal queue flags off and do not merge or deploy without explicit owner approval.
