@@ -14,6 +14,7 @@ def model(**overrides):
         "max_height": 1024,
         "max_pixels": 1048576,
         "min_vram_mb": 8000,
+        "runtime_image_digest": "registry.example/astra/runtime@sha256:" + "a" * 64,
         "enabled": True,
     }
     value.update(overrides)
@@ -27,6 +28,7 @@ class ModelRegistryTests(unittest.TestCase):
             aspect_ratio="1:1", width=1024, height=1024,
         )
         self.assertEqual(result["model_id"], "astra-image-test-v1")
+        self.assertEqual(result["runtime_image_digest"], "registry.example/astra/runtime@sha256:" + "a" * 64)
         self.assertEqual(result["routing_policy"], "explicit-model-no-fallback")
         self.assertTrue(result["runtime_preflight_required"])
 
@@ -62,7 +64,11 @@ class ModelRegistryTests(unittest.TestCase):
         with self.assertRaises(ModelRegistryError):
             validate_catalog([model(max_pixels=True)])
 
-    def test_catalog_json_is_validated(self):
+
+    def test_runtime_image_must_be_pinned_by_sha256_digest(self):
+        with self.assertRaises(ModelRegistryError):
+            validate_catalog([model(runtime_image_digest="registry.example/astra:latest")])
+\n    def test_catalog_json_is_validated(self):
         import json
         catalog = load_catalog_json(json.dumps([model()]))
         self.assertEqual(catalog[0]["provider"], "local")
