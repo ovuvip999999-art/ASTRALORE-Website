@@ -457,3 +457,14 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Initial CI exposed a strict-catalog allowlist omission for the new optional duration field; added it to the explicit optional-field set while retaining mandatory validation for video entries. Fix commit `0ddf2df`. The earlier CI failure is not treated as a pass; fresh CI is pending.
 
 - Follow-up CI then exposed initialization order: the normalized catalog copy was created after video duration validation. Moved normalization before capability checks (commit `3d7fd0b`). The earlier run failed; do not treat it as green. Latest CI is pending.
+
+
+## Wan Apache-2.0 licence-gate correction — 29 November 2026
+
+- Verified the official Hugging Face Diffusers-format model card for `Wan-AI/Wan2.1-T2V-1.3B-Diffusers`: it labels the model `apache-2.0` and states that the models in the repository are licensed under Apache 2.0. The official Apache 2.0 text does not impose a parent signature or gated click-through acceptance.
+- The previous generic `license_reviewed_by_owner` requirement incorrectly treated this un-gated Apache-2.0 candidate like a gated/community-licensed model. That was an ASTRA-internal policy, not a requirement of Apache 2.0.
+- Added `license_policy.py` with a narrow exception for exactly this model ID, pinned revision `0fad780a534b6463e45facd96134c9f345acfa5b`, and `apache-2.0`. Other models continue to require owner attestation.
+- Updated runtime registry, sandbox adapter, and worker bootstrap to use that policy. Added regression tests proving the exact Wan model can pass with the owner flag false, while a different model, revision, or licence cannot use the exception.
+- Updated the candidate review and first-inference runbook. For this exact Wan model, keep `license_reviewed_by_owner=false`; do not fabricate an attestation.
+- This narrow code change is not legal advice and does not waive source-platform age/account terms, third-party component licences, Apache notice obligations, safety/moderation, artifact verification, or infrastructure approval. Do not bypass platform age or account rules.
+- No weights were downloaded, no licence agreement was accepted, no Docker image was built, no inference was run, and generation remains fail-closed. CI for these changes is pending.
