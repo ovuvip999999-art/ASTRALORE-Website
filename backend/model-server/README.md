@@ -475,3 +475,16 @@ Each worker process claims exactly one job per polling cycle and completes or sa
 `gpu_resources.py` defines validated, immutable GPU inventory observations and model execution resource profiles. Device observations use stable NVIDIA GPU UUIDs, timezone-aware timestamps, bounded VRAM values, and a freshness check. Model profiles are not schedulable until they include at least three benchmark samples and complete evidence (GPU model, driver, settings digest, and measurement timestamp); admission VRAM is the greater of the manifest minimum and measured peak plus safety headroom.
 
 These are pure validation primitives only. They do not query a GPU, reserve VRAM, register a host, claim a queue job, or authorize inference. The database reservation/claim RPC and host inventory agent are separate future milestones. Unit tests use synthetic observations; no GPU host is required.
+
+
+## GPU inventory and model resource registry (migration 0015)
+
+Migration `0015_astra_gpu_resource_registry.sql` adds private database tables for stable host/GPU UUID observations and immutable model/runtime benchmark profiles.
+
+- GPU observations are server-role-only, bounded, timestamped and monotonic; stale telemetry cannot overwrite a newer observation.
+- Model profiles require at least three benchmark samples, immutable model revision and runtime image digest, measured peak VRAM, GPU/driver identity, settings SHA-256 and measurement timestamp.
+- Recording a profile always leaves `owner_reviewed=false` and `enabled=false`. The RPC cannot approve or enable a profile.
+- Both tables have RLS enabled and no direct grants, including to `service_role`; writes happen only inside fixed `SECURITY DEFINER` RPCs.
+- PostgreSQL integration tests verify telemetry validation, monotonic observations and the non-approval invariant.
+
+**This is registry storage only.** Migration 0015 does not alter the existing worker claim RPC or enforce GPU reservations yet. The current queue worker still uses the logical capacity mechanism; the physical GPU reservation + atomic claim must be implemented before any GPU-aware scheduling claim is made. Migration 0015 is a source file only and has NOT been applied to Supabase. No host agent, GPU, model, or generation is enabled.
