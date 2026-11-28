@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
+import worker from "./worker.js";
 
 test("provider registry fails closed when no provider is explicitly selected", () => {
   const registry = createCreativeProviderRegistry({ AI: { run() { throw new Error("must not run"); } } });
@@ -205,6 +206,67 @@ test("ASTRA self-hosted adapter rejects insecure or missing model server configu
       missingTokenRegistry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
       /not configured/
     );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+
+test("Worker blocks image and video generation before quota or provider calls", async () => {
+  const originalFetch = globalThis.fetch;
+  let authRequests = 0;
+  let modelCalls = 0;
+  globalThis.fetch = async (url) => {
+    authRequests += 1;
+    assert.equal(String(url), "https://supabase.example/auth/v1/user");
+    return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    for (const operation of ["generate-image", "generate-video"]) {
+      authRequests = 0;
+      modelCalls = 0;
+      const request = new Request("https://worker.example/", {
+        method: "POST",
+        headers: {
+          "Origin": "https://astralore-aeb.pages.dev",
+          "Authorization": "Bearer test-user-token",
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          creativeAction: {
+            operation,
+            prompt: "A calm cinematic nebula above a distant planet",
+            aspectRatio: "16:9"
+          },
+          costAcknowledged: true
+        })
+      });
+      const response = await worker.fetch(request, {
+        SUPABASE_URL: "https://supabase.example",
+        SUPABASE_ANON_KEY: "test-anon-key",
+        ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+        ASTRA_VIDEO_PROVIDER: "cloudflare-workers-ai",
+        ASTRA_CREATIVE_ENABLED: "true",
+        ASTRA_VIDEO_ENABLED: "true",
+        AI: {
+          async run() {
+            modelCalls += 1;
+            throw new Error("The model provider must not be called.");
+          }
+        }
+      });
+
+      assert.equal(response.status, 503);
+      const payload = await response.json();
+      assert.match(payload.error, /temporarily paused/);
+      assert.match(payload.error, /No creative model request was sent/);
+      assert.equal(authRequests, 1);
+      assert.equal(modelCalls, 0);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }
