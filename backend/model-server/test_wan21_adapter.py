@@ -270,6 +270,24 @@ class WanAdapterTests(unittest.TestCase):
             self.assertEqual(FakePipelineClass.pipeline.call_options["height"], 480)
             self.assertEqual(FakeExporter.calls[0]["fps"], 16)
 
+    def test_generate_supports_one_second_smoke_clip_without_changing_five_second_default(self):
+        with tempfile.TemporaryDirectory() as model_root, tempfile.TemporaryDirectory() as output_root:
+            model = self.build_model(model_root)
+            adapter = self.load_adapter(model, model_root)
+            adapter.generate({
+                "request": {
+                    "compiled_prompt": "A calm sunrise",
+                    "width": 832,
+                    "height": 480,
+                    "duration_seconds": 1,
+                    "num_inference_steps": 20,
+                    "guidance_scale": 5.0,
+                    "seed": 1,
+                }
+            }, output_dir=Path(output_root), cancel_event=Event())
+            self.assertEqual(FakePipelineClass.pipeline.call_options["num_frames"], 17)
+            self.assertEqual(FakeExporter.calls[0]["fps"], 16)
+
     def test_generate_rejects_wrong_dimensions_duration_and_cancellation(self):
         with tempfile.TemporaryDirectory() as model_root, tempfile.TemporaryDirectory() as output_root:
             model = self.build_model(model_root)
@@ -280,7 +298,7 @@ class WanAdapterTests(unittest.TestCase):
                 }, output_dir=Path(output_root), cancel_event=Event())
             with self.assertRaises(GenerationError):
                 adapter.generate({
-                    "request": {"compiled_prompt": "A sunrise", "width": 832, "height": 480, "duration_seconds": 10}
+                    "request": {"compiled_prompt": "A sunrise", "width": 832, "height": 480, "duration_seconds": 6}
                 }, output_dir=Path(output_root), cancel_event=Event())
             event = Event()
             event.set()
