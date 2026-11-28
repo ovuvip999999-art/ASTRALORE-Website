@@ -11,6 +11,7 @@ from typing import Any
 from host_preflight import HostPreflightError, run_host_preflight
 from runtime_manifest import RuntimeManifestError, load_manifest_json, verify_model_artifacts
 from sandbox_adapter import build_sandbox_adapter_registry
+from license_policy import model_license_gate_satisfied
 from sandbox_executor import DockerSandboxExecutor
 from safety_gate import SafetyGate
 from worker_runner import GenerationWorker
@@ -50,11 +51,11 @@ def build_generation_worker(
             raise ValueError("Sandbox model mount must match the verified model root.")
         adapters = build_sandbox_adapter_registry(verified, executor=sandbox_executor)
         if not adapters:
-            raise ValueError("No owner-reviewed sandbox model runtime is registered.")
+            raise ValueError("No sandbox model runtime passed its applicable licence gate.")
         required_vram_mb = max(
             model["min_vram_mb"]
             for model in verified
-            if model.get("license_reviewed_by_owner") is True
+            if model_license_gate_satisfied(model)
         )
         run_host_preflight(
             sandbox_executor.config,
