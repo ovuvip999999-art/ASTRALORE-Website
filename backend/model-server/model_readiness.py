@@ -110,7 +110,12 @@ def _require_regular_file(path: Path, *, min_bytes: int = 1) -> None:
         raise ModelReadinessError("MODEL_COMPONENT_FILE_TOO_SMALL")
 
 
-def _safetensors_files(component_dir: Path) -> list[Path]:
+def _safetensors_files(
+    component_dir: Path,
+    *,
+    header_cache: dict[Path, dict[str, Any]],
+    budget: dict[str, int],
+) -> list[Path]:
     found = []
     try:
         for path in component_dir.rglob("*.safetensors"):
@@ -119,7 +124,8 @@ def _safetensors_files(component_dir: Path) -> list[Path]:
                 raise ModelReadinessError("MODEL_WEIGHT_FILE_UNSAFE")
             if info.st_size < 16:
                 raise ModelReadinessError("MODEL_WEIGHT_FILE_TOO_SMALL")
-            _read_safetensors_header(path)
+            header = _read_safetensors_header(path, budget=budget)
+            header_cache[path.resolve()] = header
             found.append(path)
     except ModelReadinessError:
         raise
@@ -130,6 +136,12 @@ def _safetensors_files(component_dir: Path) -> list[Path]:
 
 # Header-only Safetensors inspection limits. No tensor payload is read.
 MAX_SAFETENSORS_HEADER_BYTES = 64 * 1024 * 1024
+MAX_TOTAL_SAFETENSORS_HEADER_BYTES = 128 * 1024 * 1024
+MAX_TOTAL_SAFETENSORS_TENSORS = 2_000_000
+MAX_SAFETENSORS_INDEX_BYTES = 16 * 1024 * 1024
+MAX_SAFETENSORS_INDEX_FILES = 4096
+MAX_SAFETENSORS_INDEX_ENTRIES = 2_000_000
+MAX_SAFETENSORS_SHARDS_PER_INDEX = 4096
 SAFETENSORS_DTYPE_BITS = {
     "BOOL": 8, "U8": 8, "I8": 8,
     "F8_E5M2": 8, "F8_E4M3": 8, "F8_E8M0": 8,
@@ -154,7 +166,7 @@ def _reject_json_constant(_value):
     raise ValueError("non-standard JSON constant")
 
 
-def _read_safetensors_header(path: Path) -> dict[str, Any]:
+def _read_safetensors_header(path: Path, *, budget: dict[str, int] | None = None) -> dict[str, Any]:
     """Validate Safetensors metadata and byte ranges without reading tensor payloads."""
     try:
         info = path.lstat()
@@ -169,6 +181,8 @@ def _read_safetensors_header(path: Path) -> dict[str, Any]:
             header_size = struct.unpack("<Q", prefix)[0]
             if header_size < 2 or header_size > MAX_SAFETENSORS_HEADER_BYTES:
                 raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_SIZE_INVALID")
+            if budget is not None and budget["header_bytes"] + header_size > MAX_TOTAL_SAFETENSORS_HEADER_BYTES:
+                raise ModelReadinessError("MODEL_SAFETENSORS_AGGREGATE_HEADER_LIMIT")
             if header_size > info.st_size - 8:
                 raise ModelReadinessError("MODEL_SAFETENSORS_HEADER_TRUNCATED")
             raw_header = handle.read(header_size)
@@ -233,6 +247,10 @@ def _read_safetensors_header(path: Path) -> dict[str, Any]:
             raise ModelReadinessError("MODEL_SAFETENSORS_TENSOR_SIZE_MISMATCH")
         ranges.append((begin, end))
 
+    if budget is not None:
+        if budget["tensor_count"] + len(header) > MAX_TOTAL_SAFETENSORS_TENSORS:
+            raise ModelReadinessError("MODEL_SAFETENSORS_AGGREGATE_TENSOR_LIMIT")
+
     ranges.sort()
     cursor = 0
     for begin, end in ranges:
@@ -241,21 +259,33 @@ def _read_safetensors_header(path: Path) -> dict[str, Any]:
         cursor = end
     if cursor != data_size:
         raise ModelReadinessError("MODEL_SAFETENSORS_DATA_NOT_FULLY_INDEXED")
+    if budget is not None:
+        budget["header_bytes"] += header_size
+        budget["tensor_count"] += len(header)
     return header
 
 
-def _validate_safetensors_shard_indexes(root: Path, declared: set[str]) -> None:
+def _validate_safetensors_shard_indexes(
+    root: Path,
+    declared: set[str],
+    *,
+    header_cache: dict[Path, dict[str, Any]],
+    budget: dict[str, int],
+) -> None:
     """Check every local shard index against its shard headers and manifest inventory."""
     try:
         indexes = sorted(root.rglob("*.safetensors.index.json"))
     except OSError:
         raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_SCAN_FAILED") from None
+    if len(indexes) > MAX_SAFETENSORS_INDEX_FILES:
+        raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_FILE_LIMIT")
+    total_index_entries = 0
     for index_path in indexes:
         try:
             info = index_path.lstat()
             if stat.S_ISLNK(info.st_mode) or not stat.S_ISREG(info.st_mode):
                 raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_UNSAFE")
-            if not 1 <= info.st_size <= 16 * 1024 * 1024:
+            if not 1 <= info.st_size <= MAX_SAFETENSORS_INDEX_BYTES:
                 raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_SIZE_INVALID")
             index = json.loads(
                 index_path.read_text(encoding="utf-8"),
@@ -268,6 +298,9 @@ def _validate_safetensors_shard_indexes(root: Path, declared: set[str]) -> None:
             raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_INVALID") from None
         if not isinstance(index, dict) or not isinstance(index.get("weight_map"), dict) or not index["weight_map"]:
             raise ModelReadinessError("MODEL_SAFETENSORS_WEIGHT_MAP_INVALID")
+        total_index_entries += len(index["weight_map"])
+        if total_index_entries > MAX_SAFETENSORS_INDEX_ENTRIES:
+            raise ModelReadinessError("MODEL_SAFETENSORS_INDEX_ENTRY_LIMIT")
 
         mapped: dict[str, set[str]] = {}
         for tensor_name, filename in index["weight_map"].items():
@@ -282,6 +315,8 @@ def _validate_safetensors_shard_indexes(root: Path, declared: set[str]) -> None:
                 raise ModelReadinessError("MODEL_SAFETENSORS_SHARD_NAME_INVALID")
             mapped.setdefault(filename, set()).add(tensor_name)
 
+        if len(mapped) > MAX_SAFETENSORS_SHARDS_PER_INDEX:
+            raise ModelReadinessError("MODEL_SAFETENSORS_SHARD_COUNT_LIMIT")
         actual_shards = set()
         for filename, expected_tensors in mapped.items():
             shard_path = index_path.parent / filename
@@ -295,7 +330,11 @@ def _validate_safetensors_shard_indexes(root: Path, declared: set[str]) -> None:
             if relative not in declared:
                 raise ModelReadinessError("MODEL_SAFETENSORS_SHARD_NOT_IN_MANIFEST")
             actual_shards.add(filename)
-            shard_header = _read_safetensors_header(shard_path)
+            cache_key = shard_path.resolve()
+            shard_header = header_cache.get(cache_key)
+            if shard_header is None:
+                shard_header = _read_safetensors_header(shard_path, budget=budget)
+                header_cache[cache_key] = shard_header
             if set(shard_header) != expected_tensors:
                 raise ModelReadinessError("MODEL_SAFETENSORS_WEIGHT_MAP_MISMATCH")
 
@@ -350,6 +389,8 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
         raise ModelReadinessError("MODEL_INDEX_FINGERPRINT_MISMATCH")
 
     checked_components = []
+    header_cache: dict[Path, dict[str, Any]] = {}
+    header_budget = {"header_bytes": 0, "tensor_count": 0}
     required_metadata = {"model_index.json"}
     declared = set()
     for item in model["files"]:
@@ -379,7 +420,11 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
             required_metadata.add(f"{component}/{filename}")
 
         if component in profile["weight_components"]:
-            weights = _safetensors_files(component_dir)
+            weights = _safetensors_files(
+                component_dir,
+                header_cache=header_cache,
+                budget=header_budget,
+            )
             if not weights:
                 raise ModelReadinessError("MODEL_COMPONENT_WEIGHTS_MISSING")
             for path in weights:
@@ -408,7 +453,12 @@ def inspect_model_package(model: dict[str, Any], *, model_root: str | Path) -> d
         raise ModelReadinessError("MODEL_PACKAGE_TRAVERSAL_FAILED") from None
     if actual_files != declared:
         raise ModelReadinessError("MODEL_PACKAGE_FILES_DO_NOT_MATCH_MANIFEST")
-    _validate_safetensors_shard_indexes(root, declared)
+    _validate_safetensors_shard_indexes(
+        root,
+        declared,
+        header_cache=header_cache,
+        budget=header_budget,
+    )
 
     return {
         "model_id": model["model_id"],
