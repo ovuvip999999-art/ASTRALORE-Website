@@ -164,14 +164,14 @@ class Wan21T2VAdapter:
             vae = vae_class.from_pretrained(
                 str(local_dir),
                 subfolder="vae",
-                dtype=torch_module.float32,
+                torch_dtype=torch_module.float32,
                 local_files_only=True,
                 use_safetensors=True,
             )
             pipeline = pipeline_class.from_pretrained(
                 str(local_dir),
                 vae=vae,
-                dtype=compute_dtype,
+                torch_dtype=compute_dtype,
                 local_files_only=True,
                 use_safetensors=True,
             )
