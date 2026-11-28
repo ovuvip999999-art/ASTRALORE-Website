@@ -56,6 +56,14 @@ Self-hosting removes a third-party inference API dependency; it does not remove 
 8. Add live Worker-to-private-model-server end-to-end tests and failure-injection tests.
 9. Keep image/video generation paused until private inference, resource ceilings, access controls, durable jobs, media validation, and end-to-end tests are proven.
 
+## Wan short-clip inference path — 29 November 2026
+
+- Wan adapter now derives frame count from a bounded 1–5 second request at 16 fps, respecting Wan's `(num_frames - 1) % 4 == 0` constraint.
+- The normal 5-second request remains 81 frames; a 1-second smoke request uses 17 frames to reduce first-run compute pressure.
+- This is only a bounded adapter capability and mocked unit-test coverage. It is not evidence of real model loading, GPU inference, or a valid MP4.
+- The public job API accepts longer video durations, but this specific Wan adapter deliberately rejects durations above 5 seconds; route/model capability metadata must keep this mismatch from being exposed as a supported public capability.
+- Model weights remain unacquired pending adult owner license review. Generation remains fail-closed and no production services were changed.
+
 ## Handover instruction
 
 When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI status and current branch head, then continue from the first unfinished item above. Do not assume this document's listed head is still current; verify GitHub before editing.
