@@ -207,7 +207,7 @@ def _read_safetensors_header(path: Path) -> dict[str, Any]:
         dtype = tensor.get("dtype")
         shape = tensor.get("shape")
         offsets = tensor.get("data_offsets")
-        if dtype not in SAFETENSORS_DTYPE_BITS:
+        if not isinstance(dtype, str) or dtype not in SAFETENSORS_DTYPE_BITS:
             raise ModelReadinessError("MODEL_SAFETENSORS_DTYPE_UNSUPPORTED")
         if not isinstance(shape, list) or any(
             isinstance(dim, bool) or not isinstance(dim, int) or dim < 0 or dim > (2**48 - 1)
