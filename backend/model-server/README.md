@@ -488,3 +488,16 @@ Migration `0015_astra_gpu_resource_registry.sql` adds private database tables fo
 - PostgreSQL integration tests verify telemetry validation, monotonic observations and the non-approval invariant.
 
 **This is registry storage only.** Migration 0015 does not alter the existing worker claim RPC or enforce GPU reservations yet. The current queue worker still uses the logical capacity mechanism; the physical GPU reservation + atomic claim must be implemented before any GPU-aware scheduling claim is made. Migration 0015 is a source file only and has NOT been applied to Supabase. No host agent, GPU, model, or generation is enabled.
+
+
+## Atomic physical-GPU reservation RPC (migration 0016)
+
+Migration `0016_astra_gpu_atomic_reservations.sql` introduces the first database transaction that binds a queued job to one physical GPU.
+
+- `astra_claim_generation_job_on_gpu` serializes against the existing global capacity lock, locks the selected device row, checks its enabled state and 30-second inventory freshness, rejects quarantined devices, and enforces existing internal/public capacity.
+- Admission requires an enabled, owner-reviewed model profile with at least three benchmark samples, exact model revision, exact runtime image digest, and matching GPU model/driver. Available VRAM must cover the greater of the profile minimum and measured peak plus safety headroom.
+- One active reservation per GPU and one active reservation per job are enforced by partial unique indexes. The RPC claims one job and creates its reservation in the same database transaction.
+- A database trigger follows job lease extensions, releases reservations on terminal/retry transitions, and places a device in a two-minute quarantine after an expired worker lease.
+- Reservation tables have RLS and no direct grants, including service-role table grants. Access is through the fixed claim RPC and a security-definer synchronization trigger.
+
+**Scope boundary:** this is the database reservation primitive, not a completed scheduler integration. The current Python worker still calls the legacy origin-scoped claim RPC; it does not yet invoke the GPU claim RPC or pass/verify a reservation identity. Do not enable a GPU host or describe production inference as GPU-reserved until the worker client, API, heartbeat/cancellation lifecycle, and host inventory agent are integrated and tested. Existing worker claim behavior and feature flags are unchanged. Migration 0016 is not applied to Supabase.
