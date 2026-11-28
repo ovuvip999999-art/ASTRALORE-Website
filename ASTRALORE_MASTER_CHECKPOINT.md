@@ -897,3 +897,15 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Added `MODERATION-SERVICE-CONTRACT.md` documenting readiness, prompt/output routes, exact response schema, image/video requirements, fail-closed behavior, privacy/operational requirements, and current missing pieces.
 - The HTTPS transport and gate are implemented, but the actual classifier/service, endpoint, credentials, and live readiness check are not. Mocks are test-only and must never be treated as production moderation.
 - CI for these latest wording/documentation commits is pending. No moderation service was installed or configured; generation remains disabled.
+
+
+## 29 November 2026 — moderation audit and Wan loader gate correction
+
+- Moderation candidate source audit documented at `backend/model-server/MODERATION-CANDIDATE-REVIEW.md`. The candidate remains evaluation-only and is not approved as ASTRA's production moderation service. Source pin, dependency lock/SBOM needs, model-artifact provenance gap, sampled-video limitation, and fail-closed handling requirements are recorded. No candidate package or weights were installed/downloaded.
+- Moderation audit CI for commit `0c7db7d9c6c124718311255fa4c9d7b6f76360b1` passed both jobs (run `46183193185`).
+- Found and fixed a separate Wan adapter gate inconsistency: the shared policy allowed the exact pinned Apache-2.0 Wan revision without an owner-attestation flag, but the final adapter loader still required the flag to be true.
+- `wan21_adapter.py` now calls the shared `model_license_gate_satisfied` policy. Regression tests verify the exact model ID/revision/licence passes with the flag false, while a different revision or licence does not.
+- Updated `WAN-FIRST-INFERENCE-RUNBOOK.md` to clarify that the verified artifact manifest retains `license_reviewed_by_owner=false` for this exact candidate.
+- Commits: `4c24c5c5037e4fd0434c7efaeb5ecb7e9146c400` (adapter), `334e53b40263f683b3e4372c19d7b72c78056688` (tests), `53d9094e84b148e3a7fe1e11f70d112e07b18652` (runbook).
+- CI for the latest Wan loader/runbook commits is pending as of this checkpoint. No model weights downloaded, no Docker image built, no real model load/inference, and no MP4 generated.
+- PR #20 remains open, draft and unmerged on `feature/astra-creative-skills`; no production deployment, migration, or generation activation.
