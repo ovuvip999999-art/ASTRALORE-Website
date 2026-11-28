@@ -13,6 +13,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.access_sql = (MIGRATION.parent / "0012_astra_job_access_modes.sql").read_text(encoding="utf-8").lower()
         cls.worker_claim_sql = (MIGRATION.parent / "0013_astra_origin_scoped_worker_claims.sql").read_text(encoding="utf-8").lower()
         cls.capacity_sql = (MIGRATION.parent / "0014_astra_worker_capacity_fairness.sql").read_text(encoding="utf-8").lower()
+        cls.gpu_sql = (MIGRATION.parent / "0015_astra_gpu_resource_registry.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -86,6 +87,32 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("v_global_slots - v_running_total", self.capacity_sql)
         self.assertIn("for update skip locked", self.capacity_sql)
         self.assertIn("to service_role", self.capacity_sql)
+
+
+    def test_gpu_inventory_registry_is_private_and_uses_stable_uuid(self):
+        self.assertIn("create table if not exists public.astra_gpu_devices", self.gpu_sql)
+        self.assertIn("unique (host_id, gpu_uuid)", self.gpu_sql)
+        self.assertIn("observed_at", self.gpu_sql)
+        self.assertIn("free_vram_mb between 0 and total_vram_mb", self.gpu_sql)
+        self.assertIn("alter table public.astra_gpu_devices enable row level security", self.gpu_sql)
+        self.assertIn("revoke all on public.astra_gpu_devices from public, anon, authenticated, service_role", self.gpu_sql)
+
+    def test_gpu_observation_rpc_is_private_and_rejects_stale_telemetry(self):
+        self.assertIn("astra_record_gpu_observation", self.gpu_sql)
+        self.assertIn("p_observed_at < now() - interval '2 minutes'", self.gpu_sql)
+        self.assertIn("where public.astra_gpu_devices.observed_at < excluded.observed_at", self.gpu_sql)
+        self.assertIn("to service_role", self.gpu_sql)
+        self.assertIn("from public, anon, authenticated", self.gpu_sql)
+
+    def test_model_profiles_require_benchmark_evidence_and_default_disabled(self):
+        self.assertIn("create table if not exists public.astra_model_resource_profiles", self.gpu_sql)
+        self.assertIn("benchmark_sample_count between 3 and 10000", self.gpu_sql)
+        self.assertIn("owner_reviewed boolean not null default false", self.gpu_sql)
+        self.assertIn("enabled boolean not null default false", self.gpu_sql)
+        self.assertIn("owner_reviewed, enabled", self.gpu_sql)
+        self.assertIn("values", self.gpu_sql)
+        self.assertIn("false, false", self.gpu_sql)
+        self.assertIn("to service_role", self.gpu_sql)
 
     def test_generated_asset_bucket_is_private_and_user_policies_are_restricted(self):
         self.assertIn("'astra-generated-private'", self.storage_sql)
