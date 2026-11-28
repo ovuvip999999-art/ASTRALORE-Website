@@ -588,3 +588,10 @@ After the executor is verified, continue with host capability/preflight, model-l
 
 - CI run `46161009043` passed both `syntax` and `model-server` on commit `4cbb80fa1aa20193b99d8b74e1791180bc653806`. The model-server suite ran 266 tests successfully; one expected opt-in Docker/GPU integration test was skipped. PostgreSQL 16 executed migrations 0010–0014, and the reserved-capacity integration test passed.
 - The CI result validates logical database scheduling only. No real GPU scheduling, host isolation, model inference, or production deployment was exercised. Migration 0014 remains unapplied to Supabase.
+
+
+## Per-process lease safety — implementation added, CI pending
+- GenerationWorker now claims exactly one job per polling cycle and processes that lease before another claim. It rejects batch sizes above one; the environment parser also rejects `ASTRA_WORKER_BATCH_SIZE` values above one before startup.
+- This removes batch pre-claiming followed by sequential processing, which could let later leases expire while waiting. It limits each process to one active inference job.
+- Added regression tests for single-job claim behavior and rejection of unsafe batch-size configuration. Higher same-process concurrency remains disabled until GPU-memory-aware capacity budgeting, concurrent cancellation and lease supervision are designed and tested.
+- CI verification pending. No production settings or infrastructure were changed.
