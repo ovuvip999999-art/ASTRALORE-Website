@@ -14,14 +14,15 @@ IMAGE_DIGEST_RE = re.compile(r"^[A-Za-z0-9._/-]+@sha256:[0-9a-f]{64}$")
 LOCAL_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,180}:[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 SMOKE_TEST = (
     "import torch, diffusers, transformers, astra_sandbox_entrypoint; "
-    "from diffusers import AutoModel, StableDiffusion3Pipeline, WanPipeline; "
+    "from diffusers import AutoencoderKLWan, StableDiffusion3Pipeline, WanPipeline; "
     "from diffusers.schedulers.scheduling_unipc_multistep import UniPCMultistepScheduler; "
     "from diffusers.utils import export_to_video; "
+    "assert diffusers.__version__ == '0.33.0'; "
     "assert torch.__version__.split('+')[0] == '2.5.1'; "
     "assert torch.version.cuda and torch.version.cuda.startswith('12.4'); "
     "assert callable(getattr(StableDiffusion3Pipeline, 'from_pretrained', None)); "
     "assert callable(getattr(WanPipeline, 'from_pretrained', None)); "
-    "assert callable(getattr(AutoModel, 'from_pretrained', None)); "
+    "assert callable(getattr(AutoencoderKLWan, 'from_pretrained', None)); "
     "assert callable(getattr(UniPCMultistepScheduler, 'from_config', None)); "
     "assert callable(export_to_video); "
     "print('ASTRA_RUNTIME_COMPAT_OK')"
