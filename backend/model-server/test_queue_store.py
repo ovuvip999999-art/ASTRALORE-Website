@@ -173,7 +173,7 @@ class QueueStoreTests(unittest.TestCase):
                 request={}, idempotency_key="request-1234",
             )
         with self.assertRaises(QueueStoreError):
-            store.claim_gpu_job(worker_id="worker", request_origin="internal", host_id="test-host", gpu_uuid=GPU_UUID)
+            store.claim_gpu_job(worker_id="worker", request_origin="internal", host_id="test-host", gpu_uuid="bad-gpu")
         with self.assertRaises(QueueStoreError):
             store.heartbeat(job_id=JOB_ID, lease_token="bad")
 
@@ -181,7 +181,7 @@ class QueueStoreTests(unittest.TestCase):
         def handler(request):
             return httpx.Response(500, text="service_role_secret_should_not_escape")
         with self.assertRaises(QueueStoreError) as raised:
-            self.store(handler).claim_jobs(worker_id="worker", request_origin="internal")
+            self.store(handler).claim_gpu_job(worker_id="worker", request_origin="internal", host_id="test-host", gpu_uuid=GPU_UUID)
         self.assertNotIn("service_role_secret", str(raised.exception))
 
 
