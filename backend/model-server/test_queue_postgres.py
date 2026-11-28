@@ -24,6 +24,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0015_astra_gpu_resource_registry.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0016_astra_gpu_atomic_reservations.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0017_astra_gpu_crash_quarantine.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0018_astra_gpu_host_reconciliation.sql",
 ]
 
 
@@ -247,6 +248,39 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         self.assertEqual(reservation["release_reason"], "lease_expired")
         self.assertEqual(device["quarantined_until"], "infinity")
 
+    def test_host_reconciliation_clears_quarantine_only_after_expired_reservation_confirmation(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-reconcile-job-0001")
+            claimed = self.claim_on_gpu(conn, "gpu-reconcile-worker", host_id, gpu_uuid)
+            conn.execute(
+                "update public.astra_generation_jobs set lease_expires_at = now() - interval '1 second' where id = %s",
+                (claimed["id"],),
+            )
+            candidates = conn.execute(
+                "select * from public.astra_list_gpu_reconciliation_candidates(%s)", (host_id,)
+            ).fetchall()
+            self.assertEqual(len(candidates), 1)
+            self.assertEqual(candidates[0]["reservation_id"], claimed["gpu_reservation_id"])
+            self.assertFalse(conn.execute(
+                "select public.astra_confirm_gpu_sandbox_stopped(%s, %s, %s) as ok",
+                ("other-host", gpu_uuid, claimed["gpu_reservation_id"]),
+            ).fetchone()["ok"])
+            self.assertTrue(conn.execute(
+                "select public.astra_confirm_gpu_sandbox_stopped(%s, %s, %s) as ok",
+                (host_id, gpu_uuid, claimed["gpu_reservation_id"]),
+            ).fetchone()["ok"])
+        with self.connect() as admin:
+            device = admin.execute(
+                "select quarantined_until is null as available from public.astra_gpu_devices where id = %s",
+                (device_id,),
+            ).fetchone()
+            reservation = admin.execute(
+                "select sandbox_stopped_at is not null as confirmed from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+        self.assertTrue(device["available"])
+        self.assertTrue(reservation["confirmed"])
     def test_gpu_observation_rpc_records_fresh_device_and_ignores_older_updates(self):
         with self.connect("service_role") as conn:
             device_id = conn.execute(
