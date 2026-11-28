@@ -569,3 +569,14 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Safe next step is a non-deploying plan/usage verification and an image-only quota design. Do not remove the guard, enable video, add billing, or deploy until the account's plan and shared usage ceiling can be verified without charging.
 - Primary documentation: Cloudflare Workers AI pricing (10,000 shared Neurons/day; Free vs Paid behavior), FLUX.2 Klein model catalog, and Workers AI binding/model invocation docs.
 - No Worker code, account configuration, plan, secrets, Supabase migration, or deployment changed by this audit. No live image generation was attempted.
+
+
+## Cloudflare image adapter payload regression tests — 29 November 2026
+
+- Expanded `backend/creative-providers.test.mjs` to parse the actual multipart request body passed to the mocked Workers AI binding.
+- Verified the model ID, prompt, multipart content type, and exact width/height for square (1024×1024), portrait (768×1365), and landscape (1365×768) image requests.
+- Added rejection checks for unsupported aspect ratios and a missing AI binding.
+- First CI attempt exposed a malformed regex in the new test assertion. Replaced it with a direct multipart content-type prefix check.
+- Corrected commit: `84b65286911fbd2252f2ea986e91b34592f0b5ee`.
+- CI syntax + Node test job passed after the correction. Model-server CI job remains in progress at container initialization; it is unrelated to the Node test file. Cloudflare Pages Preview checks completed successfully.
+- This is a mocked provider-contract test, not a live image-generation test. The Worker creative guard remains active. No Cloudflare account plan/usage was read, no model was called, no billing or secrets changed, and no production deployment occurred.
