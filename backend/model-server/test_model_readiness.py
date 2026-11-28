@@ -151,9 +151,36 @@ class ModelReadinessTests(unittest.TestCase):
             root = Path(temp)
             model = self.build_package(root, WAN_ID, reviewed=True)
             transformer = root / "transformer"
-            (transformer / "model-00002-of-00002.safetensors").write_bytes(b"second-shard-data")
+            write_safetensors(transformer / "model-00002-of-00002.safetensors", tensor_name="second_shard")
             # The new shard is deliberately absent from the manifest.
             with self.assertRaisesRegex(ModelReadinessError, "MODEL_WEIGHT_FILE_NOT_IN_MANIFEST"):
+                inspect_model_package(model, model_root=root)
+
+    def test_accepts_consistent_safetensors_shard_index(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.build_package(root, WAN_ID, reviewed=True)
+            shard = root / "transformer" / "model-00001-of-00001.safetensors"
+            from model_readiness import _read_safetensors_header
+            tensor_names = list(_read_safetensors_header(shard))
+            write_json(root / "transformer" / "diffusion_pytorch_model.safetensors.index.json", {
+                "metadata": {"total_size": "4"},
+                "weight_map": {name: shard.name for name in tensor_names},
+            })
+            model = self._manifest_model_from_package(root, WAN_ID)
+            report = inspect_model_package(model, model_root=root)
+            self.assertTrue(report["structure_valid"])
+
+    def test_rejects_safetensors_shard_index_tensor_mismatch(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            self.build_package(root, WAN_ID, reviewed=True)
+            shard = root / "transformer" / "model-00001-of-00001.safetensors"
+            write_json(root / "transformer" / "diffusion_pytorch_model.safetensors.index.json", {
+                "weight_map": {"not_in_shard": shard.name},
+            })
+            model = self._manifest_model_from_package(root, WAN_ID)
+            with self.assertRaisesRegex(ModelReadinessError, "MODEL_SAFETENSORS_WEIGHT_MAP_MISMATCH"):
                 inspect_model_package(model, model_root=root)
 
     def test_rejects_truncated_safetensors_header(self):
