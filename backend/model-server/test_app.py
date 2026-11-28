@@ -108,6 +108,14 @@ class AuthTests(unittest.TestCase):
                 route_creative_model(body, "Bearer correct-secret-value-with-at-least-32-characters")
         self.assertEqual(raised.exception.status_code, 422)
 
+    def test_video_request_accepts_short_smoke_duration(self):
+        from app import VideoRequest
+        request = VideoRequest(
+            task="video", prompt="A calm sunrise", aspectRatio="16:9",
+            durationSeconds=1, resolution="480p", output="https-url",
+        )
+        self.assertEqual(request.durationSeconds, 1)
+
     def test_image_and_video_readiness_are_independent(self):
         with patch.dict(os.environ, {"ASTRA_IMAGE_MODEL_ID": "pinned-image-model"}, clear=True):
             self.assertTrue(model_is_configured("image"))
