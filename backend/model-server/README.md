@@ -500,7 +500,7 @@ Migration `0016_astra_gpu_atomic_reservations.sql` introduces the first database
 - A database trigger follows job lease extensions, releases reservations on terminal/retry transitions, and places a device in quarantine after an expired worker lease.
 - Reservation tables have RLS and no direct grants, including service-role table grants. Access is through the fixed claim RPC and a security-definer synchronization trigger.
 
-**Scope boundary:** this is the database reservation primitive, not a completed scheduler integration. The current Python worker still calls the legacy origin-scoped claim RPC; it does not yet invoke the GPU claim RPC or pass/verify a reservation identity. Do not enable a GPU host or describe production inference as GPU-reserved until the worker client, API, heartbeat/cancellation lifecycle, and host inventory agent are integrated and tested. Existing worker claim behavior and feature flags are unchanged. Migration 0016 is not applied to Supabase.
+**Scope boundary:** this migration introduced the database reservation primitive; subsequent source changes now route the worker API/client through the GPU-bound claim RPC and require a canonical reservation identity before inference. CI exercises the PostgreSQL reservation lifecycle with simulated GPU inventory. This is not proof of real-hardware operation: no authorized GPU host has been provisioned, and migration 0016 remains unapplied to Supabase.
 
 
 ## Crash quarantine hardening (migration 0017)
@@ -546,6 +546,6 @@ This protects against numeric GPU indices changing their physical-card mapping a
 
 Migration `0019_retire_logical_only_worker_claims.sql` revokes execution of `astra_claim_generation_jobs_v2` from `public`, `anon`, `authenticated`, and `service_role`. The Python `SupabaseQueueStore.claim_jobs` method and its unit-test path have been removed; worker clients use only `claim_gpu_job`, which requires a physical host/GPU identity and a reservation UUID.
 
-The SQL function is retained temporarily for historical PostgreSQL regression tests of the original origin/capacity/lease logic. Those tests call it as the database owner, not as a runtime role. A dedicated test verifies that `service_role` receives insufficient privilege. This is an intermediate retirement step, not a schema drop; the function can be dropped after the historical tests are replaced with equivalent GPU-backed tests.
+GPU-backed PostgreSQL regression coverage now verifies public-capacity reservation, internal capacity use, expired-lease recovery and quarantine, atomic single-device exclusion, concurrent claims across separate GPUs, retryable/terminal failure release, cooperative cancellation release, and host reconciliation. The broader historical suite still uses the SQL function as database owner for some origin-scoping and generic queue lifecycle regressions; a dedicated test verifies `service_role` receives insufficient privilege. Therefore migration 0019 remains an intermediate retirement step, not a schema drop. Do not add a DROP migration until every remaining owner-only test is either ported to the GPU-bound RPC or deliberately replaced with equivalent coverage.
 
 Migration 0019 has not been applied to Supabase. No production behavior changes until an administrator separately reviews and applies the migration.
