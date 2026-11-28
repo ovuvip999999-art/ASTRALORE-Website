@@ -603,3 +603,14 @@ After the executor is verified, continue with host capability/preflight, model-l
 - The design specifies stable GPU UUID inventory, immutable model/runtime resource profiles based on measured peak VRAM, atomic device-scoped reservation + job claim, linked reservation/job leases, stale-agent handling, crash cleanup/quarantine, and preservation of internal/public fairness.
 - Implementation sequence begins with pure validation types, then a new unapplied migration and PostgreSQL contention/expiry tests, then host-agent and worker lifecycle integration.
 - This is design only. No migration, host agent, GPU reservation, model weights, moderation classifier, generation, deployment, or merge was activated. Existing generation flags remain off.
+
+
+## GPU inventory and model resource registry — implementation added, CI pending (2026-11-28)
+- Added migration `0015_astra_gpu_resource_registry.sql` (commit `a3349369c82d8f7765e09539f62e1fadd46d2156`). It creates private GPU device inventory and model/runtime benchmark profile tables.
+- GPU observations use stable host ID + NVIDIA GPU UUID, bounded total/free VRAM, driver/model metadata, and monotonic observation timestamps. The service-role RPC rejects stale/future telemetry and does not allow an older observation to overwrite a newer one.
+- Model resource profiles require immutable model revision and runtime image digest, at least three benchmark samples, measured peak VRAM, safety headroom, GPU/driver identity, settings SHA-256 and measurement timestamp.
+- The profile-recording RPC always sets `owner_reviewed=false` and `enabled=false`; it cannot approve or enable profiles. Both tables have RLS enabled and direct grants revoked; only fixed service-role RPCs can write observations/evidence.
+- Added PostgreSQL integration tests for telemetry validation, stale update rejection, insufficient benchmark samples, and the non-approval invariant. Added migration contract tests and included migration 0015 in the ephemeral PostgreSQL CI migration sequence.
+- Updated `backend/model-server/README.md`.
+- **Important:** this is registry storage only. Existing worker claim RPC is unchanged and does not yet reserve a GPU. Do not describe ASTRA as GPU-aware or schedule inference against this registry yet.
+- CI pending for the new migration and tests. Migration 0015 is not applied to Supabase. No host agent, GPU, model, classifier, generation, deployment, or merge was activated.
