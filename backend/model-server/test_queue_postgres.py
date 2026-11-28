@@ -69,6 +69,7 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 grant usage on schema auth to authenticated, service_role;
                 grant execute on function auth.uid() to authenticated, service_role;
                 grant usage on schema public to anon, authenticated, service_role;
+                drop table if exists public.astra_gpu_reservations cascade;
                 drop table if exists public.astra_generation_jobs cascade;
                 drop table if exists public.astra_gpu_devices cascade;
                 drop table if exists public.astra_model_resource_profiles cascade;
@@ -142,7 +143,7 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
     def enqueue_gpu_job(self, conn, *, key, request_origin="internal"):
         return self.enqueue(
             conn, key=key, request_origin=request_origin,
-            request={"prompt": "GPU reservation test", "model_revision": "d" * 40},
+            request={"prompt": "GPU reservation test", "model_revision": "d" * 40,\n                    "runtime_image_digest": "registry.example/astra@sha256:" + "e" * 64},
         )
 
     def claim_on_gpu(self, conn, worker, host_id, gpu_uuid, request_origin="internal"):
@@ -158,10 +159,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             claimed = self.claim_on_gpu(conn, "gpu-worker-1", host_id, gpu_uuid)
             self.assertEqual(claimed["id"], created["id"])
             self.assertIsNotNone(claimed["gpu_reservation_id"])
-            reservation = conn.execute(
-                "select * from public.astra_gpu_reservations where id = %s",
-                (claimed["gpu_reservation_id"],),
-            ).fetchone()
+            with self.connect() as admin:
+                reservation = admin.execute(
+                    "select * from public.astra_gpu_reservations where id = %s",
+                    (claimed["gpu_reservation_id"],),
+                ).fetchone()
             self.assertEqual(reservation["gpu_device_id"], device_id)
             self.assertEqual(reservation["job_id"], created["id"])
             self.assertIsNone(reservation["released_at"])
@@ -171,10 +173,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (claimed["id"], claimed["lease_token"]),
             ).fetchone()
             self.assertFalse(heartbeat["cancel_requested"])
-            extended = conn.execute(
-                "select lease_expires_at from public.astra_gpu_reservations where id = %s",
-                (claimed["gpu_reservation_id"],),
-            ).fetchone()["lease_expires_at"]
+            with self.connect() as admin:
+                extended = admin.execute(
+                    "select lease_expires_at from public.astra_gpu_reservations where id = %s",
+                    (claimed["gpu_reservation_id"],),
+                ).fetchone()["lease_expires_at"]
             self.assertEqual(extended, heartbeat["lease_expires_at"])
 
             asset = {
@@ -186,10 +189,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 "select public.astra_complete_generation_job(%s, %s, %s) as completed",
                 (claimed["id"], claimed["lease_token"], Jsonb(asset)),
             ).fetchone()["completed"])
-            released = conn.execute(
-                "select released_at, release_reason from public.astra_gpu_reservations where id = %s",
-                (claimed["gpu_reservation_id"],),
-            ).fetchone()
+            with self.connect() as admin:
+                released = admin.execute(
+                    "select released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                    (claimed["gpu_reservation_id"],),
+                ).fetchone()
             self.assertIsNotNone(released["released_at"])
             self.assertEqual(released["release_reason"], "completed")
 
