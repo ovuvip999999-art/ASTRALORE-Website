@@ -525,3 +525,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Recorded published wheel and source-archive SHA-256 values in `MODERATION-CANDIDATE-REVIEW.md` (commit `a8ba1d78aae23f21ea4a03ee9f30039d873b696f`).
 - Package provenance does not establish the exact model checkpoint file/revision mapping or all transitive dependency licences. Do not install or run it until those checks are complete.
 - No moderation package or weights installed/downloaded; no classifier configured; no real inference; generation remains disabled.
+
+
+## Moderation model artifact mapping checkpoint — 29 November 2026
+
+- Confirmed OpenCLIP's pretrained registry maps the candidate tag `ViT-B-32 / laion2b_s34b_b79k` to the LAION Hugging Face repository. The visible repository revision and one safetensors file checksum are recorded in `MODERATION-CANDIDATE-REVIEW.md` (commit `24af016d66f1345bb11bca41eedbe5e2f00387bb`).
+- The package's default tag does not establish an immutable model revision or prove which weight filename the loader selects. Exact package-to-file mapping remains unverified; do not install or download the candidate yet.
+- Required before any isolated prototype: immutable revision + exact selected-file checksum, complete dependency lock/SBOM, and explicit local-path loading. No weights downloaded, no model loaded, no inference, no classifier configured, and generation remains disabled.
