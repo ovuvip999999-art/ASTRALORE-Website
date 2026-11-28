@@ -1,6 +1,6 @@
 """Fail-closed composition root for the ASTRA generation worker.
 
-Callers must supply a supervised Docker executor and reviewed moderation
+Callers must supply a supervised Docker executor and configured moderation
 provider. Model manifests never import or execute host-side adapter code.
 """
 from __future__ import annotations
@@ -37,7 +37,7 @@ def build_generation_worker(
     heartbeat_interval: float = 20.0,
 ) -> GenerationWorker:
     if moderation_provider is None:
-        raise WorkerStartupError("A reviewed moderation provider is required before worker startup.")
+        raise WorkerStartupError("A configured moderation provider is required before worker startup.")
     if client is None or asset_store is None:
         raise WorkerStartupError("Private queue client and asset storage must be configured.")
     try:
