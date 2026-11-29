@@ -627,3 +627,23 @@ The preflight verifies that Docker reports the exact same `.Id` for that local i
 Repository references of the form `name@sha256:<digest>` remain supported and are still verified against Docker's `.RepoDigests`. Mutable tags such as `:latest`, ordinary local tags, abbreviated IDs, and malformed IDs are rejected. A local image ID is immutable identity for the locally built image; it is not a registry signature, provenance attestation, or proof that the build inputs were trustworthy. Keep the builder's digest-pinned base image and reviewed build process.
 
 Both paths retain the existing sandbox controls: no network, read-only root filesystem, non-root UID, dropped capabilities, no-new-privileges, read-only model mount, explicit GPU device, and bounded memory/CPU/PIDs/time/output.
+
+
+## Manual temporary-notebook image experiment (internal only)
+
+`notebook_image_experiment.py` is a manual one-image experiment entry point for a temporary GPU notebook. It is deliberately **not** a queue worker: it does not poll or claim jobs, register a GPU host, expose an HTTP endpoint/tunnel, upload files, or accept public requests. It leaves the Docker worker and every production generation gate unchanged.
+
+Before running it:
+
+1. An authorized adult project owner must review the exact SD3.5 Community License terms and decide whether this model is permitted. The runner does not accept terms or attest review for the owner.
+2. Stage the exact approved model revision locally and create the strict ASTRA manifest. The manifest must set `license_reviewed_by_owner: true` only after that owner review and must enumerate every file with its SHA-256 and byte size. The runner never downloads weights.
+3. Use the pinned runtime: Python 3.12, PyTorch 2.5.1, CUDA build 12.4, Diffusers 0.33.0, plus the packages in `requirements-runtime.txt`. It intentionally rejects the previously observed Colab Python 3.13 / PyTorch 2.14 / CUDA 13 environment; do not bypass that check.
+4. Run from `backend/model-server` with a local, private output directory:
+
+```bash
+python notebook_image_experiment.py --manifest /path/to/model-manifest.json --model-root /path/to/verified-model --output-root /path/to/private-output --prompt "A cinematic view of a distant blue planet above an ancient observatory" --owner-license-reviewed
+```
+
+The command is bounded to one 512×512 PNG, 20 inference steps and one seed. It verifies the artifact manifest before loading, uses the existing local-only SD3.5 adapter, decodes the output, checks dimensions, and writes a digest/runtime metadata file. The owner-review flag is an explicit confirmation, not a substitute for actual review.
+
+This manual output has **no moderation pass and no private-storage upload**. Keep it local and unpublished. It is not a completed ASTRA job and does not justify enabling the website's image/video buttons. If the notebook runtime is incompatible or the free GPU session is unavailable, stop; do not weaken runtime, checksum, license, moderation, or production gates.
