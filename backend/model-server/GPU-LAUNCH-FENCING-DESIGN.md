@@ -188,3 +188,12 @@ These direct source observations informed the implementation documented below. T
 5. A lock timeout, database uncertainty, Docker uncertainty, or failed stop confirmation must leave the reservation held/quarantined. Never bypass the lock to restore throughput.
 
 These are deployment requirements only. No host directory, shared mount, service account, or environment secret has been provisioned.
+
+
+## Launch-expiry preflight correction — 29 November 2026
+
+- Worker now validates the database-issued launch-intent expiry while holding the shared host lock and before Docker execution. Missing, malformed, timezone-naive, or implausibly long expiry values fail closed and retain the reservation; an already-expired intent is aborted using the exact idempotent abort RPC before any container is started.
+- The first CI attempt caught a self-recursive abort helper introduced during the retry refactor. Corrected the helper to call the worker client's abort RPC, and the prelaunch abort callback now reuses that helper.
+- Added regression coverage for expired-intent abort-before-Docker and malformed-expiry quarantine, while updating fixed-time test fixtures to generate future timestamps.
+- Corrected head: `564e8b3989c963d82327618ef6da0862a33e2233`. Both push run `46235634578` and PR run `46235639078` passed syntax and model-server jobs.
+- Migration remains unapplied, no GPU host is deployed, and generation remains blocked.
