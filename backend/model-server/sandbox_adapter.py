@@ -12,6 +12,8 @@ from pathlib import Path
 from typing import Any
 
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
+from gpu_launch_lock import GpuLaunchLock, GpuLaunchLockError
+from worker_client import WorkerClientError
 from runtime_errors import GenerationError
 from license_policy import model_license_gate_satisfied
 
@@ -22,6 +24,8 @@ class SandboxGenerationAdapter:
         *,
         executor: DockerSandboxExecutor,
         verified_model: dict[str, Any],
+        worker_client: Any | None = None,
+        worker_id: str | None = None,
     ) -> None:
         if not isinstance(executor, DockerSandboxExecutor):
             raise ValueError("A configured DockerSandboxExecutor is required.")
@@ -37,7 +41,14 @@ class SandboxGenerationAdapter:
             or not model_license_gate_satisfied(verified_model)
         ):
             raise ValueError("Verified model metadata and its applicable licence gate are required.")
+        if worker_client is not None and (
+            not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100
+            or not executor.launch_lock_path
+        ):
+            raise ValueError("Worker launch fencing requires a worker identity and shared lock path.")
         self.executor = executor
+        self.worker_client = worker_client
+        self.worker_id = worker_id.strip() if isinstance(worker_id, str) else None
         self.model_id = model_id
         self.revision = revision
         self.modality = verified_model.get("modality")
@@ -116,17 +127,121 @@ class SandboxGenerationAdapter:
             "manifest": {"models": [self.manifest_entry]},
         }
         try:
-            return self.executor.execute(
-                payload,
-                output_dir=output_dir,
-                cancel_event=cancel_event,
-            )
+            if self.worker_client is None:
+                return self.executor.execute(
+                    payload,
+                    output_dir=output_dir,
+                    cancel_event=cancel_event,
+                )
+
+            lease_token = job.get("lease_token")
+            try:
+                parsed_lease_token = UUID(lease_token)
+            except (TypeError, ValueError, AttributeError):
+                raise GenerationError("GPU_RESERVATION_REQUIRED", retryable=False) from None
+            if str(parsed_lease_token) != lease_token.lower():
+                raise GenerationError("GPU_RESERVATION_REQUIRED", retryable=False)
+
+            lock = GpuLaunchLock(self.executor.launch_lock_path)
+            with lock:
+                try:
+                    intent = self.worker_client.begin_gpu_launch_intent(
+                        job_id=job_id,
+                        lease_token=lease_token,
+                        reservation_id=reservation_id,
+                        worker_id=self.worker_id,
+                    )
+                except WorkerClientError:
+                    raise GenerationError(
+                        "GPU_LAUNCH_STATE_UNCONFIRMED",
+                        retryable=False,
+                        hold_reservation=True,
+                    ) from None
+                nonce = intent.get("launch_intent_nonce") if isinstance(intent, dict) else None
+                try:
+                    parsed_nonce = UUID(nonce)
+                except (TypeError, ValueError, AttributeError):
+                    raise GenerationError(
+                        "GPU_LAUNCH_STATE_UNCONFIRMED",
+                        retryable=False,
+                        hold_reservation=True,
+                    ) from None
+                if str(parsed_nonce) != nonce.lower():
+                    raise GenerationError(
+                        "GPU_LAUNCH_STATE_UNCONFIRMED",
+                        retryable=False,
+                        hold_reservation=True,
+                    )
+                payload["launch_intent_nonce"] = nonce
+                running_called = False
+                stopped_called = False
+                abort_called = False
+
+                def mark_running(container_id: str) -> bool:
+                    nonlocal running_called
+                    running_called = True
+                    return self.worker_client.mark_gpu_container_running(
+                        job_id=job_id, lease_token=lease_token,
+                        reservation_id=reservation_id,
+                        launch_intent_nonce=nonce, container_id=container_id,
+                    )
+
+                def mark_stopped(container_id: str) -> bool:
+                    nonlocal stopped_called
+                    stopped_called = True
+                    return self.worker_client.mark_gpu_container_stopped(
+                        job_id=job_id, lease_token=lease_token,
+                        reservation_id=reservation_id,
+                        launch_intent_nonce=nonce, container_id=container_id,
+                    )
+
+                def abort() -> bool:
+                    nonlocal abort_called
+                    abort_called = True
+                    return self.worker_client.abort_gpu_launch_intent(
+                        job_id=job_id, lease_token=lease_token,
+                        reservation_id=reservation_id,
+                        launch_intent_nonce=nonce,
+                    )
+
+                try:
+                    return self.executor.execute(
+                        payload,
+                        output_dir=output_dir,
+                        cancel_event=cancel_event,
+                        launch_lock=lock,
+                        mark_running_callback=mark_running,
+                        mark_stopped_callback=mark_stopped,
+                        abort_callback=abort,
+                    )
+                except SandboxExecutionError as exc:
+                    if (
+                        not abort_called and not running_called and not stopped_called
+                        and exc.error_code != "SANDBOX_CLEANUP_UNCONFIRMED"
+                    ):
+                        try:
+                            if not abort():
+                                raise GenerationError(
+                                    "GPU_LAUNCH_STATE_UNCONFIRMED",
+                                    retryable=False,
+                                    hold_reservation=True,
+                                ) from None
+                        except WorkerClientError:
+                            raise GenerationError(
+                                "GPU_LAUNCH_STATE_UNCONFIRMED",
+                                retryable=False,
+                                hold_reservation=True,
+                            ) from None
+                    raise
+
+        except GpuLaunchLockError:
+            raise GenerationError("GPU_LAUNCH_LOCK_UNAVAILABLE", retryable=True) from None
         except SandboxExecutionError as exc:
-            if exc.error_code == "SANDBOX_CLEANUP_UNCONFIRMED":
-                # The worker must keep this GPU reservation leased and stop
-                # accepting new jobs until an operator reconciles the host.
+            if exc.error_code in {"SANDBOX_CLEANUP_UNCONFIRMED", "GPU_LAUNCH_STATE_UNCONFIRMED"}:
+                # A host reconciliation must prove the exact container is gone
+                # before this reservation can be released.
                 raise GenerationError(
-                    "SANDBOX_CLEANUP_UNCONFIRMED",
+                    exc.error_code,
                     retryable=False,
                     hold_reservation=True,
                 ) from None
@@ -136,8 +251,11 @@ class SandboxGenerationAdapter:
                 "SANDBOX_OUTPUT_TOO_LARGE": ("OUTPUT_VALIDATION_FAILED", False),
                 "SANDBOX_OUTPUT_INVALID": ("OUTPUT_VALIDATION_FAILED", False),
                 "SANDBOX_PROTOCOL_INVALID": ("INVALID_JOB_REQUEST", False),
+                "SANDBOX_LAUNCH_STATE_REJECTED": ("GPU_LAUNCH_STATE_UNCONFIRMED", False),
             }
             code, retryable = code_map.get(exc.error_code, ("INFERENCE_FAILED", exc.retryable))
+            if code == "GPU_LAUNCH_STATE_UNCONFIRMED":
+                raise GenerationError(code, retryable=False, hold_reservation=True) from None
             raise GenerationError(code, retryable=retryable) from None
 
 
@@ -146,6 +264,8 @@ def build_sandbox_adapter_registry(
     verified_models: list[dict[str, Any]],
     *,
     executor: DockerSandboxExecutor,
+    worker_client: Any | None = None,
+    worker_id: str | None = None,
 ) -> dict[tuple[str, str], SandboxGenerationAdapter]:
     """Bind verified model revisions only to the supervised container adapter."""
     if not isinstance(verified_models, list) or not isinstance(executor, DockerSandboxExecutor):
@@ -169,5 +289,8 @@ def build_sandbox_adapter_registry(
         key = (model_id, revision)
         if key in registry:
             raise ValueError("Duplicate model ID and revision in sandbox adapter registry.")
-        registry[key] = SandboxGenerationAdapter(executor=executor, verified_model=model)
+        registry[key] = SandboxGenerationAdapter(
+            executor=executor, verified_model=model,
+            worker_client=worker_client, worker_id=worker_id,
+        )
     return registry
