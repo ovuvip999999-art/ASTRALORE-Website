@@ -406,7 +406,7 @@ begin
   end if;
   return true;
 end;
-$;
+$$;
 
 -- Preserve compatibility for reservations created before launch intents:
 -- not_started is safe to confirm only when the old lease-expiry release path
