@@ -86,6 +86,6 @@ jobs:
       - name: Install model server API dependencies
         run: pip install -r requirements-dev.txt
       - name: Compile model server
-        run: python -m compileall -q .
+        run: python -m compileall -q -x '(^|[\\/])(\.venv|\.git|__pycache__)([\\/]|$)' .
       - name: Test authentication and model readiness
         run: python -m unittest -v
