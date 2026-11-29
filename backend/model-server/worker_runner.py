@@ -133,9 +133,11 @@ class GenerationWorker:
                 cancel_event.set()
                 return
             if result.get("cancel_requested"):
+                # Cancellation stops inference, not lease supervision. The
+                # caller may discover an unconfirmed container cleanup just
+                # after this response and need the reservation held in place.
+                # Normal jobs stop this thread from _process_job's finally.
                 cancel_event.set()
-                if not hold_reservation_event.is_set():
-                    return
 
     def _record_failure(self, job_id: str, lease_token: str, code: str, retryable: bool) -> None:
         try:
