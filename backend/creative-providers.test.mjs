@@ -482,3 +482,58 @@ test("ASTRA self-hosted adapter rejects oversized and non-JSON model responses",
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("ASTRA self-hosted adapter rejects malformed Content-Length before reading the body", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{}", {
+    status: 200,
+    headers: {
+      "Content-Type": "application/json",
+      "Content-Length": "not-a-number"
+    }
+  });
+  try {
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+      ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+      ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+    });
+    await assert.rejects(
+      registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+      /oversized or has an invalid length/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("ASTRA self-hosted adapter enforces the response cap when Content-Length is absent", async () => {
+  const originalFetch = globalThis.fetch;
+  let cancelled = false;
+  globalThis.fetch = async () => new Response(new ReadableStream({
+    start(controller) {
+      controller.enqueue(new Uint8Array(20 * 1024 * 1024 + 1));
+      controller.close();
+    },
+    cancel() {
+      cancelled = true;
+    }
+  }), {
+    status: 200,
+    headers: { "Content-Type": "application/json" }
+  });
+  try {
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+      ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+      ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+    });
+    await assert.rejects(
+      registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+      /response is oversized/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
