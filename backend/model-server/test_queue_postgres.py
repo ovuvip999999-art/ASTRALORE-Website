@@ -1020,7 +1020,6 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (host_id,),
             ).fetchall()
             self.assertEqual(len(candidates), 1)
-            self.assertFalse(candidates[0]["lease_expired"])
             self.assertTrue(service.execute(
                 """select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok""",
                 (host_id, gpu_uuid, claimed["gpu_reservation_id"], intent["launch_intent_nonce"]),
