@@ -20,6 +20,35 @@ class FakeWorkerStore:
         self.complete_result = True
         self.fail_result = "queued"
         self.calls = []
+        self.launch_intent_result = {
+            "launch_intent_nonce": "66666666-6666-4666-8666-666666666666",
+            "launch_intent_expires_at": "2026-11-29T12:00:00Z",
+        }
+
+    def begin_gpu_launch_intent(self, **kwargs):
+        self.calls.append(("launch_begin", kwargs))
+        return self.launch_intent_result
+
+    def mark_gpu_container_running(self, **kwargs):
+        self.calls.append(("launch_running", kwargs))
+        return True
+
+    def mark_gpu_container_stopped(self, **kwargs):
+        self.calls.append(("launch_stopped", kwargs))
+        return True
+
+    def list_gpu_launch_intent_candidates(self, **kwargs):
+        self.calls.append(("launch_candidates", kwargs))
+        return [{
+            "reservation_id": RESERVATION_ID, "job_id": JOB_ID, "gpu_uuid": GPU_UUID,
+            "launch_state": "launch_pending",
+            "launch_intent_nonce": self.launch_intent_result["launch_intent_nonce"],
+            "launch_intent_expires_at": self.launch_intent_result["launch_intent_expires_at"],
+        }]
+
+    def revoke_abandoned_gpu_launch_intent(self, **kwargs):
+        self.calls.append(("launch_revoke", kwargs))
+        return True
 
     def claim_gpu_job(self, **kwargs):
         self.claim_args = kwargs
@@ -128,6 +157,56 @@ class WorkerApiTests(unittest.TestCase):
                 headers={"X-ASTRA-GPU-Agent-Token": "gpu-agent-secret-value-with-more-than-32-characters"},
             )
         self.assertEqual(response.status_code, 503)
+    def test_worker_launch_intent_endpoints_are_worker_and_gpu_bound(self):
+        body = {
+            "job_id": JOB_ID, "lease_token": LEASE_ID, "reservation_id": RESERVATION_ID,
+            "worker_id": "worker-test", "host_id": "test-host", "gpu_uuid": GPU_UUID,
+        }
+        begun = self.client.post(
+            "/internal/v1/worker/gpu/launch-intent/begin", json=body, headers=self.headers()
+        )
+        self.assertEqual(begun.status_code, 200)
+        nonce = begun.json()["launch_intent_nonce"]
+        transition = {
+            "job_id": JOB_ID, "lease_token": LEASE_ID, "reservation_id": RESERVATION_ID,
+            "launch_intent_nonce": nonce, "container_id": "a" * 64,
+            "host_id": "test-host", "gpu_uuid": GPU_UUID,
+        }
+        running = self.client.post(
+            "/internal/v1/worker/gpu/launch-intent/running", json=transition, headers=self.headers()
+        )
+        self.assertEqual(running.status_code, 200)
+        stopped = self.client.post(
+            "/internal/v1/worker/gpu/launch-intent/stopped", json=transition, headers=self.headers()
+        )
+        self.assertEqual(stopped.status_code, 200)
+        self.assertEqual([call[0] for call in self.store.calls], [
+            "launch_begin", "launch_running", "launch_stopped",
+        ])
+        body["host_id"] = "other-host"
+        denied = self.client.post(
+            "/internal/v1/worker/gpu/launch-intent/begin", json=body, headers=self.headers()
+        )
+        self.assertEqual(denied.status_code, 403)
+
+    def test_gpu_agent_launch_intent_reconciliation_is_host_bound(self):
+        headers = {"X-ASTRA-GPU-Agent-Token": "gpu-agent-secret-value-with-more-than-32-characters"}
+        pending = self.client.get(
+            "/internal/v1/gpu/reconcile/launch-intents/pending", headers=headers
+        )
+        self.assertEqual(pending.status_code, 200)
+        self.assertEqual(pending.json()["reservations"][0]["launch_state"], "launch_pending")
+        revoked = self.client.post(
+            "/internal/v1/gpu/reconcile/launch-intents/revoke",
+            json={
+                "reservation_id": RESERVATION_ID, "gpu_uuid": GPU_UUID,
+                "launch_intent_nonce": self.store.launch_intent_result["launch_intent_nonce"],
+            },
+            headers=headers,
+        )
+        self.assertEqual(revoked.status_code, 200)
+        self.assertEqual(self.store.calls[-1][1]["host_id"], "test-host")
+
     def test_worker_api_is_disabled_by_default(self):
         with patch.dict(os.environ, {"ASTRA_WORKER_API_ENABLED": "false"}):
             response = self.client.post(
