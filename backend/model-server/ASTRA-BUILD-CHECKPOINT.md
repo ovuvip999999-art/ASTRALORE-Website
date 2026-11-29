@@ -683,3 +683,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Push run `46228142644` and PR run `46228146137` both passed `syntax` and `model-server` jobs. The model-server job completed compile and authentication/readiness test steps.
 - PR branch Pages preview checks completed successfully; no production deployment was performed.
 - This is mocked/unit CI coverage only. No actual GPU host, Docker daemon, or reservation reconciliation was exercised. No model download, moderation provider, migration, secret, deployment, or inference. Generation remains disabled.
+
+
+## Mixed-state Docker reservation reconciliation tests — CI verified (29 November 2026)
+
+- Added a multi-container regression test: even when one labelled container is stopped, a second running container prevents GPU reservation confirmation. Added a second test proving unrecognized Docker state output fails closed before the confirmation API call.
+- Initial CI exposed a fixture-only escaping mistake in the new multi-container test: mocked output contained literal backslash-n sequences. Corrected the Python test fixture in `e422e494b170fb255192b9bf181132ac22da81d7`; production code was unchanged.
+- Test commits: `c838331f0bda197a638c8fbb5b730465633be92c` (tests), `e422e494b170fb255192b9bf181132ac22da81d7` (fixture correction).
+- Initial runs `46228444244` and `46228448388` failed on the malformed test fixture. Corrected code/test commit passed push run `46228494662` and PR run `46228498281`; both `syntax` and `model-server` jobs succeeded.
+- CI uses mocked Docker commands; it does not exercise a real Docker daemon or GPU host. No model weights, moderation service, production migration, secret, deployment, or inference. Generation remains disabled.
