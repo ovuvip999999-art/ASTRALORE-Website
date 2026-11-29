@@ -38,7 +38,14 @@ class GpuLaunchLock:
             raise GpuLaunchLockError("GPU launch lock is already held by this instance.")
         parent = self.path.parent
         try:
-            if parent.is_symlink() or not parent.is_dir():
+            parent_info = parent.stat(follow_symlinks=False)
+            if (
+                parent.is_symlink()
+                or not stat.S_ISDIR(parent_info.st_mode)
+                or parent_info.st_uid != os.geteuid()
+                or parent_info.st_mode & 0o022
+                or parent.resolve(strict=True) != parent
+            ):
                 raise GpuLaunchLockError("GPU launch lock directory is not a trusted directory.")
             resolved_parent = parent.resolve(strict=True)
             if resolved_parent != parent:
