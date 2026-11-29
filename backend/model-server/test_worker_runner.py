@@ -491,6 +491,47 @@ class WorkerRunnerTests(unittest.TestCase):
             self.assertEqual(client.completed, [])
             self.assertEqual(client.failures, [])
 
+    def test_cancel_response_does_not_stop_heartbeat_before_quarantine_is_set(self):
+        client = FakeClient()
+        first_heartbeat = Event()
+        second_heartbeat = Event()
+        calls = []
+
+        def heartbeat(**kwargs):
+            calls.append(kwargs)
+            if len(calls) == 1:
+                first_heartbeat.set()
+            if len(calls) >= 2:
+                second_heartbeat.set()
+            return {"cancel_requested": True}
+
+        client.heartbeat = heartbeat
+        with tempfile.TemporaryDirectory() as root:
+            worker, _, _ = self.build_worker(root, adapter=PngAdapter(), client=client)
+            worker.heartbeat_interval = 0.01
+            stop_event = Event()
+            cancel_event = Event()
+            lease_lost_event = Event()
+            hold_reservation_event = Event()
+            thread = __import__("threading").Thread(
+                target=worker._heartbeat_loop,
+                args=(
+                    JOB_ID, LEASE_ID, stop_event, cancel_event,
+                    lease_lost_event, hold_reservation_event,
+                ),
+            )
+            thread.start()
+            self.assertTrue(first_heartbeat.wait(1))
+            hold_reservation_event.set()
+            self.assertTrue(second_heartbeat.wait(1))
+            stop_event.set()
+            thread.join(timeout=1)
+
+        self.assertFalse(thread.is_alive())
+        self.assertGreaterEqual(len(calls), 2)
+        self.assertTrue(cancel_event.is_set())
+        self.assertFalse(lease_lost_event.is_set())
+
     def test_unconfirmed_sandbox_cleanup_holds_reservation_and_stops_new_claims(self):
         class UnconfirmedCleanupAdapter:
             def generate(self, job, *, output_dir, cancel_event):
