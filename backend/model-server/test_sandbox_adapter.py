@@ -116,6 +116,21 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
         self.assertEqual(caught.exception.error_code, "MODEL_RUNTIME_UNAVAILABLE")
         self.executor.execute.assert_not_called()
 
+    def test_unconfirmed_container_cleanup_marks_gpu_reservation_for_hold(self):
+        self.executor.execute.side_effect = SandboxExecutionError(
+            "SANDBOX_CLEANUP_UNCONFIRMED"
+        )
+        with tempfile.TemporaryDirectory() as temp:
+            with self.assertRaises(GenerationError) as caught:
+                self.adapter.generate(
+                    self.job(),
+                    output_dir=Path(temp),
+                    cancel_event=threading.Event(),
+                )
+        self.assertEqual(caught.exception.error_code, "SANDBOX_CLEANUP_UNCONFIRMED")
+        self.assertTrue(caught.exception.hold_reservation)
+        self.assertFalse(caught.exception.retryable)
+
     def test_maps_container_cancellation_to_worker_cancellation(self):
         self.executor.execute.side_effect = SandboxExecutionError("SANDBOX_CANCELLED")
         with tempfile.TemporaryDirectory() as temp:
