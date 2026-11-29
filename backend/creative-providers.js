@@ -4,40 +4,10 @@
  * Providers are selected independently for image and video. There is no
  * implicit fallback: an unset or unknown provider fails closed.
  *
- * This module is infrastructure only. The Worker-level zero-cost guard must
- * remain in place until provider cost and shared-budget enforcement are proven.
+ * Cloudflare Workers AI usage is metered against the account's shared Neuron
+ * allowance. On Workers Free, the platform rejects requests after the daily
+ * free allocation is exhausted; this adapter has no paid-provider fallback.
  */
-
-const IMAGE_MODELS = {
-  "1:1": [1024, 1024],
-  "9:16": [768, 1365],
-  "16:9": [1365, 768]
-};
-
-function decodePngBase64(value) {
-  if (typeof value !== "string" || value.length < 16 || value.length > 18000000 ||
-      value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
-    throw new Error("Image provider returned invalid or oversized image data.");
-  }
-  let bytes;
-  try {
-    bytes = atob(value);
-  } catch {
-    throw new Error("Image provider returned invalid image data.");
-  }
-  if (bytes.length < 8 ||
-      bytes.charCodeAt(0) !== 0x89 ||
-      bytes.charCodeAt(1) !== 0x50 ||
-      bytes.charCodeAt(2) !== 0x4e ||
-      bytes.charCodeAt(3) !== 0x47 ||
-      bytes.charCodeAt(4) !== 0x0d ||
-      bytes.charCodeAt(5) !== 0x0a ||
-      bytes.charCodeAt(6) !== 0x1a ||
-      bytes.charCodeAt(7) !== 0x0a) {
-    throw new Error("Image provider returned data that is not a PNG.");
-  }
-  return value;
-}
 
 function validateImageBase64(value, mimeType) {
   if (typeof value !== "string" || value.length < 16 || value.length > 18000000 ||
@@ -83,7 +53,7 @@ function createCloudflareWorkersAiAdapter(env) {
         mimeType: "image/jpeg",
         provider: this.id,
         model: "@cf/black-forest-labs/flux-1-schnell",
-        costBasis: "cloudflare-workers-ai-free-allocation"
+        costBasis: "cloudflare-workers-ai-neurons"
       };
     },
     async generateVideo() {
