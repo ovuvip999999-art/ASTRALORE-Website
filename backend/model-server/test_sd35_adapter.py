@@ -140,7 +140,7 @@ class SD35AdapterTests(unittest.TestCase):
         self.assertTrue(FakePipelineClass.pipeline.progress_disabled)
         self.assertTrue(FakePipelineClass.options["local_files_only"])
         self.assertTrue(FakePipelineClass.options["use_safetensors"])
-        self.assertEqual(FakePipelineClass.options["dtype"], FakeTorch.float16)
+        self.assertEqual(FakePipelineClass.options["torch_dtype"], FakeTorch.float16)
 
     def test_load_refuses_unreviewed_license_wrong_model_and_cpu_only(self):
         with tempfile.TemporaryDirectory() as root:
