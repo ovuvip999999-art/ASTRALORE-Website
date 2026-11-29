@@ -73,3 +73,10 @@ Repository changes only. Keep PR #20 open, draft, and unmerged. Production remai
 - Invalid/oversized content lengths, oversized streamed bodies, empty bodies, non-JSON content, malformed JSON, and non-object JSON responses fail closed.
 - Regression coverage also verifies configured HTTPS endpoints reject embedded credentials, unsupported schemes, and malformed URLs; video output URLs reject embedded credentials; and provider error responses do not expose response bodies or configured bearer tokens.
 - This protects the Worker boundary from unbounded or malformed upstream responses. It does not establish provider trust, model safety, or a no-cost compute guarantee. The creative generation hard stop remains in place.
+
+
+### Streaming response-cap regression coverage
+
+- Regression tests now cover both malformed Content-Length headers and streamed responses that exceed the 20 MiB cap even when Content-Length is absent.
+- The adapter cancels an oversized response stream and fails closed before JSON parsing or media validation.
+- These tests exercise the transport boundary only; they do not enable or approve a model provider.
