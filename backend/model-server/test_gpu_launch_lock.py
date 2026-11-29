@@ -51,6 +51,16 @@ class GpuLaunchLockTests(unittest.TestCase):
             with self.assertRaises(GpuLaunchLockError):
                 GpuLaunchLock(link, timeout_seconds=1).acquire()
 
+    def test_lock_rejects_symlink_directory_component(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            real = root / "real"
+            real.mkdir()
+            link = root / "linked"
+            link.symlink_to(real, target_is_directory=True)
+            with self.assertRaises(GpuLaunchLockError):
+                GpuLaunchLock(link / "gpu-launch.lock", timeout_seconds=1).acquire()
+
     def test_lock_rejects_group_or_world_writable_parent(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
