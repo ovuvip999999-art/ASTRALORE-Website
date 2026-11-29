@@ -129,3 +129,27 @@ Decision unchanged: no installation or weight download. The candidate remains un
 - Cost note: the Free-plan hard quota prevents Workers AI usage from silently becoming paid overage while the account remains on Workers Free. It does not reserve capacity for ASTRA; all Workers AI workloads on the account share the same daily pool. ASTRA still needs a conservative local creative-use cap to preserve capacity for chat and other account workloads.
 - No live model was called, no model or moderation weights were downloaded, no account usage was queried, no migration or secret was changed, and no generation was enabled. The Worker guard remains active.
 
+
+
+
+## Candidate D — Xyran local image-safety SDK — 29 November 2026
+
+Repository: https://github.com/mingshenhk/xyran
+Package: https://pypi.org/project/xyran/1.3.0/
+Model: https://huggingface.co/MingSafeR/xyran-image-safety
+
+What appears useful:
+- The SDK declares Apache-2.0; its README says the bundled third-party ONNX model is redistributed under MIT metadata.
+- The published 1.3.0 package includes a roughly 21.1 MB wheel and bundles a pinned ONNX model, so model weights are not downloaded at inference time.
+- The README identifies the model source commit as `eb8b0b203952b70db191e990217174af4af39767`, file `onnx/image-safety-classifier-s.onnx`, size 23,701,765 bytes, SHA-256 `fef443ed68ae25ed693b6fef9e456071692ed3963cff4168acb39c3de6f017e7`.
+- It offers local CPU inference and frame-aware scanning for GIF/WebP animations. Its stated scores cover sexual and graphic image risk.
+
+Why it is not production-cleared:
+- It is an image classifier, not a prompt moderation model. Its documented score set is limited and does not establish comprehensive coverage of all ASTRA policy areas.
+- GIF/WebP animation scanning is not proof of MP4/video moderation. The default smart animation strategy is explicitly non-exhaustive for longer animations; ASTRA would need to require an exhaustive scan or treat incomplete coverage as indeterminate.
+- The project itself warns that false positives and false negatives occur, and that results vary across photography, anime/manga, illustrations, and AI-generated images. This is especially relevant to ASTRA's intended illustration-heavy output.
+- PyPI reports the 1.3.0 release as Beta, uploaded September 7, 2026, by one maintainer, with no release provenance attestation. Package metadata alone does not independently establish the integrity of the bundled package or the suitability of its thresholds.
+- No independent ASTRA-specific evaluation has been run. The model has not been installed, downloaded, or executed.
+
+Decision: promising candidate for a strictly local, non-production image-signal experiment after source/package review, but not a standalone production moderator and not a complete prompt+image+video safety service. No install, download, license acceptance, service configuration, or generation activation is authorized by this audit. Keep the Worker generation guard unchanged.
+
