@@ -9,7 +9,6 @@ from unittest.mock import Mock, patch
 from sandbox_adapter import SandboxGenerationAdapter
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
 from sandbox_policy import SandboxConfig
-from gpu_launch_lock import GpuLaunchLock
 from worker_runner import GenerationError
 
 
@@ -17,8 +16,35 @@ def future_launch_expiry():
     return (datetime.now(timezone.utc) + timedelta(seconds=60)).isoformat()
 
 
+class FakeGpuLaunchLock:
+    """In-process test double; real flock behavior is tested separately on POSIX."""
+    def __init__(self, path, *, timeout_seconds=30.0):
+        self.path = Path(path)
+        self._held = False
+
+    @property
+    def is_held(self):
+        return self._held
+
+    def acquire(self):
+        self._held = True
+        return self
+
+    def release(self):
+        self._held = False
+
+    def __enter__(self):
+        return self.acquire()
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.release()
+
+
 class SandboxGenerationAdapterTests(unittest.TestCase):
     def setUp(self):
+        self.lock_patcher = patch("sandbox_adapter.GpuLaunchLock", FakeGpuLaunchLock)
+        self.lock_patcher.start()
+        self.addCleanup(self.lock_patcher.stop)
         self.executor = Mock(spec=DockerSandboxExecutor)
         self.model = {
             "model_id": "astra-test-image",
