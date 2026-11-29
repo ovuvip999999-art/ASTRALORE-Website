@@ -529,7 +529,7 @@ returns setof public.astra_generation_jobs
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $
+as $gpu_claim$
 declare
   v_device public.astra_gpu_devices;
   v_profile public.astra_model_resource_profiles;
@@ -701,7 +701,7 @@ comment on table public.astra_gpu_reservations is
 
   return next v_job;
 end;
-$$;
+$gpu_claim$;
 
 revoke all on function public.astra_claim_generation_job_on_gpu(text,text,text,text,integer)
   from public, anon, authenticated;
