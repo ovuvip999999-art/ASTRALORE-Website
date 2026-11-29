@@ -1031,3 +1031,14 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Push workflow `46228142644` and PR workflow `46228146137` both completed successfully. Each run passed both `syntax` and `model-server`. Both Cloudflare Pages checks on the PR head completed successfully as branch previews; these are not production deployments.
 - PR #20 was rechecked: OPEN, DRAFT, NOT MERGED; head `feature/astra-creative-skills`, base `feature/astra-cloud-memory`, current head `000a73679fe8ae5efdb915a76fb86efa5df77612`.
 - Verification is code/CI-only. No real GPU host or Docker daemon performed reconciliation. No model weights, moderation service, production secrets, migrations, production deployment, or inference were used. Image/video generation remains blocked by the Worker hard stop.
+
+
+## GPU reconciliation mixed-container regression coverage — CI verified, 29 November 2026
+
+- Added tests proving that a reservation with multiple labelled containers is not confirmed stopped if any inspected container is running, and that an unrecognized Docker `.State.Running` response fails closed without calling the confirmation API.
+- The first test run exposed a test-fixture escaping error: the mocked Docker list contained literal backslash-n text instead of separate container IDs. Corrected the fixture in commit `e422e494b170fb255192b9bf181132ac22da81d7`; no production code change was needed.
+- Test commits: initial regression tests `c838331f0bda197a638c8fbb5b730465633be92c`; fixture correction `e422e494b170fb255192b9bf181132ac22da81d7`.
+- Initial runs `46228444244` and `46228448388` failed only on the malformed new test fixture; the failure was inspected and corrected.
+- Corrected commit passed both push run `46228494662` and PR run `46228498281`: syntax and model-server jobs succeeded. Both Pages branch-preview checks also completed successfully.
+- PR #20 remains OPEN, DRAFT, NOT MERGED; base `feature/astra-cloud-memory`; current head `e422e494b170fb255192b9bf181132ac22da81d7`.
+- CI validates mocked Docker-state handling only. No real GPU host/Docker reconciliation, model weights, moderation provider, migration, secret, production deployment, or inference. Generation remains blocked.
