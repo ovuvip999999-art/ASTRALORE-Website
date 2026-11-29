@@ -656,3 +656,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - CI for the cleanup changes is running; do not mark the suite green until the model-server and syntax jobs complete.
 - The scheduler's existing PostgreSQL regression coverage documents expired-lease requeue with indefinite reservation quarantine and later host reconciliation. This is the crash/heartbeat-loss backstop; real host reconciliation still requires an authorized GPU host and operator verification.
 - This remains source and mocked-test work only. No Docker daemon, GPU, model weights, moderation service, production migration, secret, deployment, or generation activation was used.
+
+## Quarantine heartbeat race correction — 29 November 2026
+
+- The prior Docker cleanup/quarantine implementation passed both CI jobs on run `46227767929` (syntax and model-server).
+- A further concurrency review found a narrow cancellation race: the heartbeat loop previously returned on `cancel_requested` before the worker could set its reservation-hold flag after receiving `SANDBOX_CLEANUP_UNCONFIRMED`.
+- Corrected behavior: cancellation now sets the inference cancellation event but does not terminate lease supervision. Normal job processing stops the heartbeat in its ordinary `finally`; quarantine leaves it running. Heartbeat transport failure still stops supervision and relies on the scheduler's expired-lease quarantine backstop.
+- Added a deterministic threaded regression test that delivers cancellation first, sets the quarantine flag afterward, and verifies a subsequent heartbeat still occurs.
+- Code commits: heartbeat fix `909a237d1028b329e5dd73d1f3ea3a1778afac37`; regression test `73c85a3851b780342c916ca78c09b1d52da53d4b`; test import cleanup `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
+- CI for the race correction is pending; do not treat it as verified until the latest model-server job passes.
+- This remains CPU-only mocked concurrency coverage. No real Docker daemon, GPU host, production queue, model weights, moderation service, migration, secret, or inference was used.
