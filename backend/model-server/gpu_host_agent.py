@@ -156,7 +156,7 @@ class GpuHostAgent:
         if not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", reservation_id):
             raise GpuHostAgentError("GPU reconciliation returned an invalid reservation ID.")
         raw = self._command([
-            self.config.docker_executable, "ps", "-aq",
+            self.config.docker_executable, "ps", "-aq", "--all",
             "--filter", "label=astra.reservation_id=" + reservation_id,
         ])
         container_ids = [line.strip() for line in raw.splitlines() if line.strip()]
