@@ -139,7 +139,7 @@ class SD35MediumAdapter:
         try:
             pipeline = pipeline_class.from_pretrained(
                 str(local_dir),
-                dtype=torch_module.float16,
+                torch_dtype=torch_module.float16,
                 local_files_only=True,
                 use_safetensors=True,
             )
