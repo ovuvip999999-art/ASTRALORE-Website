@@ -146,3 +146,12 @@ The migration review also needs to preserve the job lease, not just the reservat
 - Row-lock order must be globally documented and followed by every RPC/trigger path. Proposed order: job row, reservation row, device row. Any existing claim function that locks device before job (or vice versa) must be reconciled to avoid deadlocks; PostgreSQL concurrency tests must prove it.
 
 These cases are required migration design constraints, not optional polish. No implementation or migration was created in this review.
+
+## PostgreSQL and runtime test-harness findings — 29 November 2026
+
+- A real PostgreSQL integration harness already exists in backend/model-server/test_queue_postgres.py. It applies migrations 0010 through 0020 to an isolated test database from ASTRA_TEST_DATABASE_URL and has helpers for registering test GPU devices/profiles, enqueuing jobs, and claiming jobs. New migration 0021 must be added to this ordered migration list; add transactional/concurrency tests here rather than relying only on string assertions in test_queue_migration.py.
+- backend/model-server/test_queue_migration.py is a static SQL contract suite. It currently reads migration files 0010 through 0020. Extend it with explicit contract checks for launch-state constraints, worker-only begin/mark-running RPC grants, host-agent-only revoke/confirm RPC grants, both expiry paths excluding active intents, and no direct table grants.
+- The trusted entrypoint at backend/model-server/astra_sandbox_entrypoint.py currently imports runtime_registry, sd35_adapter and wan21_adapter at module import time (lines 15–17), before main() and before any request validation. Therefore merely adding an authorization check inside main() would be too late to meet the pre-import requirement. The implementation must split a tiny bootstrap module with only standard-library imports from the model runtime, validate scoped launch authorization first, and only then import runtime_registry/adapters. Add a subprocess test that makes those imports fail/record a marker and proves invalid authorization exits before any import side effect.
+- The optional Docker host integration fixture uses a separate test-only entrypoint; do not treat its success as evidence that production runtime authorization is enforced. Add an explicit test for the production entrypoint and keep the host fixture separate.
+
+These are direct source observations. They do not imply the new migration or runtime gate exists yet.
