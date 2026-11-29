@@ -673,3 +673,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Verified tested code head: `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
 - The PR head subsequently advanced with checkpoint-only documentation commits; no code changed after the tested code head at this checkpoint update.
 - CI validates mocked worker concurrency and model-server tests, not real host/GPU lease behavior. Operator-controlled host reconciliation remains required before any quarantined reservation can be safely released.
+
+
+## GPU host reconciliation includes stopped labelled containers — CI verified (29 November 2026)
+
+- Updated `gpu_host_agent.py` to list reservation-labelled Docker containers with `docker ps -aq --all`. The prior command could omit stopped containers because Docker's default list is running-only.
+- Existing reconciliation then inspects each returned container's state and refuses to confirm the reservation stopped while any matching container is still running. Docker inspection errors remain fail-closed.
+- Code commit: `e566537c4dca87654a8999389561645479b4918c`; regression assertion commit: `000a73679fe8ae5efdb915a76fb86efa5df77612`.
+- Push run `46228142644` and PR run `46228146137` both passed `syntax` and `model-server` jobs. The model-server job completed compile and authentication/readiness test steps.
+- PR branch Pages preview checks completed successfully; no production deployment was performed.
+- This is mocked/unit CI coverage only. No actual GPU host, Docker daemon, or reservation reconciliation was exercised. No model download, moderation provider, migration, secret, deployment, or inference. Generation remains disabled.
