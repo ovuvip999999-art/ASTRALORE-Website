@@ -1104,3 +1104,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - CI for head `67b1ce0acbf21fbeecb5b8d620111ac924b021cf`: push run `46230654152` and PR run `46230657543`; both syntax and model-server jobs completed successfully.
 - PR #20 remains open, draft, unmerged; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
 - Important: the lock is not yet integrated into worker launch or host-agent reconciliation, and durable database launch intent is still absent. Do not enable GPU workers/reconciliation or relax the creative-generation hard stop. No migration applied, host configured, secret provisioned, model downloaded, or inference performed.
+
+
+## GPU launch-lock path hardening — 29 November 2026
+
+- Hardened `gpu_launch_lock.py`: lock parent directory must be owned by the effective user and not group/world writable; every path component is checked for symlink resolution; `..` traversal is rejected; lock file remains a single-link regular file with mode 0600.
+- Added regression tests for unsafe directory permissions, symlinked directory components, hard-linked lock files, and path traversal, in addition to independent-process mutual exclusion and timeout tests.
+- Commits: `e0eb071e4fd28e411437f138ed6ebbcf2a8df5ae`, `b0d63ebf91facdf03d683802844b88a7f8dbcfe0`, `12e39c06b90e7e1abd1982b11864bc12896b0d1a`, `d2faf3a1c89bf12d61cb00738e818f047994817b`, `ebf5614f767d2a7993a8477ebae10f48e9431608`.
+- CI for latest code commit `ebf5614f767d2a7993a8477ebae10f48e9431608`: push run `46231202260` and PR run `46231206559`; syntax and model-server jobs passed in both.
+- This remains the lock primitive only; it is not integrated into worker/host-agent launch paths and does not replace durable database launch intent. Keep GPU worker/reconciliation disabled and creative generation blocked.
