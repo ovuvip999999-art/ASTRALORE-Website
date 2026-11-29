@@ -644,3 +644,15 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - GitHub Actions run `46227250330` completed successfully: `syntax` and `model-server` jobs both passed. The model-server job completed the full configured compile and test steps, including the sandbox timeout regression.
 - This is CPU-only mocked-process coverage. It does not prove Docker daemon cleanup, real host isolation, GPU execution, or model inference.
 - No Docker host, GPU, model weights, moderation classifier, production migration, secret, deployment, or generation activation was used.
+
+
+## Confirmed sandbox cleanup and GPU reservation quarantine — 29 November 2026
+
+- The Docker executor now performs one authoritative `docker rm -f` in its cleanup path and requires a successful Docker exit status before returning generated output or treating cleanup as confirmed.
+- If Docker does not confirm removal, the executor raises the distinct non-retryable `SANDBOX_CLEANUP_UNCONFIRMED` condition. The sandbox adapter converts this into a reservation-hold signal rather than an ordinary inference failure.
+- The worker does not call the queue failure endpoint for this condition (which could release the GPU reservation). It enters quarantine, stops claiming new jobs, and continues its lease heartbeat; a cancellation request does not end that heartbeat while cleanup remains unconfirmed.
+- Added regression tests for Docker removal failure, adapter propagation of the reservation-hold signal, and worker quarantine/no-new-claim behavior.
+- Code commits: executor `ce25863d0ebc8eafb3c0431b522927a9f2016ea9`; reservation-hold error contract `4d4af55d959f6e8b741bd3db39de9ce593023a18`; adapter `4ee80f1befa4d627680f8a469e2c5a1f282b0733`; worker `1f9634f71d00daca3f189358bf6baa50d68dd1aa`; executor regression test `633237f5dd67da0eb2ab113b22327c526179c6c5`; adapter regression test `5d6f66546b38aeda80b0bbecd5fd5a4beecab99f`; worker regression test `4dd0eb28addd7abed3403bb34934851f4d606d19`; single-removal correction `c6756a8e1eb8c2ddcf5b9fb5ebe38b8b76b9536d`.
+- CI for the cleanup changes is running; do not mark the suite green until the model-server and syntax jobs complete.
+- The scheduler's existing PostgreSQL regression coverage documents expired-lease requeue with indefinite reservation quarantine and later host reconciliation. This is the crash/heartbeat-loss backstop; real host reconciliation still requires an authorized GPU host and operator verification.
+- This remains source and mocked-test work only. No Docker daemon, GPU, model weights, moderation service, production migration, secret, deployment, or generation activation was used.
