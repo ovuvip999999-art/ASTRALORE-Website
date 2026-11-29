@@ -315,7 +315,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = public, pg_temp
-as $$
+as $abort_intent$
 declare
   v_job public.astra_generation_jobs;
   v_reservation public.astra_gpu_reservations;
@@ -373,7 +373,7 @@ begin
     where id = p_job_id;
   return true;
 end;
-$;
+$abort_intent$;
 
 create or replace function public.astra_list_gpu_launch_intent_candidates(
   p_host_id text
