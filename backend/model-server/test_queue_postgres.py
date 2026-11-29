@@ -1177,5 +1177,33 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (host_id, gpu_uuids[0], stale["gpu_reservation_id"], intent["launch_intent_nonce"]),
             ).fetchone()["ok"])
 
+    def test_concurrent_begin_requests_reuse_one_exact_launch_nonce(self):
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-launch-idempotency-0001")
+            claimed = self.claim_on_gpu(service, "gpu-launch-idempotency-worker", host_id, gpu_uuid)
+
+        def begin():
+            with self.connect("service_role") as service:
+                row = service.execute(
+                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                    (
+                        claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                        "gpu-launch-idempotency-worker", host_id, gpu_uuid,
+                    ),
+                ).fetchone()
+                return row["launch_intent_nonce"]
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            nonces = list(pool.map(lambda _: begin(), range(2)))
+        self.assertEqual(nonces[0], nonces[1])
+        with self.connect() as admin:
+            row = admin.execute(
+                "select launch_state, launch_intent_nonce from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+        self.assertEqual(row["launch_state"], "launch_pending")
+        self.assertEqual(str(row["launch_intent_nonce"]), str(nonces[0]))
+
 if __name__ == "__main__":
     unittest.main()
