@@ -533,6 +533,7 @@ test("ASTRA self-hosted adapter enforces the response cap when Content-Length is
       registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
       /response is oversized/
     );
+    assert.equal(cancelled, true, "oversized response stream should be cancelled immediately");
   } finally {
     globalThis.fetch = originalFetch;
   }
