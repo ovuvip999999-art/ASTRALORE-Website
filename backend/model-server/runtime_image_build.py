@@ -63,11 +63,6 @@ def build_runtime_image(
         "--file", "Dockerfile.runtime", ".",
     ]
     inspect = [docker_executable, "image", "inspect", "--format", "{{.Id}}", local_tag]
-    smoke = [
-        docker_executable, "run", "--rm", "--network", "none",
-        "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=67108864",
-        "--entrypoint", "python", local_tag, "-c", SMOKE_TEST,
-    ]
     try:
         runner(
             build,
@@ -80,24 +75,13 @@ def build_runtime_image(
             check=True,
             shell=False,
         )
-        result = runner(
-            smoke,
-            stdin=subprocess.DEVNULL,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.STDOUT,
-            text=True,
-            timeout=180,
-            check=True,
-            shell=False,
-        )
     except subprocess.TimeoutExpired:
         raise RuntimeBuildError("RUNTIME_BUILD_OR_SMOKE_TEST_TIMED_OUT") from None
     except Exception:
         raise RuntimeBuildError("RUNTIME_BUILD_OR_SMOKE_TEST_FAILED") from None
 
-    output = getattr(result, "stdout", "")
-    if "ASTRA_RUNTIME_COMPAT_OK" not in output:
-        raise RuntimeBuildError("RUNTIME_SMOKE_TEST_OUTPUT_INVALID")
+    # Resolve the mutable build tag once, then smoke-test by immutable ID so a
+    # concurrent tag change cannot make the reported ID differ from the image tested.
     try:
         inspected = runner(
             inspect,
@@ -117,6 +101,31 @@ def build_runtime_image(
     image_id = raw_image_id.strip()
     if not IMAGE_ID_RE.fullmatch(image_id):
         raise RuntimeBuildError("RUNTIME_IMAGE_ID_INVALID")
+
+    smoke = [
+        docker_executable, "run", "--rm", "--network", "none",
+        "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=67108864",
+        "--entrypoint", "python", image_id, "-c", SMOKE_TEST,
+    ]
+    try:
+        result = runner(
+            smoke,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            timeout=180,
+            check=True,
+            shell=False,
+        )
+    except subprocess.TimeoutExpired:
+        raise RuntimeBuildError("RUNTIME_BUILD_OR_SMOKE_TEST_TIMED_OUT") from None
+    except Exception:
+        raise RuntimeBuildError("RUNTIME_BUILD_OR_SMOKE_TEST_FAILED") from None
+
+    output = getattr(result, "stdout", "")
+    if "ASTRA_RUNTIME_COMPAT_OK" not in output:
+        raise RuntimeBuildError("RUNTIME_SMOKE_TEST_OUTPUT_INVALID")
     return {
         "local_tag": local_tag,
         "image_id": image_id,
