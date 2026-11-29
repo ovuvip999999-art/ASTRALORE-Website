@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 IMAGE_DIGEST_RE = re.compile(r"^[A-Za-z0-9._/-]+@sha256:[0-9a-f]{64}$")
+IMAGE_ID_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 GPU_DEVICE_RE = re.compile(r"^[0-9]{1,3}$")
 MIN_MEMORY = 4 * 1024**3
 MAX_MEMORY = 128 * 1024**3
@@ -57,8 +58,12 @@ def _directory(value: str | Path, label: str) -> Path:
 def validate_config(config: SandboxConfig) -> tuple[Path, SandboxLimits]:
     if not isinstance(config, SandboxConfig):
         raise SandboxPolicyError("An explicit sandbox configuration is required.")
-    if not isinstance(config.image, str) or not IMAGE_DIGEST_RE.fullmatch(config.image):
-        raise SandboxPolicyError("Sandbox image must be pinned by an immutable SHA-256 digest.")
+    if not isinstance(config.image, str) or not (
+        IMAGE_DIGEST_RE.fullmatch(config.image) or IMAGE_ID_RE.fullmatch(config.image)
+    ):
+        raise SandboxPolicyError(
+            "Sandbox image must be pinned by a repository digest or immutable Docker image ID."
+        )
     if not isinstance(config.docker_executable, str) or not config.docker_executable.strip():
         raise SandboxPolicyError("A Docker executable is required.")
     if not isinstance(config.gpu_device, str) or not GPU_DEVICE_RE.fullmatch(config.gpu_device):
