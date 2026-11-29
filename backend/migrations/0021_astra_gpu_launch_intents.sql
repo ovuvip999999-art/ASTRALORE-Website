@@ -356,7 +356,7 @@ create or replace function public.astra_list_gpu_launch_intent_candidates(
 )
 returns table(reservation_id uuid, gpu_uuid text, job_id uuid,
               launch_state text, launch_intent_nonce uuid,
-              launch_intent_expires_at timestamptz)
+              launch_intent_expires_at timestamptz, lease_expired boolean)
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -367,7 +367,8 @@ begin
   end if;
   return query
     select r.id, d.gpu_uuid, r.job_id, r.launch_state,
-           r.launch_intent_nonce, r.launch_intent_expires_at
+           r.launch_intent_nonce, r.launch_intent_expires_at,
+           (j.lease_expires_at <= now())
     from public.astra_gpu_reservations r
     join public.astra_gpu_devices d on d.id = r.gpu_device_id
     join public.astra_generation_jobs j on j.id = r.job_id
