@@ -114,3 +114,18 @@ The pinned upstream source tree was inspected directly at commit `5c2c734fe57747
 - `src/openmoderate/video.py` reports `truncated` and `stopped_early` separately. Its result's `is_safe` property is based on absence of detected segments and does not itself require a complete scan. ASTRA's adapter must independently reject either incomplete condition and must never rely on `is_safe` alone.
 
 Decision unchanged: no installation or weight download. The candidate remains unsuitable as ASTRA's sole production moderation provider. A non-production experiment would require an independently resolved lockfile/SBOM, immutable artifact verification, sandboxing of native video decoding, and independent safety coverage. No production integration is authorized.
+
+
+
+## Cloudflare-hosted moderation route audit — 29 November 2026
+
+- Confirmed the account owner reports the Cloudflare Workers plan is Free. Official Workers AI documentation states a shared 10,000-Neuron daily allocation on Workers Free; when exhausted, further inference requests fail with account-limit error 3036 / HTTP 429. The allocation resets at 00:00 UTC. This is an account-wide service limit, not an ASTRA-reserved allowance.
+- Confirmed the existing image model ID `@cf/black-forest-labs/flux-2-klein-4b` is listed as Cloudflare-hosted and its documented multipart invocation matches the ASTRA adapter's payload contract. Current published output pricing is 26.05 Neurons per 512×512 output tile. Approximate output-only planning: a 1024×1024 image covers four 512×512 tiles (about 104.2 Neurons); larger aspect ratios may cover more tiles. Actual billed usage should be checked in the Cloudflare dashboard; do not treat the estimate as an account usage reading.
+- Evaluated Cloudflare-hosted safety-related options at catalog level:
+  - `@cf/meta/llama-guard-3-8b` is explicitly described as a text prompt/response safety classifier. Its documented contract does not establish inspection of image bytes, so it cannot be the sole generated-image moderation provider.
+  - Cloudflare's current vision catalog includes general image-understanding models (for example Moondream) and general Image Classification models (for example ResNet-50). Their published descriptions do not establish a validated safety taxonomy, decision thresholds, or reliable coverage for sexual content, self-harm, graphic imagery, and other ASTRA policy categories. Captioning/classifying an image generally is not equivalent to a validated moderation classifier.
+  - A multimodal decision model being able to accept images is not, by itself, evidence of moderation accuracy. It would require an explicit safety taxonomy, validation dataset, adversarial testing, calibrated thresholds, and fail-closed integration before consideration.
+- Decision: no Cloudflare-hosted candidate is approved as ASTRA's complete prompt + generated-image + generated-video moderation service on the evidence reviewed. Do not replace the current fail-closed gate with Llama Guard text-only checks or generic vision captions.
+- Cost note: the Free-plan hard quota prevents Workers AI usage from silently becoming paid overage while the account remains on Workers Free. It does not reserve capacity for ASTRA; all Workers AI workloads on the account share the same daily pool. ASTRA still needs a conservative local creative-use cap to preserve capacity for chat and other account workloads.
+- No live model was called, no model or moderation weights were downloaded, no account usage was queried, no migration or secret was changed, and no generation was enabled. The Worker guard remains active.
+
