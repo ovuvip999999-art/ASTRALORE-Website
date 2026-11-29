@@ -122,7 +122,7 @@ class SandboxExecutorTests(unittest.TestCase):
         def run_command(command, **kwargs):
             self.commands.append(command)
             if command[1] == "inspect":
-                return Mock(returncode=0, stdout=f"{container_id}|true\\n")
+                return Mock(returncode=0, stdout=f"{container_id}|true\n")
             if command[1] == "cp":
                 Path(command[3], "result.png").write_bytes(b"valid-test-image")
             return Mock(returncode=0, stdout="")
@@ -219,7 +219,7 @@ class SandboxExecutorTests(unittest.TestCase):
         def run_command(command, **kwargs):
             self.commands.append(command)
             if command[1] == "inspect":
-                return Mock(returncode=0, stdout=f"{container_id}|true\\n")
+                return Mock(returncode=0, stdout=f"{container_id}|true\n")
             if command[1] == "cp":
                 Path(command[3], "result.png").write_bytes(b"valid-test-image")
             return Mock(returncode=0, stdout="")
