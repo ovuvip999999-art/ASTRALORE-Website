@@ -629,3 +629,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - This complements existing cancellation and non-zero-exit tests; it does not claim that Docker has been exercised on a real host.
 - Test commit: 0c1c01eb5b84186cf728e2d19da25ce5cd3c01fc.
 - CI verification pending. No Docker daemon, GPU, model weights, host credentials, or runtime image were used.
+
+
+## Timeout test fixture correction — 29 November 2026
+
+- The first timeout regression run failed because the test configured a 0.01-second container timeout, below the sandbox policy's 30-second minimum. The production policy correctly rejected the test setup before execution.
+- Corrected the test to use the permitted 30-second configuration and a deterministic mocked monotonic clock to exercise the timeout branch immediately, without waiting 30 seconds.
+- Corrective test commit: 94c37ccfe9b14521345a0c26bd988e4329ae81fc. CI verification pending.
