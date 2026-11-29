@@ -294,8 +294,8 @@ The model server independently rechecks readiness before accepting `POST /v1/job
 ## First model-specific local video adapter: Wan2.1 T2V 1.3B
 
 - Added `wan21_adapter.py` for the Diffusers-format `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` candidate.
-- Requires the exact model ID, video modality, `wan-video` runtime, Apache-2.0 license identifier plus owner review attestation, CUDA with bfloat16 support, manifest-declared free VRAM, and a fully enumerated local model directory whose file hashes are rechecked before load.
-- Loads the VAE in float32 and pipeline in bfloat16, local-files-only and safetensors-only; configures the 480p scheduler flow shift and requires CPU offload.
+- Requires the exact model ID/revision, video modality, `wan-video` runtime, the narrow code-owned Apache-2.0 exception for that exact Wan revision (or owner review for other models), a supported CUDA precision selected by trusted image configuration, manifest-declared free VRAM, and a fully enumerated local model directory whose file hashes are rechecked before load.
+- Loads the VAE in float32 and pipeline in the trusted image-selected BF16 (default) or explicitly configured FP16 mode, local-files-only and safetensors-only; configures the 480p scheduler flow shift and requires CPU offload. FP16 is not selectable by a job or browser request.
 - Initial output is fixed at 832×480, 81 frames at 16 fps (about 5.06 seconds), one MP4. The worker checks actual probed duration against the requested duration within 250 ms before upload.
 - Generation is bounded to 20–50 inference steps, one output, bounded guidance and deterministic seed; denoising callbacks observe cancellation.
 - Added a code-owned factory for the verified runtime registry and mocked tests. No model weights or GPU runtime were downloaded/installed and no actual video inference was run.
@@ -312,7 +312,7 @@ The upstream Diffusers Wan guide reports about 13 GB VRAM for its T2V example; u
 
 ## Container sandbox policy foundation
 
-`sandbox_policy.py` builds a Docker invocation for a future model worker. It requires an administrator-pinned image digest and explicit GPU device, mounts verified model files read-only, disables networking, makes the container root filesystem read-only, drops Linux capabilities, uses a non-root UID, enables no-new-privileges, and applies Docker memory/swap, CPU, PID, shared-memory and bounded tmpfs output limits. The tmpfs output volume is capped at 512 MiB and writable only by the runtime UID.
+`sandbox_policy.py` builds a Docker invocation for a future model worker. It requires an administrator-pinned repository digest or immutable local Docker image ID and explicit GPU device, mounts verified model files read-only, disables networking, makes the container root filesystem read-only, drops Linux capabilities, uses a non-root UID, enables no-new-privileges, and applies Docker memory/swap, CPU, PID, shared-memory and bounded tmpfs output limits. The tmpfs output volume is capped at 512 MiB and writable only by the runtime UID.
 
 `build_execution_plan` also exposes a wall-clock deadline for the parent supervisor to enforce. **This is a policy/command-builder foundation only:** it does not launch Docker, enforce the parent timeout, isolate the existing in-process worker, or prove that a deployment host is hardened. It is not wired into `GenerationWorker`; the current worker runner still invokes its injected adapter in-process. Do not enable a worker or generation until a separate supervised container executor is integrated and tested on the target Linux/GPU host.
 
@@ -337,7 +337,7 @@ docker build \
   -t astra-model-runtime:local .
 ```
 
-The build checks the PyTorch/CUDA version, installs the exact direct dependency pins from `requirements-runtime.txt`, runs `pip check`, compiles the trusted modules, and checks runtime imports. This definition has **not** been built or tested on a CUDA host yet. The final built image must itself be pushed to an approved private registry, inspected, and referenced by its immutable SHA-256 digest in `SandboxConfig`; a mutable tag is not accepted by the executor.
+The build checks the PyTorch/CUDA version, installs the exact direct dependency pins from `requirements-runtime.txt`, runs `pip check`, compiles the trusted modules, and checks runtime imports. This definition has **not** been built or tested on a CUDA host yet. For a local, non-production GPU validation, the builder returns the immutable Docker image ID and the same ID is used for image inspection, CUDA preflight, and sandbox execution; no registry push is needed. For production GPU scheduling, publish through the approved registry process and use the repository-returned immutable SHA-256 digest in the model profile/queue admission path. Mutable tags and ordinary local tags are never accepted as sandbox image identities.
 
 The parent worker supplies `python -m astra_sandbox_entrypoint`, a bounded one-job JSON request, and the GPU device. The container runs without network access, with a read-only model mount, bounded writable tmpfs output, a non-root UID, and resource limits from the sandbox policy. The API server and worker remain separate from this image.
 
@@ -368,17 +368,17 @@ This test exercises the real Docker CLI lifecycle, restricted GPU device request
 
 ### Read-only GPU host preflight
 
-Before enabling a real worker on a controlled Linux GPU host, run the read-only preflight against the final digest-pinned runtime image and administrator-controlled model directory:
+Before enabling a real worker on a controlled Linux GPU host, run the read-only preflight against an immutable local image ID (for local validation) or repository digest (for a production image), plus the administrator-controlled model directory:
 
 ```bash
 python host_preflight.py \
-  --image "registry.example/astra/model-runtime@sha256:<verified-image-digest>" \
+  --image "sha256:<64-hex-local-image-id>" \
   --model-root "/srv/astra/models" \
   --gpu-device "0" \
   --min-vram-mb 16000
 ```
 
-It checks Docker daemon availability, confirms the exact image digest is present locally, verifies the selected NVIDIA device has the required total and currently free VRAM, then starts a short-lived network-disabled/read-only container using only that GPU. Inside the container it verifies the pinned CUDA runtime, initializes CUDA, performs a small GPU matrix multiplication, synchronizes, and requires the exact `ASTRA_CUDA_GPU_OK` success marker. The container is removed automatically; no model directory is mounted and no model weights are loaded. This is a CUDA execution smoke test, not an inference or production-host security certification. The VRAM threshold must come from the reviewed model manifest and actual benchmark requirements; the example value is illustrative, not a recommendation for SD3.5 or Wan.
+It checks Docker daemon availability, confirms the exact local Docker image ID or repository digest is present and verified, verifies the selected NVIDIA device has the required total and currently free VRAM, then starts a short-lived network-disabled/read-only container using only that GPU. Inside the container it verifies the pinned CUDA runtime, initializes CUDA, performs a small GPU matrix multiplication, synchronizes, and requires the exact `ASTRA_CUDA_GPU_OK` success marker. The container is removed automatically; no model directory is mounted and no model weights are loaded. This is a CUDA execution smoke test, not an inference or production-host security certification. The VRAM threshold must come from the reviewed model manifest and actual benchmark requirements; the example value is illustrative, not a recommendation for SD3.5 or Wan.
 
 
 ## Separate worker process and moderation service integration
@@ -390,7 +390,7 @@ Required worker environment:
 - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`
 - `ASTRA_MODERATION_URL`, `ASTRA_MODERATION_TOKEN`
 - `ASTRA_MODEL_ROOT`, `ASTRA_RUNTIME_MANIFEST_PATH`
-- `ASTRA_RUNTIME_IMAGE` (immutable image digest), `ASTRA_GPU_DEVICE`
+- `ASTRA_RUNTIME_IMAGE` (immutable local Docker image ID for local validation, or repository digest for production), `ASTRA_GPU_DEVICE`
 - `ASTRA_WORKER_ID`, `ASTRA_WORKER_OUTPUT_ROOT`
 
 Optional resource settings are `ASTRA_SANDBOX_MEMORY_BYTES`, `ASTRA_SANDBOX_CPU_COUNT`, `ASTRA_SANDBOX_PIDS`, `ASTRA_SANDBOX_TIMEOUT_SECONDS`, `ASTRA_SANDBOX_OUTPUT_BYTES`, `ASTRA_SANDBOX_SHM_BYTES`, `ASTRA_WORKER_BATCH_SIZE`, `ASTRA_WORKER_LEASE_SECONDS`, and `ASTRA_WORKER_HEARTBEAT_SECONDS`. Invalid values fail startup.
@@ -412,7 +412,7 @@ Run the worker only on the authorized GPU host after the external moderation ser
 python worker_process.py
 ```
 
-The process exits with `ASTRA_WORKER_STARTUP_BLOCKED` if any required setting, model artifact, image digest, Docker daemon, GPU, VRAM or moderation configuration fails validation. It emits only fixed operational status strings; detailed credentials and raw exception text are never printed. This command has not been run against a provisioned production environment.
+The process exits with `ASTRA_WORKER_STARTUP_BLOCKED` if any required setting, model artifact, immutable image identity, Docker daemon, GPU, VRAM or moderation configuration fails validation. It emits only fixed operational status strings; detailed credentials and raw exception text are never printed. This command has not been run against a provisioned production environment.
 
 
 ## Digest-pinned CUDA runtime image build
@@ -428,7 +428,7 @@ python runtime_image_build.py \
 
 The example uses the official PyTorch Docker Hub linux/amd64 manifest digest shown on its image-layer record. Confirm it remains available from your Docker registry before building; placeholders and mutable tags are rejected. The script builds without cache, disables network access for its container import smoke test, verifies the pinned PyTorch/CUDA versions and imports the trusted runtime modules, and never pushes to a registry.
 
-A successful local build is not yet a deployable worker image: after an owner-authorized registry push, record the registry-returned immutable image digest and configure the worker with that exact digest. Then run `host_preflight.py` and the opt-in Docker/GPU integration test on the target GPU host. No digest, registry, GPU host, credentials, or paid service is assumed or invented here.
+A successful local build is suitable for local host-preflight and sandbox testing by the returned immutable Docker image ID; it is not a production scheduling identity. Production GPU scheduling still requires an owner-authorized registry publication and its repository-returned immutable image digest. Then run `host_preflight.py` and the opt-in Docker/GPU integration test on the target GPU host. No registry, GPU host, credentials, or paid service is assumed or invented here.
 
 
 ## Offline model package readiness check
@@ -603,7 +603,7 @@ Model config JSON, Safetensors headers, and shard-index JSON are opened through 
 
 ## First free-compute gate: GPU preflight notebook
 
-The repository now includes `notebooks/ASTRA_GPU_PREFLIGHT.ipynb`. It reports the interactive session's GPU model, compute capability, CUDA/PyTorch versions, bfloat16/float16 support, free/total VRAM, system RAM, and free disk. It deliberately does not download model weights, request credentials, accept a license, start a server, or upload artifacts. A successful hardware report is not proof of inference compatibility. The current Wan adapter still requires CUDA bfloat16 support; do not force float16 on an unsupported GPU without a separately reviewed and tested adapter change.
+The repository now includes `notebooks/ASTRA_GPU_PREFLIGHT.ipynb`. It reports the interactive session's GPU model, compute capability, CUDA/PyTorch versions, bfloat16/float16 support, free/total VRAM, system RAM, and free disk. It deliberately does not download model weights, request credentials, accept a license, start a server, or upload artifacts. A successful hardware report is not proof of inference compatibility. The Wan adapter supports BF16 by default and an explicit FP16 mode selected only in the trusted runtime image. The first T4 validation runbook selects FP16; the generation request cannot change precision.
 
 ## Local immutable Docker image IDs (no registry required)
 
