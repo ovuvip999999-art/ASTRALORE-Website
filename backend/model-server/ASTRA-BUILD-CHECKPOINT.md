@@ -744,3 +744,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Production entrypoint imports runtime registry/adapters at module load before `main()`. A main-level auth check is insufficient. Future implementation must add a standard-library-only bootstrap that validates scoped launch authorization before importing model adapters; test with subprocess/import side-effect marker.
 - Added findings to `GPU-LAUNCH-FENCING-DESIGN.md`, commit `3fcd498d300305443f5c4275b04ea9598f268323`.
 - No implementation/migration/database operation/deployment/host config/model download/inference. GPU agent and generation remain disabled.
+
+
+## Shared GPU launch-lock primitive checkpoint — 29 November 2026
+
+- Added `gpu_launch_lock.py`: POSIX interprocess `flock`, bounded timeout, absolute path and trusted directory/file checks, symlink rejection, regular-file ownership/link-count validation, and mode 0600.
+- Added `test_gpu_launch_lock.py`: independent spawned processes prove mutual exclusion; tests also cover timeout, symlink rejection and invalid configuration.
+- Commits `06b15f1` and `67b1ce0`. CI push run `46230654152` and PR run `46230657543` both passed syntax and model-server jobs.
+- This is only the lock primitive. It is not yet used by `sandbox_executor.py` or `gpu_host_agent.py`; it does not stop database reapers from expiring/releasing reservations. Durable launch-intent migration and RPCs, both reaper/trigger updates, worker/agent integration, and pre-import runtime authorization remain unimplemented.
+- Keep GPU agent/worker disabled and generation hard stop active. No database migration, deployment, host configuration, secret, model download or inference.
