@@ -80,3 +80,10 @@ Repository changes only. Keep PR #20 open, draft, and unmerged. Production remai
 - Regression tests now cover both malformed Content-Length headers and streamed responses that exceed the 20 MiB cap even when Content-Length is absent.
 - The adapter cancels an oversized response stream and fails closed before JSON parsing or media validation.
 - These tests exercise the transport boundary only; they do not enable or approve a model provider.
+
+
+## Paid video path removed — 29 November 2026
+
+- Removed the Cloudflare Workers AI adapter's call to `xai/grok-imagine-video`, which is metered and was estimated at USD $0.25 per second. The adapter now fails closed without invoking `env.AI.run`.
+- Added a regression test proving the paid video model is never called through that adapter.
+- This is defense in depth only. The Worker-level hard stop remains authoritative; no zero-cost video model, shared budget guarantee, moderation classifier, or live inference has been approved.
