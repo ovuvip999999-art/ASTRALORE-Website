@@ -834,3 +834,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 
 - The checkpoint-only commits on top of the verified Windows/POSIX CPU suite also passed: push run `46236925828` and PR run `46236928434`, both with `syntax`, `model-server`, and `windows-cpu` jobs successful.
 - PR #20 remains open, draft, and unmerged; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
+
+## Temporary Colab T4 CUDA validation — 29 November 2026
+
+- User-run read-only preflight detected an NVIDIA Tesla T4 (compute capability 7.5), driver 580.82.07, 15,637,086,208 bytes total VRAM, and 15,527,116,800 bytes free at the time of the check.
+- PyTorch reported `2.14.1+cu130`, CUDA build `13.0`, Python `3.13.16`; `torch.cuda.is_available()` returned true.
+- A real CUDA matrix multiplication on 2048 × 2048 tensors completed successfully; output shape was `[2048, 2048]`. Reported allocated VRAM after the test was 0.055 GiB.
+- Docker CLI and daemon were both unavailable. Therefore this notebook is **not** a valid host for ASTRA's current Docker-isolated worker, and no production host-preflight passed.
+- The official Wan2.1 T2V-1.3B model information describes an approximately 8.19 GB VRAM requirement and recommends 480p for stability; this is a vendor-reported figure, not an ASTRA measurement. The observed T4 memory is encouraging for a later isolated compatibility experiment but does not prove full pipeline fit, speed, or successful inference.
+- No packages or model weights were installed/downloaded as part of this check; no model was loaded, no inference/MP4 was produced, and generation remains disabled.
+- Next safe GPU task: verify FP16 CUDA tensor support and record the runtime's baseline/peak memory telemetry without acquiring model files. Full Wan inference remains gated on the exact runtime image, Docker/NVIDIA passthrough, artifact/licence gates, and production-ready moderation.
