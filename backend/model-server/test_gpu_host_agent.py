@@ -128,12 +128,12 @@ class GpuHostAgentTests(unittest.TestCase):
         inspected = []
         def command_runner(args, **kwargs):
             if args[1:3] == ["ps", "-aq"]:
-                return Mock(returncode=0, stdout="abcdef012345\\n123456abcdef\\n")
+                return Mock(returncode=0, stdout="abcdef012345\n123456abcdef\n")
             if args[1] == "inspect":
                 inspected.append(args[-1])
-                state = "false\\n" if args[-1] == "abcdef012345" else "true\\n"
+                state = "false\n" if args[-1] == "abcdef012345" else "true\n"
                 return Mock(returncode=0, stdout=state)
-            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
 
         agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
         result = agent.run_once()
@@ -152,10 +152,10 @@ class GpuHostAgentTests(unittest.TestCase):
 
         def command_runner(args, **kwargs):
             if args[1:3] == ["ps", "-aq"]:
-                return Mock(returncode=0, stdout="abcdef012345\\n")
+                return Mock(returncode=0, stdout="abcdef012345\n")
             if args[1] == "inspect":
-                return Mock(returncode=0, stdout="unknown\\n")
-            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\\n")
+                return Mock(returncode=0, stdout="unknown\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
 
         agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
         with self.assertRaises(GpuHostAgentError):
