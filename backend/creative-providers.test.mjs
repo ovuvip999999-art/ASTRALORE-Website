@@ -449,3 +449,36 @@ test("ASTRA self-hosted provider errors do not expose response bodies or credent
     globalThis.fetch = originalFetch;
   }
 });
+
+test("ASTRA self-hosted adapter rejects oversized and non-JSON model responses", async () => {
+  const originalFetch = globalThis.fetch;
+  try {
+    for (const response of [
+      new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "application/json", "Content-Length": String(20 * 1024 * 1024 + 1) }
+      }),
+      new Response("{}", {
+        status: 200,
+        headers: { "Content-Type": "text/plain" }
+      }),
+      new Response("not-json", {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      })
+    ]) {
+      globalThis.fetch = async () => response;
+      const registry = createCreativeProviderRegistry({
+        ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+        ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+        ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+      });
+      await assert.rejects(
+        registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+        /oversized|content type|invalid JSON/i
+      );
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
