@@ -1094,3 +1094,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Added these concrete harness findings to `GPU-LAUNCH-FENCING-DESIGN.md`, commit `3fcd498d300305443f5c4275b04ea9598f268323`.
 - CI run `46229425525` was started for prior checkpoint commit `62864938684e2ef2fe30120ad5ea6a19c4a67615`; it was still in progress at last poll. The prior run `46229301635` for commit `82828c185708c2ae397a0bc8a2d2e20745676bba` passed both jobs. No CI claim is made for the newer design-only commits.
 - Documentation/source review only. No migration, code, DB mutation, deployment, GPU setup, model download, or inference. GPU agent disabled; generation remains blocked.
+
+
+## Shared GPU launch-lock primitive checkpoint — 29 November 2026
+
+- Added `backend/model-server/gpu_launch_lock.py`, a POSIX `flock`-based interprocess lock with bounded acquisition, absolute-path validation, symlink rejection, regular-file/owner/link-count checks, and restrictive file permissions. This is a serialization primitive only; it does not itself fence database lease expiry.
+- Added `backend/model-server/test_gpu_launch_lock.py` covering two independent processes contending for one lock, timeout behavior, symlink rejection, and invalid configuration.
+- Commits: `06b15f1` (lock primitive), `67b1ce0` (tests).
+- CI for head `67b1ce0acbf21fbeecb5b8d620111ac924b021cf`: push run `46230654152` and PR run `46230657543`; both syntax and model-server jobs completed successfully.
+- PR #20 remains open, draft, unmerged; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
+- Important: the lock is not yet integrated into worker launch or host-agent reconciliation, and durable database launch intent is still absent. Do not enable GPU workers/reconciliation or relax the creative-generation hard stop. No migration applied, host configured, secret provisioned, model downloaded, or inference performed.
