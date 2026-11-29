@@ -30,7 +30,7 @@ begin
   set
     images_generated = greatest(0, images_generated - case when p_kind = 'image' then 1 else 0 end),
     videos_generated = greatest(0, videos_generated - case when p_kind = 'video' then 1 else 0 end),
-    estimated_spend_usd = greatest(0::numeric, estimated_spend_usd - v_cost),
+    -- Keep estimated_spend_usd: a provider request may have incurred cost even if no image was returned.
     updated_at = now()
   where user_id = p_user_id
     and usage_date = v_today
@@ -38,7 +38,7 @@ begin
       (p_kind = 'image' and images_generated > 0)
       or (p_kind = 'video' and videos_generated > 0)
     )
-    and estimated_spend_usd >= v_cost;
+;
 
   get diagnostics v_rows = row_count;
   return v_rows = 1;
