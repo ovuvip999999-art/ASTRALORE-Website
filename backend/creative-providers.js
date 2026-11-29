@@ -70,27 +70,20 @@ function createCloudflareWorkersAiAdapter(env) {
     id: "cloudflare-workers-ai",
     async generateImage({ prompt, aspectRatio }) {
       if (!env.AI) throw new Error("The selected image provider is not configured.");
-      const dimensions = IMAGE_MODELS[aspectRatio];
-      if (!dimensions) throw new Error("Unsupported image aspect ratio.");
-      const [width, height] = dimensions;
-      const form = new FormData();
-      form.append("prompt", prompt);
-      form.append("width", String(width));
-      form.append("height", String(height));
-      const serialized = new Response(form);
-      const result = await env.AI.run("@cf/black-forest-labs/flux-2-klein-4b", {
-        multipart: {
-          body: serialized.body,
-          contentType: serialized.headers.get("content-type")
-        }
+      if (aspectRatio !== "1:1") {
+        throw new Error("The free FLUX.1 Schnell test currently supports square images only.");
+      }
+      const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
+        prompt,
+        steps: 4
       });
-      const image = decodePngBase64(result?.image);
+      const image = validateImageBase64(result?.image, "image/jpeg");
       return {
         image,
-        mimeType: "image/png",
+        mimeType: "image/jpeg",
         provider: this.id,
-        model: "@cf/black-forest-labs/flux-2-klein-4b",
-        costBasis: "provider-metered-neurons"
+        model: "@cf/black-forest-labs/flux-1-schnell",
+        costBasis: "cloudflare-workers-ai-free-allocation"
       };
     },
     async generateVideo() {
