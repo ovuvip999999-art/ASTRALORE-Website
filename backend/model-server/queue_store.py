@@ -206,6 +206,23 @@ class SupabaseQueueStore:
             raise QueueStoreError("Supabase returned an invalid GPU launch intent expiry.")
         return row
 
+    def abort_gpu_launch_intent(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str,
+    ) -> bool:
+        self._uuid(job_id, "job_id")
+        self._uuid(lease_token, "lease_token")
+        self._uuid(reservation_id, "reservation_id")
+        self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        result = self._call("POST", "/rest/v1/rpc/astra_abort_gpu_launch_intent", body={
+            "p_job_id": job_id, "p_lease_token": lease_token,
+            "p_reservation_id": reservation_id,
+            "p_launch_intent_nonce": launch_intent_nonce,
+        })
+        if not isinstance(result, bool):
+            raise QueueStoreError("Supabase returned an invalid GPU launch abort response.")
+        return result
+
     def mark_gpu_container_running(
         self, *, job_id: str, lease_token: str, reservation_id: str,
         launch_intent_nonce: str, container_id: str,
