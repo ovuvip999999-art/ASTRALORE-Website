@@ -1,3 +1,4 @@
+import builtins
 import io
 import json
 import tempfile
@@ -9,26 +10,62 @@ import astra_sandbox_entrypoint as entrypoint
 
 
 class EntrypointProtocolTests(unittest.TestCase):
-    def test_accepts_exact_bounded_request_shape(self):
-        request = {
+    def authorized_request(self):
+        return {
             "model_id": "astra-image",
             "model_revision": "a" * 40,
-            "job": {"id": "job-1"},
+            "job": {
+                "id": "22222222-2222-4222-8222-222222222222",
+                "reservation_id": "55555555-5555-4555-8555-555555555555",
+            },
             "manifest": {"models": []},
+            "launch_intent_nonce": "66666666-6666-4666-8666-666666666666",
         }
-        with patch.object(entrypoint.sys, "stdin", io.TextIOWrapper(io.BytesIO(
-            json.dumps(request).encode("utf-8")
-        ))):
+
+    def launch_environment(self):
+        return {
+            "ASTRA_LAUNCH_INTENT_NONCE": "66666666-6666-4666-8666-666666666666",
+            "ASTRA_LAUNCH_JOB_ID": "22222222-2222-4222-8222-222222222222",
+            "ASTRA_LAUNCH_RESERVATION_ID": "55555555-5555-4555-8555-555555555555",
+        }
+
+    def test_accepts_exact_bounded_request_shape_only_with_matching_launch_identity(self):
+        request = self.authorized_request()
+        with patch.dict("os.environ", self.launch_environment()), patch.object(
+            entrypoint.sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(request).encode("utf-8")))
+        ):
             self.assertEqual(entrypoint._read_request(), request)
 
+    def test_launch_nonce_must_match_the_exact_container_job_and_reservation(self):
+        request = self.authorized_request()
+        request["launch_intent_nonce"] = "77777777-7777-4777-8777-777777777777"
+        with patch.dict("os.environ", self.launch_environment()), patch.object(
+            entrypoint.sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(request).encode("utf-8")))
+        ):
+            with self.assertRaises(entrypoint.EntrypointError):
+                entrypoint._read_request()
+
+    def test_invalid_launch_identity_is_rejected_before_any_model_runtime_import(self):
+        request = self.authorized_request()
+        request["job"]["id"] = "job-1"
+        attempted = []
+        original_import = builtins.__import__
+        def tracked_import(name, *args, **kwargs):
+            if name in {"runtime_manifest", "runtime_registry", "sd35_adapter", "wan21_adapter"}:
+                attempted.append(name)
+                raise AssertionError("model runtime import attempted before launch authorization")
+            return original_import(name, *args, **kwargs)
+        with patch.dict("os.environ", self.launch_environment()), patch.object(
+            entrypoint.sys, "stdin", io.TextIOWrapper(io.BytesIO(json.dumps(request).encode("utf-8")))
+        ), patch("builtins.__import__", side_effect=tracked_import), patch.object(
+            entrypoint.sys, "stderr", io.StringIO()
+        ):
+            self.assertEqual(entrypoint.main(), 1)
+        self.assertEqual(attempted, [])
+
     def test_rejects_unknown_request_fields(self):
-        request = {
-            "model_id": "astra-image",
-            "model_revision": "a" * 40,
-            "job": {},
-            "manifest": {"models": []},
-            "extra": True,
-        }
+        request = self.authorized_request()
+        request["extra"] = True
         with patch.object(entrypoint.sys, "stdin", io.TextIOWrapper(io.BytesIO(
             json.dumps(request).encode("utf-8")
         ))):
