@@ -241,6 +241,31 @@ async function reserveCreativeUsage(env, authorization, userId, kind) {
   };
 }
 
+async function releaseCreativeUsage(env, authorization, userId, kind) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  if (!baseUrl || !env.SUPABASE_ANON_KEY) return false;
+  try {
+    const response = await fetch(baseUrl + "/rest/v1/rpc/astra_release_creative_usage", {
+      method: "POST",
+      headers: {
+        "apikey": env.SUPABASE_ANON_KEY,
+        "Authorization": authorization,
+        "Content-Type": "application/json",
+        "Accept": "application/json"
+      },
+      body: JSON.stringify({ p_user_id: userId, p_kind: kind })
+    });
+    if (!response.ok) {
+      console.error("ASTRA could not release a failed creative reservation", response.status);
+      return false;
+    }
+    return true;
+  } catch (error) {
+    console.error("ASTRA creative reservation release failed", String(error?.message || error).slice(0, 140));
+    return false;
+  }
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -418,6 +443,19 @@ export default {
       }
       const provider = createCreativeProviderRegistry(env).get("image");
       if (!provider) return json({ error: "No approved image provider is configured. Generation remains paused." }, 503, origin);
+
+      const prompt = creativeAction.prompt.trim();
+      let promptIsSafe = false;
+      try {
+        promptIsSafe = await moderateCreativePrompt(env, prompt);
+      } catch (error) {
+        console.error("ASTRA image prompt safety check failed", String(error?.message || error).slice(0, 160));
+        return json({ error: "ASTRA could not complete the prompt safety check. No image was generated and no allowance was used." }, 503, origin);
+      }
+      if (!promptIsSafe) {
+        return json({ error: "The prompt safety check did not approve this request. No image was generated and no allowance was used." }, 400, origin);
+      }
+
       let quota;
       try {
         quota = await reserveCreativeUsage(env, authorization, authenticatedUser.id, "image");
@@ -426,25 +464,23 @@ export default {
         return json({ error: "ASTRA could not verify the image allowance. Generation remains paused." }, 503, origin);
       }
       if (!quota.allowed) return json({ error: "The current image allowance has been reached." }, 429, origin);
+
       try {
-        const prompt = creativeAction.prompt.trim();
-        const promptIsSafe = await moderateCreativePrompt(env, prompt);
-        if (!promptIsSafe) {
-          return json({ error: "The prompt safety check did not approve this request. No image was generated." }, 400, origin);
-        }
         const generated = await provider.generateImage({
           prompt,
           aspectRatio: creativeAction.aspectRatio
         });
         const imageIsSafe = await moderateGeneratedImage(env, generated);
         if (!imageIsSafe) {
+          await releaseCreativeUsage(env, authorization, authenticatedUser.id, "image");
           console.warn("ASTRA image pilot rejected an output during visual safety review.");
-          return json({ error: "The generated image did not pass ASTRA's visual safety review and was not returned." }, 422, origin);
+          return json({ error: "The generated image did not pass ASTRA's visual safety review. Its allowance has been released." }, 422, origin);
         }
         return json({ ...generated, remainingToday: quota.remaining, unlimited: false }, 200, origin);
       } catch (error) {
+        await releaseCreativeUsage(env, authorization, authenticatedUser.id, "image");
         console.error("ASTRA image generation or safety review failed", String(error?.message || error).slice(0, 180));
-        return json({ error: "ASTRA could not safely complete that image request. No unreviewed image was returned." }, 503, origin);
+        return json({ error: "ASTRA could not safely complete that image request. Its allowance has been released where possible." }, 503, origin);
       }
     }
 
