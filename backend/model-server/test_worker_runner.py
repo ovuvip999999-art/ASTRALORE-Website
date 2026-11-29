@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
-from threading import Event
+from threading import Event, Thread
 
 from PIL import Image
 
@@ -513,7 +513,7 @@ class WorkerRunnerTests(unittest.TestCase):
             cancel_event = Event()
             lease_lost_event = Event()
             hold_reservation_event = Event()
-            thread = __import__("threading").Thread(
+            thread = Thread(
                 target=worker._heartbeat_loop,
                 args=(
                     JOB_ID, LEASE_ID, stop_event, cancel_event,
