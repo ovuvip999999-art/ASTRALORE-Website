@@ -39,6 +39,32 @@ function decodePngBase64(value) {
   return value;
 }
 
+function validateImageBase64(value, mimeType) {
+  if (typeof value !== "string" || value.length < 16 || value.length > 18000000 ||
+      value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw new Error("Image provider returned invalid or oversized image data.");
+  }
+  let bytes;
+  try {
+    bytes = atob(value);
+  } catch {
+    throw new Error("Image provider returned invalid image data.");
+  }
+  const byte = index => bytes.charCodeAt(index);
+  let valid = false;
+  if (mimeType === "image/png") {
+    valid = bytes.length >= 8 &&
+      [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((v, i) => byte(i) === v);
+  } else if (mimeType === "image/jpeg") {
+    valid = bytes.length >= 3 && byte(0) === 0xff && byte(1) === 0xd8 && byte(2) === 0xff;
+  } else if (mimeType === "image/webp") {
+    valid = bytes.length >= 12 &&
+      bytes.slice(0, 4) === "RIFF" && bytes.slice(8, 12) === "WEBP";
+  }
+  if (!valid) throw new Error("Image provider returned bytes that do not match the declared image type.");
+  return value;
+}
+
 function createCloudflareWorkersAiAdapter(env) {
   return {
     id: "cloudflare-workers-ai",
@@ -148,11 +174,10 @@ function createAstraSelfHostedAdapter(env) {
       });
       const image = typeof result.imageBase64 === "string" ? result.imageBase64 : "";
       const mimeType = typeof result.mimeType === "string" ? result.mimeType : "image/png";
-      if (!image || image.length > 18000000 ||
-          !["image/png", "image/jpeg", "image/webp"].includes(mimeType) ||
-          !/^[A-Za-z0-9+/]+={0,2}$/.test(image)) {
-        throw new Error("ASTRA's private image model returned invalid image data.");
+      if (!["image/png", "image/jpeg", "image/webp"].includes(mimeType)) {
+        throw new Error("ASTRA's private image model returned an unsupported image type.");
       }
+      validateImageBase64(image, mimeType);
       return {
         image,
         mimeType,
