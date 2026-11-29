@@ -2,7 +2,7 @@
 
 This module constructs a resource-bounded, network-isolated container command.
 It does not start Docker or claim that a host is safe; deployment must use a
-hardened container runtime and an administrator-owned image pinned by digest.
+hardened container runtime and an administrator-owned image pinned by a repository digest or immutable local image ID.
 """
 from __future__ import annotations
 
