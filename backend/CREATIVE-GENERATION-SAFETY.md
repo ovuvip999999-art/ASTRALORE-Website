@@ -87,3 +87,11 @@ Repository changes only. Keep PR #20 open, draft, and unmerged. Production remai
 - Removed the Cloudflare Workers AI adapter's call to `xai/grok-imagine-video`, which is metered and was estimated at USD $0.25 per second. The adapter now fails closed without invoking `env.AI.run`.
 - Added a regression test proving the paid video model is never called through that adapter.
 - This is defense in depth only. The Worker-level hard stop remains authoritative; no zero-cost video model, shared budget guarantee, moderation classifier, or live inference has been approved.
+
+
+## Zero-cost boundary review — 29 November 2026
+
+- Cloudflare documents 10,000 Workers AI neurons/day at no charge on Workers Free; requests beyond that fail with account-limit error 3036. Workers Paid charges USD $0.011 per 1,000 neurons above the same free allocation. Therefore a repository-level per-user quota cannot prove no cost without confirming the actual account plan.
+- Cloudflare's newer Workers spending limit excludes Workers AI charges. AI Gateway spend limits can block requests, but are eventually consistent and use positive dollar budgets; they are not a strict zero-dollar guarantee. They cannot be treated as a verified no-cost guard.
+- No account plan, billing setting, or gateway spend policy can be inspected from this repository. Do not infer that the project account is on Workers Free. Keep the Worker-level generation hard stop until the account's no-paid-overage state and all shared AI usage are independently verified.
+- Official references reviewed: [Workers AI pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/), [Workers AI errors](https://developers.cloudflare.com/workers-ai/platform/errors/), [Workers spending limits](https://developers.cloudflare.com/workers/platform/limits/), and [AI Gateway spend limits](https://developers.cloudflare.com/ai-gateway/features/spend-limits/).
