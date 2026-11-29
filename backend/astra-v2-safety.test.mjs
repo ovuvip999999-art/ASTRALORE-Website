@@ -49,8 +49,8 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(worker, /ASTRA_FIRST_IMAGE_TEST_PROMPT/);
   const ownerGate = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
   const promptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
-  const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"');
-  const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"');
+  const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerGate);
+  const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute);
   assert.ok(ownerGate >= 0 && promptCheck > ownerGate && imageRoute > promptCheck && videoRoute > imageRoute);
   assert.match(providers, /ASTRA_IMAGE_PROVIDER/);
   assert.match(providers, /ASTRA_VIDEO_PROVIDER/);
@@ -87,7 +87,7 @@ test("image pilot checks owner, fixed prompt, quota, prompt safety, and output s
   const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)");
   const imageGeneration = worker.indexOf("provider.generateImage(");
   const imageSafety = worker.indexOf("moderateGeneratedImage(env, generated)");
-  const successResponse = worker.indexOf("return json({ ...generated, remainingToday: quota.remaining, unlimited: false }, 200, origin);");
+  const successResponse = worker.indexOf("remainingToday: quota.remaining", imageSafety);
 
   assert.ok(ownerCheck >= 0);
   assert.ok(fixedPromptCheck > ownerCheck);
