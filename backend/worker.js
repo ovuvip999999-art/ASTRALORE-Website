@@ -2,6 +2,9 @@ import { buildDocumentChunks } from "./document-utils.js";
 import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
 import { forwardQueueAction } from "./queue-proxy.mjs";
+import { moderateCreativePrompt, moderateGeneratedImage } from "./creative-safety.js";
+
+const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -355,14 +358,6 @@ export default {
     if (!authenticatedUser) {
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
-    // Fail closed: creative generation stays paused until prompt and output
-    // safety checks and a verifiable no-cost usage safeguard are production-ready.
-    if (creativeAction) {
-      return json({
-        error: "ASTRA image and video generation are temporarily paused while safety and no-cost usage safeguards are completed. No creative model request was sent."
-      }, 503, origin);
-    }
-
     if (queueAction) {
       const result = await forwardQueueAction(queueAction, { env, authorization });
       return json(result.body, result.status, origin);
@@ -378,6 +373,13 @@ export default {
       creativeAction &&
       authenticatedUser.id === env.ASTRA_CREATIVE_OWNER_USER_ID.trim()
     );
+    if (creativeAction && !isCreativeOwner) {
+      return json({ error: "Image generation is restricted to the ASTRA project owner account." }, 403, origin);
+    }
+    if (creativeAction?.operation === "generate-image" &&
+        creativeAction.prompt.trim() !== ASTRA_FIRST_IMAGE_TEST_PROMPT) {
+      return json({ error: "The private first-image pilot only accepts its fixed, safe space prompt." }, 400, origin);
+    }
     const suppliedStoragePaths = [document?.storagePath, documentToSave?.storagePath]
       .filter(path => typeof path === "string");
     if (suppliedStoragePaths.some(path => path.split("/")[0] !== authenticatedUser.id)) {
@@ -425,14 +427,24 @@ export default {
       }
       if (!quota.allowed) return json({ error: "The current image allowance has been reached." }, 429, origin);
       try {
+        const prompt = creativeAction.prompt.trim();
+        const promptIsSafe = await moderateCreativePrompt(env, prompt);
+        if (!promptIsSafe) {
+          return json({ error: "The prompt safety check did not approve this request. No image was generated." }, 400, origin);
+        }
         const generated = await provider.generateImage({
-          prompt: creativeAction.prompt.trim(),
+          prompt,
           aspectRatio: creativeAction.aspectRatio
         });
+        const imageIsSafe = await moderateGeneratedImage(env, generated);
+        if (!imageIsSafe) {
+          console.warn("ASTRA image pilot rejected an output during visual safety review.");
+          return json({ error: "The generated image did not pass ASTRA's visual safety review and was not returned." }, 422, origin);
+        }
         return json({ ...generated, remainingToday: quota.remaining, unlimited: false }, 200, origin);
       } catch (error) {
-        console.error("ASTRA image generation failed", String(error?.message || error).slice(0, 180));
-        return json({ error: "ASTRA could not generate that image. Try a different prompt or try again later." }, 503, origin);
+        console.error("ASTRA image generation or safety review failed", String(error?.message || error).slice(0, 180));
+        return json({ error: "ASTRA could not safely complete that image request. No unreviewed image was returned." }, 503, origin);
       }
     }
 
