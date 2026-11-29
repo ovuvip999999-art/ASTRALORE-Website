@@ -793,3 +793,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - The Worker creative hard stop remains in place. No image/video provider is configured, no model request was sent, and no generation has been enabled.
 - Code and regression test commits: `d38cac0` (remove paid video inference), `02d991e` (assert no paid model call). CI for `02d991e938975e349ece583301038cc3974c1ad9`: push run `46235221689` and PR run `46235225282`; syntax and model-server jobs passed.
 - References: Cloudflare Workers AI pricing and limits, plus AI Gateway spend-limit consistency documentation, are recorded in `backend/CREATIVE-GENERATION-SAFETY.md`.
+
+
+## Shared-lock deployment requirements — 29 November 2026
+
+- Worker and GPU host agent must run on the same Linux host and same trusted service UID, using the exact same absolute `ASTRA_GPU_LAUNCH_LOCK_PATH`. If containerized, both must mount the same host directory; private container paths are not shared locks.
+- The directory must pre-exist, be owned by that service UID, and not be group/world writable. The lock file is mode 0600 and symlink paths are rejected.
+- No host directory, mount, service account, or lock environment setting has been provisioned. No GPU agent or worker deployed. Do not enable the GPU-agent API or apply migration 0021 until coordinated deployment and real-host Docker reconciliation tests are approved.
+- Design/runbook update commit: `68e2456dbeb8a1e68bc3eaf8ee390eb8776839bb`; documentation CI push and PR runs `46235332678` and `46235337699` both passed syntax and model-server jobs.
