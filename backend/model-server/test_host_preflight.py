@@ -8,6 +8,7 @@ from host_preflight import HostPreflightError, run_host_preflight
 from sandbox_policy import SandboxConfig
 
 IMAGE = "registry.example/astra/runtime@sha256:" + "d" * 64
+LOCAL_IMAGE_ID = "sha256:" + "e" * 64
 GPU_UUID = "GPU-abcdef12-1234-1234-1234-123456789abc"
 
 
@@ -20,7 +21,7 @@ class HostPreflightTests(unittest.TestCase):
         self.config = SandboxConfig(image=IMAGE, model_directory=self.model_root, gpu_device="0")
 
     def runners(self, *, total=24576, free=20000, gpu_uuid=GPU_UUID, digests=None,
-                probe_output="ASTRA_CUDA_GPU_OK", probe_returncode=0):
+                image_id=LOCAL_IMAGE_ID, probe_output="ASTRA_CUDA_GPU_OK", probe_returncode=0):
         docker_calls = []
         gpu_calls = []
 
@@ -29,7 +30,10 @@ class HostPreflightTests(unittest.TestCase):
             if command[1:2] == ["info"]:
                 output, code = "27.4.1", 0
             elif command[1:2] == ["image"]:
-                output, code = json.dumps(digests or [IMAGE]), 0
+                if "{{.Id}}" in command:
+                    output, code = image_id, 0
+                else:
+                    output, code = json.dumps(digests or [IMAGE]), 0
             else:
                 output, code = probe_output, probe_returncode
             return Mock(returncode=code, stdout=output)
@@ -52,6 +56,7 @@ class HostPreflightTests(unittest.TestCase):
         self.assertEqual(result["gpu_free_vram_mb"], 20000)
         self.assertEqual(result["gpu_uuid"], GPU_UUID)
         self.assertEqual(result["runtime_image_digest"], IMAGE)
+        self.assertEqual(result["runtime_image_reference"], IMAGE)
         self.assertEqual(result["cuda_container_probe"], "passed")
         self.assertEqual(len(calls), 3)
         self.assertIn("--query-gpu=index,uuid,memory.total,memory.free", gpu_calls[0])
@@ -61,6 +66,30 @@ class HostPreflightTests(unittest.TestCase):
         self.assertIn("--network", probe)
         self.assertIn("none", probe)
         self.assertIn(IMAGE, probe)
+
+    def test_preflights_local_image_by_exact_immutable_docker_id(self):
+        self.config = SandboxConfig(
+            image=LOCAL_IMAGE_ID, model_directory=self.model_root, gpu_device="0"
+        )
+        docker, gpu, calls, _ = self.runners(image_id=LOCAL_IMAGE_ID)
+        result = self.preflight(docker, gpu)
+        self.assertEqual(result["runtime_image_id"], LOCAL_IMAGE_ID)
+        self.assertEqual(result["runtime_image_reference"], LOCAL_IMAGE_ID)
+        self.assertNotIn("runtime_image_digest", result)
+        inspect = calls[1]
+        self.assertIn("{{.Id}}", inspect)
+        self.assertEqual(inspect[-1], LOCAL_IMAGE_ID)
+        self.assertIn(LOCAL_IMAGE_ID, calls[2])
+
+    def test_rejects_local_image_id_when_docker_reports_a_different_id(self):
+        self.config = SandboxConfig(
+            image=LOCAL_IMAGE_ID, model_directory=self.model_root, gpu_device="0"
+        )
+        docker, gpu, calls, _ = self.runners(image_id="sha256:" + "f" * 64)
+        with self.assertRaises(HostPreflightError) as caught:
+            self.preflight(docker, gpu)
+        self.assertEqual(caught.exception.args[0], "RUNTIME_IMAGE_ID_UNVERIFIED")
+        self.assertEqual(len(calls), 2)
 
     def test_rejects_uuid_that_does_not_match_configured_index(self):
         docker, gpu, calls, _ = self.runners(gpu_uuid="GPU-11111111-2222-3333-4444-555555555555")
