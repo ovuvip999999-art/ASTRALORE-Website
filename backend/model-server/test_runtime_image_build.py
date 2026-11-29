@@ -13,8 +13,8 @@ class RuntimeImageBuildTests(unittest.TestCase):
     def test_builds_and_smoke_tests_digest_pinned_image_without_push(self):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
-            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
             subprocess.CompletedProcess([], 0, IMAGE_ID + "\n"),
+            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -27,10 +27,11 @@ class RuntimeImageBuildTests(unittest.TestCase):
         self.assertEqual(result["wan_precision"], "bf16")
         self.assertEqual(runner.call_count, 3)
         build_args = runner.call_args_list[0].args[0]
-        smoke_args = runner.call_args_list[1].args[0]
-        inspect_args = runner.call_args_list[2].args[0]
+        inspect_args = runner.call_args_list[1].args[0]
+        smoke_args = runner.call_args_list[2].args[0]
         self.assertEqual(inspect_args[-1], "astra-model-runtime:test")
         self.assertIn("{{.Id}}", inspect_args)
+        self.assertIn(IMAGE_ID, smoke_args)
         self.assertIn("--no-cache", build_args)
         self.assertIn("ASTRA_WAN_PRECISION=bf16", build_args)
         self.assertIn("--network", smoke_args)
@@ -49,8 +50,8 @@ class RuntimeImageBuildTests(unittest.TestCase):
     def test_fp16_is_explicitly_passed_as_a_trusted_image_build_arg(self):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
-            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
             subprocess.CompletedProcess([], 0, IMAGE_ID + "\n"),
+            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -67,7 +68,6 @@ class RuntimeImageBuildTests(unittest.TestCase):
             with self.subTest(output=output):
                 runner = Mock(side_effect=[
                     subprocess.CompletedProcess([], 0, "build ok"),
-                    subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
                     subprocess.CompletedProcess([], 0, output),
                 ])
                 with self.assertRaises(RuntimeBuildError):
@@ -76,7 +76,6 @@ class RuntimeImageBuildTests(unittest.TestCase):
     def test_sanitizes_image_id_inspection_failure(self):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
-            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
             OSError("private docker detail"),
         ])
         with self.assertRaisesRegex(RuntimeBuildError, "RUNTIME_IMAGE_ID_INSPECTION_FAILED"):
@@ -120,6 +119,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
     def test_fails_closed_when_import_smoke_output_is_missing(self):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
+            subprocess.CompletedProcess([], 0, IMAGE_ID + "\n"),
             subprocess.CompletedProcess([], 0, "unexpected output"),
         ])
         with self.assertRaises(RuntimeBuildError):
