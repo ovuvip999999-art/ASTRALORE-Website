@@ -590,3 +590,24 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Updated `MODERATION-CANDIDATE-REVIEW.md` with the Cloudflare candidate assessment and Free-tier quota facts (commit `bfeeed496239f28a2b5d1ecab1e7ada0b254ba58`).
 - No live model was called; no usage dashboard or account API was queried; no models or weights downloaded; no Supabase migration applied; no secrets, billing settings, or deployments changed.
 - The Worker-level 503 guard remains active. This audit does not authorize image or video generation. Video remains separately disabled.
+
+
+
+## First-image provider hardening checkpoint — 29 November 2026
+
+- Cloudflare FLUX image output validation now checks bounded base64 input and the PNG signature before returning image data.
+- The self-hosted image adapter now validates base64 structure and verifies that decoded bytes match the declared PNG, JPEG, or WebP MIME type. Unsupported MIME types, oversized data, malformed base64, and signature/type mismatches are rejected.
+- Added regression tests for valid PNG fixture handling, malformed/non-image bytes, unsupported MIME types, oversized responses, and declared MIME mismatch.
+- Updated the Image Studio pause notice to accurately state both outstanding launch requirements: verifiable zero-cost usage protection and production-ready prompt/output safety moderation.
+- CI run for commit `d7fbb466dc2aec549a665127f634c9cd964225b1` is being checked; an earlier run exposed a stale fake-image fixture, which was corrected by replacing it with a valid PNG fixture.
+- The Worker-level 503 guard remains active. No live provider call, model download, classifier installation, account configuration, secret change, migration, or deployment occurred.
+
+
+## Xyran image-safety candidate review — 29 November 2026
+
+- Added Xyran 1.3.0 to `MODERATION-CANDIDATE-REVIEW.md` as a possible local-only image-signal experiment.
+- The package advertises a bundled, pinned ONNX model with a documented SHA-256, local CPU inference, and GIF/WebP frame-aware scanning. The SDK declares Apache-2.0; its bundled model is declared under MIT metadata.
+- It is not a complete ASTRA moderation solution: documented outputs cover a limited image-risk score set, it does not moderate prompts, and its animation sampling may be non-exhaustive. The project itself warns of false positives/negatives and domain variation, including illustration and AI-generated imagery.
+- PyPI lists version 1.3.0 as Beta and reports no release provenance attestation. No independent ASTRA evaluation has been run.
+- Decision: candidate only for a separate, non-production experiment after package/source review; not a standalone production gate. No installation, model execution, or download performed.
+- No change to the fail-closed Worker guard or production readiness state.
