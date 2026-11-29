@@ -810,3 +810,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Added regression coverage for expired-intent abort-before-Docker and malformed-expiry quarantine, while updating fixed-time test fixtures to generate future timestamps.
 - Corrected head: `564e8b3989c963d82327618ef6da0862a33e2233`. Both push run `46235634578` and PR run `46235639078` passed syntax and model-server jobs.
 - Migration remains unapplied, no GPU host is deployed, and generation remains blocked.
+
+
+## CPU-only validation coverage update — 29 November 2026
+
+- Replaced the manually enumerated Python compile list in GitHub Actions with a full project-tree `compileall` pass. This automatically covers newly added worker, host-agent, launch-lock, and test modules instead of silently omitting files when the list is not updated.
+- Updated the Windows `run-tests.ps1` script to use the same full-tree compile check while explicitly excluding `.venv`, `.git`, and `__pycache__` directories so installed third-party packages are not recursively compiled.
+- Verified push run `46236241512` and PR run `46236246797` for head `4449269e4d65bdf9e1127c94a0774fa4e973170a`: syntax and model-server jobs passed. The preceding compileall run `46236238885` also passed.
+- This completes this particular CPU-only compile/test-workflow cleanup. It does not constitute GPU-host, model-load, production moderation, cost-control, or live-inference validation.
