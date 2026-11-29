@@ -949,3 +949,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Code commit `fa8c19c00f5a44b7496c9cc54e5c7f6ecd3da500`: both syntax/Node tests and model-server CI passed on push and pull-request workflows (runs `46226255562` and `46226259569`).
 - Updated `backend/CREATIVE-GENERATION-SAFETY.md` with the transport hardening scope and limitations (commit `eaa8f2cd2e759c2c5716371e5f559f9a05cc8ad6`).
 - These changes do not enable a provider or generation. No moderation classifier, no-cost shared budget enforcement, production credentials, model weights, migrations, or deployment were added. The Worker hard stop and disabled Studio controls remain in place.
+
+## Self-hosted model-server response hardening — 29 November 2026
+
+- Added a 20 MiB streaming response cap and JSON content-type/shape validation to the self-hosted model-server adapter.
+- Added regression tests for malformed/oversized responses, invalid endpoint URLs and embedded credentials, credential-bearing video output URLs, and error-body/token redaction.
+- Corrected regular-expression escaping discovered by CI; the final code commit is `3f37382fce39d16bcb221c3a80086acde7274481`.
+- Push workflow run `46226532520`: syntax and model-server jobs passed. Pull-request workflow run `46226536345`: syntax and model-server tests passed; final container cleanup was still running at checkpoint update.
+- Generation remains disabled. No moderation classifier, free shared-budget enforcement, model weights, production secrets, migrations, or deployment were introduced.
