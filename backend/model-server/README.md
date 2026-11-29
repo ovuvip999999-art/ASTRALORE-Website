@@ -641,9 +641,9 @@ Before running it:
 4. Run from `backend/model-server` with a local, private output directory:
 
 ```bash
-python notebook_image_experiment.py --manifest /path/to/model-manifest.json --model-root /path/to/verified-model --output-root /path/to/private-output --prompt "A cinematic view of a distant blue planet above an ancient observatory" --owner-license-reviewed
+python notebook_image_experiment.py --manifest /path/to/model-manifest.json --model-root /path/to/verified-model --output-root /path/to/private-output --owner-license-reviewed
 ```
 
-The command is bounded to one 512×512 PNG, 20 inference steps and one seed. It verifies the artifact manifest before loading, uses the existing local-only SD3.5 adapter, decodes the output, checks dimensions, and writes a digest/runtime metadata file. The owner-review flag is an explicit confirmation, not a substitute for actual review.
+The command uses a fixed benign space-science prompt (no arbitrary prompt input before moderation exists) and is bounded to one 512×512 PNG, 20 inference steps and one seed. It verifies the artifact manifest before loading, uses the existing local-only SD3.5 adapter, decodes the output, checks dimensions, and writes a digest/runtime metadata file. The owner-review flag is an explicit confirmation, not a substitute for actual review.
 
 This manual output has **no moderation pass and no private-storage upload**. Keep it local and unpublished. It is not a completed ASTRA job and does not justify enabling the website's image/video buttons. If the notebook runtime is incompatible or the free GPU session is unavailable, stop; do not weaken runtime, checksum, license, moderation, or production gates.
