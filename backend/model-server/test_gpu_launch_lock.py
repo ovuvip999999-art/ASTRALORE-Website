@@ -81,6 +81,28 @@ class GpuLaunchLockTests(unittest.TestCase):
             finally:
                 root.chmod(0o700)
 
+    def test_lock_rejects_group_or_world_writable_parent_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            unsafe = root / "unsafe"
+            unsafe.mkdir(mode=0o700)
+            unsafe.chmod(0o777)
+            try:
+                with self.assertRaises(GpuLaunchLockError):
+                    GpuLaunchLock(unsafe / "gpu-launch.lock", timeout_seconds=1).acquire()
+            finally:
+                unsafe.chmod(0o700)
+
+    def test_lock_rejects_symlink_parent_directory(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.mkdir(mode=0o700)
+            link = root / "linked"
+            link.symlink_to(target, target_is_directory=True)
+            with self.assertRaises(GpuLaunchLockError):
+                GpuLaunchLock(link / "gpu-launch.lock", timeout_seconds=1).acquire()
+
     def test_lock_rejects_relative_path_and_invalid_timeout(self):
         with self.assertRaises(GpuLaunchLockError):
             GpuLaunchLock("gpu-launch.lock")
