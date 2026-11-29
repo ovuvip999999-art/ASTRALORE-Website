@@ -544,30 +544,7 @@ begin
   if p_worker_id is null or char_length(trim(p_worker_id)) not between 1 and 100
      or p_request_origin is null or p_request_origin not in ('internal','public')
      or p_host_id is null or char_length(trim(p_host_id)) not between 1 and 128
-     or p_gpu_uuid is null or p_gpu_uuid !~ '^GPU-[A-Fa-f0-9-]{16,80}uuid,uuid,uuid,text,text,text)
-  from public, anon, authenticated;
-revoke all on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text)
-  from public, anon, authenticated;
-revoke all on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text)
-  from public, anon, authenticated;
-revoke all on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) from public, anon, authenticated;
-revoke all on function public.astra_list_gpu_launch_intent_candidates(text)
-  from public, anon, authenticated;
-revoke all on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid)
-  from public, anon, authenticated;
-revoke all on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid)
-  from public, anon, authenticated;
-grant execute on function public.astra_begin_gpu_launch_intent(uuid,uuid,uuid,text,text,text) to service_role;
-grant execute on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text) to service_role;
-grant execute on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text) to service_role;
-grant execute on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) to service_role;
-grant execute on function public.astra_list_gpu_launch_intent_candidates(text) to service_role;
-grant execute on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid) to service_role;
-grant execute on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid) to service_role;
-
-comment on table public.astra_gpu_reservations is
-  'Private GPU reservations with durable launch-intent fencing. Active launch intents block lease-expiry release until host reconciliation proves no container is running.';
-
+     or p_gpu_uuid is null or p_gpu_uuid !~ '^GPU-[A-Fa-f0-9-]{16,80}$'
      or p_lease_seconds is null or p_lease_seconds not between 30 and 600 then
     raise exception 'Invalid GPU claim parameters' using errcode = '22023';
   end if;
