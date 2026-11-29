@@ -976,3 +976,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Test commit: aab46e2a979cc79f0fa77c77dee8d22cbbe2eb50.
 - CI verification is pending; do not treat this assertion as verified until the branch workflow finishes successfully.
 - No runtime behavior, provider configuration, model, infrastructure, migration, deployment, or generation gate was changed.
+
+
+### Cancellation-test fixture correction
+
+- The first CI run for the new cancellation assertion correctly exposed a test-fixture issue: the synthetic stream was already closed before the adapter attempted cancellation, so the underlying cancel callback could not run.
+- Updated the fixture to leave the stream open after enqueueing the oversized chunk, making explicit cancellation observable.
+- Corrective test commit: 7428fc281d61d2e8a16f7a6104c395544ffac232.
+- Fresh CI verification pending. The production adapter logic was not changed; no runtime or launch gate was altered.
