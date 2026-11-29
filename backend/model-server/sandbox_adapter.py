@@ -205,6 +205,12 @@ class SandboxGenerationAdapter:
                         raise ValueError("launch intent expiry exceeds the accepted bound")
                 except GenerationError:
                     raise
+                except WorkerClientError:
+                    raise GenerationError(
+                        "GPU_LAUNCH_STATE_UNCONFIRMED",
+                        retryable=False,
+                        hold_reservation=True,
+                    ) from None
                 except (TypeError, ValueError, OverflowError):
                     raise GenerationError(
                         "GPU_LAUNCH_STATE_UNCONFIRMED",
