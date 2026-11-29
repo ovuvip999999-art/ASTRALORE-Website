@@ -39,6 +39,13 @@ class GpuLaunchLock:
         try:
             if parent.is_symlink() or not parent.is_dir():
                 raise GpuLaunchLockError("GPU launch lock directory is not a trusted directory.")
+            parent_info = parent.stat()
+            if (
+                not stat.S_ISDIR(parent_info.st_mode)
+                or parent_info.st_uid != os.geteuid()
+                or parent_info.st_mode & 0o022
+            ):
+                raise GpuLaunchLockError("GPU launch lock directory ownership or permissions are unsafe.")
             flags = os.O_CREAT | os.O_RDWR
             flags |= getattr(os, "O_CLOEXEC", 0)
             flags |= getattr(os, "O_NOFOLLOW", 0)
