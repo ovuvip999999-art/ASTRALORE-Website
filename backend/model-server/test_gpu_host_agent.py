@@ -66,6 +66,9 @@ class GpuHostAgentTests(unittest.TestCase):
         result = agent.run_once()
         self.assertEqual(result, {"reconciled_reservations": 1, "published_devices": 1})
         self.assertEqual(len(command_calls), 3)
+        # Include stopped containers too: reconciliation must inspect the
+        # complete reservation-labelled container set, not only running ones.
+        self.assertEqual(command_calls[0][1:4], ["ps", "-aq", "--all"])
         self.assertEqual(api_calls[0][1], "/internal/v1/gpu/reconcile/pending")
         self.assertEqual(api_calls[1][1], "/internal/v1/gpu/reconcile/confirm")
         self.assertEqual(api_calls[2][1], "/internal/v1/gpu/observe")
