@@ -1152,3 +1152,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - The directory must pre-exist, be owned by that service UID, and not be group/world writable. The lock file is mode 0600 and symlink paths are rejected.
 - No host directory, mount, service account, or lock environment setting has been provisioned. No GPU agent or worker deployed. Do not enable the GPU-agent API or apply migration 0021 until coordinated deployment and real-host Docker reconciliation tests are approved.
 - Design/runbook update commit: `68e2456dbeb8a1e68bc3eaf8ee390eb8776839bb`; documentation CI push and PR runs `46235332678` and `46235337699` both passed syntax and model-server jobs.
+
+
+## Launch-expiry preflight correction — 29 November 2026
+
+- Worker now validates the database-issued launch-intent expiry while holding the shared host lock and before Docker execution. Missing, malformed, timezone-naive, or implausibly long expiry values fail closed and retain the reservation; an already-expired intent is aborted using the exact idempotent abort RPC before any container is started.
+- The first CI attempt caught a self-recursive abort helper introduced during the retry refactor. Corrected the helper to call the worker client's abort RPC, and the prelaunch abort callback now reuses that helper.
+- Added regression coverage for expired-intent abort-before-Docker and malformed-expiry quarantine, while updating fixed-time test fixtures to generate future timestamps.
+- Corrected head: `564e8b3989c963d82327618ef6da0862a33e2233`. Both push run `46235634578` and PR run `46235639078` passed syntax and model-server jobs.
+- Migration remains unapplied, no GPU host is deployed, and generation remains blocked.
