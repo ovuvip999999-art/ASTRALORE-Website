@@ -183,7 +183,11 @@ class SandboxGenerationAdapter:
                     )
 
                 def abort_intent() -> bool:
-                    return abort_intent()
+                    return retry_exact(lambda: self.worker_client.abort_gpu_launch_intent(
+                        job_id=job_id, lease_token=lease_token,
+                        reservation_id=reservation_id,
+                        launch_intent_nonce=nonce,
+                    ))
 
                 expiry_value = intent.get("launch_intent_expires_at") if isinstance(intent, dict) else None
                 try:
@@ -244,11 +248,7 @@ class SandboxGenerationAdapter:
                 def abort() -> bool:
                     nonlocal abort_called
                     abort_called = True
-                    return retry_exact(lambda: self.worker_client.abort_gpu_launch_intent(
-                        job_id=job_id, lease_token=lease_token,
-                        reservation_id=reservation_id,
-                        launch_intent_nonce=nonce,
-                    ))
+                    return abort_intent()
 
                 try:
                     return self.executor.execute(
