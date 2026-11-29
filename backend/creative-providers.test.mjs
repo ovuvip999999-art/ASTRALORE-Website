@@ -284,3 +284,40 @@ test("Worker blocks image and video generation before quota or provider calls", 
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("ASTRA self-hosted image adapter verifies image bytes and declared MIME type", async () => {
+  const originalFetch = globalThis.fetch;
+  const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=";
+  try {
+    for (const [imageBase64, mimeType] of [
+      [png, "image/png"],
+      ["ZmFrZS1pbWFnZQ==", "image/png"],
+      [png, "image/jpeg"],
+      [png, "image/gif"],
+      ["A".repeat(18000004), "image/png"]
+    ]) {
+      globalThis.fetch = async () => new Response(JSON.stringify({
+        imageBase64, mimeType
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      const registry = createCreativeProviderRegistry({
+        ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+        ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+        ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+      });
+      if (imageBase64 === png && mimeType === "image/png") {
+        const result = await registry.get("image").generateImage({
+          prompt: "A quiet nebula", aspectRatio: "1:1"
+        });
+        assert.equal(result.image, png);
+      } else {
+        await assert.rejects(
+          registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+          /invalid|oversized|bytes|unsupported/i
+        );
+      }
+    }
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
