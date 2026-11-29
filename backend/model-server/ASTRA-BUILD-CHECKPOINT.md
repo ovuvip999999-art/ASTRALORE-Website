@@ -729,3 +729,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Existing reconciliation in `0018` only sees already-released lease-expired reservations and confirms stopped based on host/GPU/reservation identity. It must be extended to fetch, revoke, and confirm exact launch intent nonce/state; existing confirm must reject any active intent.
 - Updated `GPU-LAUNCH-FENCING-DESIGN.md` with a repository-specific state machine, RPC validation rules, runtime bootstrap authorization, lock/transaction ordering, and PostgreSQL race-test requirements. Commit `edf1c752db890cc1667222f8191630cc762a4f9f`.
 - No migration or code change was made. No DB operation, deployment, GPU host configuration, secret, model download, or inference. GPU agent remains disabled and generation remains blocked.
+
+## Additional launch-intent reaper/cancellation review — 29 November 2026
+
+- CI for prior checkpoint commit `82828c185708c2ae397a0bc8a2d2e20745676bba` passed: run `46229301635`, syntax and model-server jobs both successful. This does not validate the later documentation-only commit.
+- Migration 0018 reaper must exclude jobs with active launch intents; preserving only the reservation in the 0017 trigger is insufficient because the job could be requeued and claimed again under a different reservation.
+- Cancellation and administrative failure paths must not release active launch intent until sandbox termination is proven. Intent deadline cannot automatically free a reservation; it only makes it eligible for locked host reconciliation.
+- Added runtime bootstrap wait for durable container_running state, worker deadline check before Docker, cancellation, API timeout/idempotency, and database row-lock-order requirements to GPU-LAUNCH-FENCING-DESIGN.md. Commit `2e5520f9cdc14f83cdb7217a80abcfe091106177`.
+- Design only; no migration, code, database mutation, deployment, GPU host setup, model download or inference. GPU agent and generation remain disabled.
