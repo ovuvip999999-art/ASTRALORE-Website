@@ -491,6 +491,33 @@ class WorkerRunnerTests(unittest.TestCase):
             self.assertEqual(client.completed, [])
             self.assertEqual(client.failures, [])
 
+    def test_unconfirmed_sandbox_cleanup_holds_reservation_and_stops_new_claims(self):
+        class UnconfirmedCleanupAdapter:
+            def generate(self, job, *, output_dir, cancel_event):
+                raise GenerationError(
+                    "SANDBOX_CLEANUP_UNCONFIRMED",
+                    retryable=False,
+                    hold_reservation=True,
+                )
+
+        client = FakeClient()
+        with tempfile.TemporaryDirectory() as root:
+            worker, _, assets = self.build_worker(
+                root,
+                adapter=UnconfirmedCleanupAdapter(),
+                client=client,
+            )
+            self.assertEqual(worker.run_once(), 1)
+            self.assertTrue(worker.quarantined)
+            self.assertEqual(client.failures, [])
+            self.assertEqual(assets.uploads, [])
+            self.assertEqual(worker.run_once(), 0)
+            self.assertEqual(client.claim_calls, 1)
+            # End the daemon heartbeat used by this unit test after verifying
+            # the worker retained the lease instead of reporting job failure.
+            client.heartbeat_error = RuntimeError("test cleanup")
+            Event().wait(1.1)
+
     def test_confirmed_lost_lease_after_upload_deletes_uncommitted_asset(self):
         client = FakeClient()
         client.complete_error = WorkerLeaseLost("lease expired")
