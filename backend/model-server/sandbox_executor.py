@@ -34,6 +34,7 @@ class SandboxExecutionError(RuntimeError):
             "SANDBOX_START_FAILED", "SANDBOX_TIMEOUT", "SANDBOX_CANCELLED",
             "SANDBOX_EXIT_FAILED", "SANDBOX_OUTPUT_INVALID",
             "SANDBOX_OUTPUT_TOO_LARGE", "SANDBOX_PROTOCOL_INVALID",
+            "SANDBOX_CLEANUP_UNCONFIRMED",
         }:
             raise ValueError("Unsupported sandbox error code.")
         self.error_code = code
@@ -259,6 +260,8 @@ class DockerSandboxExecutor:
         except Exception:
             raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True) from None
         finally:
+            # CLI exit is not proof that the container is gone. Force-remove
+            # by its unpredictable name and require Docker to acknowledge it.
             if process is not None and process.poll() is None:
                 self._docker("kill", name)
                 try:
@@ -274,4 +277,8 @@ class DockerSandboxExecutor:
                             process.kill()
                         except Exception:
                             pass
-            self._docker("rm", "-f", name)
+            if not self._docker("rm", "-f", name):
+                raise SandboxExecutionError(
+                    "SANDBOX_CLEANUP_UNCONFIRMED",
+                    retryable=False,
+                )
