@@ -580,3 +580,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Corrected commit: `84b65286911fbd2252f2ea986e91b34592f0b5ee`.
 - CI syntax + Node test job passed after the correction. Model-server CI job remains in progress at container initialization; it is unrelated to the Node test file. Cloudflare Pages Preview checks completed successfully.
 - This is a mocked provider-contract test, not a live image-generation test. The Worker creative guard remains active. No Cloudflare account plan/usage was read, no model was called, no billing or secrets changed, and no production deployment occurred.
+
+
+## Cloudflare Free-tier and moderation-provider audit — 29 November 2026
+
+- The project owner confirmed the Cloudflare Workers plan is Free. Current official Cloudflare documentation states Workers AI has a shared 10,000-Neuron daily Free allocation; after exhaustion, further inference fails with account-limit error 3036 / HTTP 429, and the allocation resets at 00:00 UTC. This protects a Free account from Workers AI overage, but does not reserve any of the shared allowance for ASTRA.
+- Rechecked FLUX.2 Klein 4B pricing: 26.05 Neurons per 512×512 output tile. A 1024×1024 image is approximately four output tiles (104.2 Neurons, output-only planning estimate); the exact usage must be checked in the Cloudflare dashboard.
+- Audited Cloudflare-hosted safety candidates. Llama Guard 3's published contract covers text prompt/response classification, not image-byte moderation. General vision/caption models and generic ImageNet classification do not establish reliable ASTRA safety-category moderation. No Cloudflare-hosted model has been approved as the complete prompt + image + video moderation service.
+- Updated `MODERATION-CANDIDATE-REVIEW.md` with the Cloudflare candidate assessment and Free-tier quota facts (commit `bfeeed496239f28a2b5d1ecab1e7ada0b254ba58`).
+- No live model was called; no usage dashboard or account API was queried; no models or weights downloaded; no Supabase migration applied; no secrets, billing settings, or deployments changed.
+- The Worker-level 503 guard remains active. This audit does not authorize image or video generation. Video remains separately disabled.
