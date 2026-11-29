@@ -101,6 +101,61 @@ class QueueStoreTests(unittest.TestCase):
             host_id="test-host", gpu_uuid=GPU_UUID, reservation_id=RESERVATION_ID,
         ))
         self.assertEqual(len(calls), 3)
+    def test_gpu_launch_intent_store_methods_use_fixed_private_rpcs(self):
+        calls = []
+        nonce = "66666666-6666-4666-8666-666666666666"
+        container_id = "a" * 64
+        def handler(request):
+            calls.append((request.url.path, json.loads(request.content)))
+            if request.url.path.endswith("astra_begin_gpu_launch_intent"):
+                return httpx.Response(200, json=[{
+                    "launch_intent_nonce": nonce,
+                    "launch_intent_expires_at": "2026-11-29T12:00:00Z",
+                }])
+            if request.url.path.endswith("astra_list_gpu_launch_intent_candidates"):
+                return httpx.Response(200, json=[{
+                    "reservation_id": RESERVATION_ID, "job_id": JOB_ID,
+                    "gpu_uuid": GPU_UUID, "launch_state": "launch_pending",
+                    "launch_intent_nonce": nonce,
+                    "launch_intent_expires_at": "2026-11-29T12:00:00Z",
+                }])
+            return httpx.Response(200, json=True)
+        store = self.store(handler)
+        intent = store.begin_gpu_launch_intent(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            worker_id="worker-one", host_id="test-host", gpu_uuid=GPU_UUID,
+        )
+        self.assertEqual(intent["launch_intent_nonce"], nonce)
+        self.assertTrue(store.mark_gpu_container_running(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce, container_id=container_id,
+        ))
+        self.assertTrue(store.mark_gpu_container_stopped(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce, container_id=container_id,
+        ))
+        candidates = store.list_gpu_launch_intent_candidates(host_id="test-host")
+        self.assertEqual(candidates[0]["launch_state"], "launch_pending")
+        self.assertTrue(store.revoke_abandoned_gpu_launch_intent(
+            host_id="test-host", gpu_uuid=GPU_UUID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce,
+        ))
+        self.assertEqual(len(calls), 5)
+        self.assertTrue(all(path.startswith("/rest/v1/rpc/") for path, _ in calls))
+
+    def test_gpu_launch_intent_store_rejects_invalid_identity_before_network(self):
+        store = self.store(lambda request: self.fail("Network must not be called"))
+        with self.assertRaises(QueueStoreError):
+            store.begin_gpu_launch_intent(
+                job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+                worker_id="worker", host_id="host", gpu_uuid="bad",
+            )
+        with self.assertRaises(QueueStoreError):
+            store.mark_gpu_container_running(
+                job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+                launch_intent_nonce="bad", container_id="a" * 64,
+            )
+
     def test_gpu_claim_uses_atomic_rpc_and_requires_reservation_identity(self):
         def handler(request):
             self.assertEqual(request.url.path, "/rest/v1/rpc/astra_claim_generation_job_on_gpu")
