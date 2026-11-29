@@ -6,6 +6,7 @@ stdin; this process re-verifies the selected model files inside /models.
 """
 from __future__ import annotations
 
+import hmac
 import json
 import os
 import re
@@ -20,6 +21,18 @@ MODEL_ROOT = Path("/models")
 OUTPUT_ROOT = Path("/outputs")
 WAN_PRECISION_ENV = "ASTRA_WAN_PRECISION"
 WAN_PRECISIONS = {"bf16", "fp16"}
+
+
+def make_sd35_factory(*args, **kwargs):
+    # Lazy import: this wrapper is not called until launch authorization passes.
+    from sd35_adapter import make_sd35_factory as factory
+    return factory(*args, **kwargs)
+
+
+def make_wan_factory(*args, **kwargs):
+    # Lazy import: this wrapper is not called until launch authorization passes.
+    from wan21_adapter import make_wan_factory as factory
+    return factory(*args, **kwargs)
 
 
 def _wan_precision() -> str:
@@ -67,9 +80,9 @@ def _read_request() -> dict[str, Any]:
         or not re.fullmatch(r"[0-9a-f-]{36}", expected_nonce)
         or not re.fullmatch(r"[0-9a-f-]{36}", expected_job)
         or not re.fullmatch(r"[0-9a-f-]{36}", expected_reservation)
-        or not __import__("hmac").compare_digest(nonce, expected_nonce)
-        or not __import__("hmac").compare_digest(job_id, expected_job)
-        or not __import__("hmac").compare_digest(reservation_id, expected_reservation)
+        or not hmac.compare_digest(nonce, expected_nonce)
+        or not hmac.compare_digest(job_id, expected_job)
+        or not hmac.compare_digest(reservation_id, expected_reservation)
     ):
         raise EntrypointError("LAUNCH_AUTHORIZATION_INVALID")
     return value
