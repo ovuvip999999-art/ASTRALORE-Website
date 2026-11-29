@@ -59,3 +59,10 @@ A per-user generation counter is not proof that provider usage is free. Do not e
 ## Deployment
 
 Repository changes only. Keep PR #20 open, draft, and unmerged. Production remains untouched.
+
+## Self-hosted provider transport hardening — 29 November 2026
+
+- The self-hosted provider HTTP client now rejects redirects (`redirect: "error"`) and applies a 15-second request timeout via `AbortSignal.timeout(15000)`.
+- This prevents a configured model endpoint from silently redirecting the credential-bearing request and bounds how long a future provider call can remain pending.
+- Regression tests assert redirect rejection and bounded-signal use for the self-hosted adapter.
+- This is defense-in-depth only. It does not approve a provider, establish that self-hosted compute is free, supply a moderation service, or authorize generation. The Worker-level creative hard stop remains mandatory.
