@@ -11,18 +11,13 @@ set search_path = public
 as $$
 declare
   v_today date := (now() at time zone 'utc')::date;
-  v_cost numeric(10,6);
   v_rows integer;
 begin
   if auth.uid() is null or auth.uid() <> p_user_id then
     raise exception 'Not authorized';
   end if;
 
-  if p_kind = 'image' then
-    v_cost := 0.002;
-  elsif p_kind = 'video' then
-    v_cost := 0.25;
-  else
+  if p_kind not in ('image', 'video') then
     raise exception 'Unsupported creative kind';
   end if;
 
@@ -37,8 +32,7 @@ begin
     and (
       (p_kind = 'image' and images_generated > 0)
       or (p_kind = 'video' and videos_generated > 0)
-    )
-;
+    );
 
   get diagnostics v_rows = row_count;
   return v_rows = 1;
