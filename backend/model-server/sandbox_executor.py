@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import Any, Callable
 
 from sandbox_policy import SandboxConfig, build_docker_command, validate_config
+from gpu_launch_lock import GpuLaunchLock, GpuLaunchLockError
 
 CONTAINER_NAME_RE = re.compile(r"^astra-[a-f0-9]{32}$")
 MAX_OUTPUT_FILES = 16
@@ -34,7 +35,8 @@ class SandboxExecutionError(RuntimeError):
             "SANDBOX_START_FAILED", "SANDBOX_TIMEOUT", "SANDBOX_CANCELLED",
             "SANDBOX_EXIT_FAILED", "SANDBOX_OUTPUT_INVALID",
             "SANDBOX_OUTPUT_TOO_LARGE", "SANDBOX_PROTOCOL_INVALID",
-            "SANDBOX_CLEANUP_UNCONFIRMED",
+            "SANDBOX_CLEANUP_UNCONFIRMED", "GPU_LAUNCH_STATE_UNCONFIRMED",
+            "SANDBOX_LAUNCH_STATE_REJECTED",
         }:
             raise ValueError("Unsupported sandbox error code.")
         self.error_code = code
@@ -57,13 +59,17 @@ class DockerSandboxExecutor:
         run_command: Callable[..., Any] = subprocess.run,
         poll_interval: float = 0.05,
         cleanup_timeout: float = 5.0,
+        launch_lock_path: str | Path | None = None,
     ) -> None:
         validate_config(config)
         if not 0.01 <= poll_interval <= 1:
             raise ValueError("poll_interval must be between 0.01 and 1 second.")
         if not 0.5 <= cleanup_timeout <= 30:
             raise ValueError("cleanup_timeout must be between 0.5 and 30 seconds.")
+        if launch_lock_path is not None and not Path(launch_lock_path).is_absolute():
+            raise ValueError("GPU launch lock path must be absolute.")
         self.config = config
+        self.launch_lock_path = str(launch_lock_path) if launch_lock_path is not None else None
         self.popen_factory = popen_factory
         self.run_command = run_command
         self.poll_interval = poll_interval
@@ -85,6 +91,33 @@ class DockerSandboxExecutor:
             return getattr(result, "returncode", 1) == 0
         except Exception:
             return False
+
+    def _inspect_container(self, name: str) -> tuple[str, bool] | None:
+        try:
+            result = self.run_command(
+                [
+                    self.config.docker_executable, "inspect",
+                    "--format={{.Id}}|{{.State.Running}}", name,
+                ],
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.DEVNULL,
+                timeout=min(self.cleanup_timeout, 2.0),
+                check=False,
+                shell=False,
+                text=True,
+            )
+        except Exception:
+            return None
+        if getattr(result, "returncode", 1) != 0:
+            return None
+        output = getattr(result, "stdout", "")
+        if not isinstance(output, str) or len(output) > 256:
+            raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+        parts = output.strip().split("|")
+        if len(parts) != 2 or not re.fullmatch(r"[a-f0-9]{12,64}", parts[0]) or parts[1] not in {"true", "false"}:
+            raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+        return parts[0], parts[1] == "true"
 
     def _prepare_output_dir(self, value: str | Path) -> Path:
         raw = Path(value)
@@ -183,6 +216,11 @@ class DockerSandboxExecutor:
         *,
         output_dir: str | Path,
         cancel_event: threading.Event,
+        *,
+        launch_lock: GpuLaunchLock | None = None,
+        mark_running_callback: Callable[[str], bool] | None = None,
+        mark_stopped_callback: Callable[[str], bool] | None = None,
+        abort_callback: Callable[[], bool] | None = None,
     ) -> Path:
         if not isinstance(payload, dict) or not isinstance(cancel_event, threading.Event):
             raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
@@ -191,6 +229,15 @@ class DockerSandboxExecutor:
         except (TypeError, ValueError):
             raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID") from None
         if len(encoded) > 1_000_000:
+            raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+        fenced_launch = launch_lock is not None
+        if fenced_launch and not all(callable(item) for item in (
+            mark_running_callback, mark_stopped_callback, abort_callback,
+        )):
+            raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+        if not fenced_launch and any(item is not None for item in (
+            mark_running_callback, mark_stopped_callback, abort_callback,
+        )):
             raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
 
         output_root = self._prepare_output_dir(output_dir)
@@ -218,8 +265,23 @@ class DockerSandboxExecutor:
                 "--label", "astra.job_id=" + str(parsed_job_id),
                 "--label", "astra.reservation_id=" + str(parsed_reservation_id),
             ])
+        if fenced_launch:
+            launch_nonce = payload.get("launch_intent_nonce")
+            if not isinstance(launch_nonce, str) or not re.fullmatch(
+                r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}",
+                launch_nonce,
+            ):
+                raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
+            labels.extend([
+                "--env", "ASTRA_LAUNCH_INTENT_NONCE=" + launch_nonce,
+                "--env", "ASTRA_LAUNCH_JOB_ID=" + str(parsed_job_id),
+                "--env", "ASTRA_LAUNCH_RESERVATION_ID=" + str(parsed_reservation_id),
+            ])
         command[2:2] = labels
         process = None
+        container_id: str | None = None
+        launch_state_marked = False
+        launch_lock_released = False
         try:
             process = self.popen_factory(
                 command,
@@ -230,11 +292,39 @@ class DockerSandboxExecutor:
                 start_new_session=(os.name != "nt"),
             )
             result_reader, result_state = self._start_result_reader(process)
-            try:
-                process.stdin.write(encoded)
-                process.stdin.close()
-            except (BrokenPipeError, OSError):
-                raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True) from None
+            if fenced_launch:
+                launch_deadline = time.monotonic() + min(30.0, self.config.limits.timeout_seconds)
+                while True:
+                    if process.poll() is not None:
+                        raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True)
+                    inspected = self._inspect_container(name)
+                    if inspected is not None and inspected[1]:
+                        container_id = inspected[0]
+                        break
+                    if time.monotonic() >= launch_deadline:
+                        raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True)
+                    if cancel_event.is_set():
+                        raise SandboxExecutionError("SANDBOX_CANCELLED")
+                    cancel_event.wait(self.poll_interval)
+                try:
+                    if not mark_running_callback(container_id):
+                        raise SandboxExecutionError("SANDBOX_LAUNCH_STATE_REJECTED")
+                    launch_state_marked = True
+                    process.stdin.write(encoded)
+                    process.stdin.flush()
+                    process.stdin.close()
+                    launch_lock.release()
+                    launch_lock_released = True
+                except SandboxExecutionError:
+                    raise
+                except Exception:
+                    raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True) from None
+            else:
+                try:
+                    process.stdin.write(encoded)
+                    process.stdin.close()
+                except (BrokenPipeError, OSError):
+                    raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True) from None
 
             deadline = time.monotonic() + self.config.limits.timeout_seconds
             while process.poll() is None:
@@ -276,7 +366,23 @@ class DockerSandboxExecutor:
                         except Exception:
                             pass
             if not self._docker("rm", "-f", name):
+                if launch_lock is not None and not launch_lock_released:
+                    launch_lock.release()
+                    launch_lock_released = True
                 raise SandboxExecutionError(
                     "SANDBOX_CLEANUP_UNCONFIRMED",
                     retryable=False,
                 )
+            if fenced_launch:
+                try:
+                    if container_id is not None and launch_state_marked:
+                        stopped = mark_stopped_callback(container_id)
+                    else:
+                        stopped = abort_callback()
+                except Exception:
+                    stopped = False
+                if not stopped:
+                    raise SandboxExecutionError("GPU_LAUNCH_STATE_UNCONFIRMED", retryable=False)
+            if launch_lock is not None and not launch_lock_released:
+                launch_lock.release()
+                launch_lock_released = True
