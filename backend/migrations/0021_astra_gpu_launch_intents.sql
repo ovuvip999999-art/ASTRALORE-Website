@@ -391,7 +391,7 @@ create or replace function public.astra_list_gpu_launch_intent_candidates(
 )
 returns table(reservation_id uuid, gpu_uuid text, job_id uuid,
               launch_state text, launch_intent_nonce uuid,
-              launch_intent_expires_at timestamptz, lease_expired boolean)
+              launch_intent_expires_at timestamptz)
 language plpgsql
 security definer
 set search_path = public, pg_temp
@@ -402,8 +402,7 @@ begin
   end if;
   return query
     select r.id, d.gpu_uuid, r.job_id, r.launch_state,
-           r.launch_intent_nonce, r.launch_intent_expires_at,
-           (j.lease_expires_at <= now())
+           r.launch_intent_nonce, r.launch_intent_expires_at
     from public.astra_gpu_reservations r
     join public.astra_gpu_devices d on d.id = r.gpu_device_id
     join public.astra_generation_jobs j on j.id = r.job_id
@@ -434,6 +433,7 @@ declare
   v_reservation public.astra_gpu_reservations;
   v_device public.astra_gpu_devices;
   v_lease_expired boolean;
+  v_confirmed_device_id uuid;
 begin
   if p_host_id is null or char_length(trim(p_host_id)) not between 1 and 128
      or p_gpu_uuid is null or p_gpu_uuid !~ '^GPU-[A-Fa-f0-9-]{16,80}$'
@@ -487,6 +487,37 @@ begin
           lease_owner = null, lease_token = null, lease_expires_at = null,
           updated_at = now()
       where id = v_job.id;
+  end if;
+
+  -- The Docker scan happened under the shared host lock. If the lease expired,
+  -- consume that proof in this same transaction so a just-expired lease cannot
+  -- leave the GPU quarantined because the API response raced the clock.
+  if v_lease_expired then
+    update public.astra_gpu_reservations
+      set sandbox_stopped_at = coalesce(sandbox_stopped_at, now())
+      where id = p_reservation_id
+        and released_at is not null
+        and release_reason = 'lease_expired'
+      returning gpu_device_id into v_confirmed_device_id;
+
+    if v_confirmed_device_id is null then
+      return false;
+    end if;
+
+    if not exists (
+      select 1 from public.astra_gpu_reservations r
+      where r.gpu_device_id = v_confirmed_device_id
+        and r.released_at is not null
+        and r.release_reason = 'lease_expired'
+        and r.sandbox_stopped_at is null
+    ) and not exists (
+      select 1 from public.astra_gpu_reservations r
+      where r.gpu_device_id = v_confirmed_device_id and r.released_at is null
+    ) then
+      update public.astra_gpu_devices
+        set quarantined_until = null, updated_at = now()
+        where id = v_confirmed_device_id;
+    end if;
   end if;
   return true;
 end;
