@@ -692,3 +692,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Test commits: `c838331f0bda197a638c8fbb5b730465633be92c` (tests), `e422e494b170fb255192b9bf181132ac22da81d7` (fixture correction).
 - Initial runs `46228444244` and `46228448388` failed on the malformed test fixture. Corrected code/test commit passed push run `46228494662` and PR run `46228498281`; both `syntax` and `model-server` jobs succeeded.
 - CI uses mocked Docker commands; it does not exercise a real Docker daemon or GPU host. No model weights, moderation service, production migration, secret, deployment, or inference. Generation remains disabled.
+
+
+## Unresolved safety blocker: stale worker can potentially launch after reconciliation — 29 November 2026
+
+- Review found a race not covered by the current container-label scan: a worker may be paused after claiming a GPU reservation but before Docker launch. If its lease expires, the host agent could see no container and confirm the reservation stopped; the old worker could then resume and create a container carrying the now-released reservation label.
+- Current state: worker launches Docker directly from DockerSandboxExecutor; the runtime entrypoint receives job/reservation IDs but does not independently verify that the lease is still active before model initialization. Host reconciliation's Docker scan is therefore not sufficient as a production fencing mechanism.
+- Do not enable the GPU agent API or treat quarantine reconciliation as production-safe until this is closed.
+- Design requirement: a trusted host-side launch supervisor/lock must serialize launch against reconciliation, or an equivalent server-validated launch permit must be checked inside the container before any GPU/model initialization. Expired/reconciled reservations must never authorize a late launch.
+- Required regression: pause a worker before launch, expire/reconcile its reservation, resume it, and prove the stale launch is rejected before GPU/model initialization; also prove a valid reservation launches normally.
+- This is an identified design gap, not a completed fix. No code change, host operation, GPU inference, model download, moderation activation, migration, secret, or deployment occurred. Generation remains disabled.
