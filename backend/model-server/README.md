@@ -613,7 +613,13 @@ The runtime builder now reports the Docker image's immutable content ID after th
 python runtime_image_build.py --base-image 'pytorch/pytorch@sha256:<64-hex-digest>' --tag astra-model-runtime:validation
 ```
 
-Copy the returned `image_id` value (exactly `sha256:<64 lowercase hex characters>`) into the host-preflight command as `--image`. The preflight verifies that Docker reports the exact same `.Id` for that local image before running the isolated CUDA probe. The sandbox command builder accepts the same immutable ID for execution.
+Copy the returned `image_id` value (exactly `sha256:<64 lowercase hex characters>`) into the host-preflight command as `--image`. For example:
+
+```bash
+python host_preflight.py --image 'sha256:<64-hex-image-id>' --model-root /absolute/path/to/models --gpu-device 0 --gpu-uuid 'GPU-<stable-uuid>' --min-vram-mb 16000
+```
+
+The preflight verifies that Docker reports the exact same `.Id` for that local image before running the isolated CUDA probe. The sandbox command builder accepts the same immutable ID for execution.
 
 Repository references of the form `name@sha256:<digest>` remain supported and are still verified against Docker's `.RepoDigests`. Mutable tags such as `:latest`, ordinary local tags, abbreviated IDs, and malformed IDs are rejected. A local image ID is immutable identity for the locally built image; it is not a registry signature, provenance attestation, or proof that the build inputs were trustworthy. Keep the builder's digest-pinned base image and reviewed build process.
 
