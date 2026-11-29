@@ -1205,5 +1205,48 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         self.assertEqual(row["launch_state"], "launch_pending")
         self.assertEqual(str(row["launch_intent_nonce"]), str(nonces[0]))
 
+    def test_confirmed_prelaunch_abort_atomically_releases_reservation_and_requeues_job(self):
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-launch-abort-atomic-0001")
+            claimed = self.claim_on_gpu(service, "gpu-launch-abort-worker", host_id, gpu_uuid)
+            intent = service.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    "gpu-launch-abort-worker", host_id, gpu_uuid,
+                ),
+            ).fetchone()
+            self.assertTrue(service.execute(
+                """select public.astra_abort_gpu_launch_intent(%s, %s, %s, %s) as ok""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    intent["launch_intent_nonce"],
+                ),
+            ).fetchone()["ok"])
+            self.assertFalse(service.execute(
+                """select public.astra_abort_gpu_launch_intent(%s, %s, %s, %s) as ok""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    intent["launch_intent_nonce"],
+                ),
+            ).fetchone()["ok"])
+
+        with self.connect() as admin:
+            row = admin.execute(
+                """select r.launch_state, r.released_at, r.release_reason,
+                          j.status, j.lease_token, j.last_error_code
+                   from public.astra_gpu_reservations r
+                   join public.astra_generation_jobs j on j.id = r.job_id
+                   where r.id = %s""",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+        self.assertEqual(row["launch_state"], "revoked")
+        self.assertIsNotNone(row["released_at"])
+        self.assertEqual(row["release_reason"], "failed")
+        self.assertEqual(row["status"], "queued")
+        self.assertIsNone(row["lease_token"])
+        self.assertEqual(row["last_error_code"], "GPU_LAUNCH_ABORTED")
+
 if __name__ == "__main__":
     unittest.main()
