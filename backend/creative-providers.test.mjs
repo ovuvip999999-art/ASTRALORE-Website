@@ -19,51 +19,34 @@ test("provider registry does not silently fall back for unknown providers", () =
   assert.equal(registry.get("video"), null);
 });
 
-test("Cloudflare image adapter sends the exact multipart prompt and dimensions", async () => {
-  const cases = [
-    ["1:1", "1024", "1024"],
-    ["9:16", "768", "1365"],
-    ["16:9", "1365", "768"]
-  ];
-
-  for (const [aspectRatio, expectedWidth, expectedHeight] of cases) {
-    let calledModel = "";
-    let runOptions;
-    const registry = createCreativeProviderRegistry({
-      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-      AI: {
-        async run(model, options) {
-          calledModel = model;
-          runOptions = options;
-          return { image: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=" };
-        }
+test("Cloudflare image adapter uses FLUX Schnell with the fixed four-step square request", async () => {
+  const jpeg = "/9j/2QAAAAAAAAAAAAAAAA==";
+  let calledModel = "";
+  let runOptions;
+  const registry = createCreativeProviderRegistry({
+    ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+    AI: {
+      async run(model, options) {
+        calledModel = model;
+        runOptions = options;
+        return { image: jpeg };
       }
-    });
-
-    const provider = registry.get("image");
-    assert.ok(provider);
-    const result = await provider.generateImage({
-      prompt: "A calm starry sky",
-      aspectRatio
-    });
-
-    assert.equal(calledModel, "@cf/black-forest-labs/flux-2-klein-4b");
-    assert.ok(runOptions?.multipart?.body);
-    assert.ok(runOptions.multipart.contentType.startsWith("multipart/form-data; boundary="));
-    const multipartResponse = new Response(runOptions.multipart.body, {
-      headers: { "Content-Type": runOptions.multipart.contentType }
-    });
-    const form = await multipartResponse.formData();
-    assert.equal(form.get("prompt"), "A calm starry sky");
-    assert.equal(form.get("width"), expectedWidth);
-    assert.equal(form.get("height"), expectedHeight);
-    assert.equal(result.image, "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=");
-    assert.equal(result.provider, "cloudflare-workers-ai");
-    assert.equal(result.costBasis, "provider-metered-neurons");
-  }
+    }
+  });
+  const result = await registry.get("image").generateImage({
+    prompt: "A calm starry sky",
+    aspectRatio: "1:1"
+  });
+  assert.equal(calledModel, "@cf/black-forest-labs/flux-1-schnell");
+  assert.deepEqual(runOptions, { prompt: "A calm starry sky", steps: 4 });
+  assert.equal(result.image, jpeg);
+  assert.equal(result.mimeType, "image/jpeg");
+  assert.equal(result.provider, "cloudflare-workers-ai");
+  assert.equal(result.model, "@cf/black-forest-labs/flux-1-schnell");
+  assert.equal(result.costBasis, "cloudflare-workers-ai-neurons");
 });
 
-test("Cloudflare image adapter rejects malformed, non-PNG, and oversized outputs", async () => {
+test("Cloudflare image adapter rejects malformed, non-JPEG, and oversized outputs", async () => {
   for (const image of ["not-base64", "ZmFrZS1pbWFnZQ==", "A".repeat(18000004)]) {
     const registry = createCreativeProviderRegistry({
       ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
@@ -71,19 +54,19 @@ test("Cloudflare image adapter rejects malformed, non-PNG, and oversized outputs
     });
     await assert.rejects(
       registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
-      /invalid|oversized|not a PNG/i
+      /invalid|oversized|bytes/i
     );
   }
 });
 
-test("Cloudflare image adapter rejects unsupported dimensions and missing bindings", async () => {
+test("Cloudflare image adapter rejects non-square ratios and missing bindings", async () => {
   const registry = createCreativeProviderRegistry({
     ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-    AI: { async run() { throw new Error("must not run for invalid dimensions"); } }
+    AI: { async run() { throw new Error("must not run for non-square images"); } }
   });
   await assert.rejects(
-    registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "4:3" }),
-    /Unsupported image aspect ratio/
+    registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "9:16" }),
+    /square images only/
   );
 
   const unbound = createCreativeProviderRegistry({
@@ -214,23 +197,14 @@ test("ASTRA self-hosted adapter rejects insecure or missing model server configu
 });
 
 
-test("Worker blocks image and video generation before quota or provider calls", async () => {
+test("Worker restricts creative requests to the configured owner account", async () => {
   const originalFetch = globalThis.fetch;
-  let authRequests = 0;
   let modelCalls = 0;
-  globalThis.fetch = async (url) => {
-    authRequests += 1;
-    assert.equal(String(url), "https://supabase.example/auth/v1/user");
-    return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
-  };
-
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    id: "11111111-1111-4111-8111-111111111111"
+  }), { status: 200, headers: { "Content-Type": "application/json" } });
   try {
     for (const operation of ["generate-image", "generate-video"]) {
-      authRequests = 0;
-      modelCalls = 0;
       const request = new Request("https://worker.example/", {
         method: "POST",
         headers: {
@@ -242,7 +216,7 @@ test("Worker blocks image and video generation before quota or provider calls", 
           creativeAction: {
             operation,
             prompt: "A calm cinematic nebula above a distant planet",
-            aspectRatio: "16:9"
+            aspectRatio: "1:1"
           },
           costAcknowledged: true
         })
@@ -250,30 +224,87 @@ test("Worker blocks image and video generation before quota or provider calls", 
       const response = await worker.fetch(request, {
         SUPABASE_URL: "https://supabase.example",
         SUPABASE_ANON_KEY: "test-anon-key",
+        ASTRA_CREATIVE_OWNER_USER_ID: "22222222-2222-4222-8222-222222222222",
         ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-        ASTRA_VIDEO_PROVIDER: "cloudflare-workers-ai",
         ASTRA_CREATIVE_ENABLED: "true",
-        ASTRA_VIDEO_ENABLED: "true",
-        AI: {
-          async run() {
-            modelCalls += 1;
-            throw new Error("The model provider must not be called.");
-          }
-        }
+        ASTRA_VIDEO_ENABLED: "false",
+        AI: { async run() { modelCalls += 1; throw new Error("must not run"); } }
       });
-
-      assert.equal(response.status, 503);
-      const payload = await response.json();
-      assert.match(payload.error, /temporarily paused/);
-      assert.match(payload.error, /No creative model request was sent/);
-      assert.equal(authRequests, 1);
-      assert.equal(modelCalls, 0);
+      assert.equal(response.status, 403);
+      assert.match((await response.json()).error, /restricted to the ASTRA project owner/);
     }
+    assert.equal(modelCalls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
+test("Worker allows only the fixed owner-only first-image pilot and reserves quota", async () => {
+  const originalFetch = globalThis.fetch;
+  const userId = "11111111-1111-4111-8111-111111111111";
+  const jpeg = "/9j/2QAAAAAAAAAAAAAAAA==";
+  const expectedPrompt = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
+  const fetchCalls = [];
+  let modelName = "";
+  let modelOptions;
+  globalThis.fetch = async (url) => {
+    fetchCalls.push(String(url));
+    if (String(url).endsWith("/auth/v1/user")) {
+      return new Response(JSON.stringify({ id: userId }), {
+        status: 200, headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (String(url).endsWith("/rest/v1/rpc/astra_reserve_creative_usage")) {
+      return new Response(JSON.stringify([{
+        allowed: true, remaining: 2, budget_remaining_usd: 0.298
+      }]), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    throw new Error("Unexpected network request: " + url);
+  };
+  try {
+    const request = new Request("https://worker.example/", {
+      method: "POST",
+      headers: {
+        "Origin": "https://astralore-aeb.pages.dev",
+        "Authorization": "Bearer test-user-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        creativeAction: {
+          operation: "generate-image",
+          prompt: expectedPrompt,
+          aspectRatio: "1:1"
+        },
+        costAcknowledged: true
+      })
+    });
+    const response = await worker.fetch(request, {
+      SUPABASE_URL: "https://supabase.example",
+      SUPABASE_ANON_KEY: "test-anon-key",
+      ASTRA_CREATIVE_OWNER_USER_ID: userId,
+      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+      ASTRA_CREATIVE_ENABLED: "true",
+      ASTRA_VIDEO_ENABLED: "false",
+      AI: {
+        async run(model, options) {
+          modelName = model;
+          modelOptions = options;
+          return { image: jpeg };
+        }
+      }
+    });
+    assert.equal(response.status, 200);
+    const payload = await response.json();
+    assert.equal(payload.image, jpeg);
+    assert.equal(payload.mimeType, "image/jpeg");
+    assert.equal(payload.remainingToday, 2);
+    assert.equal(modelName, "@cf/black-forest-labs/flux-1-schnell");
+    assert.deepEqual(modelOptions, { prompt: expectedPrompt, steps: 4 });
+    assert.equal(fetchCalls.length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
 
 test("ASTRA self-hosted image adapter verifies image bytes and declared MIME type", async () => {
   const originalFetch = globalThis.fetch;
