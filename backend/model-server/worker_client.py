@@ -127,6 +127,69 @@ class PrivateWorkerClient:
                 raise WorkerClientError("ASTRA worker API returned an invalid claimed job.")
         return jobs
 
+    def begin_gpu_launch_intent(
+        self, *, job_id: str, lease_token: str, reservation_id: str, worker_id: str,
+    ) -> dict[str, str]:
+        job_id = self._uuid(job_id, "job_id")
+        lease_token = self._uuid(lease_token, "lease_token")
+        reservation_id = self._uuid(reservation_id, "reservation_id")
+        if not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100:
+            raise WorkerClientError("worker_id must contain 1–100 characters.")
+        result = self._post("/internal/v1/worker/gpu/launch-intent/begin", {
+            "job_id": job_id, "lease_token": lease_token,
+            "reservation_id": reservation_id, "worker_id": worker_id.strip(),
+            "host_id": self.config.host_id, "gpu_uuid": self.config.gpu_uuid,
+        })
+        if not isinstance(result, dict):
+            raise WorkerClientError("ASTRA returned an invalid GPU launch intent.")
+        nonce = self._uuid(result.get("launch_intent_nonce"), "launch_intent_nonce")
+        expires = result.get("launch_intent_expires_at")
+        if not isinstance(expires, str) or not expires:
+            raise WorkerClientError("ASTRA returned an invalid GPU launch intent expiry.")
+        return {"launch_intent_nonce": nonce, "launch_intent_expires_at": expires}
+
+    def mark_gpu_container_running(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str, container_id: str,
+    ) -> bool:
+        return self._mark_gpu_container_state(
+            "/internal/v1/worker/gpu/launch-intent/running",
+            job_id=job_id, lease_token=lease_token, reservation_id=reservation_id,
+            launch_intent_nonce=launch_intent_nonce, container_id=container_id,
+        )
+
+    def mark_gpu_container_stopped(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str, container_id: str,
+    ) -> bool:
+        return self._mark_gpu_container_state(
+            "/internal/v1/worker/gpu/launch-intent/stopped",
+            job_id=job_id, lease_token=lease_token, reservation_id=reservation_id,
+            launch_intent_nonce=launch_intent_nonce, container_id=container_id,
+        )
+
+    def _mark_gpu_container_state(
+        self, path: str, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str, container_id: str,
+    ) -> bool:
+        job_id = self._uuid(job_id, "job_id")
+        lease_token = self._uuid(lease_token, "lease_token")
+        reservation_id = self._uuid(reservation_id, "reservation_id")
+        launch_intent_nonce = self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        if not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id):
+            raise WorkerClientError("container_id must be a verified Docker container ID.")
+        result = self._post(path, {
+            "job_id": job_id, "lease_token": lease_token,
+            "reservation_id": reservation_id,
+            "launch_intent_nonce": launch_intent_nonce,
+            "container_id": container_id,
+            "host_id": self.config.host_id, "gpu_uuid": self.config.gpu_uuid,
+        })
+        expected = "container_running" if path.endswith("/running") else "stopped"
+        if not isinstance(result, dict) or result.get("status") != expected:
+            raise WorkerClientError("ASTRA returned an invalid GPU container transition.")
+        return True
+
     def heartbeat(self, *, job_id: str, lease_token: str, lease_seconds: int = 120) -> dict[str, Any]:
         job_id = self._uuid(job_id, "job_id")
         lease_token = self._uuid(lease_token, "lease_token")
