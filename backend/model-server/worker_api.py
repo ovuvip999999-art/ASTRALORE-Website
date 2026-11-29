@@ -20,6 +20,34 @@ class ClaimRequest(BaseModel):
     lease_seconds: StrictInt = Field(default=120, ge=30, le=600)
 
 
+class LaunchIntentRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    lease_token: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    reservation_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    worker_id: StrictStr = Field(min_length=1, max_length=100)
+    host_id: StrictStr = Field(min_length=1, max_length=128)
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+
+
+class LaunchTransitionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    lease_token: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    reservation_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    launch_intent_nonce: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    container_id: StrictStr = Field(min_length=12, max_length=64, pattern=r"^[a-f0-9]{12,64}$")
+    host_id: StrictStr = Field(min_length=1, max_length=128)
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+
+
+class GpuLaunchRevokeRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    reservation_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    launch_intent_nonce: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+
+
 class GpuObservationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
@@ -118,6 +146,97 @@ def _lease_token(value: str) -> str:
     if str(parsed) != value.lower():
         raise HTTPException(status_code=422, detail="Invalid worker lease token.")
     return str(parsed)
+
+
+@router.get("/internal/v1/gpu/reconcile/launch-intents/pending")
+def list_gpu_launch_intent_candidates(
+    x_astra_gpu_agent_token: str | None = Header(default=None),
+):
+    host_id = _gpu_agent_host(x_astra_gpu_agent_token)
+    try:
+        candidates = _store().list_gpu_launch_intent_candidates(host_id=host_id)
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely list GPU launch intents.") from None
+    return {"reservations": candidates}
+
+
+@router.post("/internal/v1/gpu/reconcile/launch-intents/revoke")
+def revoke_abandoned_gpu_launch_intent(
+    body: GpuLaunchRevokeRequest,
+    x_astra_gpu_agent_token: str | None = Header(default=None),
+):
+    host_id = _gpu_agent_host(x_astra_gpu_agent_token)
+    try:
+        revoked = _store().revoke_abandoned_gpu_launch_intent(
+            host_id=host_id, gpu_uuid=body.gpu_uuid,
+            reservation_id=_job_id(body.reservation_id),
+            launch_intent_nonce=_job_id(body.launch_intent_nonce),
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely revoke the GPU launch intent.") from None
+    if not revoked:
+        raise HTTPException(status_code=409, detail="GPU launch intent is no longer eligible for revocation.")
+    return {"reservation_id": body.reservation_id, "status": "revoked"}
+
+
+@router.post("/internal/v1/worker/gpu/launch-intent/begin")
+def begin_gpu_launch_intent(
+    body: LaunchIntentRequest,
+    x_astra_worker_token: str | None = Header(default=None),
+):
+    origin = _worker_auth(x_astra_worker_token)
+    host_id, gpu_uuid = _worker_gpu_identity(origin, body.host_id, body.gpu_uuid)
+    try:
+        intent = _store().begin_gpu_launch_intent(
+            job_id=_job_id(body.job_id), lease_token=_lease_token(body.lease_token),
+            reservation_id=_job_id(body.reservation_id), worker_id=body.worker_id,
+            host_id=host_id, gpu_uuid=gpu_uuid,
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely begin the GPU launch intent.") from None
+    return intent
+
+
+@router.post("/internal/v1/worker/gpu/launch-intent/running")
+def mark_gpu_container_running(
+    body: LaunchTransitionRequest,
+    x_astra_worker_token: str | None = Header(default=None),
+):
+    origin = _worker_auth(x_astra_worker_token)
+    _worker_gpu_identity(origin, body.host_id, body.gpu_uuid)
+    try:
+        marked = _store().mark_gpu_container_running(
+            job_id=_job_id(body.job_id), lease_token=_lease_token(body.lease_token),
+            reservation_id=_job_id(body.reservation_id),
+            launch_intent_nonce=_job_id(body.launch_intent_nonce),
+            container_id=body.container_id,
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely mark the GPU container running.") from None
+    if not marked:
+        raise HTTPException(status_code=409, detail="GPU launch intent is no longer valid.")
+    return {"job_id": body.job_id, "status": "container_running"}
+
+
+@router.post("/internal/v1/worker/gpu/launch-intent/stopped")
+def mark_gpu_container_stopped(
+    body: LaunchTransitionRequest,
+    x_astra_worker_token: str | None = Header(default=None),
+):
+    origin = _worker_auth(x_astra_worker_token)
+    _worker_gpu_identity(origin, body.host_id, body.gpu_uuid)
+    try:
+        stopped = _store().mark_gpu_container_stopped(
+            job_id=_job_id(body.job_id), lease_token=_lease_token(body.lease_token),
+            reservation_id=_job_id(body.reservation_id),
+            launch_intent_nonce=_job_id(body.launch_intent_nonce),
+            container_id=body.container_id,
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely mark the GPU container stopped.") from None
+    if not stopped:
+        raise HTTPException(status_code=409, detail="GPU container identity is no longer valid.")
+    return {"job_id": body.job_id, "status": "stopped"}
 
 
 @router.post("/internal/v1/gpu/observe")
