@@ -35,7 +35,7 @@ test("Cloudflare image adapter sends the exact multipart prompt and dimensions",
         async run(model, options) {
           calledModel = model;
           runOptions = options;
-          return { image: "ZmFrZS1pbWFnZQ==" };
+          return { image: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=" };
         }
       }
     });
@@ -57,9 +57,22 @@ test("Cloudflare image adapter sends the exact multipart prompt and dimensions",
     assert.equal(form.get("prompt"), "A calm starry sky");
     assert.equal(form.get("width"), expectedWidth);
     assert.equal(form.get("height"), expectedHeight);
-    assert.equal(result.image, "ZmFrZS1pbWFnZQ==");
+    assert.equal(result.image, "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=");
     assert.equal(result.provider, "cloudflare-workers-ai");
     assert.equal(result.costBasis, "provider-metered-neurons");
+  }
+});
+
+test("Cloudflare image adapter rejects malformed, non-PNG, and oversized outputs", async () => {
+  for (const image of ["not-base64", "ZmFrZS1pbWFnZQ==", "A".repeat(18000004)]) {
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+      AI: { async run() { return { image }; } }
+    });
+    await assert.rejects(
+      registry.get("image").generateImage({ prompt: "A quiet nebula", aspectRatio: "1:1" }),
+      /invalid|oversized|not a PNG/i
+    );
   }
 });
 
@@ -147,7 +160,7 @@ test("ASTRA self-hosted image adapter sends the provider-independent request con
     });
     assert.equal(result.provider, "astra-self-hosted");
     assert.equal(result.model, "astra-image-dev");
-    assert.equal(result.image, "ZmFrZS1pbWFnZQ==");
+    assert.equal(result.image, "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=");
     assert.equal(result.costBasis, "self-hosted-infrastructure");
   } finally {
     globalThis.fetch = originalFetch;
