@@ -604,3 +604,17 @@ Model config JSON, Safetensors headers, and shard-index JSON are opened through 
 ## First free-compute gate: GPU preflight notebook
 
 The repository now includes `notebooks/ASTRA_GPU_PREFLIGHT.ipynb`. It reports the interactive session's GPU model, compute capability, CUDA/PyTorch versions, bfloat16/float16 support, free/total VRAM, system RAM, and free disk. It deliberately does not download model weights, request credentials, accept a license, start a server, or upload artifacts. A successful hardware report is not proof of inference compatibility. The current Wan adapter still requires CUDA bfloat16 support; do not force float16 on an unsupported GPU without a separately reviewed and tested adapter change.
+
+## Local immutable Docker image IDs (no registry required)
+
+The runtime builder now reports the Docker image's immutable content ID after the build and offline import smoke test. It does not push the image:
+
+```bash
+python runtime_image_build.py --base-image 'pytorch/pytorch@sha256:<64-hex-digest>' --tag astra-model-runtime:validation
+```
+
+Copy the returned `image_id` value (exactly `sha256:<64 lowercase hex characters>`) into the host-preflight command as `--image`. The preflight verifies that Docker reports the exact same `.Id` for that local image before running the isolated CUDA probe. The sandbox command builder accepts the same immutable ID for execution.
+
+Repository references of the form `name@sha256:<digest>` remain supported and are still verified against Docker's `.RepoDigests`. Mutable tags such as `:latest`, ordinary local tags, abbreviated IDs, and malformed IDs are rejected. A local image ID is immutable identity for the locally built image; it is not a registry signature, provenance attestation, or proof that the build inputs were trustworthy. Keep the builder's digest-pinned base image and reviewed build process.
+
+Both paths retain the existing sandbox controls: no network, read-only root filesystem, non-root UID, dropped capabilities, no-new-privileges, read-only model mount, explicit GPU device, and bounded memory/CPU/PIDs/time/output.
