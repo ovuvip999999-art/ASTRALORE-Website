@@ -941,3 +941,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Commit: `025f876ee99352fc864c36ad47fa143d500cc9d4`.
 - The pull-request validation's syntax/Node test job passed, including the new regression test. The model-server job was still running at the last check; the push validation was also still running.
 - No provider was called and no generation was enabled by this test. The Worker hard stop remains in place.
+
+## Self-hosted provider transport hardening — 29 November 2026
+
+- Hardened `backend/creative-providers.js`: self-hosted model-server POSTs now set `redirect: "error"` and use a 15-second `AbortSignal.timeout`, so redirects are rejected and requests have a bounded duration.
+- Added regression tests for redirect rejection and timeout-signal use in `backend/creative-providers.test.mjs`.
+- Code commit `fa8c19c00f5a44b7496c9cc54e5c7f6ecd3da500`: both syntax/Node tests and model-server CI passed on push and pull-request workflows (runs `46226255562` and `46226259569`).
+- Updated `backend/CREATIVE-GENERATION-SAFETY.md` with the transport hardening scope and limitations (commit `eaa8f2cd2e759c2c5716371e5f559f9a05cc8ad6`).
+- These changes do not enable a provider or generation. No moderation classifier, no-cost shared budget enforcement, production credentials, model weights, migrations, or deployment were added. The Worker hard stop and disabled Studio controls remain in place.
