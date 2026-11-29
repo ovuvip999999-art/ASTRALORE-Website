@@ -95,7 +95,6 @@ class GpuHostAgentTests(unittest.TestCase):
             "launch_state": "launch_pending",
             "launch_intent_nonce": nonce,
             "launch_intent_expires_at": "2026-11-29T12:00:00Z",
-            "lease_expired": False,
         }
         def api_handler(request):
             api_calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
@@ -126,7 +125,7 @@ class GpuHostAgentTests(unittest.TestCase):
         self.assertTrue(Path(agent.config.launch_lock_path).is_file())
         self.assertEqual(Path(agent.config.launch_lock_path).stat().st_mode & 0o777, 0o600)
 
-    def test_revoked_expired_launch_intent_also_confirms_quarantine_clearance(self):
+    def test_expired_launch_intent_revocation_is_one_atomic_host_action(self):
         nonce = "66666666-6666-4666-8666-666666666666"
         api_calls = []
         candidate = {
@@ -135,7 +134,6 @@ class GpuHostAgentTests(unittest.TestCase):
             "launch_state": "container_running",
             "launch_intent_nonce": nonce,
             "launch_intent_expires_at": "2026-11-29T12:00:00Z",
-            "lease_expired": True,
         }
         def api_handler(request):
             api_calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
@@ -158,10 +156,8 @@ class GpuHostAgentTests(unittest.TestCase):
         result = agent.run_once()
         self.assertEqual(result["reconciled_reservations"], 1)
         paths = [path for _, path, _ in api_calls]
-        self.assertLess(paths.index("/internal/v1/gpu/reconcile/launch-intents/revoke"),
-                        paths.index("/internal/v1/gpu/reconcile/confirm"))
-        confirm = next(body for _, path, body in api_calls if path.endswith("/reconcile/confirm"))
-        self.assertEqual(confirm, {"reservation_id": RESERVATION, "gpu_uuid": GPU})
+        self.assertIn("/internal/v1/gpu/reconcile/launch-intents/revoke", paths)
+        self.assertNotIn("/internal/v1/gpu/reconcile/confirm", paths)
 
     def test_running_container_prevents_quarantine_release(self):
         api_calls = []
