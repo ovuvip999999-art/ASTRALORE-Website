@@ -402,11 +402,11 @@ begin
                               then available_at else now() + interval '5 seconds' end,
           lease_owner = null, lease_token = null, lease_expires_at = null,
           updated_at = now()
-      where id = p_job_id;
+      where id = v_job.id;
   end if;
   return true;
 end;
-$$;
+$;
 
 -- Preserve compatibility for reservations created before launch intents:
 -- not_started is safe to confirm only when the old lease-expiry release path
