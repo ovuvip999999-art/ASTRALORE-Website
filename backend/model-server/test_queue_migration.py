@@ -186,6 +186,9 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("from public, anon, authenticated", self.launch_intent_sql)
         self.assertIn("to service_role", self.launch_intent_sql)
         self.assertIn("container_id is not null", self.launch_intent_sql)
+        self.assertIn("not exists (", self.launch_intent_sql)
+        self.assertIn("r.launch_state in ('launch_pending','container_running')", self.launch_intent_sql)
+        self.assertIn("astra_claim_generation_job_on_gpu", self.launch_intent_sql)
         self.assertIn("revoke all on public.astra_gpu_reservations", self.gpu_reservation_sql)
 
     def test_generated_asset_bucket_is_private_and_user_policies_are_restricted(self):
