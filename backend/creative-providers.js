@@ -157,7 +157,47 @@ function createAstraSelfHostedAdapter(env) {
     if (!response.ok) {
       throw new Error("ASTRA's private model server returned HTTP " + response.status + ".");
     }
-    const result = await response.json();
+    const contentType = response.headers.get("content-type") || "";
+    if (!/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+      throw new Error("ASTRA's private model server returned an unsupported content type.");
+    }
+    const maxResponseBytes = 20 * 1024 * 1024;
+    const contentLength = response.headers.get("content-length");
+    if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > maxResponseBytes)) {
+      throw new Error("ASTRA's private model server response is oversized or has an invalid length.");
+    }
+    if (!response.body) {
+      throw new Error("ASTRA's private model server returned an empty response.");
+    }
+    const reader = response.body.getReader();
+    const chunks = [];
+    let totalBytes = 0;
+    try {
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        totalBytes += value.byteLength;
+        if (totalBytes > maxResponseBytes) {
+          await reader.cancel();
+          throw new Error("ASTRA's private model server response is oversized.");
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
+    }
+    const bytes = new Uint8Array(totalBytes);
+    let offset = 0;
+    for (const chunk of chunks) {
+      bytes.set(chunk, offset);
+      offset += chunk.byteLength;
+    }
+    let result;
+    try {
+      result = JSON.parse(new TextDecoder().decode(bytes));
+    } catch {
+      throw new Error("ASTRA's private model server returned invalid JSON.");
+    }
     if (!result || typeof result !== "object" || Array.isArray(result)) {
       throw new Error("ASTRA's private model server returned an invalid response.");
     }
