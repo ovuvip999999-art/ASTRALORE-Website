@@ -49,7 +49,12 @@ def build_generation_worker(
         supplied_root = Path(model_root).resolve(strict=True)
         if configured_root != supplied_root:
             raise ValueError("Sandbox model mount must match the verified model root.")
-        adapters = build_sandbox_adapter_registry(verified, executor=sandbox_executor)
+        if not sandbox_executor.launch_lock_path:
+            raise ValueError("A shared host-local GPU launch lock is required.")
+        adapters = build_sandbox_adapter_registry(
+            verified, executor=sandbox_executor,
+            worker_client=client, worker_id=worker_id,
+        )
         if not adapters:
             raise ValueError("No sandbox model runtime passed its applicable licence gate.")
         required_vram_mb = max(
