@@ -848,3 +848,32 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Additional user-run T4 kernel checks passed: FP16 3D convolution output shape `[1, 16, 8, 32, 32]`; FP16 scaled-dot-product attention output shape `[1, 4, 128, 64]`; reported peak allocation 0.086 GiB. These are primitive-operation checks only, not a Wan pipeline run.
 - Runtime compatibility caveat discovered: the temporary Colab has Python 3.13.16 / PyTorch 2.14.1+cu130, while ASTRA's digest-pinned runtime is intentionally PyTorch 2.5.1 / CUDA 12.4 with Diffusers 0.33.0 and Transformers 4.46.3. Passing kernels on Colab does not validate the pinned ASTRA runtime. The Docker runtime build and import smoke test must be performed on a Docker-capable host before inference.
 - The T4 is compute capability 7.5; the first-inference runbook correctly specifies `--wan-precision fp16`. Do not rely on the runtime builder's bf16 default for this T4 path.
+
+## Verified continuation checkpoint — 29 November 2026
+
+The earlier "Next development sequence" is partially superseded by implementation now present on this branch. The following foundations are implemented and covered by mocked/unit/CI tests:
+
+- Authenticated Worker-to-private-model-server queue proxy exists in `backend/queue-proxy.mjs`; it forwards only normalized fields, derives ownership server-side, keeps the private server token on the Worker, and uses fixed HTTPS routes.
+- Public queue proxy and queue API remain independently disabled by default. Job creation additionally requires runtime, moderation, worker, generation-approval, and cost-policy readiness flags.
+- Private worker control API, worker client, worker process/bootstrap, lease heartbeat, single-job execution, cancellation handling, exact model/revision adapter selection, and GPU reservation/launch-intent controls exist.
+- Worker validates actual image/video bytes and metadata before completion, checks generated output through the moderation client, uploads to owner/job-scoped private storage, and removes uploaded output when completion is definitively rejected.
+- Docker sandbox execution has bounded resources and fail-closed cleanup handling. Unconfirmed container cleanup quarantines the worker and holds the GPU reservation.
+- Mocked end-to-end tests exercise Worker API → client → worker runner → validated image → private asset-store contract. These do not prove live deployment, real inference, real moderation, or actual object storage.
+
+### Remaining external/runtime blockers — still open
+
+1. **GPU host/container runtime:** no authorized Linux x86_64 NVIDIA host with Docker and NVIDIA Container Toolkit is available. The Colab T4 has CUDA but no container runtime; it cannot satisfy the sandbox preflight.
+2. **Model artifacts:** no Wan weights have been staged or checksum-verified. The adapter and runtime image build helper are not proof that the model can load or fit in the available GPU memory.
+3. **Moderation service:** only the authenticated fail-closed HTTPS client contract exists. No real prompt + image + video moderation service, credentials, readiness response, or independent quality validation is configured.
+4. **Private infrastructure:** no live private model server, worker process, GPU host agent, or private object-storage integration has been deployed and end-to-end verified. Required secrets and environment configuration are absent by design.
+5. **Owner-controlled gates:** model/source terms and deployment approvals must be checked by the account owner. Do not fabricate attestations, accept terms on the owner's behalf, configure billing, or bypass age/account rules.
+6. **Real media proof:** no real image or MP4 has been generated. CI mocks and CPU tests are not inference evidence.
+
+### Current safe next steps
+
+- Continue repository-only review and improve deterministic tests/documentation where a concrete defect is found.
+- When a suitable authorized host and approved model files are available, run the documented runtime build, immutable-image preflight, artifact checksum verification, then a single bounded local smoke inference.
+- Independently validate the real moderation service and private storage, then run live end-to-end failure-injection tests.
+- Only after those checks may an owner explicitly consider enabling any queue/generation flags. The Worker-level creative-generation pause and default-off queue flags must remain unchanged until then.
+
+Latest known verified PR head at the time this checkpoint was appended: `6529c9410d5d7a3120da3960b33132a29a83075c`. Re-check GitHub CI after this documentation commit; do not treat the prior green run as validating this new head.
