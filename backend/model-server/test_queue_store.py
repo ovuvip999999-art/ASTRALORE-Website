@@ -126,6 +126,10 @@ class QueueStoreTests(unittest.TestCase):
             worker_id="worker-one", host_id="test-host", gpu_uuid=GPU_UUID,
         )
         self.assertEqual(intent["launch_intent_nonce"], nonce)
+        self.assertTrue(store.abort_gpu_launch_intent(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce,
+        ))
         self.assertTrue(store.mark_gpu_container_running(
             job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
             launch_intent_nonce=nonce, container_id=container_id,
@@ -140,7 +144,7 @@ class QueueStoreTests(unittest.TestCase):
             host_id="test-host", gpu_uuid=GPU_UUID, reservation_id=RESERVATION_ID,
             launch_intent_nonce=nonce,
         ))
-        self.assertEqual(len(calls), 5)
+        self.assertEqual(len(calls), 6)
         self.assertTrue(all(path.startswith("/rest/v1/rpc/") for path, _ in calls))
 
     def test_gpu_launch_intent_store_rejects_invalid_identity_before_network(self):
