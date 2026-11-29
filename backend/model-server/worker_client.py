@@ -148,6 +148,24 @@ class PrivateWorkerClient:
             raise WorkerClientError("ASTRA returned an invalid GPU launch intent expiry.")
         return {"launch_intent_nonce": nonce, "launch_intent_expires_at": expires}
 
+    def abort_gpu_launch_intent(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str,
+    ) -> bool:
+        job_id = self._uuid(job_id, "job_id")
+        lease_token = self._uuid(lease_token, "lease_token")
+        reservation_id = self._uuid(reservation_id, "reservation_id")
+        launch_intent_nonce = self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        result = self._post("/internal/v1/worker/gpu/launch-intent/abort", {
+            "job_id": job_id, "lease_token": lease_token,
+            "reservation_id": reservation_id,
+            "launch_intent_nonce": launch_intent_nonce,
+            "host_id": self.config.host_id, "gpu_uuid": self.config.gpu_uuid,
+        })
+        if not isinstance(result, dict) or result.get("status") != "aborted":
+            raise WorkerClientError("ASTRA returned an invalid GPU launch abort response.")
+        return True
+
     def mark_gpu_container_running(
         self, *, job_id: str, lease_token: str, reservation_id: str,
         launch_intent_nonce: str, container_id: str,
