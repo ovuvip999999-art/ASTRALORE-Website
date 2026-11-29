@@ -14,7 +14,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
             subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
-            subprocess.CompletedProcess([], 0, IMAGE_ID + "\\n"),
+            subprocess.CompletedProcess([], 0, IMAGE_ID + "\n"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -50,7 +50,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
             subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
-            subprocess.CompletedProcess([], 0, IMAGE_ID + "\\n"),
+            subprocess.CompletedProcess([], 0, IMAGE_ID + "\n"),
         ])
         result = build_runtime_image(
             base_image=BASE,
