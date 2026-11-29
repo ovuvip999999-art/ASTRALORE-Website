@@ -720,3 +720,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Required implementation now includes a durable database `launch_pending` state/nonce/deadline created transactionally from the exact active lease and reservation; reaper changes that preserve the reservation while intent is active; worker transition to `container_running` only after Docker inspection; host-agent revocation of abandoned intent under the same lock after complete Docker inspection; and scoped runtime validation before model imports/CUDA initialization.
 - General worker/GPU-agent credentials must not be passed to model code. Runtime authorization must be narrowly scoped to job, reservation, host, GPU and intent nonce.
 - Design only. No implementation, migration, host configuration, GPU host, model download, moderation activation, deployment, or inference. GPU reconciliation and generation remain disabled.
+
+
+## Repository-specific launch-fencing integration review — 29 November 2026
+
+- Reviewed migrations `0016`–`0018`, `worker_api.py`, `worker_client.py`, `queue_store.py`, `worker_runner.py`, and `gpu_host_agent.py`.
+- Important integration finding: both `0017`'s reservation-sync trigger and the expired-job reaper inside the GPU claim RPC redefined in `0018` can release/requeue an expired job. Both must respect active launch intent; a trigger-only fix is not sufficient.
+- Existing reconciliation in `0018` only sees already-released lease-expired reservations and confirms stopped based on host/GPU/reservation identity. It must be extended to fetch, revoke, and confirm exact launch intent nonce/state; existing confirm must reject any active intent.
+- Updated `GPU-LAUNCH-FENCING-DESIGN.md` with a repository-specific state machine, RPC validation rules, runtime bootstrap authorization, lock/transaction ordering, and PostgreSQL race-test requirements. Commit `edf1c752db890cc1667222f8191630cc762a4f9f`.
+- No migration or code change was made. No DB operation, deployment, GPU host configuration, secret, model download, or inference. GPU agent remains disabled and generation remains blocked.
