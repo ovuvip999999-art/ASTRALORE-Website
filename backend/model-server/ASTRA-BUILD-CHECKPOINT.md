@@ -711,3 +711,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - This ensures reconciliation and late launch have a defined order. If reconciliation wins, stale lease validation must reject before Docker invocation; if launch wins, reconciliation waits and sees the container. Errors, lock misconfiguration, or ambiguous Docker state fail closed.
 - Required tests include independent-process races in both lock orderings, pauses before/after lock, Docker launch ambiguity, crash recovery, and active-lease success.
 - Design only; no implementation, migration, host configuration, GPU host, Docker daemon, model download, moderation activation, deployment, or inference. GPU agent API and generation remain disabled.
+
+
+## GPU launch fencing correction: lock alone does not fence database lease expiry — 29 November 2026
+
+- Corrected `GPU-LAUNCH-FENCING-DESIGN.md` in commit `1a498fe36be40b1fc48a040995ed0f53fb964ffd` after inspecting the actual heartbeat and reservation-expiry flow.
+- A worker can hold a host lock, heartbeat, then pause; the database lease reaper may still expire/release the reservation independently. Therefore lock-only design cannot prove a stale launch is blocked.
+- Required implementation now includes a durable database `launch_pending` state/nonce/deadline created transactionally from the exact active lease and reservation; reaper changes that preserve the reservation while intent is active; worker transition to `container_running` only after Docker inspection; host-agent revocation of abandoned intent under the same lock after complete Docker inspection; and scoped runtime validation before model imports/CUDA initialization.
+- General worker/GPU-agent credentials must not be passed to model code. Runtime authorization must be narrowly scoped to job, reservation, host, GPU and intent nonce.
+- Design only. No implementation, migration, host configuration, GPU host, model download, moderation activation, deployment, or inference. GPU reconciliation and generation remain disabled.
