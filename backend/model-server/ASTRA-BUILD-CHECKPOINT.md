@@ -611,3 +611,13 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - PyPI lists version 1.3.0 as Beta and reports no release provenance attestation. No independent ASTRA evaluation has been run.
 - Decision: candidate only for a separate, non-production experiment after package/source review; not a standalone production gate. No installation, model execution, or download performed.
 - No change to the fail-closed Worker guard or production readiness state.
+
+
+
+## CI verification — 29 November 2026
+
+- Corrected the self-hosted image adapter's legacy test fixture to return a valid PNG instead of arbitrary base64 bytes.
+- The corrected image validation test suite passed in GitHub Actions run `46225809609` (syntax + Node tests and model-server job both successful).
+- Latest branch validation after the moderation-candidate audit and checkpoint updates passed in run `46225864391`: syntax job successful and model-server job successful.
+- Pull request #20 remains open, draft, unmerged, with base branch `feature/astra-cloud-memory`.
+- Passing CI validates code contracts and tests only. It does not validate a live moderation model, live inference, account quota, or deployment. The creative generation guard remains enabled.
