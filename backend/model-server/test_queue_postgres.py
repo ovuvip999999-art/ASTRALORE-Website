@@ -1224,7 +1224,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                     intent["launch_intent_nonce"],
                 ),
             ).fetchone()["ok"])
-            self.assertFalse(service.execute(
+            # Retrying the exact committed abort is safe after a lost HTTP response.
+            self.assertTrue(service.execute(
                 """select public.astra_abort_gpu_launch_intent(%s, %s, %s, %s) as ok""",
                 (
                     claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
