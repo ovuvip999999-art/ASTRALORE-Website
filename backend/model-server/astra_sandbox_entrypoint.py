@@ -23,6 +23,13 @@ WAN_PRECISION_ENV = "ASTRA_WAN_PRECISION"
 WAN_PRECISIONS = {"bf16", "fp16"}
 
 
+def _model_license_gate_satisfied(model: dict[str, Any]) -> bool:
+    # Keep the container entrypoint aligned with the same narrow, code-owned
+    # exception enforced by the parent worker's runtime registry.
+    from license_policy import model_license_gate_satisfied
+    return model_license_gate_satisfied(model)
+
+
 def make_sd35_factory(*args, **kwargs):
     # Lazy import: this wrapper is not called until launch authorization passes.
     from sd35_adapter import make_sd35_factory as factory
@@ -132,7 +139,7 @@ def main() -> int:
             raise EntrypointError("MODEL_RUNTIME_UNAVAILABLE")
         verified = verify_model_artifacts(selected, model_root=MODEL_ROOT)
         model = verified[0]
-        if model["license_reviewed_by_owner"] is not True:
+        if not _model_license_gate_satisfied(model):
             raise EntrypointError("MODEL_LICENSE_NOT_REVIEWED")
         adapter = _factory(model["runtime"], model)
         if (
