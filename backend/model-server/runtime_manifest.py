@@ -42,8 +42,65 @@ def _safe_relative_path(value: Any) -> PurePosixPath:
     return path
 
 
+def _hash_artifact_fallback(root: Path, relative: PurePosixPath) -> tuple[str, int, str]:
+    """Portable fallback where dir_fd/O_NOFOLLOW are unavailable (notably Windows).
+
+    The model root must remain owner-controlled and read-only during validation.
+    Every component is checked without following links, and the opened file
+    descriptor is compared with the path before and after the bounded read.
+    """
+    try:
+        resolved_root = root.resolve(strict=True)
+        candidate = resolved_root
+        for part in relative.parts:
+            candidate = candidate / part
+            info = candidate.lstat()
+            if stat.S_ISLNK(info.st_mode):
+                raise RuntimeManifestError("A model artifact path contains a symbolic link.")
+            if candidate != resolved_root / Path(*relative.parts) and not stat.S_ISDIR(info.st_mode):
+                raise RuntimeManifestError("A model artifact parent is not a directory.")
+        resolved_candidate = candidate.resolve(strict=True)
+        resolved_candidate.relative_to(resolved_root)
+        if resolved_candidate != candidate:
+            raise RuntimeManifestError("A model artifact path changed during verification.")
+        flags = os.O_RDONLY | getattr(os, "O_BINARY", 0) | getattr(os, "O_NOFOLLOW", 0)
+        file_fd = os.open(candidate, flags)
+        try:
+            before = os.fstat(file_fd)
+            path_before = candidate.stat(follow_symlinks=False)
+            if (
+                not stat.S_ISREG(before.st_mode)
+                or stat.S_ISLNK(path_before.st_mode)
+                or (before.st_dev, before.st_ino) != (path_before.st_dev, path_before.st_ino)
+            ):
+                raise RuntimeManifestError("A model artifact is not a stable regular file.")
+            if not 1 <= before.st_size <= MAX_FILE_BYTES:
+                raise RuntimeManifestError("A model artifact size is outside permitted bounds.")
+            digest = hashlib.sha256()
+            with os.fdopen(os.dup(file_fd), "rb") as handle:
+                while True:
+                    block = handle.read(HASH_CHUNK)
+                    if not block:
+                        break
+                    digest.update(block)
+            after = os.fstat(file_fd)
+            path_after = candidate.stat(follow_symlinks=False)
+            signature = lambda value: (value.st_dev, value.st_ino, value.st_size, value.st_mtime_ns)
+            if signature(before) != signature(after) or signature(after) != signature(path_after):
+                raise RuntimeManifestError("A model artifact changed during verification.")
+            return digest.hexdigest(), before.st_size, str(candidate)
+        finally:
+            os.close(file_fd)
+    except RuntimeManifestError:
+        raise
+    except (OSError, ValueError, RuntimeError):
+        raise RuntimeManifestError("A model artifact is missing, linked, or unreadable.") from None
+
+
 def _hash_artifact_from_root(root: Path, relative: PurePosixPath) -> tuple[str, int, str]:
-    """Hash a file through no-follow directory descriptors to resist path swaps."""
+    """Hash a file through no-follow directory descriptors where supported."""
+    if os.name != "posix" or not hasattr(os, "supports_dir_fd") or os.open not in os.supports_dir_fd:
+        return _hash_artifact_fallback(root, relative)
     directory_flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) | getattr(os, "O_NOFOLLOW", 0)
     file_flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
     opened_directories: list[int] = []
