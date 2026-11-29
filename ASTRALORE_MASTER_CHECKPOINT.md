@@ -989,3 +989,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 ### Sandbox timeout regression — 29 November 2026
 - Added a timeout-path test for the Docker sandbox executor, including retryable error classification and kill/removal requests. The initial test setup violated the policy's 30-second minimum; it was corrected using a deterministic monotonic-clock mock at commit 94c37ccfe9b14521345a0c26bd988e4329ae81fc.
 - CI run 46227250330 is in progress; syntax and model-server outcomes are not yet verified. No real Docker/GPU host or model inference was used.
+
+
+## Latest CI and sandbox executor review — 29 November 2026
+
+- CI run `46227250330` passed both `syntax` and `model-server` jobs for the corrected sandbox timeout-test checkpoint.
+- The test verifies the timeout branch with a mocked monotonic clock and the policy's valid 30-second minimum; it does not exercise a real Docker daemon or GPU.
+- A follow-up source review identified a remaining fail-closed requirement before executor wiring: cleanup must be positively confirmed when cancellation, timeout, or lease loss occurs. If the Docker CLI is terminated while a container remains alive and cleanup cannot be confirmed, the worker must not release the GPU reservation as an ordinary failed job; it must preserve the lease/quarantine path for host reconciliation. This is an identified engineering gap, not a completed fix.
+- All production and generation gates remain unchanged. No GPU host, model weights, moderation service, secrets, migration application, deployment, or merge.
