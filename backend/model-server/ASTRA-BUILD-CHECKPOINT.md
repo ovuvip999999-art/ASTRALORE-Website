@@ -737,3 +737,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Cancellation and administrative failure paths must not release active launch intent until sandbox termination is proven. Intent deadline cannot automatically free a reservation; it only makes it eligible for locked host reconciliation.
 - Added runtime bootstrap wait for durable container_running state, worker deadline check before Docker, cancellation, API timeout/idempotency, and database row-lock-order requirements to GPU-LAUNCH-FENCING-DESIGN.md. Commit `2e5520f9cdc14f83cdb7217a80abcfe091106177`.
 - Design only; no migration, code, database mutation, deployment, GPU host setup, model download or inference. GPU agent and generation remain disabled.
+
+## PostgreSQL/runtime bootstrap integration findings — 29 November 2026
+
+- Existing PostgreSQL integration harness: `test_queue_postgres.py` applies migrations 0010–0020 to `ASTRA_TEST_DATABASE_URL` and provisions GPU test fixtures. Future launch-intent migration must be added to this sequence and tested with real PostgreSQL transactions/concurrency; static migration contract checks belong in `test_queue_migration.py`.
+- Production entrypoint imports runtime registry/adapters at module load before `main()`. A main-level auth check is insufficient. Future implementation must add a standard-library-only bootstrap that validates scoped launch authorization before importing model adapters; test with subprocess/import side-effect marker.
+- Added findings to `GPU-LAUNCH-FENCING-DESIGN.md`, commit `3fcd498d300305443f5c4275b04ea9598f268323`.
+- No implementation/migration/database operation/deployment/host config/model download/inference. GPU agent and generation remain disabled.
