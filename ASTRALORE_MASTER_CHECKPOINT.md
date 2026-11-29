@@ -1052,3 +1052,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Required direction: make sandbox launch and reconciliation mutually exclusive under a trusted host-side supervisor/lock, or introduce an equivalent server-validated launch permit that the container must verify before any GPU/model initialization. A worker paused before launch must not start a usable container after its reservation expires or is reconciled.
 - Add deterministic race tests covering: worker paused before launch; lease expiry and reconciliation; worker resumes; stale launch is rejected before model/GPU initialization. Also test a valid active reservation still launches normally.
 - No code was changed for this issue in this checkpoint. GPU reconciliation remains disabled by default; generation remains blocked. No GPU host, Docker daemon, model weights, moderation provider, migration, secret, deployment, or inference was used.
+
+
+## Host-local GPU launch fencing protocol designed — 29 November 2026
+
+- Added `backend/model-server/GPU-LAUNCH-FENCING-DESIGN.md` (commit `6279fce9bce14f1149229fc624116661faadff2d`) describing a shared Linux host-local interprocess lock used by both the worker's final lease validation + Docker launch and the host agent's Docker scan + database confirmation.
+- The protocol closes the observed ordering race: if worker owns the lock, host reconciliation waits until the container is visible; if reconciliation confirms first, a stale worker later acquires the lock and must fail exact lease validation before Docker is invoked.
+- It requires revalidation of each candidate inside the lock, exact job/lease credentials, bounded Docker visibility checks, fail-closed cleanup, same physical host/local filesystem, and independent-process race tests. It explicitly rejects silent per-process/default lock fallback.
+- This is a design document only. No launch/reconciliation code changed for this protocol; no GPU host or Docker daemon exists here. Do not enable GPU agent API or generation until implementation, independent-process tests, CI, host deployment review, and explicit approval.
