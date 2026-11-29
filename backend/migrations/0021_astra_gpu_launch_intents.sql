@@ -303,6 +303,54 @@ begin
 end;
 $$;
 
+-- A worker may abort only its own pending intent after it has proved that
+-- Docker removed the named sandbox while still holding the shared host lock.
+create or replace function public.astra_abort_gpu_launch_intent(
+  p_job_id uuid,
+  p_lease_token uuid,
+  p_reservation_id uuid,
+  p_launch_intent_nonce uuid
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_job public.astra_generation_jobs;
+  v_reservation public.astra_gpu_reservations;
+begin
+  if p_job_id is null or p_lease_token is null or p_reservation_id is null
+     or p_launch_intent_nonce is null then
+    raise exception 'Invalid GPU launch abort identity' using errcode = '22023';
+  end if;
+
+  select * into v_job from public.astra_generation_jobs
+    where id = p_job_id for update;
+  select * into v_reservation from public.astra_gpu_reservations
+    where id = p_reservation_id for update;
+
+  if not found or v_job.id is null
+     or v_job.status <> 'running' or v_job.lease_token <> p_lease_token
+     or v_job.gpu_reservation_id <> p_reservation_id
+     or v_reservation.job_id <> p_job_id
+     or v_reservation.lease_token <> p_lease_token
+     or v_reservation.released_at is not null
+     or v_reservation.launch_state <> 'launch_pending'
+     or v_reservation.launch_intent_nonce <> p_launch_intent_nonce
+     or v_reservation.container_id is not null then
+    return false;
+  end if;
+
+  update public.astra_gpu_reservations
+    set launch_state = 'revoked',
+        launch_intent_expires_at = null,
+        launch_state_updated_at = now()
+    where id = p_reservation_id;
+  return true;
+end;
+$$;
+
 create or replace function public.astra_list_gpu_launch_intent_candidates(
   p_host_id text
 )
@@ -472,6 +520,7 @@ revoke all on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uu
   from public, anon, authenticated;
 revoke all on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text)
   from public, anon, authenticated;
+revoke all on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) from public, anon, authenticated;
 revoke all on function public.astra_list_gpu_launch_intent_candidates(text)
   from public, anon, authenticated;
 revoke all on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid)
@@ -481,6 +530,7 @@ revoke all on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid)
 grant execute on function public.astra_begin_gpu_launch_intent(uuid,uuid,uuid,text,text,text) to service_role;
 grant execute on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text) to service_role;
 grant execute on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text) to service_role;
+grant execute on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) to service_role;
 grant execute on function public.astra_list_gpu_launch_intent_candidates(text) to service_role;
 grant execute on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid) to service_role;
 grant execute on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid) to service_role;
