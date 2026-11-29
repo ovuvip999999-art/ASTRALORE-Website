@@ -636,3 +636,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - The first timeout regression run failed because the test configured a 0.01-second container timeout, below the sandbox policy's 30-second minimum. The production policy correctly rejected the test setup before execution.
 - Corrected the test to use the permitted 30-second configuration and a deterministic mocked monotonic clock to exercise the timeout branch immediately, without waiting 30 seconds.
 - Corrective test commit: 94c37ccfe9b14521345a0c26bd988e4329ae81fc. CI verification pending.
+
+
+## Docker sandbox timeout regression — CI verified (29 November 2026)
+
+- Corrected the timeout test to respect the sandbox policy's 30-second minimum while using a deterministic mocked monotonic clock.
+- GitHub Actions run `46227250330` completed successfully: `syntax` and `model-server` jobs both passed. The model-server job completed the full configured compile and test steps, including the sandbox timeout regression.
+- This is CPU-only mocked-process coverage. It does not prove Docker daemon cleanup, real host isolation, GPU execution, or model inference.
+- No Docker host, GPU, model weights, moderation classifier, production migration, secret, deployment, or generation activation was used.
