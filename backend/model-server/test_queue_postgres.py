@@ -1081,5 +1081,70 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             ).fetchone()
         self.assertEqual(row["launch_state"], "not_started")
 
+    def test_stopped_launch_intent_lease_expiry_quarantines_then_host_confirmation_clears_gpu(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        container_id = "a" * 64
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-launch-stopped-expiry-0001")
+            claimed = self.claim_on_gpu(service, "gpu-launch-stopped-worker", host_id, gpu_uuid)
+            intent = service.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    "gpu-launch-stopped-worker", host_id, gpu_uuid,
+                ),
+            ).fetchone()
+            nonce = intent["launch_intent_nonce"]
+            self.assertTrue(service.execute(
+                """select public.astra_mark_gpu_container_running(%s, %s, %s, %s, %s) as ok""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    nonce, container_id,
+                ),
+            ).fetchone()["ok"])
+            self.assertTrue(service.execute(
+                """select public.astra_mark_gpu_container_stopped(%s, %s, %s, %s, %s) as ok""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    nonce, container_id,
+                ),
+            ).fetchone()["ok"])
+
+        with self.connect() as admin:
+            admin.execute(
+                """update public.astra_generation_jobs
+                   set lease_expires_at = now() - interval '1 second'
+                   where id = %s""",
+                (claimed["id"],),
+            )
+            state = admin.execute(
+                """select r.release_reason, r.launch_state, d.quarantined_until::text as quarantine
+                   from public.astra_gpu_reservations r
+                   join public.astra_gpu_devices d on d.id = r.gpu_device_id
+                   where r.id = %s""",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertEqual(state["release_reason"], "lease_expired")
+            self.assertEqual(state["launch_state"], "stopped")
+            self.assertEqual(state["quarantine"], "infinity")
+
+        with self.connect("service_role") as service:
+            candidates = service.execute(
+                "select * from public.astra_list_gpu_reconciliation_candidates(%s)",
+                (host_id,),
+            ).fetchall()
+            self.assertEqual(len(candidates), 1)
+            self.assertTrue(service.execute(
+                """select public.astra_confirm_gpu_sandbox_stopped(%s, %s, %s) as ok""",
+                (host_id, gpu_uuid, claimed["gpu_reservation_id"]),
+            ).fetchone()["ok"])
+
+        with self.connect() as admin:
+            device = admin.execute(
+                "select quarantined_until is null as available from public.astra_gpu_devices where id = %s",
+                (device_id,),
+            ).fetchone()
+        self.assertTrue(device["available"])
+
 if __name__ == "__main__":
     unittest.main()
