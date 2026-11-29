@@ -23,6 +23,7 @@ class GpuLaunchLock:
         if (
             not candidate.is_absolute()
             or candidate.name in {"", ".", ".."}
+            or ".." in candidate.parts
             or isinstance(timeout_seconds, bool)
             or not isinstance(timeout_seconds, (int, float))
             or not 0.05 <= timeout_seconds <= 300
@@ -39,6 +40,9 @@ class GpuLaunchLock:
         try:
             if parent.is_symlink() or not parent.is_dir():
                 raise GpuLaunchLockError("GPU launch lock directory is not a trusted directory.")
+            resolved_parent = parent.resolve(strict=True)
+            if resolved_parent != parent:
+                raise GpuLaunchLockError("GPU launch lock path contains a symbolic-link component.")
             parent_info = parent.stat()
             if (
                 not stat.S_ISDIR(parent_info.st_mode)
