@@ -355,14 +355,6 @@ export default {
     if (!authenticatedUser) {
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
-    // Fail closed: the current provider allowance cannot be measured or reserved
-    // safely across all ASTRA AI traffic. Never call a paid creative model until
-    // a verified shared free-budget enforcement mechanism is implemented.
-    if (creativeAction) {
-      return json({
-        error: "ASTRA image and video generation are temporarily paused while we implement a verifiable no-cost usage limit. No creative model request was sent."
-      }, 503, origin);
-    }
 
     if (queueAction) {
       const result = await forwardQueueAction(queueAction, { env, authorization });
@@ -379,6 +371,9 @@ export default {
       creativeAction &&
       authenticatedUser.id === env.ASTRA_CREATIVE_OWNER_USER_ID.trim()
     );
+    if (creativeAction && !isCreativeOwner) {
+      return json({ error: "Image generation is restricted to the ASTRA project owner account." }, 403, origin);
+    }
     const suppliedStoragePaths = [document?.storagePath, documentToSave?.storagePath]
       .filter(path => typeof path === "string");
     if (suppliedStoragePaths.some(path => path.split("/")[0] !== authenticatedUser.id)) {
