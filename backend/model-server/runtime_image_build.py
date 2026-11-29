@@ -11,6 +11,7 @@ import subprocess
 from typing import Any, Callable
 
 IMAGE_DIGEST_RE = re.compile(r"^[A-Za-z0-9._/-]+@sha256:[0-9a-f]{64}$")
+IMAGE_ID_RE = re.compile(r"^sha256:[0-9a-f]{64}$")
 LOCAL_TAG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._/-]{0,180}:[A-Za-z0-9][A-Za-z0-9._-]{0,80}$")
 SMOKE_TEST = (
     "import torch, diffusers, transformers, astra_sandbox_entrypoint; "
@@ -61,6 +62,7 @@ def build_runtime_image(
         "--tag", local_tag,
         "--file", "Dockerfile.runtime", ".",
     ]
+    inspect = [docker_executable, "image", "inspect", "--format", "{{.Id}}", local_tag]
     smoke = [
         docker_executable, "run", "--rm", "--network", "none",
         "--read-only", "--tmpfs", "/tmp:rw,noexec,nosuid,nodev,size=67108864",
@@ -96,8 +98,25 @@ def build_runtime_image(
     output = getattr(result, "stdout", "")
     if "ASTRA_RUNTIME_COMPAT_OK" not in output:
         raise RuntimeBuildError("RUNTIME_SMOKE_TEST_OUTPUT_INVALID")
+    try:
+        inspected = runner(
+            inspect,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            text=True,
+            timeout=30,
+            check=True,
+            shell=False,
+        )
+    except Exception:
+        raise RuntimeBuildError("RUNTIME_IMAGE_ID_INSPECTION_FAILED") from None
+    image_id = getattr(inspected, "stdout", "").strip()
+    if not isinstance(image_id, str) or not IMAGE_ID_RE.fullmatch(image_id):
+        raise RuntimeBuildError("RUNTIME_IMAGE_ID_INVALID")
     return {
         "local_tag": local_tag,
+        "image_id": image_id,
         "base_image": base_image,
         "wan_precision": wan_precision,
         "status": "build_and_import_smoke_test_passed",
