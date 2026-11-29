@@ -1021,3 +1021,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Run `46227951995` completed successfully for both `syntax` and `model-server`, including the threaded regression test for cancellation arriving before quarantine activation. Tested code head: `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
 - The PR remains open/draft/unmerged, base `feature/astra-cloud-memory`. The current head is a later documentation-only checkpoint commit.
 - No real Docker daemon/GPU host reconciliation, model weights, moderation provider, production migration, secret, deployment, or inference. Generation remains paused.
+
+
+## GPU host reconciliation container-discovery fix — CI verified, 29 November 2026
+
+- Fixed the GPU host agent's Docker discovery command to include `--all` when listing containers labelled with a reservation ID. This ensures stopped labelled containers are inspected too, rather than being omitted by Docker's default running-only list.
+- The host agent still checks each discovered container's actual `.State.Running` value; it only confirms cleanup when no matching container is running. Docker inspection errors remain fail-closed.
+- Code commit: `e566537c4dca87654a8999389561645479b4918c`; regression assertion commit: `000a73679fe8ae5efdb915a76fb86efa5df77612`.
+- Push workflow `46228142644` and PR workflow `46228146137` both completed successfully. Each run passed both `syntax` and `model-server`. Both Cloudflare Pages checks on the PR head completed successfully as branch previews; these are not production deployments.
+- PR #20 was rechecked: OPEN, DRAFT, NOT MERGED; head `feature/astra-creative-skills`, base `feature/astra-cloud-memory`, current head `000a73679fe8ae5efdb915a76fb86efa5df77612`.
+- Verification is code/CI-only. No real GPU host or Docker daemon performed reconciliation. No model weights, moderation service, production secrets, migrations, production deployment, or inference were used. Image/video generation remains blocked by the Worker hard stop.
