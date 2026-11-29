@@ -115,6 +115,8 @@ class GpuHostAgentTests(unittest.TestCase):
         api_calls = []
         def api_handler(request):
             api_calls.append(request.url.path)
+            if request.url.path.endswith("/launch-intents/pending"):
+                return httpx.Response(200, json={"reservations": []})
             return httpx.Response(200, json={"reservations": [{
                 "reservation_id": RESERVATION, "gpu_uuid": GPU,
                 "job_id": "22222222-2222-4222-8222-222222222222",
