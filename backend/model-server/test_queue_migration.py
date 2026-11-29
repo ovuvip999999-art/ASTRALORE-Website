@@ -176,6 +176,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         for state in ("not_started", "launch_pending", "container_running", "stopped", "revoked"):
             self.assertIn("'" + state + "'", self.launch_intent_sql)
         self.assertIn("astra_begin_gpu_launch_intent", self.launch_intent_sql)
+        self.assertIn("astra_abort_gpu_launch_intent", self.launch_intent_sql)
         self.assertIn("astra_mark_gpu_container_running", self.launch_intent_sql)
         self.assertIn("astra_mark_gpu_container_stopped", self.launch_intent_sql)
         self.assertIn("astra_list_gpu_launch_intent_candidates", self.launch_intent_sql)
