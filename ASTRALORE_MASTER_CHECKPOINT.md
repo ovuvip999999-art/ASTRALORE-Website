@@ -1169,3 +1169,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Updated the Windows `run-tests.ps1` script to use the same full-tree compile check while explicitly excluding `.venv`, `.git`, and `__pycache__` directories so installed third-party packages are not recursively compiled.
 - Verified push run `46236241512` and PR run `46236246797` for head `4449269e4d65bdf9e1127c94a0774fa4e973170a`: syntax and model-server jobs passed. The preceding compileall run `46236238885` also passed.
 - This completes this particular CPU-only compile/test-workflow cleanup. It does not constitute GPU-host, model-load, production moderation, cost-control, or live-inference validation.
+
+
+## Windows and POSIX CPU-suite portability — 29 November 2026
+
+- Added a Windows-safe import boundary for the Linux-only POSIX `flock` primitive: non-POSIX hosts can import the module and receive a clear fail-closed error if they attempt to acquire the production GPU host lock. Linux GPU-host agent tests remain explicitly POSIX-only; the interprocess lock itself is still tested on Linux.
+- Added a portable model-artifact verification fallback for platforms without `dir_fd`/directory-descriptor support. It rejects symlinked path components, verifies the opened regular-file descriptor against path metadata, bounds the read, and compares descriptor/path identity before and after hashing. The stronger descriptor-relative no-follow traversal remains used on POSIX. Model roots must remain owner-controlled and read-only during validation.
+- Updated sandbox adapter/executor unit tests to use an in-process lock double; true cross-process lock semantics remain covered by the dedicated POSIX lock tests. Normalized Windows canonical temp-path assertions.
+- Added a Windows GitHub Actions job that executes the actual `run-tests.ps1` script. Latest head `49043da173fb3ba8b1b9954f88cf4da75781f0d2`: push run `46236815245` and PR run `46236819217` both passed all jobs (Linux syntax, PostgreSQL/model-server suite, and Windows CPU suite). Linux ran 403 tests with 1 expected opt-in Docker/GPU skip; Windows ran 403 tests with 55 expected platform/DB/host-only skips.
+- These are CPU-only tests. The Windows fallback is not a claim that Windows is a supported GPU host; production launch fencing remains Linux-only. No model weights, Docker GPU, migration application, deployment, moderation service, or inference was used.
+- PR #20 remains open, draft=true, merged=false; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
