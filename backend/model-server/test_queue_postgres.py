@@ -975,10 +975,10 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
 
     def test_launch_intent_blocks_lease_reaper_until_host_revokes_expired_intent(self):
         host_id, gpu_uuid, device_id = self.register_gpu_for_test()
-        with self.connect("service_role") as conn:
-            self.enqueue_gpu_job(conn, key="gpu-launch-fence-job-0001")
-            claimed = self.claim_on_gpu(conn, "gpu-launch-fence-worker", host_id, gpu_uuid)
-            intent = conn.execute(
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-launch-fence-job-0001")
+            claimed = self.claim_on_gpu(service, "gpu-launch-fence-worker", host_id, gpu_uuid)
+            intent = service.execute(
                 """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
                 (
                     claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
@@ -987,22 +987,23 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             ).fetchone()
             self.assertIsNotNone(intent["launch_intent_nonce"])
 
-            # Expire the intent, then prove the ordinary lease reaper cannot
-            # release the reservation while Docker launch may still be pending.
-            conn.execute(
+        # Direct table inspection/mutation uses the test administrator, not
+        # service_role: production intentionally has no table grants.
+        with self.connect() as admin:
+            admin.execute(
                 """update public.astra_gpu_reservations
                    set launch_intent_expires_at = now() - interval '1 second'
                    where id = %s""",
                 (claimed["gpu_reservation_id"],),
             )
             with self.assertRaises(psycopg.Error):
-                conn.execute(
+                admin.execute(
                     """update public.astra_generation_jobs
                        set lease_expires_at = now() - interval '1 second'
                        where id = %s""",
                     (claimed["id"],),
                 )
-            held = conn.execute(
+            held = admin.execute(
                 """select r.released_at, r.launch_state, j.status
                    from public.astra_gpu_reservations r
                    join public.astra_generation_jobs j on j.id = r.job_id
@@ -1013,18 +1014,28 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             self.assertEqual(held["launch_state"], "launch_pending")
             self.assertEqual(held["status"], "running")
 
-            candidates = conn.execute(
+        with self.connect("service_role") as service:
+            candidates = service.execute(
                 "select * from public.astra_list_gpu_launch_intent_candidates(%s)",
                 (host_id,),
             ).fetchall()
             self.assertEqual(len(candidates), 1)
             self.assertFalse(candidates[0]["lease_expired"])
-            self.assertTrue(conn.execute(
+            self.assertTrue(service.execute(
                 """select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok""",
                 (host_id, gpu_uuid, claimed["gpu_reservation_id"], intent["launch_intent_nonce"]),
             ).fetchone()["ok"])
+            with self.assertRaises(psycopg.Error):
+                service.execute(
+                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                    (
+                        claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                        "gpu-launch-fence-worker", host_id, gpu_uuid,
+                    ),
+                )
 
-            final = conn.execute(
+        with self.connect() as admin:
+            final = admin.execute(
                 """select r.released_at, r.release_reason, r.launch_state, j.status, j.lease_token
                    from public.astra_gpu_reservations r
                    join public.astra_generation_jobs j on j.id = r.job_id
@@ -1036,16 +1047,6 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             self.assertEqual(final["launch_state"], "revoked")
             self.assertEqual(final["status"], "queued")
             self.assertIsNone(final["lease_token"])
-            with self.assertRaises(psycopg.Error):
-                conn.execute(
-                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
-                    (
-                        claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
-                        "gpu-launch-fence-worker", host_id, gpu_uuid,
-                    ),
-                )
-
-        with self.connect() as admin:
             device = admin.execute(
                 "select quarantined_until is null as available from public.astra_gpu_devices where id = %s",
                 (device_id,),
@@ -1073,11 +1074,12 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                         claimed["gpu_reservation_id"], "gpu-launch-fence-worker", host_id, gpu_uuid,
                     ),
                 )
-            row = conn.execute(
+        with self.connect() as admin:
+            row = admin.execute(
                 "select launch_state from public.astra_gpu_reservations where id = %s",
                 (claimed["gpu_reservation_id"],),
             ).fetchone()
-            self.assertEqual(row["launch_state"], "not_started")
+        self.assertEqual(row["launch_state"], "not_started")
 
 if __name__ == "__main__":
     unittest.main()
