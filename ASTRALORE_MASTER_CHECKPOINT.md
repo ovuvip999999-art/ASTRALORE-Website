@@ -1060,3 +1060,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - The protocol closes the observed ordering race: if worker owns the lock, host reconciliation waits until the container is visible; if reconciliation confirms first, a stale worker later acquires the lock and must fail exact lease validation before Docker is invoked.
 - It requires revalidation of each candidate inside the lock, exact job/lease credentials, bounded Docker visibility checks, fail-closed cleanup, same physical host/local filesystem, and independent-process race tests. It explicitly rejects silent per-process/default lock fallback.
 - This is a design document only. No launch/reconciliation code changed for this protocol; no GPU host or Docker daemon exists here. Do not enable GPU agent API or generation until implementation, independent-process tests, CI, host deployment review, and explicit approval.
+
+
+## GPU fencing design correction: database launch intent is also required — 29 November 2026
+
+- Re-reviewed the host-lock proposal against the actual queue lease/reaper architecture. A host-local lock alone is insufficient: the database can expire/release a GPU reservation independently while a worker is paused inside the lock after its last heartbeat.
+- Corrected `backend/model-server/GPU-LAUNCH-FENCING-DESIGN.md` in commit `1a498fe36be40b1fc48a040995ed0f53fb964ffd`.
+- The corrected protocol now requires BOTH (1) one shared host-local interprocess lock and (2) a durable database `launch_pending` intent created atomically against the exact active lease/reservation/host/GPU identity. Lease-expiry SQL must preserve/quarantine reservations with active launch intents. The worker transitions intent to running only after Docker visibility; the host agent may revoke an abandoned intent only while holding the same host lock and after Docker inspection. The trusted sandbox entrypoint must validate a scoped intent before importing model adapters or initializing CUDA; never pass the general worker or GPU-agent token into model code.
+- Required schema/API, reaper, host-agent, worker, entrypoint, independent-process and database race-test tasks are now enumerated. This is design only; no code or migration changed. GPU agent remains disabled and generation remains blocked.
