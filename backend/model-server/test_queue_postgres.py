@@ -1146,5 +1146,36 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             ).fetchone()
         self.assertTrue(device["available"])
 
+    def test_expired_launch_intent_does_not_abort_unrelated_gpu_claims(self):
+        host_id, gpu_uuids, _ = self.register_gpu_fleet_for_test(2)
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-expired-intent-blocker-0001")
+            self.enqueue_gpu_job(service, key="gpu-unrelated-claim-0002")
+            stale = self.claim_on_gpu(service, "gpu-stale-launch-worker", host_id, gpu_uuids[0])
+            intent = service.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (
+                    stale["id"], stale["lease_token"], stale["gpu_reservation_id"],
+                    "gpu-stale-launch-worker", host_id, gpu_uuids[0],
+                ),
+            ).fetchone()
+
+        with self.connect() as admin:
+            admin.execute(
+                """update public.astra_gpu_reservations
+                   set launch_intent_expires_at = now() - interval '1 second'
+                   where id = %s""",
+                (stale["gpu_reservation_id"],),
+            )
+
+        with self.connect("service_role") as service:
+            unrelated = self.claim_on_gpu(service, "gpu-unrelated-worker", host_id, gpu_uuids[1])
+            self.assertIsNotNone(unrelated)
+            self.assertNotEqual(unrelated["id"], stale["id"])
+            self.assertTrue(service.execute(
+                """select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok""",
+                (host_id, gpu_uuids[0], stale["gpu_reservation_id"], intent["launch_intent_nonce"]),
+            ).fetchone()["ok"])
+
 if __name__ == "__main__":
     unittest.main()
