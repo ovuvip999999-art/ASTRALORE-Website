@@ -19,6 +19,7 @@ class QueueMigrationContractTests(unittest.TestCase):
         cls.gpu_reconcile_sql = (MIGRATION.parent / "0018_astra_gpu_host_reconciliation.sql").read_text(encoding="utf-8").lower()
         cls.claim_retirement_sql = (MIGRATION.parent / "0019_retire_logical_only_worker_claims.sql").read_text(encoding="utf-8").lower()
         cls.claim_drop_sql = (MIGRATION.parent / "0020_drop_logical_only_worker_claims.sql").read_text(encoding="utf-8").lower()
+        cls.launch_intent_sql = (MIGRATION.parent / "0021_astra_gpu_launch_intents.sql").read_text(encoding="utf-8").lower()
 
     def test_private_table_has_owner_scoped_rls(self):
         self.assertIn("alter table public.astra_generation_jobs enable row level security", self.sql)
@@ -170,6 +171,21 @@ class QueueMigrationContractTests(unittest.TestCase):
         self.assertIn("release_reason = coalesce(release_reason, v_reason)", self.gpu_reservation_sql)
         self.assertIn("interval '2 minutes'", self.gpu_reservation_sql)
         self.assertIn("lease_expired", self.gpu_reservation_sql)
+
+    def test_gpu_launch_intent_state_machine_is_private_and_fenced(self):
+        for state in ("not_started", "launch_pending", "container_running", "stopped", "revoked"):
+            self.assertIn("'" + state + "'", self.launch_intent_sql)
+        self.assertIn("astra_begin_gpu_launch_intent", self.launch_intent_sql)
+        self.assertIn("astra_mark_gpu_container_running", self.launch_intent_sql)
+        self.assertIn("astra_mark_gpu_container_stopped", self.launch_intent_sql)
+        self.assertIn("astra_list_gpu_launch_intent_candidates", self.launch_intent_sql)
+        self.assertIn("astra_revoke_abandoned_gpu_launch_intent", self.launch_intent_sql)
+        self.assertIn("gpu launch intent requires host reconciliation", self.launch_intent_sql)
+        self.assertIn("launch_intent_expires_at <= now()", self.launch_intent_sql)
+        self.assertIn("from public, anon, authenticated", self.launch_intent_sql)
+        self.assertIn("to service_role", self.launch_intent_sql)
+        self.assertIn("container_id is not null", self.launch_intent_sql)
+        self.assertIn("revoke all on public.astra_gpu_reservations", self.gpu_reservation_sql)
 
     def test_generated_asset_bucket_is_private_and_user_policies_are_restricted(self):
         self.assertIn("'astra-generated-private'", self.storage_sql)
