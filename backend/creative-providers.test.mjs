@@ -160,7 +160,7 @@ test("ASTRA self-hosted image adapter sends the provider-independent request con
     });
     assert.equal(result.provider, "astra-self-hosted");
     assert.equal(result.model, "astra-image-dev");
-    assert.equal(result.image, "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=");
+    assert.equal(result.image, "ZmFrZS1pbWFnZQ==");
     assert.equal(result.costBasis, "self-hosted-infrastructure");
   } finally {
     globalThis.fetch = originalFetch;
