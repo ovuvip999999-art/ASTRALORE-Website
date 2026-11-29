@@ -250,10 +250,8 @@ class DockerSandboxExecutor:
             output_path = self._collect_outputs(name, output_root)
             if output_path.name != reported_filename:
                 raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
-            # A successful generation is not reported until Docker confirms
-            # that the stopped container can be removed.
-            if not self._docker("rm", "-f", name):
-                raise SandboxExecutionError("SANDBOX_EXIT_FAILED", retryable=True)
+            # The finally block performs the single authoritative force-remove
+            # and refuses to return this output unless Docker confirms removal.
             return output_path
         except SandboxExecutionError:
             raise
