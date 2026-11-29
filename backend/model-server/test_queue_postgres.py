@@ -1248,5 +1248,53 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         self.assertIsNone(row["lease_token"])
         self.assertEqual(row["last_error_code"], "GPU_LAUNCH_ABORTED")
 
+    def test_expired_active_launch_revocation_atomically_clears_quarantine(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        with self.connect("service_role") as service:
+            self.enqueue_gpu_job(service, key="gpu-active-expired-revoke-0001")
+            claimed = self.claim_on_gpu(service, "gpu-active-expired-worker", host_id, gpu_uuid)
+            intent = service.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    "gpu-active-expired-worker", host_id, gpu_uuid,
+                ),
+            ).fetchone()
+
+        # Simulate wall-clock lease expiry without waiting for the 90-second
+        # test lease; the real trigger guard is covered by the adjacent test.
+        with self.connect() as admin:
+            admin.execute("set session_replication_role = replica")
+            try:
+                admin.execute(
+                    """update public.astra_generation_jobs
+                       set lease_expires_at = now() - interval '1 second'
+                       where id = %s""",
+                    (claimed["id"],),
+                )
+            finally:
+                admin.execute("set session_replication_role = origin")
+
+        with self.connect("service_role") as service:
+            self.assertTrue(service.execute(
+                """select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok""",
+                (host_id, gpu_uuid, claimed["gpu_reservation_id"], intent["launch_intent_nonce"]),
+            ).fetchone()["ok"])
+
+        with self.connect() as admin:
+            row = admin.execute(
+                """select r.launch_state, r.release_reason, r.released_at,
+                          r.sandbox_stopped_at, d.quarantined_until is null as available
+                   from public.astra_gpu_reservations r
+                   join public.astra_gpu_devices d on d.id = r.gpu_device_id
+                   where r.id = %s""",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+        self.assertEqual(row["launch_state"], "revoked")
+        self.assertEqual(row["release_reason"], "lease_expired")
+        self.assertIsNotNone(row["released_at"])
+        self.assertIsNotNone(row["sandbox_stopped_at"])
+        self.assertTrue(row["available"])
+
 if __name__ == "__main__":
     unittest.main()
