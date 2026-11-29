@@ -73,3 +73,32 @@ test("creative prompts are validated and failed model calls keep their reservati
   assert.match(html, /No video model requests are currently sent/i);
   assert.match(studio, /prompt/i);
 });
+
+test("creative hard-stop runs after authentication but before quota, provider setup, or inference", async () => {
+  const worker = await read("./worker.js");
+  const authFailure = worker.indexOf("Your session is invalid or expired.");
+  const hardStop = worker.indexOf("No creative model request was sent.");
+  const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"');
+  const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"');
+  const videoProvider = worker.indexOf('createCreativeProviderRegistry(env).get("video")');
+  const imageProvider = worker.indexOf('createCreativeProviderRegistry(env).get("image")');
+  const videoQuota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "video")');
+  const imageQuota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")');
+  const videoInference = worker.indexOf("provider.generateVideo(");
+  const imageInference = worker.indexOf("provider.generateImage(");
+
+  assert.ok(authFailure >= 0, "authentication failure guard must exist");
+  assert.ok(hardStop > authFailure, "creative requests must be authenticated before the hard-stop response");
+  for (const [label, position] of [
+    ["image route", imageRoute],
+    ["video route", videoRoute],
+    ["video provider setup", videoProvider],
+    ["image provider setup", imageProvider],
+    ["video quota reservation", videoQuota],
+    ["image quota reservation", imageQuota],
+    ["video inference", videoInference],
+    ["image inference", imageInference]
+  ]) {
+    assert.ok(position > hardStop, `${label} must remain unreachable behind the creative hard stop`);
+  }
+});
