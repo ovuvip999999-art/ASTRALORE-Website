@@ -877,3 +877,28 @@ The earlier "Next development sequence" is partially superseded by implementatio
 - Only after those checks may an owner explicitly consider enabling any queue/generation flags. The Worker-level creative-generation pause and default-off queue flags must remain unchanged until then.
 
 Latest known verified PR head at the time this checkpoint was appended: `6529c9410d5d7a3120da3960b33132a29a83075c`. Re-check GitHub CI after this documentation commit; do not treat the prior green run as validating this new head.
+
+
+## Zero-budget notebook experiment decision — 29 November 2026
+
+The free Colab T4 is a CUDA-capable interactive notebook, but it is not an authorized Docker/NVIDIA host and must not impersonate the existing production worker.
+
+### Safe first-image experiment path
+
+- Treat a notebook as a manually operated, internal-only experiment runner. It does not poll the durable queue, claim GPU reservations, register as a production GPU host, expose an HTTP tunnel, or accept public/user jobs.
+- Keep the current Docker worker, GPU identity checks, launch-intent state machine, moderation gate, private storage path, and Cloudflare generation pause unchanged.
+- Before any model download, an appropriately authorized adult project owner must review the exact model revision and current license/access terms, confirm permitted use, and approve the download. Do not accept gated terms or attest owner review on their behalf.
+- The notebook must first run environment/version and VRAM checks, then validate locally staged model artifacts against the existing immutable manifest and checksums. No remote-code loading or arbitrary model repository execution.
+- A first image experiment must use a bounded prompt, small supported dimensions/steps, a fixed timeout, and local output validation. It is an internal experiment only; do not upload or publish output until the real moderation and private-storage path is available.
+- The current Colab Python/PyTorch/CUDA stack differs from ASTRA's pinned Docker runtime. A notebook-specific dependency set and adapter compatibility test are required; successful CUDA primitive tests do not establish model compatibility.
+- Free notebook sessions are temporary and may disconnect or become unavailable. This path cannot provide public generation, background processing, uptime, or guaranteed free capacity.
+
+### Explicit exit criteria
+
+1. Owner-approved model/revision and permitted artifact source.
+2. Notebook runtime compatibility check passes without weakening model or safety gates.
+3. Exact local artifact manifest and SHA-256 verification passes.
+4. One genuine image inference completes and the resulting bytes pass local image validation.
+5. Record the actual model revision, dependency versions, GPU/VRAM, settings, latency, and output digest.
+
+Until these criteria pass, ASTRA image/video generation remains disabled and no first-generation milestone is claimed. Video remains a later, separate experiment after the image path is proven.
