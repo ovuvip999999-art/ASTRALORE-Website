@@ -13,10 +13,13 @@ import re
 import subprocess
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any
 from urllib.parse import urlparse
 
 import httpx
+
+from gpu_launch_lock import GpuLaunchLock, GpuLaunchLockError
 
 GPU_UUID_RE = re.compile(r"^GPU-[A-Fa-f0-9-]{16,80}$")
 CONTAINER_ID_RE = re.compile(r"^[a-f0-9]{12,64}$")
@@ -32,6 +35,7 @@ class GpuHostAgentConfig:
     token: str
     docker_executable: str = "docker"
     nvidia_smi_executable: str = "nvidia-smi"
+    launch_lock_path: str = ""
 
     @classmethod
     def from_env(cls, environ: dict[str, str] | None = None) -> "GpuHostAgentConfig":
@@ -40,6 +44,7 @@ class GpuHostAgentConfig:
         token = source.get("ASTRA_GPU_AGENT_TOKEN", "").strip()
         docker = source.get("ASTRA_DOCKER_EXECUTABLE", "docker").strip()
         nvidia_smi = source.get("ASTRA_NVIDIA_SMI_EXECUTABLE", "nvidia-smi").strip()
+        launch_lock_path = source.get("ASTRA_GPU_LAUNCH_LOCK_PATH", "").strip()
         parsed = urlparse(api_url)
         loopback_http = parsed.scheme == "http" and parsed.hostname in {"127.0.0.1", "localhost"}
         if (
@@ -48,9 +53,12 @@ class GpuHostAgentConfig:
             or parsed.path not in {"", "/"} or parsed.query or parsed.fragment
         ):
             raise GpuHostAgentError("GPU agent API URL must be HTTPS (loopback HTTP is allowed for tests).")
-        if not 32 <= len(token) <= 512 or not docker or not nvidia_smi:
-            raise GpuHostAgentError("GPU host agent credentials or executables are not configured.")
-        return cls(api_url, token, docker, nvidia_smi)
+        if (
+            not 32 <= len(token) <= 512 or not docker or not nvidia_smi
+            or not launch_lock_path or not Path(launch_lock_path).is_absolute()
+        ):
+            raise GpuHostAgentError("GPU host agent credentials, executables or shared launch-lock path are not configured.")
+        return cls(api_url, token, docker, nvidia_smi, launch_lock_path)
 
 
 def parse_nvidia_smi_csv(raw: str) -> list[dict[str, Any]]:
@@ -101,6 +109,8 @@ class GpuHostAgent:
     ) -> None:
         if not 1 <= timeout_seconds <= 30:
             raise GpuHostAgentError("GPU host-agent timeout is outside safe bounds.")
+        if not isinstance(config.launch_lock_path, str) or not Path(config.launch_lock_path).is_absolute():
+            raise GpuHostAgentError("A shared absolute GPU launch-lock path is required.")
         self.config = config
         self.transport = transport
         self.run_command = run_command
@@ -173,32 +183,101 @@ class GpuHostAgent:
                 return False
         return True
 
-    def reconcile_quarantined_devices(self) -> int:
+    def _launch_intent_candidates(self) -> list[dict[str, Any]]:
+        result = self._api("GET", "/internal/v1/gpu/reconcile/launch-intents/pending")
+        rows = result.get("reservations") if isinstance(result, dict) else None
+        if not isinstance(rows, list) or len(rows) > 10000:
+            raise GpuHostAgentError("ASTRA returned an invalid GPU launch-intent list.")
+        for row in rows:
+            if (
+                not isinstance(row, dict)
+                or not isinstance(row.get("reservation_id"), str)
+                or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", row["reservation_id"])
+                or not isinstance(row.get("gpu_uuid"), str)
+                or not GPU_UUID_RE.fullmatch(row["gpu_uuid"])
+                or not isinstance(row.get("launch_intent_nonce"), str)
+                or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", row["launch_intent_nonce"])
+                or row.get("launch_state") not in {"launch_pending", "container_running"}
+            ):
+                raise GpuHostAgentError("ASTRA returned an invalid GPU launch-intent record.")
+        return rows
+
+    def _legacy_reconciliation_candidates(self) -> list[dict[str, Any]]:
         result = self._api("GET", "/internal/v1/gpu/reconcile/pending")
         rows = result.get("reservations") if isinstance(result, dict) else None
         if not isinstance(rows, list) or len(rows) > 10000:
             raise GpuHostAgentError("ASTRA returned an invalid reconciliation list.")
-        confirmed = 0
         for row in rows:
-            if not isinstance(row, dict):
+            if (
+                not isinstance(row, dict)
+                or not isinstance(row.get("reservation_id"), str)
+                or not isinstance(row.get("gpu_uuid"), str)
+                or not GPU_UUID_RE.fullmatch(row["gpu_uuid"])
+            ):
                 raise GpuHostAgentError("ASTRA returned an invalid reconciliation record.")
-            reservation_id = row.get("reservation_id")
-            gpu_uuid = row.get("gpu_uuid")
-            if not isinstance(gpu_uuid, str) or not GPU_UUID_RE.fullmatch(gpu_uuid):
-                raise GpuHostAgentError("ASTRA returned an invalid GPU identity.")
-            if not isinstance(reservation_id, str):
-                raise GpuHostAgentError("ASTRA returned an invalid reservation identity.")
-            if not self._reservation_containers_are_stopped(reservation_id):
-                continue
-            response = self._api(
-                "POST",
-                "/internal/v1/gpu/reconcile/confirm",
-                body={"reservation_id": reservation_id, "gpu_uuid": gpu_uuid},
-            )
-            if not isinstance(response, dict) or response.get("status") != "confirmed_stopped":
-                raise GpuHostAgentError("ASTRA did not confirm GPU reconciliation.")
-            confirmed += 1
-        return confirmed
+        return rows
+
+    def reconcile_quarantined_devices(self) -> int:
+        reconciled_ids: set[str] = set()
+        try:
+            intent_rows = self._launch_intent_candidates()
+            for row in intent_rows:
+                reservation_id = row["reservation_id"]
+                with GpuLaunchLock(self.config.launch_lock_path, timeout_seconds=30):
+                    # Re-fetch after acquiring the shared host lock. A worker
+                    # that owns this lock must finish or abandon its launch
+                    # critical section before this decision can proceed.
+                    current = next(
+                        (item for item in self._launch_intent_candidates()
+                         if item["reservation_id"] == reservation_id),
+                        None,
+                    )
+                    if (
+                        current is None
+                        or current["launch_intent_nonce"] != row["launch_intent_nonce"]
+                        or current["gpu_uuid"] != row["gpu_uuid"]
+                    ):
+                        continue
+                    if not self._reservation_containers_are_stopped(reservation_id):
+                        continue
+                    response = self._api(
+                        "POST",
+                        "/internal/v1/gpu/reconcile/launch-intents/revoke",
+                        body={
+                            "reservation_id": reservation_id,
+                            "gpu_uuid": row["gpu_uuid"],
+                            "launch_intent_nonce": row["launch_intent_nonce"],
+                        },
+                    )
+                    if not isinstance(response, dict) or response.get("status") != "revoked":
+                        raise GpuHostAgentError("ASTRA did not confirm GPU launch-intent revocation.")
+                    reconciled_ids.add(reservation_id)
+
+            # Legacy lease-expired reservations have no launch intent. Re-fetch
+            # their eligibility under the same lock before confirming stop.
+            legacy_rows = self._legacy_reconciliation_candidates()
+            for row in legacy_rows:
+                reservation_id = row["reservation_id"]
+                with GpuLaunchLock(self.config.launch_lock_path, timeout_seconds=30):
+                    current = next(
+                        (item for item in self._legacy_reconciliation_candidates()
+                         if item["reservation_id"] == reservation_id
+                         and item["gpu_uuid"] == row["gpu_uuid"]),
+                        None,
+                    )
+                    if current is None or not self._reservation_containers_are_stopped(reservation_id):
+                        continue
+                    response = self._api(
+                        "POST",
+                        "/internal/v1/gpu/reconcile/confirm",
+                        body={"reservation_id": reservation_id, "gpu_uuid": row["gpu_uuid"]},
+                    )
+                    if not isinstance(response, dict) or response.get("status") != "confirmed_stopped":
+                        raise GpuHostAgentError("ASTRA did not confirm GPU reconciliation.")
+                    reconciled_ids.add(reservation_id)
+        except GpuLaunchLockError:
+            raise GpuHostAgentError("The shared GPU launch lock could not be acquired safely.") from None
+        return len(reconciled_ids)
 
     def publish_inventory(self) -> int:
         raw = self._command([
