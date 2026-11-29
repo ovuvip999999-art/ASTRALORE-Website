@@ -1068,3 +1068,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Corrected `backend/model-server/GPU-LAUNCH-FENCING-DESIGN.md` in commit `1a498fe36be40b1fc48a040995ed0f53fb964ffd`.
 - The corrected protocol now requires BOTH (1) one shared host-local interprocess lock and (2) a durable database `launch_pending` intent created atomically against the exact active lease/reservation/host/GPU identity. Lease-expiry SQL must preserve/quarantine reservations with active launch intents. The worker transitions intent to running only after Docker visibility; the host agent may revoke an abandoned intent only while holding the same host lock and after Docker inspection. The trusted sandbox entrypoint must validate a scoped intent before importing model adapters or initializing CUDA; never pass the general worker or GPU-agent token into model code.
 - Required schema/API, reaper, host-agent, worker, entrypoint, independent-process and database race-test tasks are now enumerated. This is design only; no code or migration changed. GPU agent remains disabled and generation remains blocked.
+
+
+## Repository-specific GPU launch-fencing integration review — 29 November 2026
+
+- Inspected migrations `0016`, `0017`, `0018`, worker API/client, queue-store adapter, and GPU host-agent reconciliation implementation.
+- Found both the reservation-sync trigger in `0017` and the expired-job reaper embedded in the GPU claim RPC redefined in `0018` must be changed. The claim RPC's own expiry update can requeue a job before the trigger sees the row; fixing only the trigger would leave a stale-launch gap.
+- Existing `0018` reconciliation candidates are only released `lease_expired` reservations; existing confirm checks host/GPU/reservation identity but has no launch nonce/state. Both candidate and confirm RPCs need explicit launch-intent semantics.
+- Added repository-specific state machine and transaction requirements to `backend/model-server/GPU-LAUNCH-FENCING-DESIGN.md`, commit `edf1c752db890cc1667222f8191630cc762a4f9f`.
+- Design calls for a durable launch intent to hold the reservation against both reaper copies; a tiny bootstrap container must wait for a narrowly scoped intent-validation endpoint before importing model code/initializing CUDA; host reconciliation must revoke the exact intent only after same-host lock + complete Docker inspection proves no matching container is running.
+- This was a source review and documentation change only. No migration authored/applied, no worker or host-agent code changed, no GPU agent enabled, no deployment, model download or inference. Generation hard stop remains.
