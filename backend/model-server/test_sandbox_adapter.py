@@ -1,5 +1,6 @@
 import json
 import tempfile
+from datetime import datetime, timedelta, timezone
 import threading
 import unittest
 from pathlib import Path
@@ -10,6 +11,10 @@ from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
 from sandbox_policy import SandboxConfig
 from gpu_launch_lock import GpuLaunchLock
 from worker_runner import GenerationError
+
+
+def future_launch_expiry():
+    return (datetime.now(timezone.utc) + timedelta(seconds=60)).isoformat()
 
 
 class SandboxGenerationAdapterTests(unittest.TestCase):
@@ -89,6 +94,82 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
         self.assertNotIn("internal_control", json.dumps(payload))
 
 
+    def test_expired_launch_intent_is_aborted_before_docker_is_called(self):
+        nonce = "66666666-6666-4666-8666-666666666666"
+        class ExpiredIntentClient:
+            def __init__(self):
+                self.abort_calls = 0
+            def begin_gpu_launch_intent(self, **kwargs):
+                return {
+                    "launch_intent_nonce": nonce,
+                    "launch_intent_expires_at": (datetime.now(timezone.utc) - timedelta(seconds=1)).isoformat(),
+                }
+            def abort_gpu_launch_intent(self, **kwargs):
+                self.abort_calls += 1
+                return True
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock_dir = root / "locks"
+            lock_dir.mkdir(mode=0o700)
+            executor = DockerSandboxExecutor(
+                config=SandboxConfig(
+                    image="registry.example/astra/runtime@sha256:" + "b" * 64,
+                    model_directory=root,
+                    gpu_device="0",
+                ),
+                launch_lock_path=lock_dir / "gpu-launch.lock",
+            )
+            client = ExpiredIntentClient()
+            adapter = SandboxGenerationAdapter(
+                executor=executor, verified_model=self.model,
+                worker_client=client, worker_id="expired-intent-worker",
+            )
+            with patch.object(executor, "execute") as execute:
+                with self.assertRaises(GenerationError) as caught:
+                    adapter.generate(
+                        {**self.job(), "lease_token": "22222222-2222-4222-8222-222222222222"},
+                        output_dir=root,
+                        cancel_event=threading.Event(),
+                    )
+            self.assertEqual(caught.exception.error_code, "GPU_LAUNCH_INTENT_EXPIRED")
+            self.assertFalse(caught.exception.hold_reservation)
+            execute.assert_not_called()
+            self.assertEqual(client.abort_calls, 1)
+
+    def test_missing_or_unbounded_launch_intent_expiry_holds_reservation(self):
+        nonce = "66666666-6666-4666-8666-666666666666"
+        class InvalidIntentClient:
+            def begin_gpu_launch_intent(self, **kwargs):
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": None}
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock_dir = root / "locks"
+            lock_dir.mkdir(mode=0o700)
+            executor = DockerSandboxExecutor(
+                config=SandboxConfig(
+                    image="registry.example/astra/runtime@sha256:" + "b" * 64,
+                    model_directory=root,
+                    gpu_device="0",
+                ),
+                launch_lock_path=lock_dir / "gpu-launch.lock",
+            )
+            adapter = SandboxGenerationAdapter(
+                executor=executor, verified_model=self.model,
+                worker_client=InvalidIntentClient(), worker_id="invalid-intent-worker",
+            )
+            with patch.object(executor, "execute") as execute:
+                with self.assertRaises(GenerationError) as caught:
+                    adapter.generate(
+                        {**self.job(), "lease_token": "22222222-2222-4222-8222-222222222222"},
+                        output_dir=root,
+                        cancel_event=threading.Event(),
+                    )
+            self.assertEqual(caught.exception.error_code, "GPU_LAUNCH_STATE_UNCONFIRMED")
+            self.assertTrue(caught.exception.hold_reservation)
+            execute.assert_not_called()
+
     def test_worker_adapter_begins_and_completes_launch_intent_under_shared_lock(self):
         nonce = "66666666-6666-4666-8666-666666666666"
         container_id = "a" * 64
@@ -97,7 +178,7 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
                 self.calls = []
             def begin_gpu_launch_intent(self, **kwargs):
                 self.calls.append(("begin", kwargs))
-                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": future_launch_expiry()}
             def mark_gpu_container_running(self, **kwargs):
                 self.calls.append(("running", kwargs))
                 return True
@@ -158,7 +239,7 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
                 self.counts["begin"] += 1
                 if self.counts["begin"] == 1:
                     raise WorkerClientError("response lost")
-                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": future_launch_expiry()}
             def mark_gpu_container_running(self, **kwargs):
                 self.counts["running"] += 1
                 if self.counts["running"] == 1:
@@ -216,7 +297,7 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
             def __init__(self):
                 self.abort_count = 0
             def begin_gpu_launch_intent(self, **kwargs):
-                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": future_launch_expiry()}
             def abort_gpu_launch_intent(self, **kwargs):
                 self.abort_count += 1
                 if self.abort_count == 1:
