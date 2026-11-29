@@ -967,3 +967,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Safety documentation update: 6e0ff0cf701bd96e6a6144fa52238d579839a423.
 - CI verification for these commits is pending; do not mark this test batch green until both workflow jobs finish successfully.
 - No model weights, provider credentials, deployment, migration, moderation activation, or generation enablement.
+
+
+## Oversized response cancellation assertion — 29 November 2026
+
+- Strengthened the streamed-response regression test to assert that the underlying response stream's cancellation callback actually runs after the 20 MiB cap is exceeded.
+- This closes a test-coverage gap: the previous test proved rejection but did not independently prove cancellation.
+- Test commit: aab46e2a979cc79f0fa77c77dee8d22cbbe2eb50.
+- CI verification is pending; do not treat this assertion as verified until the branch workflow finishes successfully.
+- No runtime behavior, provider configuration, model, infrastructure, migration, deployment, or generation gate was changed.
