@@ -1,4 +1,5 @@
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -19,6 +20,7 @@ RESERVATION = "55555555-5555-4555-8555-555555555555"
 TOKEN = "gpu-agent-secret-value-with-more-than-32-characters"
 
 
+@unittest.skipUnless(os.name == "posix", "The GPU host agent is a Linux-host service.")
 class GpuHostAgentTests(unittest.TestCase):
     def config(self):
         directory = tempfile.TemporaryDirectory()
