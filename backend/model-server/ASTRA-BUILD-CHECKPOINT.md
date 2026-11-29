@@ -753,3 +753,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Commits `06b15f1` and `67b1ce0`. CI push run `46230654152` and PR run `46230657543` both passed syntax and model-server jobs.
 - This is only the lock primitive. It is not yet used by `sandbox_executor.py` or `gpu_host_agent.py`; it does not stop database reapers from expiring/releasing reservations. Durable launch-intent migration and RPCs, both reaper/trigger updates, worker/agent integration, and pre-import runtime authorization remain unimplemented.
 - Keep GPU agent/worker disabled and generation hard stop active. No database migration, deployment, host configuration, secret, model download or inference.
+
+
+## GPU launch-lock path hardening — 29 November 2026
+
+- Tightened `gpu_launch_lock.py`: trusted parent directory must be owned by the effective user and not group/world writable; symlinked path components and `..` traversal are rejected; lock files must be single-link regular files and are set to mode 0600.
+- Added tests for writable parent directories, symlinked directory components, hard links and path traversal, while retaining independent-process lock contention and timeout coverage.
+- Commits: `e0eb071e4fd28e411437f138ed6ebbcf2a8df5ae`, `b0d63ebf91facdf03d683802844b88a7f8dbcfe0`, `12e39c06b90e7e1abd1982b11864bc12896b0d1a`, `d2faf3a1c89bf12d61cb00738e818f047994817b`, `ebf5614f767d2a7993a8477ebae10f48e9431608`.
+- Latest code CI passed on push run `46231202260` and PR run `46231206559`; both syntax and model-server jobs succeeded.
+- This does not complete launch fencing: worker/host-agent integration, database launch-intent state/RPCs, reaper/trigger changes and pre-import runtime authorization remain. Do not enable GPU reconciliation or generation.
