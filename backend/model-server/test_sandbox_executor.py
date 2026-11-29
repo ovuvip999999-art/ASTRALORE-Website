@@ -109,11 +109,11 @@ class SandboxExecutorTests(unittest.TestCase):
 
         self.run_command = run_command
 
-    def executor(self, *, process=None, timeout=30):
+    def executor(self, *, process=None, timeout=30, image=IMAGE):
         selected = process or self.process
         return DockerSandboxExecutor(
             config=SandboxConfig(
-                image=IMAGE,
+                image=image,
                 model_directory=self.models,
                 gpu_device="0",
                 limits=SandboxLimits(timeout_seconds=timeout),
@@ -123,6 +123,21 @@ class SandboxExecutorTests(unittest.TestCase):
             poll_interval=0.01,
             cleanup_timeout=0.5,
         )
+
+    def test_executes_with_immutable_local_docker_image_id(self):
+        image_id = "sha256:" + "c" * 64
+        executor = self.executor(image=image_id)
+        result = executor.execute(
+            {"model_id": "test-model"},
+            output_dir=self.output,
+            cancel_event=threading.Event(),
+        )
+        self.assertEqual(result, self.output.resolve() / "result.png")
+        self.assertIn(image_id, self.launch_commands[0])
+        self.assertIn("--network", self.launch_commands[0])
+        self.assertIn("none", self.launch_commands[0])
+        self.assertIn("--read-only", self.launch_commands[0])
+        self.assertIn("--cap-drop", self.launch_commands[0])
 
     def test_fenced_launch_marks_running_before_sending_payload_and_marks_stopped_after_removal(self):
         lock_dir = self.root / "locks"
