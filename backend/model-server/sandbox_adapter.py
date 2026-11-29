@@ -144,13 +144,21 @@ class SandboxGenerationAdapter:
 
             lock = GpuLaunchLock(self.executor.launch_lock_path)
             with lock:
+                def retry_exact(operation):
+                    try:
+                        return operation()
+                    except WorkerClientError:
+                        # Retry only the identical nonce/identity. Every launch
+                        # transition RPC is idempotent for that exact request.
+                        return operation()
+
                 try:
-                    intent = self.worker_client.begin_gpu_launch_intent(
+                    intent = retry_exact(lambda: self.worker_client.begin_gpu_launch_intent(
                         job_id=job_id,
                         lease_token=lease_token,
                         reservation_id=reservation_id,
                         worker_id=self.worker_id,
-                    )
+                    ))
                 except WorkerClientError:
                     raise GenerationError(
                         "GPU_LAUNCH_STATE_UNCONFIRMED",
@@ -180,29 +188,29 @@ class SandboxGenerationAdapter:
                 def mark_running(container_id: str) -> bool:
                     nonlocal running_called
                     running_called = True
-                    return self.worker_client.mark_gpu_container_running(
+                    return retry_exact(lambda: self.worker_client.mark_gpu_container_running(
                         job_id=job_id, lease_token=lease_token,
                         reservation_id=reservation_id,
                         launch_intent_nonce=nonce, container_id=container_id,
-                    )
+                    ))
 
                 def mark_stopped(container_id: str) -> bool:
                     nonlocal stopped_called
                     stopped_called = True
-                    return self.worker_client.mark_gpu_container_stopped(
+                    return retry_exact(lambda: self.worker_client.mark_gpu_container_stopped(
                         job_id=job_id, lease_token=lease_token,
                         reservation_id=reservation_id,
                         launch_intent_nonce=nonce, container_id=container_id,
-                    )
+                    ))
 
                 def abort() -> bool:
                     nonlocal abort_called
                     abort_called = True
-                    return self.worker_client.abort_gpu_launch_intent(
+                    return retry_exact(lambda: self.worker_client.abort_gpu_launch_intent(
                         job_id=job_id, lease_token=lease_token,
                         reservation_id=reservation_id,
                         launch_intent_nonce=nonce,
-                    )
+                    ))
 
                 try:
                     return self.executor.execute(
