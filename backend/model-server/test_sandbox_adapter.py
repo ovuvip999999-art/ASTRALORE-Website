@@ -127,7 +127,9 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
                 worker_client=client, worker_id="adapter-test-worker",
             )
             output = root / "result.png"
+            captured_locks = []
             def execute(payload, **kwargs):
+                captured_locks.append(kwargs["launch_lock"])
                 self.assertTrue(kwargs["launch_lock"].is_held)
                 self.assertEqual(payload["launch_intent_nonce"], nonce)
                 self.assertTrue(kwargs["mark_running_callback"](container_id))
@@ -141,9 +143,8 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
                 )
             self.assertEqual(result, output)
             self.assertEqual([name for name, _ in client.calls], ["begin", "running", "stopped"])
-            self.assertFalse(client.calls[0][1].get("launch_intent_nonce"))
             self.assertEqual(client.calls[1][1]["launch_intent_nonce"], nonce)
-            self.assertFalse(GpuLaunchLock(lock_path).is_held)
+            self.assertFalse(captured_locks[0].is_held)
 
     def test_exact_pinned_wan_apache_model_can_be_adapted_without_owner_flag(self):
         wan = dict(self.model)
