@@ -33,7 +33,9 @@ begin
             and launch_intent_nonce is not null
             and launch_intent_expires_at is not null
             and container_id is not null
-            and container_id ~ '^[a-f0-9]{12,64}
+            and container_id ~ '^[a-f0-9]{12,64}$')
+          or
+          (launch_state = 'stopped'
             and launch_intent_nonce is not null
             and launch_intent_expires_at is null
             and container_id is not null)
