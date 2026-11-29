@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+import multiprocessing
+import os
+import tempfile
+import time
+import unittest
+from pathlib import Path
+
+from gpu_launch_lock import GpuLaunchLock, GpuLaunchLockError
+
+
+def _hold_lock(path: str, acquired, release) -> None:
+    with GpuLaunchLock(path, timeout_seconds=5):
+        acquired.set()
+        if not release.wait(5):
+            raise RuntimeError("test did not release child lock")
+
+
+@unittest.skipUnless(os.name == "posix", "The GPU host lock uses POSIX flock.")
+class GpuLaunchLockTests(unittest.TestCase):
+    def test_independent_processes_cannot_hold_the_launch_lock_together(self):
+        context = multiprocessing.get_context("spawn")
+        with tempfile.TemporaryDirectory() as directory:
+            path = str(Path(directory) / "gpu-launch.lock")
+            acquired = context.Event()
+            release = context.Event()
+            process = context.Process(target=_hold_lock, args=(path, acquired, release))
+            process.start()
+            try:
+                self.assertTrue(acquired.wait(5), "child process did not acquire lock")
+                with self.assertRaises(GpuLaunchLockError):
+                    GpuLaunchLock(path, timeout_seconds=0.15).acquire()
+                release.set()
+                process.join(5)
+                self.assertEqual(process.exitcode, 0)
+                with GpuLaunchLock(path, timeout_seconds=1):
+                    pass
+            finally:
+                release.set()
+                if process.is_alive():
+                    process.terminate()
+                    process.join(5)
+
+    def test_lock_rejects_symlink_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.write_text("not a lock", encoding="utf-8")
+            link = root / "gpu-launch.lock"
+            link.symlink_to(target)
+            with self.assertRaises(GpuLaunchLockError):
+                GpuLaunchLock(link, timeout_seconds=1).acquire()
+
+    def test_lock_rejects_relative_path_and_invalid_timeout(self):
+        with self.assertRaises(GpuLaunchLockError):
+            GpuLaunchLock("gpu-launch.lock")
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(GpuLaunchLockError):
+                GpuLaunchLock(Path(directory) / "gpu-launch.lock", timeout_seconds=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
