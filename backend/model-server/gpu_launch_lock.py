@@ -5,7 +5,11 @@ transactional database launch-intent checks while holding this lock.
 """
 from __future__ import annotations
 
-import fcntl
+try:
+    import fcntl
+except ImportError:  # Windows can run the CPU suite but cannot host the Linux GPU agent.
+    fcntl = None
+
 import os
 import stat
 import time
@@ -34,6 +38,8 @@ class GpuLaunchLock:
         self._fd: int | None = None
 
     def acquire(self) -> "GpuLaunchLock":
+        if fcntl is None:
+            raise GpuLaunchLockError("The GPU launch lock requires POSIX flock support.")
         if self._fd is not None:
             raise GpuLaunchLockError("GPU launch lock is already held by this instance.")
         parent = self.path.parent
