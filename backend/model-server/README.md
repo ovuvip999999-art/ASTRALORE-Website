@@ -296,7 +296,7 @@ The model server independently rechecks readiness before accepting `POST /v1/job
 - Added `wan21_adapter.py` for the Diffusers-format `Wan-AI/Wan2.1-T2V-1.3B-Diffusers` candidate.
 - Requires the exact model ID/revision, video modality, `wan-video` runtime, the narrow code-owned Apache-2.0 exception for that exact Wan revision (or owner review for other models), a supported CUDA precision selected by trusted image configuration, manifest-declared free VRAM, and a fully enumerated local model directory whose file hashes are rechecked before load.
 - Loads the VAE in float32 and pipeline in the trusted image-selected BF16 (default) or explicitly configured FP16 mode, local-files-only and safetensors-only; configures the 480p scheduler flow shift and requires CPU offload. FP16 is not selectable by a job or browser request.
-- Initial output is fixed at 832×480, 81 frames at 16 fps (about 5.06 seconds), one MP4. The worker checks actual probed duration against the requested duration within 250 ms before upload.
+- Output is fixed at 832×480, 16 fps, one MP4; requests are bounded to 1–5 seconds and frame counts are derived as `duration_seconds * 16 + 1` to satisfy Wan's frame constraint. The worker checks actual probed duration against the requested duration within 250 ms before upload.
 - Generation is bounded to 20–50 inference steps, one output, bounded guidance and deterministic seed; denoising callbacks observe cancellation.
 - Added a code-owned factory for the verified runtime registry and mocked tests. No model weights or GPU runtime were downloaded/installed and no actual video inference was run.
 
@@ -305,7 +305,7 @@ The upstream Diffusers Wan guide reports about 13 GB VRAM for its T2V example; u
 ## Worker bootstrap composition root
 
 - `worker_bootstrap.py` composes the verified model manifest, code-owned adapter factories, moderation provider, private worker API client, and private asset store into a `GenerationWorker`.
-- Startup fails before any queue claim if the moderation provider, queue client, asset store, owner-reviewed model, verified artifacts, or trusted adapter factory is missing.
+- Startup fails before any queue claim if the moderation provider, queue client, asset store, applicable model licence gate, verified artifacts, or trusted adapter factory is missing.
 - The bootstrap accepts factories and providers as code dependencies; it does not dynamically import modules named by a manifest or environment variable.
 - Tests use temporary files and fake adapters/providers. This does not start a daemon or deploy a worker process.
 
@@ -314,7 +314,7 @@ The upstream Diffusers Wan guide reports about 13 GB VRAM for its T2V example; u
 
 `sandbox_policy.py` builds a Docker invocation for a future model worker. It requires an administrator-pinned repository digest or immutable local Docker image ID and explicit GPU device, mounts verified model files read-only, disables networking, makes the container root filesystem read-only, drops Linux capabilities, uses a non-root UID, enables no-new-privileges, and applies Docker memory/swap, CPU, PID, shared-memory and bounded tmpfs output limits. The tmpfs output volume is capped at 512 MiB and writable only by the runtime UID.
 
-`build_execution_plan` also exposes a wall-clock deadline for the parent supervisor to enforce. **This is a policy/command-builder foundation only:** it does not launch Docker, enforce the parent timeout, isolate the existing in-process worker, or prove that a deployment host is hardened. It is not wired into `GenerationWorker`; the current worker runner still invokes its injected adapter in-process. Do not enable a worker or generation until a separate supervised container executor is integrated and tested on the target Linux/GPU host.
+`SandboxGenerationAdapter` delegates each generation to `DockerSandboxExecutor`, which launches the bounded Docker command, supervises the process deadline/cancellation, validates the result protocol, and confirms container cleanup. The worker runner remains the queue/lease orchestrator; model code runs in the separate container rather than inside the worker process. Unit tests cover mocked lifecycle and launch fencing. Real Docker/NVIDIA execution and host hardening still require validation on the authorized target host.
 
 ## Worker process loop
 
@@ -375,7 +375,7 @@ python host_preflight.py \
   --image "sha256:<64-hex-local-image-id>" \
   --model-root "/srv/astra/models" \
   --gpu-device "0" \
-  --min-vram-mb 16000
+  --min-vram-mb 13000
 ```
 
 It checks Docker daemon availability, confirms the exact local Docker image ID or repository digest is present and verified, verifies the selected NVIDIA device has the required total and currently free VRAM, then starts a short-lived network-disabled/read-only container using only that GPU. Inside the container it verifies the pinned CUDA runtime, initializes CUDA, performs a small GPU matrix multiplication, synchronizes, and requires the exact `ASTRA_CUDA_GPU_OK` success marker. The container is removed automatically; no model directory is mounted and no model weights are loaded. This is a CUDA execution smoke test, not an inference or production-host security certification. The VRAM threshold must come from the reviewed model manifest and actual benchmark requirements; the example value is illustrative, not a recommendation for SD3.5 or Wan.
@@ -426,7 +426,7 @@ python runtime_image_build.py \
   --tag astra-model-runtime:validation
 ```
 
-The example uses the official PyTorch Docker Hub linux/amd64 manifest digest shown on its image-layer record. Confirm it remains available from your Docker registry before building; placeholders and mutable tags are rejected. The script builds without cache, disables network access for its container import smoke test, verifies the pinned PyTorch/CUDA versions and imports the trusted runtime modules, and never pushes to a registry.
+The example uses the official PyTorch Docker Hub linux/amd64 manifest digest shown on its image-layer record. Confirm it remains available from your Docker registry before building; placeholders and mutable tags are rejected. For the Wan T4 smoke profile, use the runbook's explicit FP16 setting and a manifest-appropriate VRAM threshold. The script builds without cache, disables network access for its container import smoke test, verifies the pinned PyTorch/CUDA versions and imports the trusted runtime modules, and never pushes to a registry.
 
 A successful local build is suitable for local host-preflight and sandbox testing by the returned immutable Docker image ID; it is not a production scheduling identity. Production GPU scheduling still requires an owner-authorized registry publication and its repository-returned immutable image digest. Then run `host_preflight.py` and the opt-in Docker/GPU integration test on the target GPU host. No registry, GPU host, credentials, or paid service is assumed or invented here.
 
