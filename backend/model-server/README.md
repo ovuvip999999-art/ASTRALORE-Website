@@ -331,11 +331,13 @@ The model runtime has a separate image definition in `Dockerfile.runtime`; do no
 The base PyTorch/CUDA image must be supplied as an immutable digest reference. First verify the selected upstream image and its digest through the administrator's trusted registry process, then build:
 
 ```bash
-docker build \
-  --build-arg PYTORCH_BASE_IMAGE="pytorch/pytorch:2.5.1-cuda12.4-cudnn9-runtime@sha256:<verified-64-hex-digest>" \
-  -f Dockerfile.runtime \
-  -t astra-model-runtime:local .
+python runtime_image_build.py \
+  --base-image 'pytorch/pytorch@sha256:<verified-64-hex-digest>' \
+  --tag astra-model-runtime:wan-fp16-validation \
+  --wan-precision fp16
 ```
+
+The helper returns the immutable local `image_id`. Use that exact ID for host preflight and local sandbox execution; the builder smoke-tests the same ID, not the mutable tag.
 
 The build checks the PyTorch/CUDA version, installs the exact direct dependency pins from `requirements-runtime.txt`, runs `pip check`, compiles the trusted modules, and checks runtime imports. This definition has **not** been built or tested on a CUDA host yet. For a local, non-production GPU validation, the builder returns the immutable Docker image ID and the same ID is used for image inspection, CUDA preflight, and sandbox execution; no registry push is needed. For production GPU scheduling, publish through the approved registry process and use the repository-returned immutable SHA-256 digest in the model profile/queue admission path. Mutable tags and ordinary local tags are never accepted as sandbox image identities.
 
@@ -348,16 +350,17 @@ No model weights are downloaded by this build. Do not accept model licenses, acq
 
 `test_sandbox_executor_docker.py` is skipped in normal CI. It can be enabled only on an authorized Linux host with Docker, NVIDIA Container Toolkit, and an available GPU. It uses a tiny test-only entrypoint and does not load model weights or call a generation provider.
 
-Build the fixture from a verified immutable Python base image, publish it only to an approved registry, and use the resulting immutable image digest:
+Build the fixture locally from a verified immutable Python base image; no registry push is needed for this host-only test:
 
 ```bash
 docker build \
   --build-arg FIXTURE_BASE_IMAGE="python:3.12-slim@sha256:<verified-64-hex-digest>" \
   -f tests/sandbox-runtime-fixture/Dockerfile \
   -t astra-sandbox-probe:local .
+docker image inspect --format '{{.Id}}' astra-sandbox-probe:local
 ```
 
-After the fixture is available by immutable digest to the test host, set `ASTRA_DOCKER_INTEGRATION=1`, `ASTRA_SANDBOX_TEST_IMAGE` to that digest reference, and `ASTRA_SANDBOX_TEST_GPU` to the selected numeric GPU device, then run:
+Set `ASTRA_DOCKER_INTEGRATION=1`, `ASTRA_SANDBOX_TEST_IMAGE` to the exact `sha256:...` ID returned by the inspect command, and `ASTRA_SANDBOX_TEST_GPU` to the selected numeric GPU device, then run:
 
 ```bash
 python -m unittest -v test_sandbox_executor_docker
