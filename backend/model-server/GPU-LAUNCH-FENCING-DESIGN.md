@@ -93,3 +93,41 @@ Do not pass the general worker token or GPU-agent token into model code. Use a s
 ## Acceptance gate
 
 Do not enable `ASTRA_GPU_AGENT_API_ENABLED`, deploy the GPU host agent, or enable generation based on this proposal. First implement the database launch-intent state machine, host-local lock in worker and agent, scoped runtime validation before model/GPU initialization, independent-process and database race tests, CI, host deployment review, and obtain explicit operator approval.
+
+
+## Repository-specific integration findings — 29 November 2026
+
+The current implementation was traced before proposing a migration:
+
+- `0016_astra_gpu_atomic_reservations.sql` creates `astra_gpu_reservations` and the GPU claim RPC. That claim RPC itself requeues/terminates expired `running` jobs before it selects another job.
+- `0017_astra_gpu_crash_quarantine.sql` replaces `astra_sync_gpu_reservation_from_job()`. Its trigger currently marks the reservation released for any non-live-running job update; lease expiry permanently quarantines the physical device.
+- `0018_astra_gpu_host_reconciliation.sql` adds `sandbox_stopped_at`, exposes candidates only after the reservation has already been released for `lease_expired`, and confirms stop based on host/GPU/reservation identity. It has no launch-intent state or nonce check.
+- The same migration `0018` redefines `astra_claim_generation_job_on_gpu()` and contains another expired-job reaper update. Both claim-RPC reaper copies must be changed; fixing only the trigger is insufficient.
+- `worker_api.py` authenticates worker and host-agent tokens separately. `PrivateWorkerClient.heartbeat()` currently validates only job ID + lease token. Host-agent pending/confirm APIs currently do not acquire a host-local lock or pass an intent nonce.
+- `gpu_host_agent.py` currently fetches candidates, inspects all matching Docker containers (including stopped ones), then confirms. There is no shared lock with the worker launch path.
+- The sandbox worker launches through its adapter; runtime/container entrypoint must be found and changed so scoped launch authorization is checked before model adapter imports/CUDA initialization.
+
+### Required database state machine
+
+Add columns to `astra_gpu_reservations` (exact names to be fixed in migration review):
+
+- `launch_state`: `not_started`, `launch_pending`, `container_running`, `revoked`.
+- `launch_intent_nonce`: fresh UUID for each launch attempt.
+- `launch_intent_expires_at`: bounded deadline for the host agent's recovery workflow.
+- `container_id` (or equivalent verified Docker identity) once known.
+- `launch_state_updated_at` for audit/diagnostics.
+
+Use a constraint so nonce/deadline are present only for an active intent, and ensure intent nonce cannot be reused. Never infer a successful launch from a worker-supplied boolean alone.
+
+1. **Begin intent RPC:** worker-authenticated, receives job ID, lease token, reservation ID, host ID, GPU UUID and worker ID. In one transaction, lock job then reservation then device in a single documented order; verify job is running, lease token matches, lease is unexpired, cancellation is false, reservation is unreleased and belongs to that exact job/worker/device, device belongs to the configured host/GPU, and no other active intent exists. Set `launch_pending` plus new nonce/deadline. Return only the scoped intent material.
+2. **Reaper changes:** both the job-expiry update in the GPU claim RPC and the reservation-sync trigger must recognize an active `launch_pending` intent and refuse to requeue/release it. The device remains unavailable. A timed-out intent is NOT automatically released by a clock; it becomes a host-reconciliation candidate.
+3. **Container visibility transition:** after Docker reports the exact reservation-labelled container running, worker RPC atomically checks the same job/reservation/nonce/host/GPU and transitions `launch_pending` to `container_running`, recording the exact container ID. Idempotent retry may return success only for the same identity.
+4. **Runtime authorization:** container starts in a tiny bootstrap/wait mode, not the model runtime. It calls a narrowly scoped validation endpoint with a credential bound to job, reservation, host, GPU, nonce and container identity. The endpoint permits model imports/initialization only for the matching non-revoked `container_running` intent. The credential is not the general worker or GPU-agent token. Any mismatch/unavailable control plane exits before model initialization.
+5. **Host reconciliation:** while holding the shared host-local lock, host agent re-fetches the reservation and intent state, inspects all matching containers, and then calls an atomic revoke RPC with the exact nonce. Revoke succeeds only if the intent is still the same, no matching container is running, and the reservation/device/job identities still match. Only after revoke acknowledgement can the existing stopped-confirmation path mark it stopped. Existing confirmation must reject every active intent, including `launch_pending` and `container_running`.
+6. **Lock ordering:** every code path must acquire host lock before making launch/reconciliation state transitions; database row locks are acquired in one consistent order inside each transaction. Do not hold database transactions open across Docker commands or network calls. The host lock spans the short intent/launch/inspect/state-transition sequence, not model inference. If the worker crashes, OS releases the lock; database intent continues to hold the GPU reservation until host reconciliation proves no running container and revokes it.
+
+### Migration review blockers
+
+Before authoring a production migration, inspect the full definitions of the existing trigger and claim RPCs and the database test harness. In particular, verify the exact constraints and trigger firing order on `astra_generation_jobs`, and preserve the invariant that a job with a running lease cannot be silently requeued while an intent exists. Test concurrent transactions, duplicate RPCs, cancellation, lease expiry, intent timeout, host confirmation races, and API timeouts against PostgreSQL—not only mocked Python tests.
+
+No migration has been created or applied by this repository-specific review. The GPU agent remains disabled and generation remains blocked.
