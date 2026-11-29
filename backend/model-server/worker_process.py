@@ -78,7 +78,7 @@ def build_worker_from_env(environ: dict[str, str] | None = None) -> GenerationWo
             gpu_device=_required(env, "ASTRA_GPU_DEVICE"),
             limits=limits,
             docker_executable=env.get("ASTRA_DOCKER_EXECUTABLE", "docker"),
-        ))
+        ), launch_lock_path=_required(env, "ASTRA_GPU_LAUNCH_LOCK_PATH"))
         client = PrivateWorkerClient(WorkerClientConfig.from_env(env))
         asset_store = SupabasePrivateAssetStore(AssetStoreConfig.from_env(env))
         moderation = moderation_provider_from_env(env)
