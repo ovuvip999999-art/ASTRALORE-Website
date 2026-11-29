@@ -1135,3 +1135,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Added PostgreSQL integration coverage for atomic abort/requeue, idempotent abort retries, concurrent begin requests returning one nonce, unrelated GPU claims continuing while an expired intent is held, and quarantine recovery after an expired active launch. Added worker-adapter tests that retry identical begin/running/stopped/abort RPCs after simulated response loss.
 - Latest code head `2f750811364531a8eb4e63ae96f5bbd97e1dcb37`: push run `46234976794` and PR run `46234980726`; syntax and model-server jobs passed in both.
 - The migration remains unapplied; host services are not deployed/enabled; no credentials, model weights, or inference were used. The generation hard stop remains active.
+
+
+## Creative cost-defense update — 29 November 2026
+
+- Removed the metered `xai/grok-imagine-video` invocation from the Cloudflare video adapter. The adapter now rejects video generation without making an AI binding call; regression tests prove the model is never invoked. The self-hosted video path remains only an adapter contract and is not configured or enabled.
+- Rechecked current Cloudflare pricing documentation: Workers AI includes 10,000 neurons/day on Workers Free, while Workers Paid bills above that allowance; the Workers spending limit does not include Workers AI. AI Gateway spend limits are eventually consistent and dollar-denominated, so they are not a strict zero-dollar guarantee. No account-plan/billing evidence is available from this repository.
+- The Worker creative hard stop remains in place. No image/video provider is configured, no model request was sent, and no generation has been enabled.
+- Code and regression test commits: `d38cac0` (remove paid video inference), `02d991e` (assert no paid model call). CI for `02d991e938975e349ece583301038cc3974c1ad9`: push run `46235221689` and PR run `46235225282`; syntax and model-server jobs passed.
+- References: Cloudflare Workers AI pricing and limits, plus AI Gateway spend-limit consistency documentation, are recorded in `backend/CREATIVE-GENERATION-SAFETY.md`.
