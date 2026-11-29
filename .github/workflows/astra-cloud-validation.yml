@@ -89,3 +89,23 @@ jobs:
         run: python -m compileall -q -x '(^|[\\/])(\.venv|\.git|__pycache__)([\\/]|$)' .
       - name: Test authentication and model readiness
         run: python -m unittest -v
+
+  windows-cpu:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: backend/model-server
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Windows CPU-only suite
+        run: .\\run-tests.ps1
