@@ -79,8 +79,13 @@ class GenerationWorker:
         self.batch_size = 1
         self.lease_seconds = lease_seconds
         self.heartbeat_interval = float(heartbeat_interval)
+        self.quarantined = False
 
     def run_once(self) -> int:
+        # An unconfirmed container cleanup holds this worker in quarantine.
+        # Never claim another job on a GPU whose prior container may still run.
+        if self.quarantined:
+            return 0
         # Crucial fail-closed rule: do not even claim jobs until at least one
         # explicitly registered, exact-revision inference adapter exists.
         if not self.adapters or self.safety_gate is None:
@@ -112,6 +117,7 @@ class GenerationWorker:
         stop_event: threading.Event,
         cancel_event: threading.Event,
         lease_lost_event: threading.Event,
+        hold_reservation_event: threading.Event,
     ) -> None:
         while not stop_event.wait(self.heartbeat_interval):
             try:
@@ -128,7 +134,8 @@ class GenerationWorker:
                 return
             if result.get("cancel_requested"):
                 cancel_event.set()
-                return
+                if not hold_reservation_event.is_set():
+                    return
 
     def _record_failure(self, job_id: str, lease_token: str, code: str, retryable: bool) -> None:
         try:
@@ -170,9 +177,13 @@ class GenerationWorker:
         cancel_event = threading.Event()
         stop_event = threading.Event()
         lease_lost_event = threading.Event()
+        hold_reservation_event = threading.Event()
         heartbeat = threading.Thread(
             target=self._heartbeat_loop,
-            args=(job_id, lease_token, stop_event, cancel_event, lease_lost_event),
+            args=(
+                job_id, lease_token, stop_event, cancel_event,
+                lease_lost_event, hold_reservation_event,
+            ),
             name=f"astra-heartbeat-{job_id}",
             daemon=True,
         )
@@ -249,7 +260,12 @@ class GenerationWorker:
                 if not lease_lost_event.is_set():
                     self._record_failure(job_id, lease_token, exc.error_code, exc.retryable)
             except GenerationError as exc:
-                if not lease_lost_event.is_set():
+                if exc.hold_reservation:
+                    # Do not call /fail: that would release the GPU reservation
+                    # while Docker has not confirmed the container is gone.
+                    self.quarantined = True
+                    hold_reservation_event.set()
+                elif not lease_lost_event.is_set():
                     self._record_failure(job_id, lease_token, exc.error_code, exc.retryable)
             except MediaValidationError:
                 if not lease_lost_event.is_set():
@@ -261,5 +277,6 @@ class GenerationWorker:
                 if not lease_lost_event.is_set():
                     self._record_failure(job_id, lease_token, "INFERENCE_FAILED", False)
             finally:
-                stop_event.set()
-                heartbeat.join(timeout=max(1.0, self.heartbeat_interval + 1.0))
+                if not hold_reservation_event.is_set():
+                    stop_event.set()
+                    heartbeat.join(timeout=max(1.0, self.heartbeat_interval + 1.0))
