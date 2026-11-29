@@ -515,6 +515,199 @@ begin
 end;
 $$;
 
+-- Keep expired-launch reservations out of the claim-time lease reaper.
+-- The host agent must revoke the exact intent after inspecting Docker first;
+-- one expired launch must not abort unrelated GPU claims on the same control plane.
+create or replace function public.astra_claim_generation_job_on_gpu(
+  p_worker_id text,
+  p_request_origin text,
+  p_host_id text,
+  p_gpu_uuid text,
+  p_lease_seconds integer default 120
+)
+returns setof public.astra_generation_jobs
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $
+declare
+  v_device public.astra_gpu_devices;
+  v_profile public.astra_model_resource_profiles;
+  v_job public.astra_generation_jobs;
+  v_global_slots integer;
+  v_public_slots integer;
+  v_running_total integer;
+  v_running_public integer;
+  v_required_vram integer;
+  v_reservation_id uuid;
+begin
+  if p_worker_id is null or char_length(trim(p_worker_id)) not between 1 and 100
+     or p_request_origin is null or p_request_origin not in ('internal','public')
+     or p_host_id is null or char_length(trim(p_host_id)) not between 1 and 128
+     or p_gpu_uuid is null or p_gpu_uuid !~ '^GPU-[A-Fa-f0-9-]{16,80}uuid,uuid,uuid,text,text,text)
+  from public, anon, authenticated;
+revoke all on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text)
+  from public, anon, authenticated;
+revoke all on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text)
+  from public, anon, authenticated;
+revoke all on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) from public, anon, authenticated;
+revoke all on function public.astra_list_gpu_launch_intent_candidates(text)
+  from public, anon, authenticated;
+revoke all on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid)
+  from public, anon, authenticated;
+revoke all on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid)
+  from public, anon, authenticated;
+grant execute on function public.astra_begin_gpu_launch_intent(uuid,uuid,uuid,text,text,text) to service_role;
+grant execute on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text) to service_role;
+grant execute on function public.astra_mark_gpu_container_stopped(uuid,uuid,uuid,uuid,text) to service_role;
+grant execute on function public.astra_abort_gpu_launch_intent(uuid,uuid,uuid,uuid) to service_role;
+grant execute on function public.astra_list_gpu_launch_intent_candidates(text) to service_role;
+grant execute on function public.astra_revoke_abandoned_gpu_launch_intent(text,text,uuid,uuid) to service_role;
+grant execute on function public.astra_confirm_gpu_sandbox_stopped(text,text,uuid) to service_role;
+
+comment on table public.astra_gpu_reservations is
+  'Private GPU reservations with durable launch-intent fencing. Active launch intents block lease-expiry release until host reconciliation proves no container is running.';
+
+     or p_lease_seconds is null or p_lease_seconds not between 30 and 600 then
+    raise exception 'Invalid GPU claim parameters' using errcode = '22023';
+  end if;
+
+  perform pg_advisory_xact_lock(0, 10011);
+
+  update public.astra_generation_jobs j
+    set status = case
+          when cancel_requested then 'cancelled'
+          when attempts >= max_attempts then 'failed'
+          else 'queued'
+        end,
+        error_code = case when attempts >= max_attempts and not cancel_requested
+                          then 'WORKER_LEASE_EXPIRED' else null end,
+        last_error_code = case when cancel_requested then last_error_code
+                               else 'WORKER_LEASE_EXPIRED' end,
+        completed_at = case when cancel_requested or attempts >= max_attempts then now() else null end,
+        available_at = case when cancel_requested or attempts >= max_attempts
+                            then available_at else now() + interval '5 seconds' end,
+        lease_owner = null, lease_token = null, lease_expires_at = null,
+        updated_at = now()
+    where j.status = 'running' and j.lease_expires_at < now()
+      and not exists (
+        select 1 from public.astra_gpu_reservations r
+        where r.job_id = j.id and r.released_at is null
+          and r.launch_state in ('launch_pending','container_running')
+      );
+
+  select global_slots, public_slots into v_global_slots, v_public_slots
+    from public.astra_worker_capacity where singleton = true for share;
+  if not found then
+    raise exception 'Worker capacity configuration is unavailable' using errcode = '55000';
+  end if;
+
+  select count(*)::integer,
+         count(*) filter (where request_origin = 'public')::integer
+    into v_running_total, v_running_public
+    from public.astra_generation_jobs where status = 'running';
+
+  if v_running_total >= v_global_slots
+     or (p_request_origin = 'public' and v_running_public >= v_public_slots) then
+    return;
+  end if;
+
+  select * into v_device
+    from public.astra_gpu_devices
+    where host_id = trim(p_host_id) and gpu_uuid = p_gpu_uuid
+    for update;
+  if not found or not v_device.enabled
+     or v_device.observed_at < now() - interval '30 seconds'
+     or v_device.observed_at > now() + interval '5 seconds'
+     or (v_device.quarantined_until is not null and v_device.quarantined_until > now()) then
+    return;
+  end if;
+
+  if exists (
+    select 1 from public.astra_gpu_reservations
+    where gpu_device_id = v_device.id and released_at is null
+  ) then
+    return;
+  end if;
+
+  select p.* into v_profile
+    from public.astra_model_resource_profiles p
+    join public.astra_generation_jobs j
+      on j.model_id = p.model_id
+     and j.request->>'model_revision' = p.model_revision
+     and j.request->>'runtime_image_digest' = p.runtime_image_digest
+     and j.modality = p.modality
+    where p.owner_reviewed = true and p.enabled = true
+      and p.benchmark_gpu_model = v_device.model_name
+      and p.benchmark_driver_version = v_device.driver_version
+      and j.status = 'queued'
+      and j.request_origin = p_request_origin
+      and j.cancel_requested = false
+      and j.available_at <= now()
+      and j.attempts < j.max_attempts
+    order by j.available_at, j.created_at, p.created_at
+    limit 1;
+  if not found then
+    return;
+  end if;
+
+  v_required_vram := greatest(
+    v_profile.minimum_vram_mb,
+    v_profile.measured_peak_vram_mb + v_profile.safety_headroom_mb
+  );
+  if v_device.free_vram_mb < v_required_vram then
+    return;
+  end if;
+
+  select j.* into v_job
+    from public.astra_generation_jobs j
+    where j.status = 'queued'
+      and j.request_origin = p_request_origin
+      and j.cancel_requested = false
+      and j.available_at <= now()
+      and j.attempts < j.max_attempts
+      and j.model_id = v_profile.model_id
+      and j.request->>'model_revision' = v_profile.model_revision
+      and j.request->>'runtime_image_digest' = v_profile.runtime_image_digest
+      and j.modality = v_profile.modality
+    order by j.available_at, j.created_at
+    limit 1
+    for update skip locked;
+  if not found then
+    return;
+  end if;
+
+  update public.astra_generation_jobs
+    set status = 'running',
+        attempts = attempts + 1,
+        lease_owner = trim(p_worker_id),
+        lease_token = gen_random_uuid(),
+        lease_expires_at = now() + make_interval(secs => p_lease_seconds),
+        heartbeat_at = now(),
+        updated_at = now()
+    where id = v_job.id
+    returning * into v_job;
+
+  insert into public.astra_gpu_reservations
+    (gpu_device_id, job_id, worker_id, lease_token, lease_expires_at)
+  values
+    (v_device.id, v_job.id, trim(p_worker_id), v_job.lease_token, v_job.lease_expires_at)
+    returning id into v_reservation_id;
+
+  update public.astra_generation_jobs
+    set gpu_reservation_id = v_reservation_id
+    where id = v_job.id
+    returning * into v_job;
+
+  return next v_job;
+end;
+$;
+
+revoke all on function public.astra_claim_generation_job_on_gpu(text,text,text,text,integer)
+  from public, anon, authenticated;
+grant execute on function public.astra_claim_generation_job_on_gpu(text,text,text,text,integer)
+  to service_role;
+
 revoke all on function public.astra_begin_gpu_launch_intent(uuid,uuid,uuid,text,text,text)
   from public, anon, authenticated;
 revoke all on function public.astra_mark_gpu_container_running(uuid,uuid,uuid,uuid,text)
