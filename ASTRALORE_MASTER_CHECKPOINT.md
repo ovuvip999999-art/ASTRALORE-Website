@@ -997,3 +997,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - The test verifies the timeout branch with a mocked monotonic clock and the policy's valid 30-second minimum; it does not exercise a real Docker daemon or GPU.
 - A follow-up source review identified a remaining fail-closed requirement before executor wiring: cleanup must be positively confirmed when cancellation, timeout, or lease loss occurs. If the Docker CLI is terminated while a container remains alive and cleanup cannot be confirmed, the worker must not release the GPU reservation as an ordinary failed job; it must preserve the lease/quarantine path for host reconciliation. This is an identified engineering gap, not a completed fix.
 - All production and generation gates remain unchanged. No GPU host, model weights, moderation service, secrets, migration application, deployment, or merge.
+
+
+## Sandbox cleanup quarantine hardening — 29 November 2026
+
+- Closed the silent Docker-removal gap: the executor now requires a successful authoritative `docker rm -f` acknowledgement in its final cleanup path. It no longer double-removes the container on success.
+- Unconfirmed cleanup now has a distinct `SANDBOX_CLEANUP_UNCONFIRMED` signal. The adapter marks it as reservation-hold, and the worker does not report a normal job failure or accept another job; it keeps renewing the lease while quarantined.
+- Added executor, adapter, and worker regression tests. Commits are recorded in `backend/model-server/ASTRA-BUILD-CHECKPOINT.md`.
+- CI is pending for the latest code/test commits. The existing PostgreSQL scheduler suite has documented indefinite quarantine after expired lease and requires later host reconciliation; no real GPU host has been exercised.
+- No production migration/deployment, secrets, model weights, moderation service, or inference were used. Creative generation remains blocked.
