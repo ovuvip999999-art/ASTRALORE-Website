@@ -347,9 +347,33 @@ begin
         launch_intent_expires_at = null,
         launch_state_updated_at = now()
     where id = p_reservation_id;
+
+  -- The caller reaches this RPC only after Docker removal was acknowledged
+  -- while holding the shared host lock. Release and requeue atomically so a
+  -- lost HTTP response cannot leave a revoked reservation heartbeating forever.
+  update public.astra_generation_jobs
+    set status = case
+          when cancel_requested then 'cancelled'
+          when attempts >= max_attempts then 'failed'
+          else 'queued'
+        end,
+        error_code = case
+          when attempts >= max_attempts and not cancel_requested
+            then 'GPU_LAUNCH_ABORTED'
+          else null
+        end,
+        last_error_code = 'GPU_LAUNCH_ABORTED',
+        completed_at = case when cancel_requested or attempts >= max_attempts then now() else null end,
+        available_at = case
+          when cancel_requested or attempts >= max_attempts then available_at
+          else now() + interval '5 seconds'
+        end,
+        lease_owner = null, lease_token = null, lease_expires_at = null,
+        updated_at = now()
+    where id = p_job_id;
   return true;
 end;
-$$;
+$;
 
 create or replace function public.astra_list_gpu_launch_intent_candidates(
   p_host_id text
