@@ -105,6 +105,18 @@ class SandboxExecutorTests(unittest.TestCase):
         self.assertTrue(any(command[1:2] == ["kill"] for command in self.commands))
         self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
 
+    def test_execution_timeout_kills_container_and_returns_retryable_error(self):
+        with self.assertRaises(SandboxExecutionError) as caught:
+            self.executor(process=FakeProcess(never_exit=True), timeout=0.01).execute(
+                {"model_id": "test-model"},
+                output_dir=self.output,
+                cancel_event=threading.Event(),
+            )
+        self.assertEqual(caught.exception.error_code, "SANDBOX_TIMEOUT")
+        self.assertTrue(caught.exception.retryable)
+        self.assertTrue(any(command[1:2] == ["kill"] for command in self.commands))
+        self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
+
     def test_nonzero_container_exit_is_rejected(self):
         with self.assertRaises(SandboxExecutionError) as caught:
             self.executor(process=FakeProcess(returncode=17)).execute(
