@@ -387,6 +387,9 @@ class DockerSandboxExecutor:
                 except Exception:
                     stopped = False
                 if not stopped:
+                    if launch_lock is not None and not launch_lock_released:
+                        launch_lock.release()
+                        launch_lock_released = True
                     raise SandboxExecutionError("GPU_LAUNCH_STATE_UNCONFIRMED", retryable=False)
             if launch_lock is not None and not launch_lock_released:
                 launch_lock.release()
