@@ -158,12 +158,12 @@ function createAstraSelfHostedAdapter(env) {
       throw new Error("ASTRA's private model server returned HTTP " + response.status + ".");
     }
     const contentType = response.headers.get("content-type") || "";
-    if (!/^application\\/json(?:\\s*;|$)/i.test(contentType)) {
+    if (!/^application\/json(?:\s*;|$)/i.test(contentType)) {
       throw new Error("ASTRA's private model server returned an unsupported content type.");
     }
     const maxResponseBytes = 20 * 1024 * 1024;
     const contentLength = response.headers.get("content-length");
-    if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > maxResponseBytes)) {
+    if (contentLength !== null && (!/^\d+$/.test(contentLength) || Number(contentLength) > maxResponseBytes)) {
       throw new Error("ASTRA's private model server response is oversized or has an invalid length.");
     }
     if (!response.body) {
