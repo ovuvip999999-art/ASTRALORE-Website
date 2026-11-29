@@ -6,6 +6,7 @@ from pathlib import Path
 from threading import Event
 
 MODEL_ID = "stabilityai/stable-diffusion-3.5-medium"
+EXPERIMENT_PROMPT = "A cinematic view of a distant blue planet above an ancient observatory beneath a quiet starfield, detailed educational science illustration, no people, no text."
 
 class NotebookExperimentError(RuntimeError):
     """Safe notebook experiment failure."""
@@ -37,11 +38,11 @@ def check_runtime(torch, diffusers_version: str) -> dict:
             "total_vram_mb": total // 1048576}
 
 def run_experiment(*, manifest_path: Path, model_root: Path, output_root: Path,
-                   prompt: str, owner_license_reviewed: bool, seed: int = 12345) -> dict:
+                   owner_license_reviewed: bool, seed: int = 12345) -> dict:
     if owner_license_reviewed is not True:
         raise NotebookExperimentError("Adult project owner must review the exact model terms first.")
-    if not isinstance(prompt, str) or not 1 <= len(prompt.strip()) <= 4000:
-        raise NotebookExperimentError("Prompt must contain 1–4000 characters.")
+    # Fixed benign test prompt: no arbitrary prompt input before a moderation path exists.
+    prompt = EXPERIMENT_PROMPT
     try:
         import torch, diffusers
         from PIL import Image
@@ -104,7 +105,6 @@ def main() -> int:
     parser.add_argument("--manifest", type=Path, required=True)
     parser.add_argument("--model-root", type=Path, required=True)
     parser.add_argument("--output-root", type=Path, required=True)
-    parser.add_argument("--prompt", required=True)
     parser.add_argument("--owner-license-reviewed", action="store_true",
         help="Confirm the authorized adult project owner reviewed the exact model terms.")
     parser.add_argument("--seed", type=int, default=12345)
