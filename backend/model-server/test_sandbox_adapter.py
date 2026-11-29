@@ -7,6 +7,8 @@ from unittest.mock import Mock
 
 from sandbox_adapter import SandboxGenerationAdapter
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
+from sandbox_policy import SandboxConfig
+from gpu_launch_lock import GpuLaunchLock
 from worker_runner import GenerationError
 
 
@@ -86,6 +88,62 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
         self.assertNotIn("owner-secret", json.dumps(payload))
         self.assertNotIn("internal_control", json.dumps(payload))
 
+
+    def test_worker_adapter_begins_and_completes_launch_intent_under_shared_lock(self):
+        nonce = "66666666-6666-4666-8666-666666666666"
+        container_id = "a" * 64
+        class FakeWorkerClient:
+            def __init__(self):
+                self.calls = []
+            def begin_gpu_launch_intent(self, **kwargs):
+                self.calls.append(("begin", kwargs))
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+            def mark_gpu_container_running(self, **kwargs):
+                self.calls.append(("running", kwargs))
+                return True
+            def mark_gpu_container_stopped(self, **kwargs):
+                self.calls.append(("stopped", kwargs))
+                return True
+            def abort_gpu_launch_intent(self, **kwargs):
+                self.calls.append(("abort", kwargs))
+                return True
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock_dir = root / "locks"
+            lock_dir.mkdir(mode=0o700)
+            lock_path = lock_dir / "gpu-launch.lock"
+            executor = DockerSandboxExecutor(
+                config=SandboxConfig(
+                    image="registry.example/astra/runtime@sha256:" + "b" * 64,
+                    model_directory=root,
+                    gpu_device="0",
+                ),
+                launch_lock_path=lock_path,
+            )
+            client = FakeWorkerClient()
+            adapter = SandboxGenerationAdapter(
+                executor=executor, verified_model=self.model,
+                worker_client=client, worker_id="adapter-test-worker",
+            )
+            output = root / "result.png"
+            def execute(payload, **kwargs):
+                self.assertTrue(kwargs["launch_lock"].is_held)
+                self.assertEqual(payload["launch_intent_nonce"], nonce)
+                self.assertTrue(kwargs["mark_running_callback"](container_id))
+                self.assertTrue(kwargs["mark_stopped_callback"](container_id))
+                return output
+            with patch.object(executor, "execute", side_effect=execute):
+                result = adapter.generate(
+                    {**self.job(), "lease_token": "22222222-2222-4222-8222-222222222222"},
+                    output_dir=root,
+                    cancel_event=threading.Event(),
+                )
+            self.assertEqual(result, output)
+            self.assertEqual([name for name, _ in client.calls], ["begin", "running", "stopped"])
+            self.assertFalse(client.calls[0][1].get("launch_intent_nonce"))
+            self.assertEqual(client.calls[1][1]["launch_intent_nonce"], nonce)
+            self.assertFalse(GpuLaunchLock(lock_path).is_held)
 
     def test_exact_pinned_wan_apache_model_can_be_adapted_without_owner_flag(self):
         wan = dict(self.model)
