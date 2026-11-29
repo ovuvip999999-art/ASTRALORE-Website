@@ -8,14 +8,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import sys
 from pathlib import Path
+from uuid import UUID
 from typing import Any
 
-from runtime_manifest import load_manifest_json, verify_model_artifacts
-from runtime_registry import build_adapter_registry
-from sd35_adapter import make_sd35_factory
-from wan21_adapter import make_wan_factory
 
 MAX_REQUEST_BYTES = 1_000_000
 MODEL_ROOT = Path("/models")
@@ -44,12 +42,36 @@ def _read_request() -> dict[str, Any]:
         value = json.loads(raw)
     except (UnicodeDecodeError, ValueError):
         raise EntrypointError("REQUEST_INVALID") from None
-    if not isinstance(value, dict) or set(value) != {"model_id", "model_revision", "job", "manifest"}:
+    if not isinstance(value, dict) or set(value) != {"model_id", "model_revision", "job", "manifest", "launch_intent_nonce"}:
         raise EntrypointError("REQUEST_INVALID")
     if not isinstance(value["model_id"], str) or not isinstance(value["model_revision"], str):
         raise EntrypointError("REQUEST_INVALID")
     if not isinstance(value["job"], dict) or not isinstance(value["manifest"], dict):
         raise EntrypointError("REQUEST_INVALID")
+    nonce = value["launch_intent_nonce"]
+    job_id = value["job"].get("id")
+    reservation_id = value["job"].get("reservation_id")
+    try:
+        parsed_nonce = UUID(nonce)
+        parsed_job = UUID(job_id)
+        parsed_reservation = UUID(reservation_id)
+    except (TypeError, ValueError, AttributeError):
+        raise EntrypointError("LAUNCH_AUTHORIZATION_INVALID") from None
+    expected_nonce = os.environ.get("ASTRA_LAUNCH_INTENT_NONCE", "")
+    expected_job = os.environ.get("ASTRA_LAUNCH_JOB_ID", "")
+    expected_reservation = os.environ.get("ASTRA_LAUNCH_RESERVATION_ID", "")
+    if (
+        str(parsed_nonce) != nonce.lower()
+        or str(parsed_job) != job_id.lower()
+        or str(parsed_reservation) != reservation_id.lower()
+        or not re.fullmatch(r"[0-9a-f-]{36}", expected_nonce)
+        or not re.fullmatch(r"[0-9a-f-]{36}", expected_job)
+        or not re.fullmatch(r"[0-9a-f-]{36}", expected_reservation)
+        or not __import__("hmac").compare_digest(nonce, expected_nonce)
+        or not __import__("hmac").compare_digest(job_id, expected_job)
+        or not __import__("hmac").compare_digest(reservation_id, expected_reservation)
+    ):
+        raise EntrypointError("LAUNCH_AUTHORIZATION_INVALID")
     return value
 
 
@@ -80,6 +102,13 @@ def _factory(runtime: str, model: dict[str, Any]):
 def main() -> int:
     try:
         request = _read_request()
+        # No model-runtime module is imported until the parent has marked the
+        # exact container running in the database and sent this scoped nonce.
+        from runtime_manifest import load_manifest_json, verify_model_artifacts
+        from runtime_registry import build_adapter_registry
+        from sd35_adapter import make_sd35_factory
+        from wan21_adapter import make_wan_factory
+
         manifest_models = load_manifest_json(json.dumps(request["manifest"], separators=(",", ":")))
         selected = [
             model for model in manifest_models
