@@ -274,7 +274,7 @@ class SandboxExecutorTests(unittest.TestCase):
             output_dir=self.output,
             cancel_event=threading.Event(),
         )
-        self.assertEqual(result, self.output / "result.png")
+        self.assertEqual(result, self.output.resolve() / "result.png")
         self.assertTrue(result.is_file())
         self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
 
