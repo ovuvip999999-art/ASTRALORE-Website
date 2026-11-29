@@ -14,6 +14,31 @@ const IMAGE_MODELS = {
   "16:9": [1365, 768]
 };
 
+function decodePngBase64(value) {
+  if (typeof value !== "string" || value.length < 16 || value.length > 18000000 ||
+      value.length % 4 !== 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    throw new Error("Image provider returned invalid or oversized image data.");
+  }
+  let bytes;
+  try {
+    bytes = atob(value);
+  } catch {
+    throw new Error("Image provider returned invalid image data.");
+  }
+  if (bytes.length < 8 ||
+      bytes.charCodeAt(0) !== 0x89 ||
+      bytes.charCodeAt(1) !== 0x50 ||
+      bytes.charCodeAt(2) !== 0x4e ||
+      bytes.charCodeAt(3) !== 0x47 ||
+      bytes.charCodeAt(4) !== 0x0d ||
+      bytes.charCodeAt(5) !== 0x0a ||
+      bytes.charCodeAt(6) !== 0x1a ||
+      bytes.charCodeAt(7) !== 0x0a) {
+    throw new Error("Image provider returned data that is not a PNG.");
+  }
+  return value;
+}
+
 function createCloudflareWorkersAiAdapter(env) {
   return {
     id: "cloudflare-workers-ai",
@@ -33,11 +58,9 @@ function createCloudflareWorkersAiAdapter(env) {
           contentType: serialized.headers.get("content-type")
         }
       });
-      if (typeof result?.image !== "string" || !result.image) {
-        throw new Error("Image provider returned no image data.");
-      }
+      const image = decodePngBase64(result?.image);
       return {
-        image: result.image,
+        image,
         mimeType: "image/png",
         provider: this.id,
         model: "@cf/black-forest-labs/flux-2-klein-4b",
