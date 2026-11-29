@@ -65,6 +65,58 @@ class WorkerClientTests(unittest.TestCase):
         with self.assertRaises(WorkerClientError):
             client.claim(worker_id="worker")
 
+    def test_launch_intent_client_uses_worker_bound_routes_and_validates_state(self):
+        calls = []
+        nonce = "66666666-6666-4666-8666-666666666666"
+        def handler(request):
+            calls.append((request.url.path, json.loads(request.content)))
+            if request.url.path.endswith("/begin"):
+                return httpx.Response(200, json={
+                    "launch_intent_nonce": nonce,
+                    "launch_intent_expires_at": "2026-11-29T12:00:00Z",
+                })
+            if request.url.path.endswith("/running"):
+                return httpx.Response(200, json={"job_id": JOB_ID, "status": "container_running"})
+            return httpx.Response(200, json={"job_id": JOB_ID, "status": "stopped"})
+        client = PrivateWorkerClient(self.config(), transport=httpx.MockTransport(handler))
+        intent = client.begin_gpu_launch_intent(
+            job_id=JOB_ID, lease_token=LEASE_ID,
+            reservation_id=RESERVATION_ID, worker_id="worker-one",
+        )
+        self.assertEqual(intent["launch_intent_nonce"], nonce)
+        container_id = "a" * 64
+        self.assertTrue(client.mark_gpu_container_running(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce, container_id=container_id,
+        ))
+        self.assertTrue(client.mark_gpu_container_stopped(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce, container_id=container_id,
+        ))
+        self.assertEqual([path for path, _ in calls], [
+            "/internal/v1/worker/gpu/launch-intent/begin",
+            "/internal/v1/worker/gpu/launch-intent/running",
+            "/internal/v1/worker/gpu/launch-intent/stopped",
+        ])
+        self.assertEqual(calls[0][1]["host_id"], "test-host")
+        self.assertEqual(calls[1][1]["gpu_uuid"], GPU_UUID)
+
+    def test_launch_intent_client_rejects_invalid_identity_before_network(self):
+        client = PrivateWorkerClient(
+            self.config(),
+            transport=httpx.MockTransport(lambda request: self.fail("Network must not be called")),
+        )
+        with self.assertRaises(WorkerClientError):
+            client.begin_gpu_launch_intent(
+                job_id=JOB_ID, lease_token=LEASE_ID,
+                reservation_id="bad", worker_id="worker",
+            )
+        with self.assertRaises(WorkerClientError):
+            client.mark_gpu_container_running(
+                job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+                launch_intent_nonce="bad", container_id="a" * 64,
+            )
+
     def test_heartbeat_reports_cancellation(self):
         def handler(request):
             self.assertEqual(request.url.path, "/internal/v1/worker/heartbeat")
