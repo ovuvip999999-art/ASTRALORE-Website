@@ -145,6 +145,8 @@ function createAstraSelfHostedAdapter(env) {
     if (!token) throw new Error("ASTRA's private model server is not configured.");
     const response = await fetch(endpoint, {
       method: "POST",
+      redirect: "error",
+      signal: AbortSignal.timeout(15000),
       headers: {
         "Authorization": "Bearer " + token,
         "Content-Type": "application/json",
