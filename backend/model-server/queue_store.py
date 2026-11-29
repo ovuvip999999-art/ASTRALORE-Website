@@ -180,6 +180,111 @@ class SupabaseQueueStore:
         })
         return self._uuid(result, "gpu_device_id")
 
+    def begin_gpu_launch_intent(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        worker_id: str, host_id: str, gpu_uuid: str,
+    ) -> dict[str, Any]:
+        self._uuid(job_id, "job_id")
+        self._uuid(lease_token, "lease_token")
+        self._uuid(reservation_id, "reservation_id")
+        if not isinstance(worker_id, str) or not 1 <= len(worker_id.strip()) <= 100:
+            raise QueueStoreError("worker_id must contain 1–100 characters.")
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+            raise QueueStoreError("gpu_uuid must be a stable NVIDIA GPU UUID.")
+        result = self._call("POST", "/rest/v1/rpc/astra_begin_gpu_launch_intent", body={
+            "p_job_id": job_id, "p_lease_token": lease_token,
+            "p_reservation_id": reservation_id, "p_worker_id": worker_id.strip(),
+            "p_host_id": host_id.strip(), "p_gpu_uuid": gpu_uuid,
+        })
+        if not isinstance(result, list) or len(result) != 1 or not isinstance(result[0], dict):
+            raise QueueStoreError("Supabase returned an invalid GPU launch intent.")
+        row = result[0]
+        self._uuid(row.get("launch_intent_nonce"), "launch_intent_nonce")
+        if not isinstance(row.get("launch_intent_expires_at"), str):
+            raise QueueStoreError("Supabase returned an invalid GPU launch intent expiry.")
+        return row
+
+    def mark_gpu_container_running(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str, container_id: str,
+    ) -> bool:
+        self._uuid(job_id, "job_id")
+        self._uuid(lease_token, "lease_token")
+        self._uuid(reservation_id, "reservation_id")
+        self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        if not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id):
+            raise QueueStoreError("container_id must be a verified Docker container ID.")
+        result = self._call("POST", "/rest/v1/rpc/astra_mark_gpu_container_running", body={
+            "p_job_id": job_id, "p_lease_token": lease_token,
+            "p_reservation_id": reservation_id,
+            "p_launch_intent_nonce": launch_intent_nonce,
+            "p_container_id": container_id,
+        })
+        if not isinstance(result, bool):
+            raise QueueStoreError("Supabase returned an invalid GPU container-running response.")
+        return result
+
+    def mark_gpu_container_stopped(
+        self, *, job_id: str, lease_token: str, reservation_id: str,
+        launch_intent_nonce: str, container_id: str,
+    ) -> bool:
+        self._uuid(job_id, "job_id")
+        self._uuid(lease_token, "lease_token")
+        self._uuid(reservation_id, "reservation_id")
+        self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        if not isinstance(container_id, str) or not re.fullmatch(r"[a-f0-9]{12,64}", container_id):
+            raise QueueStoreError("container_id must be a verified Docker container ID.")
+        result = self._call("POST", "/rest/v1/rpc/astra_mark_gpu_container_stopped", body={
+            "p_job_id": job_id, "p_lease_token": lease_token,
+            "p_reservation_id": reservation_id,
+            "p_launch_intent_nonce": launch_intent_nonce,
+            "p_container_id": container_id,
+        })
+        if not isinstance(result, bool):
+            raise QueueStoreError("Supabase returned an invalid GPU container-stopped response.")
+        return result
+
+    def list_gpu_launch_intent_candidates(self, *, host_id: str) -> list[dict[str, Any]]:
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        result = self._call("POST", "/rest/v1/rpc/astra_list_gpu_launch_intent_candidates", body={
+            "p_host_id": host_id.strip(),
+        })
+        if not isinstance(result, list) or any(not isinstance(row, dict) for row in result):
+            raise QueueStoreError("Supabase returned invalid GPU launch-intent candidates.")
+        for row in result:
+            self._uuid(row.get("reservation_id"), "reservation_id")
+            self._uuid(row.get("job_id"), "job_id")
+            self._uuid(row.get("launch_intent_nonce"), "launch_intent_nonce")
+            if row.get("launch_state") not in {"launch_pending", "container_running"}:
+                raise QueueStoreError("Supabase returned an invalid GPU launch state.")
+            if not isinstance(row.get("gpu_uuid"), str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", row["gpu_uuid"]):
+                raise QueueStoreError("Supabase returned an invalid GPU launch identity.")
+            if not isinstance(row.get("launch_intent_expires_at"), str):
+                raise QueueStoreError("Supabase returned an invalid GPU launch-intent expiry.")
+        return result
+
+    def revoke_abandoned_gpu_launch_intent(
+        self, *, host_id: str, gpu_uuid: str, reservation_id: str,
+        launch_intent_nonce: str,
+    ) -> bool:
+        if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
+            raise QueueStoreError("host_id must contain 1–128 characters.")
+        if not isinstance(gpu_uuid, str) or not re.fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+            raise QueueStoreError("gpu_uuid must be a stable NVIDIA GPU UUID.")
+        self._uuid(reservation_id, "reservation_id")
+        self._uuid(launch_intent_nonce, "launch_intent_nonce")
+        result = self._call("POST", "/rest/v1/rpc/astra_revoke_abandoned_gpu_launch_intent", body={
+            "p_host_id": host_id.strip(), "p_gpu_uuid": gpu_uuid,
+            "p_reservation_id": reservation_id,
+            "p_launch_intent_nonce": launch_intent_nonce,
+        })
+        if not isinstance(result, bool):
+            raise QueueStoreError("Supabase returned an invalid GPU launch revocation response.")
+        return result
+
     def list_gpu_reconciliation_candidates(self, *, host_id: str) -> list[dict[str, Any]]:
         if not isinstance(host_id, str) or not 1 <= len(host_id.strip()) <= 128:
             raise QueueStoreError("host_id must contain 1–128 characters.")
