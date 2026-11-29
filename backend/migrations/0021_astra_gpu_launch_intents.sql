@@ -453,8 +453,12 @@ begin
   select * into v_device from public.astra_gpu_devices
     where id = v_reservation.gpu_device_id for update;
 
-  if v_job.id is null or v_reservation.launch_state not in ('launch_pending','container_running')
+  if v_job.id is null or v_job.status <> 'running'
+     or v_job.gpu_reservation_id <> p_reservation_id
+     or v_reservation.launch_state not in ('launch_pending','container_running')
      or v_reservation.launch_intent_nonce <> p_launch_intent_nonce
+     or v_reservation.lease_token <> v_job.lease_token
+     or v_device.id is null
      or v_device.host_id <> trim(p_host_id)
      or v_device.gpu_uuid <> p_gpu_uuid
      or v_reservation.released_at is not null
