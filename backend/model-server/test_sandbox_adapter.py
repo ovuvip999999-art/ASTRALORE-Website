@@ -3,7 +3,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from sandbox_adapter import SandboxGenerationAdapter
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
