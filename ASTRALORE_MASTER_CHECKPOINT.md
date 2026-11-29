@@ -934,3 +934,10 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Current PR #20: open, draft, unmerged; base `feature/astra-cloud-memory`; head `6a99c4a3f2607749bcd6fea71a27660ca90df3e6` (checkpoint update may trigger another validation run).
 - No live image inference, moderation classifier, production service credentials, model download, deployment, production migration, or billing change has occurred.
 - **Next milestone:** complete a source/package review and isolated benign-fixture evaluation of a suitable image moderation candidate, while continuing to identify a separate prompt safety path. Do not remove the Worker guard until the complete production safety and usage requirements pass.
+
+## Creative hard-stop regression — 29 November 2026
+
+- Added a regression assertion in `backend/astra-v2-safety.test.mjs` proving the creative 503 hard stop is positioned after successful authentication and before either image/video route, provider construction, quota reservation, or model inference.
+- Commit: `025f876ee99352fc864c36ad47fa143d500cc9d4`.
+- The pull-request validation's syntax/Node test job passed, including the new regression test. The model-server job was still running at the last check; the push validation was also still running.
+- No provider was called and no generation was enabled by this test. The Worker hard stop remains in place.
