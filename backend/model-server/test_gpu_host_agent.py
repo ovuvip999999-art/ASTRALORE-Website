@@ -114,5 +114,54 @@ class GpuHostAgentTests(unittest.TestCase):
         self.assertEqual(api_calls, ["/internal/v1/gpu/reconcile/pending"])
 
 
+    def test_mixed_stopped_and_running_containers_prevent_quarantine_release(self):
+        api_calls = []
+        def api_handler(request):
+            api_calls.append(request.url.path)
+            if request.url.path.endswith("/reconcile/pending"):
+                return httpx.Response(200, json={"reservations": [{
+                    "reservation_id": RESERVATION, "gpu_uuid": GPU,
+                    "job_id": "22222222-2222-4222-8222-222222222222",
+                }]})
+            return httpx.Response(200, json={"device_id": "66666666-6666-4666-8666-666666666666", "status": "recorded"})
+
+        inspected = []
+        def command_runner(args, **kwargs):
+            if args[1:3] == ["ps", "-aq"]:
+                return Mock(returncode=0, stdout="abcdef012345\\n123456abcdef\\n")
+            if args[1] == "inspect":
+                inspected.append(args[-1])
+                state = "false\\n" if args[-1] == "abcdef012345" else "true\\n"
+                return Mock(returncode=0, stdout=state)
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\\n")
+
+        agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
+        result = agent.run_once()
+        self.assertEqual(result["reconciled_reservations"], 0)
+        self.assertEqual(inspected, ["abcdef012345", "123456abcdef"])
+        self.assertNotIn("/internal/v1/gpu/reconcile/confirm", api_calls)
+
+    def test_unrecognized_docker_container_state_fails_closed(self):
+        api_calls = []
+        def api_handler(request):
+            api_calls.append(request.url.path)
+            return httpx.Response(200, json={"reservations": [{
+                "reservation_id": RESERVATION, "gpu_uuid": GPU,
+                "job_id": "22222222-2222-4222-8222-222222222222",
+            }]})
+
+        def command_runner(args, **kwargs):
+            if args[1:3] == ["ps", "-aq"]:
+                return Mock(returncode=0, stdout="abcdef012345\\n")
+            if args[1] == "inspect":
+                return Mock(returncode=0, stdout="unknown\\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\\n")
+
+        agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
+        with self.assertRaises(GpuHostAgentError):
+            agent.run_once()
+        self.assertEqual(api_calls, ["/internal/v1/gpu/reconcile/pending"])
+
+
 if __name__ == "__main__":
     unittest.main()
