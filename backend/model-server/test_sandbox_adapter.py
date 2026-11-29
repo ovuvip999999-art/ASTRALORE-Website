@@ -146,6 +146,114 @@ class SandboxGenerationAdapterTests(unittest.TestCase):
             self.assertEqual(client.calls[1][1]["launch_intent_nonce"], nonce)
             self.assertFalse(captured_locks[0].is_held)
 
+    def test_worker_adapter_retries_only_the_same_idempotent_launch_rpc_after_uncertain_response(self):
+        from worker_client import WorkerClientError
+
+        nonce = "66666666-6666-4666-8666-666666666666"
+        container_id = "a" * 64
+        class FlakyWorkerClient:
+            def __init__(self):
+                self.counts = {"begin": 0, "running": 0, "stopped": 0, "abort": 0}
+            def begin_gpu_launch_intent(self, **kwargs):
+                self.counts["begin"] += 1
+                if self.counts["begin"] == 1:
+                    raise WorkerClientError("response lost")
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+            def mark_gpu_container_running(self, **kwargs):
+                self.counts["running"] += 1
+                if self.counts["running"] == 1:
+                    raise WorkerClientError("response lost")
+                return True
+            def mark_gpu_container_stopped(self, **kwargs):
+                self.counts["stopped"] += 1
+                if self.counts["stopped"] == 1:
+                    raise WorkerClientError("response lost")
+                return True
+            def abort_gpu_launch_intent(self, **kwargs):
+                self.counts["abort"] += 1
+                if self.counts["abort"] == 1:
+                    raise WorkerClientError("response lost")
+                return True
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock_dir = root / "locks"
+            lock_dir.mkdir(mode=0o700)
+            executor = DockerSandboxExecutor(
+                config=SandboxConfig(
+                    image="registry.example/astra/runtime@sha256:" + "b" * 64,
+                    model_directory=root,
+                    gpu_device="0",
+                ),
+                launch_lock_path=lock_dir / "gpu-launch.lock",
+            )
+            client = FlakyWorkerClient()
+            adapter = SandboxGenerationAdapter(
+                executor=executor, verified_model=self.model,
+                worker_client=client, worker_id="adapter-retry-worker",
+            )
+            def execute(payload, **kwargs):
+                self.assertEqual(payload["launch_intent_nonce"], nonce)
+                self.assertTrue(kwargs["mark_running_callback"](container_id))
+                self.assertTrue(kwargs["mark_stopped_callback"](container_id))
+                return root / "result.png"
+            with patch.object(executor, "execute", side_effect=execute):
+                result = adapter.generate(
+                    {**self.job(), "lease_token": "22222222-2222-4222-8222-222222222222"},
+                    output_dir=root,
+                    cancel_event=threading.Event(),
+                )
+            self.assertEqual(result, root / "result.png")
+            self.assertEqual(client.counts, {
+                "begin": 2, "running": 2, "stopped": 2, "abort": 0,
+            })
+
+    def test_worker_adapter_retries_exact_prelaunch_abort_after_uncertain_response(self):
+        from worker_client import WorkerClientError
+
+        nonce = "66666666-6666-4666-8666-666666666666"
+        class FlakyAbortClient:
+            def __init__(self):
+                self.abort_count = 0
+            def begin_gpu_launch_intent(self, **kwargs):
+                return {"launch_intent_nonce": nonce, "launch_intent_expires_at": "2026-11-29T12:00:00Z"}
+            def abort_gpu_launch_intent(self, **kwargs):
+                self.abort_count += 1
+                if self.abort_count == 1:
+                    raise WorkerClientError("response lost")
+                return True
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            lock_dir = root / "locks"
+            lock_dir.mkdir(mode=0o700)
+            executor = DockerSandboxExecutor(
+                config=SandboxConfig(
+                    image="registry.example/astra/runtime@sha256:" + "b" * 64,
+                    model_directory=root,
+                    gpu_device="0",
+                ),
+                launch_lock_path=lock_dir / "gpu-launch.lock",
+            )
+            client = FlakyAbortClient()
+            adapter = SandboxGenerationAdapter(
+                executor=executor, verified_model=self.model,
+                worker_client=client, worker_id="adapter-abort-retry-worker",
+            )
+            def execute(payload, **kwargs):
+                self.assertTrue(kwargs["abort_callback"]())
+                raise SandboxExecutionError("SANDBOX_START_FAILED", retryable=True)
+            with patch.object(executor, "execute", side_effect=execute):
+                with self.assertRaises(GenerationError) as caught:
+                    adapter.generate(
+                        {**self.job(), "lease_token": "22222222-2222-4222-8222-222222222222"},
+                        output_dir=root,
+                        cancel_event=threading.Event(),
+                    )
+            self.assertEqual(caught.exception.error_code, "INFERENCE_FAILED")
+            self.assertFalse(caught.exception.hold_reservation)
+            self.assertEqual(client.abort_count, 2)
+
     def test_exact_pinned_wan_apache_model_can_be_adapted_without_owner_flag(self):
         wan = dict(self.model)
         wan.update({
