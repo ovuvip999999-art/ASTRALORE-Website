@@ -90,6 +90,8 @@ class GpuHostAgentTests(unittest.TestCase):
         api_calls = []
         def api_handler(request):
             api_calls.append(request.url.path)
+            if request.url.path.endswith("/launch-intents/pending"):
+                return httpx.Response(200, json={"reservations": []})
             if request.url.path.endswith("/reconcile/pending"):
                 return httpx.Response(200, json={"reservations": [{
                     "reservation_id": RESERVATION, "gpu_uuid": GPU,
@@ -132,6 +134,8 @@ class GpuHostAgentTests(unittest.TestCase):
         api_calls = []
         def api_handler(request):
             api_calls.append(request.url.path)
+            if request.url.path.endswith("/launch-intents/pending"):
+                return httpx.Response(200, json={"reservations": []})
             if request.url.path.endswith("/reconcile/pending"):
                 return httpx.Response(200, json={"reservations": [{
                     "reservation_id": RESERVATION, "gpu_uuid": GPU,
@@ -174,7 +178,10 @@ class GpuHostAgentTests(unittest.TestCase):
         agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
         with self.assertRaises(GpuHostAgentError):
             agent.run_once()
-        self.assertEqual(api_calls, ["/internal/v1/gpu/reconcile/pending"])
+        self.assertEqual(api_calls, [
+            "/internal/v1/gpu/reconcile/launch-intents/pending",
+            "/internal/v1/gpu/reconcile/pending",
+        ])
 
 
 if __name__ == "__main__":
