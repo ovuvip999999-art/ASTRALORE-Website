@@ -129,6 +129,7 @@ class GpuHostAgentTests(unittest.TestCase):
         self.assertEqual(api_calls, [
             "/internal/v1/gpu/reconcile/launch-intents/pending",
             "/internal/v1/gpu/reconcile/pending",
+            "/internal/v1/gpu/reconcile/pending",
         ])
 
 
@@ -184,6 +185,7 @@ class GpuHostAgentTests(unittest.TestCase):
             agent.run_once()
         self.assertEqual(api_calls, [
             "/internal/v1/gpu/reconcile/launch-intents/pending",
+            "/internal/v1/gpu/reconcile/pending",
             "/internal/v1/gpu/reconcile/pending",
         ])
 
