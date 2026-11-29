@@ -1078,3 +1078,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Added repository-specific state machine and transaction requirements to `backend/model-server/GPU-LAUNCH-FENCING-DESIGN.md`, commit `edf1c752db890cc1667222f8191630cc762a4f9f`.
 - Design calls for a durable launch intent to hold the reservation against both reaper copies; a tiny bootstrap container must wait for a narrowly scoped intent-validation endpoint before importing model code/initializing CUDA; host reconciliation must revoke the exact intent only after same-host lock + complete Docker inspection proves no matching container is running.
 - This was a source review and documentation change only. No migration authored/applied, no worker or host-agent code changed, no GPU agent enabled, no deployment, model download or inference. Generation hard stop remains.
+
+## Additional GPU launch-intent race review — 29 November 2026
+
+- CI for checkpoint commit `82828c185708c2ae397a0bc8a2d2e20745676bba` completed successfully: workflow run `46229301635`; both `syntax` and `model-server` jobs passed. This validates the existing code/test suite at that commit, not the new design-only change below.
+- Further review found the `0018` expired-job reaper must exclude active launch-intent jobs from its job-row UPDATE, not merely rely on the `0017` reservation trigger. Otherwise the job could be requeued while its GPU reservation remains held, permitting a second claim of the same logical job.
+- Cancellation/admin-failure trigger paths must also preserve active launch intent until the worker or host agent proves the sandbox stopped. Intent deadline is only a reconciliation threshold; it must never release a GPU by itself.
+- Runtime bootstrap must wait for the durable `container_running` transition before model/CUDA initialization. Added worker pause, Docker-start-before-transition, cancellation, idempotency/unknown-API-outcome and row-lock-order requirements to `GPU-LAUNCH-FENCING-DESIGN.md`, commit `2e5520f9cdc14f83cdb7217a80abcfe091106177`.
+- This is design/documentation only. No migration/code/DB operation/deployment, no GPU host or model weights. GPU agent remains disabled; generation hard stop remains.
