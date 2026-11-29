@@ -122,6 +122,14 @@ class SandboxGenerationAdapter:
                 cancel_event=cancel_event,
             )
         except SandboxExecutionError as exc:
+            if exc.error_code == "SANDBOX_CLEANUP_UNCONFIRMED":
+                # The worker must keep this GPU reservation leased and stop
+                # accepting new jobs until an operator reconciles the host.
+                raise GenerationError(
+                    "SANDBOX_CLEANUP_UNCONFIRMED",
+                    retryable=False,
+                    hold_reservation=True,
+                ) from None
             code_map = {
                 "SANDBOX_TIMEOUT": ("INFERENCE_TIMEOUT", True),
                 "SANDBOX_CANCELLED": ("CANCELLED_BY_USER", False),
