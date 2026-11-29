@@ -57,9 +57,8 @@ function createCloudflareWorkersAiAdapter(env) {
       };
     },
     async generateVideo() {
-      // Grok Imagine Video is metered and is not an approved zero-cost path.
-      // Keep this adapter-level block even while the Worker-level hard stop
-      // remains active, so removing that guard cannot trigger paid inference.
+      // No verified zero-cost video provider is approved. Keep this block
+      // even if a future Worker configuration accidentally enables video.
       throw new Error("No verified zero-cost video provider is available.");
     }
   };
