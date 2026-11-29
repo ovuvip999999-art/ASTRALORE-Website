@@ -1006,3 +1006,11 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Added executor, adapter, and worker regression tests. Commits are recorded in `backend/model-server/ASTRA-BUILD-CHECKPOINT.md`.
 - CI is pending for the latest code/test commits. The existing PostgreSQL scheduler suite has documented indefinite quarantine after expired lease and requires later host reconciliation; no real GPU host has been exercised.
 - No production migration/deployment, secrets, model weights, moderation service, or inference were used. Creative generation remains blocked.
+
+
+## Quarantine heartbeat race follow-up — 29 November 2026
+
+- Confirmed prior cleanup/quarantine implementation passed both CI jobs in run `46227767929`.
+- Fixed a narrow race where a cancellation response could end heartbeat supervision just before an unconfirmed-cleanup error marked the reservation for quarantine. Cancellation now signals inference to stop while heartbeat supervision continues until normal worker cleanup; if heartbeat transport itself fails, the scheduler's expired-lease quarantine remains the backstop.
+- Added a threaded regression test for cancellation arriving before the quarantine flag. Latest code commit: `9937eeb9dced3df4a90e098720a28fd36b4835e6`; CI pending.
+- PR #20 remains draft/open/unmerged with base `feature/astra-cloud-memory`. Generation remains disabled; no production migration, deployment, secrets, model download, GPU host, or inference.
