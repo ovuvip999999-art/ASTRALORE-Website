@@ -1014,3 +1014,10 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Fixed a narrow race where a cancellation response could end heartbeat supervision just before an unconfirmed-cleanup error marked the reservation for quarantine. Cancellation now signals inference to stop while heartbeat supervision continues until normal worker cleanup; if heartbeat transport itself fails, the scheduler's expired-lease quarantine remains the backstop.
 - Added a threaded regression test for cancellation arriving before the quarantine flag. Latest code commit: `9937eeb9dced3df4a90e098720a28fd36b4835e6`; CI pending.
 - PR #20 remains draft/open/unmerged with base `feature/astra-cloud-memory`. Generation remains disabled; no production migration, deployment, secrets, model download, GPU host, or inference.
+
+
+## Quarantine heartbeat race — CI verified, 29 November 2026
+
+- Run `46227951995` completed successfully for both `syntax` and `model-server`, including the threaded regression test for cancellation arriving before quarantine activation. Tested code head: `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
+- The PR remains open/draft/unmerged, base `feature/astra-cloud-memory`. The current head is a later documentation-only checkpoint commit.
+- No real Docker daemon/GPU host reconciliation, model weights, moderation provider, production migration, secret, deployment, or inference. Generation remains paused.
