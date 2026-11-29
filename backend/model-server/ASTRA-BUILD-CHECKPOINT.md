@@ -666,3 +666,10 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Code commits: heartbeat fix `909a237d1028b329e5dd73d1f3ea3a1778afac37`; regression test `73c85a3851b780342c916ca78c09b1d52da53d4b`; test import cleanup `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
 - CI for the race correction is pending; do not treat it as verified until the latest model-server job passes.
 - This remains CPU-only mocked concurrency coverage. No real Docker daemon, GPU host, production queue, model weights, moderation service, migration, secret, or inference was used.
+
+## Quarantine heartbeat race CI result — 29 November 2026
+
+- The cancellation/quarantine heartbeat race fix and its threaded regression test passed both CI jobs on run `46227951995`: `syntax` and `model-server` completed successfully.
+- Verified tested code head: `9937eeb9dced3df4a90e098720a28fd36b4835e6`.
+- The PR head subsequently advanced with checkpoint-only documentation commits; no code changed after the tested code head at this checkpoint update.
+- CI validates mocked worker concurrency and model-server tests, not real host/GPU lease behavior. Operator-controlled host reconciliation remains required before any quarantined reservation can be safely released.
