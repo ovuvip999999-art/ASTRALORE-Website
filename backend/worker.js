@@ -242,7 +242,7 @@ async function reserveCreativeUsage(env, authorization, userId, kind) {
 }
 
 async function releaseCreativeUsage(env, authorization, userId, kind) {
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY) return false;
   try {
     const response = await fetch(baseUrl + "/rest/v1/rpc/astra_release_creative_usage", {
