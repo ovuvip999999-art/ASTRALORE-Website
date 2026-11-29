@@ -1,5 +1,7 @@
 import json
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock
 
 import httpx
@@ -19,7 +21,12 @@ TOKEN = "gpu-agent-secret-value-with-more-than-32-characters"
 
 class GpuHostAgentTests(unittest.TestCase):
     def config(self):
-        return GpuHostAgentConfig("https://worker.example", TOKEN)
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        return GpuHostAgentConfig(
+            "https://worker.example", TOKEN,
+            launch_lock_path=str(Path(directory.name) / "gpu-launch.lock"),
+        )
 
     def test_nvidia_smi_parser_validates_stable_identity_and_memory(self):
         parsed = parse_nvidia_smi_csv(
@@ -40,6 +47,8 @@ class GpuHostAgentTests(unittest.TestCase):
         api_calls = []
         def api_handler(request):
             api_calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+            if request.url.path.endswith("/launch-intents/pending"):
+                return httpx.Response(200, json={"reservations": []})
             if request.url.path.endswith("/reconcile/pending"):
                 return httpx.Response(200, json={"reservations": [{
                     "reservation_id": RESERVATION, "gpu_uuid": GPU,
@@ -69,11 +78,13 @@ class GpuHostAgentTests(unittest.TestCase):
         # Include stopped containers too: reconciliation must inspect the
         # complete reservation-labelled container set, not only running ones.
         self.assertEqual(command_calls[0][1:4], ["ps", "-aq", "--all"])
-        self.assertEqual(api_calls[0][1], "/internal/v1/gpu/reconcile/pending")
-        self.assertEqual(api_calls[1][1], "/internal/v1/gpu/reconcile/confirm")
-        self.assertEqual(api_calls[2][1], "/internal/v1/gpu/observe")
-        self.assertEqual(api_calls[1][2]["reservation_id"], RESERVATION)
-        self.assertEqual(api_calls[2][2]["gpu_uuid"], GPU)
+        self.assertEqual(api_calls[0][1], "/internal/v1/gpu/reconcile/launch-intents/pending")
+        self.assertEqual(api_calls[1][1], "/internal/v1/gpu/reconcile/pending")
+        self.assertEqual(api_calls[2][1], "/internal/v1/gpu/reconcile/pending")
+        self.assertEqual(api_calls[3][1], "/internal/v1/gpu/reconcile/confirm")
+        self.assertEqual(api_calls[4][1], "/internal/v1/gpu/observe")
+        self.assertEqual(api_calls[3][2]["reservation_id"], RESERVATION)
+        self.assertEqual(api_calls[4][2]["gpu_uuid"], GPU)
 
     def test_running_container_prevents_quarantine_release(self):
         api_calls = []
@@ -111,7 +122,10 @@ class GpuHostAgentTests(unittest.TestCase):
         agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
         with self.assertRaises(GpuHostAgentError):
             agent.run_once()
-        self.assertEqual(api_calls, ["/internal/v1/gpu/reconcile/pending"])
+        self.assertEqual(api_calls, [
+            "/internal/v1/gpu/reconcile/launch-intents/pending",
+            "/internal/v1/gpu/reconcile/pending",
+        ])
 
 
     def test_mixed_stopped_and_running_containers_prevent_quarantine_release(self):
