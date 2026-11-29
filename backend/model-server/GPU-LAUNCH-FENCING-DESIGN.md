@@ -1,6 +1,6 @@
 # ASTRA GPU launch/reconciliation fencing design
 
-Status: corrected design proposal only; not implemented or approved for production.
+Status: launch-fencing code and CPU/PostgreSQL tests are implemented on this branch. The migration is not applied to production; no GPU host deployment or real-host validation has occurred.
 
 Date: 29 November 2026
 
@@ -58,7 +58,7 @@ The trusted container entrypoint must validate the exact launch-intent identity 
 
 Do not pass the general worker token or GPU-agent token into model code. Use a scoped launch-intent credential or authenticated host-local control channel with a narrowly defined validation endpoint. The credential must be bound to job, reservation, host, GPU, and intent nonce; it must not authorize another job or reservation.
 
-## Required control-plane/schema work
+## Implemented control-plane/schema work
 
 - Add explicit reservation launch state and a unique intent nonce/deadline with constraints and indexes.
 - Add authenticated worker endpoint/RPC to begin launch intent; validate exact active lease + reservation + host/GPU identity in one database transaction.
@@ -68,7 +68,7 @@ Do not pass the general worker token or GPU-agent token into model code. Use a s
 - Ensure the final stopped confirmation rejects active, non-revoked launch intents and mismatched host/GPU/reservation identities.
 - Define cleanup behavior for expired intent, worker crash, API timeout, duplicate requests, and idempotent retries. Unknown outcomes remain quarantined.
 
-## Required tests before implementation is considered complete
+## Validation completed in CI; remaining production validation
 
 - Independent-process lock test: worker owns the lock; host agent cannot reconcile until worker exits the launch critical section.
 - Reverse ordering: host agent reconciles first; stale worker subsequently obtains lock but database launch-intent creation is rejected and Docker is never invoked.
@@ -92,7 +92,7 @@ Do not pass the general worker token or GPU-agent token into model code. Use a s
 
 ## Acceptance gate
 
-Do not enable `ASTRA_GPU_AGENT_API_ENABLED`, deploy the GPU host agent, or enable generation based on this proposal. First implement the database launch-intent state machine, host-local lock in worker and agent, scoped runtime validation before model/GPU initialization, independent-process and database race tests, CI, host deployment review, and obtain explicit operator approval.
+Do not enable `ASTRA_GPU_AGENT_API_ENABLED`, deploy the GPU host agent, or enable generation based on branch CI alone. The database launch-intent state machine, shared host-local lock, scoped runtime validation, and CPU/PostgreSQL race tests are implemented on this branch. Production still requires code review/merge, an approved migration rollout, coordinated host deployment, real-host Docker reconciliation tests, and explicit operator approval.
 
 
 ## Repository-specific integration findings — 29 November 2026
@@ -130,7 +130,7 @@ Use a constraint so nonce/deadline are present only for an active intent, and en
 
 Before authoring a production migration, inspect the full definitions of the existing trigger and claim RPCs and the database test harness. In particular, verify the exact constraints and trigger firing order on `astra_generation_jobs`, and preserve the invariant that a job with a running lease cannot be silently requeued while an intent exists. Test concurrent transactions, duplicate RPCs, cancellation, lease expiry, intent timeout, host confirmation races, and API timeouts against PostgreSQL—not only mocked Python tests.
 
-No migration has been created or applied by this repository-specific review. The GPU agent remains disabled and generation remains blocked.
+A branch-only migration and worker/host/runtime integration were subsequently implemented and tested. The migration remains unapplied to production; the GPU agent remains disabled and generation remains blocked.
 
 ## Additional state-machine edge cases identified — 29 November 2026
 
@@ -154,7 +154,7 @@ These cases are required migration design constraints, not optional polish. No i
 - The trusted entrypoint at backend/model-server/astra_sandbox_entrypoint.py currently imports runtime_registry, sd35_adapter and wan21_adapter at module import time (lines 15–17), before main() and before any request validation. Therefore merely adding an authorization check inside main() would be too late to meet the pre-import requirement. The implementation must split a tiny bootstrap module with only standard-library imports from the model runtime, validate scoped launch authorization first, and only then import runtime_registry/adapters. Add a subprocess test that makes those imports fail/record a marker and proves invalid authorization exits before any import side effect.
 - The optional Docker host integration fixture uses a separate test-only entrypoint; do not treat its success as evidence that production runtime authorization is enforced. Add an explicit test for the production entrypoint and keep the host fixture separate.
 
-These are direct source observations. They do not imply the new migration or runtime gate exists yet.
+These direct source observations informed the implementation documented below. They do not imply production migration application or live runtime readiness.
 
 
 ## Implemented launch-fencing path — 29 November 2026
