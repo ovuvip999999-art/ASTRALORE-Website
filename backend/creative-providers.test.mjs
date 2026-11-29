@@ -513,8 +513,8 @@ test("ASTRA self-hosted adapter enforces the response cap when Content-Length is
   let cancelled = false;
   globalThis.fetch = async () => new Response(new ReadableStream({
     start(controller) {
+      // Keep the stream open so the adapter's explicit cancel() is observable.
       controller.enqueue(new Uint8Array(20 * 1024 * 1024 + 1));
-      controller.close();
     },
     cancel() {
       cancelled = true;
