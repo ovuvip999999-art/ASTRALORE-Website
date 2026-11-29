@@ -3,7 +3,6 @@ from __future__ import annotations
 import multiprocessing
 import os
 import tempfile
-import time
 import unittest
 from pathlib import Path
 
@@ -51,6 +50,16 @@ class GpuLaunchLockTests(unittest.TestCase):
             link.symlink_to(target)
             with self.assertRaises(GpuLaunchLockError):
                 GpuLaunchLock(link, timeout_seconds=1).acquire()
+
+    def test_lock_rejects_group_or_world_writable_parent(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            root.chmod(0o777)
+            try:
+                with self.assertRaises(GpuLaunchLockError):
+                    GpuLaunchLock(root / "gpu-launch.lock", timeout_seconds=1).acquire()
+            finally:
+                root.chmod(0o700)
 
     def test_lock_rejects_relative_path_and_invalid_timeout(self):
         with self.assertRaises(GpuLaunchLockError):
