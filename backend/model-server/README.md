@@ -637,7 +637,7 @@ Before running it:
 
 1. An authorized adult project owner must review the exact SD3.5 Community License terms and decide whether this model is permitted. The runner does not accept terms or attest review for the owner.
 2. Stage the exact approved model revision locally and create the strict ASTRA manifest. The manifest must set `license_reviewed_by_owner: true` only after that owner review and must enumerate every file with its SHA-256 and byte size. The runner never downloads weights.
-3. Use the pinned runtime: Python 3.12, PyTorch 2.5.1, CUDA build 12.4, Diffusers 0.33.0, plus the packages in `requirements-runtime.txt`. It intentionally rejects the previously observed Colab Python 3.13 / PyTorch 2.14 / CUDA 13 environment; do not bypass that check.
+3. From a Colab GPU runtime, run `bash setup-colab-image-runtime.sh` in this directory. It creates an isolated Python 3.12.10 environment, installs PyTorch 2.5.1 CUDA 12.4 and the pinned `requirements-runtime.txt`, then checks the T4 and free VRAM. It installs packages only: it does not download weights, accept model terms, or generate an image. The inference runner intentionally rejects the base Colab Python 3.13 / PyTorch 2.14 / CUDA 13 environment; do not bypass that check.
 4. Run from `backend/model-server` with a local, private output directory:
 
 ```bash
