@@ -61,6 +61,16 @@ class GpuLaunchLockTests(unittest.TestCase):
             with self.assertRaises(GpuLaunchLockError):
                 GpuLaunchLock(link / "gpu-launch.lock", timeout_seconds=1).acquire()
 
+    def test_lock_rejects_hard_linked_lock_file(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            target = root / "target"
+            target.write_text("not a lock", encoding="utf-8")
+            linked = root / "gpu-launch.lock"
+            os.link(target, linked)
+            with self.assertRaises(GpuLaunchLockError):
+                GpuLaunchLock(linked, timeout_seconds=1).acquire()
+
     def test_lock_rejects_group_or_world_writable_parent(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -74,6 +84,8 @@ class GpuLaunchLockTests(unittest.TestCase):
     def test_lock_rejects_relative_path_and_invalid_timeout(self):
         with self.assertRaises(GpuLaunchLockError):
             GpuLaunchLock("gpu-launch.lock")
+        with self.assertRaises(GpuLaunchLockError):
+            GpuLaunchLock("/tmp/../tmp/gpu-launch.lock")
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(GpuLaunchLockError):
                 GpuLaunchLock(Path(directory) / "gpu-launch.lock", timeout_seconds=0)
