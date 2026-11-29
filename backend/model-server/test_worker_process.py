@@ -78,6 +78,7 @@ class WorkerProcessTests(unittest.TestCase):
                 "ASTRA_GPU_DEVICE": "0",
                 "ASTRA_GPU_HOST_ID": "test-host",
                 "ASTRA_GPU_UUID": "GPU-abcdef12-1234-1234-1234-123456789abc",
+                "ASTRA_GPU_LAUNCH_LOCK_PATH": str(Path(root) / "gpu-launch.lock"),
                 "ASTRA_WORKER_API_URL": "https://worker.example",
                 "ASTRA_WORKER_TOKEN": "w" * 40,
                 "SUPABASE_URL": "https://project.supabase.co",
