@@ -920,3 +920,17 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Workers AI currently documents 10,000 shared Neurons/day; Workers Free stops after that daily allocation, while Workers Paid bills usage above it. The account's actual plan and usage have not been checked. Do not assume either plan.
 - Decision unchanged: keep image/video generation blocked at the Worker guard; do not add billing credentials, call the Billable Usage API from the Worker, remove the guard, apply migrations 0008/0009, enable video, or deploy.
 - Next: finish CI verification for the regression test; then choose the next isolated engineering task without weakening the no-cost guard. Any account-plan/usage check must be read-only and must not ask the user to paste secrets or tokens into chat.
+
+
+
+## First ASTRA image-generation readiness checkpoint — 29 November 2026
+
+- User confirmed the Cloudflare account is on the Free plan. Cloudflare's published Free allocation is shared across the account and hard-stops Workers AI requests when exhausted; this is a finite shared allowance, not an ASTRA reservation. Keep a conservative per-ASTRA usage cap when the generation route is eventually approved.
+- Cloudflare FLUX.2 Klein 4B image adapter is implemented for square, portrait, and landscape dimensions. It now validates bounded base64 and PNG signature bytes before returning image data.
+- The self-hosted image adapter now validates decoded image signatures against declared PNG/JPEG/WebP MIME types. Malformed, oversized, unsupported, or mismatched data is rejected. Tests use a valid PNG fixture.
+- Updated Image Studio copy to state the actual two launch gates: verified zero-cost usage protection and production-ready prompt/output moderation. The UI generate button remains disabled; Worker returns 503 before quota/provider calls.
+- Added Xyran 1.3.0 to the moderation candidate review as a possible local-only image-signal experiment. It is not a complete prompt/image/video moderator and is not production-approved. No install, model download, or inference occurred.
+- Corrected the self-hosted image fixture regression. GitHub Actions run `46225809609` passed both syntax/Node tests and model-server jobs. Latest full branch validation run `46225864391` passed both jobs.
+- Current PR #20: open, draft, unmerged; base `feature/astra-cloud-memory`; head `6a99c4a3f2607749bcd6fea71a27660ca90df3e6` (checkpoint update may trigger another validation run).
+- No live image inference, moderation classifier, production service credentials, model download, deployment, production migration, or billing change has occurred.
+- **Next milestone:** complete a source/package review and isolated benign-fixture evaluation of a suitable image moderation candidate, while continuing to identify a separate prompt safety path. Do not remove the Worker guard until the complete production safety and usage requirements pass.
