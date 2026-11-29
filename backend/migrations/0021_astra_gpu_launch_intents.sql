@@ -324,7 +324,7 @@ begin
     join public.astra_gpu_devices d on d.id = r.gpu_device_id
     join public.astra_generation_jobs j on j.id = r.job_id
     where d.host_id = trim(p_host_id)
-      and d.quarantined_until = 'infinity'::timestamptz
+      and (d.quarantined_until is null or d.quarantined_until = 'infinity'::timestamptz)
       and r.released_at is null
       and r.launch_state in ('launch_pending','container_running')
       and (r.launch_intent_expires_at <= now() or j.lease_expires_at <= now())
