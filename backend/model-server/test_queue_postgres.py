@@ -907,10 +907,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (claimed["id"], claimed["lease_token"], "MODEL_TIMEOUT"),
             ).fetchone()["status"]
             self.assertEqual(status, "queued")
-            reservation = conn.execute(
-                "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
-                (reservation_id,),
-            ).fetchone()
+            with self.connect() as admin:
+                reservation = admin.execute(
+                    "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                    (reservation_id,),
+                ).fetchone()
             self.assertEqual(reservation["launch_state"], "stopped")
             self.assertIsNotNone(reservation["released_at"])
             self.assertEqual(reservation["release_reason"], "failed")
@@ -926,10 +927,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (claimed["id"], claimed["lease_token"], reservation_id,
                  "revoke-worker", host_id, gpu_uuids[0]),
             ).fetchone()
-            conn.execute(
-                "update public.astra_gpu_reservations set launch_intent_expires_at = now() - interval '1 second' where id = %s",
-                (reservation_id,),
-            )
+            with self.connect() as admin:
+                admin.execute(
+                    "update public.astra_gpu_reservations set launch_intent_expires_at = now() - interval '1 second' where id = %s",
+                    (reservation_id,),
+                )
             candidates = conn.execute(
                 "select * from public.astra_list_gpu_launch_intent_candidates(%s)",
                 (host_id,),
@@ -946,10 +948,11 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             ).fetchone()
             self.assertEqual(job["status"], "queued")
             self.assertIsNone(job["lease_token"])
-            reservation = conn.execute(
-                "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
-                (reservation_id,),
-            ).fetchone()
+            with self.connect() as admin:
+                reservation = admin.execute(
+                    "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                    (reservation_id,),
+                ).fetchone()
             self.assertEqual(reservation["launch_state"], "revoked")
             self.assertIsNotNone(reservation["released_at"])
             self.assertEqual(reservation["release_reason"], "failed")
