@@ -51,7 +51,7 @@ test("creative routes fail closed and require an explicitly selected provider", 
   const promptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
   const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerGate);
   const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute);
-  assert.ok(ownerGate >= 0 && promptCheck > ownerGate && imageRoute > promptCheck && videoRoute > imageRoute);
+  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && promptCheck > imageRoute && videoRoute > promptCheck);
   assert.match(providers, /ASTRA_IMAGE_PROVIDER/);
   assert.match(providers, /ASTRA_VIDEO_PROVIDER/);
   assert.match(providers, /return adapters\[configuredId\.trim\(\)\] \|\| null/);
