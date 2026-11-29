@@ -98,6 +98,38 @@ class EntrypointProtocolTests(unittest.TestCase):
                 entrypoint._factory("wan-video", model)
         factory.assert_not_called()
 
+    def test_exact_pinned_wan_apache_revision_passes_narrow_license_gate_without_owner_flag(self):
+        model = {
+            "model_id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+            "revision": "0fad780a534b6463e45facd96134c9f345acfa5b",
+            "license_id": "apache-2.0",
+            "license_reviewed_by_owner": False,
+        }
+        self.assertTrue(entrypoint._model_license_gate_satisfied(model))
+
+    def test_narrow_wan_license_gate_rejects_other_model_revision_or_license(self):
+        base = {
+            "model_id": "Wan-AI/Wan2.1-T2V-1.3B-Diffusers",
+            "revision": "0fad780a534b6463e45facd96134c9f345acfa5b",
+            "license_id": "apache-2.0",
+            "license_reviewed_by_owner": False,
+        }
+        for changes in (
+            {"revision": "a" * 40},
+            {"model_id": "Wan-AI/another-model"},
+            {"license_id": "custom-license"},
+        ):
+            model = {**base, **changes}
+            with self.subTest(changes=changes):
+                self.assertFalse(entrypoint._model_license_gate_satisfied(model))
+
+    def test_other_models_still_require_owner_review(self):
+        model = {
+            "model_id": "astra/test-image", "revision": "a" * 40,
+            "license_id": "apache-2.0", "license_reviewed_by_owner": False,
+        }
+        self.assertFalse(entrypoint._model_license_gate_satisfied(model))
+
     def test_model_directory_must_remain_inside_model_root(self):
         with tempfile.TemporaryDirectory() as root, tempfile.TemporaryDirectory() as outside:
             root_path = Path(root)
