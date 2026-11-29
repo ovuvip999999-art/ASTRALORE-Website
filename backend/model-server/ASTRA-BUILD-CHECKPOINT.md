@@ -621,3 +621,11 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Latest branch validation after the moderation-candidate audit and checkpoint updates passed in run `46225864391`: syntax job successful and model-server job successful.
 - Pull request #20 remains open, draft, unmerged, with base branch `feature/astra-cloud-memory`.
 - Passing CI validates code contracts and tests only. It does not validate a live moderation model, live inference, account quota, or deployment. The creative generation guard remains enabled.
+
+
+## Docker sandbox timeout regression coverage — 29 November 2026
+
+- Added a CPU-only unit test proving that an execution deadline produces the stable SANDBOX_TIMEOUT error, marks it retryable, and requests container kill/removal.
+- This complements existing cancellation and non-zero-exit tests; it does not claim that Docker has been exercised on a real host.
+- Test commit: 0c1c01eb5b84186cf728e2d19da25ce5cd3c01fc.
+- CI verification pending. No Docker daemon, GPU, model weights, host credentials, or runtime image were used.
