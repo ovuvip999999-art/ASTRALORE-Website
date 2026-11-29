@@ -5,6 +5,7 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from gpu_launch_lock import GpuLaunchLock, GpuLaunchLockError
 
@@ -111,6 +112,15 @@ class GpuLaunchLockTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             with self.assertRaises(GpuLaunchLockError):
                 GpuLaunchLock(Path(directory) / "gpu-launch.lock", timeout_seconds=0)
+
+
+class GpuLaunchLockPortabilityTests(unittest.TestCase):
+    def test_acquire_fails_closed_when_posix_flock_is_unavailable(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "gpu-launch.lock"
+            with patch("gpu_launch_lock.fcntl", None):
+                with self.assertRaisesRegex(GpuLaunchLockError, "requires POSIX flock"):
+                    GpuLaunchLock(path).acquire()
 
 
 if __name__ == "__main__":
