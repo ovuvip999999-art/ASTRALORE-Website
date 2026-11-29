@@ -702,3 +702,12 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Design requirement: a trusted host-side launch supervisor/lock must serialize launch against reconciliation, or an equivalent server-validated launch permit must be checked inside the container before any GPU/model initialization. Expired/reconciled reservations must never authorize a late launch.
 - Required regression: pause a worker before launch, expire/reconcile its reservation, resume it, and prove the stale launch is rejected before GPU/model initialization; also prove a valid reservation launches normally.
 - This is an identified design gap, not a completed fix. No code change, host operation, GPU inference, model download, moderation activation, migration, secret, or deployment occurred. Generation remains disabled.
+
+
+## GPU launch/reconciliation fencing protocol — design recorded, not implemented (29 November 2026)
+
+- Added `GPU-LAUNCH-FENCING-DESIGN.md` in commit `6279fce9bce14f1149229fc624116661faadff2d`.
+- Proposed protocol: one administrator-provisioned, host-local Linux interprocess lock shared by worker and host agent. Worker must acquire it, revalidate the exact job lease with the control plane, start Docker, and prove the exact labelled container is visible/running before release. Host agent must acquire the same lock, revalidate the candidate, inspect all labelled containers, and confirm in the control plane before release.
+- This ensures reconciliation and late launch have a defined order. If reconciliation wins, stale lease validation must reject before Docker invocation; if launch wins, reconciliation waits and sees the container. Errors, lock misconfiguration, or ambiguous Docker state fail closed.
+- Required tests include independent-process races in both lock orderings, pauses before/after lock, Docker launch ambiguity, crash recovery, and active-lease success.
+- Design only; no implementation, migration, host configuration, GPU host, Docker daemon, model download, moderation activation, deployment, or inference. GPU agent API and generation remain disabled.
