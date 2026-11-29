@@ -177,3 +177,14 @@ These are direct source observations. They do not imply the new migration or run
 - Added PostgreSQL integration coverage for atomic abort/requeue, idempotent abort retries, concurrent begin requests returning one nonce, unrelated GPU claims continuing while an expired intent is held, and quarantine recovery after an expired active launch. Added worker-adapter tests that retry identical begin/running/stopped/abort RPCs after simulated response loss.
 - Latest code head `2f750811364531a8eb4e63ae96f5bbd97e1dcb37`: push run `46234976794` and PR run `46234980726`; syntax and model-server jobs passed in both.
 - The migration remains unapplied; host services are not deployed/enabled; no credentials, model weights, or inference were used. The generation hard stop remains active.
+
+
+## Host deployment invariants (not yet deployed)
+
+1. Run the worker process and GPU host agent on the same Linux host and same trusted service UID.
+2. Set `ASTRA_GPU_LAUNCH_LOCK_PATH` to the exact same absolute path in both processes. If either process is containerized, mount the same host directory into both containers; two private container filesystems do not provide a shared lock.
+3. The lock directory must already exist, be owned by that service UID, and not be group/world writable. The lock file is created mode `0600`; symlinked paths are rejected.
+4. Do not enable the GPU-agent API or run migrations until the worker, host agent, and runtime are deployed as one coordinated release and the PostgreSQL integration suite plus real-host Docker reconciliation tests pass.
+5. A lock timeout, database uncertainty, Docker uncertainty, or failed stop confirmation must leave the reservation held/quarantined. Never bypass the lock to restore throughput.
+
+These are deployment requirements only. No host directory, shared mount, service account, or environment secret has been provisioned.
