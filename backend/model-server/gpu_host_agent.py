@@ -198,7 +198,6 @@ class GpuHostAgent:
                 or not isinstance(row.get("launch_intent_nonce"), str)
                 or not re.fullmatch(r"[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}", row["launch_intent_nonce"])
                 or row.get("launch_state") not in {"launch_pending", "container_running"}
-                or not isinstance(row.get("lease_expired"), bool)
             ):
                 raise GpuHostAgentError("ASTRA returned an invalid GPU launch-intent record.")
         return rows
@@ -252,16 +251,6 @@ class GpuHostAgent:
                     )
                     if not isinstance(response, dict) or response.get("status") != "revoked":
                         raise GpuHostAgentError("ASTRA did not confirm GPU launch-intent revocation.")
-                    if current["lease_expired"]:
-                        confirmation = self._api(
-                            "POST",
-                            "/internal/v1/gpu/reconcile/confirm",
-                            body={"reservation_id": reservation_id, "gpu_uuid": row["gpu_uuid"]},
-                        )
-                        if not isinstance(confirmation, dict) or confirmation.get("status") != "confirmed_stopped":
-                            raise GpuHostAgentError(
-                                "ASTRA did not confirm GPU quarantine clearance after launch-intent revocation."
-                            )
                     reconciled_ids.add(reservation_id)
 
             # Legacy lease-expired reservations have no launch intent. Re-fetch
