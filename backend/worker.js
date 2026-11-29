@@ -80,6 +80,8 @@ SAFETY AND ACCURACY
 VERIFIED ASTRALORE KNOWLEDGE
 ${ASTRALORE_KNOWLEDGE}`;
 
+const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
+
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status,
@@ -373,6 +375,10 @@ export default {
     );
     if (creativeAction && !isCreativeOwner) {
       return json({ error: "Image generation is restricted to the ASTRA project owner account." }, 403, origin);
+    }
+    if (creativeAction?.operation === "generate-image" &&
+        (creativeAction.prompt.trim() !== ASTRA_FIRST_IMAGE_TEST_PROMPT || creativeAction.aspectRatio !== "1:1")) {
+      return json({ error: "The private first-image pilot only accepts its fixed, safe square test prompt." }, 400, origin);
     }
     const suppliedStoragePaths = [document?.storagePath, documentToSave?.storagePath]
       .filter(path => typeof path === "string");
