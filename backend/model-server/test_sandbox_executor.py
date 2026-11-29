@@ -118,6 +118,27 @@ class SandboxExecutorTests(unittest.TestCase):
         self.assertTrue(any(command[1:2] == ["kill"] for command in self.commands))
         self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
 
+    def test_unconfirmed_docker_removal_overrides_success_or_failure(self):
+        def failed_removal(command, **kwargs):
+            self.commands.append(command)
+            if command[1:3] == ["rm", "-f"]:
+                return Mock(returncode=1)
+            if command[1:2] == ["cp"]:
+                (self.output / "result.png").write_bytes(b"valid-test-image")
+            return Mock(returncode=0)
+
+        executor = self.executor()
+        executor.run_command = failed_removal
+        with self.assertRaises(SandboxExecutionError) as caught:
+            executor.execute(
+                {"model_id": "test-model"},
+                output_dir=self.output,
+                cancel_event=threading.Event(),
+            )
+        self.assertEqual(caught.exception.error_code, "SANDBOX_CLEANUP_UNCONFIRMED")
+        self.assertFalse(caught.exception.retryable)
+        self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
+
     def test_nonzero_container_exit_is_rejected(self):
         with self.assertRaises(SandboxExecutionError) as caught:
             self.executor(process=FakeProcess(returncode=17)).execute(
