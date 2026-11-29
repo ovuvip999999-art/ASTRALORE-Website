@@ -7,7 +7,6 @@ for a temporary CUDA smoke test and whether it can host ASTRA's Docker sandbox.
 from __future__ import annotations
 
 import json
-import os
 import platform
 import shutil
 import subprocess
