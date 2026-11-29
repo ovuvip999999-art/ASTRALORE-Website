@@ -598,7 +598,7 @@ In addition to the per-file 64 MiB Safetensors header cap, model readiness now e
 
 ## No-follow descriptor-based metadata reads
 
-Model config JSON, Safetensors headers, and shard-index JSON are opened through file descriptors with `O_NOFOLLOW` where supported. Validation uses `fstat` on the opened descriptor, bounded reads, and a before/after file-identity check rather than trusting a separate pathname check followed by a later reopen. The fallback path rejects a symlink before opening and still validates the opened descriptor. Regression tests cover symlinked model metadata and weight files plus duplicate JSON keys. This reduces final-component path-swap exposure; it does not make untrusted parent directories or concurrently mutable model roots safe by itself. Keep model roots owner-controlled and read-only during validation. CI verification is pending.
+Model config JSON, Safetensors headers, and shard-index JSON are opened through file descriptors with `O_NOFOLLOW` where supported. Validation uses `fstat` on the opened descriptor, bounded reads, and a before/after file-identity check rather than trusting a separate pathname check followed by a later reopen. The fallback path rejects a symlink before opening and still validates the opened descriptor. Regression tests cover symlinked model metadata and weight files plus duplicate JSON keys. This reduces final-component path-swap exposure; it does not make untrusted parent directories or concurrently mutable model roots safe by itself. Keep model roots owner-controlled and read-only during validation. CPU-only regression tests and the full-source compile check pass in CI; real-host filesystem and model-load validation remain separate.
 
 
 ## First free-compute gate: GPU preflight notebook
