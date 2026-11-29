@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0) { throw "Could not update pip." }
 & $venvPython -m pip install -r requirements-dev.txt
 if ($LASTEXITCODE -ne 0) { throw "Could not install model-server test dependencies." }
 
-& $venvPython -m compileall -q .
+& $venvPython -m compileall -q -x '(^|[\\/])(\.venv|\.git|__pycache__)([\\/]|$)' .
 if ($LASTEXITCODE -ne 0) { throw "Python compilation failed." }
 
 & $venvPython -m unittest -v
