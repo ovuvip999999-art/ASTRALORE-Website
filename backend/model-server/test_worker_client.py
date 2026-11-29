@@ -75,6 +75,8 @@ class WorkerClientTests(unittest.TestCase):
                     "launch_intent_nonce": nonce,
                     "launch_intent_expires_at": "2026-11-29T12:00:00Z",
                 })
+            if request.url.path.endswith("/abort"):
+                return httpx.Response(200, json={"job_id": JOB_ID, "status": "aborted"})
             if request.url.path.endswith("/running"):
                 return httpx.Response(200, json={"job_id": JOB_ID, "status": "container_running"})
             return httpx.Response(200, json={"job_id": JOB_ID, "status": "stopped"})
@@ -85,6 +87,10 @@ class WorkerClientTests(unittest.TestCase):
         )
         self.assertEqual(intent["launch_intent_nonce"], nonce)
         container_id = "a" * 64
+        self.assertTrue(client.abort_gpu_launch_intent(
+            job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
+            launch_intent_nonce=nonce,
+        ))
         self.assertTrue(client.mark_gpu_container_running(
             job_id=JOB_ID, lease_token=LEASE_ID, reservation_id=RESERVATION_ID,
             launch_intent_nonce=nonce, container_id=container_id,
@@ -95,6 +101,7 @@ class WorkerClientTests(unittest.TestCase):
         ))
         self.assertEqual([path for path, _ in calls], [
             "/internal/v1/worker/gpu/launch-intent/begin",
+            "/internal/v1/worker/gpu/launch-intent/abort",
             "/internal/v1/worker/gpu/launch-intent/running",
             "/internal/v1/worker/gpu/launch-intent/stopped",
         ])
