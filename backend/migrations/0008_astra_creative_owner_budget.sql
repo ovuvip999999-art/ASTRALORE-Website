@@ -1,6 +1,6 @@
 -- ASTRA V2: owner-only creative reservations with a combined estimated daily spend cap.
 -- Reservations are server-calculated; clients cannot choose a cost or budget.
--- Estimates: FLUX.2 Klein 4B image reserve = $0.002; 5s 480p video reserve = $0.25.
+-- Conservative reservations: image generation = $0.002; 5s 480p video = $0.25.
 -- Combined estimated daily reservation ceiling = $0.30 per account (UTC day).
 
 alter table public.astra_creative_usage
