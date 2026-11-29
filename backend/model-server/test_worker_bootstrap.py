@@ -68,7 +68,8 @@ class WorkerBootstrapTests(unittest.TestCase):
                 image="registry.example/astra/runtime@sha256:" + "b" * 64,
                 model_directory=root,
                 gpu_device="0",
-            )
+            ),
+            launch_lock_path=str(Path(root) / "gpu-launch.lock"),
         )
         with patch("worker_bootstrap.run_host_preflight", return_value={
             "gpu_free_vram_mb": 16000,
