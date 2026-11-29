@@ -197,14 +197,23 @@ test("ASTRA self-hosted adapter rejects insecure or missing model server configu
 });
 
 
-test("Worker restricts creative requests to the configured owner account", async () => {
+test("Worker blocks image and video generation before quota or provider calls", async () => {
   const originalFetch = globalThis.fetch;
+  let authRequests = 0;
   let modelCalls = 0;
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    id: "11111111-1111-4111-8111-111111111111"
-  }), { status: 200, headers: { "Content-Type": "application/json" } });
+  globalThis.fetch = async (url) => {
+    authRequests += 1;
+    assert.equal(String(url), "https://supabase.example/auth/v1/user");
+    return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
   try {
     for (const operation of ["generate-image", "generate-video"]) {
+      authRequests = 0;
+      modelCalls = 0;
       const request = new Request("https://worker.example/", {
         method: "POST",
         headers: {
@@ -216,7 +225,7 @@ test("Worker restricts creative requests to the configured owner account", async
           creativeAction: {
             operation,
             prompt: "A calm cinematic nebula above a distant planet",
-            aspectRatio: "1:1"
+            aspectRatio: "16:9"
           },
           costAcknowledged: true
         })
@@ -224,83 +233,25 @@ test("Worker restricts creative requests to the configured owner account", async
       const response = await worker.fetch(request, {
         SUPABASE_URL: "https://supabase.example",
         SUPABASE_ANON_KEY: "test-anon-key",
-        ASTRA_CREATIVE_OWNER_USER_ID: "22222222-2222-4222-8222-222222222222",
         ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
+        ASTRA_VIDEO_PROVIDER: "cloudflare-workers-ai",
         ASTRA_CREATIVE_ENABLED: "true",
-        ASTRA_VIDEO_ENABLED: "false",
-        AI: { async run() { modelCalls += 1; throw new Error("must not run"); } }
-      });
-      assert.equal(response.status, 403);
-      assert.match((await response.json()).error, /restricted to the ASTRA project owner/);
-    }
-    assert.equal(modelCalls, 0);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("Worker allows only the fixed owner-only first-image pilot and reserves quota", async () => {
-  const originalFetch = globalThis.fetch;
-  const userId = "11111111-1111-4111-8111-111111111111";
-  const jpeg = "/9j/2QAAAAAAAAAAAAAAAA==";
-  const expectedPrompt = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
-  const fetchCalls = [];
-  let modelName = "";
-  let modelOptions;
-  globalThis.fetch = async (url) => {
-    fetchCalls.push(String(url));
-    if (String(url).endsWith("/auth/v1/user")) {
-      return new Response(JSON.stringify({ id: userId }), {
-        status: 200, headers: { "Content-Type": "application/json" }
-      });
-    }
-    if (String(url).endsWith("/rest/v1/rpc/astra_reserve_creative_usage")) {
-      return new Response(JSON.stringify([{
-        allowed: true, remaining: 2, budget_remaining_usd: 0.298
-      }]), { status: 200, headers: { "Content-Type": "application/json" } });
-    }
-    throw new Error("Unexpected network request: " + url);
-  };
-  try {
-    const request = new Request("https://worker.example/", {
-      method: "POST",
-      headers: {
-        "Origin": "https://astralore-aeb.pages.dev",
-        "Authorization": "Bearer test-user-token",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        creativeAction: {
-          operation: "generate-image",
-          prompt: expectedPrompt,
-          aspectRatio: "1:1"
-        },
-        costAcknowledged: true
-      })
-    });
-    const response = await worker.fetch(request, {
-      SUPABASE_URL: "https://supabase.example",
-      SUPABASE_ANON_KEY: "test-anon-key",
-      ASTRA_CREATIVE_OWNER_USER_ID: userId,
-      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-      ASTRA_CREATIVE_ENABLED: "true",
-      ASTRA_VIDEO_ENABLED: "false",
-      AI: {
-        async run(model, options) {
-          modelName = model;
-          modelOptions = options;
-          return { image: jpeg };
+        ASTRA_VIDEO_ENABLED: "true",
+        AI: {
+          async run() {
+            modelCalls += 1;
+            throw new Error("The model provider must not be called.");
+          }
         }
-      }
-    });
-    assert.equal(response.status, 200);
-    const payload = await response.json();
-    assert.equal(payload.image, jpeg);
-    assert.equal(payload.mimeType, "image/jpeg");
-    assert.equal(payload.remainingToday, 2);
-    assert.equal(modelName, "@cf/black-forest-labs/flux-1-schnell");
-    assert.deepEqual(modelOptions, { prompt: expectedPrompt, steps: 4 });
-    assert.equal(fetchCalls.length, 2);
+      });
+
+      assert.equal(response.status, 503);
+      const payload = await response.json();
+      assert.match(payload.error, /temporarily paused/);
+      assert.match(payload.error, /No creative model request was sent/);
+      assert.equal(authRequests, 1);
+      assert.equal(modelCalls, 0);
+    }
   } finally {
     globalThis.fetch = originalFetch;
   }
