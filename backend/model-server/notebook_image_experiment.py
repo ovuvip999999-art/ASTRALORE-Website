@@ -111,7 +111,7 @@ def main() -> int:
     args = parser.parse_args()
     try:
         result = run_experiment(manifest_path=args.manifest, model_root=args.model_root,
-            output_root=args.output_root, prompt=args.prompt,
+            output_root=args.output_root,
             owner_license_reviewed=args.owner_license_reviewed, seed=args.seed)
     except NotebookExperimentError as exc:
         print(f"ASTRA NOTEBOOK BLOCKED: {exc}", file=sys.stderr)
