@@ -984,3 +984,8 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Updated the fixture to leave the stream open after enqueueing the oversized chunk, making explicit cancellation observable.
 - Corrective test commit: 7428fc281d61d2e8a16f7a6104c395544ffac232.
 - Fresh CI verification pending. The production adapter logic was not changed; no runtime or launch gate was altered.
+
+
+### Sandbox timeout regression — 29 November 2026
+- Added a timeout-path test for the Docker sandbox executor, including retryable error classification and kill/removal requests. The initial test setup violated the policy's 30-second minimum; it was corrected using a deterministic monotonic-clock mock at commit 94c37ccfe9b14521345a0c26bd988e4329ae81fc.
+- CI run 46227250330 is in progress; syntax and model-server outcomes are not yet verified. No real Docker/GPU host or model inference was used.
