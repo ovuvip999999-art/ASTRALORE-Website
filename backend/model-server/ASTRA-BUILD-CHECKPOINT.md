@@ -828,3 +828,9 @@ When resuming, fetch PR #20 and this checkpoint first, inspect the latest CI sta
 - Added a Windows GitHub Actions job that executes the actual `run-tests.ps1` script. Latest head `49043da173fb3ba8b1b9954f88cf4da75781f0d2`: push run `46236815245` and PR run `46236819217` both passed all jobs (Linux syntax, PostgreSQL/model-server suite, and Windows CPU suite). Linux ran 403 tests with 1 expected opt-in Docker/GPU skip; Windows ran 403 tests with 55 expected platform/DB/host-only skips.
 - These are CPU-only tests. The Windows fallback is not a claim that Windows is a supported GPU host; production launch fencing remains Linux-only. No model weights, Docker GPU, migration application, deployment, moderation service, or inference was used.
 - PR #20 remains open, draft=true, merged=false; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
+
+
+## Checkpoint synchronization CI — 29 November 2026
+
+- The checkpoint-only commits on top of the verified Windows/POSIX CPU suite also passed: push run `46236925828` and PR run `46236928434`, both with `syntax`, `model-server`, and `windows-cpu` jobs successful.
+- PR #20 remains open, draft, and unmerged; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
