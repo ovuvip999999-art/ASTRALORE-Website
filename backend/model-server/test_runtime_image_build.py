@@ -6,6 +6,7 @@ from runtime_image_build import RuntimeBuildError, build_runtime_image
 
 
 BASE = "pytorch/pytorch@sha256:" + "a" * 64
+IMAGE_ID = "sha256:" + "c" * 64
 
 
 class RuntimeImageBuildTests(unittest.TestCase):
@@ -13,6 +14,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
             subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
+            subprocess.CompletedProcess([], 0, IMAGE_ID + "\\n"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -20,11 +22,15 @@ class RuntimeImageBuildTests(unittest.TestCase):
             runner=runner,
         )
         self.assertEqual(result["status"], "build_and_import_smoke_test_passed")
+        self.assertEqual(result["image_id"], IMAGE_ID)
         self.assertEqual(result["registry_digest"], "not_published")
         self.assertEqual(result["wan_precision"], "bf16")
-        self.assertEqual(runner.call_count, 2)
+        self.assertEqual(runner.call_count, 3)
         build_args = runner.call_args_list[0].args[0]
         smoke_args = runner.call_args_list[1].args[0]
+        inspect_args = runner.call_args_list[2].args[0]
+        self.assertEqual(inspect_args[-1], "astra-model-runtime:test")
+        self.assertIn("{{.Id}}", inspect_args)
         self.assertIn("--no-cache", build_args)
         self.assertIn("ASTRA_WAN_PRECISION=bf16", build_args)
         self.assertIn("--network", smoke_args)
@@ -44,6 +50,7 @@ class RuntimeImageBuildTests(unittest.TestCase):
         runner = Mock(side_effect=[
             subprocess.CompletedProcess([], 0, "build ok"),
             subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
+            subprocess.CompletedProcess([], 0, IMAGE_ID + "\\n"),
         ])
         result = build_runtime_image(
             base_image=BASE,
@@ -54,6 +61,26 @@ class RuntimeImageBuildTests(unittest.TestCase):
         build_args = runner.call_args_list[0].args[0]
         self.assertIn("ASTRA_WAN_PRECISION=fp16", build_args)
         self.assertEqual(result["wan_precision"], "fp16")
+
+    def test_rejects_invalid_or_missing_image_id(self):
+        for output in ("", "sha256:abc", "sha256:" + "G" * 64):
+            with self.subTest(output=output):
+                runner = Mock(side_effect=[
+                    subprocess.CompletedProcess([], 0, "build ok"),
+                    subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
+                    subprocess.CompletedProcess([], 0, output),
+                ])
+                with self.assertRaises(RuntimeBuildError):
+                    build_runtime_image(base_image=BASE, local_tag="astra-model-runtime:test", runner=runner)
+
+    def test_sanitizes_image_id_inspection_failure(self):
+        runner = Mock(side_effect=[
+            subprocess.CompletedProcess([], 0, "build ok"),
+            subprocess.CompletedProcess([], 0, "ASTRA_RUNTIME_COMPAT_OK"),
+            OSError("private docker detail"),
+        ])
+        with self.assertRaisesRegex(RuntimeBuildError, "RUNTIME_IMAGE_ID_INSPECTION_FAILED"):
+            build_runtime_image(base_image=BASE, local_tag="astra-model-runtime:test", runner=runner)
 
     def test_rejects_invalid_precision_before_docker(self):
         runner = Mock()
