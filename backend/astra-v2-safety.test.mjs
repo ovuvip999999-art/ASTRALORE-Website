@@ -99,7 +99,7 @@ test("image pilot checks owner, fixed prompt, quota, prompt safety, and output s
 });
 
 test("first-image pilot quota is limited to one image per UTC day", async () => {
-  const migration = await read("./migrations/0009_astra_first_image_pilot_limit.sql");
+  const migration = await read("./migrations/0022_astra_first_image_pilot_limit.sql");
   assert.match(migration, /if p_kind = 'image' then[\s\S]*?v_limit := 1;/);
   assert.match(migration, /images_generated < 1/);
   assert.match(migration, /estimated_spend_usd \+ v_cost <= 0\.30/);
