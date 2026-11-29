@@ -155,8 +155,7 @@
       downloadButton.onclick = () => {
         const link = document.createElement("a");
         link.href = currentUrl;
-        const extension = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "image/webp" ? "webp" : "png";
-        link.download = "astra-generated-image." + extension;
+        link.download = "astra-generated-image.png";
         document.body.appendChild(link);
         link.click();
         link.remove();
