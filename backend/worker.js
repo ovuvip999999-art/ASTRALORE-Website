@@ -80,8 +80,6 @@ SAFETY AND ACCURACY
 VERIFIED ASTRALORE KNOWLEDGE
 ${ASTRALORE_KNOWLEDGE}`;
 
-const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
-
 function json(data, status, origin) {
   return new Response(JSON.stringify(data), {
     status,
@@ -357,6 +355,13 @@ export default {
     if (!authenticatedUser) {
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
+    // Fail closed: creative generation stays paused until prompt and output
+    // safety checks and a verifiable no-cost usage safeguard are production-ready.
+    if (creativeAction) {
+      return json({
+        error: "ASTRA image and video generation are temporarily paused while safety and no-cost usage safeguards are completed. No creative model request was sent."
+      }, 503, origin);
+    }
 
     if (queueAction) {
       const result = await forwardQueueAction(queueAction, { env, authorization });
@@ -373,13 +378,6 @@ export default {
       creativeAction &&
       authenticatedUser.id === env.ASTRA_CREATIVE_OWNER_USER_ID.trim()
     );
-    if (creativeAction && !isCreativeOwner) {
-      return json({ error: "Image generation is restricted to the ASTRA project owner account." }, 403, origin);
-    }
-    if (creativeAction?.operation === "generate-image" &&
-        (creativeAction.prompt.trim() !== ASTRA_FIRST_IMAGE_TEST_PROMPT || creativeAction.aspectRatio !== "1:1")) {
-      return json({ error: "The private first-image pilot only accepts its fixed, safe square test prompt." }, 400, origin);
-    }
     const suppliedStoragePaths = [document?.storagePath, documentToSave?.storagePath]
       .filter(path => typeof path === "string");
     if (suppliedStoragePaths.some(path => path.split("/")[0] !== authenticatedUser.id)) {
