@@ -4,7 +4,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
 from sandbox_policy import SandboxConfig, SandboxLimits
@@ -106,12 +106,13 @@ class SandboxExecutorTests(unittest.TestCase):
         self.assertTrue(any(command[1:3] == ["rm", "-f"] for command in self.commands))
 
     def test_execution_timeout_kills_container_and_returns_retryable_error(self):
-        with self.assertRaises(SandboxExecutionError) as caught:
-            self.executor(process=FakeProcess(never_exit=True), timeout=0.01).execute(
-                {"model_id": "test-model"},
-                output_dir=self.output,
-                cancel_event=threading.Event(),
-            )
+        with patch("sandbox_executor.time.monotonic", side_effect=[0.0, 31.0]):
+            with self.assertRaises(SandboxExecutionError) as caught:
+                self.executor(process=FakeProcess(never_exit=True), timeout=30).execute(
+                    {"model_id": "test-model"},
+                    output_dir=self.output,
+                    cancel_event=threading.Event(),
+                )
         self.assertEqual(caught.exception.error_code, "SANDBOX_TIMEOUT")
         self.assertTrue(caught.exception.retryable)
         self.assertTrue(any(command[1:2] == ["kill"] for command in self.commands))
