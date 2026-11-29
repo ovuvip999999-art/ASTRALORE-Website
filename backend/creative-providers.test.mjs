@@ -95,35 +95,24 @@ test("Cloudflare image adapter rejects unsupported dimensions and missing bindin
   );
 });
 
-test("Cloudflare video adapter reports its metered cost and validates HTTPS output", async () => {
-  let calledModel = "";
+test("Cloudflare video adapter blocks the paid Grok model without calling Workers AI", async () => {
+  let modelCalls = 0;
   const registry = createCreativeProviderRegistry({
     ASTRA_VIDEO_PROVIDER: "cloudflare-workers-ai",
     AI: {
-      async run(model) {
-        calledModel = model;
-        return { result: { video: "https://media.example/video.mp4" } };
+      async run() {
+        modelCalls += 1;
+        throw new Error("paid video model must never be called");
       }
     }
   });
   const provider = registry.get("video");
   assert.ok(provider);
-  const result = await provider.generateVideo({ prompt: "A comet crossing space", aspectRatio: "16:9" });
-  assert.equal(calledModel, "xai/grok-imagine-video");
-  assert.equal(result.videoUrl, "https://media.example/video.mp4");
-  assert.equal(result.estimatedCostUsd, 0.25);
-  assert.equal(result.costBasis, "per-second");
-});
-
-test("video adapter rejects non-HTTPS output", async () => {
-  const registry = createCreativeProviderRegistry({
-    ASTRA_VIDEO_PROVIDER: "cloudflare-workers-ai",
-    AI: { async run() { return { video: "http://unsafe.example/video.mp4" }; } }
-  });
   await assert.rejects(
-    registry.get("video").generateVideo({ prompt: "A comet crossing space", aspectRatio: "16:9" }),
-    /valid HTTPS/
+    provider.generateVideo({ prompt: "A comet crossing space", aspectRatio: "16:9" }),
+    /No verified zero-cost video provider/
   );
+  assert.equal(modelCalls, 0);
 });
 
 
