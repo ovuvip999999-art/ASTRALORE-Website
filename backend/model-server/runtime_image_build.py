@@ -111,8 +111,11 @@ def build_runtime_image(
         )
     except Exception:
         raise RuntimeBuildError("RUNTIME_IMAGE_ID_INSPECTION_FAILED") from None
-    image_id = getattr(inspected, "stdout", "").strip()
-    if not isinstance(image_id, str) or not IMAGE_ID_RE.fullmatch(image_id):
+    raw_image_id = getattr(inspected, "stdout", None)
+    if not isinstance(raw_image_id, str):
+        raise RuntimeBuildError("RUNTIME_IMAGE_ID_INVALID")
+    image_id = raw_image_id.strip()
+    if not IMAGE_ID_RE.fullmatch(image_id):
         raise RuntimeBuildError("RUNTIME_IMAGE_ID_INVALID")
     return {
         "local_tag": local_tag,
