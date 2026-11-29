@@ -7,6 +7,7 @@ and use a digest-pinned image containing astra_sandbox_entrypoint.
 from __future__ import annotations
 
 import threading
+from datetime import datetime, timedelta, timezone
 from uuid import UUID
 from pathlib import Path
 from typing import Any
@@ -180,6 +181,37 @@ class SandboxGenerationAdapter:
                         retryable=False,
                         hold_reservation=True,
                     )
+
+                def abort_intent() -> bool:
+                    return abort_intent()
+
+                expiry_value = intent.get("launch_intent_expires_at") if isinstance(intent, dict) else None
+                try:
+                    if not isinstance(expiry_value, str):
+                        raise ValueError("missing launch intent expiry")
+                    expiry = datetime.fromisoformat(expiry_value.replace("Z", "+00:00"))
+                    now = datetime.now(timezone.utc)
+                    if expiry.tzinfo is None or expiry.utcoffset() is None:
+                        raise ValueError("launch intent expiry must include a timezone")
+                    if expiry <= now:
+                        if abort_intent():
+                            raise GenerationError("GPU_LAUNCH_INTENT_EXPIRED", retryable=True)
+                        raise GenerationError(
+                            "GPU_LAUNCH_STATE_UNCONFIRMED",
+                            retryable=False,
+                            hold_reservation=True,
+                        )
+                    if expiry > now + timedelta(minutes=5):
+                        raise ValueError("launch intent expiry exceeds the accepted bound")
+                except GenerationError:
+                    raise
+                except (TypeError, ValueError, OverflowError):
+                    raise GenerationError(
+                        "GPU_LAUNCH_STATE_UNCONFIRMED",
+                        retryable=False,
+                        hold_reservation=True,
+                    ) from None
+
                 payload["launch_intent_nonce"] = nonce
                 running_called = False
                 stopped_called = False
