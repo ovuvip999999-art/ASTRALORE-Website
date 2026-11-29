@@ -232,6 +232,9 @@ class DockerSandboxExecutor:
         fenced_launch = launch_lock is not None
         if fenced_launch and (
             not isinstance(payload.get("job"), dict)
+            or self.launch_lock_path is None
+            or str(Path(self.launch_lock_path)) != str(launch_lock.path)
+            or not launch_lock.is_held
             or not all(callable(item) for item in (
                 mark_running_callback, mark_stopped_callback, abort_callback,
             ))
