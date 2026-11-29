@@ -701,7 +701,7 @@ comment on table public.astra_gpu_reservations is
 
   return next v_job;
 end;
-$;
+$$;
 
 revoke all on function public.astra_claim_generation_job_on_gpu(text,text,text,text,integer)
   from public, anon, authenticated;
