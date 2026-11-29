@@ -7,10 +7,27 @@ from pathlib import Path
 from unittest.mock import Mock, patch
 
 from sandbox_executor import DockerSandboxExecutor, SandboxExecutionError
-from gpu_launch_lock import GpuLaunchLock
 from sandbox_policy import SandboxConfig, SandboxLimits
 
 IMAGE = "registry.example/astra/runtime@sha256:" + "b" * 64
+
+
+class GpuLaunchLock:
+    """In-process test double; interprocess flock is tested in test_gpu_launch_lock."""
+    def __init__(self, path, *, timeout_seconds=30.0):
+        self.path = Path(path)
+        self._held = False
+
+    @property
+    def is_held(self):
+        return self._held
+
+    def acquire(self):
+        self._held = True
+        return self
+
+    def release(self):
+        self._held = False
 
 
 class FakeProcess:
@@ -151,7 +168,7 @@ class SandboxExecutorTests(unittest.TestCase):
             mark_stopped_callback=lambda value: events.append(("stopped", value)) or True,
             abort_callback=lambda: events.append(("aborted", None)) or True,
         )
-        self.assertEqual(result, self.output / "result.png")
+        self.assertEqual(result, self.output.resolve() / "result.png")
         self.assertEqual(events, [("running", container_id), ("stopped", container_id)])
         self.assertFalse(lock.is_held)
         command = self.launch_commands[0]
