@@ -957,3 +957,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Corrected regular-expression escaping discovered by CI; the final code commit is `3f37382fce39d16bcb221c3a80086acde7274481`.
 - Push workflow run `46226532520`: syntax and model-server jobs passed. Pull-request workflow run `46226536345`: syntax and model-server tests passed; final container cleanup was still running at checkpoint update.
 - Generation remains disabled. No moderation classifier, free shared-budget enforcement, model weights, production secrets, migrations, or deployment were introduced.
+
+
+## Self-hosted response streaming-limit regression — 29 November 2026
+
+- Added regression tests for malformed Content-Length metadata and an oversized streamed response with no Content-Length header.
+- The test exercises the 20 MiB streaming cap and fail-closed cancellation before JSON parsing.
+- Test commit: 46934e33e53309f2c29fa2ca5d8ef7c181854a8a.
+- Safety documentation update: 6e0ff0cf701bd96e6a6144fa52238d579839a423.
+- CI verification for these commits is pending; do not mark this test batch green until both workflow jobs finish successfully.
+- No model weights, provider credentials, deployment, migration, moderation activation, or generation enablement.
