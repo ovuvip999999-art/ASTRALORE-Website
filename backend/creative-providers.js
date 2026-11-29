@@ -93,29 +93,11 @@ function createCloudflareWorkersAiAdapter(env) {
         costBasis: "provider-metered-neurons"
       };
     },
-    async generateVideo({ prompt, aspectRatio }) {
-      if (!env.AI) throw new Error("The selected video provider is not configured.");
-      const result = await env.AI.run("xai/grok-imagine-video", {
-        prompt,
-        aspect_ratio: aspectRatio,
-        duration: 5,
-        resolution: "480p"
-      });
-      const videoUrl = typeof result?.result?.video === "string"
-        ? result.result.video
-        : typeof result?.video === "string" ? result.video : "";
-      if (!videoUrl || new URL(videoUrl).protocol !== "https:") {
-        throw new Error("Video provider returned no valid HTTPS video URL.");
-      }
-      return {
-        videoUrl,
-        durationSeconds: 5,
-        resolution: "480p",
-        provider: this.id,
-        model: "xai/grok-imagine-video",
-        estimatedCostUsd: 0.25,
-        costBasis: "per-second"
-      };
+    async generateVideo() {
+      // Grok Imagine Video is metered and is not an approved zero-cost path.
+      // Keep this adapter-level block even while the Worker-level hard stop
+      // remains active, so removing that guard cannot trigger paid inference.
+      throw new Error("No verified zero-cost video provider is available.");
     }
   };
 }
