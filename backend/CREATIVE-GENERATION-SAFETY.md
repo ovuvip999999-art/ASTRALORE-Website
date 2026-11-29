@@ -66,3 +66,10 @@ Repository changes only. Keep PR #20 open, draft, and unmerged. Production remai
 - This prevents a configured model endpoint from silently redirecting the credential-bearing request and bounds how long a future provider call can remain pending.
 - Regression tests assert redirect rejection and bounded-signal use for the self-hosted adapter.
 - This is defense-in-depth only. It does not approve a provider, establish that self-hosted compute is free, supply a moderation service, or authorize generation. The Worker-level creative hard stop remains mandatory.
+
+## Self-hosted model-server response hardening — 29 November 2026
+
+- Self-hosted model-server responses must declare JSON content type and are read through a bounded stream capped at 20 MiB before JSON parsing.
+- Invalid/oversized content lengths, oversized streamed bodies, empty bodies, non-JSON content, malformed JSON, and non-object JSON responses fail closed.
+- Regression coverage also verifies configured HTTPS endpoints reject embedded credentials, unsupported schemes, and malformed URLs; video output URLs reject embedded credentials; and provider error responses do not expose response bodies or configured bearer tokens.
+- This protects the Worker boundary from unbounded or malformed upstream responses. It does not establish provider trust, model safety, or a no-cost compute guarantee. The creative generation hard stop remains in place.
