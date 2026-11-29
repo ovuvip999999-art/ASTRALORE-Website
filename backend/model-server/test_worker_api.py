@@ -29,6 +29,10 @@ class FakeWorkerStore:
         self.calls.append(("launch_begin", kwargs))
         return self.launch_intent_result
 
+    def abort_gpu_launch_intent(self, **kwargs):
+        self.calls.append(("launch_abort", kwargs))
+        return True
+
     def mark_gpu_container_running(self, **kwargs):
         self.calls.append(("launch_running", kwargs))
         return True
@@ -167,6 +171,15 @@ class WorkerApiTests(unittest.TestCase):
         )
         self.assertEqual(begun.status_code, 200)
         nonce = begun.json()["launch_intent_nonce"]
+        aborted = self.client.post(
+            "/internal/v1/worker/gpu/launch-intent/abort",
+            json={
+                "job_id": JOB_ID, "lease_token": LEASE_ID, "reservation_id": RESERVATION_ID,
+                "launch_intent_nonce": nonce, "host_id": "test-host", "gpu_uuid": GPU_UUID,
+            },
+            headers=self.headers(),
+        )
+        self.assertEqual(aborted.status_code, 200)
         transition = {
             "job_id": JOB_ID, "lease_token": LEASE_ID, "reservation_id": RESERVATION_ID,
             "launch_intent_nonce": nonce, "container_id": "a" * 64,
@@ -181,7 +194,7 @@ class WorkerApiTests(unittest.TestCase):
         )
         self.assertEqual(stopped.status_code, 200)
         self.assertEqual([call[0] for call in self.store.calls], [
-            "launch_begin", "launch_running", "launch_stopped",
+            "launch_begin", "launch_abort", "launch_running", "launch_stopped",
         ])
         body["host_id"] = "other-host"
         denied = self.client.post(
