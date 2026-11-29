@@ -30,6 +30,16 @@ class LaunchIntentRequest(BaseModel):
     gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
 
 
+class LaunchAbortRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    job_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    lease_token: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    reservation_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    launch_intent_nonce: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
+    host_id: StrictStr = Field(min_length=1, max_length=128)
+    gpu_uuid: StrictStr = Field(min_length=20, max_length=84, pattern=r"^GPU-[A-Fa-f0-9-]{16,80}$")
+
+
 class LaunchTransitionRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     job_id: StrictStr = Field(min_length=36, max_length=36, pattern=r"^[0-9a-fA-F-]{36}$")
@@ -195,6 +205,26 @@ def begin_gpu_launch_intent(
     except QueueStoreError:
         raise HTTPException(status_code=503, detail="ASTRA could not safely begin the GPU launch intent.") from None
     return intent
+
+
+@router.post("/internal/v1/worker/gpu/launch-intent/abort")
+def abort_gpu_launch_intent(
+    body: LaunchAbortRequest,
+    x_astra_worker_token: str | None = Header(default=None),
+):
+    origin = _worker_auth(x_astra_worker_token)
+    _worker_gpu_identity(origin, body.host_id, body.gpu_uuid)
+    try:
+        aborted = _store().abort_gpu_launch_intent(
+            job_id=_job_id(body.job_id), lease_token=_lease_token(body.lease_token),
+            reservation_id=_job_id(body.reservation_id),
+            launch_intent_nonce=_job_id(body.launch_intent_nonce),
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not safely abort the GPU launch intent.") from None
+    if not aborted:
+        raise HTTPException(status_code=409, detail="GPU launch intent is no longer eligible for abort.")
+    return {"job_id": body.job_id, "status": "aborted"}
 
 
 @router.post("/internal/v1/worker/gpu/launch-intent/running")
