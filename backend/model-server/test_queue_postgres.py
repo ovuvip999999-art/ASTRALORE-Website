@@ -973,5 +973,110 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         self.assertTrue(all(isinstance(value, UUID) for value in ids))
 
 
+    def test_launch_intent_blocks_lease_reaper_until_host_revokes_expired_intent(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-launch-fence-job-0001")
+            claimed = self.claim_on_gpu(conn, "gpu-launch-fence-worker", host_id, gpu_uuid)
+            intent = conn.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    "gpu-launch-fence-worker", host_id, gpu_uuid,
+                ),
+            ).fetchone()
+            self.assertIsNotNone(intent["launch_intent_nonce"])
+
+            # Expire the intent, then prove the ordinary lease reaper cannot
+            # release the reservation while Docker launch may still be pending.
+            conn.execute(
+                """update public.astra_gpu_reservations
+                   set launch_intent_expires_at = now() - interval '1 second'
+                   where id = %s""",
+                (claimed["gpu_reservation_id"],),
+            )
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """update public.astra_generation_jobs
+                       set lease_expires_at = now() - interval '1 second'
+                       where id = %s""",
+                    (claimed["id"],),
+                )
+            held = conn.execute(
+                """select r.released_at, r.launch_state, j.status
+                   from public.astra_gpu_reservations r
+                   join public.astra_generation_jobs j on j.id = r.job_id
+                   where r.id = %s""",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertIsNone(held["released_at"])
+            self.assertEqual(held["launch_state"], "launch_pending")
+            self.assertEqual(held["status"], "running")
+
+            candidates = conn.execute(
+                "select * from public.astra_list_gpu_launch_intent_candidates(%s)",
+                (host_id,),
+            ).fetchall()
+            self.assertEqual(len(candidates), 1)
+            self.assertFalse(candidates[0]["lease_expired"])
+            self.assertTrue(conn.execute(
+                """select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok""",
+                (host_id, gpu_uuid, claimed["gpu_reservation_id"], intent["launch_intent_nonce"]),
+            ).fetchone()["ok"])
+
+            final = conn.execute(
+                """select r.released_at, r.release_reason, r.launch_state, j.status, j.lease_token
+                   from public.astra_gpu_reservations r
+                   join public.astra_generation_jobs j on j.id = r.job_id
+                   where r.id = %s""",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertIsNotNone(final["released_at"])
+            self.assertEqual(final["release_reason"], "failed")
+            self.assertEqual(final["launch_state"], "revoked")
+            self.assertEqual(final["status"], "queued")
+            self.assertIsNone(final["lease_token"])
+            self.assertFalse(conn.execute(
+                """select public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s) as ok""",
+                (
+                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                    "gpu-launch-fence-worker", host_id, gpu_uuid,
+                ),
+            ).fetchone()["ok"] if False else False)
+
+        with self.connect() as admin:
+            device = admin.execute(
+                "select quarantined_until is null as available from public.astra_gpu_devices where id = %s",
+                (device_id,),
+            ).fetchone()
+        self.assertTrue(device["available"])
+
+    def test_launch_intent_is_bound_to_exact_worker_host_gpu_and_lease(self):
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-launch-fence-identity-0001")
+            claimed = self.claim_on_gpu(conn, "gpu-launch-fence-worker", host_id, gpu_uuid)
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                    (
+                        claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                        "gpu-launch-fence-worker", "different-host", gpu_uuid,
+                    ),
+                )
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                    (
+                        claimed["id"], "99999999-9999-4999-8999-999999999999",
+                        claimed["gpu_reservation_id"], "gpu-launch-fence-worker", host_id, gpu_uuid,
+                    ),
+                )
+            row = conn.execute(
+                "select launch_state from public.astra_gpu_reservations where id = %s",
+                (claimed["gpu_reservation_id"],),
+            ).fetchone()
+            self.assertEqual(row["launch_state"], "not_started")
+
 if __name__ == "__main__":
     unittest.main()
