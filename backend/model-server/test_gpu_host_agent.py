@@ -152,7 +152,7 @@ class GpuHostAgentTests(unittest.TestCase):
         def command_runner(args, **kwargs):
             if args[1:3] == ["ps", "-aq"]:
                 return Mock(returncode=0, stdout="")
-            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
 
         agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
         result = agent.run_once()
