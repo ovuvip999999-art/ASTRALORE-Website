@@ -86,6 +86,45 @@ class GpuHostAgentTests(unittest.TestCase):
         self.assertEqual(api_calls[3][2]["reservation_id"], RESERVATION)
         self.assertEqual(api_calls[4][2]["gpu_uuid"], GPU)
 
+    def test_expired_launch_intent_is_rechecked_under_shared_lock_before_revocation(self):
+        nonce = "66666666-6666-4666-8666-666666666666"
+        api_calls = []
+        candidate = {
+            "reservation_id": RESERVATION, "gpu_uuid": GPU,
+            "job_id": "22222222-2222-4222-8222-222222222222",
+            "launch_state": "launch_pending",
+            "launch_intent_nonce": nonce,
+            "launch_intent_expires_at": "2026-11-29T12:00:00Z",
+        }
+        def api_handler(request):
+            api_calls.append((request.method, request.url.path, json.loads(request.content) if request.content else None))
+            if request.url.path.endswith("/launch-intents/pending"):
+                return httpx.Response(200, json={"reservations": [candidate]})
+            if request.url.path.endswith("/launch-intents/revoke"):
+                return httpx.Response(200, json={"reservation_id": RESERVATION, "status": "revoked"})
+            if request.url.path.endswith("/reconcile/pending"):
+                return httpx.Response(200, json={"reservations": []})
+            return httpx.Response(200, json={"device_id": "66666666-6666-4666-8666-666666666666", "status": "recorded"})
+
+        command_calls = []
+        def command_runner(args, **kwargs):
+            command_calls.append(args)
+            if args[1:3] == ["ps", "-aq"]:
+                return Mock(returncode=0, stdout="abcdef012345\n")
+            if args[1] == "inspect":
+                return Mock(returncode=0, stdout="false\n")
+            return Mock(returncode=0, stdout=f"{GPU}, NVIDIA Test GPU, 24576, 18000, 550.90, 0\n")
+
+        agent = GpuHostAgent(self.config(), transport=httpx.MockTransport(api_handler), run_command=command_runner)
+        result = agent.run_once()
+        self.assertEqual(result["reconciled_reservations"], 1)
+        self.assertEqual(api_calls[0][1], "/internal/v1/gpu/reconcile/launch-intents/pending")
+        self.assertEqual(api_calls[1][1], "/internal/v1/gpu/reconcile/launch-intents/pending")
+        self.assertEqual(api_calls[2][1], "/internal/v1/gpu/reconcile/launch-intents/revoke")
+        self.assertEqual(api_calls[2][2]["launch_intent_nonce"], nonce)
+        self.assertTrue(Path(agent.config.launch_lock_path).is_file())
+        self.assertEqual(Path(agent.config.launch_lock_path).stat().st_mode & 0o777, 0o600)
+
     def test_running_container_prevents_quarantine_release(self):
         api_calls = []
         def api_handler(request):
