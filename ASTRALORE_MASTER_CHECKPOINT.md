@@ -1042,3 +1042,13 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Corrected commit passed both push run `46228494662` and PR run `46228498281`: syntax and model-server jobs succeeded. Both Pages branch-preview checks also completed successfully.
 - PR #20 remains OPEN, DRAFT, NOT MERGED; base `feature/astra-cloud-memory`; current head `e422e494b170fb255192b9bf181132ac22da81d7`.
 - CI validates mocked Docker-state handling only. No real GPU host/Docker reconciliation, model weights, moderation provider, migration, secret, production deployment, or inference. Generation remains blocked.
+
+
+## Critical follow-up: stale-worker late-launch fencing is still unresolved — 29 November 2026
+
+- A further architecture review found that Docker inventory reconciliation alone does not prove a stale worker cannot create a reservation-labelled container after the host agent's empty-container scan.
+- Race scenario: a worker claims a reservation, is paused before Docker launch, its lease expires and the scheduler quarantines the GPU; the host agent sees no matching container and confirms stopped; the old worker then resumes and launches its container. The current worker launches Docker directly and the container entrypoint does not independently validate the live lease/reservation before model initialization.
+- The current Docker-label tests and host-agent CI do not cover or prevent this race. Do not describe host reconciliation as production-safe or enable ASTRA_GPU_AGENT_API_ENABLED until a fencing design closes it.
+- Required direction: make sandbox launch and reconciliation mutually exclusive under a trusted host-side supervisor/lock, or introduce an equivalent server-validated launch permit that the container must verify before any GPU/model initialization. A worker paused before launch must not start a usable container after its reservation expires or is reconciled.
+- Add deterministic race tests covering: worker paused before launch; lease expiry and reconciliation; worker resumes; stale launch is rejected before model/GPU initialization. Also test a valid active reservation still launches normally.
+- No code was changed for this issue in this checkpoint. GPU reconciliation remains disabled by default; generation remains blocked. No GPU host, Docker daemon, model weights, moderation provider, migration, secret, deployment, or inference was used.
