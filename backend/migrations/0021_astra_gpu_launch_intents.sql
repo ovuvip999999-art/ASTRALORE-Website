@@ -331,13 +331,24 @@ begin
     where id = p_reservation_id for update;
 
   if not found or v_job.id is null
-     or v_job.status <> 'running' or v_job.lease_token <> p_lease_token
      or v_job.gpu_reservation_id <> p_reservation_id
      or v_reservation.job_id <> p_job_id
      or v_reservation.lease_token <> p_lease_token
+     or v_reservation.launch_intent_nonce <> p_launch_intent_nonce then
+    return false;
+  end if;
+
+  -- A retry after an HTTP timeout must recognize the exact committed abort.
+  if v_reservation.launch_state = 'revoked'
+     and v_reservation.released_at is not null
+     and v_job.status in ('queued','failed','cancelled')
+     and v_job.lease_token is null then
+    return true;
+  end if;
+
+  if v_job.status <> 'running' or v_job.lease_token <> p_lease_token
      or v_reservation.released_at is not null
      or v_reservation.launch_state <> 'launch_pending'
-     or v_reservation.launch_intent_nonce <> p_launch_intent_nonce
      or v_reservation.container_id is not null then
     return false;
   end if;
