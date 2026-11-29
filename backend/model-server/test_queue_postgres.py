@@ -28,6 +28,7 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0018_astra_gpu_host_reconciliation.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0019_retire_logical_only_worker_claims.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0020_drop_logical_only_worker_claims.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0021_astra_gpu_launch_intents.sql",
 ]
 
 
@@ -850,6 +851,108 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 (claimed["id"], claimed["lease_token"], "CANCELLED_BY_USER"),
             ).fetchone()["status"]
             self.assertEqual(status, "cancelled")
+
+    def test_launch_intent_is_idempotent_and_requires_confirmed_container_stop(self):
+        host_id, gpu_uuids, _ = self.register_gpu_fleet_for_test(1)
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-launch-intent-0001")
+            claimed = self.claim_on_gpu(conn, "launch-worker", host_id, gpu_uuids[0])
+            reservation_id = claimed["gpu_reservation_id"]
+
+            first = conn.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 "launch-worker", host_id, gpu_uuids[0]),
+            ).fetchone()
+            second = conn.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 "launch-worker", host_id, gpu_uuids[0]),
+            ).fetchone()
+            self.assertEqual(first["launch_intent_nonce"], second["launch_intent_nonce"])
+
+            container_id = "a" * 64
+            running = conn.execute(
+                """select public.astra_mark_gpu_container_running(%s, %s, %s, %s, %s) as ok""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 first["launch_intent_nonce"], container_id),
+            ).fetchone()["ok"]
+            self.assertTrue(running)
+            self.assertTrue(conn.execute(
+                """select public.astra_mark_gpu_container_running(%s, %s, %s, %s, %s) as ok""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 first["launch_intent_nonce"], container_id),
+            ).fetchone()["ok"])
+
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    "update public.astra_generation_jobs set status = 'queued', lease_token = null, lease_expires_at = null where id = %s",
+                    (claimed["id"],),
+                )
+            job = conn.execute(
+                "select status, lease_token from public.astra_generation_jobs where id = %s",
+                (claimed["id"],),
+            ).fetchone()
+            self.assertEqual(job["status"], "running")
+            self.assertEqual(job["lease_token"], claimed["lease_token"])
+
+            stopped = conn.execute(
+                """select public.astra_mark_gpu_container_stopped(%s, %s, %s, %s, %s) as ok""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 first["launch_intent_nonce"], container_id),
+            ).fetchone()["ok"]
+            self.assertTrue(stopped)
+            status = conn.execute(
+                "select public.astra_fail_generation_job(%s, %s, %s, true) as status",
+                (claimed["id"], claimed["lease_token"], "MODEL_TIMEOUT"),
+            ).fetchone()["status"]
+            self.assertEqual(status, "queued")
+            reservation = conn.execute(
+                "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                (reservation_id,),
+            ).fetchone()
+            self.assertEqual(reservation["launch_state"], "stopped")
+            self.assertIsNotNone(reservation["released_at"])
+            self.assertEqual(reservation["release_reason"], "failed")
+
+    def test_expired_launch_intent_requires_host_revocation_before_release(self):
+        host_id, gpu_uuids, _ = self.register_gpu_fleet_for_test(1)
+        with self.connect("service_role") as conn:
+            self.enqueue_gpu_job(conn, key="gpu-launch-revoke-0001")
+            claimed = self.claim_on_gpu(conn, "revoke-worker", host_id, gpu_uuids[0])
+            reservation_id = claimed["gpu_reservation_id"]
+            intent = conn.execute(
+                """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                (claimed["id"], claimed["lease_token"], reservation_id,
+                 "revoke-worker", host_id, gpu_uuids[0]),
+            ).fetchone()
+            conn.execute(
+                "update public.astra_gpu_reservations set launch_intent_expires_at = now() - interval '1 second' where id = %s",
+                (reservation_id,),
+            )
+            candidates = conn.execute(
+                "select * from public.astra_list_gpu_launch_intent_candidates(%s)",
+                (host_id,),
+            ).fetchall()
+            self.assertEqual([row["reservation_id"] for row in candidates], [reservation_id])
+            revoked = conn.execute(
+                "select public.astra_revoke_abandoned_gpu_launch_intent(%s, %s, %s, %s) as ok",
+                (host_id, gpu_uuids[0], reservation_id, intent["launch_intent_nonce"]),
+            ).fetchone()["ok"]
+            self.assertTrue(revoked)
+            job = conn.execute(
+                "select status, lease_token from public.astra_generation_jobs where id = %s",
+                (claimed["id"],),
+            ).fetchone()
+            self.assertEqual(job["status"], "queued")
+            self.assertIsNone(job["lease_token"])
+            reservation = conn.execute(
+                "select launch_state, released_at, release_reason from public.astra_gpu_reservations where id = %s",
+                (reservation_id,),
+            ).fetchone()
+            self.assertEqual(reservation["launch_state"], "revoked")
+            self.assertIsNotNone(reservation["released_at"])
+            self.assertEqual(reservation["release_reason"], "failed")
 
     def test_two_workers_claim_distinct_jobs_concurrently(self):
         with self.connect("service_role") as conn:
