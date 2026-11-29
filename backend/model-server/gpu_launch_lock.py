@@ -83,6 +83,10 @@ class GpuLaunchLock:
             os.close(fd)
             raise
 
+    @property
+    def is_held(self) -> bool:
+        return self._fd is not None
+
     def release(self) -> None:
         fd, self._fd = self._fd, None
         if fd is None:
