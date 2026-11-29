@@ -321,3 +321,55 @@ test("ASTRA self-hosted image adapter verifies image bytes and declared MIME typ
     globalThis.fetch = originalFetch;
   }
 });
+
+test("ASTRA self-hosted requests reject redirects and use a bounded timeout", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestInit;
+  globalThis.fetch = async (_url, init) => {
+    requestInit = init;
+    return new Response(JSON.stringify({
+      imageBase64: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jXioAAAAASUVORK5CYII=",
+      mimeType: "image/png"
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  try {
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+      ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+      ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+    });
+    await registry.get("image").generateImage({
+      prompt: "A quiet nebula",
+      aspectRatio: "1:1"
+    });
+    assert.equal(requestInit.redirect, "error");
+    assert.ok(requestInit.signal instanceof AbortSignal);
+    assert.equal(requestInit.signal.aborted, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("ASTRA self-hosted adapter fails closed when the endpoint redirects", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, init) => {
+    assert.equal(init.redirect, "error");
+    throw new TypeError("redirect mode is error");
+  };
+  try {
+    const registry = createCreativeProviderRegistry({
+      ASTRA_IMAGE_PROVIDER: "astra-self-hosted",
+      ASTRA_IMAGE_MODEL_URL: "https://models.example/v1/image",
+      ASTRA_MODEL_SERVER_TOKEN: "test-secret"
+    });
+    await assert.rejects(
+      registry.get("image").generateImage({
+        prompt: "A quiet nebula",
+        aspectRatio: "1:1"
+      }),
+      /redirect mode is error/
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
