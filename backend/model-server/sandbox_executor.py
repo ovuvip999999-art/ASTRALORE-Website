@@ -216,7 +216,6 @@ class DockerSandboxExecutor:
         *,
         output_dir: str | Path,
         cancel_event: threading.Event,
-        *,
         launch_lock: GpuLaunchLock | None = None,
         mark_running_callback: Callable[[str], bool] | None = None,
         mark_stopped_callback: Callable[[str], bool] | None = None,
@@ -231,9 +230,12 @@ class DockerSandboxExecutor:
         if len(encoded) > 1_000_000:
             raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
         fenced_launch = launch_lock is not None
-        if fenced_launch and not all(callable(item) for item in (
-            mark_running_callback, mark_stopped_callback, abort_callback,
-        )):
+        if fenced_launch and (
+            not isinstance(payload.get("job"), dict)
+            or not all(callable(item) for item in (
+                mark_running_callback, mark_stopped_callback, abort_callback,
+            ))
+        ):
             raise SandboxExecutionError("SANDBOX_PROTOCOL_INVALID")
         if not fenced_launch and any(item is not None for item in (
             mark_running_callback, mark_stopped_callback, abort_callback,
