@@ -1036,13 +1036,14 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
             self.assertEqual(final["launch_state"], "revoked")
             self.assertEqual(final["status"], "queued")
             self.assertIsNone(final["lease_token"])
-            self.assertFalse(conn.execute(
-                """select public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s) as ok""",
-                (
-                    claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
-                    "gpu-launch-fence-worker", host_id, gpu_uuid,
-                ),
-            ).fetchone()["ok"] if False else False)
+            with self.assertRaises(psycopg.Error):
+                conn.execute(
+                    """select * from public.astra_begin_gpu_launch_intent(%s, %s, %s, %s, %s, %s)""",
+                    (
+                        claimed["id"], claimed["lease_token"], claimed["gpu_reservation_id"],
+                        "gpu-launch-fence-worker", host_id, gpu_uuid,
+                    ),
+                )
 
         with self.connect() as admin:
             device = admin.execute(
