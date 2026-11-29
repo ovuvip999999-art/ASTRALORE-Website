@@ -1126,3 +1126,12 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - Code commits include `56fc0ed` (fenced Docker lifecycle tests), `48985d5` (claim-time reaper exclusion), `738c74d` (atomic abort integration test), and `a7b3573` (exact host-revocation identity guard). Latest head: `a7b3573ed133d40ecfc5d78062fc7e90cb4b467b`.
 - CI for that exact head passed: push run `46234713326` and PR run `46234718133`; syntax and model-server jobs succeeded in both.
 - This is implementation and test evidence only. Migration 0021 has **not** been applied to any production database; no GPU worker/host agent deployed or enabled; no host lock path/credentials provisioned; no model weights downloaded; no inference run. Keep the creative-generation hard stop active until a separately approved deployment and real-host validation.
+
+
+## Additional launch-fencing recovery tests — 29 November 2026
+
+- Made prelaunch abort atomically revoke the exact nonce, release its reservation, and requeue/fail/cancel the job only after Docker removal succeeds. Exact retries recognize the already-committed abort, preventing an HTTP response loss from leaving a reservation heartbeating indefinitely.
+- Made expired host revocation consume Docker stop proof and clear lease-expiry quarantine in the same database transaction, avoiding a race between the lease-expiry snapshot and a later confirmation request.
+- Added PostgreSQL integration coverage for atomic abort/requeue, idempotent abort retries, concurrent begin requests returning one nonce, unrelated GPU claims continuing while an expired intent is held, and quarantine recovery after an expired active launch. Added worker-adapter tests that retry identical begin/running/stopped/abort RPCs after simulated response loss.
+- Latest code head `2f750811364531a8eb4e63ae96f5bbd97e1dcb37`: push run `46234976794` and PR run `46234980726`; syntax and model-server jobs passed in both.
+- The migration remains unapplied; host services are not deployed/enabled; no credentials, model weights, or inference were used. The generation hard stop remains active.
