@@ -1,8 +1,8 @@
-"""Read-only preflight for an explicitly digest-pinned ASTRA GPU runtime host.
+"""Read-only preflight for an explicitly immutable ASTRA GPU runtime host.
 
 Checks Docker daemon/image availability, NVIDIA device UUID/index identity,
 device memory, and an actual CUDA allocation/matmul inside the selected
-digest-pinned runtime container. It does not mount models, download weights,
+immutable runtime container. It does not mount models, download weights,
 or enable generation.
 """
 from __future__ import annotations
@@ -13,7 +13,7 @@ import re
 import subprocess
 from typing import Any, Callable
 
-from sandbox_policy import SandboxConfig, validate_config
+from sandbox_policy import IMAGE_DIGEST_RE, IMAGE_ID_RE, SandboxConfig, validate_config
 
 CUDA_PROBE = (
     "import torch; "
@@ -78,23 +78,40 @@ def run_host_preflight(
     if not docker_version or len(docker_version) > 64:
         raise HostPreflightError("DOCKER_DAEMON_UNAVAILABLE")
 
-    raw_digests = _run(
-        [
-            config.docker_executable,
-            "image",
-            "inspect",
-            "--format",
-            "{{json .RepoDigests}}",
-            config.image,
-        ],
-        docker_runner,
-    ).strip()
-    try:
-        digests = json.loads(raw_digests)
-    except (TypeError, ValueError):
-        raise HostPreflightError("RUNTIME_IMAGE_DIGEST_UNVERIFIED") from None
-    if not isinstance(digests, list) or config.image not in digests:
-        raise HostPreflightError("RUNTIME_IMAGE_DIGEST_UNVERIFIED")
+    if IMAGE_ID_RE.fullmatch(config.image):
+        inspected_id = _run(
+            [
+                config.docker_executable,
+                "image",
+                "inspect",
+                "--format",
+                "{{.Id}}",
+                config.image,
+            ],
+            docker_runner,
+        ).strip()
+        if not IMAGE_ID_RE.fullmatch(inspected_id) or inspected_id != config.image:
+            raise HostPreflightError("RUNTIME_IMAGE_ID_UNVERIFIED")
+    elif IMAGE_DIGEST_RE.fullmatch(config.image):
+        raw_digests = _run(
+            [
+                config.docker_executable,
+                "image",
+                "inspect",
+                "--format",
+                "{{json .RepoDigests}}",
+                config.image,
+            ],
+            docker_runner,
+        ).strip()
+        try:
+            digests = json.loads(raw_digests)
+        except (TypeError, ValueError):
+            raise HostPreflightError("RUNTIME_IMAGE_DIGEST_UNVERIFIED") from None
+        if not isinstance(digests, list) or config.image not in digests:
+            raise HostPreflightError("RUNTIME_IMAGE_DIGEST_UNVERIFIED")
+    else:
+        raise HostPreflightError("RUNTIME_IMAGE_REFERENCE_INVALID")
 
     gpu_output = _run(
         [
@@ -145,9 +162,9 @@ def run_host_preflight(
     if "ASTRA_CUDA_GPU_OK" not in probe_output:
         raise HostPreflightError("CUDA_CONTAINER_PROBE_FAILED")
 
-    return {
+    result: dict[str, int | str] = {
         "docker_server_version": docker_version,
-        "runtime_image_digest": config.image,
+        "runtime_image_reference": config.image,
         "gpu_device": config.gpu_device,
         "gpu_uuid": gpu_uuid,
         "gpu_total_vram_mb": total_mb,
@@ -155,11 +172,16 @@ def run_host_preflight(
         "required_vram_mb": required_vram_mb,
         "cuda_container_probe": "passed",
     }
+    if IMAGE_ID_RE.fullmatch(config.image):
+        result["runtime_image_id"] = config.image
+    else:
+        result["runtime_image_digest"] = config.image
+    return result
 
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Read-only ASTRA Docker/CUDA GPU host preflight.")
-    parser.add_argument("--image", required=True, help="Immutable image@sha256 digest reference.")
+    parser.add_argument("--image", required=True, help="Immutable repository@sha256 digest or local sha256 Docker image ID.")
     parser.add_argument("--model-root", required=True, help="Existing administrator-controlled model directory.")
     parser.add_argument("--gpu-device", required=True, help="Explicit numeric NVIDIA GPU index.")
     parser.add_argument("--gpu-uuid", required=True, help="Stable NVIDIA GPU UUID expected for that index.")
