@@ -1202,17 +1202,37 @@ function renderAnswer(container, text) {
       const data = await askAstra(message, attachmentForSend);
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
-      const queueEnvelope = data.queueJob || null;
+      let queueEnvelope = data.queueJob || null;
+      if (data.queueRequest) {
+        if (data.queueRequest.operation !== "create") {
+          throw new Error("ASTRA returned an unsupported queue request.");
+        }
+        if (status) status.textContent = "SUBMITTING IMAGE REQUEST TO ASTRA";
+        const queueModule = await import("./astra-queue-client.mjs");
+        const queueClient = queueModule.createQueueClient({
+          apiUrl: API_URL,
+          getAccessToken: async () => {
+            const session = window.ASTRASupabase
+              ? await window.ASTRASupabase.auth.getSession()
+              : null;
+            return session?.data?.session?.access_token || null;
+          }
+        });
+        queueEnvelope = await queueClient.request(data.queueRequest);
+      }
       if (queueEnvelope) {
         const jobId = queueEnvelope.job_id || queueEnvelope.jobId || queueEnvelope.job?.id;
         if (typeof jobId !== "string") throw new Error("ASTRA returned a queue job without a valid job ID.");
         if (status) status.textContent = "IMAGE REQUEST QUEUED · WAITING FOR GPU";
-        const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
-        const accessToken = session?.data?.session?.access_token;
         const queueModule = await import("./astra-queue-client.mjs");
         const queueClient = queueModule.createQueueClient({
           apiUrl: API_URL,
-          getAccessToken: async () => accessToken || null
+          getAccessToken: async () => {
+            const session = window.ASTRASupabase
+              ? await window.ASTRASupabase.auth.getSession()
+              : null;
+            return session?.data?.session?.access_token || null;
+          }
         });
         const completion = await queueClient.waitForCompletion(jobId, {
           pollIntervalMs: 2500,
