@@ -15,6 +15,9 @@ class FakeStopEvent:
         self.stop_after_waits = stop_after_waits
         self.waits = []
 
+    def set(self):
+        self.stopped = True
+
     def is_set(self):
         return self.stopped
 
