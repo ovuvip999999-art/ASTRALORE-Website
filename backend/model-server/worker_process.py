@@ -132,6 +132,49 @@ def run_worker_loop(
         stop_event.wait(float(idle_seconds) if processed == 0 else 0.1)
 
 
+def start_presence_heartbeat(stop_event: Any, environ: dict[str, str] | None = None):
+    """Start fail-closed presence heartbeats when an ephemeral session is configured.
+
+    Static-token workers remain unchanged. With an ephemeral nonce configured,
+    the first heartbeat must succeed before the generation loop can start.
+    """
+    env = dict(os.environ if environ is None else environ)
+    nonce = env.get("ASTRA_WORKER_PRESENCE_SESSION_NONCE", "").strip()
+    if not nonce:
+        return None
+    from worker_presence_client import (
+        WorkerPresenceClient, WorkerPresenceError, WorkerPresenceSession,
+    )
+    base_url = _required(env, "ASTRA_WORKER_API_URL")
+    token = _required(env, "ASTRA_WORKER_TOKEN")
+    host_id = _required(env, "ASTRA_GPU_HOST_ID")
+    gpu_uuid = _required(env, "ASTRA_GPU_UUID")
+    session = WorkerPresenceSession(
+        base_url=base_url.rstrip("/"),
+        session_token=token,
+        session_nonce=nonce,
+        host_id=host_id,
+        gpu_uuid=gpu_uuid,
+        expires_at="server-validated",
+    )
+    try:
+        client = WorkerPresenceClient(base_url)
+        client.heartbeat(session)
+    except WorkerPresenceError:
+        raise WorkerStartupError("ASTRA ephemeral worker presence could not be verified.") from None
+
+    def heartbeat_loop():
+        try:
+            client.run_heartbeat_loop(session, stop_event, interval_seconds=20)
+        except WorkerPresenceError:
+            print("ASTRA_WORKER_PRESENCE_LOST", flush=True)
+            stop_event.set()
+
+    thread = threading.Thread(target=heartbeat_loop, name="astra-worker-presence", daemon=True)
+    thread.start()
+    return thread
+
+
 def main() -> int:
     stop_event = threading.Event()
 
@@ -142,11 +185,15 @@ def main() -> int:
     signal.signal(signal.SIGINT, request_stop)
     try:
         worker = build_worker_from_env()
+        presence_thread = start_presence_heartbeat(stop_event)
     except WorkerStartupError:
         print("ASTRA_WORKER_STARTUP_BLOCKED", flush=True)
         return 1
     print("ASTRA_WORKER_READY", flush=True)
     run_worker_loop(worker, stop_event)
+    stop_event.set()
+    if presence_thread is not None:
+        presence_thread.join(timeout=5)
     print("ASTRA_WORKER_STOPPED", flush=True)
     return 0
 
