@@ -118,8 +118,15 @@ class WorkerPresenceClientTests(unittest.TestCase):
             })))
         session = client.enroll(enrollment_code=ENROLLMENT_CODE, gpu_uuid=GPU_UUID, runtime_label="colab")
         self.assertEqual(session.host_id, "colab")
+
+        unsafe_client = WorkerPresenceClient("https://worker.example",
+            transport=httpx.MockTransport(lambda req: httpx.Response(201, json={
+                "session_token": SESSION_TOKEN, "session_nonce": SESSION_NONCE,
+                "host_id": "colab", "gpu_uuid": GPU_UUID, "expires_at": "later",
+                "presence_only": True, "can_claim_jobs": True,
+            })))
         with self.assertRaises(WorkerPresenceError):
-            client.enroll(enrollment_code=ENROLLMENT_CODE, gpu_uuid=GPU_UUID, runtime_label="colab")
+            unsafe_client.enroll(enrollment_code=ENROLLMENT_CODE, gpu_uuid=GPU_UUID, runtime_label="colab")
 
     def test_heartbeat_uses_session_token(self):
         import httpx
