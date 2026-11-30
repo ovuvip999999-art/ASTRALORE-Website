@@ -394,12 +394,11 @@ function renderAnswer(container, text) {
             minute: "2-digit",
             timeZoneName: "short"
           });
-          let countdownTimer = null;
           const updateCountdown = () => {
             const secondsLeft = Math.max(0, Math.ceil((resetAt - Date.now()) / 1000));
             if (secondsLeft === 0) {
               countdown.textContent = "Daily image allowance has reset. The generation server may still be offline.";
-              if (countdownTimer !== null) window.clearInterval(countdownTimer);
+              window.clearInterval(countdownTimer);
               return;
             }
             const hours = Math.floor(secondsLeft / 3600);
@@ -412,7 +411,7 @@ function renderAnswer(container, text) {
               " · " + localResetTime + ". Server availability is separate.";
           };
           updateCountdown();
-          if (resetAt > Date.now()) countdownTimer = window.setInterval(updateCountdown, 1000);
+          const countdownTimer = window.setInterval(updateCountdown, 1000);
         } else {
           countdown.textContent = "Daily allowance reset time unavailable. Server availability is separate.";
         }

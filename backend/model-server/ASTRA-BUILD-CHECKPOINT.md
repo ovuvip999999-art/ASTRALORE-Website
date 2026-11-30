@@ -967,6 +967,7 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 
 - When natural-language image generation is paused because `ASTRA_CREATIVE_ENABLED` is not enabled, the Worker still returns the exact offline message and now includes the next UTC daily allowance reset timestamp.
 - The ASTRA chat renders a live HH:MM:SS countdown and the corresponding local reset time beneath that offline response.
+- Added a Worker-level regression test proving the disabled-generation path returns the offline message + reset timestamp without creating a queue job or calling the quota RPC.
 - The countdown is explicitly labelled as the **daily image allowance** reset. It does not claim that Colab or a GPU worker will reconnect at that time; server availability remains independent and may be unknown.
 - The reset boundary follows the existing image quota policy in migration `0022_astra_first_image_pilot_limit.sql`: midnight UTC (05:30 India Standard Time). This code change does not apply migrations or enable generation.
 - No Colab connection, public tunnel, deployment, secrets, paid resources, or production configuration changes were made.
