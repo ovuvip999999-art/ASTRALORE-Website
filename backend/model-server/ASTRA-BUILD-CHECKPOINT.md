@@ -923,3 +923,12 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - **Integration boundary still open:** the current Worker chat response has not yet been changed to produce a structured `queueRequest` or `queueJob`. The frontend lifecycle is ready to consume that contract, but ordinary natural-language image requests do not yet create queue jobs. That requires a separate, explicit backend intent/action contract and owner-approved generation gates.
 - The queue flags, generation approval, model runtime, moderation readiness, and cost-policy gates remain unchanged and disabled. No deployment, model download, paid service, migration, or secret was added.
 - Tests have been authored but have not yet been executed in this environment. Do not claim they pass until the corresponding CI run completes successfully.
+
+
+### Queue-client CI verification — 30 November 2026
+
+- The first CI attempt exposed an incorrect relative import in the new Node test; corrected it in commit `ed908e91e354205e9049460a0dd3854e154d1170`.
+- CI run `46477671716` then passed all three jobs: `syntax`, `model-server`, and `windows-cpu`.
+- The Node suite ran 68 tests with 68 passing and zero failures. The model-server suite ran 416 tests with 55 expected skips; the Windows CPU job also completed successfully.
+- The syntax job confirms browser JavaScript syntax, queue proxy syntax, and the full Node test suite. These tests are mocked/unit validation, not live queue, GPU, moderation, storage, or browser E2E proof.
+- The latest documentation-only checkpoint update is separate from the code commit validated by CI; do not treat the documentation commit itself as a tested code revision.
