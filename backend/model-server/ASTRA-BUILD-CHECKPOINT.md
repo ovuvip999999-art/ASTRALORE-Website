@@ -912,3 +912,14 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - No paid compute, deployment, migrations, secrets, generation flags, or production settings were changed.
 - This is a documentation-only commit. No workflow run was returned for this commit; do not claim CI passed for it. The previous successful run remains tied to its own tested code commit.
 - Next: audit the current Worker-to-queue and frontend async job lifecycle against the decision, then add no-worker/worker-heartbeat integration coverage while keeping generation disabled.
+
+
+## ASTRA chat queue-client foundation — 30 November 2026
+
+- Added root-level `astra-queue-client.mjs` (commit `2f0b0ccecff6c9bea48905f409c8174c4f5718e7`) with authenticated requests to the existing Cloudflare Worker queue proxy, status/cancel/asset-url operations, bounded polling, terminal failure handling, and HTTPS-only private image URL validation.
+- Updated `astra-page.js` (commits `b13dd483abe573ce83ef08895365050fa0749ea9` and `40afb2ddb903c59a892a7b604e4794b3db198157`) to accept a structured queue job/request response, submit a server-provided create action, poll the job, and display the completed private image inline. Existing base64 image display remains supported.
+- Added `backend/astra-queue-client.test.mjs` (commits `f6b6bf60a96d67b5858988cb9be2450d884eb6ae` and `cba63e28e35573f121864c7fb4c455577743a8bf`) for authenticated requests, missing-session rejection, malformed IDs, completion polling, private URL validation, offline-worker waiting, terminal failure, and cancellation.
+- Polling accepts queued/waiting/offline worker states and stops on terminal failure or after a bounded ten-minute browser wait. It does not keep a browser tab alive indefinitely.
+- **Integration boundary still open:** the current Worker chat response has not yet been changed to produce a structured `queueRequest` or `queueJob`. The frontend lifecycle is ready to consume that contract, but ordinary natural-language image requests do not yet create queue jobs. That requires a separate, explicit backend intent/action contract and owner-approved generation gates.
+- The queue flags, generation approval, model runtime, moderation readiness, and cost-policy gates remain unchanged and disabled. No deployment, model download, paid service, migration, or secret was added.
+- Tests have been authored but have not yet been executed in this environment. Do not claim they pass until the corresponding CI run completes successfully.
