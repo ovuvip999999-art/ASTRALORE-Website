@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from worker_client import WorkerClientError
 from worker_bootstrap import WorkerStartupError
-from worker_process import _read_manifest, build_worker_from_env, run_worker_loop
+from worker_process import _read_manifest, build_worker_from_env, run_worker_loop, start_presence_heartbeat
 
 
 class FakeStopEvent:
@@ -39,6 +39,44 @@ class FakeWorker:
 
 
 class WorkerProcessTests(unittest.TestCase):
+    def test_static_worker_does_not_start_ephemeral_presence_loop(self):
+        self.assertIsNone(start_presence_heartbeat(FakeStopEvent(), {}))
+
+    def test_ephemeral_worker_must_heartbeat_before_starting_presence_thread(self):
+        from worker_presence_client import WorkerPresenceError
+        env = {
+            "ASTRA_WORKER_API_URL": "https://worker.example",
+            "ASTRA_WORKER_TOKEN": "t" * 64,
+            "ASTRA_GPU_HOST_ID": "test-host",
+            "ASTRA_GPU_UUID": "GPU-abcdef12-1234-1234-1234-123456789abc",
+            "ASTRA_WORKER_PRESENCE_SESSION_NONCE": "66666666-6666-4666-8666-666666666666",
+        }
+        class FakePresenceClient:
+            def __init__(self, url):
+                self.url = url
+                self.heartbeats = 0
+            def heartbeat(self, session):
+                self.heartbeats += 1
+                self.session = session
+            def run_heartbeat_loop(self, session, stop_event, *, interval_seconds):
+                self.loop_args = (session, interval_seconds)
+                stop_event.set()
+        fake = FakePresenceClient("https://worker.example")
+        with patch("worker_presence_client.WorkerPresenceClient", return_value=fake):
+            stop = FakeStopEvent()
+            thread = start_presence_heartbeat(stop, env)
+            thread.join(timeout=2)
+        self.assertEqual(fake.heartbeats, 1)
+        self.assertEqual(fake.loop_args[1], 20)
+        self.assertTrue(stop.is_set())
+
+        class FailingPresenceClient(FakePresenceClient):
+            def heartbeat(self, session):
+                raise WorkerPresenceError("private error")
+        with patch("worker_presence_client.WorkerPresenceClient", FailingPresenceClient):
+            with self.assertRaises(WorkerStartupError):
+                start_presence_heartbeat(FakeStopEvent(), env)
+
     def test_idle_worker_polls_and_stops_gracefully(self):
         worker = FakeWorker([0])
         stop = FakeStopEvent(stop_after_waits=1)
