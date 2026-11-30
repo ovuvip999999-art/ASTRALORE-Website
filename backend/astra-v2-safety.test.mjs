@@ -83,8 +83,8 @@ test("image pilot checks owner, fixed prompt, quota, prompt safety, and output s
   const worker = await read("./worker.js");
   const ownerCheck = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
   const fixedPromptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
-  const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")');
   const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)");
+  const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")', promptSafety);
   const imageGeneration = worker.indexOf("provider.generateImage(");
   const imageSafety = worker.indexOf("moderateGeneratedImage(env, generated)");
   const successResponse = worker.indexOf("remainingToday: quota.remaining", imageSafety);
