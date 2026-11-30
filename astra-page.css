@@ -1455,3 +1455,17 @@ body[data-theme="light"] .astra-image-cost-ack { color:#655b79; }
 .astra-video-preview[hidden],#astraVideoOpen[hidden] { display:none; }
 body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff7e8; border-color:#e3c89c; }
 @media(max-width:560px) { .astra-video-studio-dialog { padding:15px; } .astra-video-preview { max-height:48vh; } }
+
+
+/* Inline image results returned by ASTRA's creative pipeline. */
+.astra-generated-image {
+  display: block;
+  width: min(100%, 720px);
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  margin: 14px 0 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(160, 130, 255, 0.24);
+  background: rgba(10, 8, 24, 0.7);
+}
