@@ -20,10 +20,19 @@ class FakeWorkerStore:
         self.complete_result = True
         self.fail_result = "queued"
         self.calls = []
+        self.ephemeral_auth_result = [{
+            "request_origin": "internal", "host_id": "test-host", "gpu_uuid": GPU_UUID,
+        }]
         self.launch_intent_result = {
             "launch_intent_nonce": "66666666-6666-4666-8666-666666666666",
             "launch_intent_expires_at": "2026-11-29T12:00:00Z",
         }
+
+    def _call(self, method, path, *, body=None, **kwargs):
+        self.calls.append(("rpc", path, body))
+        if path.endswith("astra_authenticate_ephemeral_worker"):
+            return self.ephemeral_auth_result
+        raise AssertionError("Unexpected RPC")
 
     def begin_gpu_launch_intent(self, **kwargs):
         self.calls.append(("launch_begin", kwargs))
@@ -244,6 +253,41 @@ class WorkerApiTests(unittest.TestCase):
             headers=self.headers("wrong-worker-token"),
         )
         self.assertEqual(response.status_code, 401)
+
+    def test_ephemeral_worker_token_is_revalidated_and_gpu_bound(self):
+        import hashlib
+        token = "ephemeral-session-token-" + "a" * 64
+        with patch.dict(os.environ, {"ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED": "true"}):
+            response = self.client.post(
+                "/internal/v1/worker/claim", json=self.claim_body(), headers=self.headers(token)
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.store.claim_args["request_origin"], "internal")
+        rpc = next(call for call in self.store.calls if call[0] == "rpc")
+        self.assertEqual(rpc[2]["p_session_token_hash"], hashlib.sha256(token.encode("utf-8")).hexdigest())
+
+    def test_ephemeral_session_cannot_claim_with_mismatched_gpu(self):
+        token = "ephemeral-session-token-" + "b" * 64
+        with patch.dict(os.environ, {"ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED": "true"}):
+            response = self.client.post(
+                "/internal/v1/worker/claim", json=self.claim_body(host_id="other-host"), headers=self.headers(token)
+            )
+        self.assertEqual(response.status_code, 403)
+        self.assertIsNone(self.store.claim_args)
+
+    def test_ephemeral_auth_is_disabled_by_default_and_rejects_invalid_session(self):
+        token = "ephemeral-session-token-" + "c" * 64
+        response = self.client.post(
+            "/internal/v1/worker/claim", json=self.claim_body(), headers=self.headers(token)
+        )
+        self.assertEqual(response.status_code, 401)
+        self.store.ephemeral_auth_result = []
+        with patch.dict(os.environ, {"ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED": "true"}):
+            response = self.client.post(
+                "/internal/v1/worker/claim", json=self.claim_body(), headers=self.headers(token)
+            )
+        self.assertEqual(response.status_code, 401)
+        self.assertIsNone(self.store.claim_args)
 
     def test_claim_uses_bounded_parameters_and_returns_worker_lease(self):
         response = self.client.post(

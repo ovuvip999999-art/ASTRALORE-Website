@@ -105,26 +105,67 @@ def _gpu_agent_host(value: str | None) -> str:
         raise HTTPException(status_code=401, detail="Unauthorized.")
     return host_id
 
-def _worker_auth(value: str | None) -> str:
+def _worker_auth(value: str | None) -> str | dict[str, str]:
     if os.environ.get("ASTRA_WORKER_API_ENABLED", "").strip().lower() != "true":
         raise HTTPException(status_code=503, detail="ASTRA private worker API is disabled.")
     internal = os.environ.get("ASTRA_INTERNAL_WORKER_TOKEN", "")
     public = os.environ.get("ASTRA_PUBLIC_WORKER_TOKEN", "")
-    if len(internal) < 32 or len(public) < 32 or hmac.compare_digest(internal, public):
-        raise HTTPException(status_code=503, detail="ASTRA worker identities are not configured separately.")
-    if value and hmac.compare_digest(value, internal):
+    static_configured = (
+        len(internal) >= 32 and len(public) >= 32
+        and not hmac.compare_digest(internal, public)
+    )
+    if value and static_configured and hmac.compare_digest(value, internal):
         return "internal"
-    if value and hmac.compare_digest(value, public):
+    if value and static_configured and hmac.compare_digest(value, public):
         return "public"
-    raise HTTPException(status_code=401, detail="Unauthorized.")
+
+    # Ephemeral sessions are a separate, opt-in auth path. Every API request
+    # revalidates token hash, heartbeat freshness, expiry, revocation and GPU
+    # approval in Postgres. Presence alone never bypasses the queue's GPU claim.
+    if os.environ.get("ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED", "").strip().lower() != "true":
+        if not static_configured:
+            raise HTTPException(status_code=503, detail="ASTRA worker identities are not configured separately.")
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    if not value or len(value) < 40 or len(value) > 256:
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    import hashlib
+    try:
+        rows = _store()._call(
+            "POST",
+            "/rest/v1/rpc/astra_authenticate_ephemeral_worker",
+            body={"p_session_token_hash": hashlib.sha256(value.encode("utf-8")).hexdigest()},
+        )
+    except QueueStoreError:
+        raise HTTPException(status_code=503, detail="ASTRA could not validate the ephemeral worker session.") from None
+    if not isinstance(rows, list) or len(rows) != 1 or not isinstance(rows[0], dict):
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    row = rows[0]
+    if row.get("request_origin") not in {"internal", "public"}:
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    host_id, gpu_uuid = row.get("host_id"), row.get("gpu_uuid")
+    if not isinstance(host_id, str) or not 1 <= len(host_id) <= 128:
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    if not isinstance(gpu_uuid, str) or not __import__("re").fullmatch(r"GPU-[A-Fa-f0-9-]{16,80}", gpu_uuid):
+        raise HTTPException(status_code=401, detail="Unauthorized.")
+    return {"request_origin": row["request_origin"], "host_id": host_id, "gpu_uuid": gpu_uuid}
 
 
-def _worker_gpu_identity(request_origin: str, host_id: str, gpu_uuid: str) -> tuple[str, str]:
-    prefix = "ASTRA_INTERNAL" if request_origin == "internal" else "ASTRA_PUBLIC"
-    expected_host = os.environ.get(prefix + "_GPU_HOST_ID", "").strip()
-    expected_uuid = os.environ.get(prefix + "_GPU_UUID", "").strip()
-    if not expected_host or not expected_uuid:
-        raise HTTPException(status_code=503, detail="ASTRA worker GPU identity is not configured.")
+def _worker_origin(identity: str | dict[str, str]) -> str:
+    return identity["request_origin"] if isinstance(identity, dict) else identity
+
+
+def _worker_gpu_identity(
+    request_origin: str | dict[str, str], host_id: str, gpu_uuid: str,
+) -> tuple[str, str]:
+    if isinstance(request_origin, dict):
+        expected_host = request_origin["host_id"]
+        expected_uuid = request_origin["gpu_uuid"]
+    else:
+        prefix = "ASTRA_INTERNAL" if request_origin == "internal" else "ASTRA_PUBLIC"
+        expected_host = os.environ.get(prefix + "_GPU_HOST_ID", "").strip()
+        expected_uuid = os.environ.get(prefix + "_GPU_UUID", "").strip()
+        if not expected_host or not expected_uuid:
+            raise HTTPException(status_code=503, detail="ASTRA worker GPU identity is not configured.")
     if not hmac.compare_digest(host_id, expected_host) or not hmac.compare_digest(gpu_uuid, expected_uuid):
         raise HTTPException(status_code=403, detail="Worker is not authorized for this GPU identity.")
     return expected_host, expected_uuid
@@ -323,7 +364,7 @@ def claim_jobs(
     try:
         row = _store().claim_gpu_job(
             worker_id=body.worker_id,
-            request_origin=request_origin,
+            request_origin=_worker_origin(request_origin),
             host_id=host_id,
             gpu_uuid=gpu_uuid,
             lease_seconds=body.lease_seconds,
