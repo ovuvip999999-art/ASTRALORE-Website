@@ -62,7 +62,7 @@ class FakePipeline:
         self.offload_enabled = False
         self.progress_disabled = False
 
-    def enable_model_cpu_offload(self):
+    def enable_sequential_cpu_offload(self):
         self.offload_enabled = True
 
     def set_progress_bar_config(self, *, disable):
@@ -125,7 +125,7 @@ class SD35AdapterTests(unittest.TestCase):
         verified = verify_model_artifacts(load_manifest_json(__import__("json").dumps(payload)), model_root=root)
         return verified[0]
 
-    def test_loads_only_verified_local_weights_and_requires_offload(self):
+    def test_loads_only_verified_local_weights_and_requires_sequential_offload(self):
         with tempfile.TemporaryDirectory() as root:
             model = self.build_model(root)
             adapter = SD35MediumAdapter.load(
