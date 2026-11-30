@@ -89,3 +89,38 @@ test("terminal failures stop polling and surface a bounded error", async () => {
     /MODEL_RUNTIME_UNAVAILABLE/
   );
 });
+
+test("keeps waiting while the GPU worker is offline instead of treating it as a failure", async () => {
+  let statusCalls = 0;
+  const client = createQueueClient({
+    apiUrl: "https://astra.example",
+    getAccessToken: async () => "token",
+    fetchImpl: async (_url, options) => {
+      const action = JSON.parse(options.body).queueAction;
+      if (action.operation === "status") {
+        statusCalls += 1;
+        return response({ status: statusCalls === 1 ? "waiting_for_worker" : "failed" });
+      }
+      return response({});
+    }
+  });
+  await assert.rejects(
+    client.waitForCompletion(JOB_ID, { pollIntervalMs: 1000, timeoutMs: 5000 }),
+    /generation job did not complete/i
+  );
+  assert.equal(statusCalls, 2);
+});
+
+test("cancellation uses the authenticated queue operation", async () => {
+  let captured;
+  const client = createQueueClient({
+    apiUrl: "https://astra.example",
+    getAccessToken: async () => "token",
+    fetchImpl: async (_url, options) => {
+      captured = JSON.parse(options.body).queueAction;
+      return response({ status: "cancel_requested" });
+    }
+  });
+  await client.cancel(JOB_ID);
+  assert.deepEqual(captured, { operation: "cancel", jobId: JOB_ID });
+});
