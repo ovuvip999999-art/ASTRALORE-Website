@@ -91,8 +91,8 @@ test("image pilot checks owner, fixed prompt, quota, prompt safety, and output s
 
   assert.ok(ownerCheck >= 0);
   assert.ok(fixedPromptCheck > ownerCheck);
-  assert.ok(quota > fixedPromptCheck);
-  assert.ok(promptSafety > quota);
+  assert.ok(promptSafety > fixedPromptCheck);
+  assert.ok(quota > promptSafety);
   assert.ok(imageGeneration > promptSafety);
   assert.ok(imageSafety > imageGeneration);
   assert.ok(successResponse > imageSafety);
