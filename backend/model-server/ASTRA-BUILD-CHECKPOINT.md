@@ -961,3 +961,12 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - Colab is not yet connected as a remote worker. The existing `notebook_image_experiment.py` is a manual, fixed-prompt local experiment; it is not an authenticated HTTP worker and must not be exposed through an improvised public tunnel.
 - A real Colab bridge still requires a separately designed authenticated worker-registration/heartbeat and job protocol, plus compatible execution, moderation, private storage, cancellation, and lease-loss handling. The existing production worker requires Docker and GPU-host identity controls that the tested Colab session did not satisfy.
 - No Colab endpoint, tunnel, secret, migration, deployment, paid resource, or generation flag was added or enabled. Do not claim Colab online until a real authenticated heartbeat from a validated worker is observed.
+
+
+## Daily image allowance countdown — 30 November 2026
+
+- When natural-language image generation is paused because `ASTRA_CREATIVE_ENABLED` is not enabled, the Worker still returns the exact offline message and now includes the next UTC daily allowance reset timestamp.
+- The ASTRA chat renders a live HH:MM:SS countdown and the corresponding local reset time beneath that offline response.
+- The countdown is explicitly labelled as the **daily image allowance** reset. It does not claim that Colab or a GPU worker will reconnect at that time; server availability remains independent and may be unknown.
+- The reset boundary follows the existing image quota policy in migration `0022_astra_first_image_pilot_limit.sql`: midnight UTC (05:30 India Standard Time). This code change does not apply migrations or enable generation.
+- No Colab connection, public tunnel, deployment, secrets, paid resources, or production configuration changes were made.

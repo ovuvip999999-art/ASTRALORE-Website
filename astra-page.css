@@ -1469,3 +1469,7 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
   border: 1px solid rgba(160, 130, 255, 0.24);
   background: rgba(10, 8, 24, 0.7);
 }
+
+
+/* ASTRA daily image allowance reset countdown */
+.astra-reset-countdown{margin-top:12px;padding:10px 11px;border:1px solid #a88bea55;border-radius:8px;background:linear-gradient(110deg,#8d6be51c,#ffffff06);color:#d9cbff;font:10px/1.6 'DM Mono',monospace;letter-spacing:.2px;overflow-wrap:anywhere}

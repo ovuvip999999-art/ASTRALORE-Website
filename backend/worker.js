@@ -4,6 +4,7 @@ import { createCreativeProviderRegistry } from "./creative-providers.js";
 import { forwardQueueAction } from "./queue-proxy.mjs";
 import { moderateCreativePrompt, moderateGeneratedImage } from "./creative-safety.js";
 import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
+import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 
 const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
 
@@ -415,7 +416,13 @@ export default {
       if (creativeIntent?.intent === "generate_image") {
         const unavailable = reply => json({ reply }, 200, origin);
         if (env.ASTRA_CREATIVE_ENABLED !== "true") {
-          return unavailable("The image-generation server is currently offline. Please try again later.");
+          return json({
+            reply: "The image-generation server is currently offline. Please try again later.",
+            availability: {
+              state: "offline",
+              dailyQuotaResetAt: nextUtcDailyResetAt()
+            }
+          }, 200, origin);
         }
         if (typeof env.ASTRA_CREATIVE_OWNER_USER_ID !== "string" ||
             authenticatedUser.id !== env.ASTRA_CREATIVE_OWNER_USER_ID.trim()) {

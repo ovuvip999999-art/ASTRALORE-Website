@@ -365,7 +365,7 @@ function renderAnswer(container, text) {
 }
 
 
-  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null) {
+  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null) {
     const bubble = document.createElement("div");
     bubble.className = "astra-message astra-message-" + who;
     if (who === "user" && Number.isInteger(messageIndex)) {
@@ -382,6 +382,41 @@ function renderAnswer(container, text) {
 
     if (who === "bot") {
       renderAnswer(content, text);
+      if (availability?.state === "offline") {
+        const resetAt = Date.parse(availability.dailyQuotaResetAt || "");
+        const countdown = document.createElement("div");
+        countdown.className = "astra-reset-countdown";
+        countdown.setAttribute("role", "status");
+        countdown.setAttribute("aria-live", "polite");
+        if (Number.isFinite(resetAt)) {
+          const localResetTime = new Date(resetAt).toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short"
+          });
+          const updateCountdown = () => {
+            const secondsLeft = Math.max(0, Math.ceil((resetAt - Date.now()) / 1000));
+            if (secondsLeft === 0) {
+              countdown.textContent = "Daily image allowance has reset. The generation server may still be offline.";
+              window.clearInterval(countdownTimer);
+              return;
+            }
+            const hours = Math.floor(secondsLeft / 3600);
+            const minutes = Math.floor((secondsLeft % 3600) / 60);
+            const seconds = secondsLeft % 60;
+            const duration = [hours, minutes, seconds]
+              .map(value => String(value).padStart(2, "0"))
+              .join(":");
+            countdown.textContent = "Daily image allowance resets in " + duration +
+              " · " + localResetTime + ". Server availability is separate.";
+          };
+          updateCountdown();
+          const countdownTimer = window.setInterval(updateCountdown, 1000);
+        } else {
+          countdown.textContent = "Daily allowance reset time unavailable. Server availability is separate.";
+        }
+        content.appendChild(countdown);
+      }
       if (generatedImage && ["image/png", "image/jpeg", "image/webp"].includes(generatedImage.mimeType)) {
         let imageSource = "";
         if (typeof generatedImage.image === "string" && generatedImage.image.length <= 20000000) {
@@ -1268,7 +1303,7 @@ function renderAnswer(container, text) {
       }
 
       typing.remove();
-      addMessage(reply, "bot", null, null, data.generatedImage || null);
+      addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null);
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
           url: completedQueueAsset.url,
