@@ -268,7 +268,7 @@ test("Worker returns an image only for the configured owner after both safety ch
     "@cf/black-forest-labs/flux-1-schnell",
     "@cf/google/gemma-4-26b-a4b-it"
   ]);
-  assert.equal(modelCalls[2].options.messages[1].content[1].image_url.url,
+  assert.equal(modelCalls[2].options.messages[0].content[1].image_url.url,
     "data:image/jpeg;base64,/9j/2QAAAAAAAAAAAAAAAA==");
 });
 
@@ -295,7 +295,7 @@ test("Worker never returns an image that fails visual safety review", async () =
   });
   assert.equal(response.status, 422);
   const payload = await response.json();
-  assert.match(payload.error, /not returned/);
+  assert.match(payload.error, /did not pass.*safety review/);
   assert.equal("image" in payload, false);
   assert.deepEqual(modelCalls.map(call => call.model), [
     "@cf/meta/llama-guard-3-8b",
