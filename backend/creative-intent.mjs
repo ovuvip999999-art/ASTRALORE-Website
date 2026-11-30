@@ -6,7 +6,9 @@ export function isImageIntentCandidate(message) {
   if (typeof message !== "string") return false;
   const value = message.trim();
   if (value.length < 5 || value.length > 800) return false;
-  return IMAGE_TARGET.test(value) && IMAGE_ACTION.test(value);
+  const directPrompt = /^\\s*(?:(?:a|an|the)\\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\\b/i.test(value) ||
+    /\\b(?:image|picture|illustration|artwork|wallpaper)\\s+of\\b/i.test(value);
+  return IMAGE_TARGET.test(value) && (IMAGE_ACTION.test(value) || directPrompt);
 }
 
 export function parseCreativeIntent(raw) {
