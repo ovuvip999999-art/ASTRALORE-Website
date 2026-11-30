@@ -6,6 +6,7 @@ configured NVIDIA GPU UUID/index identity before it can claim a generation job.
 """
 from __future__ import annotations
 
+import hmac
 import os
 import signal
 import threading
@@ -132,6 +133,34 @@ def run_worker_loop(
         stop_event.wait(float(idle_seconds) if processed == 0 else 0.1)
 
 
+
+def enroll_ephemeral_worker_from_env(environ: dict[str, str] | None = None):
+    """Redeem an owner-issued code and bind this process to its short-lived session."""
+    env = os.environ if environ is None else environ
+    enrollment_code = env.get("ASTRA_WORKER_ENROLLMENT_CODE", "").strip()
+    if not enrollment_code:
+        return None
+    from worker_presence_client import WorkerPresenceClient, WorkerPresenceError
+    base_url = _required(env, "ASTRA_WORKER_API_URL")
+    gpu_uuid = _required(env, "ASTRA_GPU_UUID")
+    runtime_label = env.get("ASTRA_WORKER_RUNTIME_LABEL", "ephemeral").strip()
+    try:
+        session = WorkerPresenceClient(base_url).enroll(
+            enrollment_code=enrollment_code, gpu_uuid=gpu_uuid, runtime_label=runtime_label,
+        )
+    except WorkerPresenceError:
+        raise WorkerStartupError("ASTRA ephemeral worker enrollment was rejected.") from None
+    if not hmac.compare_digest(session.gpu_uuid, gpu_uuid):
+        raise WorkerStartupError("ASTRA enrollment returned a different GPU identity.")
+    # This short-lived token authenticates both presence and worker API calls.
+    env["ASTRA_WORKER_TOKEN"] = session.session_token
+    env["ASTRA_WORKER_PRESENCE_SESSION_NONCE"] = session.session_nonce
+    env["ASTRA_WORKER_PRESENCE_SESSION_EXPIRES_AT"] = session.expires_at
+    env["ASTRA_GPU_HOST_ID"] = session.host_id
+    env.pop("ASTRA_WORKER_ENROLLMENT_CODE", None)
+    return session
+
+
 def start_presence_heartbeat(stop_event: Any, environ: dict[str, str] | None = None):
     """Start fail-closed presence heartbeats when an ephemeral session is configured.
 
@@ -155,7 +184,7 @@ def start_presence_heartbeat(stop_event: Any, environ: dict[str, str] | None = N
         session_nonce=nonce,
         host_id=host_id,
         gpu_uuid=gpu_uuid,
-        expires_at="server-validated",
+        expires_at=env.get("ASTRA_WORKER_PRESENCE_SESSION_EXPIRES_AT", "").strip(),
     )
     try:
         client = WorkerPresenceClient(base_url)
@@ -184,6 +213,7 @@ def main() -> int:
     signal.signal(signal.SIGTERM, request_stop)
     signal.signal(signal.SIGINT, request_stop)
     try:
+        enroll_ephemeral_worker_from_env(os.environ)
         worker = build_worker_from_env()
         presence_thread = start_presence_heartbeat(stop_event)
     except WorkerStartupError:

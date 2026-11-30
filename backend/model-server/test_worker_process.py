@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from worker_client import WorkerClientError
 from worker_bootstrap import WorkerStartupError
-from worker_process import _read_manifest, build_worker_from_env, run_worker_loop, start_presence_heartbeat
+from worker_process import (_read_manifest, build_worker_from_env, enroll_ephemeral_worker_from_env, run_worker_loop, start_presence_heartbeat)
 
 
 class FakeStopEvent:
@@ -42,6 +42,40 @@ class FakeWorker:
 
 
 class WorkerProcessTests(unittest.TestCase):
+    def test_enrollment_binds_session_credentials_before_worker_startup(self):
+        from worker_presence_client import WorkerPresenceSession
+        env = {"ASTRA_WORKER_API_URL": "https://worker.example",
+               "ASTRA_WORKER_ENROLLMENT_CODE": "e" * 64,
+               "ASTRA_GPU_UUID": "GPU-abcdef12-1234-1234-1234-123456789abc"}
+        session = WorkerPresenceSession("https://worker.example", "s" * 64,
+            "66666666-6666-4666-8666-666666666666", "approved-host",
+            env["ASTRA_GPU_UUID"], "2026-12-01T12:00:00+00:00")
+        fake_client = Mock()
+        fake_client.enroll.return_value = session
+        with patch("worker_presence_client.WorkerPresenceClient", return_value=fake_client):
+            result = enroll_ephemeral_worker_from_env(env)
+        self.assertIs(result, session)
+        self.assertEqual(env["ASTRA_WORKER_TOKEN"], "s" * 64)
+        self.assertEqual(env["ASTRA_WORKER_PRESENCE_SESSION_NONCE"], session.session_nonce)
+        self.assertEqual(env["ASTRA_WORKER_PRESENCE_SESSION_EXPIRES_AT"], session.expires_at)
+        self.assertEqual(env["ASTRA_GPU_HOST_ID"], "approved-host")
+        self.assertNotIn("ASTRA_WORKER_ENROLLMENT_CODE", env)
+
+    def test_enrollment_rejects_gpu_identity_mismatch(self):
+        from worker_presence_client import WorkerPresenceSession
+        env = {"ASTRA_WORKER_API_URL": "https://worker.example",
+               "ASTRA_WORKER_ENROLLMENT_CODE": "e" * 64,
+               "ASTRA_GPU_UUID": "GPU-abcdef12-1234-1234-1234-123456789abc"}
+        session = WorkerPresenceSession("https://worker.example", "s" * 64,
+            "66666666-6666-4666-8666-666666666666", "approved-host",
+            "GPU-11111111-1111-1111-1111-111111111111", "later")
+        fake_client = Mock()
+        fake_client.enroll.return_value = session
+        with patch("worker_presence_client.WorkerPresenceClient", return_value=fake_client):
+            with self.assertRaises(WorkerStartupError):
+                enroll_ephemeral_worker_from_env(env)
+        self.assertNotIn("ASTRA_WORKER_TOKEN", env)
+
     def test_static_worker_does_not_start_ephemeral_presence_loop(self):
         self.assertIsNone(start_presence_heartbeat(FakeStopEvent(), {}))
 
