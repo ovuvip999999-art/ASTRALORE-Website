@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createQueueClient } from "./astra-queue-client.mjs";
+import { createQueueClient } from "../astra-queue-client.mjs";
 
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
 
