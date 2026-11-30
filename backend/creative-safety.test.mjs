@@ -31,7 +31,7 @@ test("generated-image review sends the actual image to Gemma vision and accepts 
     return { response: '{"safe":true,"confidence":0.99,"flags":[]}' };
   } } };
   assert.equal(await moderateGeneratedImage(env, { image, mimeType: "image/jpeg" }), true);
-  const userMessage = captured.messages[1].content;
+  const userMessage = captured.messages[0].content;
   assert.equal(userMessage[1].image_url.url, "data:image/jpeg;base64," + image);
 });
 
