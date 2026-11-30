@@ -971,3 +971,14 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - The countdown is explicitly labelled as the **daily image allowance** reset. It does not claim that Colab or a GPU worker will reconnect at that time; server availability remains independent and may be unknown.
 - The reset boundary follows the existing image quota policy in migration `0022_astra_first_image_pilot_limit.sql`: midnight UTC (05:30 India Standard Time). This code change does not apply migrations or enable generation.
 - No Colab connection, public tunnel, deployment, secrets, paid resources, or production configuration changes were made.
+
+
+## Ephemeral worker registration + heartbeat protocol — 30 November 2026
+
+- Added migration `0024_astra_ephemeral_worker_presence.sql` with one-use enrollment codes and short-lived worker sessions. Raw enrollment/session secrets are not stored; only SHA-256 hashes are persisted.
+- Enrollment codes are bound to one host ID and exact NVIDIA GPU UUID, expire in at most 30 minutes, and are consumed atomically once. The SQL issuance function is service-role only.
+- Worker sessions expire after at most 12 hours. Heartbeats refresh a 90-second presence lease; status becomes offline after 75 seconds without a heartbeat.
+- Added private API routes for enrollment, heartbeat, and server-authenticated presence lookup. Presence routes are disabled unless `ASTRA_WORKER_PRESENCE_API_ENABLED=true`.
+- Added a small client for enrollment and heartbeat. It deliberately exposes no queue-claim method and validates that the API says `can_claim_jobs=false`.
+- New sessions do not enable GPU inventory, approve model profiles, bypass the Docker sandbox, or authorize generation. Existing fixed-identity worker claim routes are unchanged.
+- This protocol is not yet wired into Cloudflare chat readiness or the production worker claim identity. No secrets were created, no migration was applied, no tunnel or deployment was created, and generation remains disabled.
