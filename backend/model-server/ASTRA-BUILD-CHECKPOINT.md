@@ -982,3 +982,12 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - Added a small client for enrollment and heartbeat. It deliberately exposes no queue-claim method and validates that the API says `can_claim_jobs=false`.
 - New sessions do not enable GPU inventory, approve model profiles, bypass the Docker sandbox, or authorize generation. Existing fixed-identity worker claim routes are unchanged.
 - This protocol is not yet wired into Cloudflare chat readiness or the production worker claim identity. No secrets were created, no migration was applied, no tunnel or deployment was created, and generation remains disabled.
+
+
+## Owner-approved GPU gate for ephemeral enrollment — 1 December 2026
+
+- Tightened migration 0024: enrollment codes and sessions reference an existing exact `astra_gpu_devices(host_id, gpu_uuid)` inventory row.
+- Enrollment-code issuance requires that GPU to be owner-enabled, freshly observed (within 30 seconds), and not quarantined.
+- Code redemption repeats the same checks under a row lock, so disabling or quarantining a GPU after code issuance prevents enrollment.
+- Presence cannot insert a GPU, enable it, clear quarantine, approve a model profile, or authorize queue claims.
+- Migration 0024 remains unapplied and depends on migration 0015 being applied first.

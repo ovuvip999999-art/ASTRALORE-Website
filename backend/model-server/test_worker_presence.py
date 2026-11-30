@@ -1,5 +1,6 @@
 import os
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from fastapi.testclient import TestClient
@@ -34,6 +35,24 @@ class FakePresenceStore:
         if path.endswith("astra_get_ephemeral_worker_presence"):
             return self.presence_result
         raise AssertionError("Unexpected RPC")
+
+
+class WorkerPresenceMigrationTests(unittest.TestCase):
+    def test_enrollment_requires_existing_owner_approved_fresh_gpu(self):
+        migration_path = Path(__file__).resolve().parent.parent / "migrations" / "0024_astra_ephemeral_worker_presence.sql"
+        sql = migration_path.read_text(encoding="utf-8")
+        self.assertIn("references public.astra_gpu_devices(host_id, gpu_uuid)", sql)
+        self.assertIn("d.enabled = true", sql)
+        self.assertIn("d.observed_at > now() - interval '30 seconds'", sql)
+        self.assertIn("d.quarantined_until is null or d.quarantined_until <= now()", sql)
+        self.assertIn("for share", sql.lower())
+
+    def test_presence_migration_does_not_enable_or_create_gpu_inventory(self):
+        migration_path = Path(__file__).resolve().parent.parent / "migrations" / "0024_astra_ephemeral_worker_presence.sql"
+        sql = migration_path.read_text(encoding="utf-8").lower()
+        self.assertNotIn("insert into public.astra_gpu_devices", sql)
+        self.assertNotIn("set enabled = true", sql)
+        self.assertNotIn("set quarantined_until = null", sql)
 
 
 class WorkerPresenceApiTests(unittest.TestCase):
