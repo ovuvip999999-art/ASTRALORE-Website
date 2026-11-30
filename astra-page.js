@@ -1290,6 +1290,8 @@ function renderAnswer(container, text) {
         if (status) status.textContent = "DOCUMENT NOT FOUND · REATTACH FILE";
       } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
         if (status) status.textContent = "DOCUMENT NOT LINKED TO CLOUD CHAT";
+      } else if (data.availability?.state === "offline") {
+        if (status) status.textContent = "IMAGE GENERATION OFFLINE";
       } else if (status) {
         status.textContent = "ONLINE";
       }
