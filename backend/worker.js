@@ -415,7 +415,7 @@ export default {
       if (creativeIntent?.intent === "generate_image") {
         const unavailable = reply => json({ reply }, 200, origin);
         if (env.ASTRA_CREATIVE_ENABLED !== "true") {
-          return unavailable("I understand you want an image, but ASTRA image generation is currently paused while its GPU worker and safety services are being completed. No generation job was submitted.");
+          return unavailable("The image-generation server is currently offline. Please try again later.");
         }
         if (typeof env.ASTRA_CREATIVE_OWNER_USER_ID !== "string" ||
             authenticatedUser.id !== env.ASTRA_CREATIVE_OWNER_USER_ID.trim()) {
