@@ -1,6 +1,9 @@
 const JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TERMINAL = new Set(["succeeded", "failed", "cancelled", "canceled", "expired"]);
-const ACTIVE = new Set(["queued", "pending", "claimed", "reserved", "starting", "running", "processing"]);
+const ACTIVE = new Set([
+  "queued", "pending", "waiting", "waiting_for_worker", "worker_offline",
+  "offline", "claimed", "reserved", "starting", "running", "processing", "retrying"
+]);
 
 function safeAssetUrl(value) {
   if (typeof value !== "string" || value.length > 4096) return null;
@@ -104,12 +107,19 @@ export function createQueueClient({ apiUrl, getAccessToken, fetchImpl = globalTh
         throw new Error(message.slice(0, 240));
       }
       await new Promise((resolve, reject) => {
-        const timer = setTimeout(resolve, pollIntervalMs);
+        const finish = () => {
+          if (signal) signal.removeEventListener("abort", abort);
+          resolve();
+        };
+        const abort = () => {
+          clearTimeout(timer);
+          if (signal) signal.removeEventListener("abort", abort);
+          reject(new DOMException("Queue tracking cancelled.", "AbortError"));
+        };
+        const timer = setTimeout(finish, pollIntervalMs);
         if (signal) {
-          signal.addEventListener("abort", () => {
-            clearTimeout(timer);
-            reject(new DOMException("Queue tracking cancelled.", "AbortError"));
-          }, { once: true });
+          if (signal.aborted) abort();
+          else signal.addEventListener("abort", abort, { once: true });
         }
       });
     }
