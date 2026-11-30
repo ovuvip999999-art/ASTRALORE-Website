@@ -944,3 +944,10 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - No feature flags were enabled, no deployment or migration was performed, and no paid service or secret was added.
 - CI for `a68d599dba8a3c9740705d5bcb6fc71cf86f69c8` was pending at checkpoint authoring time. This commit is not considered verified until all workflow jobs pass.
 - Remaining proof: CI, then live signed-in Worker-to-queue integration with all gates still disabled (expected fail-closed response); later live generation requires separately approved persistent GPU, real moderation, private storage, and owner-approved configuration.
+
+
+### Follow-up validation notes
+
+- CI first caught that the direct descriptive-prompt regex had been double-escaped; corrected it in commit `1b9156666162e03e66d2a901f682ccd74c43682b`.
+- The earlier pilot-order test was also scoped to the legacy fixed-prompt handler so the new queue handler's quota reservation does not confuse a source-order assertion.
+- Re-run CI on the latest branch head before treating this milestone as verified.
