@@ -19,6 +19,7 @@ const catalog = [{
 test("candidate filter catches common natural-language image requests", () => {
   assert.equal(isImageIntentCandidate("Create an image of Saturn"), true);
   assert.equal(isImageIntentCandidate("Draw a blue planet wallpaper"), true);
+  assert.equal(isImageIntentCandidate("A cinematic image of Saturn with its rings"), true);
   assert.equal(isImageIntentCandidate("Explain how image generation works"), false);
   assert.equal(isImageIntentCandidate("I like this picture"), false);
 });
