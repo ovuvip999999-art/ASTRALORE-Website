@@ -902,3 +902,13 @@ The free Colab T4 is a CUDA-capable interactive notebook, but it is not an autho
 5. Record the actual model revision, dependency versions, GPU/VRAM, settings, latency, and output digest.
 
 Until these criteria pass, ASTRA image/video generation remains disabled and no first-generation milestone is claimed. Video remains a later, separate experiment after the image path is proven.
+
+
+## GPU capacity and automatic generation decision — 30 November 2026
+
+- Added [ASTRA-GPU-CAPACITY-AND-AUTOMATION-DECISION.md](./ASTRA-GPU-CAPACITY-AND-AUTOMATION-DECISION.md) (commit `5d56f725ba3d35326a5af701a16d0f57be05bf93`).
+- Architecture decision: ASTRA chat submits authenticated durable jobs; independently supervised persistent GPU workers claim them; the browser/Worker never waits synchronously for inference.
+- Colab free T4 is experiment-only. Do not automate notebook keep-alive/reconnect or present Colab as a persistent service. Without a healthy worker, ASTRA must show a truthful waiting/offline state.
+- No paid compute, deployment, migrations, secrets, generation flags, or production settings were changed.
+- This is a documentation-only commit. No workflow run was returned for this commit; do not claim CI passed for it. The previous successful run remains tied to its own tested code commit.
+- Next: audit the current Worker-to-queue and frontend async job lifecycle against the decision, then add no-worker/worker-heartbeat integration coverage while keeping generation disabled.
