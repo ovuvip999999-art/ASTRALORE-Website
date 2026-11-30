@@ -932,3 +932,15 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - The Node suite ran 68 tests with 68 passing and zero failures. The model-server suite ran 416 tests with 55 expected skips; the Windows CPU job also completed successfully.
 - The syntax job confirms browser JavaScript syntax, queue proxy syntax, and the full Node test suite. These tests are mocked/unit validation, not live queue, GPU, moderation, storage, or browser E2E proof.
 - The latest documentation-only checkpoint update is separate from the code commit validated by CI; do not treat the documentation commit itself as a tested code revision.
+
+
+## Natural-language image intent → gated queue contract — 30 November 2026
+
+- Added `backend/creative-intent.mjs` and `backend/creative-intent.test.mjs`. The lightweight candidate filter avoids an extra model call for ordinary chat; a structured ASTRA classifier then distinguishes explicit image-creation requests from discussion/questions about images.
+- The classifier is allowed to return only intent and aspect ratio. The original user message—not model-generated rewritten text—is used as the image prompt.
+- Added trusted server-side model selection from `ASTRA_IMAGE_MODEL_ID` and `ASTRA_MODEL_CATALOG_JSON`. The builder requires an explicitly enabled image model with declared ratio and sufficient dimensions; it never guesses a model or silently falls back.
+- Updated `backend/worker.js` (commit `a68d599dba8a3c9740705d5bcb6fc71cf86f69c8`) to moderate the original prompt, enforce the existing creative-owner restriction, reserve the image allowance, and submit an idempotent create action through the existing gated queue proxy. Immediate queue rejection releases the reservation.
+- On accepted queue creation, Worker returns a structured `queueJob` with a conversational reply; the existing chat frontend polls and renders the private image inline. When the feature, model, moderation, quota, or queue is not ready, ASTRA returns a truthful chat reply and submits no job.
+- No feature flags were enabled, no deployment or migration was performed, and no paid service or secret was added.
+- CI for `a68d599dba8a3c9740705d5bcb6fc71cf86f69c8` was pending at checkpoint authoring time. This commit is not considered verified until all workflow jobs pass.
+- Remaining proof: CI, then live signed-in Worker-to-queue integration with all gates still disabled (expected fail-closed response); later live generation requires separately approved persistent GPU, real moderation, private storage, and owner-approved configuration.
