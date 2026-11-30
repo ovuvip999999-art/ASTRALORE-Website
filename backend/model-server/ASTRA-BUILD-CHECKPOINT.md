@@ -951,3 +951,13 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - CI first caught that the direct descriptive-prompt regex had been double-escaped; corrected it in commit `1b9156666162e03e66d2a901f682ccd74c43682b`.
 - The earlier pilot-order test was also scoped to the legacy fixed-prompt handler so the new queue handler's quota reservation does not confuse a source-order assertion.
 - Re-run CI on the latest branch head before treating this milestone as verified.
+
+
+
+## Colab availability response — 30 November 2026
+
+- Updated the natural-language image request path in `backend/worker.js`: while `ASTRA_CREATIVE_ENABLED` is not explicitly enabled, ASTRA now replies exactly: **“The image-generation server is currently offline. Please try again later.”**
+- This path returns a normal chat response and does not submit a queue job, reserve image quota, or claim that generation has started.
+- Colab is not yet connected as a remote worker. The existing `notebook_image_experiment.py` is a manual, fixed-prompt local experiment; it is not an authenticated HTTP worker and must not be exposed through an improvised public tunnel.
+- A real Colab bridge still requires a separately designed authenticated worker-registration/heartbeat and job protocol, plus compatible execution, moderation, private storage, cancellation, and lease-loss handling. The existing production worker requires Docker and GPU-host identity controls that the tested Colab session did not satisfy.
+- No Colab endpoint, tunnel, secret, migration, deployment, paid resource, or generation flag was added or enabled. Do not claim Colab online until a real authenticated heartbeat from a validated worker is observed.
