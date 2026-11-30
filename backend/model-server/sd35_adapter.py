@@ -143,11 +143,11 @@ class SD35MediumAdapter:
                 local_files_only=True,
                 use_safetensors=True,
             )
-            # Offload is intentionally required; SD3-family pipelines have
-            # multiple text encoders and can exceed commodity GPU memory.
-            offload = getattr(pipeline, "enable_model_cpu_offload", None)
+            # Sequential offload is required for the constrained free-GPU
+            # experiment: it minimizes peak VRAM across SD3.5's encoders and transformer.
+            offload = getattr(pipeline, "enable_sequential_cpu_offload", None)
             if not callable(offload):
-                raise SD35AdapterError("The installed Diffusers pipeline lacks required CPU offload support.")
+                raise SD35AdapterError("The installed Diffusers pipeline lacks required sequential CPU offload support.")
             offload()
             progress = getattr(pipeline, "set_progress_bar_config", None)
             if callable(progress):
