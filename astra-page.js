@@ -285,13 +285,13 @@ function renderAnswer(container, text) {
       .replace(/\\+(?=`|<|>)/g, "")
       .replace(/^\\#/g, "#");
 
-    const heading = cleanLine.match(/^#{1,4}\s+(.+)$/);
+    const heading = cleanLine.match(/^(#{1,6})\s+(.+)$/);
 
     if (heading) {
       resetBlocks();
 
-      const h = document.createElement("h4");
-      appendInline(h, heading[1]);
+      const h = document.createElement("h" + Math.min(6, heading[1].length));
+      appendInline(h, heading[2]);
       container.appendChild(h);
       return;
     }
