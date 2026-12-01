@@ -76,9 +76,11 @@ test("creative prompts are validated and Image Studio uses the private queue", a
   assert.match(worker, /generate-video/);
   assert.match(worker, /ASTRA video generation failed/);
   assert.match(worker, /ASTRA Image Studio prompt moderation unavailable/);
-  assert.match(html, /SUBMIT TO ASTRA GPU/);
+  assert.match(html, /GENERATE IMAGE/);
   assert.match(html, /private GPU queue/i);
-  assert.match(html, /id="astraImagePrompt"[^>]*readonly/);
+  assert.doesNotMatch(html, /id="astraImagePrompt"[^>]*readonly/);
+  assert.match(html, /option value="9:16"/);
+  assert.match(html, /option value="16:9"/);
   assert.match(studio, /createQueueClient/);
   assert.match(studio, /waitForCompletion\(jobId/);
   assert.match(studio, /ASTRA PRIVATE GPU/);
