@@ -14,6 +14,16 @@ class EphemeralWorkerApiAuthMigrationTests(unittest.TestCase):
         self.assertIn("astra_create_worker_enrollment_code(text,text,integer,text)", sql)
         self.assertIn("grant execute on function public.astra_create_worker_enrollment_code", sql)
 
+
+    def test_migration_function_bodies_have_balanced_dollar_quotes(self):
+        path = Path(__file__).resolve().parent.parent / "migrations" / "0025_astra_ephemeral_worker_api_auth.sql"
+        sql = path.read_text(encoding="utf-8").lower()
+        self.assertEqual(sql.count("$func$"), 6)
+        self.assertEqual(sql.count("create or replace function public.astra_authenticate_ephemeral_worker("), 1)
+        self.assertIn("p_gpu_uuid !~ '^gpu-[a-fa-f0-9-]{16,80}$'", sql)
+        self.assertIn("as $func$\ndeclare", sql)
+        self.assertNotIn("80}$-- live session", sql)
+
     def test_auth_rpc_requires_live_session_and_approved_fresh_gpu(self):
         path = Path(__file__).resolve().parent.parent / "migrations" / "0025_astra_ephemeral_worker_api_auth.sql"
         sql = path.read_text(encoding="utf-8").lower()
