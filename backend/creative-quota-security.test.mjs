@@ -20,3 +20,13 @@ test("creative refund RPC is executable only by service_role", () => {
   assert.match(migration, /grant execute on function public\.astra_release_creative_usage\(uuid, text\)\s+to service_role/i);
   assert.doesNotMatch(migration, /auth\.uid\(\)/i);
 });
+
+test("first-image pilot migration drops the prior OUT-parameter shape before recreating it", async () => {
+  const quotaMigration = await readFile(
+    new URL("./migrations/0022_astra_first_image_pilot_limit.sql", import.meta.url),
+    "utf8"
+  );
+  const dropAt = quotaMigration.indexOf("drop function if exists public.astra_reserve_creative_usage(uuid, text)");
+  const createAt = quotaMigration.indexOf("create or replace function public.astra_reserve_creative_usage(");
+  assert.ok(dropAt >= 0 && createAt > dropAt);
+});

@@ -1,6 +1,8 @@
 -- ASTRA first-image pilot: reserve at most one image per account per UTC day.
 -- Keep the conservative shared estimated-spend ceiling and server-side accounting.
 
+drop function if exists public.astra_reserve_creative_usage(uuid, text);
+
 create or replace function public.astra_reserve_creative_usage(
   p_user_id uuid,
   p_kind text
