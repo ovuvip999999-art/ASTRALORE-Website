@@ -1699,3 +1699,15 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 @media (prefers-reduced-motion: reduce) {
   .astra-message-actions.astra-assistant-actions, .astra-message-action-menu { animation: none; transition: none; }
 }
+
+
+/* ASTRA V1 — explicit, user-controlled voice conversation */
+.astra-voice-button{min-width:58px;height:53px;padding:0 12px;border:1px solid #a88bea66;border-radius:8px;background:#8060c526;color:#e5dcff;font:10px 'DM Mono',monospace;letter-spacing:.08em;cursor:pointer;transition:border-color .2s,background .2s,transform .2s}
+.astra-voice-button:hover:not(:disabled){border-color:#c3aaff;background:#8060c54a}
+.astra-voice-button[aria-pressed="true"]{border-color:#bda4ff;background:linear-gradient(135deg,#8966df55,#5267d955);box-shadow:0 0 18px #8966df35}
+.astra-voice-button:disabled{opacity:.42;cursor:not-allowed}
+.astra-voice-mic{min-width:53px;font-size:20px}
+.astra-voice-mic.is-listening{border-color:#f1a5c6;background:#a83c7255;box-shadow:0 0 20px #d45b9b55;animation:astra-voice-pulse 1.1s ease-in-out infinite alternate}
+@keyframes astra-voice-pulse{to{box-shadow:0 0 30px #d45b9b88}}
+@media(max-width:560px){.astra-voice-button{min-width:48px;height:47px;padding:0 9px;font-size:9px}.astra-voice-mic{min-width:45px;font-size:18px}}
+@media(prefers-reduced-motion:reduce){.astra-voice-mic.is-listening{animation:none}}
