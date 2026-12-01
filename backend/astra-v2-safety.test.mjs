@@ -88,6 +88,7 @@ test("creative prompts are validated and Image Studio uses the private queue", a
   assert.match(studio, /ASTRA PRIVATE GPU/);
   const page = await read("../astra-page.js");
   assert.match(page, /isClearImageGenerationRequest/);
+  assert.match(page, /directPrompt/);
   assert.match(page, /health\/creative/);
   assert.match(studio, /localStorage\.setItem/);
   assert.match(studio, /resumePendingImageJob/);
