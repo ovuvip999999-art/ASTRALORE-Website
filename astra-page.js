@@ -627,6 +627,19 @@ function renderAnswer(container, text) {
     if (who === "bot") {
       const actions = document.createElement("div");
       actions.className = "astra-message-actions astra-assistant-actions";
+
+      const menuToggle = document.createElement("button");
+      menuToggle.type = "button";
+      menuToggle.className = "astra-message-menu-toggle";
+      menuToggle.dataset.astraMenuToggle = "true";
+      menuToggle.setAttribute("aria-label", "More response actions");
+      menuToggle.setAttribute("aria-expanded", "false");
+      menuToggle.title = "More actions";
+      menuToggle.innerHTML = '<span></span><span></span><span></span>';
+
+      const menu = document.createElement("div");
+      menu.className = "astra-message-action-menu";
+      menu.hidden = true;
       [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -634,8 +647,17 @@ function renderAnswer(container, text) {
         button.dataset.astraAction = action;
         button.setAttribute("aria-label", labelText + " ASTRA response");
         button.textContent = labelText;
-        actions.appendChild(button);
+        menu.appendChild(button);
       });
+
+      menuToggle.addEventListener("click", event => {
+        event.stopPropagation();
+        const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+        menuToggle.setAttribute("aria-expanded", String(!isOpen));
+        menu.hidden = isOpen;
+        actions.classList.toggle("is-open", !isOpen);
+      });
+      actions.append(menuToggle, menu);
       bubble.appendChild(actions);
     }
     if (who === "user" && Number.isInteger(messageIndex)) {
@@ -1554,10 +1576,12 @@ function renderAnswer(container, text) {
 
 
   chat.addEventListener("click", async event => {
+    const menuToggle = event.target.closest("[data-astra-menu-toggle]");
+    if (menuToggle) return;
     const action = event.target.closest("[data-astra-action]");
     if (!action) return;
     event.stopPropagation();
-    const operation = action.dataset.astraAction;
+    const operation = action.dataset.astraAction;\n    const actionMenu = action.closest(".astra-message-action-menu");\n    if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     const bubble = action.closest(".astra-message");
     const responseContent = bubble?.querySelector(".astra-message-content");
     const responseClone = responseContent?.cloneNode(true);
