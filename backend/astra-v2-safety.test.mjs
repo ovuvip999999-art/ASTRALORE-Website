@@ -85,8 +85,8 @@ test("image pilot checks owner, fixed prompt, quota, prompt safety, and output s
   const fixedPromptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
   const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)");
   const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")', promptSafety);
-  const imageGeneration = worker.indexOf("provider.generateImage(");
-  const imageSafety = worker.indexOf("moderateGeneratedImage(env, generated)");
+  const imageGeneration = worker.indexOf("provider.generateImage(", promptSafety);
+  const imageSafety = worker.indexOf("moderateGeneratedImage(env, generated)", imageGeneration);
   const successResponse = worker.indexOf("remainingToday: quota.remaining", imageSafety);
 
   assert.ok(ownerCheck >= 0);
