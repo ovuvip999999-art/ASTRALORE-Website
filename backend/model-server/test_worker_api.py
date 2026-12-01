@@ -266,6 +266,18 @@ class WorkerApiTests(unittest.TestCase):
         rpc = next(call for call in self.store.calls if call[0] == "rpc")
         self.assertEqual(rpc[2]["p_session_token_hash"], hashlib.sha256(token.encode("utf-8")).hexdigest())
 
+    def test_ephemeral_worker_keeps_owner_assigned_public_origin(self):
+        token = "ephemeral-public-session-token-" + "d" * 64
+        self.store.ephemeral_auth_result = [{
+            "request_origin": "public", "host_id": "test-host", "gpu_uuid": GPU_UUID,
+        }]
+        with patch.dict(os.environ, {"ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED": "true"}):
+            response = self.client.post(
+                "/internal/v1/worker/claim", json=self.claim_body(), headers=self.headers(token)
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(self.store.claim_args["request_origin"], "public")
+
     def test_ephemeral_session_cannot_claim_with_mismatched_gpu(self):
         token = "ephemeral-session-token-" + "b" * 64
         with patch.dict(os.environ, {"ASTRA_EPHEMERAL_WORKER_AUTH_ENABLED": "true"}):
