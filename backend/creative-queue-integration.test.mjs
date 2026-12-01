@@ -187,3 +187,69 @@ test("direct queue create is rejected even for an authenticated owner when every
     testCase.restore();
   }
 });
+
+test("Image Studio request passes owner auth and prompt moderation before private queue submission", async () => {
+  const testCase = setup({
+    requestBody: {
+      creativeAction: { operation: "generate-image", prompt: PROMPT, aspectRatio: "1:1" },
+      costAcknowledged: true
+    }
+  });
+  try {
+    const response = await testCase.run();
+    assert.equal(response.status, 202);
+    const data = await response.json();
+    assert.equal(data.queueJob.job_id, JOB_ID);
+    assert.equal(data.remainingToday, 1);
+    const reserve = testCase.calls.find(call => call.url.endsWith("/rpc/astra_reserve_creative_usage"));
+    const create = testCase.calls.find(call => call.url === "https://private-model.example/v1/public/jobs");
+    assert.ok(reserve, "Image Studio must reserve quota before queue submission");
+    assert.ok(create, "Image Studio must submit to the private model queue");
+    const forwarded = JSON.parse(create.options.body);
+    assert.equal(forwarded.brief.prompt, PROMPT);
+    assert.match(forwarded.idempotency_key, /^astra-studio-/);
+  } finally {
+    testCase.restore();
+  }
+});
+
+test("unsafe Image Studio prompt is rejected without quota reservation or queue submission", async () => {
+  const testCase = setup({
+    promptVerdict: "unsafe",
+    requestBody: {
+      creativeAction: { operation: "generate-image", prompt: PROMPT, aspectRatio: "1:1" },
+      costAcknowledged: true
+    }
+  });
+  try {
+    const response = await testCase.run();
+    assert.equal(response.status, 400);
+    const data = await response.json();
+    assert.match(data.error, /safety check did not approve/i);
+    assert.equal(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")), false);
+    assert.equal(testCase.calls.some(call => call.url === "https://private-model.example/v1/public/jobs"), false);
+  } finally {
+    testCase.restore();
+  }
+});
+
+test("Image Studio releases quota when the private queue rejects a job", async () => {
+  const testCase = setup({
+    queueStatus: 503,
+    requestBody: {
+      creativeAction: { operation: "generate-image", prompt: PROMPT, aspectRatio: "1:1" },
+      costAcknowledged: true
+    }
+  });
+  try {
+    const response = await testCase.run();
+    assert.equal(response.status, 503);
+    const data = await response.json();
+    assert.match(data.error, /private generation queue/i);
+    assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")));
+    assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")));
+  } finally {
+    testCase.restore();
+  }
+});
+
