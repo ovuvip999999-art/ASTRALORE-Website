@@ -8,7 +8,7 @@ const AUTH = "Bearer astra-test-user-session";
 const SERVER_TOKEN = "private-astra-model-server-token-at-least-32-characters";
 const PROMPT = "Create an educational illustration of Saturn with its rings";
 
-function setup({ promptVerdict = "safe", queueStatus = 202 } = {}) {
+function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null } = {}) {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -83,7 +83,7 @@ function setup({ promptVerdict = "safe", queueStatus = 202 } = {}) {
       "Authorization": AUTH,
       "Content-Type": "application/json"
     },
-    body: JSON.stringify({ message: PROMPT })
+    body: JSON.stringify(requestBody || { message: PROMPT })
   });
 
   return {
@@ -151,6 +151,36 @@ test("queue rejection releases the reserved image allowance and does not claim a
     assert.equal(data.queueJob, undefined);
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")));
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")));
+  } finally {
+    testCase.restore();
+  }
+});
+
+
+test("direct queue create is rejected even for an authenticated owner when every readiness flag is true", async () => {
+  const testCase = setup({
+    requestBody: {
+      queueAction: {
+        operation: "create",
+        modality: "image",
+        modelId: "astra-sd35-medium",
+        aspectRatio: "1:1",
+        width: 1024,
+        height: 1024,
+        brief: { prompt: PROMPT, modality: "image", aspect_ratio: "1:1" },
+        idempotencyKey: "direct-create-0001",
+        costAcknowledged: true,
+        durationSeconds: null
+      }
+    }
+  });
+  try {
+    const response = await testCase.run();
+    assert.equal(response.status, 403);
+    const data = await response.json();
+    assert.match(data.error, /submitted through ASTRA chat/i);
+    assert.equal(testCase.calls.some(call => call.url === "https://private-model.example/v1/public/jobs"), false);
+    assert.equal(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")), false);
   } finally {
     testCase.restore();
   }
