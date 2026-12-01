@@ -547,7 +547,8 @@ export default {
         env,
         prompt,
         aspectRatio: creativeAction.aspectRatio,
-        idempotencyKey: "astra-studio-" + crypto.randomUUID()
+        idempotencyKey: "astra-studio-" + crypto.randomUUID(),
+        source: "astra-image-studio"
       });
       if (!queueCreateAction) {
         return json({ error: "ASTRA has no enabled self-hosted image model configured for this format. No job was submitted." }, 503, origin);
