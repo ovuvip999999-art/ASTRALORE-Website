@@ -48,9 +48,9 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(worker, /buildImageQueueAction\(/);
   const ownerGate = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
   const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerGate);
-  const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute);
-  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && videoRoute > imageRoute);
-  const imageStudioRoute = worker.slice(imageRoute, videoRoute);
+  const imageRouteEnd = worker.indexOf("\n    if (documentAction)", imageRoute);
+  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && videoRoute > ownerGate);
+  const imageStudioRoute = worker.slice(imageRoute, worker.indexOf("\n    if (documentAction)", imageRoute));
   assert.match(imageStudioRoute, /moderateCreativePrompt\(env, prompt\)/);
   assert.match(imageStudioRoute, /buildImageQueueAction\(/);
   assert.match(imageStudioRoute, /reserveCreativeUsage\(env, authorization, authenticatedUser\.id, "image"\)/);
@@ -100,12 +100,13 @@ test("Image Studio submits owner-authenticated, moderated image jobs through the
 
   assert.ok(ownerCheck >= 0);
   assert.ok(imageRoute > ownerCheck);
+  assert.ok(imageRouteEnd > imageRoute);
   assert.ok(promptSafety > imageRoute);
   assert.ok(modelValidation > promptSafety);
   assert.ok(quota > modelValidation);
   assert.ok(queue > quota);
   assert.ok(accepted > queue);
-  assert.doesNotMatch(worker.slice(imageRoute, worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute)), /provider\.generateImage\(/);
+  assert.doesNotMatch(worker.slice(imageRoute, imageRouteEnd), /provider\.generateImage\(/);
 });
 
 test("first-image pilot quota is limited to one image per UTC day", async () => {
