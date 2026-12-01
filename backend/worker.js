@@ -386,6 +386,14 @@ export default {
     if (!authenticatedUser) {
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
+    // Job creation must use the natural-language chat path above, which enforces
+    // project-owner access, prompt moderation, model-catalog policy and quota.
+    // The public queue action is intentionally limited to status/cancel/asset retrieval.
+    if (queueAction?.operation === "create") {
+      return json({
+        error: "Image jobs must be submitted through ASTRA chat so account, safety, model and quota checks cannot be bypassed."
+      }, 403, origin);
+    }
     if (queueAction) {
       const result = await forwardQueueAction(queueAction, { env, authorization });
       return json(result.body, result.status, origin);
