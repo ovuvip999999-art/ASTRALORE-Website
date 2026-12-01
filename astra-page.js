@@ -362,6 +362,22 @@ function renderAnswer(container, text) {
   if (codeLines !== null) {
     finishCodeBlock();
   }
+  if (typeof window.renderMathInElement === "function") {
+    try {
+      window.renderMathInElement(container, {
+        delimiters: [
+          { left: "$", right: "$", display: true },
+          { left: "\\\\[", right: "\\\\]", display: true },
+          { left: "\\\\(", right: "\\\\)", display: false },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false,
+        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+      });
+    } catch (error) {
+      console.warn("ASTRA math rendering unavailable", error);
+    }
+  }
 }
 
 
