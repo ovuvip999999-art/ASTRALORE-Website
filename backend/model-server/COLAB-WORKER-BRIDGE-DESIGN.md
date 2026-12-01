@@ -47,8 +47,10 @@ Repository code now includes:
 - Exact host/GPU binding and fresh, enabled, non-quarantined GPU checks on
   every ephemeral worker API authentication.
 
-The protocol is present in the repository and covered by automated tests. It
-has **not** been applied to Supabase or exercised against a live worker.
+The protocol is present in the repository and covered by automated tests. Its
+SQL migrations (0024 and 0025) are now applied to the connected ASTRALORE
+Supabase project. No GPU has been registered, and no live worker has enrolled
+or sent a heartbeat.
 
 See `ASTRA-EPHEMERAL-WORKER-ENROLLMENT-RUNBOOK.md` for migration order,
 owner approval prerequisites, one-time code issuance, and worker setup.
@@ -88,12 +90,12 @@ sandbox.
 ## Current state
 
 - Repository enrollment/presence/auth integration: implemented and CI-tested.
-- SQL migration validation on a live Supabase database: pending.
-- Owner-approved GPU and model profile: not configured/verified here.
+- SQL migrations 0001–0027: applied and recorded in live Supabase.
+- GPU inventory: empty; no owner-approved GPU or model profile exists.
 - Colab Docker/GPU sandbox compatibility: not verified; likely blocker on a
   normal free runtime until preflight proves otherwise.
 - Authenticated live heartbeat: not tested.
 - Worker loop and queue claims: not started.
 - Image/video generation: remains disabled.
-- No migration, secret, public tunnel, paid resource, or deployment has been
-  applied as part of this bridge work.
+- No enrollment secret has been issued, no public tunnel or paid resource has
+  been created, and no worker/generation deployment has been enabled.
