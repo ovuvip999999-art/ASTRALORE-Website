@@ -9,12 +9,21 @@
   const status = document.getElementById("astraStatus");
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
+  const voiceModeButton = document.getElementById("astraVoiceMode");
+  const voiceMicButton = document.getElementById("astraVoiceMic");
 
   const API_URL = typeof window.ASTRA_API_URL === "string"
     ? window.ASTRA_API_URL.trim()
     : "";
 
   if (!form || !input || !chat) return;
+
+  document.addEventListener("astra:voice-transcript", event => {
+    const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
+    if (!transcript || busy) return;
+    input.value = transcript;
+    send(transcript);
+  });
 
   if (window.ASTRAMemory) window.ASTRAMemory.ensureConversation();
   let history = window.ASTRAMemory ? window.ASTRAMemory.getCurrentMessages() : [];
@@ -1538,6 +1547,7 @@ function renderAnswer(container, text) {
 
       typing.remove();
       addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null);
+      if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
           url: completedQueueAsset.url,
