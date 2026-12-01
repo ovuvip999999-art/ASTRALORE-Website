@@ -1392,7 +1392,6 @@ function renderAnswer(container, text) {
       const typingContent = typing.querySelector(".astra-message-content");
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
-        typing.classList.remove("astra-message-loading");
         typingContent.textContent = partial;
         chat.scrollTop = chat.scrollHeight;
       });
