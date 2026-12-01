@@ -90,6 +90,9 @@
         payload.imageGeneration !== "private-queue") {
       throw new Error("ASTRA's preview backend is outdated. No image request was sent; update the private Worker first.");
     }
+    if (payload.enabled !== true) {
+      throw new Error("ASTRA's self-hosted image engine is paused until its GPU worker and safety checks are verified. No image request was sent.");
+    }
     return payload;
   }
 
