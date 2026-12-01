@@ -87,6 +87,7 @@ class MainActivity : Activity() {
                 super.onPageFinished(view, url)
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
+                    webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                     webView.postDelayed({ startVoiceRecognition() }, 450)
                 }
             }
@@ -100,7 +101,14 @@ class MainActivity : Activity() {
 
         textToSpeech = TextToSpeech(this) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
-            if (ttsReady) textToSpeech?.language = Locale("en", "IN")
+            if (ttsReady) {
+                textToSpeech?.language = Locale("en", "IN")
+                textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
+                    override fun onStart(utteranceId: String?) = dispatchVoiceStatus("ASTRA IS SPEAKING")
+                    override fun onDone(utteranceId: String?) = dispatchVoiceStatus("VOICE READY · TAP MIC TO SPEAK AGAIN")
+                    override fun onError(utteranceId: String?) = dispatchVoiceStatus("SPEECH PLAYBACK INTERRUPTED")
+                })
+            }
         }
 
         pendingVoiceActivation = intent?.getBooleanExtra("astra_voice_activation", false) == true
@@ -119,6 +127,7 @@ class MainActivity : Activity() {
             pendingVoiceActivation = true
             if (this::webView.isInitialized && webView.url != null) {
                 pendingVoiceActivation = false
+                webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                 webView.postDelayed({ startVoiceRecognition() }, 250)
             }
         }
@@ -143,6 +152,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
+        @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
                 if (ttsReady) textToSpeech?.speak(text.take(12000), TextToSpeech.QUEUE_FLUSH, Bundle(), "astra-reply")
