@@ -692,14 +692,14 @@ function renderAnswer(container, text) {
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
-    const target = /\\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\\b/i.test(value);
-    const action = /\\b(create|generate|draw|make|paint|render|illustrate|produce)\\b/i.test(value);
-    const informationQuestion = /\\b(how|what|why|explain|tutorial|code|script|example)\\b/i.test(value) && /\\?\\s*$/.test(value);
+    const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\\b/i.test(value);
+    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\\b/i.test(value);
+    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\\b/i.test(value) && /\?\\s*$/.test(value);
     return target && action && !informationQuestion;
   }
 
   async function verifyPrivateImageBackend() {
-    const healthUrl = API_URL.replace(/\\/+$/, "") + "/health/creative";
+    const healthUrl = API_URL.replace(/\/+$/, "") + "/health/creative";
     const response = await fetch(healthUrl, { method: "GET", headers: { "Accept": "application/json" } });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.apiVersion !== "astra-private-queue-v1" ||
@@ -1877,7 +1877,7 @@ function renderAnswer(container, text) {
       if (operation === "edit") {
         const nextTitle = window.prompt("Rename conversation:", item.title || "Conversation");
         if (nextTitle === null) return;
-        const clean = nextTitle.trim().replace(/\\s+/g, " ").slice(0, 90);
+        const clean = nextTitle.trim().replace(/\s+/g, " ").slice(0, 90);
         if (!clean) { if (status) status.textContent = "NAME CANNOT BE EMPTY"; return; }
         if (isCloud) await window.ASTRACloud.renameConversation(id, clean);
         else {
