@@ -1804,3 +1804,58 @@ body.astra-assistant-mode .astra-composer #astraVoiceMic{
   font-size:12px;
 }
 body.astra-assistant-mode .astra-composer #astraVoiceMic::before{content:"◉"}
+
+
+/* ASTRA compact navigation: keep archive and preferences behind the three-dot menu. */
+.astra-sidebar {
+  display: none !important;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 1001;
+  width: min(88vw, 360px);
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border-right: 1px solid rgba(177,146,242,.42);
+  box-shadow: 18px 0 60px rgba(0,0,0,.48);
+}
+body.astra-menu-open .astra-sidebar {
+  display: flex !important;
+}
+body.astra-menu-open::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(3,4,14,.68);
+  backdrop-filter: blur(5px);
+}
+.astra-menu-toggle {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(177,146,242,.48);
+  border-radius: 13px;
+  background: rgba(126,91,211,.17);
+  color: #e8ddff;
+  font: 700 25px/1 'Manrope',sans-serif;
+  cursor: pointer;
+}
+.astra-menu-toggle:hover,
+.astra-menu-toggle[aria-expanded="true"] {
+  background: rgba(126,91,211,.35);
+  border-color: #c3aaff;
+}
+.topbar { position: relative; z-index: 1002; }
+.topbar-actions { align-items: center; }
+@media(max-width:560px) {
+  .astra-sidebar { padding: 20px 16px; }
+  .topbar { flex-wrap: nowrap; }
+  .topbar-actions { width: auto; margin-left: auto; flex-wrap: nowrap; }
+  .topbar-actions .connection-status { display: none; }
+  .astra-menu-toggle { flex-basis: 40px; width: 40px; height: 40px; }
+}
