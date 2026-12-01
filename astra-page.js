@@ -1660,7 +1660,7 @@ function renderAnswer(container, text) {
 
   // Conversation actions live inside each archive row's contextual menu.
   function messagesToText(messages) {
-    return (messages || []).map(item => (item.role === "user" ? "YOU" : "ASTRA") + ":\n" + item.content).join("\n\n");
+    return (messages || []).map(item => (item.role === "user" ? "YOU" : "ASTRA") + ":\n" + stripImageJobMarker(item.content)).join("\n\n");
   }
 
   if (archiveList) archiveList.addEventListener("click", async event => {
