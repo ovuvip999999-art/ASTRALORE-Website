@@ -1606,3 +1606,96 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 
 .astra-message-content h5 { margin: 1em 0 .45em; color: #e8e0fa; font-size: 1.02em; }
 .astra-message-content h6 { margin: 1em 0 .4em; color: #d9cdef; font-size: .96em; }
+
+
+/* Assistant response actions: compact animated overflow menu, revealed on hover. */
+.astra-message-bot { position: relative; }
+.astra-message-actions.astra-assistant-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  opacity: 0;
+  transform: translateY(-5px) scale(.96);
+  transform-origin: top right;
+  transition: opacity .2s ease, transform .2s ease;
+  pointer-events: none;
+}
+.astra-message-bot:hover .astra-message-actions.astra-assistant-actions,
+.astra-message-bot:focus-within .astra-message-actions.astra-assistant-actions,
+.astra-message-actions.astra-assistant-actions.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.astra-message-menu-toggle {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid rgba(184,160,255,.34);
+  border-radius: 11px;
+  background: rgba(18,15,36,.88);
+  color: #eee8ff;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(0,0,0,.2);
+  backdrop-filter: blur(12px);
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.astra-message-menu-toggle:hover,
+.astra-message-menu-toggle[aria-expanded="true"] {
+  background: rgba(104,78,165,.48);
+  border-color: rgba(190,164,255,.75);
+  transform: translateY(-1px);
+}
+.astra-message-menu-toggle span {
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+}
+.astra-message-action-menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid rgba(184,160,255,.28);
+  border-radius: 12px;
+  background: rgba(17,14,34,.97);
+  box-shadow: 0 12px 34px rgba(0,0,0,.38);
+  backdrop-filter: blur(16px);
+  animation: astra-action-menu-in .16s ease both;
+}
+.astra-message-action-menu[hidden] { display: none; }
+.astra-message-action-menu .astra-message-action {
+  width: 100%;
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #ded6f1;
+  text-align: left;
+  font: 11px 'DM Mono',monospace;
+}
+.astra-message-action-menu .astra-message-action:hover,
+.astra-message-action-menu .astra-message-action.is-selected {
+  background: rgba(155,119,235,.18);
+  color: #fff;
+}
+@keyframes astra-action-menu-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (hover: none) {
+  .astra-message-actions.astra-assistant-actions { opacity: 1; transform: none; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-message-actions.astra-assistant-actions, .astra-message-action-menu { animation: none; transition: none; }
+}
