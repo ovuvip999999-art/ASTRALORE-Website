@@ -1,100 +1,153 @@
-/* ASTRA Voice V1 — browser-native speech, explicitly user-controlled. */
+/* ASTRA Voice V2 — user-started, hands-free turn-taking conversation. */
 (() => {
-  const modeButton = document.getElementById("astraVoiceMode");
   const micButton = document.getElementById("astraVoiceMic");
   const status = document.getElementById("astraVoiceStatus");
   const assistantRoleButton = document.getElementById("astraSetDefaultAssistant");
   const assistantCloseButton = document.getElementById("astraAssistantClose");
-  if (!modeButton || !micButton) return;
+  if (!micButton) return;
+
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-  const nativeAvailable = Boolean(window.AstraNativeVoice && typeof window.AstraNativeVoice.isAvailable === "function" && window.AstraNativeVoice.isAvailable());
+  const nativeAvailable = Boolean(window.AstraNativeVoice &&
+    typeof window.AstraNativeVoice.isAvailable === "function" &&
+    window.AstraNativeVoice.isAvailable());
   const supported = nativeAvailable || typeof Recognition === "function";
-  let voiceMode = false;
+
   let recognition = null;
   let listening = false;
-  function setStatus(message) { if (status) status.textContent = message; }
-  if (new URLSearchParams(window.location.search).get("assistant") === "1") document.body.classList.add("astra-assistant-mode");
+  let voiceConversation = false;
+  let restartPending = false;
+
+  function setStatus(message) {
+    if (status) status.textContent = message;
+    if (voiceConversation && /^VOICE READY|^ASTRA FINISHED SPEAKING/i.test(message)) {
+      restartListening();
+    }
+  }
+
+  function setButton(label, active = false) {
+    micButton.textContent = label;
+    micButton.classList.toggle("is-listening", active);
+    micButton.classList.toggle("is-conversation-active", voiceConversation);
+    micButton.setAttribute("aria-pressed", voiceConversation ? "true" : "false");
+    micButton.title = voiceConversation
+      ? "ASTRA voice conversation is active. Tap to stop."
+      : "Start a spoken conversation with ASTRA";
+  }
+
   function stopSpeaking() {
-    if (nativeAvailable) { try { window.AstraNativeVoice.stopSpeaking(); } catch {} }
+    if (nativeAvailable) {
+      try { window.AstraNativeVoice.stopSpeaking(); } catch {}
+    }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
-  function setListening(value) {
-    listening = value;
-    micButton.classList.toggle("is-listening", value);
-    micButton.setAttribute("aria-pressed", value ? "true" : "false");
-    micButton.textContent = value ? "STOP" : "MIC";
-    micButton.title = value ? "Stop listening" : "Tap to speak";
-  }
-  function setVoiceMode(value) {
-    voiceMode = Boolean(value);
-    modeButton.setAttribute("aria-pressed", voiceMode ? "true" : "false");
-    modeButton.textContent = voiceMode ? "VOICE ON" : "VOICE";
-    modeButton.title = voiceMode ? "Turn spoken replies off" : "Turn spoken replies on";
-    if (!voiceMode) stopSpeaking();
-    setStatus(voiceMode ? "SPOKEN REPLIES ON · MICROPHONE ONLY LISTENS WHEN YOU TAP IT"
-      : "VOICE REPLIES OFF · TAP VOICE TO ENABLE");
-  }
-  function startListening() {
-    if (!supported) {
-      setStatus("VOICE INPUT IS NOT SUPPORTED IN THIS BROWSER · TRY CHROME ON ANDROID");
-      return;
-    }
-    if (!voiceMode) setVoiceMode(true);
+
+  function stopListening() {
+    restartPending = false;
     if (nativeAvailable) {
-      if (listening) {
-        try { window.AstraNativeVoice.stopListening(); } catch {}
-        setListening(false);
-        setStatus("MICROPHONE STOPPED");
-        return;
-      }
-      setListening(true);
-      setStatus("LISTENING · SPEAK NOW");
-      window.AstraNativeVoice.startListening();
-      return;
-    }
-    if (listening) {
+      try { window.AstraNativeVoice.stopListening(); } catch {}
+    } else {
       try { recognition && recognition.stop(); } catch {}
-      setListening(false);
-      setStatus("MICROPHONE STOPPED");
+    }
+    listening = false;
+    setButton("TALK TO ASTRA");
+  }
+
+  function stopConversation(message = "VOICE CONVERSATION PAUSED") {
+    voiceConversation = false;
+    stopListening();
+    stopSpeaking();
+    setButton("TALK TO ASTRA");
+    setStatus(message);
+  }
+
+  function restartListening() {
+    if (!voiceConversation || listening || restartPending) return;
+    restartPending = true;
+    window.setTimeout(() => {
+      restartPending = false;
+      if (voiceConversation && !listening) beginListening();
+    }, 650);
+  }
+
+  function beginListening() {
+    if (!supported || listening || !voiceConversation) return;
+    stopSpeaking();
+    if (nativeAvailable) {
+      listening = true;
+      setButton("LISTENING · TAP TO STOP", true);
+      setStatus("LISTENING · SPEAK TO ASTRA");
+      try {
+        window.AstraNativeVoice.startListening();
+      } catch {
+        listening = false;
+        setStatus("MICROPHONE COULD NOT START");
+      }
       return;
     }
-    stopSpeaking();
+
     try {
       recognition = new Recognition();
       recognition.lang = "en-IN";
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
-      recognition.onstart = () => { setListening(true); setStatus("LISTENING · SPEAK NOW"); };
+      recognition.onstart = () => {
+        listening = true;
+        setButton("LISTENING · TAP TO STOP", true);
+        setStatus("LISTENING · SPEAK TO ASTRA");
+      };
       recognition.onresult = event => {
         const result = event.results && event.results[0] && event.results[0][0];
         const transcript = result ? result.transcript : "";
         if (typeof transcript === "string" && transcript.trim()) {
-          setStatus("VOICE INPUT RECEIVED · ASTRA IS RESPONDING");
+          listening = false;
+          setButton("ASTRA IS THINKING", true);
+          setStatus("ASTRA IS THINKING");
           document.dispatchEvent(new CustomEvent("astra:voice-transcript", {
             detail: { transcript: transcript.trim() }
           }));
         }
       };
       recognition.onerror = event => {
-        const error = event.error || "unknown error";
-        const message = error === "not-allowed"
-          ? "MICROPHONE PERMISSION DENIED · ALLOW IT IN YOUR BROWSER SETTINGS"
+        listening = false;
+        const error = event.error || "unknown";
+        setButton("TALK TO ASTRA", false);
+        setStatus(error === "not-allowed"
+          ? "MICROPHONE PERMISSION DENIED · ENABLE IT IN APP SETTINGS"
           : error === "no-speech"
-            ? "NO SPEECH DETECTED · TAP THE MIC AND TRY AGAIN"
-            : "VOICE INPUT INTERRUPTED · " + String(error).toUpperCase();
-        setStatus(message);
+            ? "I DIDN'T HEAR THAT · TAP TO TRY AGAIN"
+            : "VOICE INPUT INTERRUPTED · " + String(error).toUpperCase());
       };
-      recognition.onend = () => { setListening(false); recognition = null; };
+      recognition.onend = () => {
+        listening = false;
+        recognition = null;
+        if (voiceConversation && !restartPending) setButton("ASTRA IS THINKING", true);
+      };
       recognition.start();
     } catch (error) {
-      setListening(false);
+      listening = false;
+      setButton("TALK TO ASTRA");
       setStatus("COULD NOT START MICROPHONE · " + (error.message || "TRY AGAIN"));
     }
   }
+
+  function toggleConversation() {
+    if (!supported) {
+      setStatus("VOICE INPUT IS NOT SUPPORTED ON THIS DEVICE");
+      return;
+    }
+    if (voiceConversation) {
+      stopConversation();
+      return;
+    }
+    voiceConversation = true;
+    setButton("LISTENING · TAP TO STOP", true);
+    setStatus("ASTRA IS READY · SPEAK NOW");
+    beginListening();
+  }
+
   function speak(text) {
-    if (!voiceMode || (!nativeAvailable && (!("speechSynthesis" in window) ||
-        typeof window.SpeechSynthesisUtterance !== "function"))) return;
+    if (!voiceConversation) return;
     const fence = String.fromCharCode(96).repeat(3);
     const spoken = String(text || "")
       .split(fence).filter((part, index) => index % 2 === 0).join(" Code block omitted. ")
@@ -102,10 +155,18 @@
       .replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1")
       .replace(/[#*_|>]/g, " ")
       .replace(/\s+/g, " ").trim();
-    if (!spoken) return;
+    if (!spoken) {
+      restartListening();
+      return;
+    }
     if (nativeAvailable) {
-      window.AstraNativeVoice.speak(spoken.slice(0, 12000));
+      setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");
+      window.AstraNativeVoice.speak(spoken.slice(0, 12000));
+      return;
+    }
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      setStatus("SPOKEN REPLIES ARE NOT AVAILABLE");
       return;
     }
     stopSpeaking();
@@ -113,49 +174,80 @@
     utterance.lang = "en-IN";
     utterance.rate = 1;
     utterance.pitch = 1;
-    utterance.onstart = () => setStatus("ASTRA IS SPEAKING");
-    utterance.onend = () => setStatus("VOICE READY · TAP MIC TO SPEAK AGAIN");
+    utterance.onstart = () => {
+      setButton("ASTRA IS SPEAKING", true);
+      setStatus("ASTRA IS SPEAKING");
+    };
+    utterance.onend = () => {
+      setStatus("VOICE READY · SPEAK AGAIN");
+      restartListening();
+    };
     utterance.onerror = () => setStatus("SPEECH PLAYBACK INTERRUPTED");
     window.speechSynthesis.speak(utterance);
   }
+
   document.addEventListener("astra:native-voice-activated", () => {
     document.body.classList.add("astra-assistant-mode");
-    setVoiceMode(true);
+    voiceConversation = true;
+    setButton("LISTENING · TAP TO STOP", true);
   });
+
   document.addEventListener("astra:native-voice-transcript", event => {
-    const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
-    setListening(false);
-    if (transcript) document.dispatchEvent(new CustomEvent("astra:voice-transcript", { detail: { transcript } }));
+    const transcript = typeof event.detail?.transcript === "string"
+      ? event.detail.transcript.trim() : "";
+    listening = false;
+    if (transcript) {
+      setButton("ASTRA IS THINKING", true);
+      document.dispatchEvent(new CustomEvent("astra:voice-transcript", { detail: { transcript } }));
+    } else if (voiceConversation) {
+      restartListening();
+    }
   });
+
   document.addEventListener("astra:native-voice-status", event => {
-    if (typeof event.detail?.message === "string") setStatus(event.detail.message);
-    if (event.detail?.message && !/LISTENING/i.test(event.detail.message)) setListening(false);
+    const message = typeof event.detail?.message === "string" ? event.detail.message : "";
+    if (message) setStatus(message);
+    if (/LISTENING/i.test(message)) {
+      listening = true;
+      setButton("LISTENING · TAP TO STOP", true);
+    } else if (/ASTRA IS SPEAKING/i.test(message)) {
+      listening = false;
+      setButton("ASTRA IS SPEAKING", true);
+    } else if (/VOICE READY|ASTRA FINISHED SPEAKING/i.test(message)) {
+      listening = false;
+      setButton("ASTRA IS THINKING", true);
+    } else if (/INTERRUPTED|DENIED|COULD NOT|NOT AVAILABLE/i.test(message)) {
+      listening = false;
+      setButton("TALK TO ASTRA");
+    }
   });
+
   if (assistantRoleButton && nativeAvailable) {
     assistantRoleButton.hidden = false;
-    assistantRoleButton.textContent = window.AstraNativeVoice.isAssistantRole() ? "ASTRA IS DEFAULT ASSISTANT" : "SET AS DEFAULT ASSISTANT";
+    assistantRoleButton.textContent = window.AstraNativeVoice.isAssistantRole()
+      ? "ASTRA IS DEFAULT ASSISTANT" : "SET ASTRA AS DEFAULT ASSISTANT";
     assistantRoleButton.addEventListener("click", () => window.AstraNativeVoice.requestAssistantRole());
     document.addEventListener("astra:assistant-role-result", event => {
       if (typeof event.detail?.message === "string") setStatus(event.detail.message);
-      assistantRoleButton.textContent = event.detail?.granted ? "ASTRA IS DEFAULT ASSISTANT" : "SET AS DEFAULT ASSISTANT";
+      assistantRoleButton.textContent = event.detail?.granted
+        ? "ASTRA IS DEFAULT ASSISTANT" : "SET ASTRA AS DEFAULT ASSISTANT";
     });
   }
-  if (assistantCloseButton && nativeAvailable) assistantCloseButton.addEventListener("click", () => window.AstraNativeVoice.closeAssistant());
-  modeButton.addEventListener("click", () => setVoiceMode(!voiceMode));
-  micButton.addEventListener("click", startListening);
+
+  if (assistantCloseButton && nativeAvailable) {
+    assistantCloseButton.addEventListener("click", () => stopConversation("ASTRA CLOSED"));
+    assistantCloseButton.addEventListener("click", () => window.AstraNativeVoice.closeAssistant());
+  }
+
+  micButton.addEventListener("click", toggleConversation);
   micButton.disabled = !supported;
-  if (!supported) micButton.title = "Speech recognition is not supported in this browser";
+  setButton(supported ? "TALK TO ASTRA" : "VOICE NOT AVAILABLE");
+  if (!supported) setStatus("VOICE INPUT IS NOT SUPPORTED IN THIS BROWSER");
+
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      try { recognition && recognition.stop(); } catch {}
-      setListening(false);
-      stopSpeaking();
-    }
+    if (document.hidden) stopConversation("VOICE CONVERSATION PAUSED");
   });
-  window.addEventListener("pagehide", () => {
-    try { recognition && recognition.stop(); } catch {}
-    stopSpeaking();
-  });
+  window.addEventListener("pagehide", () => stopConversation("VOICE CONVERSATION PAUSED"));
+
   window.ASTRAVoice = { speak, stopSpeaking, isSupported: supported };
-  setVoiceMode(false);
 })();
