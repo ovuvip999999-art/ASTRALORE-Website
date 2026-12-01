@@ -105,6 +105,7 @@ export async function forwardQueueAction(action, {
   if (normalized.operation === "create" && (
     env.ASTRA_MODEL_RUNTIME_READY !== "true" ||
     env.ASTRA_MODERATION_READY !== "true" ||
+    env.ASTRA_WORKER_API_ENABLED !== "true" ||
     env.ASTRA_WORKER_PROCESS_READY !== "true" ||
     env.ASTRA_CREATIVE_GENERATION_APPROVED !== "true" ||
     env.ASTRA_COST_POLICY_APPROVED !== "true"
