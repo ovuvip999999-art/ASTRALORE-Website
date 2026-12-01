@@ -39,7 +39,7 @@
         chat.querySelectorAll(".astra-message").forEach(message => message.remove());
         history.slice(-100).forEach((item, offset) => {
           const index = history.length - Math.min(history.length, 100) + offset;
-          addMessage(item.content, item.role === "user" ? "user" : "bot", index);
+          renderStoredMessage(item, index);
         });
         if (welcome) welcome.hidden = history.length > 0;
         cloudReady = true;
@@ -365,7 +365,73 @@ function renderAnswer(container, text) {
 }
 
 
+  const IMAGE_JOB_MARKER_RE = /\s*\[\[ASTRA_IMAGE_JOB:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\]\]\s*$/i;
+  const activeImageRecoveries = new Set();
+
+  function readImageJobId(value) {
+    const match = typeof value === "string" ? value.match(IMAGE_JOB_MARKER_RE) : null;
+    return match ? match[1].toLowerCase() : null;
+  }
+
+  function stripImageJobMarker(value) {
+    return typeof value === "string" ? value.replace(IMAGE_JOB_MARKER_RE, "").trimEnd() : "";
+  }
+
+  function currentConversationKey() {
+    return cloudConversation?.id || window.ASTRAMemory?.getCurrentConversationId() || "";
+  }
+
+  async function createAuthenticatedQueueClient() {
+    const queueModule = await import("./astra-queue-client.mjs");
+    return queueModule.createQueueClient({
+      apiUrl: API_URL,
+      getAccessToken: async () => {
+        const session = window.ASTRASupabase
+          ? await window.ASTRASupabase.auth.getSession()
+          : null;
+        return session?.data?.session?.access_token || null;
+      }
+    });
+  }
+
+  async function recoverImageJob(jobId) {
+    if (!signedIn || !API_URL || activeImageRecoveries.has(jobId)) return;
+    activeImageRecoveries.add(jobId);
+    const conversationKey = currentConversationKey();
+    try {
+      const queueClient = await createAuthenticatedQueueClient();
+      const completion = await queueClient.waitForCompletion(jobId, {
+        pollIntervalMs: 3000,
+        timeoutMs: 10 * 60 * 1000,
+        onUpdate: queueStatus => {
+          if (currentConversationKey() === conversationKey && status) {
+            status.textContent = "RESUMING IMAGE · " + queueStatus.toUpperCase();
+          }
+        }
+      });
+      if (currentConversationKey() !== conversationKey) return;
+      addMessage("Your image is ready.", "bot", null, null, {
+        url: completion.asset.url,
+        mimeType: completion.asset.mimeType
+      });
+      if (status) status.textContent = "IMAGE RESTORED · CLOUD CHAT";
+    } catch (error) {
+      if (currentConversationKey() !== conversationKey) return;
+      if (status) status.textContent = "IMAGE JOB SAVED · REOPEN CHAT TO RETRY";
+    } finally {
+      activeImageRecoveries.delete(jobId);
+    }
+  }
+
+  function renderStoredMessage(item, index) {
+    const isUser = item.role === "user";
+    const jobId = isUser ? null : readImageJobId(item.content);
+    addMessage(isUser ? item.content : stripImageJobMarker(item.content), isUser ? "user" : "bot", index);
+    if (jobId) recoverImageJob(jobId);
+  }
+
   function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null) {
+    if (who === "bot") text = stripImageJobMarker(text);
     const bubble = document.createElement("div");
     bubble.className = "astra-message astra-message-" + who;
     if (who === "user" && Number.isInteger(messageIndex)) {
@@ -545,7 +611,7 @@ function renderAnswer(container, text) {
   if (history.length) {
     history.slice(-100).forEach((item, offset) => {
       const index = history.length - Math.min(history.length, 100) + offset;
-      addMessage(item.content, item.role === "user" ? "user" : "bot", index);
+      renderStoredMessage(item, index);
     });
     if (welcome) welcome.hidden = true;
   }
@@ -589,7 +655,10 @@ function renderAnswer(container, text) {
         message: question,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}) } : null,
-        history: history.slice(-9, -1),
+        history: history.slice(-9, -1).map(item => ({
+          ...item,
+          content: stripImageJobMarker(item.content)
+        })),
         memory: window.ASTRAMemory ? window.ASTRAMemory.getMemories().map(item => item.text) : [],
         conversationId: cloudConversation?.id || null
       })
@@ -1239,6 +1308,8 @@ function renderAnswer(container, text) {
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
+      let queueAssistantPersisted = false;
+      let persistedQueueReply = "";
       if (data.queueRequest) {
         if (data.queueRequest.operation !== "create") {
           throw new Error("ASTRA returned an unsupported queue request.");
@@ -1259,17 +1330,21 @@ function renderAnswer(container, text) {
       if (queueEnvelope) {
         const jobId = queueEnvelope.job_id || queueEnvelope.jobId || queueEnvelope.job?.id;
         if (typeof jobId !== "string") throw new Error("ASTRA returned a queue job without a valid job ID.");
+        if (status) status.textContent = "IMAGE REQUEST QUEUED · SAVING JOB";
+        persistedQueueReply = reply || "Your image request is queued. ASTRA will add the result here.";
+        const storedQueueReply = persistedQueueReply + "\n[[ASTRA_IMAGE_JOB:" + jobId.toLowerCase() + "]]";
+        const queueAssistantSequence = history.length;
+        history.push({ role: "assistant", content: storedQueueReply });
+        queueAssistantPersisted = true;
+        if (cloudReady && cloudConversation) {
+          await window.ASTRACloud.appendMessages(cloudConversation, [
+            { role: "assistant", content: storedQueueReply, sequence_no: queueAssistantSequence }
+          ]);
+        } else if (window.ASTRAMemory) {
+          window.ASTRAMemory.saveCurrentMessages(history);
+        }
         if (status) status.textContent = "IMAGE REQUEST QUEUED · WAITING FOR GPU";
-        const queueModule = await import("./astra-queue-client.mjs");
-        const queueClient = queueModule.createQueueClient({
-          apiUrl: API_URL,
-          getAccessToken: async () => {
-            const session = window.ASTRASupabase
-              ? await window.ASTRASupabase.auth.getSession()
-              : null;
-            return session?.data?.session?.access_token || null;
-          }
-        });
+        const queueClient = await createAuthenticatedQueueClient();
         const completion = await queueClient.waitForCompletion(jobId, {
           pollIntervalMs: 2500,
           timeoutMs: 10 * 60 * 1000,
@@ -1315,16 +1390,18 @@ function renderAnswer(container, text) {
       }
 
       const assistantSequence = history.length;
-      history.push({ role: "assistant", content: reply });
+      if (!queueAssistantPersisted) history.push({ role: "assistant", content: reply });
 
       if (!cloudReady && history.length > 500) {
         history.splice(0, history.length - 500);
       }
       if (window.ASTRACloud && cloudReady && cloudConversation) {
         try {
-          await window.ASTRACloud.appendMessages(cloudConversation, [
-            { role: "assistant", content: reply, sequence_no: assistantSequence }
-          ]);
+          if (!queueAssistantPersisted) {
+            await window.ASTRACloud.appendMessages(cloudConversation, [
+              { role: "assistant", content: reply, sequence_no: assistantSequence }
+            ]);
+          }
           await refreshCloudArchive();
         } catch (saveError) {
           if (status) status.textContent = "CLOUD SAVE ISSUE · " + (saveError.message || "RETRY LATER");        }
@@ -1346,7 +1423,9 @@ function renderAnswer(container, text) {
       if (status) status.textContent = "CONNECTION ISSUE";
       typing.remove();
       addMessage(
-        error.message || "Connection interrupted. Please try again.",
+        queueAssistantPersisted
+          ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
+          : (error.message || "Connection interrupted. Please try again."),
         "bot"
       );
     } finally {
@@ -1527,7 +1606,7 @@ function renderAnswer(container, text) {
     chat.querySelectorAll(".astra-message").forEach(message => message.remove());
     history.slice(-100).forEach((item, offset) => {
       const index = history.length - Math.min(history.length, 100) + offset;
-      addMessage(item.content, item.role === "user" ? "user" : "bot", index);
+      renderStoredMessage(item, index);
     });
     if (welcome) welcome.hidden = history.length > 0;
     renderArchive();
@@ -1548,7 +1627,7 @@ function renderAnswer(container, text) {
       chat.querySelectorAll(".astra-message").forEach(message => message.remove());
       history.slice(-100).forEach((item, offset) => {
         const index = history.length - Math.min(history.length, 100) + offset;
-        addMessage(item.content, item.role === "user" ? "user" : "bot", index);
+        renderStoredMessage(item, index);
       });
       if (welcome) welcome.hidden = history.length > 0;
       await refreshCloudArchive();
