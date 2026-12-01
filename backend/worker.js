@@ -90,7 +90,7 @@ function json(data, status, origin) {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Vary": "Origin"
     }
@@ -279,12 +279,24 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
         }
       });
+    }
+
+    if (request.method === "GET") {
+      const pathname = new URL(request.url).pathname;
+      if (pathname === "/health/creative") {
+        return json({
+          apiVersion: "astra-private-queue-v1",
+          imageGeneration: "private-queue",
+          enabled: env.ASTRA_CREATIVE_ENABLED === "true"
+        }, 200, origin);
+      }
+      return json({ error: "Method not allowed." }, 405, origin);
     }
 
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
