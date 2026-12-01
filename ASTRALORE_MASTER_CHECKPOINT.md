@@ -1185,3 +1185,14 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 
 - The checkpoint-only commits on top of the verified Windows/POSIX CPU suite also passed: push run `46236925828` and PR run `46236928434`, both with `syntax`, `model-server`, and `windows-cpu` jobs successful.
 - PR #20 remains open, draft, and unmerged; base `feature/astra-cloud-memory`, head `feature/astra-creative-skills`.
+
+
+## Natural-language image queue integration coverage — 1 December 2026
+
+- Added `backend/creative-queue-integration.test.mjs` in commit `1cd34b131e78602870eed2c5185bcf3d3c487d13`.
+- The mocked Cloudflare Worker integration test covers signed-in user verification, natural-language image-intent classification, prompt moderation, quota reservation, authenticated private-queue submission, and the structured `queueJob` response consumed by the existing ASTRA chat polling flow.
+- Negative-path coverage proves an unsafe prompt is rejected before quota reservation/queue submission, and a private-queue rejection releases the reserved image allowance instead of claiming a job was accepted.
+- CI push run `46623977401` and PR run `46623967538` both passed all three jobs: `syntax`, `model-server`, and `windows-cpu`.
+- This is mocked integration coverage only. It does not start a GPU, claim a real job, run inference, test live private storage/moderation, or prove a deployed Worker-to-model-server connection.
+- No migrations, secrets, deployment, production flags, paid resources, or generation settings were changed. PR #20 remains open/draft/unmerged.
+- Next no-Colab work: continue auditing durable chat/job recovery and worker-presence readiness, with the distinction that ephemeral presence alone does not authorize queue claims. Keep generation disabled until the persistent worker, moderation, storage, and approval gates are independently verified.
