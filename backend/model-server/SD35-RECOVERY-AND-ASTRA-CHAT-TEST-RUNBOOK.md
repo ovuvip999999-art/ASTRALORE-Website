@@ -36,11 +36,9 @@ Resume the verified local SD3.5 Medium model snapshot in a fresh Colab session w
 5. Run focused tests before any inference:
 
    ```bash
-   python -m unittest backend.model-server.test_sd35_adapter
-   python -m unittest backend.model-server.test_sd35_offline_preflight
+   cd backend/model-server
+   python -m unittest test_sd35_adapter test_sd35_offline_preflight
    ```
-
-   If the notebook's shell cannot import from the hyphenated directory, change into `backend/model-server` and run `python -m unittest test_sd35_adapter test_sd35_offline_preflight`.
 6. Do not run the image experiment until an authorized adult project owner has independently reviewed the exact Stability AI Community License terms for this pinned revision and the moderation/output-review plan is approved. A manifest boolean or a passing preflight is not proof of that review.
 7. Only after those independent approvals, the adult project owner can decide whether to run the existing fixed, benign, local-only notebook experiment. Keep output private and internal; its metadata correctly states that moderation was not performed. Do not publish or upload an unmoderated output.
 8. Preserve the original first-image files. Back up any separately authorized experiment output and metadata to a new folder, then verify its checksums.
