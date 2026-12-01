@@ -167,11 +167,13 @@
           ></textarea>
 
           
-          <button type="button" id="astraVoiceMic" class="astra-voice-button astra-voice-mic" aria-label="Call ASTRA for a spoken conversation" title="Start a spoken conversation; tap again to end" disabled>CALL ASTRA</button>
+          <button type="button" id="astraVoiceMic" class="astra-voice-button astra-voice-mic" aria-label="Start voice conversation" title="Start voice conversation" disabled>
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/></svg>
+          </button>
           <button type="submit" aria-label="Send message">↑</button>
         </form>
 
-        <p class="composer-note" id="astraVoiceStatus" aria-live="polite">TAP CALL ASTRA TO START A SPOKEN CONVERSATION · TAP AGAIN TO END</p>
+        <p class="composer-note" id="astraVoiceStatus" aria-live="polite">TAP THE MICROPHONE TO START VOICE · TAP AGAIN TO END</p>
         <p class="composer-note">ASTRA AI CAN MAKE MISTAKES. VERIFY IMPORTANT INFORMATION.</p>
       </footer>
 
