@@ -5,11 +5,13 @@ Branch: `feature/astra-creative-skills`
 
 ## Current status
 
-The repository now contains the short-lived enrollment, heartbeat, and worker
-API authentication path. This is code-complete and CI-tested, but it is not a
-live connection: migrations have not been applied, no GPU has been registered
-or owner-enabled, no enrollment code has been issued, and no worker has
-connected. Generation remains disabled.
+The repository contains the short-lived enrollment, heartbeat, and worker API
+authentication path. Migrations 0001–0027 have now been applied to the connected
+ASTRALORE Supabase project and recorded in its migration history. CI passed for
+the migration ACL hardening commit. The live GPU inventory is still empty:
+no GPU has been registered or owner-enabled, no model profile has been
+approved, no enrollment code has been issued, and no worker has connected.
+Generation remains disabled.
 
 ## Required database order
 
@@ -32,9 +34,10 @@ After applying, verify that these RPCs exist and are service-role-only:
 - `astra_get_ephemeral_worker_presence`
 - `astra_authenticate_ephemeral_worker`
 
-The SQL migrations have passed repository CI checks; they have **not** been
-executed against a live PostgreSQL/Supabase database. CI static checks are not
-a substitute for database validation.
+The live database now contains the enrollment and API-auth tables and RPCs.
+The migration chain is recorded through 0027. This does not prove a GPU host
+can enroll: that requires an owner-approved inventory row and a fresh server-
+side GPU observation.
 
 ## GPU approval prerequisites
 
@@ -108,8 +111,8 @@ host for production rather than weakening the security boundary.
 
 ## Explicitly not done
 
-- No Supabase migration has been applied.
-- No GPU inventory row or model profile has been enabled.
+- Supabase migrations 0001–0027 have been applied and recorded.
+- No GPU inventory row or model profile has been created or enabled.
 - No enrollment code or long-lived secret has been issued.
 - No Colab session has enrolled or sent a heartbeat.
 - No job has been claimed and no media has been generated.
