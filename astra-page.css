@@ -1711,3 +1711,5 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 @keyframes astra-voice-pulse{to{box-shadow:0 0 30px #d45b9b88}}
 @media(max-width:560px){.astra-voice-button{min-width:48px;height:47px;padding:0 9px;font-size:9px}.astra-voice-mic{min-width:45px;font-size:18px}}
 @media(prefers-reduced-motion:reduce){.astra-voice-mic.is-listening{animation:none}}
+
+#astraSetDefaultAssistant[hidden]{display:none}
