@@ -3,7 +3,7 @@ import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
 import { forwardQueueAction } from "./queue-proxy.mjs";
 import { moderateCreativePrompt, moderateGeneratedImage } from "./creative-safety.js";
-import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
+import { isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 
 const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
@@ -449,37 +449,51 @@ export default {
           return unavailable("I can't submit that image request because it did not pass ASTRA's prompt safety check.");
         }
 
-        const queueCreateAction = buildImageQueueAction({
-          env,
-          prompt: message,
-          aspectRatio: creativeIntent.aspectRatio,
-          idempotencyKey: "astra-" + crypto.randomUUID()
-        });
-        if (!queueCreateAction) {
-          return unavailable("ASTRA does not have an enabled image model configured for that format yet. No job was submitted.");
+        if (creativeIntent.aspectRatio !== "1:1") {
+          return unavailable("The current free Cloudflare image pilot supports square images only. Please request a 1:1 image.");
+        }
+
+        const provider = createCreativeProviderRegistry(env).get("image");
+        if (!provider) {
+          return unavailable("ASTRA's Cloudflare image provider is not configured. No image was generated.");
         }
 
         let quota;
         try {
           quota = await reserveCreativeUsage(env, authorization, authenticatedUser.id, "image");
         } catch (error) {
-          console.error("ASTRA queued image allowance check failed", String(error?.message || error).slice(0, 140));
-          return unavailable("ASTRA could not verify the image allowance. No job was submitted.");
+          console.error("ASTRA direct image allowance check failed", String(error?.message || error).slice(0, 140));
+          return unavailable("ASTRA could not verify the image allowance. No image was generated.");
         }
         if (!quota.allowed) {
-          return unavailable("The current ASTRA image allowance has been reached. No job was submitted.");
+          return unavailable("The current ASTRA image allowance has been reached. No image was generated.");
         }
 
-        const queued = await forwardQueueAction(queueCreateAction, { env, authorization });
-        const jobId = queued.body?.job_id || queued.body?.jobId || queued.body?.job?.id;
-        if (queued.status < 200 || queued.status >= 300 || typeof jobId !== "string") {
+        try {
+          const generated = await provider.generateImage({
+            prompt: message,
+            aspectRatio: creativeIntent.aspectRatio
+          });
+          const imageIsSafe = await moderateGeneratedImage(env, generated);
+          if (!imageIsSafe) {
+            await releaseCreativeUsage(env, authenticatedUser.id, "image");
+            console.warn("ASTRA direct image request rejected during visual safety review.");
+            return unavailable("The generated image did not pass ASTRA's visual safety review. Its allowance has been released.");
+          }
+          return json({
+            reply: "Here's the image you requested.",
+            generatedImage: {
+              image: generated.image,
+              mimeType: generated.mimeType
+            },
+            remainingToday: quota.remaining,
+            unlimited: quota.unlimited
+          }, 200, origin);
+        } catch (error) {
           await releaseCreativeUsage(env, authenticatedUser.id, "image");
-          return unavailable("ASTRA's generation queue is not ready or is temporarily unavailable. No job was submitted.");
+          console.error("ASTRA direct image generation or safety review failed", String(error?.message || error).slice(0, 180));
+          return unavailable("ASTRA could not safely complete that image request. Its allowance has been released where possible.");
         }
-        return json({
-          reply: "I've accepted your image request. I'll show the result here when a verified worker completes it.",
-          queueJob: queued.body
-        }, queued.status, origin);
       }
     }
 
