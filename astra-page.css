@@ -1473,3 +1473,130 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 
 /* ASTRA daily image allowance reset countdown */
 .astra-reset-countdown{margin-top:12px;padding:10px 11px;border:1px solid #a88bea55;border-radius:8px;background:linear-gradient(110deg,#8d6be51c,#ffffff06);color:#d9cbff;font:10px/1.6 'DM Mono',monospace;letter-spacing:.2px;overflow-wrap:anywhere}
+
+
+/* ASTRA chat refresh · streamed output, readable markdown and message controls */
+.astra-chat {
+  scroll-behavior: smooth;
+  overflow-anchor: auto;
+}
+.astra-message {
+  animation: astra-message-arrive .22s ease-out both;
+}
+@keyframes astra-message-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.astra-message-loading .astra-message-content::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: #b69cff;
+  animation: astra-cursor-blink .9s steps(2, start) infinite;
+}
+@keyframes astra-cursor-blink { to { visibility: hidden; } }
+.astra-message-content {
+  overflow-wrap: anywhere;
+  line-height: 1.78;
+}
+.astra-message-content > :first-child { margin-top: 0; }
+.astra-message-content > :last-child { margin-bottom: 0; }
+.astra-message-content h1,
+.astra-message-content h2,
+.astra-message-content h3,
+.astra-message-content h4 {
+  margin: 1.2em 0 .5em;
+  line-height: 1.3;
+  color: #eee8ff;
+  letter-spacing: -.025em;
+}
+.astra-message-content h1 { font-size: 1.5em; }
+.astra-message-content h2 { font-size: 1.3em; }
+.astra-message-content h3 { font-size: 1.12em; }
+.astra-message-content p { margin: .7em 0; }
+.astra-message-content ul,
+.astra-message-content ol { padding-left: 1.5em; margin: .7em 0; }
+.astra-message-content li { margin: .28em 0; padding-left: .15em; }
+.astra-message-content blockquote {
+  margin: .9em 0;
+  padding: .55em .9em;
+  border-left: 3px solid #9c7be8;
+  background: rgba(151, 119, 230, .08);
+  border-radius: 0 8px 8px 0;
+}
+.astra-message-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 14px 16px;
+  border: 1px solid rgba(169, 145, 226, .22);
+  border-radius: 11px;
+  background: rgba(5, 6, 17, .82);
+  line-height: 1.6;
+  tab-size: 2;
+}
+.astra-message-content :not(pre) > code {
+  padding: .13em .38em;
+  border: 1px solid rgba(169, 145, 226, .2);
+  border-radius: 5px;
+  background: rgba(151, 119, 230, .12);
+  font-size: .9em;
+}
+.astra-message-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: .9em 0;
+  font-size: .92em;
+}
+.astra-message-content th,
+.astra-message-content td {
+  padding: 8px 11px;
+  border: 1px solid rgba(169, 145, 226, .25);
+  text-align: left;
+}
+.astra-message-content th { background: rgba(151, 119, 230, .14); }
+.astra-message-content a { color: #c4aaff; text-underline-offset: 3px; }
+.astra-message-actions.astra-assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  opacity: .78;
+}
+.astra-assistant-actions .astra-message-action {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid rgba(173, 151, 230, .2);
+  border-radius: 7px;
+  background: rgba(255,255,255,.035);
+  color: #c9c0e2;
+  font: 10px/1.2 'DM Mono', monospace;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.astra-assistant-actions .astra-message-action:hover,
+.astra-assistant-actions .astra-message-action.is-selected {
+  border-color: rgba(180, 148, 255, .6);
+  background: rgba(155, 119, 235, .16);
+  color: #f0eaff;
+}
+.astra-assistant-actions .astra-message-action:focus-visible {
+  outline: 2px solid #b69cff;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .astra-message-actions.astra-assistant-actions { opacity: 1; }
+  .astra-assistant-actions .astra-message-action { min-height: 34px; }
+  .astra-message-content pre { padding: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-message, .astra-message-loading .astra-message-content::after {
+    animation: none !important;
+  }
+  .astra-chat { scroll-behavior: auto; }
+}
