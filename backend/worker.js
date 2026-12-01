@@ -243,15 +243,16 @@ async function reserveCreativeUsage(env, authorization, userId, kind) {
   };
 }
 
-async function releaseCreativeUsage(env, authorization, userId, kind) {
+async function releaseCreativeUsage(env, userId, kind) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
-  if (!baseUrl || !env.SUPABASE_ANON_KEY) return false;
+  const serviceRoleKey = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || typeof serviceRoleKey !== "string" || serviceRoleKey.length < 32) return false;
   try {
     const response = await fetch(baseUrl + "/rest/v1/rpc/astra_release_creative_usage", {
       method: "POST",
       headers: {
-        "apikey": env.SUPABASE_ANON_KEY,
-        "Authorization": authorization,
+        "apikey": serviceRoleKey,
+        "Authorization": "Bearer " + serviceRoleKey,
         "Content-Type": "application/json",
         "Accept": "application/json"
       },
@@ -464,7 +465,7 @@ export default {
         const queued = await forwardQueueAction(queueCreateAction, { env, authorization });
         const jobId = queued.body?.job_id || queued.body?.jobId || queued.body?.job?.id;
         if (queued.status < 200 || queued.status >= 300 || typeof jobId !== "string") {
-          await releaseCreativeUsage(env, authorization, authenticatedUser.id, "image");
+          await releaseCreativeUsage(env, authenticatedUser.id, "image");
           return unavailable("ASTRA's generation queue is not ready or is temporarily unavailable. No job was submitted.");
         }
         return json({
@@ -558,13 +559,13 @@ export default {
         });
         const imageIsSafe = await moderateGeneratedImage(env, generated);
         if (!imageIsSafe) {
-          await releaseCreativeUsage(env, authorization, authenticatedUser.id, "image");
+          await releaseCreativeUsage(env, authenticatedUser.id, "image");
           console.warn("ASTRA image pilot rejected an output during visual safety review.");
           return json({ error: "The generated image did not pass ASTRA's visual safety review. Its allowance has been released." }, 422, origin);
         }
         return json({ ...generated, remainingToday: quota.remaining, unlimited: false }, 200, origin);
       } catch (error) {
-        await releaseCreativeUsage(env, authorization, authenticatedUser.id, "image");
+        await releaseCreativeUsage(env, authenticatedUser.id, "image");
         console.error("ASTRA image generation or safety review failed", String(error?.message || error).slice(0, 180));
         return json({ error: "ASTRA could not safely complete that image request. Its allowance has been released where possible." }, 503, origin);
       }
