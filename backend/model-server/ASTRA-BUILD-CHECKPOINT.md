@@ -1030,3 +1030,10 @@ Read-only inspection of the connected ASTRALORE Supabase project after migration
 - `astra_generation_jobs`: 0 rows.
 - The durable queue, GPU inventory and worker-enrollment schema are present, but no GPU/worker/model profile is currently registered or approved.
 - The quota function is executable by `authenticated` and not by `anon`; its function body checks `auth.uid() = p_user_id`. The Supabase linter still reports a warning for authenticated execution of a SECURITY DEFINER function; this is an existing intentional RPC pattern with the ownership check, not a new grant to anonymous users.
+
+## Stale preview Worker protection — 2 December 2026
+
+- Added the versioned `GET /health/creative` endpoint, which identifies the private-queue image API without exposing secrets.
+- Image Studio and clear natural-language image-generation requests verify this API version before sending a generation request. A stale preview Worker that lacks the endpoint is rejected by the browser before it can receive an image prompt, preventing accidental use of the previously deployed Cloudflare FLUX Worker.
+- The health endpoint reports the creative enable flag but does not enable generation. Current checked-in preview config remains paused.
+- CI for this additional compatibility guard is running; the preceding code checkpoint passed all test jobs. No Worker redeployment was performed.
