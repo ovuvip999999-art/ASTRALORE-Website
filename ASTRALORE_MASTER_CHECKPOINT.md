@@ -1196,3 +1196,16 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - This is mocked integration coverage only. It does not start a GPU, claim a real job, run inference, test live private storage/moderation, or prove a deployed Worker-to-model-server connection.
 - No migrations, secrets, deployment, production flags, paid resources, or generation settings were changed. PR #20 remains open/draft/unmerged.
 - Next no-Colab work: continue auditing durable chat/job recovery and worker-presence readiness, with the distinction that ephemeral presence alone does not authorize queue claims. Keep generation disabled until the persistent worker, moderation, storage, and approval gates are independently verified.
+
+
+## Durable ASTRA image-job recovery — 1 December 2026
+
+- Updated `astra-page.js` so accepted image jobs are persisted in the assistant's conversation message before status polling begins. The persisted reference is a validated job UUID marker, not a signed image URL.
+- Cloud conversations persist the marker through the existing owner-scoped `ASTRACloud.appendMessages` path; local-only conversations use the existing device memory store. Storage must confirm success before the send flow treats the job as persisted.
+- On conversation restore, ASTRA recognizes the marker, authenticates with the current user's session, checks the existing user-scoped queue status endpoint, resumes polling active jobs, and requests a fresh private asset URL after success.
+- Recovered images are attached beside their original assistant message. The internal marker is hidden from the UI, excluded from future model history, and stripped from conversation exports.
+- Added `backend/creative-queue-recovery.test.mjs` covering immediate success + fresh URL retrieval, resuming a still-running job, rejection of malformed job IDs before network access, and rejection of unsafe asset URLs.
+- Latest code head `445469dc5e5bf4e8e6bf9e50880d83f1fdc579ef`; CI run `46625729563` passed all three jobs: `syntax`, `model-server`, and `windows-cpu`.
+- This validates browser-source syntax and mocked authenticated queue recovery. It does not prove browser-level Supabase behavior, a deployed private queue, live storage authorization, a running GPU worker, or real image inference.
+- No migrations, secrets, production flags, deployment, paid services, or PR merge were performed. PR #20 remains open/draft/unmerged.
+- Remaining no-Colab checks: a browser session test with real sign-in and a mocked queue response, then a final review of worker-readiness gates. Real GPU inference remains a separate Colab/runtime milestone.
