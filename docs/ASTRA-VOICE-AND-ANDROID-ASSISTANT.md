@@ -11,7 +11,8 @@
 - The Android wrapper has a native speech-recognition path and native text-to-speech output. It prefers on-device speech recognition when Android reports it is available, then falls back to the device's configured recognition service.
 - Microphone access is permission-gated. Manually starting the Android microphone displays a native one-time confirmation; an explicit Android assistant invocation can start the requested voice turn after the OS microphone permission is granted.
 - Android voice-interaction services are registered, and the app can request the Android assistant role.
-- The Android voice session currently opens the ASTRA app and starts one voice turn. It does not yet provide the requested floating orb experience without opening the app, continuous multi-turn listening, or a custom wake phrase.
+- The Android assistant launch now has a compact bottom-sheet style orb interface instead of the full chat workspace. This is a source-code implementation only; its window behaviour still needs an Android build and real-device verification.
+- Voice currently handles one turn at a time. Continuous multi-turn listening and a custom wake phrase are not implemented yet.
 - A GitHub Actions workflow was added to syntax-check the browser/Worker JavaScript and build the Android debug APK. Its result must be checked before this checkpoint is called build-verified.
 
 ## Next implementation stages
