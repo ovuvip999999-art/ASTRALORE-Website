@@ -82,6 +82,17 @@
     } catch {}
   }
 
+  async function verifyPrivateImageBackend(apiUrl) {
+    const healthUrl = apiUrl.replace(/\\/+$/, "") + "/health/creative";
+    const response = await fetch(healthUrl, { method: "GET", headers: { "Accept": "application/json" } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.apiVersion !== "astra-private-queue-v1" ||
+        payload.imageGeneration !== "private-queue") {
+      throw new Error("ASTRA's preview backend is outdated. No image request was sent; update the private Worker first.");
+    }
+    return payload;
+  }
+
   async function createImageQueueClient(apiUrl) {
     const queueModule = await import("./astra-queue-client.mjs");
     return queueModule.createQueueClient({
@@ -264,6 +275,7 @@
       const apiUrl = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
       if (!apiUrl) throw new Error("ASTRA's AI Worker is not configured.");
 
+      await verifyPrivateImageBackend(apiUrl);
       const userId = sessionData.session.user?.id;
       if (typeof userId !== "string" || !IMAGE_JOB_ID_RE.test(userId)) {
         throw new Error("ASTRA could not verify the signed-in account for this image job.");
