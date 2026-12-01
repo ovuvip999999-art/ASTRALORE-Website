@@ -37,6 +37,7 @@
       setStatus("VOICE INPUT IS NOT SUPPORTED IN THIS BROWSER · TRY CHROME ON ANDROID");
       return;
     }
+    if (!voiceMode) setVoiceMode(true);
     if (nativeAvailable) {
       if (listening) {
         try { window.AstraNativeVoice.stopListening(); } catch {}
