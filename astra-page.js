@@ -692,9 +692,9 @@ function renderAnswer(container, text) {
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
-    const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\\b/i.test(value);
-    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\\b/i.test(value);
-    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\\b/i.test(value) && /\?\\s*$/.test(value);
+    const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
+    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
+    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\b/i.test(value) && /\?\s*$/.test(value);
     return target && action && !informationQuestion;
   }
 
