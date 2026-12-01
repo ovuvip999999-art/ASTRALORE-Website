@@ -103,10 +103,10 @@ class MainActivity : Activity() {
             if (ttsReady) textToSpeech?.language = Locale("en", "IN")
         }
 
+        pendingVoiceActivation = intent?.getBooleanExtra("astra_voice_activation", false) == true
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
-            pendingVoiceActivation = intent?.getBooleanExtra("astra_voice_activation", false) == true
             val voiceQuery = if (pendingVoiceActivation) "&voice=1" else ""
             webView.loadUrl("$ASTRA_ORIGIN/astra.html?android=1$voiceQuery")
         }
