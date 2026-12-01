@@ -736,17 +736,17 @@ export default {
           async start(controller) {
             let pending = "";
             let reply = "";
-            const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\\n\\n"));
+            const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
             try {
               const reader = modelStream.getReader();
               while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
                 pending += decoder.decode(value, { stream: true });
-                const frames = pending.split("\\n\\n");
+                const frames = pending.split("\n\n");
                 pending = frames.pop() || "";
                 for (const frame of frames) {
-                  for (const line of frame.split("\\n")) {
+                  for (const line of frame.split("\n")) {
                     if (!line.startsWith("data:")) continue;
                     const payload = line.slice(5).trim();
                     if (!payload || payload === "[DONE]") continue;
@@ -766,7 +766,7 @@ export default {
               }
               pending += decoder.decode();
               if (pending.trim()) {
-                for (const line of pending.split("\\n")) {
+                for (const line of pending.split("\n")) {
                   if (!line.startsWith("data:")) continue;
                   const payload = line.slice(5).trim();
                   if (!payload || payload === "[DONE]") continue;
