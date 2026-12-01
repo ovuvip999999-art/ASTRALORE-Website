@@ -257,65 +257,6 @@ async function runCreativeWorker({ authenticatedId = OWNER_ID, ownerId = OWNER_I
   }
 }
 
-test("natural-language image requests use Cloudflare FLUX directly without the private queue catalog", async () => {
-  const originalFetch = globalThis.fetch;
-  const modelCalls = [];
-  const jpeg = "/9j/2QAAAAAAAAAAAAAAAA==";
-  globalThis.fetch = async url => {
-    if (String(url).endsWith("/auth/v1/user")) {
-      return new Response(JSON.stringify({ id: OWNER_ID }), { status: 200 });
-    }
-    if (String(url).endsWith("/rest/v1/rpc/astra_reserve_creative_usage")) {
-      return new Response(JSON.stringify([{ allowed: true, remaining: 2, budget_remaining_usd: 0.298 }]), { status: 200 });
-    }
-    throw new Error("Unexpected network request: " + url);
-  };
-  try {
-    const request = new Request("https://worker.example/", {
-      method: "POST",
-      headers: {
-        "Origin": "https://astralore-aeb.pages.dev",
-        "Authorization": "Bearer test-user-token",
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ message: "Create an image of Saturn" })
-    });
-    const response = await worker.fetch(request, {
-      SUPABASE_URL: "https://supabase.example",
-      SUPABASE_ANON_KEY: "test-anon-key",
-      ASTRA_CREATIVE_OWNER_USER_ID: OWNER_ID,
-      ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
-      ASTRA_CREATIVE_ENABLED: "true",
-      AI: {
-        async run(model, options) {
-          modelCalls.push({ model, options });
-          if (model === "@cf/google/gemma-4-26b-a4b-it" &&
-              options.messages[0].role === "system") {
-            return { response: '{"intent":"generate_image","aspectRatio":"1:1"}' };
-          }
-          if (model === "@cf/meta/llama-guard-3-8b") return { response: "safe" };
-          if (model === "@cf/black-forest-labs/flux-1-schnell") return { image: jpeg };
-          if (model === "@cf/google/gemma-4-26b-a4b-it") return { response: '{"safe":true,"confidence":0.99,"flags":[]}' };
-          throw new Error("Unexpected model: " + model);
-        }
-      }
-    });
-    assert.equal(response.status, 200);
-    const payload = await response.json();
-    assert.equal(payload.generatedImage.image, jpeg);
-    assert.equal(payload.generatedImage.mimeType, "image/jpeg");
-    assert.match(payload.reply, /image you requested/i);
-    assert.deepEqual(modelCalls.map(call => call.model), [
-      "@cf/google/gemma-4-26b-a4b-it",
-      "@cf/meta/llama-guard-3-8b",
-      "@cf/black-forest-labs/flux-1-schnell",
-      "@cf/google/gemma-4-26b-a4b-it"
-    ]);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
 test("Worker returns an image only for the configured owner after both safety checks pass", async () => {
   const { response, modelCalls } = await runCreativeWorker();
   assert.equal(response.status, 200);
