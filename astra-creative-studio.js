@@ -67,8 +67,9 @@
     }
     try {
       localStorage.setItem(key, JSON.stringify({ jobId: jobId.toLowerCase(), savedAt: Date.now() }));
+      return true;
     } catch {
-      throw new Error("Browser storage is unavailable. Keep this Image Studio tab open while ASTRA processes the image.");
+      return false;
     }
   }
 
@@ -117,12 +118,14 @@
     say("IMAGE READY · " + (Number.isInteger(remainingToday) ? remainingToday + " image generations left in your 24-hour window" : "private asset verified"));
   }
 
-  async function trackPendingImageJob(jobId, userId, apiUrl, remainingToday = null) {
+  async function trackPendingImageJob(jobId, userId, apiUrl, remainingToday = null, persisted = true) {
     if (activeTrackingJob === jobId) return;
     activeTrackingJob = jobId;
     generateButton.disabled = true;
     let queueClient = null;
-    say("IMAGE JOB SAVED · WAITING FOR ASTRA'S PRIVATE GPU WORKER");
+    say(persisted
+      ? "IMAGE JOB SAVED · WAITING FOR ASTRA'S PRIVATE GPU WORKER"
+      : "IMAGE JOB ACCEPTED · KEEP THIS TAB OPEN WHILE ASTRA PROCESSES IT");
     try {
       queueClient = await createImageQueueClient(apiUrl);
       const completion = await queueClient.waitForCompletion(jobId, {
@@ -289,8 +292,8 @@
       if (typeof jobId !== "string" || !IMAGE_JOB_ID_RE.test(jobId)) {
         throw new Error("ASTRA did not return a valid private image job.");
       }
-      savePendingImageJob(userId, jobId);
-      await trackPendingImageJob(jobId, userId, apiUrl, data.remainingToday);
+      const persisted = savePendingImageJob(userId, jobId);
+      await trackPendingImageJob(jobId, userId, apiUrl, data.remainingToday, persisted);
     } catch (error) {
       say(error.message || "Image generation failed. Please try again.");
     } finally {
