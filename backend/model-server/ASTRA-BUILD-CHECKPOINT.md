@@ -10,8 +10,9 @@ Base: `feature/astra-cloud-memory`
 
 - PR #20 is open, draft, and unmerged. Keep it that way unless the owner explicitly decides otherwise.
 - PR #19 and production must remain untouched.
-- Image/video generation is still blocked by the Worker-level fail-closed guard.
-- The private FastAPI model-server scaffold exists, but it has no model weights or inference runtime.
+- Image/video generation remains paused by the Worker and private-queue readiness gates. Image Studio and natural-language chat now route image requests through the authenticated private GPU queue; no generation flag is enabled.
+- The private FastAPI model server, durable queue, supervised sandbox worker, SD3.5/Wan adapters, media validation, and private asset-storage code exist. There is no registered/approved live GPU worker or live moderation classifier.
+- The SD3.5 snapshot is documented in the Google Drive emergency backup runbook; its current files and runtime must pass a fresh read-only preflight before any experiment. No model download or inference was performed during this recovery.
 - Self-hosted provider adapter and request/response contract exist.
 - Blind quality evaluator, initial 12-prompt benchmark pack, and unit tests exist.
 - Deterministic Creative Brief Compiler exists at `backend/model-server/creative_brief.py`.
@@ -44,17 +45,16 @@ Do not:
 
 Self-hosting removes a third-party inference API dependency; it does not remove GPU, electricity, storage, network, or maintenance costs. No zero-cost hosting assumption is permitted.
 
-## Next development sequence
+## Next development sequence — updated 2 December 2026
 
-1. Reconfirm the latest PR head and CI result before editing.
-2. Add private Worker-to-model-server integration for the authenticated job API, preserving the Worker-level generation pause and queue API default-off state.
-3. Implement private worker claim/heartbeat/completion flow only after media-byte/container validation and private asset storage are designed and tested.
-4. Add character/reference asset manifests and consistency metadata, with private owner-scoped storage and explicit retention controls.
-5. Review image/video model candidates and licenses from primary sources; select pinned model revisions only after capability, hardware, and legal review.
-6. Implement one small inference adapter in an isolated test environment, with measured GPU memory, timeouts, queue caps, and hard resource ceilings.
-7. Run the blind benchmark pack against real outputs and compare quality, latency, memory, and artifact rates before making quality claims.
-8. Add live Worker-to-private-model-server end-to-end tests and failure-injection tests.
-9. Keep image/video generation paused until private inference, resource ceilings, access controls, durable jobs, media validation, and end-to-end tests are proven.
+1. Complete CI for the restored private-queue route and Image Studio integration.
+2. Verify the queue schema/model-catalog contract against the currently applied Supabase migrations and exact deployed Worker environment, without enabling generation.
+3. Verify the existing SD3.5 Drive snapshot with the documented read-only runtime/artifact preflight. Do not redownload weights or start inference if any check fails.
+4. Resolve adult owner licence review, real prompt/output moderation service, private asset storage configuration, approved GPU inventory/profile, and Docker/NVIDIA sandbox compatibility.
+5. Only after those prerequisites are independently satisfied, perform an isolated, owner-approved model runtime test; keep the website generation flags disabled during that experiment.
+6. Complete a live private queue → worker → output moderation → private storage → signed URL test before considering any preview activation.
+7. Preserve the 10-image/day source migration in `0028_astra_ten_daily_image_allowance.sql`; apply it only through the reviewed Supabase migration workflow. It does not enable generation.
+8. Keep video paused until a separately approved model/runtime, moderation path, and resource budget are proven.
 
 ## Wan short-clip inference path — 29 November 2026
 
@@ -1015,5 +1015,6 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - Added integration tests for Image Studio owner/moderation/quota/queue behavior, unsafe prompt rejection, queue rejection/refund, and no Cloudflare image provider.
 - CI on intermediate commit `2564d2967532d97c1bb809def96df8fe1e1483a7` passed syntax, browser-chat-image, model-server, and Windows CPU jobs. Subsequent commits removed the Cloudflare image adapter and are awaiting a fresh complete CI result; do not treat the current head as fully green yet.
 - No Worker deployment, Supabase migration, quota change, model download, GPU registration, moderation service configuration, or generation activation was performed.
+- Added migration `0028_astra_ten_daily_image_allowance.sql` to raise the per-account daily image allowance from 1 to 10 while retaining the existing USD 0.30 shared estimated-spend ceiling and one-video limit. The migration is committed but has not been applied to Supabase.
 - Actual inference remains blocked: the private worker has no registered/approved live GPU, the production Docker/GPU sandbox compatibility is not verified, the moderation contract has no live classifier, and the self-hosted SD3.5 runtime has not been proven in the live queue. The existing local SD3.5 model snapshot is documented under the user's Google Drive emergency backup; only a read-only preflight may be run before any further model operation. Model licence review and any live inference require appropriate adult owner review/approval.
 - Next: get a fresh CI pass; inspect the actual queue/job schema against `buildImageQueueAction` and the GPU worker runtime; resolve the model/runtime and moderation readiness prerequisites without enabling generation or downloading weights.
