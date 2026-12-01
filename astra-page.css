@@ -1600,3 +1600,6 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
   }
   .astra-chat { scroll-behavior: auto; }
 }
+
+#astraChat { scroll-behavior: smooth; overflow-anchor: auto; }
+@media (prefers-reduced-motion: reduce) { #astraChat { scroll-behavior: auto; } }
