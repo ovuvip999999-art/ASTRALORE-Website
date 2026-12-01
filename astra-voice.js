@@ -13,6 +13,7 @@
   let listening = false;
   function setStatus(message) { if (status) status.textContent = message; }
   function stopSpeaking() {
+    if (nativeAvailable) { try { window.AstraNativeVoice.stopSpeaking(); } catch {} }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
   }
   function setListening(value) {
@@ -89,8 +90,8 @@
     }
   }
   function speak(text) {
-    if (!voiceMode || !("speechSynthesis" in window) ||
-        typeof window.SpeechSynthesisUtterance !== "function") return;
+    if (!voiceMode || (!nativeAvailable && (!("speechSynthesis" in window) ||
+        typeof window.SpeechSynthesisUtterance !== "function"))) return;
     const fence = String.fromCharCode(96).repeat(3);
     const spoken = String(text || "")
       .split(fence).filter((part, index) => index % 2 === 0).join(" Code block omitted. ")
@@ -114,6 +115,7 @@
     utterance.onerror = () => setStatus("SPEECH PLAYBACK INTERRUPTED");
     window.speechSynthesis.speak(utterance);
   }
+  document.addEventListener("astra:native-voice-activated", () => setVoiceMode(true));
   document.addEventListener("astra:native-voice-transcript", event => {
     const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
     setListening(false);
