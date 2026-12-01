@@ -31,6 +31,138 @@
     downloadButton.hidden = true;
   }
 
+  const IMAGE_JOB_KEY_PREFIX = "astra.image-studio.pending.v1:";
+  const IMAGE_JOB_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  const TERMINAL_JOB_STATES = new Set(["succeeded", "failed", "cancelled", "canceled", "expired"]);
+  let activeTrackingJob = null;
+
+  function imageJobStorageKey(userId) {
+    return typeof userId === "string" && IMAGE_JOB_ID_RE.test(userId)
+      ? IMAGE_JOB_KEY_PREFIX + userId.toLowerCase()
+      : null;
+  }
+
+  function readPendingImageJob(userId) {
+    const key = imageJobStorageKey(userId);
+    if (!key) return null;
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const value = JSON.parse(raw);
+      if (!value || typeof value.jobId !== "string" || !IMAGE_JOB_ID_RE.test(value.jobId) ||
+          !Number.isFinite(value.savedAt) || Date.now() - value.savedAt > 24 * 60 * 60 * 1000) {
+        localStorage.removeItem(key);
+        return null;
+      }
+      return { jobId: value.jobId.toLowerCase(), savedAt: value.savedAt };
+    } catch {
+      return null;
+    }
+  }
+
+  function savePendingImageJob(userId, jobId) {
+    const key = imageJobStorageKey(userId);
+    if (!key || typeof jobId !== "string" || !IMAGE_JOB_ID_RE.test(jobId)) {
+      throw new Error("ASTRA could not safely save the private image job for recovery.");
+    }
+    try {
+      localStorage.setItem(key, JSON.stringify({ jobId: jobId.toLowerCase(), savedAt: Date.now() }));
+    } catch {
+      throw new Error("Browser storage is unavailable. Keep this Image Studio tab open while ASTRA processes the image.");
+    }
+  }
+
+  function clearPendingImageJob(userId, jobId) {
+    const key = imageJobStorageKey(userId);
+    if (!key) return;
+    try {
+      const saved = readPendingImageJob(userId);
+      if (!jobId || !saved || saved.jobId === jobId.toLowerCase()) localStorage.removeItem(key);
+    } catch {}
+  }
+
+  async function createImageQueueClient(apiUrl) {
+    const queueModule = await import("./astra-queue-client.mjs");
+    return queueModule.createQueueClient({
+      apiUrl,
+      getAccessToken: async () => {
+        const session = await window.ASTRASupabase.auth.getSession();
+        return session?.data?.session?.access_token || null;
+      }
+    });
+  }
+
+  function showCompletedImage(asset, remainingToday) {
+    if (!asset || !["image/png", "image/jpeg", "image/webp"].includes(asset.mimeType)) {
+      throw new Error("ASTRA's private queue returned an unsupported image asset.");
+    }
+    const assetUrl = new URL(asset.url);
+    if (assetUrl.protocol !== "https:" || assetUrl.username || assetUrl.password) {
+      throw new Error("ASTRA's private queue returned an invalid private asset URL.");
+    }
+    currentUrl = assetUrl.href;
+    preview.src = currentUrl;
+    preview.hidden = false;
+    downloadButton.hidden = false;
+    downloadButton.onclick = () => {
+      const link = document.createElement("a");
+      link.href = currentUrl;
+      link.target = "_blank";
+      link.rel = "noopener";
+      link.download = "astra-generated-image." + (asset.mimeType === "image/jpeg" ? "jpg" : asset.mimeType === "image/webp" ? "webp" : "png");
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    };
+    say("IMAGE READY · " + (Number.isInteger(remainingToday) ? remainingToday + " image generations left in your 24-hour window" : "private asset verified"));
+  }
+
+  async function trackPendingImageJob(jobId, userId, apiUrl, remainingToday = null) {
+    if (activeTrackingJob === jobId) return;
+    activeTrackingJob = jobId;
+    generateButton.disabled = true;
+    let queueClient = null;
+    say("IMAGE JOB SAVED · WAITING FOR ASTRA'S PRIVATE GPU WORKER");
+    try {
+      queueClient = await createImageQueueClient(apiUrl);
+      const completion = await queueClient.waitForCompletion(jobId, {
+        pollIntervalMs: 2500,
+        timeoutMs: 10 * 60 * 1000,
+        onUpdate: queueStatus => say("ASTRA PRIVATE GPU · " + queueStatus.toUpperCase())
+      });
+      showCompletedImage(completion.asset, remainingToday);
+      clearPendingImageJob(userId, jobId);
+    } catch (error) {
+      if (queueClient) {
+        try {
+          const statusPayload = await queueClient.getStatus(jobId);
+          const state = String(statusPayload?.status || statusPayload?.job?.status || "").toLowerCase();
+          if (TERMINAL_JOB_STATES.has(state)) clearPendingImageJob(userId, jobId);
+        } catch {}
+      }
+      say(error.message || "ASTRA could not retrieve the image yet. The job ID is saved so tracking can resume.");
+    } finally {
+      activeTrackingJob = null;
+      generateButton.disabled = false;
+    }
+  }
+
+  async function resumePendingImageJob() {
+    if (!window.ASTRASupabase) return;
+    try {
+      const { data, error } = await window.ASTRASupabase.auth.getSession();
+      if (error || !data.session?.access_token) return;
+      const userId = data.session.user?.id;
+      const pending = readPendingImageJob(userId);
+      if (!pending) return;
+      const apiUrl = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
+      if (!apiUrl) return;
+      await trackPendingImageJob(pending.jobId, userId, apiUrl);
+    } catch (error) {
+      say(error.message || "ASTRA could not resume the saved image job.");
+    }
+  }
+
   if (videoOpenButton && videoDialog) {
     videoOpenButton.addEventListener("click", () => {
       if (typeof videoDialog.showModal === "function") videoDialog.showModal();
@@ -102,6 +234,7 @@
   openButton.addEventListener("click", () => {
     if (typeof dialog.showModal === "function") dialog.showModal();
     else dialog.setAttribute("open", "");
+    resumePendingImageJob();
   });
 
   generateButton.addEventListener("click", async () => {
@@ -128,6 +261,16 @@
       const apiUrl = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
       if (!apiUrl) throw new Error("ASTRA's AI Worker is not configured.");
 
+      const userId = sessionData.session.user?.id;
+      if (typeof userId !== "string" || !IMAGE_JOB_ID_RE.test(userId)) {
+        throw new Error("ASTRA could not verify the signed-in account for this image job.");
+      }
+      const pending = readPendingImageJob(userId);
+      if (pending) {
+        await trackPendingImageJob(pending.jobId, userId, apiUrl);
+        return;
+      }
+
       const response = await fetch(apiUrl, {
         method: "POST",
         headers: {
@@ -143,41 +286,11 @@
       if (!response.ok) throw new Error(data.error || "Image generation could not be queued.");
 
       const jobId = data.queueJob?.job_id || data.queueJob?.jobId || data.queueJob?.job?.id;
-      if (typeof jobId !== "string") throw new Error("ASTRA did not return a valid private image job.");
-      say("IMAGE JOB ACCEPTED · WAITING FOR ASTRA'S GPU WORKER");
-
-      const queueModule = await import("./astra-queue-client.mjs");
-      const queueClient = queueModule.createQueueClient({
-        apiUrl,
-        getAccessToken: async () => {
-          const session = await window.ASTRASupabase.auth.getSession();
-          return session?.data?.session?.access_token || null;
-        }
-      });
-      const completion = await queueClient.waitForCompletion(jobId, {
-        pollIntervalMs: 2500,
-        timeoutMs: 10 * 60 * 1000,
-        onUpdate: queueStatus => say("ASTRA PRIVATE GPU · " + queueStatus.toUpperCase())
-      });
-
-      if (!completion.asset || !["image/png", "image/jpeg", "image/webp"].includes(completion.asset.mimeType)) {
-        throw new Error("ASTRA's private queue returned an unsupported image asset.");
+      if (typeof jobId !== "string" || !IMAGE_JOB_ID_RE.test(jobId)) {
+        throw new Error("ASTRA did not return a valid private image job.");
       }
-      currentUrl = completion.asset.url;
-      preview.src = currentUrl;
-      preview.hidden = false;
-      downloadButton.hidden = false;
-      downloadButton.onclick = () => {
-        const link = document.createElement("a");
-        link.href = currentUrl;
-        link.target = "_blank";
-        link.rel = "noopener";
-        link.download = "astra-generated-image." + (completion.asset.mimeType === "image/jpeg" ? "jpg" : completion.asset.mimeType === "image/webp" ? "webp" : "png");
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
-      };
-      say("IMAGE READY · " + (Number.isInteger(data.remainingToday) ? data.remainingToday + " image generations left in your 24-hour window" : "private asset verified"));
+      savePendingImageJob(userId, jobId);
+      await trackPendingImageJob(jobId, userId, apiUrl, data.remainingToday);
     } catch (error) {
       say(error.message || "Image generation failed. Please try again.");
     } finally {
