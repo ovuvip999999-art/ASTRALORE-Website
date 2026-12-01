@@ -1581,7 +1581,9 @@ function renderAnswer(container, text) {
     const action = event.target.closest("[data-astra-action]");
     if (!action) return;
     event.stopPropagation();
-    const operation = action.dataset.astraAction;\n    const actionMenu = action.closest(".astra-message-action-menu");\n    if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
+    const operation = action.dataset.astraAction;
+    const actionMenu = action.closest(".astra-message-action-menu");
+    if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     const bubble = action.closest(".astra-message");
     const responseContent = bubble?.querySelector(".astra-message-content");
     const responseClone = responseContent?.cloneNode(true);
