@@ -743,10 +743,10 @@ export default {
                 const { value, done } = await reader.read();
                 if (done) break;
                 pending += decoder.decode(value, { stream: true });
-                const frames = pending.split("\n\n");
+                const frames = pending.split(/\r?\n\r?\n/);
                 pending = frames.pop() || "";
                 for (const frame of frames) {
-                  for (const line of frame.split("\n")) {
+                  for (const line of frame.split(/\r?\n/)) {
                     if (!line.startsWith("data:")) continue;
                     const payload = line.slice(5).trim();
                     if (!payload || payload === "[DONE]") continue;
