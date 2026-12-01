@@ -1335,13 +1335,16 @@ function renderAnswer(container, text) {
         const storedQueueReply = persistedQueueReply + "\n[[ASTRA_IMAGE_JOB:" + jobId.toLowerCase() + "]]";
         const queueAssistantSequence = history.length;
         history.push({ role: "assistant", content: storedQueueReply });
-        queueAssistantPersisted = true;
         if (cloudReady && cloudConversation) {
           await window.ASTRACloud.appendMessages(cloudConversation, [
             { role: "assistant", content: storedQueueReply, sequence_no: queueAssistantSequence }
           ]);
+          queueAssistantPersisted = true;
         } else if (window.ASTRAMemory) {
-          window.ASTRAMemory.saveCurrentMessages(history);
+          queueAssistantPersisted = window.ASTRAMemory.saveCurrentMessages(history) === true;
+          if (!queueAssistantPersisted) throw new Error("ASTRA could not save the queued image job on this device.");
+        } else {
+          throw new Error("ASTRA has no available conversation storage for this image job.");
         }
         if (status) status.textContent = "IMAGE REQUEST QUEUED · WAITING FOR GPU";
         const queueClient = await createAuthenticatedQueueClient();
@@ -1481,7 +1484,7 @@ function renderAnswer(container, text) {
         history = history.slice(0, index);
         if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
         chat.querySelectorAll(".astra-message").forEach(node => node.remove());
-        history.forEach((item, i) => addMessage(item.content, item.role === "user" ? "user" : "bot", i));
+        history.forEach((item, i) => renderStoredMessage(item, i));
         if (welcome) welcome.hidden = true;
         await send(clean);
       } catch (error) {
@@ -1499,7 +1502,7 @@ function renderAnswer(container, text) {
         history = history.slice(0, index);
         if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
         chat.querySelectorAll(".astra-message").forEach(node => node.remove());
-        history.forEach((item, i) => addMessage(item.content, item.role === "user" ? "user" : "bot", i));
+        history.forEach((item, i) => renderStoredMessage(item, i));
         if (welcome) welcome.hidden = history.length > 0;
         if (status) status.textContent = "MESSAGE AND FOLLOWING REPLIES DELETED";
       } catch (error) {
