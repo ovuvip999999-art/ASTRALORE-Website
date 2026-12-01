@@ -991,3 +991,16 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - Code redemption repeats the same checks under a row lock, so disabling or quarantining a GPU after code issuance prevents enrollment.
 - Presence cannot insert a GPU, enable it, clear quarantine, approve a model profile, or authorize queue claims.
 - Migration 0024 remains unapplied and depends on migration 0015 being applied first.
+
+## Recovery checkpoint — 2 December 2026
+
+- Re-verified PR #20 and branch `feature/astra-creative-skills`; PR remains open, draft, and unmerged.
+- Identified the direct Cloudflare image detour in commit `5e8eba1383`. Restored the natural-language image route to `buildImageQueueAction(...)` followed by the authenticated private queue proxy. Restored the matching queue integration tests and safety assertions.
+- Removed the Cloudflare image provider selection from the preview Wrangler config and set preview `ASTRA_CREATIVE_ENABLED = "false"`. Video remains disabled. No implicit provider fallback was added.
+- The existing Cloudflare provider adapter remains in the provider registry for compatibility/tests, but it is not selected by the checked-in preview configuration.
+- No Worker deployment was performed as part of this recovery. The previously deployed preview Worker may still be running its earlier configuration until an explicitly approved preview redeployment. Production was not touched.
+- No Supabase migration, secret, billing setting, model download, GPU registration, or generation activation was performed.
+- The private queue/model-server foundation remains a code foundation, not a live inference service: no GPU host is registered, no worker has enrolled, the production Docker/GPU sandbox compatibility is unverified, no production moderation provider is approved, and the model-server image/video inference routes remain unimplemented/fail-closed.
+- CI initially caught two recovery-test mismatches: the queue fixture omitted the output-moderation readiness flag, and the safety test still expected Cloudflare to be selected. Both tests/config assertions were corrected; the latest CI result must be checked before treating the recovery as verified.
+- Documentation discrepancy to resolve before model qualification: `ASTRA-GPU-CAPACITY-AND-AUTOMATION-DECISION.md` describes a successful SD3.5 T4 experiment, while other checkpoints state that no model weights or real inference were completed. Treat that experiment as unverified until its output, model manifest, and run metadata are located.
+- Next: verify CI, then audit the chat-side job status/rendering path and compare the queue/worker readiness contracts against the current migrations. Keep generation disabled until the actual model runtime, moderation, private media path, and worker capacity are proven.
