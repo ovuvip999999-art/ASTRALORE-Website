@@ -1859,3 +1859,50 @@ body.astra-menu-open::after {
   .topbar-actions .connection-status { display: none; }
   .astra-menu-toggle { flex-basis: 40px; width: 40px; height: 40px; }
 }
+
+
+/* Compact microphone control; voice state is communicated through the status line. */
+.astra-composer #astraVoiceMic {
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(190,166,255,.55);
+  border-radius:50%;
+  background:rgba(142,108,218,.2);
+  color:#e9ddff;
+  box-shadow:none;
+}
+.astra-composer #astraVoiceMic svg {
+  width:21px;
+  height:21px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.astra-composer #astraVoiceMic.is-conversation-active {
+  background:linear-gradient(135deg,#a47be9,#5867d5);
+  border-color:#c6adff;
+  box-shadow:0 0 0 4px rgba(157,121,232,.16),0 0 18px rgba(157,121,232,.35);
+}
+.astra-composer #astraVoiceMic.is-listening {
+  animation:astra-mic-pulse 1.5s ease-in-out infinite;
+}
+@keyframes astra-mic-pulse {
+  50% { box-shadow:0 0 0 7px rgba(157,121,232,.12),0 0 22px rgba(157,121,232,.45); }
+}
+.astra-composer #astraVoiceMic:disabled { opacity:.45; }
+body[data-theme="light"] .astra-composer #astraVoiceMic {
+  color:#55417c;
+  background:#eee8fa;
+  border-color:#cfc0e8;
+}
+body[data-theme="light"] .astra-composer #astraVoiceMic.is-conversation-active {
+  color:white;
+  background:linear-gradient(135deg,#9670d8,#5867d5);
+}
