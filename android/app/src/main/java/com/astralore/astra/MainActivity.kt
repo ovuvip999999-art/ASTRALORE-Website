@@ -105,7 +105,8 @@ class MainActivity : Activity() {
         textToSpeech = TextToSpeech(this) { result ->
             ttsReady = result == TextToSpeech.SUCCESS
             if (ttsReady) {
-                textToSpeech?.language = Locale("en", "IN")
+                val languageResult = textToSpeech?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (languageResult < TextToSpeech.LANG_AVAILABLE) textToSpeech?.language = Locale.getDefault()
                 textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) = dispatchVoiceStatus("ASTRA IS SPEAKING")
                     override fun onDone(utteranceId: String?) = dispatchVoiceStatus("VOICE READY · TAP MIC TO SPEAK AGAIN")
@@ -268,7 +269,7 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_RECORD_AUDIO) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingMicStart = false
-            if (granted) startVoiceRecognition()
+            if (granted) beginVoiceRecognition()
             else dispatchVoiceStatus("MICROPHONE PERMISSION DENIED · ENABLE IT IN APP SETTINGS")
         }
     }
