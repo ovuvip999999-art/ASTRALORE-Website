@@ -58,6 +58,7 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.doesNotMatch(imageStudioRoute, /provider\.generateImage\(/);
   assert.doesNotMatch(imageStudioRoute, /moderateGeneratedImage\(/);
   assert.match(providers, /ASTRA_IMAGE_PROVIDER/);
+  assert.doesNotMatch(providers, /cloudflare-workers-ai|black-forest-labs\/flux/);
   assert.match(providers, /ASTRA_VIDEO_PROVIDER/);
   assert.match(providers, /return adapters\[configuredId\.trim\(\)\] \|\| null/);
   assert.match(config, /ASTRA_CREATIVE_ENABLED = "false"/);
