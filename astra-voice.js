@@ -25,13 +25,14 @@
   }
 
   function setButton(label, active = false) {
-    micButton.textContent = label;
     micButton.classList.toggle("is-listening", active);
     micButton.classList.toggle("is-conversation-active", voiceConversation);
     micButton.setAttribute("aria-pressed", voiceConversation ? "true" : "false");
+    micButton.setAttribute("aria-label", voiceConversation
+      ? "End voice conversation" : "Start voice conversation");
     micButton.title = voiceConversation
-      ? "ASTRA voice conversation is active. Tap to stop."
-      : "Start a spoken conversation with ASTRA";
+      ? "Voice conversation active · tap to end"
+      : "Start voice conversation";
   }
 
   function stopSpeaking() {
