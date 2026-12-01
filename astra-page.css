@@ -1713,3 +1713,33 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 @media(prefers-reduced-motion:reduce){.astra-voice-mic.is-listening{animation:none}}
 
 #astraSetDefaultAssistant[hidden]{display:none}
+
+/* ASTRA Android assistant overlay — compact orb instead of the full workspace */
+.astra-assistant-overlay-head{display:none}
+.astra-assistant-brand{display:grid;gap:3px}
+.astra-assistant-brand strong{font:800 16px 'Manrope',sans-serif;letter-spacing:3px;color:#f4efff}
+.astra-assistant-brand span{font:8px 'DM Mono',monospace;letter-spacing:1.5px;color:#a995dd}
+.astra-assistant-overlay-head>button{margin-left:auto;width:38px;height:38px;border:1px solid #ffffff28;border-radius:50%;background:#ffffff0a;color:#eee;font-size:25px}
+.astra-assistant-orb{width:54px;height:54px;display:grid;place-items:center;border:1px solid #b69aff88;border-radius:50%;color:#e6dcff;background:radial-gradient(circle at 35% 28%,#c4a9ff,#7655c5 48%,#19132f 82%);box-shadow:0 0 25px #9873e477,inset 0 0 16px #ffffff55;font-size:29px;animation:astra-assistant-orbit 3s ease-in-out infinite alternate}
+@keyframes astra-assistant-orbit{to{box-shadow:0 0 38px #9873e499,inset 0 0 20px #ffffff77;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.astra-assistant-orb{animation:none}}
+body.astra-assistant-mode{min-height:0;height:100%;overflow:hidden;background:transparent}
+body.astra-assistant-mode .astra-background,
+body.astra-assistant-mode .astra-sidebar,
+body.astra-assistant-mode .topbar,
+body.astra-assistant-mode .welcome-screen,
+body.astra-assistant-mode .composer-note,
+body.astra-assistant-mode .astra-attach-button,
+body.astra-assistant-mode #astraInput,
+body.astra-assistant-mode .astra-composer button[type="submit"],
+body.astra-assistant-mode #astraVoiceMode,
+body.astra-assistant-mode #astraSetDefaultAssistant{display:none!important}
+body.astra-assistant-mode .astra-app{height:560px;min-height:0;overflow:hidden;border:1px solid #a88bea77;border-radius:24px 24px 0 0;background:linear-gradient(155deg,#17152bf7,#090b18f7 72%);box-shadow:0 -12px 60px #0008;backdrop-filter:blur(24px)}
+body.astra-assistant-mode .astra-main{height:560px;min-height:0;min-width:0}
+body.astra-assistant-mode .astra-assistant-overlay-head{height:88px;flex:none;display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid #ffffff18;background:#0c0d1b99}
+body.astra-assistant-mode .conversation{min-height:0;max-width:none;flex:1;padding:14px 18px 8px;overflow-y:auto}
+body.astra-assistant-mode .astra-message{max-width:100%;margin-bottom:10px;padding:12px 14px;font-size:13px;line-height:1.65}
+body.astra-assistant-mode .composer-area{max-width:none;flex:none;padding:12px 18px 20px}
+body.astra-assistant-mode .astra-composer{justify-content:center;padding:0;border:0;background:transparent;box-shadow:none}
+body.astra-assistant-mode #astraVoiceMic{width:64px;height:64px;min-width:64px;border-radius:50%;font-size:16px;box-shadow:0 0 24px #8966df55}
+body.astra-assistant-mode #astraVoiceMic.is-listening{box-shadow:0 0 35px #d45b9b88}
