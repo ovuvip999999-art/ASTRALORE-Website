@@ -3,6 +3,7 @@ package com.astralore.astra
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -31,6 +32,7 @@ class MainActivity : Activity() {
     private var ttsReady = false
     private var pendingMicStart = false
     private var pendingVoiceActivation = false
+    private var assistantInvocationBypassesConfirmation = false
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -87,6 +89,7 @@ class MainActivity : Activity() {
                 super.onPageFinished(view, url)
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
+                    assistantInvocationBypassesConfirmation = true
                     webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                     webView.postDelayed({ startVoiceRecognition() }, 450)
                 }
@@ -127,6 +130,7 @@ class MainActivity : Activity() {
             pendingVoiceActivation = true
             if (this::webView.isInitialized && webView.url != null) {
                 pendingVoiceActivation = false
+                assistantInvocationBypassesConfirmation = true
                 webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                 webView.postDelayed({ startVoiceRecognition() }, 250)
             }
@@ -167,6 +171,20 @@ class MainActivity : Activity() {
     }
 
     private fun startVoiceRecognition() {
+        if (assistantInvocationBypassesConfirmation) {
+            assistantInvocationBypassesConfirmation = false
+            beginVoiceRecognition()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("ASTRA microphone")
+            .setMessage("Allow ASTRA to listen to your next request? The microphone stops after this request.")
+            .setPositiveButton("Allow once") { _, _ -> beginVoiceRecognition() }
+            .setNegativeButton("Cancel") { _, _ -> dispatchVoiceStatus("MICROPHONE NOT STARTED") }
+            .show()
+    }
+
+    private fun beginVoiceRecognition() {
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingMicStart = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
