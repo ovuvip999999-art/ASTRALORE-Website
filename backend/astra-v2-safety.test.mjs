@@ -44,7 +44,7 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(worker, /No approved image provider is configured/);
   assert.match(worker, /No approved video provider is configured/);
   assert.match(worker, /moderateCreativePrompt\(env, prompt\)/);
-  assert.match(worker, /moderateGeneratedImage\(env, generated\)/);
+  assert.match(worker, /forwardQueueAction\(queueCreateAction/);
   assert.match(worker, /if \(creativeAction && !isCreativeOwner\)/);
   assert.match(worker, /buildImageQueueAction\(/);
   const ownerGate = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
