@@ -701,7 +701,7 @@ function renderAnswer(container, text) {
   }
 
   async function verifyPrivateImageBackend() {
-    const healthUrl = API_URL.replace(/\/+$/, "") + "/health/creative";
+    const healthUrl = new URL("/health/creative", API_URL).href;
     const response = await fetch(healthUrl, { method: "GET", headers: { "Accept": "application/json" } });
     const payload = await response.json().catch(() => ({}));
     if (!response.ok || payload.apiVersion !== "astra-private-queue-v1" ||
