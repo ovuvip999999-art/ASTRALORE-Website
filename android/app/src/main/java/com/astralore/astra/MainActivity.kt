@@ -90,7 +90,7 @@ class MainActivity : Activity() {
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return true
-                if (uri.scheme == "https" && uri.host == "astralore-aeb.pages.dev") return false
+                if (uri.scheme == "https" && (uri.host == "astralore-aeb.pages.dev" || uri.host?.endsWith(".astralore-aeb.pages.dev") == true)) return false
                 if (uri.scheme == "https") startActivity(Intent(Intent.ACTION_VIEW, uri))
                 return true
             }
