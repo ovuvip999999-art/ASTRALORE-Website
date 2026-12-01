@@ -21,7 +21,7 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     if (target === "https://supabase.example/rest/v1/rpc/astra_reserve_creative_usage") {
       return new Response(JSON.stringify([{
         allowed: true,
-        remaining: 1,
+        remaining: 9,
         budget_remaining_usd: 0.01,
         unlimited: false
       }]), { status: 200 });
@@ -200,7 +200,7 @@ test("Image Studio request passes owner auth and prompt moderation before privat
     assert.equal(response.status, 202);
     const data = await response.json();
     assert.equal(data.queueJob.job_id, JOB_ID);
-    assert.equal(data.remainingToday, 1);
+    assert.equal(data.remainingToday, 9);
     const reserve = testCase.calls.find(call => call.url.endsWith("/rpc/astra_reserve_creative_usage"));
     const create = testCase.calls.find(call => call.url === "https://private-model.example/v1/public/jobs");
     assert.ok(reserve, "Image Studio must reserve quota before queue submission");
