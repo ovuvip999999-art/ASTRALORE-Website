@@ -1,5 +1,8 @@
 # ASTRA Self-Hosted Generation API
 
+> **Architecture note — 2 December 2026:** this document describes an earlier direct synchronous provider adapter contract. It is not the active ASTRA image-generation route. Image Studio and ASTRA chat now use the authenticated asynchronous private GPU queue and sandboxed worker described in `model-server/ASTRA-BUILD-CHECKPOINT.md`. Do not configure `ASTRA_IMAGE_PROVIDER` or deploy this direct image endpoint as a substitute for that queue.
+
+
 ## Goal
 
 ASTRA owns the public generation API and the model-serving contract. The browser calls only the authenticated ASTRA Worker; the Worker calls a private ASTRA model server. Image and video engines can be replaced independently without changing the Studio UI.
