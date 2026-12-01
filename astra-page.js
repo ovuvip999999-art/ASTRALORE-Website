@@ -708,6 +708,9 @@ function renderAnswer(container, text) {
         payload.imageGeneration !== "private-queue") {
       throw new Error("ASTRA image generation is paused while its private GPU Worker update is pending. No image request was sent.");
     }
+    if (payload.enabled !== true) {
+      throw new Error("ASTRA's self-hosted image engine is paused until its GPU worker and safety checks are verified. No image request was sent.");
+    }
   }
 
   async function askAstra(question, attachment = null, onToken = null) {
