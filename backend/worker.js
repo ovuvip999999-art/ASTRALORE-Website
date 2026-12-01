@@ -733,7 +733,8 @@ export default {
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
         const streamBody = new ReadableStream({
-          async start(controller) {
+          start(controller) {
+            const pump = async () => {
             let pending = "";
             let reply = "";
             const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
@@ -766,7 +767,7 @@ export default {
               }
               pending += decoder.decode();
               if (pending.trim()) {
-                for (const line of pending.split("\n")) {
+                for (const line of pending.split(/\r?\n/)) {
                   if (!line.startsWith("data:")) continue;
                   const payload = line.slice(5).trim();
                   if (!payload || payload === "[DONE]") continue;
@@ -818,9 +819,11 @@ export default {
               }});
               controller.close();
             } catch (error) {
-              emit({ type: "error", error: "ASTRA's free AI service was interrupted. Please try again." });
-              controller.close();
+              try { emit({ type: "error", error: "ASTRA's free AI service was interrupted. Please try again." }); } catch {}
+              try { controller.close(); } catch {}
             }
+            };
+            void pump();
           }
         });
         return new Response(streamBody, {
