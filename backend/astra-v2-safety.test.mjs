@@ -46,12 +46,18 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(worker, /moderateCreativePrompt\(env, prompt\)/);
   assert.match(worker, /moderateGeneratedImage\(env, generated\)/);
   assert.match(worker, /if \(creativeAction && !isCreativeOwner\)/);
-  assert.match(worker, /ASTRA_FIRST_IMAGE_TEST_PROMPT/);
+  assert.match(worker, /buildImageQueueAction\(/);
   const ownerGate = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
-  const promptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
   const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerGate);
   const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute);
-  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && promptCheck > imageRoute && videoRoute > promptCheck);
+  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && videoRoute > imageRoute);
+  const imageStudioRoute = worker.slice(imageRoute, videoRoute);
+  assert.match(imageStudioRoute, /moderateCreativePrompt\(env, prompt\)/);
+  assert.match(imageStudioRoute, /buildImageQueueAction\(/);
+  assert.match(imageStudioRoute, /reserveCreativeUsage\(env, authorization, authenticatedUser\.id, "image"\)/);
+  assert.match(imageStudioRoute, /forwardQueueAction\(queueCreateAction/);
+  assert.doesNotMatch(imageStudioRoute, /provider\.generateImage\(/);
+  assert.doesNotMatch(imageStudioRoute, /moderateGeneratedImage\(/);
   assert.match(providers, /ASTRA_IMAGE_PROVIDER/);
   assert.match(providers, /ASTRA_VIDEO_PROVIDER/);
   assert.match(providers, /return adapters\[configuredId\.trim\(\)\] \|\| null/);
@@ -69,10 +75,13 @@ test("creative prompts are validated and failed model calls keep their reservati
   assert.match(worker, /generate-image/);
   assert.match(worker, /generate-video/);
   assert.match(worker, /ASTRA video generation failed/);
-  assert.match(worker, /ASTRA image generation or safety review failed/);
-  assert.match(html, /GENERATE FIRST TEST IMAGE/);
-  assert.match(html, /private first-image pilot/i);
+  assert.match(worker, /ASTRA Image Studio prompt moderation unavailable/);
+  assert.match(html, /SUBMIT TO ASTRA GPU/);
+  assert.match(html, /private GPU queue/i);
   assert.match(html, /id="astraImagePrompt"[^>]*readonly/);
+  assert.match(studio, /createQueueClient/);
+  assert.match(studio, /waitForCompletion\(jobId/);
+  assert.match(studio, /ASTRA PRIVATE GPU/);
   assert.doesNotMatch(html, /id="astraImageGenerate"[^>]*disabled/);
   assert.match(html, /VIDEO GENERATION DISABLED/);
   assert.match(html, /id="astraVideoGenerate"[^>]*disabled/);
@@ -80,23 +89,24 @@ test("creative prompts are validated and failed model calls keep their reservati
   assert.match(studio, /prompt/i);
 });
 
-test("image pilot checks owner, fixed prompt, quota, prompt safety, and output safety before returning output", async () => {
+test("Image Studio submits owner-authenticated, moderated image jobs through the private queue", async () => {
   const worker = await read("./worker.js");
   const ownerCheck = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
-  const fixedPromptCheck = worker.indexOf("The private first-image pilot only accepts its fixed, safe space prompt.");
-  const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)");
-  const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")', promptSafety);
-  const imageGeneration = worker.indexOf("provider.generateImage(");
-  const imageSafety = worker.indexOf("moderateGeneratedImage(env, generated)");
-  const successResponse = worker.indexOf("remainingToday: quota.remaining", imageSafety);
+  const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerCheck);
+  const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)", imageRoute);
+  const modelValidation = worker.indexOf("buildImageQueueAction({", promptSafety);
+  const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")', modelValidation);
+  const queue = worker.indexOf("forwardQueueAction(queueCreateAction", quota);
+  const accepted = worker.indexOf("queueJob: queued.body", queue);
 
   assert.ok(ownerCheck >= 0);
-  assert.ok(fixedPromptCheck > ownerCheck);
-  assert.ok(promptSafety > fixedPromptCheck);
-  assert.ok(quota > promptSafety);
-  assert.ok(imageGeneration > promptSafety);
-  assert.ok(imageSafety > imageGeneration);
-  assert.ok(successResponse > imageSafety);
+  assert.ok(imageRoute > ownerCheck);
+  assert.ok(promptSafety > imageRoute);
+  assert.ok(modelValidation > promptSafety);
+  assert.ok(quota > modelValidation);
+  assert.ok(queue > quota);
+  assert.ok(accepted > queue);
+  assert.doesNotMatch(worker.slice(imageRoute, worker.indexOf('creativeAction?.operation === "generate-video"', imageRoute)), /provider\.generateImage\(/);
 });
 
 test("first-image pilot quota is limited to one image per UTC day", async () => {
