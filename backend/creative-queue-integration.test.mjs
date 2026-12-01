@@ -8,7 +8,7 @@ const AUTH = "Bearer astra-test-user-session";
 const SERVER_TOKEN = "private-astra-model-server-token-at-least-32-characters";
 const PROMPT = "Create an educational illustration of Saturn with its rings";
 
-function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null } = {}) {
+function setup({ promptVerdict = "safe", imageFailure = false, requestBody = null } = {}) {
   const originalFetch = globalThis.fetch;
   const calls = [];
   globalThis.fetch = async (url, options = {}) => {
@@ -64,13 +64,20 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     ASTRA_COST_POLICY_APPROVED: "true",
     ASTRA_MODEL_SERVER_URL: "https://private-model.example",
     ASTRA_MODEL_SERVER_TOKEN: SERVER_TOKEN,
+    ASTRA_IMAGE_PROVIDER: "cloudflare-workers-ai",
     AI: {
-      run: async model => {
-        if (model === "@cf/google/gemma-4-26b-a4b-it") {
+      run: async (model, options) => {
+        if (model === "@cf/google/gemma-4-26b-a4b-it" &&
+            options.messages[0].role === "system") {
           return { response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" }) };
         }
-        if (model === "@cf/meta/llama-guard-3-8b") {
-          return { response: promptVerdict };
+        if (model === "@cf/meta/llama-guard-3-8b") return { response: promptVerdict };
+        if (model === "@cf/black-forest-labs/flux-1-schnell") {
+          if (imageFailure) throw new Error("simulated Cloudflare image failure");
+          return { image: "/9j/2QAAAAAAAAAAAAAAAA==" };
+        }
+        if (model === "@cf/google/gemma-4-26b-a4b-it") {
+          return { response: '{"safe":true,"confidence":0.99,"flags":[]}' };
         }
         throw new Error("Unexpected model call: " + model);
       }
@@ -94,31 +101,20 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
   };
 }
 
-test("natural-language image request passes auth and moderation, reserves quota, and creates one private queue job", async () => {
+test("natural-language image request uses the direct Cloudflare provider after auth and moderation", async () => {
   const testCase = setup();
   try {
     const response = await testCase.run();
-    assert.equal(response.status, 202);
+    assert.equal(response.status, 200);
     const data = await response.json();
-
-    assert.match(data.reply, /show the result here/i);
-    assert.equal(data.queueJob.job_id, JOB_ID);
-    assert.equal(data.queueJob.status, "queued");
+    assert.match(data.reply, /image you requested/i);
+    assert.equal(data.generatedImage.mimeType, "image/jpeg");
+    assert.equal(data.generatedImage.image, "/9j/2QAAAAAAAAAAAAAAAA==");
+    assert.equal(data.queueJob, undefined);
     assert.equal(data.queueRequest, undefined);
-
     const reserve = testCase.calls.find(call => call.url.endsWith("/rpc/astra_reserve_creative_usage"));
-    const create = testCase.calls.find(call => call.url === "https://private-model.example/v1/public/jobs");
-    assert.ok(reserve, "quota must be reserved before queue submission");
-    assert.ok(create, "the private queue must receive the job");
-    assert.equal(create.options.method, "POST");
-    assert.equal(create.options.headers.Authorization, AUTH);
-    assert.equal(create.options.headers["X-ASTRA-Server-Token"], SERVER_TOKEN);
-
-    const forwarded = JSON.parse(create.options.body);
-    assert.equal(forwarded.model_id, "astra-sd35-medium");
-    assert.equal(forwarded.brief.prompt, PROMPT);
-    assert.equal(forwarded.user_id, undefined);
-    assert.match(forwarded.idempotency_key, /^astra-/);
+    assert.ok(reserve, "quota must be reserved before image generation");
+    assert.equal(testCase.calls.some(call => call.url === "https://private-model.example/v1/public/jobs"), false);
     assert.equal(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")), false);
   } finally {
     testCase.restore();
@@ -141,15 +137,14 @@ test("unsafe natural-language image prompt is rejected before quota reservation 
   }
 });
 
-test("queue rejection releases the reserved image allowance and does not claim a job was accepted", async () => {
-  const testCase = setup({ queueStatus: 503 });
+test("Cloudflare image failure releases the reserved allowance and does not claim success", async () => {
+  const testCase = setup({ imageFailure: true });
   try {
     const response = await testCase.run();
     assert.equal(response.status, 200);
     const data = await response.json();
-
-    assert.match(data.reply, /queue is not ready|temporarily unavailable/i);
-    assert.equal(data.queueJob, undefined);
+    assert.match(data.reply, /could not safely complete/i);
+    assert.equal(data.generatedImage, undefined);
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")));
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")));
   } finally {
