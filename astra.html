@@ -40,7 +40,7 @@
 
   <div class="astra-app">
 
-    <aside class="astra-sidebar">
+    <aside class="astra-sidebar" id="astraSidebar" aria-label="ASTRA menu">
       <div class="astra-logo" aria-label="ASTRA AI">
         <span>✦</span> ASTRA<span class="logo-muted">AI</span>
       </div>
@@ -99,6 +99,7 @@
             <i></i>
             <span id="astraStatus">CONNECTING</span>
           </div>
+          <button type="button" id="astraMenuToggle" class="astra-menu-toggle" aria-label="Open ASTRA menu" aria-expanded="false" aria-controls="astraSidebar">⋯</button>
         </div>
       </header>
 
@@ -307,6 +308,29 @@
     </div>
   </dialog>
 
+  <script>
+    (() => {
+      const toggle = document.getElementById("astraMenuToggle");
+      const sidebar = document.getElementById("astraSidebar");
+      if (!toggle || !sidebar) return;
+      const close = () => {
+        document.body.classList.remove("astra-menu-open");
+        toggle.setAttribute("aria-expanded", "false");
+        toggle.setAttribute("aria-label", "Open ASTRA menu");
+      };
+      toggle.addEventListener("click", () => {
+        const open = !document.body.classList.contains("astra-menu-open");
+        document.body.classList.toggle("astra-menu-open", open);
+        toggle.setAttribute("aria-expanded", String(open));
+        toggle.setAttribute("aria-label", open ? "Close ASTRA menu" : "Open ASTRA menu");
+      });
+      document.addEventListener("click", event => {
+        if (document.body.classList.contains("astra-menu-open") &&
+            !sidebar.contains(event.target) && !toggle.contains(event.target)) close();
+      });
+      document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="astra-config.js"></script>
   <script src="astra-cloud-auth.js"></script>
