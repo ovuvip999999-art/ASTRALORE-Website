@@ -4,9 +4,9 @@
  * Providers are selected independently for image and video. There is no
  * implicit fallback: an unset or unknown provider fails closed.
  *
- * Cloudflare Workers AI usage is metered against the account's shared Neuron
- * allowance. On Workers Free, the platform rejects requests after the daily
- * free allocation is exhausted; this adapter has no paid-provider fallback.
+ * Image generation is routed through ASTRA's private asynchronous GPU queue.
+ * This registry is retained only for the disabled video adapter contract; it
+ * is not the image-generation path and has no external image provider.
  */
 
 function validateImageBase64(value, mimeType) {
@@ -34,36 +34,6 @@ function validateImageBase64(value, mimeType) {
   if (!valid) throw new Error("Image provider returned bytes that do not match the declared image type.");
   return value;
 }
-
-function createCloudflareWorkersAiAdapter(env) {
-  return {
-    id: "cloudflare-workers-ai",
-    async generateImage({ prompt, aspectRatio }) {
-      if (!env.AI) throw new Error("The selected image provider is not configured.");
-      if (aspectRatio !== "1:1") {
-        throw new Error("The free FLUX.1 Schnell test currently supports square images only.");
-      }
-      const result = await env.AI.run("@cf/black-forest-labs/flux-1-schnell", {
-        prompt,
-        steps: 4
-      });
-      const image = validateImageBase64(result?.image, "image/jpeg");
-      return {
-        image,
-        mimeType: "image/jpeg",
-        provider: this.id,
-        model: "@cf/black-forest-labs/flux-1-schnell",
-        costBasis: "cloudflare-workers-ai-neurons"
-      };
-    },
-    async generateVideo() {
-      // No verified zero-cost video provider is approved. Keep this block
-      // even if a future Worker configuration accidentally enables video.
-      throw new Error("No verified zero-cost video provider is available.");
-    }
-  };
-}
-
 
 function configuredHttpsUrl(value, label) {
   if (typeof value !== "string" || !value.trim()) {
@@ -206,7 +176,6 @@ function createAstraSelfHostedAdapter(env) {
 
 export function createCreativeProviderRegistry(env) {
   const adapters = {
-    "cloudflare-workers-ai": createCloudflareWorkersAiAdapter(env),
     "astra-self-hosted": createAstraSelfHostedAdapter(env)
   };
 
