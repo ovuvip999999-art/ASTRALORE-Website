@@ -1743,3 +1743,64 @@ body.astra-assistant-mode .composer-area{max-width:none;flex:none;padding:12px 1
 body.astra-assistant-mode .astra-composer{justify-content:center;padding:0;border:0;background:transparent;box-shadow:none}
 body.astra-assistant-mode #astraVoiceMic{width:64px;height:64px;min-width:64px;border-radius:50%;font-size:16px;box-shadow:0 0 24px #8966df55}
 body.astra-assistant-mode #astraVoiceMic.is-listening{box-shadow:0 0 35px #d45b9b88}
+
+
+/* ASTRA voice redesign: one clear, full-width conversation control. */
+.astra-composer #astraVoiceMode{display:none!important}
+.astra-composer #astraVoiceMic{
+  order:10;
+  flex:1 0 100%;
+  width:100%;
+  min-width:0;
+  min-height:58px;
+  height:auto;
+  padding:14px 20px;
+  border:1px solid #a88bea88;
+  border-radius:17px;
+  background:linear-gradient(110deg,#7955ca,#4c5fbd);
+  color:#fff;
+  box-shadow:0 8px 28px #6447b944;
+  font:700 13px 'DM Mono',monospace;
+  letter-spacing:.1em;
+  white-space:normal;
+  text-align:center;
+}
+.astra-composer #astraVoiceMic::before{content:"◉";margin-right:12px;font-size:17px}
+.astra-composer #astraVoiceMic:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.12)}
+.astra-composer #astraVoiceMic.is-listening{
+  border-color:#f2a4c8;
+  background:linear-gradient(110deg,#a74683,#6b4eb1);
+  box-shadow:0 0 28px #d45b9b55;
+}
+.astra-composer #astraVoiceMic.is-conversation-active:not(.is-listening){
+  background:linear-gradient(110deg,#6652b6,#405cae);
+}
+#astraVoiceStatus{
+  max-width:100%;
+  padding:0 8px;
+  color:#b9add7;
+  font:10px 'DM Mono',monospace;
+  line-height:1.7;
+  letter-spacing:.06em;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+@media(max-width:560px){
+  .astra-composer{flex-wrap:wrap;gap:9px}
+  .astra-composer #astraVoiceMic{
+    min-height:58px;
+    margin-top:2px;
+    border-radius:16px;
+    font-size:12px;
+  }
+  #astraVoiceStatus{font-size:9px}
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic{
+  flex:1 0 100%;
+  width:100%;
+  min-width:0;
+  height:58px;
+  border-radius:17px;
+  font-size:12px;
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic::before{content:"◉"}
