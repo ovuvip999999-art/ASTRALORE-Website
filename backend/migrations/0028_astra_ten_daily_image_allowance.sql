@@ -1,3 +1,4 @@
+-- Supabase migration history: astra_ten_daily_image_allowance (version 20261201215212).
 -- ASTRA image allowance: up to 10 images per account per UTC day.
 -- Preserve the conservative shared estimated-spend ceiling and server-side accounting.
 -- This migration changes the database function only; it does not enable generation.
