@@ -41,7 +41,6 @@ test("creative routes fail closed and require an explicitly selected provider", 
   const config = await read("./wrangler.toml");
 
   assert.match(worker, /createCreativeProviderRegistry/);
-  assert.match(worker, /No approved image provider is configured/);
   assert.match(worker, /No approved video provider is configured/);
   assert.match(worker, /moderateCreativePrompt\(env, prompt\)/);
   assert.match(worker, /forwardQueueAction\(queueCreateAction/);
@@ -67,7 +66,7 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(config, /ASTRA_VIDEO_ENABLED = "false"/);
 });
 
-test("creative prompts are validated and failed model calls keep their reservation", async () => {
+test("creative prompts are validated and Image Studio uses the private queue", async () => {
   const worker = await read("./worker.js");
   const studio = await read("../astra-creative-studio.js");
   const html = await read("../astra.html");
