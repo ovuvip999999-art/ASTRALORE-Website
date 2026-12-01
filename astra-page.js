@@ -689,6 +689,25 @@ function renderAnswer(container, text) {
     if (welcome) welcome.hidden = true;
   }
 
+  function isClearImageGenerationRequest(question) {
+    if (typeof question !== "string") return false;
+    const value = question.trim();
+    const target = /\\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\\b/i.test(value);
+    const action = /\\b(create|generate|draw|make|paint|render|illustrate|produce)\\b/i.test(value);
+    const informationQuestion = /\\b(how|what|why|explain|tutorial|code|script|example)\\b/i.test(value) && /\\?\\s*$/.test(value);
+    return target && action && !informationQuestion;
+  }
+
+  async function verifyPrivateImageBackend() {
+    const healthUrl = API_URL.replace(/\\/+$/, "") + "/health/creative";
+    const response = await fetch(healthUrl, { method: "GET", headers: { "Accept": "application/json" } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.apiVersion !== "astra-private-queue-v1" ||
+        payload.imageGeneration !== "private-queue") {
+      throw new Error("ASTRA image generation is paused while its private GPU Worker update is pending. No image request was sent.");
+    }
+  }
+
   async function askAstra(question, attachment = null, onToken = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
@@ -1428,6 +1447,7 @@ function renderAnswer(container, text) {
 
     try {
       const typingContent = typing.querySelector(".astra-message-content");
+      if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
         typingContent.textContent = partial;
