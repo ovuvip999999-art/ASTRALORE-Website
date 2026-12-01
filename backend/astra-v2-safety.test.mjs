@@ -111,10 +111,11 @@ test("Image Studio submits owner-authenticated, moderated image jobs through the
   assert.doesNotMatch(worker.slice(imageRoute, imageRouteEnd), /provider\.generateImage\(/);
 });
 
-test("first-image pilot quota is limited to one image per UTC day", async () => {
-  const migration = await read("./migrations/0022_astra_first_image_pilot_limit.sql");
-  assert.match(migration, /if p_kind = 'image' then[\s\S]*?v_limit := 1;/);
-  assert.match(migration, /images_generated < 1/);
+test("ASTRA allows up to ten images per UTC day while preserving the shared spend cap", async () => {
+  const migration = await read("./migrations/0028_astra_ten_daily_image_allowance.sql");
+  assert.match(migration, /if p_kind = 'image' then[\s\S]*?v_limit := 10;/);
+  assert.match(migration, /images_generated < 10/);
   assert.match(migration, /estimated_spend_usd \+ v_cost <= 0\.30/);
   assert.match(migration, /auth\.uid\(\) <> p_user_id/);
+  assert.match(migration, /v_limit := 1;/);
 });
