@@ -9,8 +9,6 @@
   const status = document.getElementById("astraStatus");
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
-  const voiceModeButton = document.getElementById("astraVoiceMode");
-  const voiceMicButton = document.getElementById("astraVoiceMic");
 
   const API_URL = typeof window.ASTRA_API_URL === "string"
     ? window.ASTRA_API_URL.trim()
