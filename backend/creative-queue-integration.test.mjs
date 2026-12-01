@@ -58,6 +58,7 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     ASTRA_PUBLIC_QUEUE_API_ENABLED: "true",
     ASTRA_MODEL_RUNTIME_READY: "true",
     ASTRA_MODERATION_READY: "true",
+    ASTRA_OUTPUT_MODERATION_READY: "true",
     ASTRA_WORKER_API_ENABLED: "true",
     ASTRA_WORKER_PROCESS_READY: "true",
     ASTRA_CREATIVE_GENERATION_APPROVED: "true",
