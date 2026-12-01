@@ -48,3 +48,10 @@ jobs:
           node --check backend/worker.js
       - name: Build Android debug APK
         run: gradle -p android --no-daemon :app:assembleDebug
+      - name: Upload ASTRA preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-preview-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
