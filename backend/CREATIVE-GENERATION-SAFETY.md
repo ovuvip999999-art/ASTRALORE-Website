@@ -45,12 +45,13 @@ A per-user generation counter is not proof that provider usage is free. Do not e
 
 ## Required work before activation
 
-1. Research current providers and official pricing/free-tier terms separately for image and video.
-2. Add adapters only for providers with an acceptable verified cost model.
-3. Implement one atomic server-side budget covering both modalities, with modality-specific cost estimates.
-4. Ensure reservations are made before provider calls; fail closed on stale or unavailable usage data.
-5. Test concurrent requests, provider failures, retries, malformed responses, and budget exhaustion.
-6. Keep video disabled if no genuinely free and sustainable route exists.
+1. Verify the pinned self-hosted image model snapshot and immutable revision with the read-only artifact/runtime preflight; do not redownload weights.
+2. Obtain appropriate adult owner review of the model licence and data-handling terms before any real inference.
+3. Verify the approved GPU inventory/profile, Docker/NVIDIA sandbox compatibility, worker enrollment, heartbeat and measured resource limits.
+4. Configure and independently evaluate a real prompt-and-image moderation service; mocks and transport checks are not sufficient.
+5. Verify private owner-scoped asset storage, media-byte validation, short-lived signed retrieval and the full queue/worker completion path.
+6. Run live end-to-end and failure-injection tests while generation remains paused; only consider preview activation after every gate is proven.
+7. Keep video disabled until a separate model, runtime, moderation path and resource budget are approved.
 
 ## Safeguards
 
