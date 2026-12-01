@@ -36,13 +36,13 @@
         const conversations = await window.ASTRACloud.listConversations();
         cloudConversation = conversations[0] || await window.ASTRACloud.createConversation("New conversation");
         history = await window.ASTRACloud.loadMessages(cloudConversation.id);
+        cloudReady = true;
         chat.querySelectorAll(".astra-message").forEach(message => message.remove());
         history.slice(-100).forEach((item, offset) => {
           const index = history.length - Math.min(history.length, 100) + offset;
           renderStoredMessage(item, index);
         });
         if (welcome) welcome.hidden = history.length > 0;
-        cloudReady = true;
         await refreshCloudArchive();
         if (status) status.textContent = "CLOUD SYNC · " + (user.email || "SIGNED IN");
       } catch (error) {
@@ -427,7 +427,7 @@ function renderAnswer(container, text) {
     const isUser = item.role === "user";
     const jobId = isUser ? null : readImageJobId(item.content);
     addMessage(isUser ? item.content : stripImageJobMarker(item.content), isUser ? "user" : "bot", index);
-    if (jobId) recoverImageJob(jobId);
+    if (jobId && (!window.ASTRACloud || !window.ASTRASupabase || cloudReady)) recoverImageJob(jobId);
   }
 
   function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null) {
