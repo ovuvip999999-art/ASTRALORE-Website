@@ -245,7 +245,7 @@ test("Image Studio releases quota when the private queue rejects a job", async (
     const response = await testCase.run();
     assert.equal(response.status, 503);
     const data = await response.json();
-    assert.match(data.error, /private generation queue/i);
+    assert.match(data.error, /private queue/i);
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_reserve_creative_usage")));
     assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")));
   } finally {
