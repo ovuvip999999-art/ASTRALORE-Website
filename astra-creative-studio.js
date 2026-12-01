@@ -24,7 +24,7 @@
   let currentUrl = null;
   function say(message) { status.textContent = message; }
   function clearPreview() {
-    if (currentUrl) URL.revokeObjectURL(currentUrl);
+    if (currentUrl && currentUrl.startsWith("blob:")) URL.revokeObjectURL(currentUrl);
     currentUrl = null;
     preview.hidden = true;
     preview.removeAttribute("src");
@@ -140,28 +140,44 @@
         })
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Image generation failed.");
-      if (typeof data.image !== "string" || !data.image) throw new Error("The image service returned no image data.");
+      if (!response.ok) throw new Error(data.error || "Image generation could not be queued.");
 
-      const encodedImage = data.image.replace(/^data:image\/png;base64,/i, "");
-      const binary = atob(encodedImage);
-      const bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      const blob = new Blob([bytes], { type: data.mimeType || "image/png" });
-      currentUrl = URL.createObjectURL(blob);
+      const jobId = data.queueJob?.job_id || data.queueJob?.jobId || data.queueJob?.job?.id;
+      if (typeof jobId !== "string") throw new Error("ASTRA did not return a valid private image job.");
+      say("IMAGE JOB ACCEPTED · WAITING FOR ASTRA'S GPU WORKER");
+
+      const queueModule = await import("./astra-queue-client.mjs");
+      const queueClient = queueModule.createQueueClient({
+        apiUrl,
+        getAccessToken: async () => {
+          const session = await window.ASTRASupabase.auth.getSession();
+          return session?.data?.session?.access_token || null;
+        }
+      });
+      const completion = await queueClient.waitForCompletion(jobId, {
+        pollIntervalMs: 2500,
+        timeoutMs: 10 * 60 * 1000,
+        onUpdate: queueStatus => say("ASTRA PRIVATE GPU · " + queueStatus.toUpperCase())
+      });
+
+      if (!completion.asset || !["image/png", "image/jpeg", "image/webp"].includes(completion.asset.mimeType)) {
+        throw new Error("ASTRA's private queue returned an unsupported image asset.");
+      }
+      currentUrl = completion.asset.url;
       preview.src = currentUrl;
       preview.hidden = false;
       downloadButton.hidden = false;
       downloadButton.onclick = () => {
         const link = document.createElement("a");
         link.href = currentUrl;
-        const extension = data.mimeType === "image/jpeg" ? "jpg" : data.mimeType === "image/webp" ? "webp" : "png";
-        link.download = "astra-generated-image." + extension;
+        link.target = "_blank";
+        link.rel = "noopener";
+        link.download = "astra-generated-image." + (completion.asset.mimeType === "image/jpeg" ? "jpg" : completion.asset.mimeType === "image/webp" ? "webp" : "png");
         document.body.appendChild(link);
         link.click();
         link.remove();
       };
-      say(data.unlimited ? "Image ready · Unlimited image generation" : "Image ready · " + (Number.isInteger(data.remainingToday) ? data.remainingToday + " image generations left in your 24-hour window" : "preview only"));
+      say("IMAGE READY · " + (Number.isInteger(data.remainingToday) ? data.remainingToday + " image generations left in your 24-hour window" : "private asset verified"));
     } catch (error) {
       say(error.message || "Image generation failed. Please try again.");
     } finally {
