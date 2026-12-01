@@ -207,6 +207,7 @@ test("Image Studio request passes owner auth and prompt moderation before privat
     assert.ok(create, "Image Studio must submit to the private model queue");
     const forwarded = JSON.parse(create.options.body);
     assert.equal(forwarded.brief.prompt, PROMPT);
+    assert.equal(forwarded.brief.source, "astra-image-studio");
     assert.match(forwarded.idempotency_key, /^astra-studio-/);
   } finally {
     testCase.restore();
