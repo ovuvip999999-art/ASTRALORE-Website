@@ -199,17 +199,10 @@ class MainActivity : Activity() {
     }
 
     private fun startVoiceRecognition() {
-        if (assistantInvocationBypassesConfirmation) {
-            assistantInvocationBypassesConfirmation = false
-            beginVoiceRecognition()
-            return
-        }
-        AlertDialog.Builder(this)
-            .setTitle("ASTRA microphone")
-            .setMessage("Allow ASTRA to listen to your next request? The microphone stops after this request.")
-            .setPositiveButton("Allow once") { _, _ -> beginVoiceRecognition() }
-            .setNegativeButton("Cancel") { _, _ -> dispatchVoiceStatus("MICROPHONE NOT STARTED") }
-            .show()
+        // The Talk to ASTRA button is the user's explicit microphone action.
+        // Android's runtime RECORD_AUDIO permission remains the system consent gate.
+        assistantInvocationBypassesConfirmation = false
+        beginVoiceRecognition()
     }
 
     private fun beginVoiceRecognition() {
