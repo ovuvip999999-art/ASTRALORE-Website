@@ -366,9 +366,9 @@ function renderAnswer(container, text) {
     try {
       window.renderMathInElement(container, {
         delimiters: [
-          { left: "$", right: "$", display: true },
-          { left: "\\\\[", right: "\\\\]", display: true },
-          { left: "\\\\(", right: "\\\\)", display: false },
+          { left: "$$", right: "$$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "\\(", right: "\\)", display: false },
           { left: "$", right: "$", display: false }
         ],
         throwOnError: false,
@@ -1559,7 +1559,10 @@ function renderAnswer(container, text) {
     event.stopPropagation();
     const operation = action.dataset.astraAction;
     const bubble = action.closest(".astra-message");
-    const responseText = bubble?.querySelector(".astra-message-content")?.innerText || "";
+    const responseContent = bubble?.querySelector(".astra-message-content");
+    const responseClone = responseContent?.cloneNode(true);
+    responseClone?.querySelectorAll("button,.astra-reset-countdown").forEach(node => node.remove());
+    const responseText = responseClone?.innerText || "";
     if (operation === "copy") {
       try {
         await navigator.clipboard.writeText(responseText);
