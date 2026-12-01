@@ -47,9 +47,9 @@ test("creative routes fail closed and require an explicitly selected provider", 
   assert.match(worker, /if \(creativeAction && !isCreativeOwner\)/);
   assert.match(worker, /buildImageQueueAction\(/);
   const ownerGate = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
+  const videoRoute = worker.indexOf('creativeAction?.operation === "generate-video"', ownerGate);
   const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerGate);
-  const imageRouteEnd = worker.indexOf("\n    if (documentAction)", imageRoute);
-  assert.ok(ownerGate >= 0 && imageRoute > ownerGate && videoRoute > ownerGate);
+  assert.ok(ownerGate >= 0 && videoRoute > ownerGate && imageRoute > ownerGate);
   const imageStudioRoute = worker.slice(imageRoute, worker.indexOf("\n    if (documentAction)", imageRoute));
   assert.match(imageStudioRoute, /moderateCreativePrompt\(env, prompt\)/);
   assert.match(imageStudioRoute, /buildImageQueueAction\(/);
@@ -92,6 +92,7 @@ test("Image Studio submits owner-authenticated, moderated image jobs through the
   const worker = await read("./worker.js");
   const ownerCheck = worker.indexOf("Image generation is restricted to the ASTRA project owner account.");
   const imageRoute = worker.indexOf('creativeAction?.operation === "generate-image"', ownerCheck);
+  const imageRouteEnd = worker.indexOf("\n    if (documentAction)", imageRoute);
   const promptSafety = worker.indexOf("moderateCreativePrompt(env, prompt)", imageRoute);
   const modelValidation = worker.indexOf("buildImageQueueAction({", promptSafety);
   const quota = worker.indexOf('reserveCreativeUsage(env, authorization, authenticatedUser.id, "image")', modelValidation);
