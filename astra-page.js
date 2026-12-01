@@ -694,8 +694,10 @@ function renderAnswer(container, text) {
     const value = question.trim();
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
     const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
+    const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
+      /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
     const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\b/i.test(value) && /\?\s*$/.test(value);
-    return target && action && !informationQuestion;
+    return target && (action || directPrompt) && !informationQuestion;
   }
 
   async function verifyPrivateImageBackend() {
