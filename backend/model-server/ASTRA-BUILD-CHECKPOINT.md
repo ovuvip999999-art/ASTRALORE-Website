@@ -1018,3 +1018,15 @@ Until these criteria pass, ASTRA image/video generation remains disabled and no 
 - Added repository migration `0028_astra_ten_daily_image_allowance.sql` and applied it to the connected ASTRALORE Supabase project on 2 December 2026 (Supabase migration history name `astra_ten_daily_image_allowance`, version `20261201215212`). Read-back verification confirms the function now allows up to 10 images per UTC day, retains the USD 0.30 shared estimated-spend ceiling and one-video limit, and preserves the authenticated-user ownership check. The migration does not enable generation.
 - Actual inference remains blocked: the private worker has no registered/approved live GPU, the production Docker/GPU sandbox compatibility is not verified, the moderation contract has no live classifier, and the self-hosted SD3.5 runtime has not been proven in the live queue. The existing local SD3.5 model snapshot is documented under the user's Google Drive emergency backup; only a read-only preflight may be run before any further model operation. Model licence review and any live inference require appropriate adult owner review/approval.
 - Next: get a fresh CI pass; inspect the actual queue/job schema against `buildImageQueueAction` and the GPU worker runtime; resolve the model/runtime and moderation readiness prerequisites without enabling generation or downloading weights.
+
+## Live queue readiness inspection — 2 December 2026
+
+Read-only inspection of the connected ASTRALORE Supabase project after migration 0028:
+
+- `astra_gpu_devices`: 0 rows.
+- `astra_model_resource_profiles`: 0 rows.
+- `astra_worker_enrollment_codes`: 0 rows.
+- `astra_ephemeral_worker_sessions`: 0 rows.
+- `astra_generation_jobs`: 0 rows.
+- The durable queue, GPU inventory and worker-enrollment schema are present, but no GPU/worker/model profile is currently registered or approved.
+- The quota function is executable by `authenticated` and not by `anon`; its function body checks `auth.uid() = p_user_id`. The Supabase linter still reports a warning for authenticated execution of a SECURITY DEFINER function; this is an existing intentional RPC pattern with the ownership check, not a new grant to anonymous users.
