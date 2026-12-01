@@ -4,6 +4,7 @@
   const micButton = document.getElementById("astraVoiceMic");
   const status = document.getElementById("astraVoiceStatus");
   const assistantRoleButton = document.getElementById("astraSetDefaultAssistant");
+  const assistantCloseButton = document.getElementById("astraAssistantClose");
   if (!modeButton || !micButton) return;
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
   const nativeAvailable = Boolean(window.AstraNativeVoice && typeof window.AstraNativeVoice.isAvailable === "function" && window.AstraNativeVoice.isAvailable());
@@ -12,6 +13,7 @@
   let recognition = null;
   let listening = false;
   function setStatus(message) { if (status) status.textContent = message; }
+  if (new URLSearchParams(window.location.search).get("assistant") === "1") document.body.classList.add("astra-assistant-mode");
   function stopSpeaking() {
     if (nativeAvailable) { try { window.AstraNativeVoice.stopSpeaking(); } catch {} }
     if ("speechSynthesis" in window) window.speechSynthesis.cancel();
@@ -116,7 +118,10 @@
     utterance.onerror = () => setStatus("SPEECH PLAYBACK INTERRUPTED");
     window.speechSynthesis.speak(utterance);
   }
-  document.addEventListener("astra:native-voice-activated", () => setVoiceMode(true));
+  document.addEventListener("astra:native-voice-activated", () => {
+    document.body.classList.add("astra-assistant-mode");
+    setVoiceMode(true);
+  });
   document.addEventListener("astra:native-voice-transcript", event => {
     const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
     setListening(false);
@@ -135,6 +140,7 @@
       assistantRoleButton.textContent = event.detail?.granted ? "ASTRA IS DEFAULT ASSISTANT" : "SET AS DEFAULT ASSISTANT";
     });
   }
+  if (assistantCloseButton && nativeAvailable) assistantCloseButton.addEventListener("click", () => window.AstraNativeVoice.closeAssistant());
   modeButton.addEventListener("click", () => setVoiceMode(!voiceMode));
   micButton.addEventListener("click", startListening);
   micButton.disabled = !supported;
