@@ -1603,3 +1603,6 @@ body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff
 
 #astraChat { scroll-behavior: smooth; overflow-anchor: auto; }
 @media (prefers-reduced-motion: reduce) { #astraChat { scroll-behavior: auto; } }
+
+.astra-message-content h5 { margin: 1em 0 .45em; color: #e8e0fa; font-size: 1.02em; }
+.astra-message-content h6 { margin: 1em 0 .4em; color: #d9cdef; font-size: .96em; }
