@@ -711,10 +711,10 @@ function renderAnswer(container, text) {
         const { value, done } = await reader.read();
         if (done) break;
         pending += decoder.decode(value, { stream: true });
-        const frames = pending.split(/\\r?\\n\\r?\\n/);
+        const frames = pending.split(/\r?\n\r?\n/);
         pending = frames.pop() || "";
         for (const frame of frames) {
-          for (const line of frame.split(/\\r?\\n/)) {
+          for (const line of frame.split(/\r?\n/)) {
             if (!line.startsWith("data:")) continue;
             const payload = line.slice(5).trim();
             if (!payload) continue;
@@ -733,7 +733,7 @@ function renderAnswer(container, text) {
       }
       pending += decoder.decode();
       if (pending.trim()) {
-        for (const line of pending.split(/\\r?\\n/)) {
+        for (const line of pending.split(/\r?\n/)) {
           if (!line.startsWith("data:")) continue;
           const payload = line.slice(5).trim();
           if (!payload) continue;
@@ -1564,7 +1564,7 @@ function renderAnswer(container, text) {
       const latestUser = [...history].map((item, index) => ({ item, index })).reverse()
         .find(entry => entry.item.role === "user");
       if (!latestUser) return;
-      const prompt = String(latestUser.item.content || "").replace(/\\n?\\[(?:Image|File) attached: [^\\]]+\\]$/, "").trim();
+      const prompt = String(latestUser.item.content || "").replace(/\n?\\[(?:Image|File) attached: [^\\]]+\\]$/, "").trim();
       if (!prompt) {
         if (status) status.textContent = "REATTACH THE ORIGINAL FILE TO REGENERATE THIS ANSWER";
         return;
