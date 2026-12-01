@@ -1,19 +1,23 @@
 # ASTRA Creative Studio — Provider Architecture & Safety
 
-## Current status
+## Current status — 2 December 2026
 
-**Image and video generation remain paused.** The Worker-level fail-closed guard rejects creative requests before any provider adapter can be called. Both Studio buttons remain disabled.
+**Image and video generation remain paused.** Image Studio and natural-language chat now submit image jobs through ASTRA's authenticated private GPU queue. The Worker checks owner access, prompt moderation, model-catalog capability, quota and all queue-readiness gates before accepting a job. The preview generation flag remains false.
 
-No provider has been selected in Wrangler configuration. The provider registry returns no adapter when the provider ID is missing or unknown; it never silently falls back.
+The Cloudflare FLUX image-generation adapter has been removed. There is no Cloudflare image-generation fallback. Cloudflare Workers AI remains part of ASTRA's assistant/classification infrastructure; it is not ASTRA's image model.
 
-## Provider-independent architecture
+The actual inference worker is not online: no GPU is currently registered and owner-enabled, no worker has enrolled or sent a heartbeat, the Docker/GPU sandbox compatibility is unverified, and no live moderation classifier is configured. The queue must remain fail-closed until those conditions are resolved.
 
-- The browser talks only to the authenticated ASTRA Worker.
-- The Worker selects image and video providers independently using `ASTRA_IMAGE_PROVIDER` and `ASTRA_VIDEO_PROVIDER`.
-- Provider-specific request/response handling lives in `backend/creative-providers.js`.
-- The initial Cloudflare Workers AI adapter is retained as a reference implementation, not an enabled recommendation.
-- A future provider can be added as another adapter without changing the Studio UI.
-- Provider adapters report their cost basis. Neuron-metered image usage and per-second video pricing must not be treated as interchangeable or assumed free.
+## Current image architecture
+
+1. The browser submits a prompt only to the authenticated ASTRA Worker.
+2. The Worker verifies the signed-in owner, checks the prompt, validates the exact enabled model and supported dimensions, and reserves the account's image allowance.
+3. The Worker creates an idempotent job through the private queue proxy. The browser cannot create jobs directly.
+4. A separately supervised, registered GPU worker claims one job under a lease and GPU reservation.
+5. The worker runs the pinned self-hosted model inside ASTRA's isolated Docker runtime, validates the media bytes, moderates the generated output, and uploads it to private owner-scoped storage.
+6. ASTRA polls the job and retrieves a short-lived signed asset URL after successful completion.
+
+There is no synchronous external image-provider path or automatic provider fallback. Video remains disabled.
 
 ## Provider research snapshot — 28 November 2026
 
@@ -24,7 +28,7 @@ The provider boundary is intentionally not tied to one vendor, but current free 
 - Google's current Gemini image-generation model pricing lists no free API tier for those image models. [Official pricing](https://ai.google.dev/gemini-api/docs/pricing).
 - Wan is an open model, but self-hosting is not equivalent to free hosted inference. The Wan2.1 project reports about 8.19 GB VRAM for its 1.3B text-to-video model. [Official model repository](https://github.com/Wan-Video/Wan2.1).
 
-**Current decision:** keep Cloudflare as an optional image-provider adapter, not a mandatory dependency. Do not add a hosted provider whose free tier cannot be verified. Keep video paused until a genuinely no-cost hosting route is available or an account owner explicitly approves a funded option.
+**Historical decision (28 November 2026; superseded on 2 December):** Cloudflare was considered as an optional image adapter. That adapter has since been removed. ASTRA image generation now targets the self-hosted private queue only.
 
 ### Account-usage API finding — 29 November 2026
 
