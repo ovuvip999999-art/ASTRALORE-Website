@@ -8,6 +8,9 @@ import android.app.role.RoleManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
+import android.graphics.drawable.ColorDrawable
+import android.view.Gravity
+import android.view.WindowManager
 import android.os.Build
 import android.os.Bundle
 import android.speech.RecognitionListener
@@ -27,12 +30,14 @@ import java.util.Locale
 class MainActivity : Activity() {
     private lateinit var webView: WebView
     private lateinit var progress: ProgressBar
+    private lateinit var rootView: FrameLayout
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
     private var pendingMicStart = false
     private var pendingVoiceActivation = false
     private var assistantInvocationBypassesConfirmation = false
+    private var assistantOverlayMode = false
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -47,7 +52,11 @@ class MainActivity : Activity() {
         window.navigationBarColor = Color.rgb(8, 9, 20)
         WebView.setWebContentsDebuggingEnabled(false)
 
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(8, 9, 20)) }
+        assistantOverlayMode = intent?.getBooleanExtra("astra_voice_activation", false) == true
+        rootView = FrameLayout(this).apply {
+            setBackgroundColor(if (assistantOverlayMode) Color.TRANSPARENT else Color.rgb(8, 9, 20))
+        }
+        val root = rootView
         webView = WebView(this)
         progress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
             isIndeterminate = false
@@ -60,6 +69,7 @@ class MainActivity : Activity() {
         ))
         root.addView(progress, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, 5))
         setContentView(root)
+        if (assistantOverlayMode) configureAssistantOverlay()
 
         webView.settings.javaScriptEnabled = true
         webView.settings.domStorageEnabled = true
@@ -90,7 +100,7 @@ class MainActivity : Activity() {
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
                     assistantInvocationBypassesConfirmation = true
-                    webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
+                    webView.evaluateJavascript("document.body.classList.add('astra-assistant-mode'); document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                     webView.postDelayed({ startVoiceRecognition() }, 450)
                 }
             }
@@ -115,11 +125,11 @@ class MainActivity : Activity() {
             }
         }
 
-        pendingVoiceActivation = intent?.getBooleanExtra("astra_voice_activation", false) == true
+        pendingVoiceActivation = assistantOverlayMode
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
-            val voiceQuery = if (pendingVoiceActivation) "&voice=1" else ""
+            val voiceQuery = if (pendingVoiceActivation) "&voice=1&assistant=1" else ""
             webView.loadUrl("$ASTRA_ORIGIN/astra.html?android=1$voiceQuery")
         }
     }
@@ -128,11 +138,13 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         if (intent?.getBooleanExtra("astra_voice_activation", false) == true) {
+            assistantOverlayMode = true
+            if (this::rootView.isInitialized) configureAssistantOverlay()
             pendingVoiceActivation = true
             if (this::webView.isInitialized && webView.url != null) {
                 pendingVoiceActivation = false
                 assistantInvocationBypassesConfirmation = true
-                webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
+                webView.evaluateJavascript("document.body.classList.add('astra-assistant-mode'); document.dispatchEvent(new CustomEvent('astra:native-voice-activated'));", null)
                 webView.postDelayed({ startVoiceRecognition() }, 250)
             }
         }
@@ -158,12 +170,26 @@ class MainActivity : Activity() {
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
+        @JavascriptInterface fun closeAssistant() { runOnUiThread { finish() } }
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
                 if (ttsReady) textToSpeech?.speak(text.take(12000), TextToSpeech.QUEUE_FLUSH, Bundle(), "astra-reply")
                 else dispatchVoiceStatus("DEVICE SPEECH ENGINE IS NOT READY")
             }
         }
+    }
+
+    private fun configureAssistantOverlay() {
+        if (!this::rootView.isInitialized || !this::webView.isInitialized) return
+        window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        val params = window.attributes
+        params.dimAmount = 0.42f
+        params.gravity = Gravity.BOTTOM
+        window.attributes = params
+        window.setLayout(WindowManager.LayoutParams.MATCH_PARENT, (560 * resources.displayMetrics.density).toInt())
+        rootView.setBackgroundColor(Color.TRANSPARENT)
+        webView.setBackgroundColor(Color.TRANSPARENT)
     }
 
     private fun hasAssistantRole(): Boolean {
