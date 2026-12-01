@@ -608,6 +608,20 @@ function renderAnswer(container, text) {
     }
 
     bubble.appendChild(content);
+    if (who === "bot") {
+      const actions = document.createElement("div");
+      actions.className = "astra-message-actions astra-assistant-actions";
+      [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"]].forEach(([action,labelText]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "astra-message-action astra-message-action-" + action;
+        button.dataset.astraAction = action;
+        button.setAttribute("aria-label", labelText + " ASTRA response");
+        button.textContent = labelText;
+        actions.appendChild(button);
+      });
+      bubble.appendChild(actions);
+    }
     if (who === "user" && Number.isInteger(messageIndex)) {
       const actions = document.createElement("div");
       actions.className = "astra-message-actions";
@@ -637,7 +651,7 @@ function renderAnswer(container, text) {
     if (welcome) welcome.hidden = true;
   }
 
-  async function askAstra(question, attachment = null) {
+  async function askAstra(question, attachment = null, onToken = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -681,11 +695,61 @@ function renderAnswer(container, text) {
           content: stripImageJobMarker(item.content)
         })),
         memory: window.ASTRAMemory ? window.ASTRAMemory.getMemories().map(item => item.text) : [],
-        conversationId: cloudConversation?.id || null
+        conversationId: cloudConversation?.id || null,
+        stream: true
       })
     });
 
-    const data = await response.json().catch(() => ({}));
+    let data = {};
+    if (response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      let streamedReply = "";
+      let streamError = null;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        pending += decoder.decode(value, { stream: true });
+        const frames = pending.split(/\\r?\\n\\r?\\n/);
+        pending = frames.pop() || "";
+        for (const frame of frames) {
+          for (const line of frame.split(/\\r?\\n/)) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            let event;
+            try { event = JSON.parse(payload); } catch { continue; }
+            if (event.type === "token" && typeof event.text === "string") {
+              streamedReply += event.text;
+              if (typeof onToken === "function") onToken(streamedReply);
+            } else if (event.type === "done" && event.metadata && typeof event.metadata === "object") {
+              data = { ...event.metadata, reply: streamedReply };
+            } else if (event.type === "error") {
+              streamError = event.error || "ASTRA's response was interrupted.";
+            }
+          }
+        }
+      }
+      pending += decoder.decode();
+      if (pending.trim()) {
+        for (const line of pending.split(/\\r?\\n/)) {
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload) continue;
+          try {
+            const event = JSON.parse(payload);
+            if (event.type === "done" && event.metadata) data = { ...event.metadata, reply: streamedReply };
+            if (event.type === "error") streamError = event.error || "ASTRA's response was interrupted.";
+          } catch {}
+        }
+      }
+      if (streamError) throw new Error(streamError);
+      if (!streamedReply.trim()) throw new Error("ASTRA returned an empty streamed response.");
+      data.reply = streamedReply;
+    } else {
+      data = await response.json().catch(() => ({}));
+    }
 
     if (!response.ok) {
       throw new Error(
@@ -1325,7 +1389,13 @@ function renderAnswer(container, text) {
     typing.classList.add("astra-message-loading");
 
     try {
-      const data = await askAstra(message, attachmentForSend);
+      const typingContent = typing.querySelector(".astra-message-content");
+      const data = await askAstra(message, attachmentForSend, partial => {
+        if (!typing.isConnected || !typingContent) return;
+        typing.classList.remove("astra-message-loading");
+        typingContent.textContent = partial;
+        chat.scrollTop = chat.scrollHeight;
+      });
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
@@ -1467,6 +1537,42 @@ function renderAnswer(container, text) {
     }
   }
 
+
+  chat.addEventListener("click", async event => {
+    const action = event.target.closest("[data-astra-action]");
+    if (!action) return;
+    event.stopPropagation();
+    const operation = action.dataset.astraAction;
+    const bubble = action.closest(".astra-message");
+    const responseText = bubble?.querySelector(".astra-message-content")?.innerText || "";
+    if (operation === "copy") {
+      try {
+        await navigator.clipboard.writeText(responseText);
+        if (status) status.textContent = "ASTRA RESPONSE COPIED";
+      } catch {
+        if (status) status.textContent = "COPY UNAVAILABLE IN THIS BROWSER";
+      }
+    } else if (operation === "helpful" || operation === "not-helpful") {
+      const group = action.parentElement;
+      group.querySelectorAll("[data-astra-action='helpful'],[data-astra-action='not-helpful']").forEach(button => {
+        button.classList.toggle("is-selected", button === action);
+        button.setAttribute("aria-pressed", button === action ? "true" : "false");
+      });
+      if (status) status.textContent = operation === "helpful" ? "FEEDBACK NOTED · THANK YOU" : "FEEDBACK NOTED · WE'LL IMPROVE";
+    } else if (operation === "regenerate") {
+      if (busy) return;
+      const latestUser = [...history].map((item, index) => ({ item, index })).reverse()
+        .find(entry => entry.item.role === "user");
+      if (!latestUser) return;
+      const prompt = String(latestUser.item.content || "").replace(/\\n?\\[(?:Image|File) attached: [^\\]]+\\]$/, "").trim();
+      if (!prompt) {
+        if (status) status.textContent = "REATTACH THE ORIGINAL FILE TO REGENERATE THIS ANSWER";
+        return;
+      }
+      input.value = prompt;
+      await send(prompt);
+    }
+  });
 
   // Message-level actions are available only on the user's own messages.
   chat.addEventListener("click", async event => {
