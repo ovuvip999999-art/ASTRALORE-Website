@@ -29,6 +29,7 @@ function enabledEnv(overrides = {}) {
     ASTRA_PUBLIC_QUEUE_API_ENABLED: "true",
     ASTRA_MODEL_RUNTIME_READY: "true",
     ASTRA_MODERATION_READY: "true",
+    ASTRA_WORKER_API_ENABLED: "true",
     ASTRA_WORKER_PROCESS_READY: "true",
     ASTRA_CREATIVE_GENERATION_APPROVED: "true",
     ASTRA_COST_POLICY_APPROVED: "true",
@@ -100,7 +101,7 @@ test("public queue proxy remains independently disabled by default", async () =>
 });
 
 test("create waits for model, moderation, and worker readiness flags", async () => {
-  for (const key of ["ASTRA_MODEL_RUNTIME_READY", "ASTRA_MODERATION_READY", "ASTRA_WORKER_PROCESS_READY", "ASTRA_CREATIVE_GENERATION_APPROVED", "ASTRA_COST_POLICY_APPROVED"]) {
+  for (const key of ["ASTRA_MODEL_RUNTIME_READY", "ASTRA_MODERATION_READY", "ASTRA_WORKER_API_ENABLED", "ASTRA_WORKER_PROCESS_READY", "ASTRA_CREATIVE_GENERATION_APPROVED", "ASTRA_COST_POLICY_APPROVED"]) {
     let calls = 0;
     const env = enabledEnv({ [key]: "false" });
     const result = await forwardQueueAction(createAction(), {
