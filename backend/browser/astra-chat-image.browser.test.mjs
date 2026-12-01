@@ -142,7 +142,7 @@ test("ASTRA refuses to submit when the browser has no authenticated session", as
       await route.fulfill({ status: 500, body: "Unexpected API call" });
     });
     await page.goto(fixture.url);
-    await page.evaluate(() => { document.body.dataset.authenticated = "false"; });
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("astra-auth-changed", { detail: { user: null } })));
     await page.locator("#astraInput").fill("Create an educational image of Saturn");
     await page.locator("#astraForm button[type='submit']").click();
     await page.locator("#astraStatus").filter({ hasText: "SIGN IN REQUIRED" }).waitFor();
