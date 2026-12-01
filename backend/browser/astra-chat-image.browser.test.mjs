@@ -74,9 +74,18 @@ test("authenticated ASTRA chat submits an image request and renders the mocked p
       if (request.method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: {
           "Access-Control-Allow-Origin": "*",
-          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization"
         }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" },
+          contentType: "application/json", body: JSON.stringify({
+            apiVersion: "astra-private-queue-v1",
+            imageGeneration: "private-queue",
+            enabled: true
+          }) });
         return;
       }
       const authorization = request.headers()["authorization"] || "";
