@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
-import worker from "./worker.js";
 
 test("provider registry fails closed when no provider is explicitly selected", () => {
   const registry = createCreativeProviderRegistry({ AI: { run() { throw new Error("must not run"); } } });
