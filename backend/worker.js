@@ -2,11 +2,9 @@ import { buildDocumentChunks } from "./document-utils.js";
 import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
 import { forwardQueueAction } from "./queue-proxy.mjs";
-import { moderateCreativePrompt, moderateGeneratedImage } from "./creative-safety.js";
+import { moderateCreativePrompt } from "./creative-safety.js";
 import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
-
-const ASTRA_FIRST_IMAGE_TEST_PROMPT = "A cinematic educational space illustration of a luminous blue planet above a quiet ancient observatory, deep violet starfield, subtle nebula, beautiful atmospheric lighting, no people, no text, square composition.";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -496,10 +494,6 @@ export default {
     if (creativeAction && !isCreativeOwner) {
       return json({ error: "Image generation is restricted to the ASTRA project owner account." }, 403, origin);
     }
-    if (creativeAction?.operation === "generate-image" &&
-        creativeAction.prompt.trim() !== ASTRA_FIRST_IMAGE_TEST_PROMPT) {
-      return json({ error: "The private first-image pilot only accepts its fixed, safe space prompt." }, 400, origin);
-    }
     const suppliedStoragePaths = [document?.storagePath, documentToSave?.storagePath]
       .filter(path => typeof path === "string");
     if (suppliedStoragePaths.some(path => path.split("/")[0] !== authenticatedUser.id)) {
@@ -534,49 +528,56 @@ export default {
 
     if (creativeAction?.operation === "generate-image") {
       if (env.ASTRA_CREATIVE_ENABLED !== "true") {
-        return json({ error: "ASTRA Image Studio is disabled until a verified no-cost provider and shared budget are configured." }, 503, origin);
+        return json({ error: "ASTRA Image Studio is paused until its private model runtime and safety gates are verified." }, 503, origin);
       }
-      const provider = createCreativeProviderRegistry(env).get("image");
-      if (!provider) return json({ error: "No approved image provider is configured. Generation remains paused." }, 503, origin);
 
       const prompt = creativeAction.prompt.trim();
       let promptIsSafe = false;
       try {
         promptIsSafe = await moderateCreativePrompt(env, prompt);
       } catch (error) {
-        console.error("ASTRA image prompt safety check failed", String(error?.message || error).slice(0, 160));
-        return json({ error: "ASTRA could not complete the prompt safety check. No image was generated and no allowance was used." }, 503, origin);
+        console.error("ASTRA Image Studio prompt moderation unavailable", String(error?.message || error).slice(0, 160));
+        return json({ error: "ASTRA could not complete the prompt safety check. No job was submitted and no allowance was used." }, 503, origin);
       }
       if (!promptIsSafe) {
-        return json({ error: "The prompt safety check did not approve this request. No image was generated and no allowance was used." }, 400, origin);
+        return json({ error: "The prompt safety check did not approve this request. No job was submitted and no allowance was used." }, 400, origin);
+      }
+
+      const queueCreateAction = buildImageQueueAction({
+        env,
+        prompt,
+        aspectRatio: creativeAction.aspectRatio,
+        idempotencyKey: "astra-studio-" + crypto.randomUUID()
+      });
+      if (!queueCreateAction) {
+        return json({ error: "ASTRA has no enabled self-hosted image model configured for this format. No job was submitted." }, 503, origin);
       }
 
       let quota;
       try {
         quota = await reserveCreativeUsage(env, authorization, authenticatedUser.id, "image");
       } catch (error) {
-        console.error("ASTRA image quota check failed", String(error?.message || error).slice(0, 140));
-        return json({ error: "ASTRA could not verify the image allowance. Generation remains paused." }, 503, origin);
+        console.error("ASTRA Image Studio allowance check failed", String(error?.message || error).slice(0, 140));
+        return json({ error: "ASTRA could not verify the image allowance. No job was submitted." }, 503, origin);
       }
-      if (!quota.allowed) return json({ error: "The current image allowance has been reached." }, 429, origin);
+      if (!quota.allowed) {
+        return json({ error: "The current ASTRA image allowance has been reached." }, 429, origin);
+      }
 
-      try {
-        const generated = await provider.generateImage({
-          prompt,
-          aspectRatio: creativeAction.aspectRatio
-        });
-        const imageIsSafe = await moderateGeneratedImage(env, generated);
-        if (!imageIsSafe) {
-          await releaseCreativeUsage(env, authenticatedUser.id, "image");
-          console.warn("ASTRA image pilot rejected an output during visual safety review.");
-          return json({ error: "The generated image did not pass ASTRA's visual safety review. Its allowance has been released." }, 422, origin);
-        }
-        return json({ ...generated, remainingToday: quota.remaining, unlimited: false }, 200, origin);
-      } catch (error) {
+      const queued = await forwardQueueAction(queueCreateAction, { env, authorization });
+      const jobId = queued.body?.job_id || queued.body?.jobId || queued.body?.job?.id;
+      if (queued.status < 200 || queued.status >= 300 || typeof jobId !== "string") {
         await releaseCreativeUsage(env, authenticatedUser.id, "image");
-        console.error("ASTRA image generation or safety review failed", String(error?.message || error).slice(0, 180));
-        return json({ error: "ASTRA could not safely complete that image request. Its allowance has been released where possible." }, 503, origin);
+        return json({
+          error: queued.body?.error || "ASTRA's private generation queue is not ready. No job was submitted and the allowance was released."
+        }, queued.status >= 400 && queued.status <= 599 ? queued.status : 503, origin);
       }
+
+      return json({
+        queueJob: queued.body,
+        remainingToday: quota.remaining,
+        unlimited: false
+      }, queued.status, origin);
     }
 
     if (documentAction) {
