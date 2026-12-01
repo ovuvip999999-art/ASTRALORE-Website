@@ -37,11 +37,12 @@ const DIMENSIONS = Object.freeze({
   "16:9": [1024, 576]
 });
 
-export function buildImageQueueAction({ env, prompt, aspectRatio, idempotencyKey }) {
+export function buildImageQueueAction({ env, prompt, aspectRatio, idempotencyKey, source = "astra-chat" }) {
   if (typeof prompt !== "string" || prompt.trim().length < 5 || prompt.trim().length > 1000) {
     return null;
   }
   if (!VALID_RATIOS.has(aspectRatio)) return null;
+  if (!["astra-chat", "astra-image-studio"].includes(source)) return null;
   if (typeof idempotencyKey !== "string" || !/^[A-Za-z0-9._:-]{8,128}$/.test(idempotencyKey)) {
     return null;
   }
@@ -80,7 +81,7 @@ export function buildImageQueueAction({ env, prompt, aspectRatio, idempotencyKey
       prompt: prompt.trim(),
       modality: "image",
       aspect_ratio: aspectRatio,
-      source: "astra-chat"
+      source
     },
     idempotencyKey,
     costAcknowledged: true,
