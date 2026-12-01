@@ -254,3 +254,19 @@ test("Image Studio releases quota when the private queue rejects a job", async (
   }
 });
 
+test("creative health endpoint identifies the private queue API and current pause state", async () => {
+  const request = new Request("https://worker.example/health/creative", {
+    method: "GET",
+    headers: { Origin: "https://astralore-aeb.pages.dev" }
+  });
+  const response = await worker.fetch(request, {
+    ASTRA_CREATIVE_ENABLED: "false"
+  });
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("Access-Control-Allow-Methods"), "GET, POST, OPTIONS");
+  const data = await response.json();
+  assert.equal(data.apiVersion, "astra-private-queue-v1");
+  assert.equal(data.imageGeneration, "private-queue");
+  assert.equal(data.enabled, false);
+});
+
