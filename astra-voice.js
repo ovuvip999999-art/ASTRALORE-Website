@@ -49,14 +49,14 @@
       try { recognition && recognition.stop(); } catch {}
     }
     listening = false;
-    setButton("TALK TO ASTRA");
+    setButton("CALL ASTRA");
   }
 
   function stopConversation(message = "VOICE CONVERSATION PAUSED") {
     voiceConversation = false;
     stopListening();
     stopSpeaking();
-    setButton("TALK TO ASTRA");
+    setButton("CALL ASTRA");
     setStatus(message);
   }
 
@@ -74,7 +74,7 @@
     stopSpeaking();
     if (nativeAvailable) {
       listening = true;
-      setButton("LISTENING · TAP TO STOP", true);
+      setButton("IN CALL · LISTENING", true);
       setStatus("LISTENING · SPEAK TO ASTRA");
       try {
         window.AstraNativeVoice.startListening();
@@ -93,7 +93,7 @@
       recognition.maxAlternatives = 1;
       recognition.onstart = () => {
         listening = true;
-        setButton("LISTENING · TAP TO STOP", true);
+        setButton("IN CALL · LISTENING", true);
         setStatus("LISTENING · SPEAK TO ASTRA");
       };
       recognition.onresult = event => {
@@ -111,7 +111,7 @@
       recognition.onerror = event => {
         listening = false;
         const error = event.error || "unknown";
-        setButton("TALK TO ASTRA", false);
+        setButton("CALL ASTRA", false);
         setStatus(error === "not-allowed"
           ? "MICROPHONE PERMISSION DENIED · ENABLE IT IN APP SETTINGS"
           : error === "no-speech"
@@ -126,7 +126,7 @@
       recognition.start();
     } catch (error) {
       listening = false;
-      setButton("TALK TO ASTRA");
+      setButton("CALL ASTRA");
       setStatus("COULD NOT START MICROPHONE · " + (error.message || "TRY AGAIN"));
     }
   }
@@ -141,8 +141,8 @@
       return;
     }
     voiceConversation = true;
-    setButton("LISTENING · TAP TO STOP", true);
-    setStatus("ASTRA IS READY · SPEAK NOW");
+    setButton("IN CALL · LISTENING", true);
+    setStatus("ASTRA CALL CONNECTED · GO AHEAD");
     beginListening();
   }
 
@@ -189,7 +189,7 @@
   document.addEventListener("astra:native-voice-activated", () => {
     document.body.classList.add("astra-assistant-mode");
     voiceConversation = true;
-    setButton("LISTENING · TAP TO STOP", true);
+    setButton("IN CALL · LISTENING", true);
   });
 
   document.addEventListener("astra:native-voice-transcript", event => {
@@ -206,19 +206,32 @@
 
   document.addEventListener("astra:native-voice-status", event => {
     const message = typeof event.detail?.message === "string" ? event.detail.message : "";
-    if (message) setStatus(message);
+    // Clear listening state before scheduling the next call turn.
+    if (/VOICE READY|ASTRA FINISHED SPEAKING/i.test(message)) {
+      listening = false;
+      setButton("ASTRA IS THINKING", true);
+      setStatus(message || "VOICE READY");
+      return;
+    }
     if (/LISTENING/i.test(message)) {
       listening = true;
-      setButton("LISTENING · TAP TO STOP", true);
+      setButton("IN CALL · LISTENING", true);
+      setStatus(message);
     } else if (/ASTRA IS SPEAKING/i.test(message)) {
       listening = false;
       setButton("ASTRA IS SPEAKING", true);
-    } else if (/VOICE READY|ASTRA FINISHED SPEAKING/i.test(message)) {
+      setStatus(message);
+    } else if (/NO SPEECH DETECTED|NO SPEECH|INTERRUPTED/i.test(message)) {
       listening = false;
-      setButton("ASTRA IS THINKING", true);
-    } else if (/INTERRUPTED|DENIED|COULD NOT|NOT AVAILABLE/i.test(message)) {
+      setButton("CALL ASTRA", false);
+      setStatus(message);
+      restartListening();
+    } else if (/DENIED|COULD NOT|NOT AVAILABLE|ERROR/i.test(message)) {
       listening = false;
-      setButton("TALK TO ASTRA");
+      setButton("CALL ASTRA");
+      setStatus(message);
+    } else {
+      setStatus(message);
     }
   });
 
@@ -241,7 +254,7 @@
 
   micButton.addEventListener("click", toggleConversation);
   micButton.disabled = !supported;
-  setButton(supported ? "TALK TO ASTRA" : "VOICE NOT AVAILABLE");
+  setButton(supported ? "CALL ASTRA" : "VOICE NOT AVAILABLE");
   if (!supported) setStatus("VOICE INPUT IS NOT SUPPORTED IN THIS BROWSER");
 
   document.addEventListener("visibilitychange", () => {
