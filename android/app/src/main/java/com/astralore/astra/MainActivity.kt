@@ -42,7 +42,7 @@ class MainActivity : Activity() {
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
         private const val REQUEST_ASSISTANT_ROLE = 7102
-        private const val ASTRA_ORIGIN = "https://astralore-aeb.pages.dev"
+        private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -97,6 +97,7 @@ class MainActivity : Activity() {
 
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
+                if (assistantOverlayMode) configureAssistantOverlay()
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
                     assistantInvocationBypassesConfirmation = true
