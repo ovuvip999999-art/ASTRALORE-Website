@@ -430,15 +430,37 @@ class MainActivity : Activity() {
     }
 
     private fun showWakeWordDiagnostics() {
-        val diagnostic = runCatching {
-            java.io.File(filesDir, "astra-wake-diagnostic.txt")
-                .takeIf { it.exists() }?.readText()?.trim()
-        }.getOrNull()
-        AlertDialog.Builder(this)
-            .setTitle("ASTRA wake-word diagnostics")
-            .setMessage(diagnostic ?: "No diagnostic checkpoint has been recorded yet.")
-            .setPositiveButton("OK", null)
-            .show()
+        // Tombstones can contain a long Base64 payload. Never put the entire
+        // file into an AlertDialog TextView: huge text can freeze the UI.
+        Thread({
+            val diagnostic = runCatching {
+                java.io.File(filesDir, "astra-wake-diagnostic.txt")
+                    .takeIf { it.exists() }?.readText()?.trim()
+            }.getOrNull()
+
+            runOnUiThread {
+                val fullReport = diagnostic ?: "No diagnostic checkpoint has been recorded yet."
+                val previewLimit = 6000
+                val preview = if (fullReport.length > previewLimit) {
+                    "[Showing the last $previewLimit characters. Use Copy full report to copy everything.]\n\n" +
+                        fullReport.takeLast(previewLimit)
+                } else {
+                    fullReport
+                }
+                AlertDialog.Builder(this)
+                    .setTitle("ASTRA wake-word diagnostics")
+                    .setMessage(preview)
+                    .setPositiveButton("Copy full report") { _, _ ->
+                        val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(
+                            android.content.ClipData.newPlainText("ASTRA wake-word diagnostics", fullReport)
+                        )
+                        android.widget.Toast.makeText(this, "Full diagnostics copied", android.widget.Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("Close", null)
+                    .show()
+            }
+        }, "astra-diagnostics-reader").start()
     }
 
     private fun requestWakeWordPermissions() {
