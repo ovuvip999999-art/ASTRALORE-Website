@@ -258,8 +258,11 @@ class MainActivity : Activity() {
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         recognitionActive = true
-                        if (bargeInArmed) dispatchVoiceStatus("BARGE-IN READY")
-                        else if (!silentReady) dispatchVoiceStatus("LISTENING · SPEAK NOW")
+                        if (bargeInArmed && textToSpeech?.isSpeaking == true) dispatchVoiceStatus("BARGE-IN READY")
+                        else {
+                            bargeInArmed = false
+                            if (!silentReady || textToSpeech?.isSpeaking != true) dispatchVoiceStatus("LISTENING · SPEAK NOW")
+                        }
                     }
                     override fun onBeginningOfSpeech() {
                         if (bargeInArmed) {
@@ -277,7 +280,10 @@ class MainActivity : Activity() {
                         recognitionActive = false
                         val wasBargeIn = bargeInArmed
                         bargeInArmed = false
-                        dispatchVoiceStatus(if (wasBargeIn) "BARGE-IN LISTENING RETRY" else when (error) {
+                        if (wasBargeIn && textToSpeech?.isSpeaking == true) {
+                            webView.postDelayed({ startBargeInRecognition() }, 350)
+                            dispatchVoiceStatus("BARGE-IN LISTENING RETRY")
+                        } else dispatchVoiceStatus(when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "NO SPEECH DETECTED · TAP MIC AND TRY AGAIN"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "MICROPHONE PERMISSION IS REQUIRED"
                             else -> "VOICE INPUT INTERRUPTED · ERROR $error"
