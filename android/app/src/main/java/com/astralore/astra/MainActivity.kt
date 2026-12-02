@@ -87,9 +87,6 @@ class MainActivity : Activity() {
                 return true
             }
 
-            override fun onPageFinished(view: WebView?, url: String?) {
-                super.onPageFinished(view, url)
-                    }
         }
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
@@ -374,7 +371,7 @@ class MainActivity : Activity() {
         }
     }
 
-    @Deprecated("Use the platform role request flow; retained for Activity compatibility")
+    @Deprecated("Retained for Android file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_DEVICE_AUTH) {
