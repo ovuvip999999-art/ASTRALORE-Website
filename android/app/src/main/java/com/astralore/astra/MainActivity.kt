@@ -3,6 +3,8 @@ package com.astralore.astra
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.app.AlertDialog
 import android.app.role.RoleManager
 import android.app.KeyguardManager
@@ -57,6 +59,7 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        recordPreviousProcessExit()
         window.statusBarColor = Color.rgb(8, 9, 20)
         window.navigationBarColor = Color.rgb(8, 9, 20)
         WebView.setWebContentsDebuggingEnabled(false)
@@ -338,6 +341,66 @@ class MainActivity : Activity() {
             .setNegativeButton("Stop listening") { _, _ -> stopWakeWordService() }
             .setNeutralButton("View diagnostics") { _, _ -> showWakeWordDiagnostics() }
             .show()
+    }
+
+
+    /**
+     * Read Android's own exit report for the previous ASTRA process. This is
+     * especially useful for native crashes, which cannot be caught by Kotlin.
+     */
+    private fun recordPreviousProcessExit() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val diagnosticFile = java.io.File(filesDir, "astra-wake-diagnostic.txt")
+        if (!diagnosticFile.exists()) return
+
+        val lastCheckpointTime = runCatching {
+            diagnosticFile.readLines().lastOrNull()
+                ?.substringBefore(" | ")
+                ?.toLongOrNull() ?: 0L
+        }.getOrDefault(0L)
+
+        val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
+        val previousExit = runCatching {
+            manager.getHistoricalProcessExitReasons(packageName, 0, 8)
+                .firstOrNull { it.processName == packageName && it.timestamp >= lastCheckpointTime }
+        }.getOrNull() ?: return
+
+        val reason = when (previousExit.reason) {
+            ApplicationExitInfo.REASON_CRASH -> "JAVA_OR_RUNTIME_CRASH"
+            ApplicationExitInfo.REASON_CRASH_NATIVE -> "NATIVE_CRASH"
+            ApplicationExitInfo.REASON_ANR -> "APP_NOT_RESPONDING"
+            ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+            ApplicationExitInfo.REASON_SIGNALED -> "PROCESS_TERMINATED_BY_SIGNAL"
+            ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+            ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+            ApplicationExitInfo.REASON_USER_STOPPED -> "USER_STOPPED"
+            ApplicationExitInfo.REASON_DEPENDENCY_DIED -> "DEPENDENCY_DIED"
+            ApplicationExitInfo.REASON_INITIALIZATION_FAILURE -> "INITIALIZATION_FAILURE"
+            else -> "OTHER_${previousExit.reason}"
+        }
+
+        val description = previousExit.description
+            ?.replace(Regex("\\s+"), " ")
+            ?.take(1200)
+            ?: "none"
+        val report = buildString {
+            append("\\n")
+            append(System.currentTimeMillis())
+            append(" | previous process exit: reason=")
+            append(reason)
+            append(", status=")
+            append(previousExit.status)
+            append(", importance=")
+            append(previousExit.importance)
+            append(", timestamp=")
+            append(previousExit.timestamp)
+            append(", process=")
+            append(previousExit.processName)
+            append(", description=")
+            append(description)
+            append("\\n")
+        }
+        runCatching { diagnosticFile.appendText(report) }
     }
 
     private fun showWakeWordDiagnostics() {
