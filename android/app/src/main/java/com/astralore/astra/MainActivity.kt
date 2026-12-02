@@ -456,10 +456,15 @@ class MainActivity : Activity() {
             return
         }
 
+        // Start the visible microphone foreground service while the Activity is
+        // in the foreground. Assistant-role setup controls automatic UI launch,
+        // not whether the user may opt in to on-device wake-word detection.
+        startWakeWordService()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val manager = getSystemService(RoleManager::class.java)
             if (manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT) &&
                 !manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                firstRunSetupInProgress = true
                 try {
                     startActivityForResult(
                         manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
@@ -467,13 +472,12 @@ class MainActivity : Activity() {
                     )
                     return
                 } catch (_: Exception) {
-                    // Continue with wake-word listening even if this device blocks
-                    // the role chooser; the notification explains the limitation.
+                    firstRunSetupInProgress = false
+                    openAssistantSettingsFallback()
                 }
             }
         }
         firstRunSetupInProgress = false
-        startWakeWordService()
     }
 
     private fun showWakeWordControls() {
@@ -652,13 +656,17 @@ class MainActivity : Activity() {
      * listening, including when the user enables it manually from settings.
      */
     private fun ensureAssistantRoleAndStartWakeWord() {
+        // Do not gate microphone startup on assistant-role selection. This gives
+        // the user the foreground notification and Android mic privacy indicator
+        // even on devices whose assistant-role chooser is unavailable or blocked.
+        startWakeWordService()
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-            dispatchVoiceStatus("AUTOMATIC ASTRA ORB ACTIVATION REQUIRES ANDROID 10 OR NEWER")
+            dispatchVoiceStatus("WAKE WORD LISTENING STARTED · AUTOMATIC ORB OPENING NEEDS ANDROID 10+")
             return
         }
         val manager = getSystemService(RoleManager::class.java)
         if (!manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
-            dispatchVoiceStatus("THIS DEVICE DOES NOT OFFER THE ANDROID ASSISTANT ROLE")
+            dispatchVoiceStatus("LISTENING IS ON · THIS DEVICE DOES NOT OFFER ASTRA DEFAULT-ASSISTANT INTEGRATION")
             return
         }
         if (!manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
@@ -668,14 +676,31 @@ class MainActivity : Activity() {
                     manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
                     REQUEST_ASSISTANT_ROLE
                 )
-                dispatchVoiceStatus("SELECT ASTRA AS YOUR DEFAULT ASSISTANT TO ENABLE WAKE-WORD ORB")
+                dispatchVoiceStatus("LISTENING IS STARTING · SELECT ASTRA AS YOUR DEFAULT ANDROID ASSISTANT")
             } catch (error: Exception) {
                 firstRunSetupInProgress = false
-                dispatchVoiceStatus("COULD NOT OPEN DEFAULT ASSISTANT SETUP · ${error.message ?: "TRY AGAIN"}")
+                openAssistantSettingsFallback()
+                dispatchVoiceStatus("LISTENING IS STARTING · OPEN DEFAULT-ASSISTANT SETTINGS TO ENABLE AUTOMATIC ORB OPENING")
             }
-            return
+        } else {
+            dispatchVoiceStatus("ASTRA WAKE WORD LISTENING ENABLED · ON-DEVICE")
         }
-        startWakeWordService()
+    }
+
+    private fun openAssistantSettingsFallback() {
+        val candidates = listOf(
+            Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS),
+            Intent(Settings.ACTION_SETTINGS)
+        )
+        for (intent in candidates) {
+            try {
+                if (intent.resolveActivity(packageManager) != null) {
+                    startActivity(intent)
+                    return
+                }
+            } catch (_: Exception) {}
+        }
+        dispatchVoiceStatus("OPEN ANDROID SETTINGS · DEFAULT APPS · DIGITAL ASSISTANT APP")
     }
 
     private fun startWakeWordService() {
@@ -942,11 +967,11 @@ class MainActivity : Activity() {
             val granted = hasAssistantRole()
             if (firstRunSetupInProgress) {
                 firstRunSetupInProgress = false
-                // Keep on-device wake-word listening available even if the user
-                // declines the assistant role. The foreground notification can
-                // explain that automatic orb opening needs the role.
-                if (granted) startWakeWordService()
-                else dispatchVoiceStatus("HANDS-FREE WAKE WORD NEEDS ASTRA AS YOUR DEFAULT ANDROID ASSISTANT")
+                // Keep the listener running even if the user declines the role.
+                // The notification remains visible; only automatic assistant UI
+                // launch requires ASTRA to hold ROLE_ASSISTANT.
+                startWakeWordService()
+                if (!granted) dispatchVoiceStatus("LISTENING IS ON · SET ASTRA AS DEFAULT ASSISTANT FOR AUTOMATIC ORB OPENING")
             }
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
             webView.evaluateJavascript(
