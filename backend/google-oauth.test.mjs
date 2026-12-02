@@ -8,3 +8,8 @@ test("signed state expires and rejects tampering",async()=>{const now=Date.now()
 test("state rejects excessive lifetime",async()=>{const s=await signOAuthState({userId:"u",nonce:"n",expiresAt:Date.now()+3600000},stateSecret);assert.equal(await verifyOAuthState(s,stateSecret),null);});
 test("AES-GCM encrypts and decrypts provider credentials",async()=>{const raw=JSON.stringify({access_token:"secret-a",refresh_token:"secret-r"});const enc=await encryptOAuthSecret(raw,encryptionKey);assert.notEqual(enc,raw);assert.equal(await decryptOAuthSecret(enc,encryptionKey),raw);await assert.rejects(()=>decryptOAuthSecret(enc,"BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB"));});
 test("authorization URL requests only approved read-only scopes and PKCE",()=>{const u=new URL(buildGoogleAuthorizationUrl({clientId:"client",redirectUri:"https://api.example.test/oauth/google/callback",state:"signed",codeChallenge:"challenge"}));assert.equal(u.origin,"https://accounts.google.com");assert.equal(u.searchParams.get("code_challenge_method"),"S256");assert.equal(u.searchParams.get("response_type"),"code");const scopes=u.searchParams.get("scope").split(" ");assert.deepEqual(scopes,GOOGLE_OAUTH_SCOPES);assert.ok(!scopes.some(s=>/\.(modify|send|insert|delete)$/.test(s)));});
+
+test("token revocation helper rejects malformed input before network access",async()=>{
+  const {revokeGoogleToken}=await import("./google-oauth.mjs");
+  await assert.rejects(()=>revokeGoogleToken("short"),/Invalid Google token/);
+});

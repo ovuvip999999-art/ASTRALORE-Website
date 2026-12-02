@@ -2375,3 +2375,12 @@ body.astra-menu-open .astra-menu-toggle {
 .astra-plugin-save{padding:8px 12px;border:1px solid #9d82e4;border-radius:7px;background:#8c6bd52b;color:var(--text,#eee);font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
 .astra-plugin-save:disabled{opacity:.5;cursor:wait}
 .astra-plugins-dialog .memory-clear-button{width:100%}
+
+/* Connected-app account controls */
+#astraConnectedAppsDialog .astra-plugin-heading > span {
+  color: var(--muted, #aaa);
+  font: 500 10px/1.4 "DM Mono", monospace;
+  letter-spacing: .08em;
+}
+#astraGoogleScopes { overflow-wrap: anywhere; font-size: 11px; }
+#astraConnectedAppsDialog .astra-auth-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }

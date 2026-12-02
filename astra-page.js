@@ -2231,6 +2231,126 @@ function renderAnswer(container, text) {
     }
   });
 
+
+  // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
+  const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
+  const connectedAppsDialog = document.getElementById("astraConnectedAppsDialog");
+  const connectedAppsStatus = document.getElementById("astraConnectedAppsStatus");
+  const googleState = document.getElementById("astraGoogleConnectionState");
+  const googleAccount = document.getElementById("astraGoogleAccountLabel");
+  const googleScopes = document.getElementById("astraGoogleScopes");
+  const googleConnect = document.getElementById("astraGoogleConnect");
+  const googleDisconnect = document.getElementById("astraGoogleDisconnect");
+  const connectedAppsRefresh = document.getElementById("astraConnectedAppsRefresh");
+
+  async function googleOAuthRequest(path, method = "GET") {
+    if (!API_URL) throw new Error("ASTRA's Worker URL is not configured.");
+    const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to manage connected apps.");
+    const response = await fetch(new URL(path, API_URL).href, {
+      method,
+      headers: { Accept: "application/json", Authorization: "Bearer " + token }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Google connection request failed.");
+    return payload;
+  }
+
+  async function refreshGoogleConnection() {
+    if (!connectedAppsStatus) return;
+    if (!signedIn) {
+      connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
+      if (googleState) googleState.textContent = "SIGN IN REQUIRED";
+      if (googleConnect) googleConnect.disabled = true;
+      if (googleDisconnect) googleDisconnect.hidden = true;
+      return;
+    }
+    connectedAppsStatus.textContent = "CHECKING GOOGLE CONNECTION…";
+    if (connectedAppsRefresh) connectedAppsRefresh.disabled = true;
+    try {
+      const data = await googleOAuthRequest("/oauth/google/status");
+      if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
+      if (googleAccount) googleAccount.textContent = data.connected
+        ? (data.account?.email || "Google account connected")
+        : "Gmail and Calendar · Read-only access only";
+      if (googleScopes) googleScopes.textContent = data.connected
+        ? "APPROVED SCOPES · " + (data.account?.scopes || []).join(" · ")
+        : "No Google account is connected.";
+      if (googleConnect) {
+        googleConnect.hidden = data.connected === true;
+        googleConnect.disabled = false;
+      }
+      if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
+      connectedAppsStatus.textContent = data.connected
+        ? "GOOGLE ACCOUNT CONNECTED · TOKENS STORED ENCRYPTED"
+        : "NO GOOGLE ACCOUNT CONNECTED";
+    } catch (error) {
+      connectedAppsStatus.textContent = error.message || "COULD NOT LOAD GOOGLE STATUS";
+      if (googleConnect) googleConnect.disabled = !signedIn;
+    } finally {
+      if (connectedAppsRefresh) connectedAppsRefresh.disabled = false;
+    }
+  }
+
+  if (connectedAppsButton && connectedAppsDialog) {
+    connectedAppsButton.addEventListener("click", () => {
+      if (!signedIn) {
+        const accountDialog = document.getElementById("astraAccountDialog");
+        if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+        if (connectedAppsStatus) connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
+        return;
+      }
+      if (typeof connectedAppsDialog.showModal === "function") connectedAppsDialog.showModal();
+      else connectedAppsDialog.setAttribute("open", "");
+      refreshGoogleConnection();
+    });
+  }
+  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
+  if (googleConnect) googleConnect.addEventListener("click", async () => {
+    googleConnect.disabled = true;
+    if (connectedAppsStatus) connectedAppsStatus.textContent = "STARTING SECURE GOOGLE SIGN-IN…";
+    try {
+      const data = await googleOAuthRequest("/oauth/google/start", "POST");
+      if (typeof data.authorizationUrl !== "string" ||
+          new URL(data.authorizationUrl).origin !== "https://accounts.google.com") {
+        throw new Error("ASTRA returned an invalid Google authorization URL.");
+      }
+      window.location.assign(data.authorizationUrl);
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE CONNECTION COULD NOT START";
+      googleConnect.disabled = false;
+    }
+  });
+  if (googleDisconnect) googleDisconnect.addEventListener("click", async () => {
+    googleDisconnect.disabled = true;
+    if (connectedAppsStatus) connectedAppsStatus.textContent = "DISCONNECTING GOOGLE…";
+    try {
+      await googleOAuthRequest("/oauth/google/disconnect", "POST");
+      await refreshGoogleConnection();
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE DISCONNECT FAILED";
+    } finally {
+      googleDisconnect.disabled = false;
+    }
+  });
+
+  const googleCallbackStatus = new URLSearchParams(window.location.search).get("google");
+  if (googleCallbackStatus && connectedAppsStatus) {
+    const messages = {
+      connected: "GOOGLE CONNECTION SUCCESSFUL · OPEN CONNECTED APPS TO REVIEW",
+      cancelled: "GOOGLE SIGN-IN WAS CANCELLED",
+      expired: "GOOGLE SIGN-IN EXPIRED · PLEASE TRY AGAIN",
+      error: "GOOGLE CONNECTION FAILED · CHECK OAUTH CONFIGURATION"
+    };
+    connectedAppsStatus.textContent = messages[googleCallbackStatus] || "GOOGLE CONNECTION RETURNED";
+    if (googleCallbackStatus === "connected" && window.history?.replaceState) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("google");
+      window.history.replaceState({}, "", cleanUrl.toString());
+    }
+  }
+
   if (API_URL) {
     if (status) status.textContent = "READY TO CONNECT";
   } else {

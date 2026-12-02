@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=30.0">
+  <link rel="stylesheet" href="astra-page.css?v=31.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -67,6 +67,7 @@
         <button class="memory-open-button sidebar-control-button" id="astraAccountButton" type="button">SIGN IN</button>
         <button class="memory-open-button sidebar-control-button" id="astraSkillsButton" type="button">✧ SKILLS</button>
         <button class="memory-open-button sidebar-control-button" id="astraPluginsButton" type="button">⚙ PLUGINS</button>
+        <button class="memory-open-button sidebar-control-button" id="astraConnectedAppsButton" type="button">↗ CONNECTED APPS</button>
         <button class="memory-open-button sidebar-control-button" id="astraMemoryButton" type="button">✦ MEMORY</button>
       </div>
 
@@ -273,6 +274,26 @@
     <button type="button" id="astraPluginsRefresh" class="memory-clear-button">REFRESH PLUGINS</button>
   </dialog>
 
+
+  <dialog class="astra-memory-dialog" id="astraConnectedAppsDialog" aria-labelledby="astraConnectedAppsTitle">
+    <form method="dialog" class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">ASTRALORE V2 · PRIVATE ACCOUNT CONNECTIONS</span><h2 id="astraConnectedAppsTitle">CONNECTED APPS</h2></div>
+      <button class="memory-dialog-close" aria-label="Close connected apps">×</button>
+    </form>
+    <p class="memory-privacy-note">Connect Google to let ASTRA access approved read-only Gmail and Calendar data in future tools. ASTRA never receives your Google password. You can disconnect at any time.</p>
+    <section class="astra-plugin-card">
+      <div class="astra-plugin-heading"><h3>Google</h3><span id="astraGoogleConnectionState">NOT CONNECTED</span></div>
+      <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail and Calendar · Read-only access only</p>
+      <p id="astraGoogleScopes" class="memory-notice"></p>
+      <div class="astra-auth-actions">
+        <button type="button" id="astraGoogleConnect">CONNECT GOOGLE</button>
+        <button type="button" id="astraGoogleDisconnect" hidden>DISCONNECT</button>
+      </div>
+    </section>
+    <p id="astraConnectedAppsStatus" class="memory-notice" aria-live="polite">Sign in to manage connected apps.</p>
+    <button type="button" id="astraConnectedAppsRefresh" class="memory-clear-button">REFRESH STATUS</button>
+  </dialog>
+
   <dialog class="astra-document-dialog" id="astraDocumentDialog" aria-labelledby="astraDocumentTitle">
     <div class="document-editor-head">
       <div><span class="memory-dialog-kicker">ASTRALORE DOCUMENT WORKSPACE</span><h2 id="astraDocumentTitle">DOCUMENT EDITOR</h2></div>
@@ -348,7 +369,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
-  <script src="astra-page.js?v=20.0"></script>
+  <script src="astra-page.js?v=21.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
