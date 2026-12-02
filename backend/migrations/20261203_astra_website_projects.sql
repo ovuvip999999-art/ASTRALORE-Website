@@ -108,7 +108,7 @@ begin
     end loop;
 
     extension := lower(substring(file_path from '\.[^.]+$'));
-    if extension not in ('.html', '.css', '.js', '.mjs', '.json', '.md', '.txt', '.svg') then
+    if extension is null or extension not in ('.html', '.css', '.js', '.mjs', '.json', '.md', '.txt', '.svg') then
       raise exception 'Unsupported project file extension';
     end if;
     if lower(file_path) = any(seen_paths) then
