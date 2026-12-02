@@ -6,7 +6,7 @@
   <meta name="theme-color" content="#100b20">
   <title>ASTRA Website Studio</title>
   <link rel="stylesheet" href="website-studio.css">
-  <script type="module" src="website-studio.js"></script>
+  <script src="astra-config.js"></script>\n  <script type="module" src="website-studio.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -21,7 +21,7 @@
   <main class="layout">
     <aside class="sidebar">
       <div class="eyebrow">PROJECT</div>
-      <input id="project-name" aria-label="Project name" value="Untitled website" maxlength="80">
+      <input id="project-name" aria-label="Project name" value="Untitled website" maxlength="80">\n      <button id="new-project" class="quiet full">＋ New project</button>\n      <div class="ai-box"><div class="eyebrow">BUILD WITH ASTRA</div><textarea id="astra-prompt" rows="5" maxlength="1200" placeholder="Describe the website you want…"></textarea><button id="ask-astra" class="primary full">Generate website</button><p id="astra-result" class="hint" role="status">ASTRA can generate a starter project. Review generated code before previewing.</p></div>
       <div class="section-heading">FILES <span id="file-count">3</span></div>
       <nav id="file-list" aria-label="Project files"></nav>
       <p class="hint">Changes stay in this browser tab. Export a ZIP-free project folder as individual files.</p>
