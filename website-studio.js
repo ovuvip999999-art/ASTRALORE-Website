@@ -1,3 +1,4 @@
+import { createWebsiteZip } from "./backend/website-zip.mjs";
 const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
@@ -351,12 +352,14 @@ function runStaticChecks() {
 
 function exportFiles() {
   saveEditor(); validProject();
-  for (const file of state.files) {
-    const blob = new Blob([file.content], {type:"text/plain;charset=utf-8"});
-    const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }
-  setStatus("Exported " + state.files.length + " files");
+  const bytes = createWebsiteZip(state.files);
+  const blob = new Blob([bytes], { type: "application/zip" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  const baseName = ($("project-name").value.trim() || "astra-website").replace(/[^a-z0-9_-]+/gi, "-").replace(/^-+|-+$/g, "").slice(0, 60) || "astra-website";
+  anchor.href = url; anchor.download = baseName + ".zip"; anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+  setStatus("Exported complete project ZIP (" + state.files.length + " files)");
 }
 $("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
 $("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
