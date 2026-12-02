@@ -127,7 +127,7 @@ export function createAstraToolRegistry({ search }) {
     },
     async handler(input, context) {
       if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
-      return search(input.query, context.signal);
+      return search(input.query, fetch, context.signal);
     }
   });
   return registry;
