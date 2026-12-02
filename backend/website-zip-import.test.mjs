@@ -43,22 +43,24 @@ test("rejects compressed entries and encrypted or unsupported flags", () => {
 });
 
 test("rejects archives without the exact entry point and duplicate paths", () => {
-  const missing = createWebsiteZip([{ path: "about.html", content: "hello" }]);
+  const missing = createWebsiteZip([{ path: "index.html", content: "x" }]);
+  const missingView = new DataView(missing.buffer);
+  const missingCentral = missingView.getUint32(missing.length - 6, true);
+  missing.set(new TextEncoder().encode("INDEX.HTML"), 30);
+  missing.set(new TextEncoder().encode("INDEX.HTML"), missingCentral + 46);
   assert.throws(() => readWebsiteZip(missing), /index.html/);
-  const duplicate = fixture();
+
+  const duplicate = createWebsiteZip([
+    { path: "index.html", content: "x" },
+    { path: "about.html", content: "y" }
+  ]);
   const view = new DataView(duplicate.buffer);
-  const centralOffset = view.getUint32(duplicate.length - 6, true);
-  assert.equal(view.getUint32(centralOffset, true), 0x02014b50);
-  const firstNameLength = view.getUint16(centralOffset + 28, true);
-  const secondOffset = centralOffset + 46 + firstNameLength;
-  const secondNameLength = view.getUint16(secondOffset + 28, true);
-  const secondNameStart = secondOffset + 46;
-  const firstName = duplicate.slice(30, 30 + firstNameLength);
-  duplicate.set(firstName, secondNameStart);
-  view.setUint32(secondOffset + 16, view.getUint32(14, true), true);
-  view.setUint32(secondOffset + 20, view.getUint32(18, true), true);
-  view.setUint32(secondOffset + 24, view.getUint32(22, true), true);
-  assert.equal(secondNameLength, firstNameLength);
+  const central = view.getUint32(duplicate.length - 6, true);
+  const firstLength = view.getUint16(central + 28, true);
+  const second = central + 46 + firstLength;
+  const secondLocal = view.getUint32(second + 42, true);
+  duplicate.set(new TextEncoder().encode("INDEX.HTML"), secondLocal + 30);
+  duplicate.set(new TextEncoder().encode("INDEX.HTML"), second + 46);
   assert.throws(() => readWebsiteZip(duplicate), /Duplicate ZIP project path/);
 });
 
