@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     private var pendingVoiceActivation = false
     private var assistantInvocationBypassesConfirmation = false
     private var assistantOverlayMode = false
+    private var wakeWordTriggeredSession = false
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
@@ -71,6 +72,7 @@ class MainActivity : Activity() {
         WebView.setWebContentsDebuggingEnabled(false)
 
         assistantOverlayMode = intent?.getBooleanExtra("astra_voice_activation", false) == true
+        wakeWordTriggeredSession = assistantOverlayMode
         rootView = FrameLayout(this).apply {
             setBackgroundColor(if (assistantOverlayMode) Color.TRANSPARENT else Color.rgb(8, 9, 20))
         }
@@ -182,7 +184,15 @@ class MainActivity : Activity() {
                         dispatchVoiceStatus("ASTRA IS SPEAKING")
                     }
                     override fun onDone(utteranceId: String?) {
-                        dispatchVoiceStatus("VOICE READY · LISTENING AGAIN")
+                        if (wakeWordTriggeredSession) {
+                            wakeWordTriggeredSession = false
+                            startWakeWordService()
+                            if (this@MainActivity::webView.isInitialized) {
+                                webView.post {
+                                    webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-finished'));", null)
+                                }
+                            }
+                        } else dispatchVoiceStatus("VOICE READY · LISTENING AGAIN")
                     }
                     override fun onError(utteranceId: String?) {
                         dispatchVoiceStatus("SPEECH PLAYBACK INTERRUPTED")
@@ -225,6 +235,7 @@ class MainActivity : Activity() {
         setIntent(intent)
         if (intent?.getBooleanExtra("astra_voice_activation", false) == true) {
             assistantOverlayMode = true
+            wakeWordTriggeredSession = true
             if (this::rootView.isInitialized) configureAssistantOverlay()
             pendingVoiceActivation = true
             if (this::webView.isInitialized && webView.url != null) {
@@ -253,11 +264,11 @@ class MainActivity : Activity() {
                 startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQUEST_ASSISTANT_ROLE)
             }
         }
-        // The old background wake-word path is intentionally retired.
-        // These legacy UI callbacks now open the standalone orb and never start a service.
-        @JavascriptInterface fun startListening() { runOnUiThread { openOrbActivity() } }
-        @JavascriptInterface fun configureWakeWord() { runOnUiThread { openOrbActivity() } }
+        // Explicit speech and on-device wake-word entry points.
+        @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
+        @JavascriptInterface fun configureWakeWord() { runOnUiThread { showWakeWordControls() } }
         @JavascriptInterface fun showOrb() { runOnUiThread { openOrbActivity() } }
+        @JavascriptInterface fun finishWakeWordTurn() { runOnUiThread { finishWakeWordTurnAndReturnToIdle() } }
         @JavascriptInterface fun stopOrb() { runOnUiThread { stopFloatingOrbService() } }
         @JavascriptInterface fun hideOrb() { runOnUiThread { stopFloatingOrbService() } }
         @JavascriptInterface fun authenticateForProtectedAction() { runOnUiThread { requestDeviceAuthentication() } }
@@ -339,15 +350,26 @@ class MainActivity : Activity() {
               hide.type = 'button'; hide.textContent = 'STOP FLOATING ORB';
               hide.setAttribute('aria-label', 'Stop and remove ASTRA floating orb'); hide.style.cssText = base;
               hide.addEventListener('click', function() { if (window.AstraNativeVoice) window.AstraNativeVoice.stopOrb(); });
-              controls.appendChild(show); controls.appendChild(hide); document.body.appendChild(controls);
+              const enableVoice = document.createElement('button');
+              enableVoice.type = 'button'; enableVoice.textContent = 'ENABLE HANDS-FREE';
+              enableVoice.setAttribute('aria-label', 'Enable Hey ASTRA hands-free listening'); enableVoice.style.cssText = base;
+              enableVoice.addEventListener('click', function() { if (window.AstraNativeVoice) window.AstraNativeVoice.configureWakeWord(); });
+              controls.appendChild(show); controls.appendChild(hide); controls.appendChild(enableVoice); document.body.appendChild(controls);
               if (!window.__astraOrbVoiceCommandsInstalled) {
                 window.__astraOrbVoiceCommandsInstalled = true;
                 document.addEventListener('astra:native-voice-transcript', function(event) {
                   const spoken = String(event.detail && event.detail.transcript || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
                   const hideCommand = /\b(hide|remove|close|stop|dismiss)\b.{0,35}\b(you|yourself|the)?\s*(floating )?orb\b/.test(spoken) || /\borb\b.{0,25}\b(hide|remove|close|stop|dismiss)\b/.test(spoken) || /\b(hide|remove) yourself\b/.test(spoken) || /\b(disappear|go away)\b/.test(spoken);
                   const showCommand = /\b(show|display|restore|bring back)\b.{0,35}\b(the )?(floating )?orb\b/.test(spoken) || /\borb\b.{0,25}\b(show|display|restore)\b/.test(spoken) || /\bcome back\b/.test(spoken);
-                  if (hideCommand && window.AstraNativeVoice) { window.AstraNativeVoice.stopOrb(); event.stopImmediatePropagation(); }
-                  else if (showCommand && window.AstraNativeVoice) { window.AstraNativeVoice.showOrb(); event.stopImmediatePropagation(); }
+                  if (hideCommand && window.AstraNativeVoice) {
+                    window.AstraNativeVoice.stopOrb();
+                    window.AstraNativeVoice.finishWakeWordTurn();
+                    event.stopImmediatePropagation();
+                  } else if (showCommand && window.AstraNativeVoice) {
+                    window.AstraNativeVoice.showOrb();
+                    window.AstraNativeVoice.finishWakeWordTurn();
+                    event.stopImmediatePropagation();
+                  }
                 }, true);
               }
             })();
@@ -675,6 +697,17 @@ class MainActivity : Activity() {
         dispatchVoiceStatus("ASTRA WAKE WORD LISTENING STOPPED")
     }
 
+    private fun finishWakeWordTurnAndReturnToIdle() {
+        wakeWordTriggeredSession = false
+        stopVoiceRecognition()
+        startWakeWordService()
+        if (this::webView.isInitialized) {
+            webView.post {
+                webView.evaluateJavascript("document.dispatchEvent(new CustomEvent('astra:native-voice-finished'));", null)
+            }
+        }
+    }
+
     private fun applyVoiceStyle(style: String) {
         val (pitch, rate) = when (style.lowercase(Locale.ROOT)) {
             "warm" -> 0.94f to 0.92f
@@ -912,10 +945,8 @@ class MainActivity : Activity() {
                 // Keep on-device wake-word listening available even if the user
                 // declines the assistant role. The foreground notification can
                 // explain that automatic orb opening needs the role.
-                startWakeWordService()
-                if (!granted) {
-                    dispatchVoiceStatus("WAKE WORD IS ON · SET ASTRA AS DEFAULT ASSISTANT TO OPEN THE ORB")
-                }
+                if (granted) startWakeWordService()
+                else dispatchVoiceStatus("HANDS-FREE WAKE WORD NEEDS ASTRA AS YOUR DEFAULT ANDROID ASSISTANT")
             }
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
             webView.evaluateJavascript(
