@@ -28,8 +28,11 @@ export function parseToolPlan(raw) {
   } catch {
     return null;
   }
-  if (!isPlainObject(parsed) || !Array.isArray(parsed.steps) ||
-      parsed.steps.length > MAX_PLAN_STEPS) return null;
+  if (!isPlainObject(parsed) || Object.keys(parsed).length !== 1 ||
+      !Array.isArray(parsed.steps) || parsed.steps.length > MAX_PLAN_STEPS) return null;
+  if (parsed.steps.some(step => !isPlainObject(step) ||
+      Object.keys(step).length !== 2 ||
+      !Object.hasOwn(step, "tool") || !Object.hasOwn(step, "input"))) return null;
   return parsed;
 }
 
