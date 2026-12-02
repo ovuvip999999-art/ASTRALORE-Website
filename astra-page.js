@@ -1565,6 +1565,8 @@ function renderAnswer(container, text) {
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
       }, showActivity);
+      if (Array.isArray(data.activity)) showActivity(data.activity);
+      else setActivityPhase("Response received");
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
