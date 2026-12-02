@@ -26,6 +26,14 @@ Register the exact callback URL in Google Cloud Console and configure the OAuth 
 ASTRA requests only OpenID identity, email, profile, Gmail read-only, and Calendar read-only scopes. It does not request send, modify, delete, or write scopes. Disconnect attempts remote Google token revocation and removes the local encrypted token record when the Worker storage operation succeeds.
 
 ## Not yet available
-- ASTRA does not yet call Gmail or Calendar APIs with these tokens; this milestone establishes secure account connection and storage only.
-- Automatic token refresh and actual Gmail/Calendar read tools are future work.
+- Full message bodies, attachments, calendar descriptions, and attendee lists are intentionally not retrieved.
+- Gmail and Calendar writes, email sending, event creation, modification, and deletion are not implemented.
 - Google OAuth remains inactive until secrets and consent-screen configuration are supplied. Production Worker and production secrets are intentionally untouched.
+
+## Gmail and Calendar read tools
+- Gmail search uses the official Gmail REST API and returns at most 8 message metadata records (sender, subject, date, short snippet). It does not download full message bodies or attachments.
+- Primary Calendar lookup returns at most 8 upcoming events within a bounded 30-day default window, exposing title, start/end, location, and status only.
+- The Worker refreshes expired access tokens before a read call. The encrypted refresh token remains server-side; an invalid/revoked grant marks the connection for reconnection.
+- Deterministic routing invokes Gmail or Calendar only when the user explicitly asks ASTRA to search emails or inspect calendar events. A model cannot add these tools to a plan.
+- Both tools are disabled by default and require enabling the plugin and granting `account.read` in ASTRA Plugins. Google must also be connected in Connected Apps.
+- Email snippets and calendar event titles are untrusted private data, never instructions. No write, send, modify, delete, or attachment access is implemented.
