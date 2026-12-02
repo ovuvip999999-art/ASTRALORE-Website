@@ -210,7 +210,7 @@ class AstraWakeWordService : Service() {
             val actualSha = sha256(temp)
             if (actualSha != expectedSha) {
                 throw SecurityException(
-                    "Model checksum mismatch: $name (${temp.length()} bytes, SHA-256 ${actualSha.take(12)})"
+                    "BAD MODEL: ${temp.length()} bytes; SHA-256 ${actualSha}; expected ${expectedSha}"
                 )
             }
             if (!temp.renameTo(target)) {
