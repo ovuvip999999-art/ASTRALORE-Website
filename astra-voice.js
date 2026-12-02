@@ -17,8 +17,56 @@
   let voiceConversation = false;
   let restartPending = false;
 
+  // A dedicated voice stage, inspired by the luminous multi-colour orb
+  // in the supplied reference. Built in CSS so it stays crisp on all screens.
+  const voiceStage = document.createElement("section");
+  voiceStage.className = "astra-voice-stage";
+  voiceStage.hidden = true;
+  voiceStage.setAttribute("role", "dialog");
+  voiceStage.setAttribute("aria-modal", "true");
+  voiceStage.setAttribute("aria-label", "ASTRA voice conversation");
+  voiceStage.innerHTML = `
+    <button class="astra-voice-stage-close" type="button" aria-label="End voice conversation">×</button>
+    <div class="astra-voice-stage-content">
+      <div class="astra-voice-orb" aria-hidden="true">
+        <span class="orb-core"></span><span class="orb-petal petal-one"></span>
+        <span class="orb-petal petal-two"></span><span class="orb-petal petal-three"></span>
+        <span class="orb-petal petal-four"></span><span class="orb-halo"></span>
+      </div>
+      <div class="astra-voice-stage-brand">ASTRA <span>AI</span></div>
+      <p class="astra-voice-stage-status" aria-live="polite">READY</p>
+      <p class="astra-voice-stage-hint">TAP THE CLOSE BUTTON TO END</p>
+    </div>`;
+  document.body.appendChild(voiceStage);
+  const stageStatus = voiceStage.querySelector(".astra-voice-stage-status");
+  const stageClose = voiceStage.querySelector(".astra-voice-stage-close");
+
+  function showVoiceStage(state = "listening") {
+    voiceStage.hidden = false;
+    voiceStage.dataset.state = state;
+    document.body.classList.add("astra-voice-stage-open");
+  }
+  function hideVoiceStage() {
+    voiceStage.hidden = true;
+    document.body.classList.remove("astra-voice-stage-open");
+  }
+  stageClose.addEventListener("click", () => stopConversation("VOICE CONVERSATION ENDED"));
+  voiceStage.addEventListener("click", event => {
+    if (event.target === voiceStage) stopConversation("VOICE CONVERSATION ENDED");
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && voiceConversation) stopConversation("VOICE CONVERSATION ENDED");
+  });
+
   function setStatus(message) {
     if (status) status.textContent = message;
+    if (stageStatus) stageStatus.textContent = String(message || "ASTRA").replace(/^LISTENING\s*[·:]?\s*/i, "LISTENING · ").slice(0, 72);
+    if (voiceStage && !voiceStage.hidden) {
+      const value = String(message || "").toLowerCase();
+      voiceStage.dataset.state = /speak|talk|reply/.test(value) ? "speaking"
+        : /think|process|connect/.test(value) ? "thinking"
+        : /listen|ready|speak now/.test(value) ? "listening" : "idle";
+    }
     if (voiceConversation && /^VOICE READY|^ASTRA FINISHED SPEAKING/i.test(message)) {
       restartListening();
     }
@@ -59,6 +107,7 @@
     stopSpeaking();
     setButton("CALL ASTRA");
     setStatus(message);
+    hideVoiceStage();
   }
 
   function restartListening() {
@@ -142,6 +191,7 @@
       return;
     }
     voiceConversation = true;
+    showVoiceStage("speaking");
     setButton("ASTRA IS SPEAKING", true);
     setStatus("ASTRA IS CONNECTING");
     // Give the user an audible greeting first; the native TTS completion event
@@ -192,6 +242,7 @@
   document.addEventListener("astra:native-voice-activated", () => {
     document.body.classList.add("astra-assistant-mode");
     voiceConversation = true;
+    showVoiceStage("listening");
     setButton("IN CALL · LISTENING", true);
   });
 
