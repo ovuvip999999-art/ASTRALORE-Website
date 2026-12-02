@@ -6,6 +6,60 @@ const starter = [
   { path: "app.js", content: "console.log('ASTRA preview ready');" }
 ];
 const state = { files: starter.map(x => ({...x})), active: "index.html" };
+const DB_NAME = "astra-website-studio";
+const DB_STORE = "projects";
+const PROJECT_KEY = "active-project-v1";
+let persistenceReady = false;
+function openProjectDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("This browser does not support local project storage."));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open local project storage."));
+  });
+}
+async function storeProject() {
+  const db = await openProjectDB();
+  const record = { id: PROJECT_KEY, name: $("project-name").value.trim().slice(0,80) || "Untitled website", files: state.files, active: state.active, updatedAt: Date.now() };
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(record);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error("Project save failed."));
+  });
+  db.close();
+}
+async function restoreProject() {
+  const db = await openProjectDB();
+  const record = await new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readonly");
+    const request = tx.objectStore(DB_STORE).get(PROJECT_KEY);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("Project restore failed."));
+  });
+  db.close();
+  if (!record || !Array.isArray(record.files)) return;
+  const candidate = { files: record.files, active: record.active };
+  const previous = state.files;
+  state.files = candidate.files;
+  try { validProject(); } catch (error) { state.files = previous; throw error; }
+  state.active = state.files.some(f => f.path === candidate.active) ? candidate.active : "index.html";
+  $("project-name").value = typeof record.name === "string" ? record.name.slice(0,80) : "Untitled website";
+}
+let saveQueued = false;
+function queueSave() {
+  if (!persistenceReady || saveQueued) return;
+  saveQueued = true;
+  queueMicrotask(async () => {
+    saveQueued = false;
+    try { saveEditor(); await storeProject(); setStatus("Saved on this device"); }
+    catch (error) { setStatus("Local save unavailable: " + error.message, true); }
+  });
+}
+
 const $ = id => document.getElementById(id);
 const encoder = new TextEncoder();
 
@@ -110,7 +164,8 @@ function exportFiles() {
   }
   setStatus("Exported " + state.files.length + " files");
 }
-$("editor").addEventListener("input", () => { saveEditor(); setStatus("Unsaved local edits"); });
+$("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
+$("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
 $("preview").addEventListener("click", () => {
   try { buildPreview(); } catch (error) { $("preview-state").textContent = error.message; setStatus("Preview blocked", true); }
 });
