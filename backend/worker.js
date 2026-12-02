@@ -6,6 +6,7 @@ import { moderateCreativePrompt } from "./creative-safety.js";
 import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
+import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -690,10 +691,17 @@ export default {
 
     // Search only explicit or time-sensitive safe questions. Provider failures are
     // non-fatal so ordinary chat continues to work without live search.
+    const toolRegistry = createAstraToolRegistry({ search: searchWeb });
+    const toolCatalogContext = formatToolCatalog(toolRegistry.describe());
     const webSearchRequested = Boolean(message && shouldSearchWeb(message));
-    const webSearch = webSearchRequested
-      ? await searchWeb(message)
-      : { status: "not_requested", results: [] };
+    const webSearchCall = webSearchRequested
+      ? await toolRegistry.execute("web_search", { query: message }, {
+          permissions: ["network.read"]
+        })
+      : null;
+    const webSearch = webSearchCall?.ok
+      ? webSearchCall.output
+      : { status: webSearchRequested ? "unavailable" : "not_requested", results: [] };
     const webSearchContext = formatWebContext(webSearch.results);
     const webSearchNotice = webSearchRequested && webSearch.status !== "available"
       ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
@@ -743,7 +751,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext + toolCatalogContext },
       ...history
         .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .map(item => ({ role: item.role, content: item.content.slice(0, 800) })),
