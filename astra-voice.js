@@ -30,9 +30,9 @@
     <button class="astra-voice-stage-close" type="button" aria-label="End voice conversation">×</button>
     <div class="astra-voice-stage-content">
       <div class="astra-voice-orb" aria-hidden="true">
-        <span class="orb-core"></span><span class="orb-petal petal-one"></span>
-        <span class="orb-petal petal-two"></span><span class="orb-petal petal-three"></span>
-        <span class="orb-petal petal-four"></span><span class="orb-halo"></span>
+        <span class="astra-orb-energy-ring"></span>
+        <img class="astra-orb-logo" src="astra-icon.svg" alt="">
+        <span class="astra-orb-spark"></span>
       </div>
       <div class="astra-voice-stage-brand">ASTRA <span>AI</span></div>
       <p class="astra-voice-stage-status" aria-live="polite">READY</p>
