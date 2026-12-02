@@ -1,10 +1,10 @@
 const API = "https://api.github.com";
 const MAX_RESULTS = 6;
-const BLOCKED_QUERY = /\\b(?:weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper\\s*spray|mace|brass\\s*knuckles|explosive|bomb|poison|toxin|meth|cocaine|fentanyl|marijuana|cannabis|\\bthc\\b|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports\\s*betting|betting\\s*sites?|online\\s*casinos?|malware|ransomware|credential\\s*theft|keylogger|blackout\\s*challenge|choking\\s*challenge|fire\\s*challenge|train\\s*surfing)\\b/i;
+const BLOCKED_QUERY = /\b(?:weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper\s*spray|mace|brass\s*knuckles|explosive|bomb|poison|toxin|meth|cocaine|fentanyl|marijuana|cannabis|\bthc\b|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports\s*betting|betting\s*sites?|online\s*casinos?|malware|ransomware|credential\s*theft|keylogger|blackout\s*challenge|choking\s*challenge|fire\s*challenge|train\s*surfing)\b/i;
 
 function clean(value, max = 300) {
   return typeof value === "string"
-    ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max)
+    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
     : "";
 }
 
@@ -41,7 +41,7 @@ async function requestJson(url, fetchImpl, signal) {
 }
 
 function projectRepository(item) {
-  if (!item || typeof item !== "object" || typeof item.full_name !== "string") return null;
+  if (!item || typeof item !== "object" || item.private === true || typeof item.full_name !== "string") return null;
   const parts = item.full_name.split("/");
   if (parts.length !== 2 || !safeRepoPart(parts[0]) || !safeRepoPart(parts[1])) return null;
   return {
@@ -104,6 +104,7 @@ export async function getPublicGithubRepository({
   const url = API + "/repos/" + encodeURIComponent(owner) + "/" + encodeURIComponent(repo);
   try {
     const data = await requestJson(url, fetchImpl, signal);
+    if (data?.private === true || data?.visibility === "private") return { status: "unavailable", message: "Only public GitHub repositories can be inspected." };
     const projected = projectRepository(data);
     if (!projected) return { status: "unavailable", message: "GitHub returned an invalid repository record." };
     return {
