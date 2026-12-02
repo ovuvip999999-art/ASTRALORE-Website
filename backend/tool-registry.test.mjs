@@ -89,3 +89,18 @@ test("aborts tools that exceed the execution time limit", async () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /timed out/);
 });
+
+
+test("registers and executes local calculator and text analysis tools", async () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] })
+  });
+  const tools = registry.describe().map(tool => tool.id);
+  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze"]);
+  const calculation = await registry.execute("calculator", { expression: "(2 + 3) * 4" });
+  assert.equal(calculation.ok, true);
+  assert.equal(calculation.output.result, 20);
+  const analysis = await registry.execute("text_analyze", { text: "one two three" });
+  assert.equal(analysis.ok, true);
+  assert.equal(analysis.output.words, 3);
+});
