@@ -258,6 +258,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun startListening() { runOnUiThread { openOrbActivity() } }
         @JavascriptInterface fun configureWakeWord() { runOnUiThread { openOrbActivity() } }
         @JavascriptInterface fun showOrb() { runOnUiThread { openOrbActivity() } }
+        @JavascriptInterface fun stopOrb() { runOnUiThread { stopFloatingOrbService() } }
+        @JavascriptInterface fun hideOrb() { runOnUiThread { stopFloatingOrbService() } }
         @JavascriptInterface fun authenticateForProtectedAction() { runOnUiThread { requestDeviceAuthentication() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
@@ -324,17 +326,30 @@ class MainActivity : Activity() {
         if (!this::webView.isInitialized) return
         val script = """
             (function() {
-              if (document.getElementById('astra-native-orb-control')) return;
-              const button = document.createElement('button');
-              button.id = 'astra-native-orb-control';
-              button.type = 'button';
-              button.textContent = 'OPEN ASTRA ORB';
-              button.setAttribute('aria-label', 'Open ASTRA floating orb');
-              button.style.cssText = 'position:fixed;z-index:2147483000;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));padding:11px 14px;border:1px solid rgba(190,175,255,.65);border-radius:999px;background:rgba(18,14,42,.96);color:#eeeaff;font:600 11px system-ui;letter-spacing:.08em;box-shadow:0 6px 24px rgba(0,0,0,.35);';
-              button.addEventListener('click', function() {
-                if (window.AstraNativeVoice) window.AstraNativeVoice.showOrb();
-              });
-              document.body.appendChild(button);
+              if (document.getElementById('astra-native-orb-controls')) return;
+              const controls = document.createElement('div');
+              controls.id = 'astra-native-orb-controls';
+              controls.style.cssText = 'position:fixed;z-index:2147483000;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:8px;align-items:flex-end;';
+              const base = 'padding:11px 14px;border:1px solid rgba(190,175,255,.65);border-radius:999px;background:rgba(18,14,42,.96);color:#eeeaff;font:600 11px system-ui;letter-spacing:.08em;box-shadow:0 6px 24px rgba(0,0,0,.35);';
+              const show = document.createElement('button');
+              show.type = 'button'; show.textContent = 'SHOW FLOATING ORB';
+              show.setAttribute('aria-label', 'Show ASTRA floating orb'); show.style.cssText = base;
+              show.addEventListener('click', function() { if (window.AstraNativeVoice) window.AstraNativeVoice.showOrb(); });
+              const hide = document.createElement('button');
+              hide.type = 'button'; hide.textContent = 'STOP FLOATING ORB';
+              hide.setAttribute('aria-label', 'Stop and remove ASTRA floating orb'); hide.style.cssText = base;
+              hide.addEventListener('click', function() { if (window.AstraNativeVoice) window.AstraNativeVoice.stopOrb(); });
+              controls.appendChild(show); controls.appendChild(hide); document.body.appendChild(controls);
+              if (!window.__astraOrbVoiceCommandsInstalled) {
+                window.__astraOrbVoiceCommandsInstalled = true;
+                document.addEventListener('astra:native-voice-transcript', function(event) {
+                  const spoken = String(event.detail && event.detail.transcript || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
+                  const hideCommand = /\\b(hide|remove|close|stop|dismiss)\\b.{0,35}\\b(you|yourself|the)?\\s*(floating )?orb\\b/.test(spoken) || /\\borb\\b.{0,25}\\b(hide|remove|close|stop|dismiss)\\b/.test(spoken) || /\\bdisappear\\b/.test(spoken);
+                  const showCommand = /\\b(show|display|restore|bring back)\\b.{0,35}\\b(the )?(floating )?orb\\b/.test(spoken) || /\\borb\\b.{0,25}\\b(show|display|restore)\\b/.test(spoken);
+                  if (hideCommand && window.AstraNativeVoice) { window.AstraNativeVoice.stopOrb(); event.stopImmediatePropagation(); }
+                  else if (showCommand && window.AstraNativeVoice) { window.AstraNativeVoice.showOrb(); event.stopImmediatePropagation(); }
+                }, true);
+              }
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
@@ -367,6 +382,15 @@ class MainActivity : Activity() {
             android.widget.Toast.makeText(this, "ASTRA floating orb started", android.widget.Toast.LENGTH_SHORT).show()
         } catch (error: Exception) {
             android.widget.Toast.makeText(this, "Could not start ASTRA orb: ${error.message ?: "please check overlay permission"}", android.widget.Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun stopFloatingOrbService() {
+        try {
+            stopService(Intent(this, AstraOrbOverlayService::class.java))
+            android.widget.Toast.makeText(this, "ASTRA floating orb removed from screen", android.widget.Toast.LENGTH_SHORT).show()
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(this, "Could not stop ASTRA orb: ${error.message ?: "please try again"}", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
