@@ -66,13 +66,21 @@ export function validateToolPlan(plan, registry) {
  * Execute only validated read-only steps. Permissions are supplied by trusted
  * server code, never by the model or browser. Results are returned as data.
  */
-export async function executeToolPlan(plan, registry, { permissions = [] } = {}) {
+export async function executeToolPlan(plan, registry, {
+  permissions = [],
+  permissionsForTool
+} = {}) {
   const validated = validateToolPlan(plan, registry);
   if (!validated.ok) return validated;
 
   const results = [];
   for (const step of validated.steps) {
-    const result = await registry.execute(step.tool, step.input, { permissions });
+    const toolPermissions = typeof permissionsForTool === "function"
+      ? permissionsForTool(step.tool)
+      : permissions;
+    const result = await registry.execute(step.tool, step.input, {
+      permissions: Array.isArray(toolPermissions) ? toolPermissions : []
+    });
     results.push({ tool: step.tool, ...result });
     if (!result.ok) break;
   }
