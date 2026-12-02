@@ -61,7 +61,7 @@ No production deployment or merge is authorized by this architecture work.
 - The model receives only the user's bounded request and the already-detected candidate tools. It must use each candidate exactly once and may only refine inputs or reorder them.
 - The model cannot add tools, permissions, or side-effecting operations. Strict JSON parsing, exact candidate-set checks, and each registered tool's input validator run before execution.
 - Malformed output, missing/extra tools, model errors, or unavailable inference fall back to the deterministic plan.
-- This is bounded planning, not open-ended agent autonomy. The current tool set remains web search, local arithmetic, and text statistics.
+- This is bounded planning, not open-ended agent autonomy. The current tool set includes web search, local arithmetic, text statistics, explicit Gmail/Calendar read tools, and optional public GitHub repository research.
 
 ## Per-user plugin management checkpoint
 
