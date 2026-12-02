@@ -7,7 +7,7 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
-      - "backend/web-search.mjs"
+      - "backend/github-public.mjs"\n      - "backend/github-public.test.mjs"\n      - "backend/web-search.mjs"
       - "backend/web-search.test.mjs"
       - "backend/tool-registry.mjs"
       - "backend/tool-registry.test.mjs"
@@ -27,12 +27,12 @@ jobs:
           node-version: 22
       - name: Check research and Worker syntax
         run: |
-          node --check backend/web-search.mjs
+          node --check backend/github-public.mjs\n          node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
       - name: Check patch whitespace
         run: git diff --check
