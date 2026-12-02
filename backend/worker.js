@@ -696,7 +696,7 @@ export default {
       : { status: "not_requested", results: [] };
     const webSearchContext = formatWebContext(webSearch.results);
     const webSearchNotice = webSearchRequested && webSearch.status !== "available"
-      ? "\\n\\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
+      ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
       : "";
 
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
