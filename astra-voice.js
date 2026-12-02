@@ -142,9 +142,11 @@
       return;
     }
     voiceConversation = true;
-    setButton("IN CALL · LISTENING", true);
-    setStatus("ASTRA CALL CONNECTED · GO AHEAD");
-    beginListening();
+    setButton("ASTRA IS SPEAKING", true);
+    setStatus("ASTRA IS CONNECTING");
+    // Give the user an audible greeting first; the native TTS completion event
+    // starts the first listening turn automatically.
+    speak("Hello! ASTRA is here. What would you like to talk about?");
   }
 
   function speak(text) {
@@ -263,5 +265,10 @@
   });
   window.addEventListener("pagehide", () => stopConversation("VOICE CONVERSATION PAUSED"));
 
-  window.ASTRAVoice = { speak, stopSpeaking, isSupported: supported };
+  window.ASTRAVoice = {
+    speak,
+    stopSpeaking,
+    isSupported: supported,
+    isConversationActive: () => voiceConversation
+  };
 })();
