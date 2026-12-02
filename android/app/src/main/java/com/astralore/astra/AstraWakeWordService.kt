@@ -13,7 +13,6 @@ import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
 import android.util.Log
-import androidx.core.app.NotificationCompat
 import com.k2fsa.sherpa.onnx.FeatureConfig
 import com.k2fsa.sherpa.onnx.KeywordSpotter
 import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
@@ -68,7 +67,7 @@ class AstraWakeWordService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 stopListener()
-                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopForeground(true)
                 stopSelf()
                 return START_NOT_STICKY
             }
@@ -104,15 +103,16 @@ class AstraWakeWordService : Service() {
             this, 2, Intent(this, AstraWakeWordService::class.java).setAction(ACTION_STOP),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        return NotificationCompat.Builder(this, CHANNEL_ID)
+        val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(this, CHANNEL_ID) else Notification.Builder(this)
+        return builder
             .setSmallIcon(R.drawable.ic_astra)
             .setContentTitle("ASTRA wake-word listening")
             .setContentText(message)
             .setContentIntent(openPending)
             .setOngoing(true)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .addAction(0, "Stop listening", stopPending)
+            .setCategory(Notification.CATEGORY_SERVICE)
+            .setPriority(Notification.PRIORITY_LOW)
+            .addAction(Notification.Action.Builder(0, "Stop listening", stopPending).build())
             .build()
     }
 
