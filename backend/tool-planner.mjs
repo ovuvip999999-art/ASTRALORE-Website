@@ -177,7 +177,7 @@ function extractGmailSearch(query) {
   return (phrase?.[1]?.trim().slice(0, 180) || "newer_than:7d");
 }
 function requestsCalendarEvents(query) {
-  return /\b(?:check|show|list|view|look\s+at|find|what(?:'s|\s+is)\s+on|do\s+i\s+have)\b.{0,45}\b(?:my\s+)?(?:calendar|schedule|events?|meetings?|appointments?)\b|\b(?:upcoming|today|tomorrow)\s+(?:calendar\s+)?(?:events?|meetings?|appointments?)\b/i.test(query);
+  return /\b(?:check|show|list|view|look\s+at|find|what(?:'s|\s+is)\s+on|do\s+i\s+have)\b.{0,45}\b(?:my\s+)?(?:calendar|events?|meetings?|appointments?)\b|\b(?:upcoming|today|tomorrow)\s+(?:calendar\s+)?(?:events?|meetings?|appointments?)\b/i.test(query);
 }
 function extractSearchQuery(query) {
   const match = query.match(/(?:search(?:\s+the\s+web)?\s+for|look\s+up|find)\s+(.+)$/i);
