@@ -55,7 +55,7 @@ jobs:
           if not pieces or not all(pieces):
               raise SystemExit("Could not tokenize ASTRA for the wake-word model")
           output = Path("android/app/src/main/assets/astra-keywords.txt")
-          output.write_text(" ".join(pieces) + "\\n", encoding="utf-8")
+          output.write_text(" ".join(pieces) + "\n", encoding="utf-8")
           print("Generated ASTRA wake-word tokens:", " ".join(pieces))
           PY
       - name: Check browser JavaScript syntax
