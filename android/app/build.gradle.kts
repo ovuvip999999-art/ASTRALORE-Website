@@ -68,5 +68,5 @@ android {
 
 dependencies {
     // Sherpa-ONNX provides on-device keyword spotting; audio stays on the phone.
-    implementation("com.github.k2-fsa:sherpa-onnx:2.0.3")
+    implementation("com.github.k2-fsa.sherpa-onnx:sherpa-onnx:v2.0.3")
 }
