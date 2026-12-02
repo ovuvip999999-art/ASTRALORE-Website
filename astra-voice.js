@@ -16,6 +16,7 @@
   let listening = false;
   let voiceConversation = false;
   let restartPending = false;
+  let voiceState = "idle";
 
   // A dedicated voice stage, inspired by the luminous multi-colour orb
   // in the supplied reference. Built in CSS so it stays crisp on all screens.
@@ -73,14 +74,24 @@
   }
 
   function setButton(label, active = false) {
-    micButton.classList.toggle("is-listening", active);
+    const value = String(label || "").toLowerCase();
+    voiceState = /speak|talk/.test(value) ? "speaking" : /think|process|connect|interrupt/.test(value) ? "thinking" : /listen|ready/.test(value) ? "listening" : (voiceConversation ? "listening" : "idle");
+    micButton.dataset.voiceState = voiceState;
+    micButton.classList.toggle("is-listening", voiceState === "listening" && voiceConversation);
+    micButton.classList.toggle("is-speaking", voiceState === "speaking");
+    micButton.classList.toggle("is-thinking", voiceState === "thinking");
     micButton.classList.toggle("is-conversation-active", voiceConversation);
     micButton.setAttribute("aria-pressed", voiceConversation ? "true" : "false");
-    micButton.setAttribute("aria-label", voiceConversation
-      ? "End voice conversation" : "Start voice conversation");
-    micButton.title = voiceConversation
-      ? "Voice conversation active · tap to end"
-      : "Start voice conversation";
+    micButton.setAttribute("aria-label", voiceConversation ? "End voice conversation" : "Start voice conversation");
+    micButton.title = voiceConversation ? "Voice conversation active · tap to end" : "Start voice conversation";
+    const icons = {
+      idle: '<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/>',
+      listening: '<path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Z"/><path d="M19 11a7 7 0 0 1-14 0M12 18v4m-4 0h8"/><path d="M2 9v4m20-4v4"/>',
+      speaking: '<path d="M4 10v4h4l5 4V6l-5 4H4Z"/><path d="M17 9a5 5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>',
+      thinking: '<path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.1 2.1m8.6 8.6 2.1 2.1m0-12.8-2.1 2.1m-8.6 8.6-2.1 2.1"/>'
+    };
+    const svg = micButton.querySelector("svg");
+    if (svg) svg.innerHTML = icons[voiceState];
   }
 
   function stopSpeaking() {
@@ -258,6 +269,16 @@
     }
   });
 
+  document.addEventListener("astra:native-voice-level", event => {
+    const level = Math.max(0, Math.min(1, Number(event.detail?.level) || 0));
+    const orb = voiceStage.querySelector(".astra-voice-orb");
+    if (orb && !voiceStage.hidden) {
+      orb.style.scale = (1 + level * 0.18).toFixed(3);
+      orb.style.filter = "brightness(" + (1 + level * 0.7).toFixed(2) + ")";
+      orb.style.setProperty("--voice-energy", level.toFixed(3));
+    }
+  });
+
   document.addEventListener("astra:native-voice-status", event => {
     const message = typeof event.detail?.message === "string" ? event.detail.message : "";
     // Clear listening state before scheduling the next call turn.
@@ -267,7 +288,16 @@
       setStatus(message || "VOICE READY");
       return;
     }
-    if (/LISTENING/i.test(message)) {
+    if (/BARGE-IN READY/i.test(message)) {
+      listening = true;
+      setButton("ASTRA IS SPEAKING", true);
+      if (stageStatus) stageStatus.textContent = "SPEAKING · YOU CAN INTERRUPT";
+      voiceStage.dataset.state = "speaking";
+    } else if (/USER INTERRUPTED/i.test(message)) {
+      listening = false;
+      setButton("ASTRA IS THINKING", true);
+      setStatus("PROCESSING YOUR INTERRUPTION");
+    } else if (/LISTENING/i.test(message)) {
       listening = true;
       setButton("IN CALL · LISTENING", true);
       setStatus(message);
