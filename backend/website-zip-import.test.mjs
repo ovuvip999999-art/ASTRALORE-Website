@@ -35,10 +35,14 @@ test("rejects compressed entries and encrypted or unsupported flags", () => {
   const compressed = fixture();
   const view = new DataView(compressed.buffer);
   view.setUint16(8, 8, true);
-  view.setUint16(10 + 0, 8, true);
+  const compressedCentral = view.getUint32(compressed.length - 6, true);
+  view.setUint16(compressedCentral + 10, 8, true);
   assert.throws(() => readWebsiteZip(compressed), /stored ZIP entries/);
   const encrypted = fixture();
-  new DataView(encrypted.buffer).setUint16(6, 0x0801, true);
+  const encryptedView = new DataView(encrypted.buffer);
+  encryptedView.setUint16(6, 0x0801, true);
+  const encryptedCentral = encryptedView.getUint32(encrypted.length - 6, true);
+  encryptedView.setUint16(encryptedCentral + 8, 0x0801, true);
   assert.throws(() => readWebsiteZip(encrypted), /stored ZIP entries/);
 });
 
@@ -68,6 +72,8 @@ test("rejects unsafe path names and malformed local metadata", () => {
   const bytes = fixture();
   const view = new DataView(bytes.buffer);
   view.setUint16(6, 0, true);
+  const central = view.getUint32(bytes.length - 6, true);
+  view.setUint16(central + 8, 0, true);
   assert.throws(() => readWebsiteZip(bytes), /stored ZIP entries/);
   const broken = fixture();
   new DataView(broken.buffer).setUint32(14, 0, true);
