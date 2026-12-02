@@ -1,4 +1,5 @@
 import { createWebsiteZip } from "./backend/website-zip.mjs";
+import { readWebsiteZip } from "./backend/website-zip-import.mjs";
 const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
@@ -350,6 +351,35 @@ function runStaticChecks() {
   setStatus(issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")) ? "Static checks found issues" : "Static checks complete", issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")));
 }
 
+async function importProjectZip(file) {
+  if (!file || file.size > 520 * 1024) throw new Error("Choose a ZIP file no larger than 520 KiB.");
+  saveEditor();
+  await storeProject();
+  const imported = readWebsiteZip(new Uint8Array(await file.arrayBuffer()));
+  const previous = {
+    files: state.files, active: state.active, projectId: state.projectId,
+    cloudId: state.cloudId, name: $("project-name").value
+  };
+  state.files = imported;
+  try {
+    validProject();
+    state.projectId = crypto.randomUUID();
+    state.cloudId = null;
+    state.active = "index.html";
+    const baseName = file.name.replace(/\\.zip$/i, "").replace(/[_-]+/g, " ").trim();
+    $("project-name").value = (baseName || "Imported website").slice(0, 80);
+    await storeProject();
+    render();
+    await refreshProjectPicker();
+    setStatus("Imported " + imported.length + " files as a new local project");
+  } catch (error) {
+    state.files = previous.files; state.active = previous.active;
+    state.projectId = previous.projectId; state.cloudId = previous.cloudId;
+    $("project-name").value = previous.name;
+    render();
+    throw error;
+  }
+}
 function exportFiles() {
   saveEditor(); validProject();
   const bytes = createWebsiteZip(state.files);
@@ -361,6 +391,14 @@ function exportFiles() {
   setTimeout(() => URL.revokeObjectURL(url), 1500);
   setStatus("Exported complete project ZIP (" + state.files.length + " files)");
 }
+$("import-zip-button").addEventListener("click", () => $("import-zip-input").click());
+$("import-zip-input").addEventListener("change", async () => {
+  const input = $("import-zip-input");
+  try {
+    if (input.files?.[0]) await importProjectZip(input.files[0]);
+  } catch (error) { setStatus(error.message || "ZIP import failed", true); }
+  finally { input.value = ""; }
+});
 $("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
 $("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
 $("project-picker").addEventListener("change", async () => {
