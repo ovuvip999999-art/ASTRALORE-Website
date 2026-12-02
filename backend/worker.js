@@ -423,7 +423,7 @@ async function handleGoogleOAuthCallback(request, env) {
   }
 }
 
-async function getGoogleAccessToken(env, userId, requiredScope) {
+async function getGoogleAccessToken(env, userId, requiredScope, { forceRefresh = false } = {}) {
   const query = new URLSearchParams({ select: "id,encrypted_token_payload,token_scopes,token_expires_at,status",
     user_id: "eq." + userId, provider_id: "eq.google", status: "eq.active", limit: "1" });
   const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
@@ -438,7 +438,7 @@ async function getGoogleAccessToken(env, userId, requiredScope) {
     const error = new Error("Google authorization must be renewed."); error.code = "GOOGLE_RECONNECT_REQUIRED"; throw error;
   }
   const expiry = Date.parse(row.token_expires_at || "");
-  if (typeof tokens.access_token === "string" && Number.isFinite(expiry) && expiry > Date.now() + 60000) return tokens.access_token;
+  if (!forceRefresh && typeof tokens.access_token === "string" && Number.isFinite(expiry) && expiry > Date.now() + 60000) return tokens.access_token;
   try {
     const refreshed = await refreshGoogleAccessToken({ refreshToken: tokens.refresh_token,
       clientId: env.GOOGLE_OAUTH_CLIENT_ID, clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET });
@@ -447,12 +447,13 @@ async function getGoogleAccessToken(env, userId, requiredScope) {
     const nextTokens = { ...tokens, access_token: refreshed.access_token, refresh_token: tokens.refresh_token,
       token_type: "Bearer", expires_in: refreshed.expires_in, scope: refreshed.scope || tokens.scope };
     const encrypted = await encryptOAuthSecret(JSON.stringify(nextTokens), env.ASTRA_OAUTH_ENCRYPTION_KEY);
-    await oauthDb(env, "astra_oauth_token_vault?id=eq." + encodeURIComponent(row.id) +
+    const updated = await oauthDb(env, "astra_oauth_token_vault?id=eq." + encodeURIComponent(row.id) +
       "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.active", {
-        method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+        method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify({ encrypted_token_payload: encrypted, token_scopes: refreshedScopes,
           token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(), updated_at: new Date().toISOString() })
       });
+    if (!Array.isArray(updated) || updated.length !== 1) throw new Error("Refreshed Google credentials could not be persisted.");
     return refreshed.access_token;
   } catch (error) {
     if (error?.code === "invalid_grant") {
@@ -467,8 +468,15 @@ async function getGoogleAccessToken(env, userId, requiredScope) {
 }
 function createGoogleToolHandlers(env, userId) {
   const run = async (scope, operation) => {
-    try { return await operation(await getGoogleAccessToken(env, userId, scope)); }
-    catch (error) {
+    try {
+      const accessToken = await getGoogleAccessToken(env, userId, scope);
+      try { return await operation(accessToken); }
+      catch (error) {
+        if (error?.code !== "GOOGLE_API_UNAUTHORIZED") throw error;
+        const renewedToken = await getGoogleAccessToken(env, userId, scope, { forceRefresh: true });
+        return operation(renewedToken);
+      }
+    } catch (error) {
       if (error?.code === "GOOGLE_NOT_CONNECTED") return { status: "not_connected", message: "Google is not connected. Ask the user to connect Google in Connected Apps." };
       if (error?.code === "GOOGLE_RECONNECT_REQUIRED") return { status: "reconnect_required", message: "Google authorization needs renewal. Ask the user to reconnect Google in Connected Apps." };
       if (error?.code === "GOOGLE_SCOPE_MISSING") return { status: "permission_missing", message: "The required read-only Google permission was not granted. Ask the user to review Connected Apps permissions." };
@@ -1037,6 +1045,12 @@ export default {
     const candidateToolPlan = {
       steps: detectedToolPlan.steps.filter(step => availableToolIds.has(step.tool))
     };
+    const googleToolsNotGranted = detectedToolPlan.steps.some(step =>
+      ["gmail_search", "calendar_events"].includes(step.tool) && !availableToolIds.has(step.tool)
+    );
+    const googleToolAvailabilityContext = googleToolsNotGranted
+      ? "\\n\\nGOOGLE ACCESS NOTICE: ASTRA did not access Gmail or Calendar because the matching plugin is disabled or its account.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins and Connected Apps. Do not imply any private data was read."
+      : "";
     let toolPlan = candidateToolPlan;
 
     // Only compound requests incur a second, small Workers AI inference.
@@ -1130,7 +1144,7 @@ export default {
           "<user_skill_content>\n" + skill.content.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "\n</user_skill_content>"
         ).join("\n\n")
       : "";
-    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice;
+    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice + googleToolAvailabilityContext;
     const userContent = image
       ? [
           { type: "text", text: userText },
