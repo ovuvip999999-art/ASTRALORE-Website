@@ -1558,13 +1558,17 @@ function renderAnswer(container, text) {
 
     try {
       const typingContent = typing.querySelector(".astra-message-content");
+      const requestStartedAt = performance.now();
+      let firstTokenMs = null;
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
+        if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
         typingContent.textContent = partial;
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
       }, showActivity);
+      const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
       let reply = typeof data.reply === "string" ? data.reply : "";
@@ -1654,6 +1658,12 @@ function renderAnswer(container, text) {
         note.textContent = "Answer generated without external tools.";
         finalActivity.appendChild(note);
       }
+      const timing = document.createElement("small");
+      timing.textContent = (firstTokenMs === null
+        ? "First token: not streamed"
+        : "First token: " + (firstTokenMs / 1000).toFixed(2) + "s") +
+        " · Total response: " + (totalResponseMs / 1000).toFixed(2) + "s";
+      finalActivity.appendChild(timing);
       answerBubble.appendChild(finalActivity);
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
       if (completedQueueAsset) {
