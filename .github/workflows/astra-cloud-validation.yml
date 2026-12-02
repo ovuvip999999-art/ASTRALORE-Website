@@ -17,6 +17,9 @@ on:
     paths:
       - "backend/model-server/**"
       - "backend/worker.js"
+      - "backend/tool-registry.mjs"
+      - "backend/tool-planner.mjs"
+      - "backend/plugin-management.mjs"
       - "backend/queue-proxy.mjs"
       - "backend/creative-providers.js"
       - "backend/CREATIVE-GENERATION-SAFETY.md"
@@ -30,6 +33,7 @@ on:
       - "astra-document-editor.js"
       - "astra.html"
       - "astra-page.css"
+      - "astra.css"
       - "astra-cloud-*.js"
       - ".github/workflows/astra-cloud-validation.yml"
 
@@ -90,6 +94,7 @@ jobs:
         run: |
           node --check backend/tool-registry.mjs
           node --check backend/tool-planner.mjs
+          node --check backend/plugin-management.mjs
           node --check backend/local-tools.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
