@@ -38,6 +38,8 @@ class MainActivity : Activity() {
     private var pendingVoiceActivation = false
     private var assistantInvocationBypassesConfirmation = false
     private var assistantOverlayMode = false
+    private var bargeInArmed = false
+    private var recognitionActive = false
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -119,9 +121,32 @@ class MainActivity : Activity() {
                 val languageResult = textToSpeech?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 if (languageResult < TextToSpeech.LANG_AVAILABLE) textToSpeech?.language = Locale.getDefault()
                 textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
-                    override fun onStart(utteranceId: String?) = dispatchVoiceStatus("ASTRA IS SPEAKING")
-                    override fun onDone(utteranceId: String?) = dispatchVoiceStatus("VOICE READY · TAP MIC TO SPEAK AGAIN")
-                    override fun onError(utteranceId: String?) = dispatchVoiceStatus("SPEECH PLAYBACK INTERRUPTED")
+                    override fun onStart(utteranceId: String?) {
+                        dispatchVoiceStatus("ASTRA IS SPEAKING")
+                        webView.postDelayed({ startBargeInRecognition() }, 300)
+                    }
+                    override fun onDone(utteranceId: String?) {
+                        bargeInArmed = false
+                        dispatchVoiceStatus("VOICE READY · LISTENING AGAIN")
+                    }
+                    override fun onError(utteranceId: String?) {
+                        bargeInArmed = false
+                        dispatchVoiceStatus("SPEECH PLAYBACK INTERRUPTED")
+                    }
+                    override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
+                        if (audio == null || audio.size < 2) return
+                        var sum = 0.0
+                        var samples = 0
+                        var i = 0
+                        while (i + 1 < audio.size) {
+                            val sample = ((audio[i + 1].toInt() shl 8) or (audio[i].toInt() and 0xff)).toShort().toInt()
+                            val normalized = sample / 32768.0
+                            sum += normalized * normalized
+                            samples++
+                            i += 2
+                        }
+                        if (samples > 0) dispatchVoiceLevel(kotlin.math.sqrt(sum / samples).toFloat().coerceIn(0f, 1f))
+                    }
                 })
             }
         }
@@ -205,7 +230,14 @@ class MainActivity : Activity() {
         beginVoiceRecognition()
     }
 
-    private fun beginVoiceRecognition() {
+    private fun startBargeInRecognition() {
+        if (isFinishing || recognitionActive) return
+        bargeInArmed = true
+        beginVoiceRecognition(silentReady = true)
+    }
+
+    private fun beginVoiceRecognition(silentReady: Boolean = false) {
+        if (recognitionActive) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             pendingMicStart = true
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), REQUEST_RECORD_AUDIO)
@@ -224,19 +256,36 @@ class MainActivity : Activity() {
                     SpeechRecognizer.createSpeechRecognizer(this)
                 }
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
-                    override fun onReadyForSpeech(params: Bundle?) = dispatchVoiceStatus("LISTENING · SPEAK NOW")
-                    override fun onBeginningOfSpeech() = dispatchVoiceStatus("LISTENING · SPEAK NOW")
+                    override fun onReadyForSpeech(params: Bundle?) {
+                        recognitionActive = true
+                        if (bargeInArmed) dispatchVoiceStatus("BARGE-IN READY")
+                        else if (!silentReady) dispatchVoiceStatus("LISTENING · SPEAK NOW")
+                    }
+                    override fun onBeginningOfSpeech() {
+                        if (bargeInArmed) {
+                            bargeInArmed = false
+                            textToSpeech?.stop()
+                            dispatchVoiceStatus("USER INTERRUPTED · PROCESSING VOICE INPUT")
+                        } else {
+                            dispatchVoiceStatus("LISTENING · SPEAK NOW")
+                        }
+                    }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() = dispatchVoiceStatus("PROCESSING VOICE INPUT")
                     override fun onError(error: Int) {
-                        dispatchVoiceStatus(when (error) {
+                        recognitionActive = false
+                        val wasBargeIn = bargeInArmed
+                        bargeInArmed = false
+                        dispatchVoiceStatus(if (wasBargeIn) "BARGE-IN LISTENING RETRY" else when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "NO SPEECH DETECTED · TAP MIC AND TRY AGAIN"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "MICROPHONE PERMISSION IS REQUIRED"
                             else -> "VOICE INPUT INTERRUPTED · ERROR $error"
                         })
                     }
                     override fun onResults(results: Bundle?) {
+                        recognitionActive = false
+                        bargeInArmed = false
                         val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         if (transcript.isNotBlank()) dispatchVoiceTranscript(transcript)
                     }
@@ -258,6 +307,8 @@ class MainActivity : Activity() {
     }
 
     private fun stopVoiceRecognition() {
+        bargeInArmed = false
+        recognitionActive = false
         try { speechRecognizer?.cancel() } catch (_: Exception) {}
         dispatchVoiceStatus("MICROPHONE STOPPED")
     }
@@ -268,6 +319,17 @@ class MainActivity : Activity() {
         webView.post {
             webView.evaluateJavascript(
                 "document.dispatchEvent(new CustomEvent('astra:native-voice-transcript',{detail:{transcript:$safe}}));",
+                null
+            )
+        }
+    }
+
+    private fun dispatchVoiceLevel(level: Float) {
+        if (!this::webView.isInitialized) return
+        val safeLevel = level.coerceIn(0f, 1f)
+        webView.post {
+            webView.evaluateJavascript(
+                "document.dispatchEvent(new CustomEvent('astra:native-voice-level',{detail:{level:$safeLevel}}));",
                 null
             )
         }
