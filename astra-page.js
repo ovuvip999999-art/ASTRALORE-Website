@@ -2073,6 +2073,157 @@ function renderAnswer(container, text) {
     });
   }
 
+  // Per-account plugin controls are backed by the authenticated Worker API.
+  const pluginsButton = document.getElementById("astraPluginsButton");
+  const pluginsDialog = document.getElementById("astraPluginsDialog");
+  const pluginsList = document.getElementById("astraPluginsList");
+  const pluginsStatus = document.getElementById("astraPluginsStatus");
+  const pluginsRefresh = document.getElementById("astraPluginsRefresh");
+
+  async function pluginRequest(method = "GET", preference = null) {
+    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const session = window.ASTRASupabase
+      ? await window.ASTRASupabase.auth.getSession()
+      : null;
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to manage your plugins.");
+    const response = await fetch(new URL("/plugins", API_URL).href, {
+      method,
+      headers: {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + token,
+        ...(preference ? { "Content-Type": "application/json" } : {})
+      },
+      ...(preference ? { body: JSON.stringify(preference) } : {})
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not update ASTRA plugins.");
+    return payload.plugins || [];
+  }
+
+  function renderPluginCatalog(plugins) {
+    if (!pluginsList) return;
+    pluginsList.replaceChildren();
+    if (!plugins.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No registered plugins are available.";
+      pluginsList.appendChild(empty);
+      return;
+    }
+    plugins.forEach(plugin => {
+      const card = document.createElement("section");
+      card.className = "astra-plugin-card";
+      card.dataset.pluginId = plugin.id;
+
+      const heading = document.createElement("div");
+      heading.className = "astra-plugin-heading";
+      const title = document.createElement("h3");
+      title.textContent = plugin.name;
+      const enabledLabel = document.createElement("label");
+      enabledLabel.className = "astra-plugin-toggle";
+      const enabled = document.createElement("input");
+      enabled.type = "checkbox";
+      enabled.checked = plugin.enabled === true;
+      enabled.dataset.pluginEnabled = "true";
+      const enabledText = document.createElement("span");
+      enabledText.textContent = "Enabled";
+      enabledLabel.append(enabled, enabledText);
+      heading.append(title, enabledLabel);
+
+      const description = document.createElement("p");
+      description.textContent = plugin.description;
+      description.className = "astra-plugin-description";
+      card.append(heading, description);
+
+      const permissions = document.createElement("div");
+      permissions.className = "astra-plugin-permissions";
+      const permissionTitle = document.createElement("strong");
+      permissionTitle.textContent = plugin.permissions.length ? "PERMISSIONS" : "NO EXTERNAL PERMISSIONS REQUIRED";
+      permissions.appendChild(permissionTitle);
+      plugin.permissions.forEach(permission => {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Array.isArray(plugin.grantedPermissions) &&
+          plugin.grantedPermissions.includes(permission);
+        checkbox.dataset.pluginPermission = permission;
+        const text = document.createElement("span");
+        text.textContent = permission;
+        label.append(checkbox, text);
+        permissions.appendChild(label);
+      });
+      card.appendChild(permissions);
+
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "astra-plugin-save";
+      save.dataset.pluginSave = plugin.id;
+      save.textContent = "SAVE SETTINGS";
+      card.appendChild(save);
+      pluginsList.appendChild(card);
+    });
+  }
+
+  async function refreshPluginCatalog() {
+    if (!pluginsStatus) return;
+    if (!signedIn) {
+      pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+      if (pluginsList) pluginsList.replaceChildren();
+      return;
+    }
+    pluginsStatus.textContent = "LOADING PLUGIN SETTINGS…";
+    if (pluginsRefresh) pluginsRefresh.disabled = true;
+    try {
+      const plugins = await pluginRequest();
+      renderPluginCatalog(plugins);
+      pluginsStatus.textContent = "PLUGIN SETTINGS LOADED · PRIVATE TO YOUR ACCOUNT";
+    } catch (error) {
+      pluginsStatus.textContent = error.message || "COULD NOT LOAD PLUGIN SETTINGS";
+    } finally {
+      if (pluginsRefresh) pluginsRefresh.disabled = false;
+    }
+  }
+
+  if (pluginsButton && pluginsDialog) {
+    pluginsButton.addEventListener("click", () => {
+      if (!signedIn) {
+        const accountDialog = document.getElementById("astraAccountDialog");
+        if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+        if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+        return;
+      }
+      refreshPluginCatalog();
+      if (typeof pluginsDialog.showModal === "function") pluginsDialog.showModal();
+      else pluginsDialog.setAttribute("open", "");
+    });
+  }
+
+  if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
+  if (pluginsList) pluginsList.addEventListener("click", async event => {
+    const save = event.target.closest("[data-plugin-save]");
+    if (!save) return;
+    const card = save.closest(".astra-plugin-card");
+    if (!card) return;
+    const enabled = card.querySelector("[data-plugin-enabled]");
+    const grantedPermissions = [...card.querySelectorAll("[data-plugin-permission]:checked")]
+      .map(input => input.dataset.pluginPermission);
+    save.disabled = true;
+    if (pluginsStatus) pluginsStatus.textContent = "SAVING " + save.dataset.pluginSave.toUpperCase() + "…";
+    try {
+      await pluginRequest("POST", {
+        toolId: save.dataset.pluginSave,
+        enabled: enabled?.checked === true,
+        grantedPermissions
+      });
+      await refreshPluginCatalog();
+      if (pluginsStatus) pluginsStatus.textContent = "PLUGIN SETTINGS SAVED";
+    } catch (error) {
+      if (pluginsStatus) pluginsStatus.textContent = error.message || "PLUGIN SETTINGS COULD NOT BE SAVED";
+      save.disabled = false;
+    }
+  });
+
   if (API_URL) {
     if (status) status.textContent = "READY TO CONNECT";
   } else {
