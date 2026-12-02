@@ -74,10 +74,17 @@ export async function executeToolPlan(plan, registry, { permissions = [] } = {})
 }
 
 export function createDeterministicToolPlan({ searchRequested, query }) {
-  if (!searchRequested || typeof query !== "string" || query.trim().length < 4) {
-    return { steps: [] };
+  if (typeof query !== "string") return { steps: [] };
+  const steps = [];
+  const trimmed = query.trim();
+  const calculation = trimmed.match(/(?:calculate|compute|what is|solve)\\s+([0-9\\s()+\\-*/^]{1,120})[?!.]?$/i);
+  const bareExpression = trimmed.match(/^([0-9\\s()+\\-*/^]{1,120})[?!.]?$/);
+  const expression = calculation?.[1] || bareExpression?.[1];
+  if (expression && /\\d/.test(expression) && /[+*/^()-]/.test(expression)) {
+    steps.push({ tool: "calculator", input: { expression: expression.trim() } });
   }
-  return {
-    steps: [{ tool: "web_search", input: { query: query.trim().slice(0, 800) } }]
-  };
+  if (searchRequested && trimmed.length >= 4) {
+    steps.push({ tool: "web_search", input: { query: trimmed.slice(0, 800) } });
+  }
+  return { steps: steps.slice(0, MAX_PLAN_STEPS) };
 }
