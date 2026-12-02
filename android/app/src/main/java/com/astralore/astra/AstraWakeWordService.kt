@@ -327,28 +327,17 @@ class AstraWakeWordService : Service() {
     }
 
     private fun onWakeWordDetected() {
+        // Release the microphone before Android opens SpeechRecognizer in the
+        // assistant Activity. The foreground service is restarted after the reply.
+        stopListener()
         val sessionRequested = AstraVoiceInteractionService.showAssistantFromWakeWord()
         recordDiagnostic("assistant launch request: showSessionAccepted=$sessionRequested")
         if (sessionRequested) {
             updateNotification("ASTRA detected · opening assistant")
-            return
+        } else {
+            updateNotification("ASTRA detected · set ASTRA as your default assistant")
         }
-        updateNotification("ASTRA detected · set ASTRA as your default assistant to auto-open")
-        // Android blocks ordinary background Activity launches on modern versions.
-        // Direct foreground presentation is supported through the system assistant
-        // role and VoiceInteractionService, not a background startActivity call.
-        return
-        /*
-        val intent = Intent(this, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-            putExtra("astra_voice_activation", true)
-        }
-        try {
-            startActivity(intent)
-        } catch (error: Exception) {
-            Log.w(TAG, "System deferred wake-word activity launch", error)
-        }
-        */
+        stopSelf()
     }
 
     private fun stopListener() {
