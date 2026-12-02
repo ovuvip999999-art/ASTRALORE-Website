@@ -22,6 +22,8 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.ValueCallback
+import android.net.Uri
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import org.json.JSONObject
@@ -40,10 +42,12 @@ class MainActivity : Activity() {
     private var assistantOverlayMode = false
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
+    private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
         private const val REQUEST_ASSISTANT_ROLE = 7102
+        private const val REQUEST_FILE_CHOOSER = 7103
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -112,6 +116,30 @@ class MainActivity : Activity() {
             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                 progress.progress = newProgress
                 progress.visibility = if (newProgress >= 100) android.view.View.GONE else android.view.View.VISIBLE
+            }
+
+            // Android WebView does not open HTML file inputs unless the host
+            // Activity handles this callback and returns the selected content URI.
+            override fun onShowFileChooser(
+                view: WebView?,
+                filePathCallback: ValueCallback<Array<Uri>>?,
+                fileChooserParams: FileChooserParams?
+            ): Boolean {
+                pendingFileChooser?.onReceiveValue(null)
+                pendingFileChooser = filePathCallback ?: return false
+                return try {
+                    val chooserIntent = fileChooserParams?.createIntent()
+                        ?: Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                            addCategory(Intent.CATEGORY_OPENABLE)
+                            type = "*/*"
+                        }
+                    startActivityForResult(chooserIntent, REQUEST_FILE_CHOOSER)
+                    true
+                } catch (_: Exception) {
+                    pendingFileChooser?.onReceiveValue(null)
+                    pendingFileChooser = null
+                    false
+                }
             }
         }
 
@@ -385,6 +413,15 @@ class MainActivity : Activity() {
     @Deprecated("Use the platform role request flow; retained for Activity compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_FILE_CHOOSER) {
+            val callback = pendingFileChooser
+            pendingFileChooser = null
+            val results = if (resultCode == RESULT_OK) {
+                WebChromeClient.FileChooserParams.parseResult(resultCode, data)
+            } else null
+            callback?.onReceiveValue(results)
+            return
+        }
         if (requestCode == REQUEST_ASSISTANT_ROLE) {
             val granted = hasAssistantRole()
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
@@ -407,6 +444,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        pendingFileChooser?.onReceiveValue(null)
+        pendingFileChooser = null
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = null
         textToSpeech?.stop()
