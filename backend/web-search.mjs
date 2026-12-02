@@ -37,7 +37,11 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null) {
       signal: signal || AbortSignal.timeout(8000)
     });
     if (!response.ok) {
-      return { status: "unavailable", results: [] };
+      return {
+        status: "unavailable",
+        reason: response.status === 429 ? "rate_limited" : "provider_error",
+        results: []
+      };
     }
     const payload = await response.json();
     const results = Array.isArray(payload?.results) ? payload.results.slice(0, 4).map(item => {
@@ -58,9 +62,12 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null) {
         publishedDate: typeof item?.published_date === "string" ? item.published_date.slice(0, 40) : null
       };
     }).filter(Boolean) : [];
-    return { status: results.length ? "available" : "empty", results };
-  } catch {
-    return { status: "unavailable", results: [] };
+    return { status: results.length ? "available" : "empty", reason: results.length ? null : "no_valid_results", results };
+  } catch (error) {
+    const reason = error?.name === "AbortError" || error?.name === "TimeoutError"
+      ? "timeout"
+      : "network_error";
+    return { status: "unavailable", reason, results: [] };
   }
 }
 
