@@ -67,6 +67,7 @@ export function readWebsiteZip(input) {
 
   const entries = [];
   const seen = new Set();
+  let hasExactEntryPoint = false;
   let totalBytes = 0;
   let cursor = centralOffset;
   for (let index = 0; index < totalEntries; index++) {
@@ -96,6 +97,7 @@ export function readWebsiteZip(input) {
     const key = path.toLowerCase();
     if (seen.has(key)) fail("Duplicate ZIP project path: " + path);
     seen.add(key);
+    if (path === "index.html") hasExactEntryPoint = true;
     if (path !== rawName.normalize("NFC")) fail("ZIP filenames must already use normalized Unicode.");
     if (path.endsWith("/")) fail("Directory entries are not supported.");
     totalBytes += uncompressedSize;
@@ -125,6 +127,6 @@ export function readWebsiteZip(input) {
     cursor += 46 + nameLength + extraLength + commentLength;
   }
   if (cursor !== centralOffset + centralSize) fail("ZIP central directory entry count or size is inconsistent.");
-  if (!seen.has("index.html")) fail("The project ZIP needs an index.html entry point.");
+  if (!hasExactEntryPoint) fail("The project ZIP needs an exact index.html entry point.");
   return entries;
 }
