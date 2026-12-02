@@ -6,7 +6,7 @@ const RESTRICTED_CONTENT = /\b(?:porn(?:ography)?|adult porn|sexually explicit c
 export function shouldSearchWeb(message) {
   if (typeof message !== "string") return false;
   const query = message.trim();
-  if (query.length < 4 || query.length > 800 || RESTRICTED_INTENT.test(query)) return false;
+  if (query.length < 4 || query.length > 800 || RESTRICTED_INTENT.test(query) || RESTRICTED_CONTENT.test(query)) return false;
   return CURRENT_INFO.test(query) || EXPLICIT_SEARCH.test(query);
 }
 
