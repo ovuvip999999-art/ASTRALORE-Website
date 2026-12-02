@@ -24,7 +24,7 @@ function validate(files) {
     const parts = path.split("/");
     const windowsReserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?$/i;
     if (!path || path.length > 160 || path.startsWith("/") || /^[a-z]:/i.test(path) ||
-        /[<>:"|?*\\u0000-\\u001f]/.test(path) ||
+        /[<>:"|?*\x00-\x1f]/.test(path) ||
         parts.some(part => !part || part === "." || part === ".." || part.startsWith(".") ||
           part.endsWith(".") || part.endsWith(" ") || windowsReserved.test(part)) ||
         parts.some(part => ["node_modules", ".git", ".env", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(part.toLowerCase()))) {
