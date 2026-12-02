@@ -160,7 +160,7 @@ function exportFiles() {
   for (const file of state.files) {
     const blob = new Blob([file.content], {type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   setStatus("Exported " + state.files.length + " files");
 }
@@ -180,14 +180,51 @@ $("new-file-form").addEventListener("submit", event => {
   if (!path) { $("dialog-error").textContent = "Use a safe relative path and a supported extension."; return; }
   if (state.files.some(f => f.path.toLowerCase() === path.toLowerCase())) { $("dialog-error").textContent = "That file already exists."; return; }
   if (state.files.length >= LIMITS.files) { $("dialog-error").textContent = "The project file limit is 30."; return; }
-  state.files.push({path,content:""}); state.active = path; $("new-file-dialog").close(); render(); setStatus("File created locally");
+  state.files.push({path,content:""}); state.active = path; $("new-file-dialog").close(); render(); queueSave(); setStatus("File created locally");
 });
 $("delete-file").addEventListener("click", () => {
   saveEditor(); if (state.files.length <= 1) { setStatus("Keep at least one project file", true); return; }
   if (!confirm("Delete " + state.active + " from this local project?")) return;
   state.files = state.files.filter(f => f.path !== state.active);
   state.active = state.files.some(f => f.path === "index.html") ? "index.html" : state.files[0].path;
-  render(); setStatus("File removed locally");
+  render(); queueSave(); setStatus("File removed locally");
 });
 $("project-name").addEventListener("input", () => setStatus("Project name changed"));
+
+$("ask-astra").addEventListener("click", async () => {
+  const prompt = $("astra-prompt").value.trim();
+  if (prompt.length < 8) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
+  const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
+  if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
+  $("ask-astra").disabled = true; $("astra-result").textContent = "ASTRA is planning your website…";
+  try {
+    const response = await fetch(api, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+      message: "Create a small static website project from this request: " + prompt + "\n\nReturn ONLY valid JSON with this exact shape: {\"name\":\"Project name\",\"files\":[{\"path\":\"index.html\",\"content\":\"complete file content\"}]}. Include index.html and any required CSS/JS files. Allowed extensions: html, css, js, mjs, json, md, txt, svg. No package manager, server code, external scripts, remote dependencies, tracking, forms, or network calls. Keep the result concise and functional. Do not wrap JSON in markdown.",
+      history: [], memory: [], conversationId: null, stream: false
+    })});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "ASTRA request failed (" + response.status + ").");
+    if (typeof data.reply !== "string") throw new Error("ASTRA returned no project text.");
+    const raw = data.reply.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\`\`\`$/,"");
+    const project = JSON.parse(raw);
+    if (!project || !Array.isArray(project.files) || project.files.length < 1) throw new Error("ASTRA did not return a valid project manifest.");
+    const previous = state.files;
+    state.files = project.files.map(file => ({path:file.path,content:file.content}));
+    try { validProject(); } catch (error) { state.files = previous; throw error; }
+    state.active = "index.html";
+    if (typeof project.name === "string") $("project-name").value = project.name.slice(0,80);
+    render(); await storeProject(); $("astra-result").textContent = "Project generated and saved on this device. Review the files, then run the sandboxed preview.";
+    setStatus("ASTRA project ready");
+  } catch (error) { $("astra-result").textContent = error.message || "Could not generate the project."; setStatus("ASTRA generation failed", true); }
+  finally { $("ask-astra").disabled = false; }
+});
+$("new-project").addEventListener("click", async () => {
+  if (!confirm("Start a fresh project? Your current project is saved locally and will be replaced in the active workspace.")) return;
+  state.files = starter.map(file => ({...file})); state.active = "index.html"; $("project-name").value = "Untitled website";
+  render(); await storeProject(); setStatus("New project saved");
+});
+(async () => {
+  try { await restoreProject(); persistenceReady = true; render(); setStatus("Restored from this device"); }
+  catch (error) { persistenceReady = true; setStatus("Local storage unavailable; export files to keep a copy", true); }
+})();
 render();
