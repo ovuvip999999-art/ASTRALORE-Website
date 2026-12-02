@@ -66,5 +66,3 @@ android {
     // This app uses Android WebView and contains no ABI-specific native code.
     // The resulting APK is architecture-independent and works across supported Android ABIs.
 }
-
-}
