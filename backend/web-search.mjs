@@ -13,7 +13,7 @@ export function isRestrictedWebSearchQuery(message) {
   return typeof message === "string" && RESTRICTED_INTENT.test(message);
 }
 
-export async function searchWeb(query, fetchImpl = fetch) {
+export async function searchWeb(query, fetchImpl = fetch, signal = null) {
   const normalized = typeof query === "string" ? query.trim().slice(0, 800) : "";
   if (!normalized || isRestrictedWebSearchQuery(normalized)) {
     return { status: "blocked", results: [] };
@@ -33,7 +33,7 @@ export async function searchWeb(query, fetchImpl = fetch) {
         max_results: 4,
         include_answer: false
       }),
-      signal: AbortSignal.timeout(8000)
+      signal: signal || AbortSignal.timeout(8000)
     });
     if (!response.ok) {
       return { status: "unavailable", results: [] };
