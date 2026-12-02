@@ -120,6 +120,23 @@ class MainActivity : Activity() {
             if (ttsReady) {
                 val languageResult = textToSpeech?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 if (languageResult < TextToSpeech.LANG_AVAILABLE) textToSpeech?.language = Locale.getDefault()
+
+                // Give ASTRA a lower, calmer and more conversational baseline.
+                // Actual voice character still depends on the speech engine installed on the phone.
+                textToSpeech?.setPitch(0.82f)
+                textToSpeech?.setSpeechRate(0.92f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    val voices = textToSpeech?.voices.orEmpty()
+                    val preferredVoice = voices
+                        .filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
+                        .sortedWith(
+                            compareByDescending<android.speech.tts.Voice> {
+                                it.locale.country.equals("IN", ignoreCase = true)
+                            }.thenByDescending { it.quality }
+                        )
+                        .firstOrNull()
+                    if (preferredVoice != null) textToSpeech?.voice = preferredVoice
+                }
                 textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         dispatchVoiceStatus("ASTRA IS SPEAKING")
