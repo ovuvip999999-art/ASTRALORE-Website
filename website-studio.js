@@ -6,6 +6,60 @@ const starter = [
   { path: "app.js", content: "console.log('ASTRA preview ready');" }
 ];
 const state = { files: starter.map(x => ({...x})), active: "index.html" };
+const DB_NAME = "astra-website-studio";
+const DB_STORE = "projects";
+const PROJECT_KEY = "active-project-v1";
+let persistenceReady = false;
+function openProjectDB() {
+  return new Promise((resolve, reject) => {
+    if (!("indexedDB" in window)) return reject(new Error("This browser does not support local project storage."));
+    const request = indexedDB.open(DB_NAME, 1);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: "id" });
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error || new Error("Could not open local project storage."));
+  });
+}
+async function storeProject() {
+  const db = await openProjectDB();
+  const record = { id: PROJECT_KEY, name: $("project-name").value.trim().slice(0,80) || "Untitled website", files: state.files, active: state.active, updatedAt: Date.now() };
+  await new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(record);
+    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error("Project save failed."));
+  });
+  db.close();
+}
+async function restoreProject() {
+  const db = await openProjectDB();
+  const record = await new Promise((resolve, reject) => {
+    const tx = db.transaction(DB_STORE, "readonly");
+    const request = tx.objectStore(DB_STORE).get(PROJECT_KEY);
+    request.onsuccess = () => resolve(request.result || null);
+    request.onerror = () => reject(request.error || new Error("Project restore failed."));
+  });
+  db.close();
+  if (!record || !Array.isArray(record.files)) return;
+  const candidate = { files: record.files, active: record.active };
+  const previous = state.files;
+  state.files = candidate.files;
+  try { validProject(); } catch (error) { state.files = previous; throw error; }
+  state.active = state.files.some(f => f.path === candidate.active) ? candidate.active : "index.html";
+  $("project-name").value = typeof record.name === "string" ? record.name.slice(0,80) : "Untitled website";
+}
+let saveQueued = false;
+function queueSave() {
+  if (!persistenceReady || saveQueued) return;
+  saveQueued = true;
+  queueMicrotask(async () => {
+    saveQueued = false;
+    try { saveEditor(); await storeProject(); setStatus("Saved on this device"); }
+    catch (error) { setStatus("Local save unavailable: " + error.message, true); }
+  });
+}
+
 const $ = id => document.getElementById(id);
 const encoder = new TextEncoder();
 
@@ -22,6 +76,7 @@ function validProject() {
   if (state.files.length < 1 || state.files.length > LIMITS.files) throw Error("Project must contain 1–30 files.");
   const seen = new Set(); let total = 0;
   for (const file of state.files) {
+    if (!file || typeof file.content !== "string") throw Error("Every project file must contain text.");
     if (!validatePath(file.path)) throw Error("Unsafe or unsupported path: " + file.path);
     if (seen.has(file.path.toLowerCase())) throw Error("Duplicate file path: " + file.path);
     const size = encoder.encode(file.content).byteLength;
@@ -39,7 +94,7 @@ function renderFiles() {
   for (const file of state.files) {
     const button = document.createElement("button");
     button.type = "button"; button.textContent = file.path; button.className = file.path === state.active ? "active" : "";
-    button.addEventListener("click", () => { saveEditor(); state.active = file.path; render(); });
+    button.addEventListener("click", () => { saveEditor(); state.active = file.path; render(); queueSave(); });
     $("file-list").append(button);
   }
   $("file-count").textContent = String(state.files.length);
@@ -106,11 +161,12 @@ function exportFiles() {
   for (const file of state.files) {
     const blob = new Blob([file.content], {type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
   setStatus("Exported " + state.files.length + " files");
 }
-$("editor").addEventListener("input", () => { saveEditor(); setStatus("Unsaved local edits"); });
+$("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
+$("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
 $("preview").addEventListener("click", () => {
   try { buildPreview(); } catch (error) { $("preview-state").textContent = error.message; setStatus("Preview blocked", true); }
 });
@@ -125,14 +181,63 @@ $("new-file-form").addEventListener("submit", event => {
   if (!path) { $("dialog-error").textContent = "Use a safe relative path and a supported extension."; return; }
   if (state.files.some(f => f.path.toLowerCase() === path.toLowerCase())) { $("dialog-error").textContent = "That file already exists."; return; }
   if (state.files.length >= LIMITS.files) { $("dialog-error").textContent = "The project file limit is 30."; return; }
-  state.files.push({path,content:""}); state.active = path; $("new-file-dialog").close(); render(); setStatus("File created locally");
+  state.files.push({path,content:""}); state.active = path; $("new-file-dialog").close(); render(); queueSave(); setStatus("File created locally");
 });
 $("delete-file").addEventListener("click", () => {
   saveEditor(); if (state.files.length <= 1) { setStatus("Keep at least one project file", true); return; }
   if (!confirm("Delete " + state.active + " from this local project?")) return;
   state.files = state.files.filter(f => f.path !== state.active);
   state.active = state.files.some(f => f.path === "index.html") ? "index.html" : state.files[0].path;
-  render(); setStatus("File removed locally");
+  render(); queueSave(); setStatus("File removed locally");
 });
-$("project-name").addEventListener("input", () => setStatus("Project name changed"));
+$("ask-astra").addEventListener("click", async () => {
+  const prompt = $("astra-prompt").value.trim();
+  if (prompt.length < 8 || prompt.length > 300) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
+  const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
+  if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
+  $("ask-astra").disabled = true; $("astra-result").textContent = "Checking your ASTRA account…";
+  try {
+    let authClient = window.ASTRASupabase;
+    if (!authClient && window.supabase?.createClient && window.ASTRA_SUPABASE_URL && window.ASTRA_SUPABASE_ANON_KEY) {
+      authClient = window.supabase.createClient(window.ASTRA_SUPABASE_URL, window.ASTRA_SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      window.ASTRASupabase = authClient;
+    }
+    if (!authClient) throw new Error("Account sign-in is unavailable. Open ASTRA and sign in first.");
+    const sessionResult = await authClient.auth.getSession();
+    const accessToken = sessionResult.data?.session?.access_token;
+    if (sessionResult.error || !accessToken) throw new Error("Sign in to your ASTRA account first, then return here.");
+    $("astra-result").textContent = "ASTRA is planning your website…";
+    const response = await fetch(api, { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + accessToken}, body:JSON.stringify({
+      message: "Create a small static website project from this request: " + prompt + "\n\nReturn ONLY valid JSON with this exact shape: {\"name\":\"Project name\",\"files\":[{\"path\":\"index.html\",\"content\":\"complete file content\"}]}. Include index.html and any required CSS/JS files. Allowed extensions: html, css, js, mjs, json, md, txt, svg. No package manager, server code, external scripts, remote dependencies, tracking, forms, or network calls. Keep the result concise and functional. Do not wrap JSON in markdown.",
+      history: [], memory: [], conversationId: null, stream: false
+    })});
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "ASTRA request failed (" + response.status + ").");
+    if (typeof data.reply !== "string") throw new Error("ASTRA returned no project text.");
+    const cleaned = data.reply.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\u0060{3}$/, "");
+    const firstBrace = cleaned.indexOf("{"), lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace < 0 || lastBrace <= firstBrace) throw new Error("ASTRA did not return a JSON project manifest.");
+    const project = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+    if (!project || !Array.isArray(project.files) || project.files.length < 1) throw new Error("ASTRA did not return a valid project manifest.");
+    const previous = state.files;
+    state.files = project.files.map(file => ({path:file.path,content:file.content}));
+    try { validProject(); } catch (error) { state.files = previous; throw error; }
+    state.active = "index.html";
+    if (typeof project.name === "string") $("project-name").value = project.name.slice(0,80);
+    render(); await storeProject(); $("astra-result").textContent = "Project generated and saved on this device. Review the files, then run the sandboxed preview.";
+    setStatus("ASTRA project ready");
+  } catch (error) { $("astra-result").textContent = error.message || "Could not generate the project."; setStatus("ASTRA generation failed", true); }
+  finally { $("ask-astra").disabled = false; }
+});
+$("new-project").addEventListener("click", async () => {
+  if (!confirm("Start a fresh project? Your current project is saved locally and will be replaced in the active workspace.")) return;
+  state.files = starter.map(file => ({...file})); state.active = "index.html"; $("project-name").value = "Untitled website";
+  render(); await storeProject(); setStatus("New project saved");
+});
+(async () => {
+  try { await restoreProject(); persistenceReady = true; render(); setStatus("Restored from this device"); }
+  catch (error) { persistenceReady = true; setStatus("Local storage unavailable; export files to keep a copy", true); }
+})();
 render();
