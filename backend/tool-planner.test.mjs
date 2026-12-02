@@ -250,3 +250,33 @@ test("deterministic planner selects Calendar only for explicit event requests", 
     { steps: [{ tool: "calendar_events", input: { maxResults: 5 } }] });
   assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Explain how a calendar works" }), { steps: [] });
 });
+
+test("deterministic planner routes explicit public GitHub repository searches", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Search GitHub for repositories about astronomy education"
+  }), { steps: [
+    { tool: "github_repo_search", input: { query: "astronomy education", maxResults: 5 } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find public GitHub repositories for browser-based 3D molecule viewers"
+  }), { steps: [
+    { tool: "github_repo_search", input: { query: "browser-based 3D molecule viewers", maxResults: 5 } }
+  ] });
+});
+
+test("deterministic planner routes explicit GitHub repository inspection", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Inspect GitHub repository open-science/astro-tools"
+  }), { steps: [
+    { tool: "github_repo_details", input: { owner: "open-science", repo: "astro-tools" } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Tell me about https://github.com/open-science/astro-tools"
+  }), { steps: [
+    { tool: "github_repo_details", input: { owner: "open-science", repo: "astro-tools" } }
+  ] });
+});
