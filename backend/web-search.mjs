@@ -1,6 +1,6 @@
 const CURRENT_INFO = /\b(latest|today|tonight|this week|this month|recent|recently|breaking|news|price|prices|weather|forecast|schedule|standings|score|release date|version|update|updated|who is the current|what happened|current events)\b|\b(current|currently)\b.{0,40}\b(time|price|news|version|status|president|prime minister|leader|exchange rate|forecast)\b/i;
 const EXPLICIT_SEARCH = /\b(search (?:the )?(?:web|internet|google)|search google|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?(?:web|internet)|verify online|research online)\b/i;
-const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade|for sale|buy|purchase|order|shop for)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vape|nicotine|alcohol|gambling)\b|\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vape|nicotine|alcohol|gambling)\b.{0,90}\b(?:for sale|buy|purchase|order|shop for)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
+const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade|for sale|buy|purchase|order|shop for)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vapes?|nicotine|alcohol|gambling)\b|\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vape|nicotine|alcohol|gambling)\b.{0,90}\b(?:for sale|buy|purchase|order|shop for)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
 const RESTRICTED_CONTENT = /\b(?:porn(?:ography)?|adult porn|sexually explicit content|explicit sexual videos|sexual services?)\b/i;
 const MAX_RESULTS = 6;
 
@@ -21,6 +21,7 @@ function normalizeResult(item, provider) {
     url = new URL(item?.url);
     if (url.protocol !== "https:" && url.protocol !== "http:") return null;
     url.hash = "";
+    url.hostname = url.hostname.toLowerCase().replace(/^www\\./, "");
     for (const key of [...url.searchParams.keys()]) {
       if (/^(utm_.+|gclid|fbclid|ved|usg)$/i.test(key)) url.searchParams.delete(key);
     }
