@@ -6,7 +6,9 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 
 ## Implemented foundation
 
-- `backend/tool-registry.mjs`: trusted tools register metadata, permissions, input validators and handlers. Disabled tools are not exposed. Execution checks permission grants, requires explicit approval for side effects, bounds execution time and output, and fails closed.
+- `backend/tool-registry.mjs`: trusted tools register metadata, permissions, input validators and handlers. Runtime enable/disable controls are available only to the server-side registry. Execution checks per-tool permission grants, requires explicit approval for side effects, bounds execution time and output, and fails closed.
+- `backend/plugin-management.mjs`: validates per-account preferences against the trusted registry, applies enablement and permission grants, and fails closed for permissioned tools when preference storage is unavailable.
+- `backend/migrations/20261203_astra_user_plugins.sql`: creates the per-user plugin preference table with Supabase Row Level Security; users can only read and modify their own settings.
 - `backend/tool-planner.mjs`: strict JSON plan parsing, registry validation, a maximum of three steps, rejection of side-effecting actions, sequential read-only execution, and constrained model-assisted refinement for compound requests.
 - `backend/local-tools.mjs`: safe local calculator and text-statistics utilities.
 - `backend/web-search.mjs`: keyless, read-only web research with bounded results, URL validation and safety filtering.
@@ -32,17 +34,16 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 
 - Broad autonomous planning across arbitrary capabilities. Model assistance is currently limited to refining/reordering the deterministic read-only candidate tools for compound requests; single-tool requests remain deterministic and planner failures fall back safely.
 - Additional reviewed tools for document operations, coding workflows, and approved connected services.
-- Per-user persisted permission grants and action-specific approval UI.
-- Plugin management UI (enable, disable, configure, inspect permissions).
+- Action-specific approval records and approval UI for future side-effecting plugins.
+- Third-party plugin installation. The current manager intentionally exposes only built-in tools registered in trusted server code.
 - Multi-step plans that transform one tool's output into the next tool's input.
 
 ## Next stages
 
 1. Add and test more safe read-only tools.
 2. Expand the constrained planner only as new reviewed tools are added; retain strict JSON parsing, exact candidate-tool allowlists, registry validation, bounded plans, and deterministic fallback.
-3. Add per-user server-side grants and action-specific approval records.
-4. Add the plugin management UI after the permission model is tested.
-5. Consider side-effecting tools only with explicit confirmation, auditability, rollback where possible, and usage limits.
+3. Add action-specific approval records and confirmation UI before introducing any side-effecting tool.
+4. Review additional built-in tools before registering them; third-party code installation is not supported.
 
 No production deployment or merge is authorized by this architecture work.
 
@@ -60,3 +61,13 @@ No production deployment or merge is authorized by this architecture work.
 - The model cannot add tools, permissions, or side-effecting operations. Strict JSON parsing, exact candidate-set checks, and each registered tool's input validator run before execution.
 - Malformed output, missing/extra tools, model errors, or unavailable inference fall back to the deterministic plan.
 - This is bounded planning, not open-ended agent autonomy. The current tool set remains web search, local arithmetic, and text statistics.
+
+## Per-user plugin management checkpoint
+
+- The authenticated `GET /plugins` endpoint returns the trusted built-in catalog and the signed-in user's enabled state and permission grants.
+- The authenticated `POST /plugins` endpoint updates one registered tool preference. Unknown tool IDs, malformed settings, and permissions not declared by that tool are rejected.
+- `astra_user_plugins` stores `user_id`, `tool_id`, `enabled`, and `granted_permissions`. Supabase RLS restricts reads and writes to `auth.uid() = user_id`; the Worker uses the user's bearer token and the publishable/anon key, never a service-role key.
+- The ASTRA sidebar now includes a Plugins panel where users can enable/disable built-in tools and grant/revoke each tool's declared permissions.
+- Chat execution now uses per-tool grants rather than a global hard-coded network permission. If preference storage is unavailable, tools requiring external permissions are disabled for that request; local-only tools remain available.
+- The registry remains trusted server-side code. This is not an arbitrary plugin marketplace or remote code loader.
+- Database setup is delivered as a migration at `backend/migrations/20261203_astra_user_plugins.sql`; it must be applied to the Supabase project before the API can persist settings.
