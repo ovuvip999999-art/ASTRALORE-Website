@@ -42,19 +42,26 @@ function normalizeResult(item, provider) {
   };
 }
 
-async function searchGoogle(query, fetchImpl, signal, env) {
-  const key = typeof env?.GOOGLE_CSE_API_KEY === "string" ? env.GOOGLE_CSE_API_KEY.trim() : "";
-  const cx = typeof env?.GOOGLE_CSE_CX === "string" ? env.GOOGLE_CSE_CX.trim() : "";
-  if (!key || !cx) return { status: "not_configured", results: [] };
+async function searchGoogleGrounded(query, fetchImpl, signal, env) {
+  const key = typeof env?.GOOGLE_GEMINI_API_KEY === "string" ? env.GOOGLE_GEMINI_API_KEY.trim() : "";
+  if (!key) return { status: "not_configured", results: [] };
+  const configuredModel = typeof env?.GOOGLE_GROUNDING_MODEL === "string" ? env.GOOGLE_GROUNDING_MODEL.trim() : "";
+  const model = /^gemini-[a-z0-9.-]{2,80}$/i.test(configuredModel) ? configuredModel : "gemini-2.5-flash";
   try {
-    const url = new URL("https://www.googleapis.com/customsearch/v1");
-    url.searchParams.set("key", key);
-    url.searchParams.set("cx", cx);
-    url.searchParams.set("q", query);
-    url.searchParams.set("num", "5");
-    const response = await fetchImpl(url.href, {
-      method: "GET",
-      headers: { Accept: "application/json" },
+    const endpoint = new URL("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent");
+    endpoint.searchParams.set("key", key);
+    const response = await fetchImpl(endpoint.href, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Accept: "application/json" },
+      body: JSON.stringify({
+        contents: [{
+          parts: [{
+            text: "Research this query using Google Search. Provide a concise factual research summary and use current, relevant sources. Query: " + query
+          }]
+        }],
+        tools: [{ google_search: {} }],
+        generationConfig: { temperature: 0.1, maxOutputTokens: 900 }
+      }),
       signal: signal || AbortSignal.timeout(8000)
     });
     if (!response.ok) return {
@@ -63,14 +70,41 @@ async function searchGoogle(query, fetchImpl, signal, env) {
       results: []
     };
     const payload = await response.json();
-    const results = Array.isArray(payload?.items) ? payload.items.slice(0, 5).map(item => normalizeResult({
-      title: item?.title,
-      url: item?.link,
-      content: item?.snippet,
-      publishedDate: item?.pagemap?.metatags?.[0]?.["article:published_time"] ||
-        item?.pagemap?.metatags?.[0]?.["og:updated_time"]
-    }, "Google")).filter(Boolean) : [];
-    return { status: results.length ? "available" : "empty", reason: results.length ? null : "no_valid_results", results };
+    const candidate = payload?.candidates?.[0];
+    const generatedText = Array.isArray(candidate?.content?.parts)
+      ? candidate.content.parts.map(part => typeof part?.text === "string" ? part.text : "").join("\n").trim()
+      : "";
+    const metadata = candidate?.groundingMetadata || candidate?.grounding_metadata || {};
+    const chunks = Array.isArray(metadata.groundingChunks) ? metadata.groundingChunks
+      : Array.isArray(metadata.grounding_chunks) ? metadata.grounding_chunks : [];
+    const supports = Array.isArray(metadata.groundingSupports) ? metadata.groundingSupports
+      : Array.isArray(metadata.grounding_supports) ? metadata.grounding_supports : [];
+    const excerpts = new Map();
+    for (const support of supports) {
+      const segmentText = typeof support?.segment?.text === "string" ? support.segment.text.trim() : "";
+      const indices = Array.isArray(support?.groundingChunkIndices) ? support.groundingChunkIndices
+        : Array.isArray(support?.grounding_chunk_indices) ? support.grounding_chunk_indices : [];
+      for (const index of indices) {
+        if (!Number.isInteger(index) || index < 0 || index >= chunks.length || !segmentText) continue;
+        const existing = excerpts.get(index) || [];
+        if (existing.length < 3) existing.push(segmentText);
+        excerpts.set(index, existing);
+      }
+    }
+    const results = chunks.slice(0, 8).map((chunk, index) => {
+      const web = chunk?.web || chunk;
+      const snippets = excerpts.get(index) || [];
+      return normalizeResult({
+        title: web?.title,
+        url: web?.uri || web?.url,
+        content: snippets.join(" ").slice(0, 1400) || generatedText.slice(0, 1400)
+      }, "Google Search");
+    }).filter(Boolean);
+    return {
+      status: results.length ? "available" : "empty",
+      reason: results.length ? null : "no_valid_results",
+      results
+    };
   } catch (error) {
     return {
       status: "unavailable",
@@ -132,11 +166,11 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
   }
 
   const [google, tavily] = await Promise.all([
-    searchGoogle(normalized, fetchImpl, signal, env),
+    searchGoogleGrounded(normalized, fetchImpl, signal, env),
     searchTavily(normalized, fetchImpl, signal)
   ]);
   const results = mergeResearchResults([google, tavily]);
-  const providers = { google: google.status, tavily: tavily.status };
+  const providers = { google_search: google.status, tavily: tavily.status };
   if (results.length) return { status: "available", reason: null, providers, results };
 
   const failures = [google, tavily].filter(item => item.status === "unavailable");
