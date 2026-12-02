@@ -39,6 +39,7 @@ class MainActivity : Activity() {
     private var assistantInvocationBypassesConfirmation = false
     private var assistantOverlayMode = false
     private var recognitionActive = false
+    private var lastVoiceLevelDispatchMs = 0L
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -158,7 +159,13 @@ class MainActivity : Activity() {
                             samples++
                             i += 2
                         }
-                        if (samples > 0) dispatchVoiceLevel(kotlin.math.sqrt(sum / samples).toFloat().coerceIn(0f, 1f))
+                        if (samples > 0) {
+                            val now = android.os.SystemClock.elapsedRealtime()
+                            if (now - lastVoiceLevelDispatchMs >= 55L) {
+                                lastVoiceLevelDispatchMs = now
+                                dispatchVoiceLevel(kotlin.math.sqrt(sum / samples).toFloat().coerceIn(0f, 1f))
+                            }
+                        }
                     }
                 })
             }
