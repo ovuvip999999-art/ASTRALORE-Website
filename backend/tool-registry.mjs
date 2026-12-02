@@ -110,6 +110,8 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
   return Object.freeze({ register, describe, execute });
 }
 
+import { analyzeText, calculateExpression } from "./local-tools.mjs";
+
 export function createAstraToolRegistry({ search }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
@@ -128,6 +130,40 @@ export function createAstraToolRegistry({ search }) {
     async handler(input, context) {
       if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
       return search(input.query, fetch, context.signal);
+    }
+  });
+  registry.register({
+    id: "calculator",
+    name: "Calculator",
+    description: "Evaluates bounded arithmetic expressions locally; supports parentheses and +, -, *, /, and exponentiation.",
+    permissions: [],
+    sideEffect: false,
+    enabled: true,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const expression = safeText(input.expression, 120).trim();
+      return expression ? { expression } : null;
+    },
+    async handler(input) {
+      const result = calculateExpression(input.expression);
+      if (!result.ok) throw new Error(result.error);
+      return result;
+    }
+  });
+  registry.register({
+    id: "text_analyze",
+    name: "Text analysis",
+    description: "Counts characters, words, sentences, and paragraphs in user-provided text locally.",
+    permissions: [],
+    sideEffect: false,
+    enabled: true,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          typeof input.text !== "string" || input.text.length > 5000) return null;
+      return { text: input.text };
+    },
+    async handler(input) {
+      return analyzeText(input.text);
     }
   });
   return registry;
