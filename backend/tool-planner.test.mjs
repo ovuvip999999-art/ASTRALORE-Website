@@ -128,6 +128,31 @@ test("model-assisted planner falls back on malformed, expanded, incomplete or fa
   }
 });
 
+test("model-assisted planner refuses a plan that substitutes a different safe tool", async () => {
+  const { registry } = registryWithTools();
+  registry.register({
+    id: "calculator", name: "Calculator", description: "Evaluates arithmetic.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.expression === "string"
+      ? { expression: input.expression } : null,
+    handler: async input => input.expression
+  });
+  const fallback = { steps: [
+    { tool: "calculator", input: { expression: "3*7" } },
+    { tool: "web_search", input: { query: "space exploration" } }
+  ] };
+  const result = await createModelAssistedToolPlan({
+    query: "calculate 3*7 and search space exploration",
+    candidatePlan: fallback,
+    registry,
+    generate: async () => JSON.stringify({ steps: [
+      { tool: "calculator", input: { expression: "3*7" } },
+      { tool: "web_search", input: { query: "space exploration" } }
+    ] })
+  });
+  assert.deepEqual(result, fallback);
+});
+
 test("model planner skips extra inference for single-tool and empty plans", async () => {
   const { registry } = registryWithTools();
   let calls = 0;
