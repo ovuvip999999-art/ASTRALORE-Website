@@ -64,6 +64,27 @@ test("does not execute when permission is absent and stops after a failed step",
   assert.equal(getCalls(), 0);
 });
 
+test("deterministic planner decomposes bounded compound read-only requests", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: true,
+    query: "Calculate (12 + 8) / 4 and search for the latest astronomy discoveries"
+  }), { steps: [
+    { tool: "calculator", input: { expression: "(12 + 8) / 4" } },
+    { tool: "web_search", input: { query: "the latest astronomy discoveries" } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Count words in: one two three and then count the sentences"
+  }), { steps: [{ tool: "text_analyze", input: { text: "one two three" } }] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: true,
+    query: "Count words in: one two three and search for astronomy news"
+  }), { steps: [
+    { tool: "text_analyze", input: { text: "one two three" } },
+    { tool: "web_search", input: { query: "astronomy news" } }
+  ] });
+});
+
 test("deterministic planner selects calculator and web search when requested", () => {
   assert.deepEqual(createDeterministicToolPlan({
     searchRequested: true, query: "latest astronomy news"
