@@ -281,15 +281,34 @@ class AstraWakeWordService : Service() {
                     diagnosticFirstWaveform = true
                     recordDiagnostic("first microphone frame accepted by Sherpa")
                 }
-                while (activeSpotter.isReady(activeStream)) {
+                while (true) {
+                    val ready = activeSpotter.isReady(activeStream)
+                    if (!diagnosticFirstDecode) {
+                        recordDiagnostic("Sherpa readiness check returned: ready=$ready")
+                    }
+                    if (!ready) break
+
                     if (!diagnosticFirstDecode) recordDiagnostic("about to run first Sherpa decode")
-                    activeSpotter.decode(activeStream)
+                    try {
+                        activeSpotter.decode(activeStream)
+                    } catch (error: Throwable) {
+                        recordDiagnostic("caught decode exception: ${error.javaClass.simpleName}: ${error.message}")
+                        throw error
+                    }
                     if (!diagnosticFirstDecode) {
                         diagnosticFirstDecode = true
-                        recordDiagnostic("first Sherpa decode completed")
+                        recordDiagnostic("first Sherpa decode returned successfully")
                     }
-                    val keyword = activeSpotter.getResult(activeStream).keyword
+
+                    val keyword = try {
+                        recordDiagnostic("about to read first Sherpa decode result")
+                        activeSpotter.getResult(activeStream).keyword
+                    } catch (error: Throwable) {
+                        recordDiagnostic("caught getResult exception: ${error.javaClass.simpleName}: ${error.message}")
+                        throw error
+                    }
                     if (keyword.isNotBlank()) {
+                        recordDiagnostic("wake keyword result received")
                         activeSpotter.reset(activeStream)
                         onWakeWordDetected()
                     }
