@@ -1,0 +1,74 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createToolRegistry } from "./tool-registry.mjs";
+import {
+  createDeterministicToolPlan,
+  executeToolPlan,
+  parseToolPlan,
+  validateToolPlan
+} from "./tool-planner.mjs";
+
+function registryWithTools() {
+  const registry = createToolRegistry();
+  let calls = 0;
+  registry.register({
+    id: "web_search", name: "Web search", description: "Searches the web.",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length >= 4
+      ? { query: input.query } : null,
+    handler: async input => { calls++; return { query: input.query }; }
+  });
+  registry.register({
+    id: "send_email", name: "Send email", description: "Sends an email.",
+    permissions: ["network.write"], sideEffect: true, enabled: true,
+    validateInput: input => typeof input?.to === "string" ? input : null,
+    handler: async () => "sent"
+  });
+  return { registry, getCalls: () => calls };
+}
+
+test("parses only strict bounded JSON plans", () => {
+  assert.deepEqual(parseToolPlan('{"steps":[]}'), { steps: [] });
+  assert.equal(parseToolPlan('Here is the plan: {"steps":[]}'), null);
+  assert.equal(parseToolPlan('{"steps":[' + "null,".repeat(4) + 'null]}'), null);
+  assert.equal(parseToolPlan("x".repeat(12001)), null);
+});
+
+test("rejects unknown tools, malformed inputs, oversized plans and side effects", () => {
+  const { registry } = registryWithTools();
+  assert.equal(validateToolPlan({ steps: [{ tool: "shell", input: {} }] }, registry).ok, false);
+  assert.equal(validateToolPlan({ steps: [{ tool: "web_search", input: [] }] }, registry).ok, false);
+  assert.equal(validateToolPlan({ steps: [{ tool: "send_email", input: { to: "x" } }] }, registry).ok, false);
+  assert.equal(validateToolPlan({ steps: Array(4).fill({ tool: "web_search", input: { query: "test" } }) }, registry).ok, false);
+});
+
+test("executes a bounded multi-step read-only plan with server permissions", async () => {
+  const { registry, getCalls } = registryWithTools();
+  const plan = { steps: [
+    { tool: "web_search", input: { query: "astronomy news" } },
+    { tool: "web_search", input: { query: "space science" } }
+  ] };
+  const result = await executeToolPlan(plan, registry, { permissions: ["network.read"] });
+  assert.equal(result.ok, true);
+  assert.equal(result.results.length, 2);
+  assert.equal(getCalls(), 2);
+});
+
+test("does not execute when permission is absent and stops after a failed step", async () => {
+  const { registry, getCalls } = registryWithTools();
+  const result = await executeToolPlan({
+    steps: [{ tool: "web_search", input: { query: "astronomy news" } }]
+  }, registry);
+  assert.equal(result.ok, false);
+  assert.equal(result.results[0].ok, false);
+  assert.equal(getCalls(), 0);
+});
+
+test("deterministic starter plan selects only registered web search", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: true, query: "latest astronomy news"
+  }), { steps: [{ tool: "web_search", input: { query: "latest astronomy news" } }] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false, query: "latest astronomy news"
+  }), { steps: [] });
+});
