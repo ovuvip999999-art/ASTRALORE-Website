@@ -11,7 +11,7 @@ const encoder = new TextEncoder();
 
 function validatePath(raw) {
   if (typeof raw !== "string" || !raw.trim() || raw.length > 160) return null;
-  const path = raw.replace(/\\\\/g, "/").trim();
+  const path = raw.replace(/\\/g, "/").trim();
   const parts = path.split("/");
   if (path.startsWith("/") || /^[a-z]:/i.test(path) || parts.some(p => !p || p === "." || p === ".." || p.startsWith("."))) return null;
   if (parts.some(p => ["node_modules", ".git", ".env"].includes(p.toLowerCase()))) return null;
@@ -106,7 +106,7 @@ function exportFiles() {
   for (const file of state.files) {
     const blob = new Blob([file.content], {type:"text/plain;charset=utf-8"});
     const url = URL.createObjectURL(blob); const a = document.createElement("a");
-    a.href = url; a.download = file.path.split("/").pop(); a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); URL.revokeObjectURL(url);
   }
   setStatus("Exported " + state.files.length + " files");
 }
