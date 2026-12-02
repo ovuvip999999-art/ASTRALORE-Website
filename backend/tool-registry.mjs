@@ -156,7 +156,7 @@ export function createAstraToolRegistry({ search }) {
     validateInput(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const expression = safeText(input.expression, 120).trim();
-      return expression ? { expression } : null;
+      return expression && calculateExpression(expression).ok ? { expression } : null;
     },
     async handler(input) {
       const result = calculateExpression(input.expression);
