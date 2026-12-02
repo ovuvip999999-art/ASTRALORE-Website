@@ -183,9 +183,9 @@ function requestsCalendarEvents(query) {
 }
 function extractGithubRepositorySearch(query) {
   const patterns = [
-    /\\b(?:search|find|look\\s+for)\\s+(?:public\\s+)?github\\s+repositories\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i,
-    /\\b(?:search|find)\\s+github\\s+for\\s+(?:public\\s+)?repositories?\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i,
-    /\\bfind\\s+(?:public\\s+)?repos?\\s+on\\s+github\\s+(?:for|about)\\s+(.+?)[?!.]*$/i
+    /\b(?:search|find|look\s+for)\s+(?:public\s+)?github\s+repositories\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
+    /\b(?:search|find)\s+github\s+for\s+(?:public\s+)?repositories?\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
+    /\bfind\s+(?:public\s+)?repos?\s+on\s+github\s+(?:for|about)\s+(.+?)[?!.]*$/i
   ];
   for (const pattern of patterns) {
     const match = query.match(pattern);
@@ -196,8 +196,8 @@ function extractGithubRepositorySearch(query) {
 
 function extractGithubRepositoryDetails(query) {
   const patterns = [
-    /\\b(?:inspect|analy[sz]e|show\\s+(?:me\\s+)?details\\s+(?:for|of)|tell\\s+me\\s+about)\\s+(?:the\\s+)?(?:public\\s+)?github\\s+repo(?:sitory)?\\s+([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)/i,
-    /\\bgithub\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)/i
+    /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
+    /\bgithub\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i
   ];
   for (const pattern of patterns) {
     const match = query.match(pattern);
