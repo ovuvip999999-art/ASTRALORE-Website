@@ -89,7 +89,7 @@ function extractCalculation(query) {
 }
 
 function extractTextForAnalysis(query) {
-  const match = query.match(/(?:count|analy[sz]e)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*[:] ?\s*(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find)|$)/i);
+  const match = query.match(/(?:count|analy[sz]e)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*:?\s*(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find|count|analy[sz]e)|$)/i);
   return match?.[1]?.trim().slice(0, 5000) || null;
 }
 
