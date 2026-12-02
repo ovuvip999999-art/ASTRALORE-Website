@@ -1906,3 +1906,19 @@ body[data-theme="light"] .astra-composer #astraVoiceMic.is-conversation-active {
   color:white;
   background:linear-gradient(135deg,#9670d8,#5867d5);
 }
+
+
+/* Drawer must sit above the page header; the previous z-index caused its
+   logo and archive heading to collide with the fixed-looking top bar. */
+body.astra-menu-open .astra-sidebar {
+  z-index: 1004 !important;
+  inset: 0 auto 0 0;
+  padding-top: max(24px, env(safe-area-inset-top));
+  isolation: isolate;
+}
+body.astra-menu-open::after {
+  z-index: 1003 !important;
+}
+body.astra-menu-open .topbar {
+  z-index: 1002 !important;
+}
