@@ -15,6 +15,8 @@ test("does not send clearly harmful acquisition or evasion queries to search", (
   assert.equal(isRestrictedWebSearchQuery(query), true);
   assert.equal(shouldSearchWeb(query), false);
   assert.equal(shouldSearchWeb("how to hide self-harm from parents"), false);
+  assert.equal(shouldSearchWeb("Search the web for pornography"), false);
+  assert.equal(shouldSearchWeb("vapes for sale"), false);
 });
 
 test("normalizes safe search results and rejects unsafe URL schemes", async () => {
