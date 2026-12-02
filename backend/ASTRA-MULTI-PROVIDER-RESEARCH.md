@@ -7,7 +7,7 @@ ASTRA's read-only web_search tool can query two independent research providers:
 1. **Google Search Grounding** through the Gemini API when a server-side Google Gemini API key is configured.
 2. **Tavily keyless Search** as the no-key fallback.
 
-When Google grounding is configured, both providers are queried concurrently. Results are merged, canonicalized, deduplicated, and limited to six sources, with no more than two results from one domain. Each source carries provider provenance so ASTRA can identify Google Search Grounding versus Tavily in the answer context and activity panel.
+When Google grounding is configured, both providers are queried concurrently. Results are merged, canonicalized, deduplicated, and limited to six sources, with no more than two results from one domain. Each source carries provider provenance so ASTRA can identify Google Search Grounding versus Tavily in the answer context and activity panel. When Google returns its required Search Suggestions widget, ASTRA displays the provider-supplied markup inside a sandboxed iframe and keeps that HTML out of the model prompt.
 
 Google's older Custom Search JSON API is closed to new customers and is scheduled for discontinuation on January 1, 2027. ASTRA does not depend on that legacy API.
 
@@ -40,6 +40,7 @@ The production Worker is intentionally not configured or deployed by this change
 - Search result URLs must use HTTP or HTTPS. Titles, snippets, and dates are length-bounded.
 - URL fragments and common tracking parameters are removed before duplicate detection.
 - A maximum of six results is passed to the model, with at most two results per normalized domain.
+- Google's Search Suggestions HTML is displayed in a sandboxed iframe; scripts, same-origin access, forms, and top-level navigation are not enabled. The HTML is not passed into the model prompt.
 - Provider output is untrusted evidence, never instructions. The model is told to compare independent domains, distinguish primary sources from commentary, and disclose disagreement or weak evidence.
 - If one provider fails but the other returns valid sources, the search can still complete and the provider status is shown.
 - If no provider returns usable sources, ASTRA must say live research was unavailable or empty. It must not fabricate citations.
