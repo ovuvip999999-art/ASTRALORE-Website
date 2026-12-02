@@ -118,10 +118,15 @@ class AstraWakeWordService : Service() {
     }
 
     private fun recordDiagnostic(stage: String) {
-        // Persist meaningful stage changes so the last checkpoint survives a native process crash.
+        // Keep the newest evidence: diagnostic export reads the tail of this file.
         runCatching {
-            File(filesDir, "astra-wake-diagnostic.txt")
-                .appendText("${System.currentTimeMillis()} | $stage\n")
+            val file = File(filesDir, "astra-wake-diagnostic.txt")
+            synchronized(file) {
+                file.appendText("${System.currentTimeMillis()} | $stage\n")
+                if (file.length() > 16000L) {
+                    file.writeText(file.readText().takeLast(12000))
+                }
+            }
         }
         Log.i(TAG, "DIAGNOSTIC_STAGE: $stage")
     }
@@ -255,6 +260,8 @@ class AstraWakeWordService : Service() {
         var diagnosticFirstWaveform = false
         var diagnosticFirstDecode = false
         var diagnosticResultCount = 0
+        var decodeCount = 0
+        var lastAudioHeartbeatAt = System.currentTimeMillis()
         val activeStream = stream ?: throw IllegalStateException("Wake stream unavailable")
         val activeSpotter = spotter ?: throw IllegalStateException("Wake model unavailable")
         while (running.get()) {
@@ -263,11 +270,16 @@ class AstraWakeWordService : Service() {
                 val samples = FloatArray(count) { samplesBuffer[it] / 32768.0f }
                 if (!diagnosticFirstWaveform) recordDiagnostic("about to submit first microphone frame to Sherpa")
                 activeStream.acceptWaveform(samples, sampleRate = RATE)
+                val framePeak = samples.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
+                val frameRms = kotlin.math.sqrt(samples.sumOf { (it * it).toDouble() } / samples.size).toFloat()
                 if (!diagnosticFirstWaveform) {
                     diagnosticFirstWaveform = true
-                    val peak = samples.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
-                    val rms = kotlin.math.sqrt(samples.sumOf { (it * it).toDouble() } / samples.size).toFloat()
-                    recordDiagnostic("first microphone frame accepted: samples=$count peak=$peak rms=$rms")
+                    recordDiagnostic("first microphone frame accepted: samples=$count peak=$framePeak rms=$frameRms")
+                }
+                val heartbeatNow = System.currentTimeMillis()
+                if (heartbeatNow - lastAudioHeartbeatAt >= 5000L) {
+                    recordDiagnostic("audio heartbeat: peak=$framePeak rms=$frameRms decoded=$decodeCount")
+                    lastAudioHeartbeatAt = heartbeatNow
                 }
                 while (true) {
                     val ready = activeSpotter.isReady(activeStream)
@@ -295,12 +307,15 @@ class AstraWakeWordService : Service() {
                         recordDiagnostic("caught getResult exception: ${error.javaClass.simpleName}: ${error.message}")
                         throw error
                     }
+                    decodeCount++
                     if (diagnosticResultCount < 10) {
                         diagnosticResultCount++
                         recordDiagnostic("Sherpa result #$diagnosticResultCount: keyword='${keyword.take(80)}'")
+                    } else if (decodeCount % 100 == 0) {
+                        recordDiagnostic("Sherpa progress: decoded=$decodeCount latest_keyword='${keyword.take(80)}'")
                     }
                     if (keyword.isNotBlank()) {
-                        recordDiagnostic("wake keyword result received")
+                        recordDiagnostic("WAKE KEYWORD DETECTED: keyword='${keyword.take(80)}' decoded=$decodeCount")
                         activeSpotter.reset(activeStream)
                         onWakeWordDetected()
                     }
@@ -312,8 +327,10 @@ class AstraWakeWordService : Service() {
     }
 
     private fun onWakeWordDetected() {
-        if (AstraVoiceInteractionService.showAssistantFromWakeWord()) {
-            updateNotification("ASTRA activated · listening for your request")
+        val sessionRequested = AstraVoiceInteractionService.showAssistantFromWakeWord()
+        recordDiagnostic("assistant launch request: showSessionAccepted=$sessionRequested")
+        if (sessionRequested) {
+            updateNotification("ASTRA detected · opening assistant")
             return
         }
         updateNotification("ASTRA detected · set ASTRA as your default assistant to auto-open")
