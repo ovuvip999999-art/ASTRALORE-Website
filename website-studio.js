@@ -93,7 +93,7 @@ function renderFiles() {
   for (const file of state.files) {
     const button = document.createElement("button");
     button.type = "button"; button.textContent = file.path; button.className = file.path === state.active ? "active" : "";
-    button.addEventListener("click", () => { saveEditor(); state.active = file.path; render(); });
+    button.addEventListener("click", () => { saveEditor(); state.active = file.path; render(); queueSave(); });
     $("file-list").append(button);
   }
   $("file-count").textContent = String(state.files.length);
