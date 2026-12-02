@@ -7,6 +7,7 @@ import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } fr
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
+import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -146,6 +147,44 @@ async function getAuthenticatedUser(request, env) {
   const user = await response.json();
   return user && typeof user.id === "string" ? user : false;
 }
+async function loadUserPluginPreferences(env, authorization, userId) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Plugin preference storage is not configured.");
+  const query = new URLSearchParams({
+    select: "tool_id,enabled,granted_permissions",
+    user_id: "eq." + userId,
+    limit: "20"
+  });
+  const response = await fetch(baseUrl + "/rest/v1/astra_user_plugins?" + query, {
+    headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization }
+  });
+  if (!response.ok) throw new Error("Plugin preference retrieval failed.");
+  const rows = await response.json();
+  if (!Array.isArray(rows)) throw new Error("Plugin preference response is invalid.");
+  return rows;
+}
+
+async function saveUserPluginPreference(env, authorization, userId, preference) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Plugin preference storage is not configured.");
+  const response = await fetch(baseUrl + "/rest/v1/astra_user_plugins?on_conflict=user_id,tool_id", {
+    method: "POST",
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates,return=minimal"
+    },
+    body: JSON.stringify({
+      user_id: userId,
+      tool_id: preference.tool_id,
+      enabled: preference.enabled,
+      granted_permissions: preference.granted_permissions
+    })
+  });
+  if (!response.ok) throw new Error("Plugin preference update failed.");
+}
+
 
 
 async function searchPriorMessages(env, authorization, userId, query) {
@@ -291,6 +330,44 @@ export default {
           "Vary": "Origin"
         }
       });
+    }
+
+    if (new URL(request.url).pathname === "/plugins") {
+      if (request.method !== "GET" && request.method !== "POST") {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) {
+        return json({ error: "Sign in to manage ASTRA plugins." }, 401, origin);
+      }
+      let user;
+      try {
+        user = await getAuthenticatedUser(request, env);
+      } catch {
+        return json({ error: "Account verification is temporarily unavailable." }, 503, origin);
+      }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+
+      const registry = createAstraToolRegistry({ search: searchWeb });
+      try {
+        if (request.method === "POST") {
+          const raw = await request.text();
+          if (raw.length > 6000) return json({ error: "Plugin settings request is too large." }, 413, origin);
+          let body;
+          try { body = JSON.parse(raw); } catch {
+            return json({ error: "Invalid plugin settings request." }, 400, origin);
+          }
+          const normalized = normalizePluginPreference(body, registry);
+          if (!normalized.ok) return json({ error: normalized.error }, 400, origin);
+          await saveUserPluginPreference(env, authorization, user.id, normalized.preference);
+        }
+        const rows = await loadUserPluginPreferences(env, authorization, user.id);
+        const settings = applyPluginPreferences(registry, rows);
+        return json({ plugins: settings.catalog }, 200, origin);
+      } catch (error) {
+        console.error("ASTRA plugin settings failed", String(error?.message || error).slice(0, 140));
+        return json({ error: "ASTRA could not load or save plugin settings. Please retry." }, 503, origin);
+      }
     }
 
     if (request.method === "GET") {
@@ -693,6 +770,17 @@ export default {
     // Search only explicit or time-sensitive safe questions. Provider failures are
     // non-fatal so ordinary chat continues to work without live search.
     const toolRegistry = createAstraToolRegistry({ search: searchWeb });
+    let savedPluginPreferences = [];
+    let pluginSettingsAvailable = true;
+    try {
+      savedPluginPreferences = await loadUserPluginPreferences(env, authorization, authenticatedUser.id);
+    } catch (error) {
+      pluginSettingsAvailable = false;
+      console.log("ASTRA plugin settings unavailable; permissioned plugins disabled", String(error?.message || error).slice(0, 120));
+    }
+    const pluginSettings = applyPluginPreferences(toolRegistry, savedPluginPreferences, {
+      settingsAvailable: pluginSettingsAvailable
+    });
     const toolCatalogContext = formatToolCatalog(toolRegistry.describe());
     const webSearchRequested = Boolean(message && shouldSearchWeb(message));
     const candidateToolPlan = createDeterministicToolPlan({
@@ -734,7 +822,7 @@ export default {
     }
 
     const planExecution = await executeToolPlan(toolPlan, toolRegistry, {
-      permissions: ["network.read"]
+      permissionsForTool: toolId => pluginSettings.grantsByTool[toolId] || []
     });
     const webSearchCall = planExecution.results?.find(result => result.tool === "web_search");
     const localToolContext = (planExecution.results || [])
