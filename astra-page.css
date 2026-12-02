@@ -1922,3 +1922,77 @@ body.astra-menu-open::after {
 body.astra-menu-open .topbar {
   z-index: 1002 !important;
 }
+
+
+/* Full-screen Siri-inspired ASTRA voice orb. The orb is CSS-rendered so it
+   remains lightweight and does not require a remote image or animation file. */
+.astra-voice-stage[hidden]{display:none!important}
+.astra-voice-stage{
+  position:fixed;inset:0;z-index:2000;display:grid;place-items:center;
+  padding:28px 20px calc(28px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 42%,rgba(61,45,112,.62),rgba(8,9,22,.96) 58%,#070812 100%);
+  backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);
+  color:#f4efff;overflow:hidden;isolation:isolate;
+  animation:astra-stage-in .35s ease-out both;
+}
+.astra-voice-stage:before,.astra-voice-stage:after{
+  content:"";position:absolute;width:min(90vw,520px);aspect-ratio:1;border-radius:50%;
+  border:1px solid rgba(181,151,255,.12);box-shadow:0 0 90px rgba(112,79,207,.1);
+  pointer-events:none;animation:astra-stage-ring 12s linear infinite;
+}
+.astra-voice-stage:after{width:min(72vw,410px);animation-direction:reverse;animation-duration:17s}
+.astra-voice-stage-close{
+  position:absolute;top:max(22px,env(safe-area-inset-top));right:22px;
+  width:46px;height:46px;border:1px solid #c2aaff66;border-radius:50%;
+  color:#f2eaff;background:#ffffff0c;font:300 30px/1 'Manrope',sans-serif;
+  display:grid;place-items:center;z-index:2
+}
+.astra-voice-stage-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:0;text-align:center}
+.astra-voice-orb{
+  position:relative;width:min(62vw,270px);aspect-ratio:1;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,#fff 0 2%,rgba(247,227,255,.98) 5%,rgba(98,225,244,.68) 18%,rgba(36,67,117,.75) 46%,rgba(13,13,37,.98) 72%);
+  box-shadow:0 0 28px #9b77f899,0 0 80px #4edce955,inset 0 0 35px #ffffff6b;
+  filter:saturate(1.15);transform:translateZ(0);animation:astra-orb-breathe 3.8s ease-in-out infinite
+}
+.astra-voice-orb:before{
+  content:"";position:absolute;inset:-16%;border-radius:50%;
+  background:conic-gradient(from 20deg,transparent 0 12%,#54f4edb8 19%,#8d6af0cc 31%,transparent 42%,#ff4d9dba 57%,transparent 70%,#3ad9f5b8 84%,transparent 95%);
+  filter:blur(14px);mix-blend-mode:screen;animation:astra-orb-spin 9s linear infinite
+}
+.astra-voice-orb:after{
+  content:"";position:absolute;inset:12%;border-radius:50%;
+  background:radial-gradient(circle at 50% 48%,#fff 0 2%,#ffffffaa 5%,transparent 21%);
+  filter:blur(5px);animation:astra-orb-flare 2.6s ease-in-out infinite alternate
+}
+.orb-core{position:absolute;inset:23%;z-index:1;border-radius:50%;background:radial-gradient(circle at 45% 42%,#fff 0 3%,#b5f8ff 10%,#a17bfa 32%,#18254e 72%);filter:blur(9px);opacity:.8}
+.orb-petal{position:absolute;z-index:2;width:49%;height:67%;border-radius:52% 48% 58% 42%;
+  mix-blend-mode:screen;filter:blur(9px);opacity:.84;transform-origin:50% 100%}
+.petal-one{left:7%;top:2%;background:radial-gradient(ellipse at 58% 72%,#4fffee 0,#1ebbd4d9 34%,transparent 73%);transform:rotate(-27deg);animation:astra-petal-one 5s ease-in-out infinite alternate}
+.petal-two{right:1%;top:4%;background:radial-gradient(ellipse at 35% 70%,#c18aff 0,#7664e9d9 38%,transparent 73%);transform:rotate(28deg);animation:astra-petal-two 4.4s ease-in-out infinite alternate}
+.petal-three{left:22%;bottom:-13%;background:radial-gradient(ellipse at 50% 18%,#ff5b9e 0,#c72d78dd 42%,transparent 74%);transform:rotate(180deg);animation:astra-petal-three 4.8s ease-in-out infinite alternate}
+.petal-four{right:-8%;bottom:1%;background:radial-gradient(ellipse at 30% 30%,#48e8e0 0,#327bd9cc 42%,transparent 74%);transform:rotate(145deg);animation:astra-petal-four 5.2s ease-in-out infinite alternate}
+.orb-halo{position:absolute;inset:-3%;z-index:3;border:1px solid #c6b1ff55;border-radius:50%;box-shadow:inset 0 0 28px #9e83ff44,0 0 30px #a68aff33}
+.astra-voice-stage-brand{margin-top:42px;font:800 23px 'Manrope',sans-serif;letter-spacing:7px}
+.astra-voice-stage-brand span{color:#b49af5}
+.astra-voice-stage-status{margin:18px 0 0;font:12px 'DM Mono',monospace;letter-spacing:2px;color:#d9cafa;text-transform:uppercase}
+.astra-voice-stage-hint{margin:12px 0 0;font:9px 'DM Mono',monospace;letter-spacing:1.6px;color:#827b9f}
+.astra-voice-stage[data-state="listening"] .astra-voice-orb{animation:astra-orb-listening 1.9s ease-in-out infinite}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb{animation:astra-orb-speaking .72s ease-in-out infinite alternate}
+.astra-voice-stage[data-state="thinking"] .astra-voice-orb{animation:astra-orb-thinking 2.1s ease-in-out infinite}
+.astra-voice-stage[data-state="speaking"] .orb-petal{filter:blur(6px);opacity:1}
+.astra-voice-stage[data-state="thinking"] .orb-petal{animation-duration:2.4s}
+@keyframes astra-stage-in{from{opacity:0}to{opacity:1}}
+@keyframes astra-stage-ring{to{transform:rotate(360deg)}}
+@keyframes astra-orb-breathe{50%{transform:scale(1.035)}}
+@keyframes astra-orb-spin{to{transform:rotate(360deg)}}
+@keyframes astra-orb-flare{to{opacity:.45;transform:scale(1.18)}}
+@keyframes astra-petal-one{to{transform:translate(9px,8px) rotate(-8deg) scale(1.12)}}
+@keyframes astra-petal-two{to{transform:translate(-8px,12px) rotate(42deg) scale(.92)}}
+@keyframes astra-petal-three{to{transform:translate(4px,-12px) rotate(194deg) scale(1.1)}}
+@keyframes astra-petal-four{to{transform:translate(-10px,-5px) rotate(126deg) scale(1.08)}}
+@keyframes astra-orb-listening{50%{transform:scale(1.07);filter:saturate(1.35) brightness(1.12)}}
+@keyframes astra-orb-speaking{to{transform:scale(1.11);filter:saturate(1.55) brightness(1.22)}}
+@keyframes astra-orb-thinking{50%{transform:rotate(9deg) scale(.96);filter:hue-rotate(35deg) saturate(1.35)}}
+@media(prefers-reduced-motion:reduce){
+ .astra-voice-stage,.astra-voice-stage:before,.astra-voice-stage:after,.astra-voice-orb,.astra-voice-orb:before,.astra-voice-orb:after,.orb-petal{animation:none!important}
+}
