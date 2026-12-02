@@ -13,3 +13,21 @@ test("token revocation helper rejects malformed input before network access",asy
   const {revokeGoogleToken}=await import("./google-oauth.mjs");
   await assert.rejects(()=>revokeGoogleToken("short"),/Invalid Google token/);
 });
+
+test("refresh exchanges a stored refresh token without exposing it in the result",async()=>{
+  const {refreshGoogleAccessToken}=await import("./google-oauth.mjs");
+  let body;
+  const result=await refreshGoogleAccessToken({
+    refreshToken:"refresh-token-long-enough-123456789",clientId:"client-id",clientSecret:"client-secret",
+    fetchImpl:async(_url,init)=>{body=new URLSearchParams(init.body);return new Response(JSON.stringify({access_token:"new-access-token",expires_in:3600,scope:"openid email"}),{status:200});}
+  });
+  assert.equal(body.get("grant_type"),"refresh_token");assert.equal(result.access_token,"new-access-token");
+  assert.equal(result.scope,"openid email");assert.equal("refresh_token" in result,false);
+});
+test("refresh exposes a bounded provider error code for invalid grants",async()=>{
+  const {refreshGoogleAccessToken}=await import("./google-oauth.mjs");
+  await assert.rejects(()=>refreshGoogleAccessToken({
+    refreshToken:"refresh-token-long-enough-123456789",clientId:"id",clientSecret:"secret",
+    fetchImpl:async()=>new Response(JSON.stringify({error:"invalid_grant"}),{status:400})
+  }),error=>error.code==="invalid_grant");
+});

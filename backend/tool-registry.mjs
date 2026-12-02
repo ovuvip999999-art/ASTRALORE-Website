@@ -134,7 +134,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
-export function createAstraToolRegistry({ search }) {
+export function createAstraToolRegistry({ search, google = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
   registry.register({
@@ -186,6 +186,38 @@ export function createAstraToolRegistry({ search }) {
     },
     async handler(input) {
       return analyzeText(input.text);
+    }
+  });
+
+  registry.register({
+    id: "gmail_search", name: "Gmail search",
+    description: "Searches the signed-in user's Gmail and returns at most 8 message senders, subjects, dates, and short snippets. Read-only; only runs when explicitly requested.",
+    permissions: ["account.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 180).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 8) : 5;
+      return query ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.gmailSearch !== "function") return { status: "not_connected", message: "Connect Google and enable Gmail Search with account.read permission before searching Gmail." };
+      return google.gmailSearch(input, context.signal);
+    }
+  });
+  registry.register({
+    id: "calendar_events", name: "Google Calendar events",
+    description: "Lists up to 8 upcoming events from the primary Google Calendar within the next 30 days. Returns event titles, times, and locations only. Read-only; only runs when explicitly requested.",
+    permissions: ["account.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 8) : 5;
+      return { maxResults };
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.calendarEvents !== "function") return { status: "not_connected", message: "Connect Google and enable Calendar Events with account.read permission before reading your calendar." };
+      return google.calendarEvents(input, context.signal);
     }
   });
   return registry;

@@ -29,3 +29,23 @@ export async function revokeGoogleToken(token) {
   if (!response.ok) throw new Error("Google token revocation could not be confirmed.");
   return true;
 }
+
+export async function refreshGoogleAccessToken({ refreshToken, clientId, clientSecret, fetchImpl = fetch }) {
+  if (typeof refreshToken !== "string" || refreshToken.length < 20 || refreshToken.length > 2048 ||
+      typeof clientId !== "string" || !clientId || typeof clientSecret !== "string" || !clientSecret) {
+    throw new Error("Google refresh configuration or token is invalid.");
+  }
+  const response = await fetchImpl(GOOGLE_TOKEN_ENDPOINT, {
+    method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
+    body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, refresh_token: refreshToken, grant_type: "refresh_token" })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || typeof data.access_token !== "string") {
+    const error = new Error("Google access-token refresh failed.");
+    error.code = typeof data.error === "string" ? data.error.slice(0, 64) : "refresh_failed";
+    throw error;
+  }
+  return { access_token: data.access_token,
+    expires_in: Number.isFinite(data.expires_in) ? Math.min(Math.max(data.expires_in, 60), 86400) : 3600,
+    scope: typeof data.scope === "string" ? data.scope : null };
+}
