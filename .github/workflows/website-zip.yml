@@ -5,6 +5,8 @@ on:
     paths:
       - "backend/website-zip.mjs"
       - "backend/website-zip.test.mjs"
+      - "backend/website-zip-import.mjs"
+      - "backend/website-zip-import.test.mjs"
       - "website-studio.js"
       - "website-studio.html"
       - ".github/workflows/website-zip.yml"
@@ -15,6 +17,8 @@ on:
     paths:
       - "backend/website-zip.mjs"
       - "backend/website-zip.test.mjs"
+      - "backend/website-zip-import.mjs"
+      - "backend/website-zip-import.test.mjs"
       - ".github/workflows/website-zip.yml"
 
 permissions:
