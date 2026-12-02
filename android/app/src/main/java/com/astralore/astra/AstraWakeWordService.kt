@@ -188,11 +188,15 @@ class AstraWakeWordService : Service() {
     }
 
     private fun downloadVerified(name: String, expectedSha: String, target: File) {
-        val connection = (URL(BASE + name).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 20000
-            readTimeout = 45000
+        // Request original bytes; encoded CDN/proxy responses cannot pass SHA-256.
+        val connection = (URL(BASE + name + "?download=true").openConnection() as HttpURLConnection).apply {
+            connectTimeout = 30000
+            readTimeout = 90000
             instanceFollowRedirects = true
+            useCaches = false
             setRequestProperty("User-Agent", "ASTRA-Android")
+            setRequestProperty("Accept-Encoding", "identity")
+            setRequestProperty("Cache-Control", "no-cache")
         }
         val temp = File(target.parentFile, "$name.part")
         try {
@@ -203,7 +207,12 @@ class AstraWakeWordService : Service() {
             connection.inputStream.use { input ->
                 FileOutputStream(temp).use { output -> input.copyTo(output) }
             }
-            if (sha256(temp) != expectedSha) throw SecurityException("Model checksum mismatch: $name")
+            val actualSha = sha256(temp)
+            if (actualSha != expectedSha) {
+                throw SecurityException(
+                    "Model checksum mismatch: $name (${temp.length()} bytes, SHA-256 ${actualSha.take(12)})"
+                )
+            }
             if (!temp.renameTo(target)) {
                 target.delete()
                 if (!temp.renameTo(target)) throw IllegalStateException("Could not install model file")
