@@ -248,6 +248,7 @@ class AstraWakeWordService : Service() {
         val samplesBuffer = ShortArray(RATE / 10)
         var diagnosticFirstWaveform = false
         var diagnosticFirstDecode = false
+        var diagnosticResultCount = 0
         val activeStream = stream ?: throw IllegalStateException("Wake stream unavailable")
         val activeSpotter = spotter ?: throw IllegalStateException("Wake model unavailable")
         while (running.get()) {
@@ -280,11 +281,15 @@ class AstraWakeWordService : Service() {
                     }
 
                     val keyword = try {
-                        recordDiagnostic("about to read first Sherpa decode result")
+                        if (diagnosticResultCount == 0) recordDiagnostic("about to read first Sherpa decode result")
                         activeSpotter.getResult(activeStream).keyword
                     } catch (error: Throwable) {
                         recordDiagnostic("caught getResult exception: ${error.javaClass.simpleName}: ${error.message}")
                         throw error
+                    }
+                    if (diagnosticResultCount < 10) {
+                        diagnosticResultCount++
+                        recordDiagnostic("Sherpa result #$diagnosticResultCount: keyword='${keyword.take(80)}'")
                     }
                     if (keyword.isNotBlank()) {
                         recordDiagnostic("wake keyword result received")
