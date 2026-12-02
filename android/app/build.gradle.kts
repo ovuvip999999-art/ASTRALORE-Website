@@ -66,7 +66,36 @@ android {
     // The resulting APK is architecture-independent and works across supported Android ABIs.
 }
 
+val sherpaAar = layout.buildDirectory.file("deps/sherpa-onnx-2.0.3.aar")
+val downloadSherpaOnnxAar by tasks.registering {
+    outputs.file(sherpaAar)
+    doLast {
+        val target = sherpaAar.get().asFile
+        if (!target.exists() || target.length() == 0L) {
+            target.parentFile.mkdirs()
+            val temp = file("$target.part")
+            val url = java.net.URL("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar")
+            url.openConnection().apply {
+                connectTimeout = 20000
+                readTimeout = 120000
+            }.getInputStream().use { input ->
+                temp.outputStream().use { output -> input.copyTo(output) }
+            }
+            val digest = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(temp.readBytes()).joinToString("") { "%02x".format(it) }
+            check(digest == "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50") {
+                "Sherpa-ONNX AAR checksum verification failed"
+            }
+            check(temp.renameTo(target)) { "Could not install Sherpa-ONNX AAR" }
+        }
+    }
+}
+
+tasks.named("preBuild").configure {
+    dependsOn(downloadSherpaOnnxAar)
+}
+
 dependencies {
-    // Sherpa-ONNX provides on-device keyword spotting; audio stays on the phone.
-    implementation("com.github.k2-fsa:sherpa-onnx:v2.0.3")
+    // Official upstream Sherpa-ONNX Android AAR, SHA-256 verified before compilation.
+    implementation(files(sherpaAar))
 }
