@@ -18,7 +18,11 @@
 
   document.addEventListener("astra:voice-transcript", event => {
     const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
-    if (!transcript || busy) return;
+    if (!transcript) return;
+    if (busy) {
+      queuedVoiceTranscript = transcript;
+      return;
+    }
     input.value = transcript;
     send(transcript);
   });
@@ -29,6 +33,7 @@
   let cloudReady = false;
   let cloudInitPromise = null;
   let busy = false;
+  let queuedVoiceTranscript = "";
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
@@ -1608,7 +1613,14 @@ function renderAnswer(container, text) {
       }
       input.placeholder = "Message ASTRA...";
       resizeComposer();
-      input.focus();
+      if (queuedVoiceTranscript) {
+        const nextTranscript = queuedVoiceTranscript;
+        queuedVoiceTranscript = "";
+        input.value = nextTranscript;
+        send(nextTranscript);
+      } else {
+        input.focus();
+      }
     }
   }
 
