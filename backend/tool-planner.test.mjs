@@ -69,6 +69,9 @@ test("deterministic planner selects calculator and web search when requested", (
     searchRequested: true, query: "latest astronomy news"
   }), { steps: [{ tool: "web_search", input: { query: "latest astronomy news" } }] });
   assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false, query: "count words in: one two three"
+  }), { steps: [{ tool: "text_analyze", input: { text: "one two three" } }] });
+  assert.deepEqual(createDeterministicToolPlan({
     searchRequested: false, query: "calculate (2 + 3) * 4"
   }), { steps: [{ tool: "calculator", input: { expression: "(2 + 3) * 4" } }] });
   assert.deepEqual(createDeterministicToolPlan({
