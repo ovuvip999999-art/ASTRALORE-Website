@@ -48,6 +48,7 @@ class MainActivity : Activity() {
         private const val REQUEST_RECORD_AUDIO = 7101
         private const val REQUEST_ASSISTANT_ROLE = 7102
         private const val REQUEST_FILE_CHOOSER = 7103
+        private const val REQUEST_WAKE_WORD_PERMISSIONS = 7104
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -104,6 +105,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (assistantOverlayMode) configureAssistantOverlay()
+                installWakeWordControl()
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
                     assistantInvocationBypassesConfirmation = true
@@ -241,6 +243,7 @@ class MainActivity : Activity() {
             }
         }
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
+        @JavascriptInterface fun configureWakeWord() { runOnUiThread { showWakeWordControls() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
         @JavascriptInterface fun closeAssistant() { runOnUiThread { finish() } }
@@ -264,6 +267,68 @@ class MainActivity : Activity() {
                 else dispatchVoiceStatus("DEVICE SPEECH ENGINE IS NOT READY")
             }
         }
+    }
+
+    private fun installWakeWordControl() {
+        if (!this::webView.isInitialized) return
+        val script = """
+            (function() {
+              if (document.getElementById('astra-native-wake-control')) return;
+              const button = document.createElement('button');
+              button.id = 'astra-native-wake-control';
+              button.type = 'button';
+              button.textContent = 'WAKE WORD SETTINGS';
+              button.setAttribute('aria-label', 'Configure ASTRA background wake word');
+              button.style.cssText = 'position:fixed;z-index:2147483000;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));padding:11px 14px;border:1px solid rgba(190,175,255,.55);border-radius:999px;background:rgba(18,14,42,.94);color:#eeeaff;font:600 11px system-ui;letter-spacing:.08em;box-shadow:0 6px 24px rgba(0,0,0,.35);';
+              button.addEventListener('click', function() {
+                if (window.AstraNativeVoice) window.AstraNativeVoice.configureWakeWord();
+              });
+              document.body.appendChild(button);
+            })();
+        """.trimIndent()
+        webView.evaluateJavascript(script, null)
+    }
+
+    private fun showWakeWordControls() {
+        AlertDialog.Builder(this)
+            .setTitle("ASTRA wake word")
+            .setMessage(
+                "Optional on-device listening for the word ASTRA. Microphone audio is processed on this phone and is not uploaded. Android will show a persistent microphone notification with a Stop control. Listening stops if you force-stop ASTRA or revoke microphone permission."
+            )
+            .setPositiveButton("Enable listening") { _, _ -> requestWakeWordPermissions() }
+            .setNegativeButton("Stop listening") { _, _ -> stopWakeWordService() }
+            .setNeutralButton("Cancel", null)
+            .show()
+    }
+
+    private fun requestWakeWordPermissions() {
+        val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), REQUEST_WAKE_WORD_PERMISSIONS)
+            return
+        }
+        startWakeWordService()
+    }
+
+    private fun startWakeWordService() {
+        try {
+            val serviceIntent = Intent(this, AstraWakeWordService::class.java)
+                .setAction(AstraWakeWordService.ACTION_START)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent)
+            else startService(serviceIntent)
+            dispatchVoiceStatus("ASTRA WAKE WORD LISTENING ENABLED · ON-DEVICE")
+        } catch (error: Exception) {
+            dispatchVoiceStatus("COULD NOT START WAKE WORD LISTENING · ${error.message ?: "CHECK PERMISSIONS"}")
+        }
+    }
+
+    private fun stopWakeWordService() {
+        val serviceIntent = Intent(this, AstraWakeWordService::class.java)
+            .setAction(AstraWakeWordService.ACTION_STOP)
+        try { startService(serviceIntent) } catch (_: Exception) {}
+        dispatchVoiceStatus("ASTRA WAKE WORD LISTENING STOPPED")
     }
 
     private fun applyVoiceStyle(style: String) {
@@ -414,6 +479,13 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_WAKE_WORD_PERMISSIONS) {
+            val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            val notificationsGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (micGranted && notificationsGranted) startWakeWordService()
+            else dispatchVoiceStatus("WAKE WORD NEEDS MICROPHONE AND NOTIFICATION PERMISSION")
+            return
+        }
         if (requestCode == REQUEST_RECORD_AUDIO) {
             val granted = grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED
             pendingMicStart = false
