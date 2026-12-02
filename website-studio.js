@@ -143,7 +143,7 @@ async function refreshProjectPicker() {
     cloudGroup.append(option);
   }
   if (cloudGroup.children.length) picker.append(cloudGroup);
-  picker.value = "";
+  picker.value = localProjects.some(project => project.id === state.projectId) ? "local:" + state.projectId : "";
 }
 async function loadLocalProject(id) {
   const db = await openProjectDB();
@@ -207,7 +207,7 @@ async function deleteSelectedProject() {
     const { client } = await getCloudSession();
     const { error } = await client.from("astra_website_projects").delete().eq("id", id);
     if (error) throw new Error(error.message || "Cloud delete failed.");
-    if (state.cloudId === id) state.cloudId = null;
+    if (state.cloudId === id) { state.cloudId = null; await storeProject(); }
   } else {
     const id = selection.slice(6);
     const db = await openProjectDB();
