@@ -22,7 +22,7 @@ function validate(files) {
     if (!file || typeof file.path !== "string" || typeof file.content !== "string") throw new Error("Every exported file needs a path and text content.");
     const path = file.path.replace(/\\/g, "/").normalize("NFC");
     const parts = path.split("/");
-    const windowsReserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?$/i;
+    const windowsReserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
     if (!path || path.length > 160 || path.startsWith("/") || /^[a-z]:/i.test(path) ||
         /[<>:"|?*\x00-\x1f]/.test(path) ||
         parts.some(part => !part || part === "." || part === ".." || part.startsWith(".") ||
