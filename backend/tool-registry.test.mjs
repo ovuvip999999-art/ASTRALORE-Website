@@ -91,6 +91,16 @@ test("aborts tools that exceed the execution time limit", async () => {
 });
 
 
+test("preflights registered calculator inputs without executing tools", () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] })
+  });
+  assert.equal(registry.validate("calculator", { expression: "2+2" }).ok, true);
+  assert.equal(registry.validate("calculator", { expression: "2/0" }).ok, false);
+  assert.equal(registry.validate("text_analyze", { text: "some words" }).ok, true);
+  assert.equal(registry.validate("text_analyze", { text: "x".repeat(5001) }).ok, false);
+});
+
 test("registers and executes local calculator and text analysis tools", async () => {
   const registry = createAstraToolRegistry({
     search: async () => ({ status: "available", results: [] })
