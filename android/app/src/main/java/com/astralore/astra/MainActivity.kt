@@ -47,6 +47,7 @@ class MainActivity : Activity() {
     private var lastVoiceLevelDispatchMs = 0L
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
     private var pendingDiagnosticExport: String? = null
+    private var firstRunSetupInProgress = false
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -55,6 +56,7 @@ class MainActivity : Activity() {
         private const val REQUEST_WAKE_WORD_PERMISSIONS = 7104
         private const val REQUEST_DEVICE_AUTH = 7105
         private const val REQUEST_DIAGNOSTIC_EXPORT = 7106
+        private const val REQUEST_FIRST_RUN_SETUP = 7107
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -113,6 +115,7 @@ class MainActivity : Activity() {
                 super.onPageFinished(view, url)
                 if (assistantOverlayMode) configureAssistantOverlay()
                 installWakeWordControl()
+                if (!assistantOverlayMode) maybeStartFirstRunVoiceSetup()
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
                     assistantInvocationBypassesConfirmation = true
@@ -331,6 +334,66 @@ class MainActivity : Activity() {
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
+    }
+
+    /**
+     * One-time, in-app voice setup. Android still owns the permission and
+     * assistant-role confirmation dialogs; ASTRA never grants access silently.
+     */
+    private fun maybeStartFirstRunVoiceSetup() {
+        val preferences = getSharedPreferences("astra_voice_setup", MODE_PRIVATE)
+        if (preferences.getBoolean("first_run_prompt_shown", false)) return
+        preferences.edit().putBoolean("first_run_prompt_shown", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle("Set up ASTRA voice")
+            .setMessage(
+                "Enable hands-free ASTRA activation? Android will ask for microphone and notification access, then offer to set ASTRA as your default assistant. Wake-word audio is processed on this phone and is not uploaded. You can stop listening from ASTRA’s notification."
+            )
+            .setPositiveButton("Set up ASTRA") { _, _ ->
+                firstRunSetupInProgress = true
+                requestFirstRunVoicePermissions()
+            }
+            .setNegativeButton("Not now", null)
+            .show()
+    }
+
+    private fun requestFirstRunVoicePermissions() {
+        val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (Build.VERSION.SDK_INT >= 33) permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+        val missing = permissions.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), REQUEST_FIRST_RUN_SETUP)
+        } else {
+            continueFirstRunVoiceSetup()
+        }
+    }
+
+    private fun continueFirstRunVoiceSetup() {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            firstRunSetupInProgress = false
+            dispatchVoiceStatus("MICROPHONE ACCESS IS REQUIRED FOR HANDS-FREE ASTRA")
+            return
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            val manager = getSystemService(RoleManager::class.java)
+            if (manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT) &&
+                !manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+                try {
+                    startActivityForResult(
+                        manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
+                        REQUEST_ASSISTANT_ROLE
+                    )
+                    return
+                } catch (_: Exception) {
+                    // Continue with wake-word listening even if this device blocks
+                    // the role chooser; the notification explains the limitation.
+                }
+            }
+        }
+        firstRunSetupInProgress = false
+        startWakeWordService()
     }
 
     private fun showWakeWordControls() {
@@ -669,6 +732,18 @@ class MainActivity : Activity() {
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == REQUEST_FIRST_RUN_SETUP) {
+            val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+            if (micGranted) {
+                // Notification permission is requested where supported. Android
+                // still permits a foreground service if the user declines it.
+                continueFirstRunVoiceSetup()
+            } else {
+                firstRunSetupInProgress = false
+                dispatchVoiceStatus("MICROPHONE ACCESS IS REQUIRED FOR HANDS-FREE ASTRA")
+            }
+            return
+        }
         if (requestCode == REQUEST_WAKE_WORD_PERMISSIONS) {
             val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val notificationsGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
@@ -727,6 +802,10 @@ class MainActivity : Activity() {
         }
         if (requestCode == REQUEST_ASSISTANT_ROLE) {
             val granted = hasAssistantRole()
+            if (firstRunSetupInProgress) {
+                firstRunSetupInProgress = false
+                startWakeWordService()
+            }
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
             webView.evaluateJavascript(
                 "document.dispatchEvent(new CustomEvent('astra:assistant-role-result',{detail:{message:$safe,granted:$granted}}));",
