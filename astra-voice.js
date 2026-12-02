@@ -285,6 +285,20 @@
     setButton("IN CALL · LISTENING", true);
   });
 
+  // A wake-word turn is intentionally one question and one spoken answer.
+  // Return to the quiet on-device keyword detector instead of keeping ASR open.
+  document.addEventListener("astra:native-voice-finished", () => {
+    voiceConversation = false;
+    listening = false;
+    restartPending = false;
+    setButton("CALL ASTRA", false);
+    setStatus("WAKE WORD ACTIVE · SAY HEY ASTRA");
+    hideVoiceStage();
+    if (nativeAvailable && typeof window.AstraNativeVoice.closeAssistant === "function") {
+      try { window.AstraNativeVoice.closeAssistant(); } catch {}
+    }
+  });
+
   document.addEventListener("astra:native-voice-transcript", event => {
     const transcript = typeof event.detail?.transcript === "string"
       ? event.detail.transcript.trim() : "";
