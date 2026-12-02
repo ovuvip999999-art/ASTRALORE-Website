@@ -206,8 +206,10 @@ $("ask-astra").addEventListener("click", async () => {
     const data = await response.json().catch(() => ({}));
     if (!response.ok) throw new Error(data.error || "ASTRA request failed (" + response.status + ").");
     if (typeof data.reply !== "string") throw new Error("ASTRA returned no project text.");
-    const raw = data.reply.trim().replace(/^\`\`\`(?:json)?\s*/i,"").replace(/\`\`\`$/,"");
-    const project = JSON.parse(raw);
+    const cleaned = data.reply.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\u0060{3}$/, "");
+    const firstBrace = cleaned.indexOf("{"), lastBrace = cleaned.lastIndexOf("}");
+    if (firstBrace < 0 || lastBrace <= firstBrace) throw new Error("ASTRA did not return a JSON project manifest.");
+    const project = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
     if (!project || !Array.isArray(project.files) || project.files.length < 1) throw new Error("ASTRA did not return a valid project manifest.");
     const previous = state.files;
     state.files = project.files.map(file => ({path:file.path,content:file.content}));
