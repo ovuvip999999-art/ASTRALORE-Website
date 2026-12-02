@@ -40,6 +40,7 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
             { web: { title: "NASA source", uri: "https://nasa.gov/news/1?utm_source=x" } },
             { web: { title: "Science source", uri: "https://science.example/article" } }
           ],
+          searchEntryPoint: { renderedContent: "<div>Google Search suggestions</div>" },
           groundingSupports: [
             { segment: { text: "NASA primary source excerpt." }, groundingChunkIndices: [0] },
             { segment: { text: "Independent source excerpt." }, groundingChunkIndices: [1] }
@@ -60,6 +61,7 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
   assert.equal(result.results.length, 3);
   assert.deepEqual(result.results.map(item => item.provider), ["Google Search", "Google Search", "Tavily"]);
   assert.equal(result.results[0].url, "https://nasa.gov/news/1");
+  assert.equal(result.searchSuggestionsHtml, "<div>Google Search suggestions</div>");
   assert.match(formatWebContext(result.results), /multiple independent domains/);
   assert.match(formatWebContext(result.results), /Provider: Google Search/);
 });
