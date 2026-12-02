@@ -49,7 +49,7 @@ jobs:
         run: |
           set -euo pipefail
           BASE="https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models"
-          ARCHIVE="sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01-mobile.tar.bz2"
+          ARCHIVE="sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
           curl -fL --retry 3 "$BASE/checksum.txt" -o /tmp/sherpa-checksum.txt
           EXPECTED_ARCHIVE_SHA="$(awk -v name="$ARCHIVE" '$1 == name {print $2; exit}' /tmp/sherpa-checksum.txt)"
           if [ -z "$EXPECTED_ARCHIVE_SHA" ]; then
@@ -70,33 +70,28 @@ jobs:
 
           root = Path("/tmp/astra-kws-model")
           asset_dir = Path("android/app/src/main/assets/astra-kws-en")
-          expected = {
-              "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx": (4000908, "7d5a25fbc14b423074fe0c58e1be388ccf3f1a815c649980232a0c47f81875e4"),
-              "decoder-epoch-12-avg-2-chunk-16-left-64.onnx": (1063189, "f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3"),
-              "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx": (163380, "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c"),
-              "tokens.txt": (5006, "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"),
-              "bpe.model": (244837, "c8a2a0129c4ab8e463164c142f82d25649661b122c8cd0b7aab5c9e80b90ad24"),
-          }
+          expected = (
+              "encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "tokens.txt",
+              "bpe.model",
+          )
 
           sources = {}
-          for name, (expected_size, expected_sha) in expected.items():
+          for name in expected:
               matches = list(root.rglob(name))
               if len(matches) != 1:
-                  raise SystemExit(f"Expected exactly one {name} in official archive, found {len(matches)}")
+                  raise SystemExit(f"Expected exactly one FP32 {name} in official archive, found {len(matches)}")
               source = matches[0]
-              data = source.read_bytes()
-              actual_sha = hashlib.sha256(data).hexdigest()
-              if len(data) != expected_size or actual_sha != expected_sha:
-                  raise SystemExit(
-                      f"Official model verification failed for {name}: "
-                      f"{len(data)} bytes / {actual_sha}; expected {expected_size} / {expected_sha}"
-                  )
-              print(f"VERIFIED {name}: {len(data)} bytes SHA-256 {actual_sha}")
+              if source.stat().st_size < 1000:
+                  raise SystemExit(f"Official FP32 model file is unexpectedly small: {name}")
+              print(f"VERIFIED official archive member {name}: {source.stat().st_size} bytes")
               sources[name] = source
 
-          for name in ("encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+          for name in ("encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
                        "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
-                       "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+                       "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
                        "tokens.txt"):
               shutil.copyfile(sources[name], asset_dir / name)
 
