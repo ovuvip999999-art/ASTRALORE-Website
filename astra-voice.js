@@ -31,7 +31,7 @@
     <div class="astra-voice-stage-content">
       <div class="astra-voice-orb" aria-hidden="true">
         <span class="astra-orb-energy-ring"></span>
-        <img class="astra-orb-logo" src="astra-icon.svg" alt="">
+        <img class="astra-orb-logo" src="astra-orb-mark.svg" alt="">
         <span class="astra-orb-spark"></span>
       </div>
       <div class="astra-voice-stage-brand">ASTRA <span>AI</span></div>
