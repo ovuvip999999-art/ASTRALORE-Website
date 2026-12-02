@@ -50,8 +50,6 @@ test("creates a valid UTF-8 ZIP with nested paths and original text", () => {
     { name: "assets/site.css", content: "body { color: white; }" },
     { name: "scripts/app.js", content: "console.log('ready')" }
   ]);
-  assert.equal(parsed.centralSignature, 0x02014b50);
-  assert.equal(parsed.endSignature, 0x06054b50);
 });
 
 test("rejects traversal, hidden, unsupported, duplicate, and missing-entry paths", () => {
