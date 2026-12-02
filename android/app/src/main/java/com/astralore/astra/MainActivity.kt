@@ -401,6 +401,32 @@ class MainActivity : Activity() {
             append("\n")
         }
         runCatching { diagnosticFile.appendText(report) }
+
+        // Android 12+ exposes native crash tombstones to the owning app as a
+        // protobuf stream. Preserve the bytes so the native backtrace can be
+        // decoded instead of stopping at the generic NATIVE_CRASH label.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            previousExit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
+            val traceResult = runCatching {
+                previousExit.traceInputStream?.use { it.readBytes() }
+            }
+            val traceBytes = traceResult.getOrNull()
+            val traceReport = when {
+                traceResult.isFailure ->
+                    "native tombstone read failed: ${traceResult.exceptionOrNull()?.javaClass?.simpleName}: ${traceResult.exceptionOrNull()?.message}"
+                traceBytes == null ->
+                    "native tombstone unavailable from Android"
+                traceBytes.isEmpty() ->
+                    "native tombstone was empty"
+                else -> {
+                    val encoded = android.util.Base64.encodeToString(traceBytes, android.util.Base64.NO_WRAP)
+                    "native tombstone bytes=${traceBytes.size}; base64=${encoded}"
+                }
+            }
+            runCatching {
+                diagnosticFile.appendText("${System.currentTimeMillis()} | ${traceReport}\n")
+            }
+        }
     }
 
     private fun showWakeWordDiagnostics() {
