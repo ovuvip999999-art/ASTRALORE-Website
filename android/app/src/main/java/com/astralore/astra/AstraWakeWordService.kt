@@ -318,6 +318,7 @@ class AstraWakeWordService : Service() {
                         recordDiagnostic("WAKE KEYWORD DETECTED: keyword='${keyword.take(80)}' decoded=$decodeCount")
                         activeSpotter.reset(activeStream)
                         onWakeWordDetected()
+                        return
                     }
                 }
             } else if (count < 0) {
