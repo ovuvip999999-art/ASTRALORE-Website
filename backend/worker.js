@@ -11,6 +11,7 @@ import { applyPluginPreferences, normalizePluginPreference } from "./plugin-mana
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
+import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1017,7 +1018,14 @@ export default {
 
     // Search only explicit or time-sensitive safe questions. Provider failures are
     // non-fatal so ordinary chat continues to work without live search.
-    const toolRegistry = createAstraToolRegistry({ search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env), google: createGoogleToolHandlers(env, authenticatedUser.id) });
+    const toolRegistry = createAstraToolRegistry({
+      search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
+      google: createGoogleToolHandlers(env, authenticatedUser.id),
+      github: {
+        searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
+        repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
+      }
+    });
     let savedPluginPreferences = [];
     let pluginSettingsAvailable = true;
     try {
@@ -1036,10 +1044,11 @@ export default {
     );
     const availableToolIds = new Set(availableTools.map(tool => tool.id));
     const toolCatalogContext = formatToolCatalog(availableTools);
-    const googleReadRequested = createDeterministicToolPlan({ searchRequested: false, query: message }).steps
-      .some(step => ["gmail_search", "calendar_events"].includes(step.tool));
+    const initialToolIntents = createDeterministicToolPlan({ searchRequested: false, query: message }).steps;
+    const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
+    const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
     const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
-    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && (!googleReadRequested || explicitWebSearch));
+    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message
@@ -1052,6 +1061,12 @@ export default {
     );
     const googleToolAvailabilityContext = googleToolsNotGranted
       ? "\n\nGOOGLE ACCESS NOTICE: ASTRA did not access Gmail or Calendar because the matching plugin is disabled or its account.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins and Connected Apps. Do not imply any private data was read."
+      : "";
+    const githubToolsNotGranted = detectedToolPlan.steps.some(step =>
+      ["github_repo_search", "github_repo_details"].includes(step.tool) && !availableToolIds.has(step.tool)
+    );
+    const githubToolAvailabilityContext = githubToolsNotGranted
+      ? "\\n\\nGITHUB PLUGIN NOTICE: ASTRA did not search GitHub because the requested GitHub plugin is disabled or its network.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins. Do not imply any repository data was read."
       : "";
     let toolPlan = candidateToolPlan;
 
@@ -1115,14 +1130,14 @@ export default {
     const toolActivity = (planExecution.results || []).map(result => {
       const plannedStep = toolPlan.steps.find(step => step.tool === result.tool);
       const output = result.output && typeof result.output === "object" ? result.output : {};
-      const searchAvailable = result.tool !== "web_search" || output.status === "available";
+      const searchAvailable = typeof output.status !== "string" || output.status === "available";
       return {
         tool: result.tool,
         status: result.ok && searchAvailable ? "completed" : "unavailable",
-        reason: result.tool === "web_search" && typeof output.reason === "string" ? output.reason : null,
+        reason: typeof output.reason === "string" ? output.reason : (typeof output.status === "string" && output.status !== "available" ? output.status : null),
         providers: result.tool === "web_search" && output.providers && typeof output.providers === "object" ? output.providers : null,
         searchSuggestionsHtml: result.tool === "web_search" && typeof output.searchSuggestionsHtml === "string" ? output.searchSuggestionsHtml.slice(0, 5000) : "",
-        query: result.tool === "web_search" ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
+        query: ["web_search", "github_repo_search"].includes(result.tool) ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
         resultCount: result.tool === "web_search" && Array.isArray(output.results) ? output.results.length : null,
         sources: result.tool === "web_search" && Array.isArray(output.results)
           ? output.results.slice(0, 6).map(item => ({ title: String(item.title || "").slice(0, 180), url: String(item.url || "").slice(0, 1000), provider: String(item.provider || "").slice(0, 40) }))
@@ -1166,7 +1181,7 @@ export default {
           "<user_skill_content>\n" + skill.content.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "\n</user_skill_content>"
         ).join("\n\n")
       : "";
-    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice + googleToolAvailabilityContext;
+    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice + googleToolAvailabilityContext + githubToolAvailabilityContext;
     const userContent = image
       ? [
           { type: "text", text: userText },

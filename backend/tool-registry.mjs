@@ -134,7 +134,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
-export function createAstraToolRegistry({ search, google = null }) {
+export function createAstraToolRegistry({ search, google = null, github = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
   registry.register({
@@ -218,6 +218,51 @@ export function createAstraToolRegistry({ search, google = null }) {
       if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
       if (typeof google?.calendarEvents !== "function") return { status: "not_connected", message: "Connect Google and enable Calendar Events with account.read permission before reading your calendar." };
       return google.calendarEvents(input, context.signal);
+    }
+  });
+
+  registry.register({
+    id: "github_repo_search",
+    name: "GitHub repository search",
+    description: "Searches public GitHub repository names and descriptions and returns a small metadata-only shortlist. Read-only; no account connection or code execution.",
+    permissions: ["network.read"],
+    sideEffect: false,
+    enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 160).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 6) : 5;
+      return query.length >= 3 ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof github?.searchRepositories !== "function") {
+        return { status: "unavailable", message: "Public GitHub research is not configured." };
+      }
+      return github.searchRepositories(input, context.signal);
+    }
+  });
+  registry.register({
+    id: "github_repo_details",
+    name: "GitHub repository details",
+    description: "Reads allowlisted metadata for one explicitly named public GitHub repository. Does not read private repositories, clone code, or execute code.",
+    permissions: ["network.read"],
+    sideEffect: false,
+    enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const owner = safeText(input.owner, 100).trim();
+      const repo = safeText(input.repo, 100).trim();
+      return /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,98}[A-Za-z0-9])?$/.test(owner) &&
+        /^[A-Za-z0-9](?:[A-Za-z0-9_.-]{0,98}[A-Za-z0-9])?$/.test(repo) &&
+        !owner.includes("..") && !repo.includes("..") ? { owner, repo } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof github?.repositoryDetails !== "function") {
+        return { status: "unavailable", message: "Public GitHub research is not configured." };
+      }
+      return github.repositoryDetails(input, context.signal);
     }
   });
   return registry;

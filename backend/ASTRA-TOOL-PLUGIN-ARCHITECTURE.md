@@ -11,6 +11,7 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 - `backend/migrations/20261203_astra_user_plugins.sql`: creates the per-user plugin preference table with Supabase Row Level Security; users can only read and modify their own settings.
 - `backend/tool-planner.mjs`: strict JSON plan parsing, registry validation, a maximum of three steps, rejection of side-effecting actions, sequential read-only execution, and constrained model-assisted refinement for compound requests.
 - `backend/local-tools.mjs`: safe local calculator and text-statistics utilities.
+- `backend/github-public.mjs`: read-only public GitHub repository search and metadata inspection; no OAuth, private repository access, cloning, or code execution.
 - `backend/web-search.mjs`: read-only web research using optional Google Search Grounding plus Tavily keyless fallback, bounded source aggregation, URL validation, domain diversity and safety filtering.
 - The Worker currently routes calculator, text analysis and existing web-search intents into the registry. Results are supplied to the model as data, not instructions.
 
@@ -20,7 +21,7 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 |---|---|---|
 | `web_search` | Live web research | Network read |
 | `calculator` | Bounded arithmetic locally | No external permission |
-| `text_analyze` | Character, word, sentence and paragraph counts | No external permission |
+| `text_analyze` | Character, word, sentence and paragraph counts | No external permission |\n| `github_repo_search` | Search public repository names and descriptions | Network read (off by default) |\n| `github_repo_details` | Inspect one public repository metadata record | Network read (off by default) |
 
 ## Security boundaries
 
@@ -60,7 +61,7 @@ No production deployment or merge is authorized by this architecture work.
 - The model receives only the user's bounded request and the already-detected candidate tools. It must use each candidate exactly once and may only refine inputs or reorder them.
 - The model cannot add tools, permissions, or side-effecting operations. Strict JSON parsing, exact candidate-set checks, and each registered tool's input validator run before execution.
 - Malformed output, missing/extra tools, model errors, or unavailable inference fall back to the deterministic plan.
-- This is bounded planning, not open-ended agent autonomy. The current tool set remains web search, local arithmetic, and text statistics.
+- This is bounded planning, not open-ended agent autonomy. The current tool set includes web search, local arithmetic, text statistics, explicit Gmail/Calendar read tools, and optional public GitHub repository research.
 
 ## Per-user plugin management checkpoint
 
@@ -71,3 +72,13 @@ No production deployment or merge is authorized by this architecture work.
 - Chat execution now uses per-tool grants rather than a global hard-coded network permission. If preference storage is unavailable, tools requiring external permissions are disabled for that request; local-only tools remain available.
 - The registry remains trusted server-side code. This is not an arbitrary plugin marketplace or remote code loader.
 - Database setup is delivered as a migration at `backend/migrations/20261203_astra_user_plugins.sql`; it must be applied to the Supabase project before the API can persist settings.
+
+
+## Public GitHub research plugin checkpoint
+
+- `github_repo_search` searches public repository names/descriptions through the unauthenticated GitHub REST API and returns a bounded metadata-only shortlist.
+- `github_repo_details` reads an explicitly named public repository's metadata.
+- Both plugins are disabled by default and require the user's explicit `network.read` grant in the Plugins panel.
+- No GitHub OAuth credentials, repository write permissions, private repository access, code downloads, cloning, or code execution are used.
+- Results are projected to an allowlist and treated as untrusted reference data. Rate limits and unavailable responses are reported honestly.
+- This is a read-only public research plugin, not a GitHub account connection or general code-hosting agent.
