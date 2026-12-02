@@ -336,7 +336,19 @@ class MainActivity : Activity() {
             )
             .setPositiveButton("Enable listening") { _, _ -> requestWakeWordPermissions() }
             .setNegativeButton("Stop listening") { _, _ -> stopWakeWordService() }
-            .setNeutralButton("Cancel", null)
+            .setNeutralButton("View diagnostics") { _, _ -> showWakeWordDiagnostics() }
+            .show()
+    }
+
+    private fun showWakeWordDiagnostics() {
+        val diagnostic = runCatching {
+            java.io.File(filesDir, "astra-wake-diagnostic.txt")
+                .takeIf { it.exists() }?.readText()?.trim()
+        }.getOrNull()
+        AlertDialog.Builder(this)
+            .setTitle("ASTRA wake-word diagnostics")
+            .setMessage(diagnostic ?: "No diagnostic checkpoint has been recorded yet.")
+            .setPositiveButton("OK", null)
             .show()
     }
 
