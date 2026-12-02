@@ -76,6 +76,7 @@ function validProject() {
   if (state.files.length < 1 || state.files.length > LIMITS.files) throw Error("Project must contain 1–30 files.");
   const seen = new Set(); let total = 0;
   for (const file of state.files) {
+    if (!file || typeof file.content !== "string") throw Error("Every project file must contain text.");
     if (!validatePath(file.path)) throw Error("Unsafe or unsupported path: " + file.path);
     if (seen.has(file.path.toLowerCase())) throw Error("Duplicate file path: " + file.path);
     const size = encoder.encode(file.content).byteLength;
@@ -193,7 +194,7 @@ $("project-name").addEventListener("input", () => setStatus("Project name change
 
 $("ask-astra").addEventListener("click", async () => {
   const prompt = $("astra-prompt").value.trim();
-  if (prompt.length < 8) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
+  if (prompt.length < 8 || prompt.length > 350) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
   const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
   if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
   $("ask-astra").disabled = true; $("astra-result").textContent = "ASTRA is planning your website…";
