@@ -124,7 +124,7 @@ begin
     seen_paths := array_append(seen_paths, lower(file_path));
   end loop;
 
-  if not ('.html' = lower(substring(entry_path from '\.[^.]+$')))
+  if lower(entry_path) not like '%.html'
      or not (lower(entry_path) = any(seen_paths)) then
     raise exception 'Project entry must be an included HTML file';
   end if;
