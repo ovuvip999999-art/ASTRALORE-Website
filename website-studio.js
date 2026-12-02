@@ -366,7 +366,7 @@ async function importProjectZip(file) {
     state.projectId = crypto.randomUUID();
     state.cloudId = null;
     state.active = "index.html";
-    const baseName = file.name.replace(/\\.zip$/i, "").replace(/[_-]+/g, " ").trim();
+    const baseName = file.name.replace(/\.zip$/i, "").replace(/[_-]+/g, " ").trim();
     $("project-name").value = (baseName || "Imported website").slice(0, 80);
     await storeProject();
     render();
