@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createToolRegistry } from "./tool-registry.mjs";
 import {
   createDeterministicToolPlan,
+  createModelAssistedToolPlan,
   executeToolPlan,
   parseToolPlan,
   validateToolPlan
@@ -62,6 +63,83 @@ test("does not execute when permission is absent and stops after a failed step",
   assert.equal(result.ok, false);
   assert.equal(result.results[0].ok, false);
   assert.equal(getCalls(), 0);
+});
+
+test("model-assisted planner refines only deterministic read-only candidates", async () => {
+  const { registry } = registryWithTools();
+  registry.register({
+    id: "calculator", name: "Calculator", description: "Evaluates arithmetic.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.expression === "string"
+      ? { expression: input.expression } : null,
+    handler: async input => input.expression
+  });
+  const fallback = { steps: [
+    { tool: "calculator", input: { expression: "(2+3)*4" } },
+    { tool: "web_search", input: { query: "latest astronomy discoveries" } }
+  ] };
+  let receivedPrompt = "";
+  const planned = await createModelAssistedToolPlan({
+    query: "Calculate (2+3)*4 and search for latest astronomy discoveries",
+    candidatePlan: fallback,
+    registry,
+    generate: async prompt => {
+      receivedPrompt = prompt;
+      return JSON.stringify({ steps: [
+        { tool: "web_search", input: { query: "latest astronomy discoveries" } },
+        { tool: "calculator", input: { expression: "(2+3)*4" } }
+      ] });
+    }
+  });
+  assert.deepEqual(planned.steps.map(step => step.tool), ["web_search", "calculator"]);
+  assert.match(receivedPrompt, /untrusted data/);
+});
+
+test("model-assisted planner falls back on malformed, expanded, incomplete or failed plans", async () => {
+  const { registry } = registryWithTools();
+  registry.register({
+    id: "calculator", name: "Calculator", description: "Evaluates arithmetic.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.expression === "string"
+      ? { expression: input.expression } : null,
+    handler: async input => input.expression
+  });
+  const fallback = { steps: [
+    { tool: "calculator", input: { expression: "2+2" } },
+    { tool: "web_search", input: { query: "space news" } }
+  ] };
+  for (const generate of [
+    async () => "not json",
+    async () => JSON.stringify({ steps: [
+      { tool: "calculator", input: { expression: "2+2" } },
+      { tool: "send_email", input: { to: "x" } }
+    ] }),
+    async () => JSON.stringify({ steps: [
+      { tool: "calculator", input: { expression: "2+2" } }
+    ] }),
+    async () => { throw new Error("planner unavailable"); }
+  ]) {
+    assert.deepEqual(await createModelAssistedToolPlan({
+      query: "calculate and search",
+      candidatePlan: fallback,
+      registry,
+      generate
+    }), fallback);
+  }
+});
+
+test("model planner skips extra inference for single-tool and empty plans", async () => {
+  const { registry } = registryWithTools();
+  let calls = 0;
+  const generate = async () => { calls++; return '{"steps":[]}'; };
+  const single = { steps: [{ tool: "web_search", input: { query: "space news" } }] };
+  assert.deepEqual(await createModelAssistedToolPlan({
+    query: "search space news", candidatePlan: single, registry, generate
+  }), single);
+  assert.deepEqual(await createModelAssistedToolPlan({
+    query: "hello", candidatePlan: { steps: [] }, registry, generate
+  }), { steps: [] });
+  assert.equal(calls, 0);
 });
 
 test("deterministic planner decomposes bounded compound read-only requests", () => {
