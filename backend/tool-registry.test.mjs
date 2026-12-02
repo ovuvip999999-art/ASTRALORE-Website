@@ -21,6 +21,22 @@ test("registers and describes only enabled tools without exposing handlers", () 
   assert.equal("handler" in catalog[0], false);
 });
 
+test("supports trusted runtime enable and disable controls", () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "read_notes", name: "Read notes", description: "Reads user notes.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: () => ({}), handler: async () => "ok"
+  });
+  assert.equal(registry.describe().length, 1);
+  assert.equal(registry.setEnabled("read_notes", false), true);
+  assert.equal(registry.describe().length, 0);
+  assert.equal(registry.describe({ includeDisabled: true })[0].enabled, false);
+  assert.equal(registry.setEnabled("missing_tool", true), false);
+  assert.equal(registry.setEnabled("read_notes", true), true);
+  assert.equal(registry.describe().length, 1);
+});
+
 test("rejects duplicate ids and invalid permission declarations", () => {
   const registry = createToolRegistry();
   const definition = {
