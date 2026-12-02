@@ -90,6 +90,7 @@ jobs:
         run: |
           node --check backend/tool-registry.mjs
           node --check backend/tool-planner.mjs
+          node --check backend/local-tools.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
         run: |
