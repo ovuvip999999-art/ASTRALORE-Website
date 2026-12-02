@@ -1458,6 +1458,11 @@ function renderAnswer(container, text) {
     const typing = addMessage("Receiving signal…", "bot");
     typing.classList.add("astra-message-loading");
 
+    // These values are also needed by the catch handler. Keep them in the
+    // function scope so a failed network/model request can be shown to the user.
+    let queueAssistantPersisted = false;
+    let persistedQueueReply = "";
+
     try {
       const typingContent = typing.querySelector(".astra-message-content");
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
@@ -1469,8 +1474,6 @@ function renderAnswer(container, text) {
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
-      let queueAssistantPersisted = false;
-      let persistedQueueReply = "";
       if (data.queueRequest) {
         if (data.queueRequest.operation !== "create") {
           throw new Error("ASTRA returned an unsupported queue request.");
