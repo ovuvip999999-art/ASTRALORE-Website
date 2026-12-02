@@ -36,11 +36,36 @@
       </div>
       <div class="astra-voice-stage-brand">ASTRA <span>AI</span></div>
       <p class="astra-voice-stage-status" aria-live="polite">READY</p>
-      <p class="astra-voice-stage-hint">TAP THE CLOSE BUTTON TO END</p>
+      <div class="astra-voice-presets" role="group" aria-label="Preview ASTRA voice styles">
+        <button type="button" data-voice-style="natural" aria-pressed="true">NATURAL</button>
+        <button type="button" data-voice-style="warm" aria-pressed="false">WARM</button>
+        <button type="button" data-voice-style="cinematic" aria-pressed="false">CINEMATIC</button>
+      </div>
+      <p class="astra-voice-stage-hint">PREVIEW A STYLE · CLOSE TO END</p>
     </div>`;
   document.body.appendChild(voiceStage);
   const stageStatus = voiceStage.querySelector(".astra-voice-stage-status");
   const stageClose = voiceStage.querySelector(".astra-voice-stage-close");
+  const voicePresetButtons = [...voiceStage.querySelectorAll("[data-voice-style]")];
+  let selectedVoiceStyle = "natural";
+  voicePresetButtons.forEach(button => button.addEventListener("click", () => {
+    selectedVoiceStyle = button.dataset.voiceStyle || "natural";
+    voicePresetButtons.forEach(item => {
+      const selected = item === button;
+      item.classList.toggle("is-selected", selected);
+      item.setAttribute("aria-pressed", selected ? "true" : "false");
+    });
+    if (nativeAvailable && typeof window.AstraNativeVoice.previewVoice === "function") {
+      window.AstraNativeVoice.previewVoice(selectedVoiceStyle);
+    } else if ("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function") {
+      window.speechSynthesis.cancel();
+      const sample = new SpeechSynthesisUtterance("Hello. I'm ASTRA. Let's explore something extraordinary together.");
+      sample.lang = "en-IN";
+      sample.pitch = selectedVoiceStyle === "warm" ? 0.94 : selectedVoiceStyle === "cinematic" ? 0.90 : 1;
+      sample.rate = selectedVoiceStyle === "warm" ? 0.92 : selectedVoiceStyle === "cinematic" ? 0.96 : 0.98;
+      window.speechSynthesis.speak(sample);
+    }
+  }));
 
   function showVoiceStage(state = "listening") {
     voiceStage.hidden = false;
@@ -226,6 +251,9 @@
     if (nativeAvailable) {
       setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");
+      if (typeof window.AstraNativeVoice.setVoiceStyle === "function") {
+        window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
+      }
       window.AstraNativeVoice.speak(spoken.slice(0, 12000));
       return;
     }
