@@ -2134,3 +2134,122 @@ body.astra-assistant-mode .astra-composer #astraVoiceMic::before {
   box-shadow:0 0 18px rgba(159,126,255,.2);
 }
 .astra-voice-presets button:active { transform:scale(.96); }
+
+
+/* ASTRA composer row refinement: attachment, message, microphone and send stay aligned. */
+.astra-composer {
+  display:flex;
+  flex-wrap:nowrap !important;
+  align-items:center;
+  gap:8px;
+}
+.astra-composer .astra-attach-button {
+  order:0;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px;
+  height:42px !important;
+  padding:0;
+  display:grid;
+  place-items:center;
+}
+.astra-composer textarea {
+  order:1;
+  flex:1 1 0 !important;
+  width:0;
+  min-width:0;
+  min-height:42px;
+  max-height:120px;
+  padding:10px 2px;
+  resize:none;
+}
+.astra-composer #astraVoiceMic,
+body.astra-assistant-mode .astra-composer #astraVoiceMic {
+  order:2;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px !important;
+  max-width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:1px solid rgba(190,166,255,.55);
+  border-radius:50% !important;
+  display:grid;
+  place-items:center;
+  background:rgba(142,108,218,.2);
+  box-shadow:none;
+  font-size:0 !important;
+}
+.astra-composer #astraVoiceMic svg {
+  width:21px !important;
+  height:21px !important;
+}
+.astra-composer button[type="submit"] {
+  order:3;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px;
+  height:42px !important;
+  padding:0;
+}
+@media (max-width:560px) {
+  .astra-composer {
+    flex-wrap:nowrap !important;
+    gap:6px;
+    padding:7px;
+  }
+  .astra-composer .astra-attach-button,
+  .astra-composer #astraVoiceMic,
+  .astra-composer button[type="submit"] {
+    flex-basis:38px !important;
+    width:38px !important;
+    min-width:38px !important;
+    max-width:38px !important;
+    height:38px !important;
+    min-height:38px !important;
+    border-radius:12px !important;
+  }
+  .astra-composer #astraVoiceMic { border-radius:50% !important; }
+  .astra-composer textarea {
+    flex:1 1 0 !important;
+    min-width:0;
+    min-height:38px;
+    padding:8px 1px;
+    font-size:14px;
+  }
+}
+
+/* Smooth slide-and-fade entrance for the three-dot navigation drawer. */
+.astra-sidebar {
+  transform:translateX(-22px);
+  opacity:0;
+  will-change:transform,opacity;
+}
+body.astra-menu-open .astra-sidebar {
+  animation:astra-menu-drawer-in .32s cubic-bezier(.2,.8,.2,1) both;
+}
+body.astra-menu-open::after {
+  animation:astra-menu-backdrop-in .24s ease-out both;
+}
+body.astra-menu-open .astra-menu-toggle {
+  transform:rotate(90deg) scale(1.04);
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s;
+}
+.astra-menu-toggle {
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s;
+}
+@keyframes astra-menu-drawer-in {
+  from { opacity:0; transform:translateX(-22px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes astra-menu-backdrop-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.astra-menu-open .astra-sidebar,
+  body.astra-menu-open::after { animation:none; }
+  .astra-menu-toggle { transition:none; }
+}
