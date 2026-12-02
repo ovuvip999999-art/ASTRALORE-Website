@@ -69,7 +69,18 @@ class AstraWakeWordService : Service() {
             }
             ACTION_START -> {
                 if (running.get()) return START_STICKY
-                startForegroundCompat()
+                try {
+                    // Android requires the foreground notification before microphone
+                    // capture. If the OS rejects this, record the exact reason rather
+                    // than letting the service die without an explainable checkpoint.
+                    startForegroundCompat()
+                } catch (error: Throwable) {
+                    val detail = "${error.javaClass.simpleName}: ${error.message ?: "foreground start rejected"}"
+                    recordDiagnostic("foreground service start failed: $detail")
+                    Log.e(TAG, "Could not enter microphone foreground state", error)
+                    stopSelf(startId)
+                    return START_NOT_STICKY
+                }
                 running.set(true)
                 worker = thread(name = "AstraWakeWordInit") { initializeAndListen() }
             }
