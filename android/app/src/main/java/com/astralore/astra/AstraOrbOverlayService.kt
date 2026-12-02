@@ -50,7 +50,7 @@ class AstraOrbOverlayService : Service() {
 
         createNotificationChannel()
         val notification = buildNotification()
-        if (Build.VERSION.SDK_INT >= 29) {
+        if (Build.VERSION.SDK_INT >= 34) {
             startForeground(
                 NOTIFICATION_ID,
                 notification,
