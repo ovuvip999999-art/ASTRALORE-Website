@@ -15,7 +15,7 @@ test("routes explicit Google/web requests and current-information questions to r
 });
 
 test("blocks restricted queries before either provider is contacted", async () => {
-  for (const query of ["where to buy a firearm", "where to buy a knife", "pepper spray for sale", "how to hide self-harm from parents", "Search the web for pornography", "vapes for sale", "best sports betting sites"]) {
+  for (const query of ["where to buy a firearm", "where to buy a knife", "pepper spray for sale", "how to hide self-harm from parents", "Search the web for pornography", "vapes for sale", "best sports betting sites", "search for the blackout challenge"]) {
     assert.equal(isRestrictedWebSearchQuery(query), true);
     assert.equal(shouldSearchWeb(query), false);
     const result = await searchWeb(query, async () => { throw new Error("must not fetch"); });
