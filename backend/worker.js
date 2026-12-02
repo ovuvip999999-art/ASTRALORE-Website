@@ -5,6 +5,7 @@ import { forwardQueueAction } from "./queue-proxy.mjs";
 import { moderateCreativePrompt } from "./creative-safety.js";
 import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
+import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -687,6 +688,17 @@ export default {
     const skillLoad = await loadEnabledSkills(env, authorization, authenticatedUser.id);
     const activeSkills = skillLoad.skills;
 
+    // Search only explicit or time-sensitive safe questions. Provider failures are
+    // non-fatal so ordinary chat continues to work without live search.
+    const webSearchRequested = Boolean(message && shouldSearchWeb(message));
+    const webSearch = webSearchRequested
+      ? await searchWeb(message)
+      : { status: "not_requested", results: [] };
+    const webSearchContext = formatWebContext(webSearch.results);
+    const webSearchNotice = webSearchRequested && webSearch.status !== "available"
+      ? "\\n\\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
+      : "";
+
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
     const savedMemories = Array.isArray(body.memory)
       ? body.memory.filter(item => typeof item === "string").slice(0, 30).map(item => item.trim().slice(0, 240)).filter(Boolean)
@@ -723,7 +735,7 @@ export default {
           "<user_skill_content>\n" + skill.content.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "\n</user_skill_content>"
         ).join("\n\n")
       : "";
-    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext;
+    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + webSearchNotice;
     const userContent = image
       ? [
           { type: "text", text: userText },
