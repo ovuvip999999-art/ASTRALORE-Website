@@ -7,7 +7,31 @@ import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
 
-class AstraVoiceInteractionService : VoiceInteractionService()
+class AstraVoiceInteractionService : VoiceInteractionService() {
+    override fun onCreate() {
+        super.onCreate()
+        activeInstance = this
+    }
+
+    override fun onDestroy() {
+        if (activeInstance === this) activeInstance = null
+        super.onDestroy()
+    }
+
+    companion object {
+        @Volatile private var activeInstance: AstraVoiceInteractionService? = null
+
+        fun showAssistantFromWakeWord(): Boolean {
+            val service = activeInstance ?: return false
+            return try {
+                service.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_ASSIST)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+    }
+}
 
 class AstraVoiceInteractionSessionService : VoiceInteractionSessionService() {
     override fun onNewSession(args: Bundle): VoiceInteractionSession {
