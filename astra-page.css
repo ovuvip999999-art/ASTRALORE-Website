@@ -2027,3 +2027,14 @@ body.astra-assistant-mode .astra-composer #astraVoiceMic svg {
     min-height: 42px !important;
   }
 }
+
+/* Voice-reactive stage and distinct microphone states. */
+.astra-voice-orb{transition:filter 45ms linear,scale 45ms linear}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb{box-shadow:0 0 30px #9b77f899,0 0 75px #4edce977,inset 0 0 30px #ffffff77}
+.astra-composer #astraVoiceMic[data-voice-state="listening"]{color:#ffb6d4;border-color:#ef8dbb}
+.astra-composer #astraVoiceMic[data-voice-state="speaking"]{color:#8ff2ef;border-color:#65dcd8}
+.astra-composer #astraVoiceMic[data-voice-state="thinking"]{color:#c9b4ff;border-color:#a88bea}
+.astra-composer #astraVoiceMic.is-speaking{box-shadow:0 0 15px #53d9dc55}
+.astra-composer #astraVoiceMic.is-thinking svg{animation:astra-mic-think 1s linear infinite}
+@keyframes astra-mic-think{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.astra-composer #astraVoiceMic.is-thinking svg{animation:none}}
