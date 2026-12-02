@@ -1548,7 +1548,7 @@ function renderAnswer(container, text) {
         }
         if (item.tool === "web_search" && item.providers) {
           const providers = document.createElement("small");
-          const names = { google: "Google", tavily: "Tavily" };
+          const names = { google_search: "Google Search", tavily: "Tavily" };
           providers.textContent = "Providers: " + Object.entries(item.providers)
             .map(([key, value]) => (names[key] || key) + " " + value.replaceAll("_", " "))
             .join(" · ");
