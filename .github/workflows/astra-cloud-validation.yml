@@ -89,6 +89,7 @@ jobs:
       - name: Check ASTRA tool and search module syntax
         run: |
           node --check backend/tool-registry.mjs
+      - run: node --check backend/tool-planner.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
         run: |
