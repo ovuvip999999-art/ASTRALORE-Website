@@ -21,8 +21,6 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 import java.io.FileOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
 import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
@@ -47,7 +45,6 @@ class AstraWakeWordService : Service() {
         private const val TAG = "AstraWakeWord"
         private const val RATE = 16000
         private const val MODEL_DIR = "astra-kws-en"
-        private const val BASE = "https://huggingface.co/mobilebytesensei/sherpa-onnx-kws-zipformer-gigaspeech-3.3M/resolve/main/"
         private val MODEL_FILES = listOf(
             "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx" to "7d5a25fbc14b423074fe0c58e1be388ccf3f1a815c649980232a0c47f81875e4",
             "decoder-epoch-12-avg-2-chunk-16-left-64.onnx" to "f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3",
@@ -131,7 +128,7 @@ class AstraWakeWordService : Service() {
                 Log.i(TAG, "Preparing model ${index + 1}/${MODEL_FILES.size}: $name")
                 val target = File(dir, name)
                 if (!target.exists() || sha256(target) != sha) {
-                    downloadVerified(name, sha, target)
+                    installBundledModel(name, sha, target)
                 }
             }
             if (!running.get()) return
@@ -187,38 +184,27 @@ class AstraWakeWordService : Service() {
         }
     }
 
-    private fun downloadVerified(name: String, expectedSha: String, target: File) {
-        // Request original bytes; encoded CDN/proxy responses cannot pass SHA-256.
-        val connection = (URL(BASE + name + "?download=true").openConnection() as HttpURLConnection).apply {
-            connectTimeout = 30000
-            readTimeout = 90000
-            instanceFollowRedirects = true
-            useCaches = false
-            setRequestProperty("User-Agent", "ASTRA-Android")
-            setRequestProperty("Accept-Encoding", "identity")
-            setRequestProperty("Cache-Control", "no-cache")
-        }
+    private fun installBundledModel(name: String, expectedSha: String, target: File) {
+        if (target.exists() && sha256(target) == expectedSha) return
+
+        // Model files are downloaded and verified in CI, then bundled in the APK.
+        // This avoids device-side CDN/proxy responses silently serving different bytes.
         val temp = File(target.parentFile, "$name.part")
         try {
-            connection.connect()
-            if (connection.responseCode !in 200..299) {
-                throw IllegalStateException("Model download returned HTTP ${connection.responseCode}")
-            }
-            connection.inputStream.use { input ->
+            assets.open("astra-kws-en/$name").use { input ->
                 FileOutputStream(temp).use { output -> input.copyTo(output) }
             }
             val actualSha = sha256(temp)
             if (actualSha != expectedSha) {
                 throw SecurityException(
-                    "BAD MODEL: ${temp.length()} bytes; SHA-256 ${actualSha}; expected ${expectedSha}"
+                    "BUNDLED MODEL INVALID: $name; ${temp.length()} bytes; SHA-256 ${actualSha}; expected ${expectedSha}"
                 )
             }
             if (!temp.renameTo(target)) {
                 target.delete()
-                if (!temp.renameTo(target)) throw IllegalStateException("Could not install model file")
+                if (!temp.renameTo(target)) throw IllegalStateException("Could not install bundled model: $name")
             }
         } finally {
-            connection.disconnect()
             temp.delete()
         }
     }
