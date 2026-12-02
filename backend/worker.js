@@ -1044,10 +1044,11 @@ export default {
     );
     const availableToolIds = new Set(availableTools.map(tool => tool.id));
     const toolCatalogContext = formatToolCatalog(availableTools);
-    const googleReadRequested = createDeterministicToolPlan({ searchRequested: false, query: message }).steps
-      .some(step => ["gmail_search", "calendar_events"].includes(step.tool));
+    const initialToolIntents = createDeterministicToolPlan({ searchRequested: false, query: message }).steps;
+    const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
+    const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
     const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
-    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && (!googleReadRequested || explicitWebSearch));
+    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message
@@ -1060,6 +1061,12 @@ export default {
     );
     const googleToolAvailabilityContext = googleToolsNotGranted
       ? "\n\nGOOGLE ACCESS NOTICE: ASTRA did not access Gmail or Calendar because the matching plugin is disabled or its account.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins and Connected Apps. Do not imply any private data was read."
+      : "";
+    const githubToolsNotGranted = detectedToolPlan.steps.some(step =>
+      ["github_repo_search", "github_repo_details"].includes(step.tool) && !availableToolIds.has(step.tool)
+    );
+    const githubToolAvailabilityContext = githubToolsNotGranted
+      ? "\\n\\nGITHUB PLUGIN NOTICE: ASTRA did not search GitHub because the requested GitHub plugin is disabled or its network.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins. Do not imply any repository data was read."
       : "";
     let toolPlan = candidateToolPlan;
 
@@ -1174,7 +1181,7 @@ export default {
           "<user_skill_content>\n" + skill.content.replace(/</g, "&lt;").replace(/>/g, "&gt;") + "\n</user_skill_content>"
         ).join("\n\n")
       : "";
-    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice + googleToolAvailabilityContext;
+    const userText = (message || (document ? "Please read and summarise the attached document." : "Please analyse the attached image and describe its contents.")) + documentContext + webSearchContext + localToolContext + webSearchNotice + googleToolAvailabilityContext + githubToolAvailabilityContext;
     const userContent = image
       ? [
           { type: "text", text: userText },
