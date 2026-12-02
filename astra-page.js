@@ -1554,6 +1554,20 @@ function renderAnswer(container, text) {
             .join(" · ");
           row.appendChild(providers);
         }
+        if (item.tool === "web_search" && typeof item.searchSuggestionsHtml === "string" && item.searchSuggestionsHtml.length) {
+          const suggestions = document.createElement("iframe");
+          suggestions.title = "Google Search suggestions";
+          suggestions.setAttribute("sandbox", "");
+          suggestions.referrerPolicy = "no-referrer";
+          suggestions.loading = "lazy";
+          suggestions.style.width = "100%";
+          suggestions.style.height = "112px";
+          suggestions.style.border = "0";
+          suggestions.style.borderRadius = "8px";
+          suggestions.style.background = "transparent";
+          suggestions.srcdoc = item.searchSuggestionsHtml.slice(0, 5000);
+          row.appendChild(suggestions);
+        }
         if (Array.isArray(item.sources)) item.sources.slice(0, 4).forEach(source => {
           let url;
           try { url = new URL(source.url); } catch { return; }
