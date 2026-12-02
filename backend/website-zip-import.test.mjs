@@ -74,8 +74,22 @@ test("rejects unsafe path names and malformed local metadata", () => {
   assert.throws(() => readWebsiteZip(broken), /metadata do not match/);
 });
 
-test("rejects invalid UTF-8 file contents", () => {
+test("rejects invalid UTF-8 file contents after checksum validation", () => {
   const bytes = fixture();
-  bytes[30 + "index.html".length] = 0xff;
+  const view = new DataView(bytes.buffer);
+  const dataOffset = 30 + "index.html".length;
+  bytes[dataOffset] = 0xff;
+  const crc = (input) => {
+    let value = 0xffffffff;
+    for (const byte of input) {
+      value ^= byte;
+      for (let bit = 0; bit < 8; bit++) value = (value >>> 1) ^ (0xedb88320 & -(value & 1));
+    }
+    return (value ^ 0xffffffff) >>> 0;
+  };
+  const checksum = crc(bytes.subarray(dataOffset, dataOffset + view.getUint32(18, true)));
+  view.setUint32(14, checksum, true);
+  const central = view.getUint32(bytes.length - 6, true);
+  view.setUint32(central + 16, checksum, true);
   assert.throws(() => readWebsiteZip(bytes), /not valid UTF-8 text/);
 });
