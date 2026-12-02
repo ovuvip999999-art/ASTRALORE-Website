@@ -121,12 +121,17 @@ class AstraWakeWordService : Service() {
         // Persist meaningful stage changes so the last checkpoint survives a native process crash.
         runCatching {
             File(filesDir, "astra-wake-diagnostic.txt")
-                .writeText("${System.currentTimeMillis()} | $stage\n")
+                .appendText("${System.currentTimeMillis()} | $stage\n")
         }
         Log.i(TAG, "DIAGNOSTIC_STAGE: $stage")
     }
 
     private fun initializeAndListen() {
+        runCatching {
+            File(filesDir, "astra-wake-diagnostic.txt").writeText(
+                "ASTRA WAKE-WORD DIAGNOSTIC\ntime=${System.currentTimeMillis()}\n"
+            )
+        }
         recordDiagnostic("service worker started")
         try {
             val dir = File(filesDir, MODEL_DIR).apply { mkdirs() }
@@ -155,6 +160,7 @@ class AstraWakeWordService : Service() {
             if (keywordFile.length() == 0L) {
                 throw IllegalStateException("ASTRA keyword file is empty")
             }
+            recordDiagnostic("configured keyword tokens: ${keywordFile.readText().trim().take(160)}")
 
             updateNotification("Loading private wake-word detector…")
             recordDiagnostic("about to construct Sherpa KeywordSpotter")
@@ -259,7 +265,9 @@ class AstraWakeWordService : Service() {
                 activeStream.acceptWaveform(samples, sampleRate = RATE)
                 if (!diagnosticFirstWaveform) {
                     diagnosticFirstWaveform = true
-                    recordDiagnostic("first microphone frame accepted by Sherpa")
+                    val peak = samples.maxOfOrNull { kotlin.math.abs(it) } ?: 0f
+                    val rms = kotlin.math.sqrt(samples.sumOf { (it * it).toDouble() } / samples.size).toFloat()
+                    recordDiagnostic("first microphone frame accepted: samples=$count peak=$peak rms=$rms")
                 }
                 while (true) {
                     val ready = activeSpotter.isReady(activeStream)
