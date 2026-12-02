@@ -59,6 +59,20 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       }));
   }
 
+  function validate(id, input) {
+    const tool = tools.get(id);
+    if (!tool || !tool.enabled) return { ok: false, error: "Tool is unavailable." };
+    try {
+      const normalized = tool.validateInput(input);
+      if (normalized === null || normalized === undefined) {
+        return { ok: false, error: "Tool input is invalid." };
+      }
+      return { ok: true, input: normalized };
+    } catch {
+      return { ok: false, error: "Tool input is invalid." };
+    }
+  }
+
   async function execute(id, input, context = {}) {
     const tool = tools.get(id);
     if (!tool || !tool.enabled) return { ok: false, error: "Tool is unavailable." };
@@ -107,7 +121,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     }
   }
 
-  return Object.freeze({ register, describe, execute });
+  return Object.freeze({ register, describe, validate, execute });
 }
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
