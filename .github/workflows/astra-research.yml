@@ -7,7 +7,9 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
-      - "backend/github-public.mjs"\n      - "backend/github-public.test.mjs"\n      - "backend/web-search.mjs"
+      - "backend/github-public.mjs"
+      - "backend/github-public.test.mjs"
+      - "backend/web-search.mjs"
       - "backend/web-search.test.mjs"
       - "backend/tool-registry.mjs"
       - "backend/tool-registry.test.mjs"
@@ -27,7 +29,8 @@ jobs:
           node-version: 22
       - name: Check research and Worker syntax
         run: |
-          node --check backend/github-public.mjs\n          node --check backend/web-search.mjs
+          node --check backend/github-public.mjs
+          node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
