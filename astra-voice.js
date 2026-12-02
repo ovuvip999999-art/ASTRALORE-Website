@@ -273,9 +273,11 @@
     const level = Math.max(0, Math.min(1, Number(event.detail?.level) || 0));
     const orb = voiceStage.querySelector(".astra-voice-orb");
     if (orb && !voiceStage.hidden) {
-      orb.style.scale = (1 + level * 0.18).toFixed(3);
-      orb.style.filter = "brightness(" + (1 + level * 0.7).toFixed(2) + ")";
-      orb.style.setProperty("--voice-energy", level.toFixed(3));
+      const energy = Math.max(level, 0.035);
+      orb.style.scale = (1 + energy * 0.48).toFixed(3);
+      orb.style.filter = "brightness(" + (1 + energy * 1.35).toFixed(2) + ") saturate(" + (1 + energy * 0.8).toFixed(2) + ")";
+      orb.style.setProperty("--voice-energy", energy.toFixed(3));
+      orb.style.boxShadow = "0 0 " + (24 + energy * 95).toFixed(0) + "px #9b77f8, 0 0 " + (55 + energy * 140).toFixed(0) + "px #4edce9aa, inset 0 0 " + (24 + energy * 55).toFixed(0) + "px #ffffff88";
     }
   });
 
@@ -288,16 +290,7 @@
       setStatus(message || "VOICE READY");
       return;
     }
-    if (/BARGE-IN READY/i.test(message)) {
-      listening = true;
-      setButton("ASTRA IS SPEAKING", true);
-      if (stageStatus) stageStatus.textContent = "SPEAKING · YOU CAN INTERRUPT";
-      voiceStage.dataset.state = "speaking";
-    } else if (/USER INTERRUPTED/i.test(message)) {
-      listening = false;
-      setButton("ASTRA IS THINKING", true);
-      setStatus("PROCESSING YOUR INTERRUPTION");
-    } else if (/LISTENING/i.test(message)) {
+    if (/LISTENING/i.test(message)) {
       listening = true;
       setButton("IN CALL · LISTENING", true);
       setStatus(message);
