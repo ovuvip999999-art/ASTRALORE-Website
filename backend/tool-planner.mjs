@@ -82,14 +82,14 @@ function cleanExpression(value) {
 }
 
 function extractCalculation(query) {
-  const explicit = query.match(/(?:calculate|compute|solve|what is)\s+(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find|count|analy[sz]e)|[?!.]*$)/i);
+  const explicit = query.match(/(?:calculate|compute|solve|what is)\s+(.+?)(?=\s+(?:(?:and|then|also)\s+)*(?:search|look up|find|count|analy[sz]e)|[?!.]*$)/i);
   if (explicit) return cleanExpression(explicit[1]);
   const bare = query.match(/^([0-9\s()+\-*/^.]{1,120})[?!.]*$/);
   return bare ? cleanExpression(bare[1]) : null;
 }
 
 function extractTextForAnalysis(query) {
-  const match = query.match(/(?:count|analy[sz]e)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*:?\s*(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find|count|analy[sz]e)|$)/i);
+  const match = query.match(/(?:count|analy[sz]e)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*:?\s*(.+?)(?=\s+(?:(?:and|then|also)\s+)*(?:search|look up|find|count|analy[sz]e)|$)/i);
   return match?.[1]?.trim().slice(0, 5000) || null;
 }
 
