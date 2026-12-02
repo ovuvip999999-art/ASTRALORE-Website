@@ -343,9 +343,9 @@ class MainActivity : Activity() {
               if (!window.__astraOrbVoiceCommandsInstalled) {
                 window.__astraOrbVoiceCommandsInstalled = true;
                 document.addEventListener('astra:native-voice-transcript', function(event) {
-                  const spoken = String(event.detail && event.detail.transcript || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\\s+/g, ' ').trim();
-                  const hideCommand = /\\b(hide|remove|close|stop|dismiss)\\b.{0,35}\\b(you|yourself|the)?\\s*(floating )?orb\\b/.test(spoken) || /\\borb\\b.{0,25}\\b(hide|remove|close|stop|dismiss)\\b/.test(spoken) || /\\bdisappear\\b/.test(spoken);
-                  const showCommand = /\\b(show|display|restore|bring back)\\b.{0,35}\\b(the )?(floating )?orb\\b/.test(spoken) || /\\borb\\b.{0,25}\\b(show|display|restore)\\b/.test(spoken);
+                  const spoken = String(event.detail && event.detail.transcript || '').toLowerCase().replace(/[^a-z0-9 ]/g, ' ').replace(/\s+/g, ' ').trim();
+                  const hideCommand = /\b(hide|remove|close|stop|dismiss)\b.{0,35}\b(you|yourself|the)?\s*(floating )?orb\b/.test(spoken) || /\borb\b.{0,25}\b(hide|remove|close|stop|dismiss)\b/.test(spoken) || /\b(hide|remove) yourself\b/.test(spoken) || /\b(disappear|go away)\b/.test(spoken);
+                  const showCommand = /\b(show|display|restore|bring back)\b.{0,35}\b(the )?(floating )?orb\b/.test(spoken) || /\borb\b.{0,25}\b(show|display|restore)\b/.test(spoken) || /\bcome back\b/.test(spoken);
                   if (hideCommand && window.AstraNativeVoice) { window.AstraNativeVoice.stopOrb(); event.stopImmediatePropagation(); }
                   else if (showCommand && window.AstraNativeVoice) { window.AstraNativeVoice.showOrb(); event.stopImmediatePropagation(); }
                 }, true);
