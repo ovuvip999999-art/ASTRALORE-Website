@@ -112,7 +112,9 @@ export async function createModelAssistedToolPlan({
   const inputHints = {
     web_search: { query: "A concise search query extracted from the user's request." },
     calculator: { expression: "A mathematical expression using supported arithmetic only." },
-    text_analyze: { text: "The exact user-provided text to analyze." }
+    text_analyze: { text: "The exact user-provided text to analyze." },
+    gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
+    calendar_events: { maxResults: 5 }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
@@ -166,6 +168,17 @@ function extractTextForAnalysis(query) {
   return match?.[1]?.trim().slice(0, 5000) || null;
 }
 
+function extractGmailSearch(query) {
+  const requested = /\b(?:search|find|look\s+up|show|list|check|read)\b.{0,35}\b(?:my\s+)?(?:gmail|emails?|messages?)\b|\b(?:my\s+)?(?:gmail|emails?)\b.{0,35}\b(?:search|find|latest|recent)\b/i.test(query);
+  if (!requested) return null;
+  const from = query.match(/\bfrom\s+([a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}|[a-z0-9._-]{2,})/i);
+  if (from) return "from:" + from[1].slice(0, 100);
+  const phrase = query.match(/\b(?:for|about|containing|subject)\s+(.+?)(?=\s+(?:and|then)\s+(?:check|show|list|search|find)\b|[?!.]|$)/i);
+  return (phrase?.[1]?.trim().slice(0, 180) || "newer_than:7d");
+}
+function requestsCalendarEvents(query) {
+  return /\b(?:check|show|list|view|look\s+at|find|what(?:'s|\s+is)\s+on|do\s+i\s+have)\b.{0,45}\b(?:my\s+)?(?:calendar|schedule|events?|meetings?|appointments?)\b|\b(?:upcoming|today|tomorrow)\s+(?:calendar\s+)?(?:events?|meetings?|appointments?)\b/i.test(query);
+}
 function extractSearchQuery(query) {
   const match = query.match(/(?:search(?:\s+the\s+web)?\s+for|look\s+up|find)\s+(.+)$/i);
   return (match?.[1] || query).trim().slice(0, 800);
@@ -191,8 +204,9 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
     steps.push({ tool: "text_analyze", input: { text } });
   }
 
-  if (searchRequested && trimmed.length >= 4) {
-    steps.push({ tool: "web_search", input: { query: extractSearchQuery(trimmed) } });
-  }
+  const gmailQuery = extractGmailSearch(trimmed);
+  if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
+  if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
+  if (searchRequested && trimmed.length >= 4) steps.push({ tool: "web_search", input: { query: extractSearchQuery(trimmed) } });
   return { steps: steps.slice(0, MAX_PLAN_STEPS) };
 }

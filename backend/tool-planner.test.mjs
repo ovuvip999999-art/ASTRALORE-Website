@@ -235,3 +235,18 @@ test("deterministic planner selects calculator and web search when requested", (
     searchRequested: true, query: "latest astronomy news"
   }), { steps: [{ tool: "web_search", input: { query: "latest astronomy news" } }] });
 });
+
+test("deterministic planner selects Gmail only for explicit read requests", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find emails about my NEET exam schedule" }),
+    { steps: [{ tool: "gmail_search", input: { query: "my NEET exam schedule", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Show my latest emails" }),
+    { steps: [{ tool: "gmail_search", input: { query: "newer_than:7d", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Write an email to my teacher" }), { steps: [] });
+});
+test("deterministic planner selects Calendar only for explicit event requests", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "What's on my calendar tomorrow?" }),
+    { steps: [{ tool: "calendar_events", input: { maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Show upcoming meetings" }),
+    { steps: [{ tool: "calendar_events", input: { maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Explain how a calendar works" }), { steps: [] });
+});

@@ -130,3 +130,18 @@ test("registers and executes local calculator and text analysis tools", async ()
   assert.equal(analysis.ok, true);
   assert.equal(analysis.output.words, 3);
 });
+
+test("Google read tools are registered disabled by default and require account.read", async () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] }),
+    google: { gmailSearch: async input => ({ query: input.query }), calendarEvents: async () => ({ events: [] }) }
+  });
+  const catalog = registry.describe({ includeDisabled: true });
+  assert.equal(catalog.find(tool => tool.id === "gmail_search").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "calendar_events").enabled, false);
+  assert.deepEqual(catalog.find(tool => tool.id === "gmail_search").permissions, ["account.read"]);
+  registry.setEnabled("gmail_search", true);
+  assert.equal((await registry.execute("gmail_search", { query: "exam" })).ok, false);
+  const result = await registry.execute("gmail_search", { query: "exam" }, { permissions: ["account.read"] });
+  assert.equal(result.ok, true); assert.equal(result.output.query, "exam");
+});
