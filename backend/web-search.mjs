@@ -104,6 +104,9 @@ async function searchGoogleGrounded(query, fetchImpl, signal, env) {
     return {
       status: results.length ? "available" : "empty",
       reason: results.length ? null : "no_valid_results",
+      searchSuggestionsHtml: typeof (metadata.searchEntryPoint || metadata.search_entry_point)?.renderedContent === "string"
+        ? (metadata.searchEntryPoint || metadata.search_entry_point).renderedContent.slice(0, 5000)
+        : "",
       results
     };
   } catch (error) {
@@ -172,7 +175,8 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
   ]);
   const results = mergeResearchResults([google, tavily]);
   const providers = { google_search: google.status, tavily: tavily.status };
-  if (results.length) return { status: "available", reason: null, providers, results };
+  const searchSuggestionsHtml = typeof google.searchSuggestionsHtml === "string" ? google.searchSuggestionsHtml : "";
+  if (results.length) return { status: "available", reason: null, providers, searchSuggestionsHtml, results };
 
   const failures = [google, tavily].filter(item => item.status === "unavailable");
   const reason = failures.some(item => item.reason === "rate_limited") ? "rate_limited"
@@ -183,6 +187,7 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
     status: failures.length ? "unavailable" : "empty",
     reason,
     providers,
+    searchSuggestionsHtml,
     results: []
   };
 }
