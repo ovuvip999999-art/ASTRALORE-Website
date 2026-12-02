@@ -27,6 +27,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.ValueCallback
 import android.net.Uri
+import android.provider.Settings
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import org.json.JSONObject
@@ -57,6 +58,7 @@ class MainActivity : Activity() {
         private const val REQUEST_DEVICE_AUTH = 7105
         private const val REQUEST_DIAGNOSTIC_EXPORT = 7106
         private const val REQUEST_FIRST_RUN_SETUP = 7107
+        private const val REQUEST_OVERLAY_PERMISSION = 7108
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -339,14 +341,32 @@ class MainActivity : Activity() {
     }
 
     private fun openOrbActivity() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !Settings.canDrawOverlays(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Allow ASTRA floating orb")
+                .setMessage("Android needs your permission to show the ASTRA orb over your home screen and other apps. Enable “Display over other apps” for ASTRA, then return here.")
+                .setNegativeButton("Not now", null)
+                .setPositiveButton("Open settings") { _, _ ->
+                    try {
+                        val settingsIntent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName"))
+                        startActivityForResult(settingsIntent, REQUEST_OVERLAY_PERMISSION)
+                    } catch (_: Exception) {
+                        android.widget.Toast.makeText(this, "Open Android Settings > Apps > ASTRA AI > Display over other apps.", android.widget.Toast.LENGTH_LONG).show()
+                    }
+                }
+                .show()
+            return
+        }
+        startFloatingOrbService()
+    }
+
+    private fun startFloatingOrbService() {
         try {
-            startActivity(Intent(this, AstraOrbActivity::class.java))
+            val serviceIntent = Intent(this, AstraOrbOverlayService::class.java)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) startForegroundService(serviceIntent) else startService(serviceIntent)
+            android.widget.Toast.makeText(this, "ASTRA floating orb started", android.widget.Toast.LENGTH_SHORT).show()
         } catch (error: Exception) {
-            android.widget.Toast.makeText(
-                this,
-                "Could not open ASTRA orb: ${error.message ?: "please retry"}",
-                android.widget.Toast.LENGTH_LONG
-            ).show()
+            android.widget.Toast.makeText(this, "Could not start ASTRA orb: ${error.message ?: "please check overlay permission"}", android.widget.Toast.LENGTH_LONG).show()
         }
     }
 
@@ -815,6 +835,14 @@ class MainActivity : Activity() {
     @Deprecated("Use the platform role request flow; retained for Activity compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_OVERLAY_PERMISSION) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(this)) {
+                startFloatingOrbService()
+            } else {
+                android.widget.Toast.makeText(this, "Overlay permission was not enabled. ASTRA can still open normally inside the app.", android.widget.Toast.LENGTH_LONG).show()
+            }
+            return
+        }
         if (requestCode == REQUEST_DEVICE_AUTH) {
             dispatchDeviceAuthenticationResult(resultCode == RESULT_OK, if (resultCode == RESULT_OK) "DEVICE AUTHENTICATION SUCCESSFUL" else "DEVICE AUTHENTICATION CANCELLED")
             return
