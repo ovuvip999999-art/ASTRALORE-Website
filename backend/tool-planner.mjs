@@ -77,11 +77,15 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   if (typeof query !== "string") return { steps: [] };
   const steps = [];
   const trimmed = query.trim();
-  const calculation = trimmed.match(/(?:calculate|compute|what is|solve)\\s+([0-9\\s()+\\-*/^]{1,120})[?!.]?$/i);
-  const bareExpression = trimmed.match(/^([0-9\\s()+\\-*/^]{1,120})[?!.]?$/);
+  const calculation = trimmed.match(/(?:calculate|compute|what is|solve)\s+([0-9\s()+\\-*/^]{1,120})[?!.]?$/i);
+  const bareExpression = trimmed.match(/^([0-9\s()+\\-*/^]{1,120})[?!.]?$/);
   const expression = calculation?.[1] || bareExpression?.[1];
-  if (expression && /\\d/.test(expression) && /[+*/^()-]/.test(expression)) {
+  if (expression && /\d/.test(expression) && /[+*/^()-]/.test(expression)) {
     steps.push({ tool: "calculator", input: { expression: expression.trim() } });
+  }
+  const textRequest = trimmed.match(/(?:count|analyze|analyse)\\s+(?:the\\s+)?(?:words|characters|sentences|text)\\s+(?:in|of)\\s*[:]?\\s*(.{1,5000})$/i);
+  if (textRequest?.[1]) {
+    steps.push({ tool: "text_analyze", input: { text: textRequest[1] } });
   }
   if (searchRequested && trimmed.length >= 4) {
     steps.push({ tool: "web_search", input: { query: trimmed.slice(0, 800) } });
