@@ -121,10 +121,9 @@ class MainActivity : Activity() {
                 val languageResult = textToSpeech?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 if (languageResult < TextToSpeech.LANG_AVAILABLE) textToSpeech?.language = Locale.getDefault()
 
-                // Give ASTRA a lower, calmer and more conversational baseline.
-                // Actual voice character still depends on the speech engine installed on the phone.
-                textToSpeech?.setPitch(0.82f)
-                textToSpeech?.setSpeechRate(0.92f)
+                // Start with a natural baseline. Voice previews let the user choose a
+                // warmer or more cinematic delivery supported by the installed TTS engine.
+                applyVoiceStyle("natural")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
                     val voices = textToSpeech?.voices.orEmpty()
                     val preferredVoice = voices
@@ -217,12 +216,36 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
         @JavascriptInterface fun closeAssistant() { runOnUiThread { finish() } }
+        @JavascriptInterface fun setVoiceStyle(style: String) {
+            runOnUiThread { applyVoiceStyle(style) }
+        }
+        @JavascriptInterface fun previewVoice(style: String) {
+            runOnUiThread {
+                applyVoiceStyle(style)
+                if (ttsReady) {
+                    val sample = "Hello. I'm ASTRA. Let's explore something extraordinary together."
+                    textToSpeech?.speak(sample, TextToSpeech.QUEUE_FLUSH, Bundle(), "astra-voice-preview")
+                } else {
+                    dispatchVoiceStatus("DEVICE SPEECH ENGINE IS NOT READY")
+                }
+            }
+        }
         @JavascriptInterface fun speak(text: String) {
             runOnUiThread {
                 if (ttsReady) textToSpeech?.speak(text.take(12000), TextToSpeech.QUEUE_FLUSH, Bundle(), "astra-reply")
                 else dispatchVoiceStatus("DEVICE SPEECH ENGINE IS NOT READY")
             }
         }
+    }
+
+    private fun applyVoiceStyle(style: String) {
+        val (pitch, rate) = when (style.lowercase(Locale.ROOT)) {
+            "warm" -> 0.94f to 0.92f
+            "cinematic" -> 0.90f to 0.96f
+            else -> 1.0f to 0.98f
+        }
+        textToSpeech?.setPitch(pitch)
+        textToSpeech?.setSpeechRate(rate)
     }
 
     private fun configureAssistantOverlay() {
