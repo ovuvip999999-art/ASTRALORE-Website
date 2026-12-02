@@ -780,8 +780,14 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_WAKE_WORD_PERMISSIONS) {
             val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val notificationsGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (micGranted && notificationsGranted) ensureAssistantRoleAndStartWakeWord()
-            else dispatchVoiceStatus("WAKE WORD NEEDS MICROPHONE AND NOTIFICATION PERMISSION")
+            if (micGranted) {
+                ensureAssistantRoleAndStartWakeWord()
+                if (!notificationsGranted) {
+                    dispatchVoiceStatus("WAKE WORD CAN RUN, BUT ENABLE ASTRA NOTIFICATIONS TO SEE ITS ONGOING STATUS")
+                }
+            } else {
+                dispatchVoiceStatus("MICROPHONE PERMISSION IS REQUIRED FOR WAKE WORD")
+            }
             return
         }
         if (requestCode == REQUEST_RECORD_AUDIO) {
@@ -837,10 +843,12 @@ class MainActivity : Activity() {
             val granted = hasAssistantRole()
             if (firstRunSetupInProgress) {
                 firstRunSetupInProgress = false
-                if (granted) {
-                    startWakeWordService()
-                } else {
-                    dispatchVoiceStatus("ASTRA MUST BE YOUR DEFAULT ASSISTANT FOR THE WAKE-WORD ORB TO OPEN")
+                // Keep on-device wake-word listening available even if the user
+                // declines the assistant role. The foreground notification can
+                // explain that automatic orb opening needs the role.
+                startWakeWordService()
+                if (!granted) {
+                    dispatchVoiceStatus("WAKE WORD IS ON · SET ASTRA AS DEFAULT ASSISTANT TO OPEN THE ORB")
                 }
             }
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
