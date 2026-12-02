@@ -323,6 +323,32 @@ function resolveLocal(from, raw) {
   }
   return stack.join("/");
 }
+
+function runStaticChecks() {
+  saveEditor();
+  const issues = [];
+  try { validProject(); } catch (error) { issues.push("ERROR: " + error.message); }
+  const htmlFile = state.files.find(file => file.path === "index.html");
+  if (htmlFile) {
+    const doc = new DOMParser().parseFromString(htmlFile.content, "text/html");
+    const references = [
+      ...[...doc.querySelectorAll("script[src]")].map(node => node.getAttribute("src")),
+      ...[...doc.querySelectorAll("link[rel=stylesheet][href]")].map(node => node.getAttribute("href"))
+    ];
+    for (const reference of references) {
+      const local = resolveLocal("index.html", reference);
+      if (local && !state.files.some(file => file.path === local)) issues.push("MISSING: " + reference);
+      else if (!local && reference && !/^(?:#|data:|blob:)/i.test(reference)) issues.push("REVIEW: external asset blocked in preview: " + reference);
+    }
+    if (doc.querySelector("form")) issues.push("REVIEW: forms are disabled in the sandbox.");
+    if (doc.querySelector("iframe,object,embed")) issues.push("REVIEW: embedded content is blocked in the sandbox.");
+    const source = state.files.map(file => file.content).join("\n");
+    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
+  }
+  $("project-checks").textContent = (issues.length ? issues : ["PASS: project structure and local references look consistent."]).join("\n");
+  setStatus(issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")) ? "Static checks found issues" : "Static checks complete", issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")));
+}
+
 function exportFiles() {
   saveEditor(); validProject();
   for (const file of state.files) {
@@ -334,6 +360,24 @@ function exportFiles() {
 }
 $("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
 $("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
+$("project-picker").addEventListener("change", async () => {
+  const value = $("project-picker").value;
+  if (!value) return;
+  try {
+    if (value.startsWith("local:")) await loadLocalProject(value.slice(6));
+    else if (value.startsWith("cloud:")) await loadCloudProject(value.slice(6));
+    await refreshProjectPicker();
+  } catch (error) { setStatus(error.message || "Could not open project", true); }
+});
+$("save-cloud").addEventListener("click", async () => {
+  $("save-cloud").disabled = true;
+  try { await saveCloudProject(); } catch (error) { setStatus(error.message || "Cloud save failed", true); }
+  finally { $("save-cloud").disabled = false; }
+});
+$("delete-project").addEventListener("click", async () => {
+  try { await deleteSelectedProject(); } catch (error) { setStatus(error.message || "Project delete failed", true); }
+});
+$("check-project").addEventListener("click", runStaticChecks);
 $("preview").addEventListener("click", () => {
   try { buildPreview(); } catch (error) { $("preview-state").textContent = error.message; setStatus("Preview blocked", true); }
 });
