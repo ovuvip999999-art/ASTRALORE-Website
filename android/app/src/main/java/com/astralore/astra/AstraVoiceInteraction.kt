@@ -3,6 +3,7 @@ package com.astralore.astra
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.util.Log
 import android.service.voice.VoiceInteractionService
 import android.service.voice.VoiceInteractionSession
 import android.service.voice.VoiceInteractionSessionService
@@ -11,6 +12,7 @@ class AstraVoiceInteractionService : VoiceInteractionService() {
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
+        Log.i("AstraVoiceInteraction", "VoiceInteractionService created and available")
     }
 
     override fun onDestroy() {
@@ -25,8 +27,10 @@ class AstraVoiceInteractionService : VoiceInteractionService() {
             val service = activeInstance ?: return false
             return try {
                 service.showSession(Bundle(), VoiceInteractionSession.SHOW_WITH_ASSIST)
+                Log.i("AstraVoiceInteraction", "showSession request submitted")
                 true
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                Log.e("AstraVoiceInteraction", "showSession request failed", error)
                 false
             }
         }
@@ -46,7 +50,14 @@ private class AstraVoiceInteractionSession(context: Context) : VoiceInteractionS
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             putExtra("astra_voice_activation", true)
         }
-        startVoiceActivity(launch)
-        hide()
+        Log.i("AstraVoiceInteraction", "Assistant session onShow; launching ASTRA activity")
+        try {
+            startVoiceActivity(launch)
+            Log.i("AstraVoiceInteraction", "ASTRA voice activity launch submitted")
+        } catch (error: Exception) {
+            Log.e("AstraVoiceInteraction", "ASTRA voice activity launch failed", error)
+        } finally {
+            hide()
+        }
     }
 }
