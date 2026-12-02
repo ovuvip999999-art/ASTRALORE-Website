@@ -1533,6 +1533,18 @@ function renderAnswer(container, text) {
           count.textContent = item.resultCount + " source(s) returned";
           row.appendChild(count);
         }
+        if (item.tool === "web_search" && item.status !== "completed" && item.reason) {
+          const reasonLabels = {
+            rate_limited: "Provider rate limit reached",
+            provider_error: "Search provider returned an error",
+            timeout: "Search timed out",
+            network_error: "Network connection failed",
+            no_valid_results: "No usable sources were returned"
+          };
+          const reason = document.createElement("small");
+          reason.textContent = reasonLabels[item.reason] || "Search unavailable";
+          row.appendChild(reason);
+        }
         if (Array.isArray(item.sources)) item.sources.slice(0, 4).forEach(source => {
           let url;
           try { url = new URL(source.url); } catch { return; }

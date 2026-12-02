@@ -1107,15 +1107,21 @@ export default {
       : { status: webSearchRequested ? "unavailable" : "not_requested", results: [] };
     const webSearchContext = formatWebContext(webSearch.results);
     const webSearchNotice = webSearchRequested && webSearch.status !== "available"
-      ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
+      ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available (" +
+        (["rate_limited", "provider_error", "timeout", "network_error", "no_valid_results"].includes(webSearch.reason)
+          ? webSearch.reason
+          : webSearch.status) +
+        "). Be transparent about this and do not invent sources or claim you searched."
       : "";
     // A factual activity trace for the UI. It reports only tools that actually ran.
     const toolActivity = (planExecution.results || []).map(result => {
       const plannedStep = toolPlan.steps.find(step => step.tool === result.tool);
       const output = result.output && typeof result.output === "object" ? result.output : {};
+      const searchAvailable = result.tool !== "web_search" || output.status === "available";
       return {
         tool: result.tool,
-        status: result.ok ? "completed" : "unavailable",
+        status: result.ok && searchAvailable ? "completed" : "unavailable",
+        reason: result.tool === "web_search" && typeof output.reason === "string" ? output.reason : null,
         query: result.tool === "web_search" ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
         resultCount: result.tool === "web_search" && Array.isArray(output.results) ? output.results.length : null,
         sources: result.tool === "web_search" && Array.isArray(output.results)

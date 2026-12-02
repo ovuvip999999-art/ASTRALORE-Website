@@ -34,7 +34,44 @@ test("normalizes safe search results and rejects unsafe URL schemes", async () =
   assert.match(formatWebContext(result.results), /untrusted source material/);
 });
 
-test("fails closed without throwing when the search provider is unavailable", async () => {
-  const result = await searchWeb("latest science news", async () => new Response("busy", { status: 429 }));
-  assert.deepEqual(result, { status: "unavailable", results: [] });
+test("reports rate limits distinctly without exposing provider response text", async () => {
+  const result = await searchWeb("latest science news", async () =>
+    new Response("private provider diagnostic", { status: 429 }));
+  assert.deepEqual(result, {
+    status: "unavailable",
+    reason: "rate_limited",
+    results: []
+  });
+  assert.equal(JSON.stringify(result).includes("private provider diagnostic"), false);
+});
+
+test("reports other provider errors and network timeouts with bounded status codes", async () => {
+  const providerError = await searchWeb("latest science news", async () =>
+    new Response("internal error", { status: 503 }));
+  assert.deepEqual(providerError, {
+    status: "unavailable",
+    reason: "provider_error",
+    results: []
+  });
+
+  const timeout = await searchWeb("latest science news", async () => {
+    const error = new Error("timeout detail should not leak");
+    error.name = "TimeoutError";
+    throw error;
+  });
+  assert.deepEqual(timeout, {
+    status: "unavailable",
+    reason: "timeout",
+    results: []
+  });
+});
+
+test("reports empty results separately from successful source retrieval", async () => {
+  const result = await searchWeb("latest science news", async () =>
+    new Response(JSON.stringify({ results: [] }), { status: 200 }));
+  assert.deepEqual(result, {
+    status: "empty",
+    reason: "no_valid_results",
+    results: []
+  });
 });
