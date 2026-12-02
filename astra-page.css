@@ -2294,11 +2294,14 @@ body.astra-menu-open .astra-menu-toggle {
   position:relative;
   z-index:2;
   display:block;
-  width:48%;
-  height:48%;
+  width:70%;
+  height:70%;
   object-fit:contain;
-  border-radius:24%;
-  box-shadow:0 0 15px rgba(168,139,255,.2);
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  mix-blend-mode:screen;
+  filter:drop-shadow(0 0 8px rgba(157,132,255,.48));
   animation:astra-logo-breathe 3s ease-in-out infinite;
 }
 .astra-orb-energy-ring{
