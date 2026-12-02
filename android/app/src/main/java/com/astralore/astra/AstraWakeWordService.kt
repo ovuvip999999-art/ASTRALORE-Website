@@ -242,6 +242,10 @@ class AstraWakeWordService : Service() {
     }
 
     private fun onWakeWordDetected() {
+        if (AstraVoiceInteractionService.showAssistantFromWakeWord()) {
+            updateNotification("ASTRA activated · listening for your request")
+            return
+        }
         updateNotification("ASTRA heard you · tap notification to open")
         // Android may block background Activity launches. The notification is the
         // reliable, user-visible handoff; the system assistant role remains the
