@@ -1,0 +1,38 @@
+name: ASTRA Multi-Provider Research
+
+permissions:
+  contents: read
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "backend/web-search.mjs"
+      - "backend/web-search.test.mjs"
+      - "backend/tool-registry.mjs"
+      - "backend/tool-registry.test.mjs"
+      - "backend/worker.js"
+      - "astra-page.js"
+      - "backend/ASTRA-MULTI-PROVIDER-RESEARCH.md"
+      - ".github/workflows/astra-research.yml"
+
+jobs:
+  research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check research and Worker syntax
+        run: |
+          node --check backend/web-search.mjs
+          node --check backend/tool-registry.mjs
+          node --input-type=module --check < backend/worker.js
+          node --check astra-page.js
+      - name: Test provider aggregation, permissions and planning
+        run: |
+          node --test backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+      - name: Check patch whitespace
+        run: git diff --check
