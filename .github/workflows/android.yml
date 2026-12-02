@@ -1,3 +1,4 @@
+# This workflow builds the hands-free Android preview from feature/astra-creative-skills.
 name: ASTRA Android hands-free APK build
 
 on:
@@ -59,7 +60,6 @@ jobs:
           from pathlib import Path
           import shutil
           import sentencepiece as spm
-
           root = Path("/tmp/astra-kws-model")
           asset_dir = Path("android/app/src/main/assets/astra-kws-en")
           expected = (
