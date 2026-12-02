@@ -20,6 +20,7 @@ on:
       - "backend/tool-registry.mjs"
       - "backend/tool-planner.mjs"
       - "backend/plugin-management.mjs"
+      - "backend/connected-apps.mjs"
       - "backend/queue-proxy.mjs"
       - "backend/creative-providers.js"
       - "backend/CREATIVE-GENERATION-SAFETY.md"
@@ -90,11 +91,12 @@ jobs:
         run: node --input-type=module --check < backend/creative-providers.js
       - name: Check private queue proxy syntax
         run: node --check backend/queue-proxy.mjs
-      - name: Check ASTRA tool, planner and search module syntax
+      - name: Check ASTRA tool, planner, search and connected-app modules
         run: |
           node --check backend/tool-registry.mjs
           node --check backend/tool-planner.mjs
           node --check backend/plugin-management.mjs
+          node --check backend/connected-apps.mjs
           node --check backend/local-tools.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
@@ -161,15 +163,12 @@ jobs:
         uses: actions/checkout@v4
       - name: Set up Node.js
         uses: actions/setup-node@v4
-        with:
-          node-version: 22
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - name: Run Windows CPU-only suite
         run: .\\run-tests.ps1
-
 
   browser-chat-image:
     runs-on: ubuntu-24.04
