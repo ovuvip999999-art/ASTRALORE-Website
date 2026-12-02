@@ -2384,3 +2384,36 @@ body.astra-menu-open .astra-menu-toggle {
 }
 #astraGoogleScopes { overflow-wrap: anywhere; font-size: 11px; }
 #astraConnectedAppsDialog .astra-auth-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+
+/* ASTRA V3 — truthful activity trace */
+.astra-activity-panel {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(164, 139, 226, .22);
+  border-radius: 9px;
+  background: rgba(23, 19, 43, .72);
+  color: #bcb3d4;
+  font: 10px/1.5 'DM Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.astra-activity-panel > strong {
+  color: #c9b6ff;
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+.astra-activity-item {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.astra-activity-item > span { color: #e2dcf4; }
+.astra-activity-item small { color: #958ba9; }
+.astra-activity-item a {
+  color: #bba5ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.astra-activity-complete { margin-top: 14px; }

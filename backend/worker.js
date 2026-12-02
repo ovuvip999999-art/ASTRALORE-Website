@@ -1059,7 +1059,7 @@ export default {
     // The model may reorder/refine the already-detected read-only tools, but
     // cannot add tools, permissions, or side-effecting actions. Any failure
     // falls back to deterministic routing.
-    if (candidateToolPlan.steps.length > 1 && env.AI?.run) {
+    if (env.ASTRA_MODEL_ASSISTED_TOOL_PLANNING === "true" && candidateToolPlan.steps.length > 1 && env.AI?.run) {
       toolPlan = await createModelAssistedToolPlan({
         query: message,
         candidatePlan: candidateToolPlan,
@@ -1109,6 +1109,20 @@ export default {
     const webSearchNotice = webSearchRequested && webSearch.status !== "available"
       ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
       : "";
+    // A factual activity trace for the UI. It reports only tools that actually ran.
+    const toolActivity = (planExecution.results || []).map(result => {
+      const plannedStep = toolPlan.steps.find(step => step.tool === result.tool);
+      const output = result.output && typeof result.output === "object" ? result.output : {};
+      return {
+        tool: result.tool,
+        status: result.ok ? "completed" : "unavailable",
+        query: result.tool === "web_search" ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
+        resultCount: result.tool === "web_search" && Array.isArray(output.results) ? output.results.length : null,
+        sources: result.tool === "web_search" && Array.isArray(output.results)
+          ? output.results.slice(0, 4).map(item => ({ title: String(item.title || "").slice(0, 180), url: String(item.url || "").slice(0, 1000) }))
+          : []
+      };
+    });
 
     const history = Array.isArray(body.history) ? body.history.slice(-8) : [];
     const savedMemories = Array.isArray(body.memory)
@@ -1179,6 +1193,7 @@ export default {
             let reply = "";
             const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
             try {
+              emit({ type: "activity", items: toolActivity });
               const reader = modelStream.getReader();
               while (true) {
                 const { value, done } = await reader.read();
@@ -1245,6 +1260,7 @@ export default {
                 console.log("ASTRA streamed memory extraction skipped", String(memoryError?.message || "Unknown error").slice(0, 160));
               }
               emit({ type: "done", metadata: {
+                activity: toolActivity,
                 memoryUpdates,
                 cloudMemoryUsed: archiveRows.length > 0,
                 documentContextAvailable: Boolean(document),
@@ -1334,6 +1350,7 @@ export default {
 
       return json({
         reply,
+        activity: toolActivity,
         memoryUpdates,
         cloudMemoryUsed: archiveRows.length > 0,
         documentContextAvailable: Boolean(document),
