@@ -1,0 +1,284 @@
+package com.astralore.astra
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.os.Build
+import android.os.IBinder
+import android.util.Log
+import androidx.core.app.NotificationCompat
+import com.k2fsa.sherpa.onnx.FeatureConfig
+import com.k2fsa.sherpa.onnx.KeywordSpotter
+import com.k2fsa.sherpa.onnx.KeywordSpotterConfig
+import com.k2fsa.sherpa.onnx.OnlineModelConfig
+import com.k2fsa.sherpa.onnx.OnlineStream
+import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+
+/**
+ * Opt-in, on-device wake-word listener. It never uploads microphone audio.
+ * Android requires the user to start this microphone foreground service while
+ * the app is visible and keep its persistent notification available.
+ */
+class AstraWakeWordService : Service() {
+    private val running = AtomicBoolean(false)
+    private var audioRecord: AudioRecord? = null
+    private var spotter: KeywordSpotter? = null
+    private var stream: OnlineStream? = null
+    private var worker: Thread? = null
+
+    companion object {
+        const val ACTION_START = "com.astralore.astra.action.START_WAKE_WORD"
+        const val ACTION_STOP = "com.astralore.astra.action.STOP_WAKE_WORD"
+        private const val CHANNEL_ID = "astra_wake_word"
+        private const val NOTIFICATION_ID = 8417
+        private const val TAG = "AstraWakeWord"
+        private const val RATE = 16000
+        private const val MODEL_DIR = "astra-kws-en"
+        private const val BASE = "https://huggingface.co/mobilebytesensei/sherpa-onnx-kws-zipformer-gigaspeech-3.3M/resolve/main/"
+        private val MODEL_FILES = listOf(
+            "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx" to "7d5a25fbc14b423074fe0c58e1be388ccf3f1a815c649980232a0c47f81875e4",
+            "decoder-epoch-12-avg-2-chunk-16-left-64.onnx" to "f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3",
+            "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx" to "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c",
+            "tokens.txt" to "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"
+        )
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        createNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP -> {
+                stopListener()
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_START -> {
+                if (running.get()) return START_STICKY
+                startForegroundCompat()
+                running.set(true)
+                worker = thread(name = "AstraWakeWordInit") { initializeAndListen() }
+            }
+        }
+        return START_STICKY
+    }
+
+    private fun startForegroundCompat() {
+        val notification = buildNotification("Preparing private on-device wake-word detection…")
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
+    }
+
+    private fun buildNotification(message: String): Notification {
+        val openIntent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("astra_voice_activation", true)
+        }
+        val openPending = PendingIntent.getActivity(
+            this, 1, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val stopPending = PendingIntent.getService(
+            this, 2, Intent(this, AstraWakeWordService::class.java).setAction(ACTION_STOP),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_astra)
+            .setContentTitle("ASTRA wake-word listening")
+            .setContentText(message)
+            .setContentIntent(openPending)
+            .setOngoing(true)
+            .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            .setPriority(NotificationCompat.PRIORITY_LOW)
+            .addAction(0, "Stop listening", stopPending)
+            .build()
+    }
+
+    private fun updateNotification(message: String) {
+        getSystemService(NotificationManager::class.java)
+            .notify(NOTIFICATION_ID, buildNotification(message))
+    }
+
+    private fun initializeAndListen() {
+        try {
+            val dir = File(filesDir, MODEL_DIR).apply { mkdirs() }
+            for ((name, sha) in MODEL_FILES) {
+                if (!running.get()) return
+                val target = File(dir, name)
+                if (!target.exists() || sha256(target) != sha) {
+                    downloadVerified(name, sha, target)
+                }
+            }
+            if (!running.get()) return
+            val config = KeywordSpotterConfig(
+                featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
+                modelConfig = OnlineModelConfig(
+                    transducer = OnlineTransducerModelConfig(
+                        encoder = File(dir, MODEL_FILES[0].first).absolutePath,
+                        decoder = File(dir, MODEL_FILES[1].first).absolutePath,
+                        joiner = File(dir, MODEL_FILES[2].first).absolutePath
+                    ),
+                    tokens = File(dir, "tokens.txt").absolutePath,
+                    modelType = "zipformer2"
+                ),
+                maxActivePaths = 4,
+                keywordsScore = 1.5f,
+                keywordsThreshold = 0.25f,
+                numTrailingBlanks = 2
+            )
+            spotter = KeywordSpotter(config = config)
+            stream = spotter!!.createStream("ASTRA")
+            if (stream?.ptr == 0L) throw IllegalStateException("Wake phrase could not be initialized")
+            startAudioLoop()
+        } catch (error: Exception) {
+            Log.e(TAG, "Wake-word initialization failed", error)
+            updateNotification("Setup failed. Open ASTRA to retry.")
+            stopListener()
+            stopSelf()
+        }
+    }
+
+    private fun downloadVerified(name: String, expectedSha: String, target: File) {
+        val connection = (URL(BASE + name).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 20000
+            readTimeout = 45000
+            instanceFollowRedirects = true
+            setRequestProperty("User-Agent", "ASTRA-Android")
+        }
+        val temp = File(target.parentFile, "$name.part")
+        try {
+            connection.connect()
+            if (connection.responseCode !in 200..299) {
+                throw IllegalStateException("Model download returned HTTP ${connection.responseCode}")
+            }
+            connection.inputStream.use { input ->
+                FileOutputStream(temp).use { output -> input.copyTo(output) }
+            }
+            if (sha256(temp) != expectedSha) throw SecurityException("Model checksum mismatch: $name")
+            if (!temp.renameTo(target)) {
+                target.delete()
+                if (!temp.renameTo(target)) throw IllegalStateException("Could not install model file")
+            }
+        } finally {
+            connection.disconnect()
+            temp.delete()
+        }
+    }
+
+    private fun sha256(file: File): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        file.inputStream().use { input ->
+            val buffer = ByteArray(32768)
+            while (true) {
+                val count = input.read(buffer)
+                if (count <= 0) break
+                digest.update(buffer, 0, count)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun startAudioLoop() {
+        val minBytes = AudioRecord.getMinBufferSize(
+            RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
+        )
+        if (minBytes <= 0) throw IllegalStateException("Microphone is unavailable")
+        val recorder = AudioRecord(
+            MediaRecorder.AudioSource.MIC,
+            RATE,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT,
+            maxOf(minBytes * 2, RATE / 5 * 2)
+        )
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            recorder.release()
+            throw IllegalStateException("Could not initialize microphone")
+        }
+        audioRecord = recorder
+        recorder.startRecording()
+        updateNotification("Listening for “ASTRA” · audio stays on this phone")
+        val samplesBuffer = ShortArray(RATE / 10)
+        val activeStream = stream ?: throw IllegalStateException("Wake stream unavailable")
+        val activeSpotter = spotter ?: throw IllegalStateException("Wake model unavailable")
+        while (running.get()) {
+            val count = recorder.read(samplesBuffer, 0, samplesBuffer.size)
+            if (count > 0) {
+                val samples = FloatArray(count) { samplesBuffer[it] / 32768.0f }
+                activeStream.acceptWaveform(samples, sampleRate = RATE)
+                while (activeSpotter.isReady(activeStream)) {
+                    activeSpotter.decode(activeStream)
+                    val keyword = activeSpotter.getResult(activeStream).keyword
+                    if (keyword.isNotBlank()) {
+                        activeSpotter.reset(activeStream)
+                        onWakeWordDetected()
+                    }
+                }
+            } else if (count < 0) {
+                throw IllegalStateException("Microphone read failed: $count")
+            }
+        }
+    }
+
+    private fun onWakeWordDetected() {
+        updateNotification("ASTRA heard you · tap notification to open")
+        // Android may block background Activity launches. The notification is the
+        // reliable, user-visible handoff; the system assistant role remains the
+        // supported direct invocation path on devices that permit it.
+        val intent = Intent(this, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra("astra_voice_activation", true)
+        }
+        try {
+            startActivity(intent)
+        } catch (error: Exception) {
+            Log.w(TAG, "System deferred wake-word activity launch", error)
+        }
+    }
+
+    private fun stopListener() {
+        running.set(false)
+        try { audioRecord?.stop() } catch (_: Exception) {}
+        try { audioRecord?.release() } catch (_: Exception) {}
+        audioRecord = null
+        try { stream?.release() } catch (_: Exception) {}
+        stream = null
+        try { spotter?.release() } catch (_: Exception) {}
+        spotter = null
+    }
+
+    private fun createNotificationChannel() {
+        if (Build.VERSION.SDK_INT >= 26) {
+            val channel = NotificationChannel(
+                CHANNEL_ID, "ASTRA wake-word listening", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Visible status and stop control for optional on-device wake-word listening." }
+            getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
+        }
+    }
+
+    override fun onDestroy() {
+        stopListener()
+        super.onDestroy()
+    }
+}
