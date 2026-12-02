@@ -117,6 +117,10 @@ test("model-assisted planner falls back on malformed, expanded, incomplete or fa
     async () => JSON.stringify({ steps: [
       { tool: "calculator", input: { expression: "2+2" } }
     ] }),
+    async () => JSON.stringify({ steps: [
+      { tool: "calculator", input: { expression: "2/0" } },
+      { tool: "web_search", input: { query: "space news" } }
+    ] }),
     async () => { throw new Error("planner unavailable"); }
   ]) {
     assert.deepEqual(await createModelAssistedToolPlan({
