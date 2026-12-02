@@ -145,3 +145,32 @@ test("Google read tools are registered disabled by default and require account.r
   const result = await registry.execute("gmail_search", { query: "exam" }, { permissions: ["account.read"] });
   assert.equal(result.ok, true); assert.equal(result.output.query, "exam");
 });
+
+test("public GitHub tools are disabled by default, require network.read, and expose metadata only", async () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] }),
+    github: {
+      searchRepositories: async input => ({ status: "available", repositories: [{ fullName: input.query }] }),
+      repositoryDetails: async input => ({ status: "available", repository: { fullName: input.owner + "/" + input.repo } })
+    }
+  });
+  const catalog = registry.describe({ includeDisabled: true });
+  for (const id of ["github_repo_search", "github_repo_details"]) {
+    const tool = catalog.find(item => item.id === id);
+    assert.equal(tool.enabled, false);
+    assert.deepEqual(tool.permissions, ["network.read"]);
+    assert.equal(tool.sideEffect, false);
+  }
+  assert.equal((await registry.execute("github_repo_search", { query: "astronomy" }, { permissions: ["network.read"] })).ok, false);
+  registry.setEnabled("github_repo_search", true);
+  const denied = await registry.execute("github_repo_search", { query: "astronomy" });
+  assert.equal(denied.ok, false);
+  const result = await registry.execute("github_repo_search", { query: "astronomy" }, { permissions: ["network.read"] });
+  assert.equal(result.ok, true);
+  assert.equal(result.output.repositories[0].fullName, "astronomy");
+  registry.setEnabled("github_repo_details", true);
+  const details = await registry.execute("github_repo_details", { owner: "open-science", repo: "astro-tools" }, { permissions: ["network.read"] });
+  assert.equal(details.ok, true);
+  assert.equal(details.output.repository.fullName, "open-science/astro-tools");
+  assert.equal(registry.validate("github_repo_details", { owner: "../evil", repo: "repo" }).ok, false);
+});
