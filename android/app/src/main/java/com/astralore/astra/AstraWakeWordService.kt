@@ -132,6 +132,20 @@ class AstraWakeWordService : Service() {
                 }
             }
             if (!running.get()) return
+
+            // Sherpa-ONNX requires an existing keywords file at construction time.
+            // A missing default "keywords.txt" makes its native layer terminate the
+            // process, which is why the previous notification vanished immediately.
+            val keywordFile = File(dir, "astra-keywords.txt")
+            if (!keywordFile.exists() || keywordFile.length() == 0L) {
+                assets.open("astra-keywords.txt").use { input ->
+                    FileOutputStream(keywordFile).use { output -> input.copyTo(output) }
+                }
+            }
+            if (keywordFile.length() == 0L) {
+                throw IllegalStateException("ASTRA keyword file is empty")
+            }
+
             val config = KeywordSpotterConfig(
                 featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
                 modelConfig = OnlineModelConfig(
@@ -143,13 +157,16 @@ class AstraWakeWordService : Service() {
                     tokens = File(dir, "tokens.txt").absolutePath,
                     modelType = "zipformer2"
                 ),
+                keywordsFile = keywordFile.absolutePath,
                 maxActivePaths = 4,
                 keywordsScore = 1.5f,
                 keywordsThreshold = 0.25f,
                 numTrailingBlanks = 2
             )
             spotter = KeywordSpotter(config = config)
-            stream = spotter!!.createStream("ASTRA")
+            // The keyword file already contains SentencePiece BPE tokens generated
+            // with this model's own bpe.model. Use the configured file, not raw text.
+            stream = spotter!!.createStream()
             if (stream?.ptr == 0L) throw IllegalStateException("Wake phrase could not be initialized")
             startAudioLoop()
         } catch (error: Throwable) {
