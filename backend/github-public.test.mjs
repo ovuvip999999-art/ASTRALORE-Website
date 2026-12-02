@@ -17,7 +17,8 @@ test("searches only the fixed public GitHub repository endpoint and returns boun
         total_count: 20,
         items: [
           { name: "astro", full_name: "science/astro", description: "A public project", html_url: "https://evil.example", stargazers_count: 42, forks_count: 5, language: "Python", updated_at: "2026-12-01T00:00:00Z", license: { spdx_id: "MIT" }, private: false },
-          { name: "learn", full_name: "education/learn", description: "Learning resources", stargazers_count: 3 }
+          { name: "learn", full_name: "education/learn", description: "Learning resources", stargazers_count: 3 },
+          { name: "secret", full_name: "private/secret", private: true, description: "Must be omitted" }
         ]
       });
     }
@@ -138,4 +139,22 @@ test("reports missing and rate-limited repositories without exposing provider re
     fetchImpl: async () => new Response("rate limit", { status: 429 })
   });
   assert.equal(limited.status, "rate_limited");
+});
+
+test("never returns private repositories even if a provider response unexpectedly contains one", async () => {
+  const search = await searchPublicGithubRepositories({
+    query: "astronomy",
+    fetchImpl: async () => response({ items: [
+      { name: "public", full_name: "open/public", private: false },
+      { name: "private", full_name: "closed/private", private: true }
+    ] })
+  });
+  assert.deepEqual(search.repositories.map(item => item.fullName), ["open/public"]);
+  const details = await getPublicGithubRepository({
+    owner: "closed",
+    repo: "private",
+    fetchImpl: async () => response({ name: "private", full_name: "closed/private", private: true, visibility: "private" })
+  });
+  assert.equal(details.status, "unavailable");
+  assert.equal("repository" in details, false);
 });
