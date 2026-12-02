@@ -384,7 +384,7 @@ class MainActivity : Activity() {
             ?.take(1200)
             ?: "none"
         val report = buildString {
-            append("\\n")
+            append("\n")
             append(System.currentTimeMillis())
             append(" | previous process exit: reason=")
             append(reason)
@@ -398,7 +398,7 @@ class MainActivity : Activity() {
             append(previousExit.processName)
             append(", description=")
             append(description)
-            append("\\n")
+            append("\n")
         }
         runCatching { diagnosticFile.appendText(report) }
     }
