@@ -192,7 +192,7 @@ $("delete-file").addEventListener("click", () => {
 });
 $("ask-astra").addEventListener("click", async () => {
   const prompt = $("astra-prompt").value.trim();
-  if (prompt.length < 8 || prompt.length > 350) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
+  if (prompt.length < 8 || prompt.length > 300) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
   const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
   if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
   $("ask-astra").disabled = true; $("astra-result").textContent = "Checking your ASTRA account…";
