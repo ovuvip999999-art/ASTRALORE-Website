@@ -20,7 +20,7 @@ function validate(files) {
   let total = 0;
   const normalized = files.map(file => {
     if (!file || typeof file.path !== "string" || typeof file.content !== "string") throw new Error("Every exported file needs a path and text content.");
-    const path = file.path.replace(/\\\\/g, "/");
+    const path = file.path.replace(/\\/g, "/");
     const parts = path.split("/");
     if (!path || path.length > 160 || path.startsWith("/") || /^[a-z]:/i.test(path) ||
         parts.some(part => !part || part === "." || part === ".." || part.startsWith(".")) ||
