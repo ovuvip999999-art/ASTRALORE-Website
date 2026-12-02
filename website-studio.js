@@ -5,15 +5,18 @@ const starter = [
   { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#100b20;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#c49cff;letter-spacing:.18em;font-size:12px}" },
   { path: "app.js", content: "console.log('ASTRA preview ready');" }
 ];
-const state = { files: starter.map(x => ({...x})), active: "index.html" };
+const state = { files: starter.map(x => ({...x})), active: "index.html", projectId: crypto.randomUUID(), cloudId: null };
 const DB_NAME = "astra-website-studio";
 const DB_STORE = "projects";
-const PROJECT_KEY = "active-project-v1";
+const PROJECT_KEY = "__active_project__";
 let persistenceReady = false;
+let cloudProjects = [];
+let localProjects = [];
+
 function openProjectDB() {
   return new Promise((resolve, reject) => {
     if (!("indexedDB" in window)) return reject(new Error("This browser does not support local project storage."));
-    const request = indexedDB.open(DB_NAME, 1);
+    const request = indexedDB.open(DB_NAME, 2);
     request.onupgradeneeded = () => {
       const db = request.result;
       if (!db.objectStoreNames.contains(DB_STORE)) db.createObjectStore(DB_STORE, { keyPath: "id" });
@@ -24,30 +27,64 @@ function openProjectDB() {
 }
 async function storeProject() {
   const db = await openProjectDB();
-  const record = { id: PROJECT_KEY, name: $("project-name").value.trim().slice(0,80) || "Untitled website", files: state.files, active: state.active, updatedAt: Date.now() };
-  await new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, "readwrite");
-    tx.objectStore(DB_STORE).put(record);
-    tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error("Project save failed."));
-  });
-  db.close();
+  const record = {
+    id: state.projectId,
+    name: $("project-name").value.trim().slice(0,80) || "Untitled website",
+    files: state.files, active: state.active, cloudId: state.cloudId || null, updatedAt: Date.now()
+  };
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readwrite");
+      const store = tx.objectStore(DB_STORE);
+      store.put(record);
+      store.put({ id: PROJECT_KEY, projectId: state.projectId });
+      tx.oncomplete = resolve;
+      tx.onerror = () => reject(tx.error || new Error("Project save failed."));
+      tx.onabort = () => reject(tx.error || new Error("Project save was cancelled."));
+    });
+  } finally { db.close(); }
+}
+async function readLocalProjects() {
+  const db = await openProjectDB();
+  try {
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readonly");
+      const request = tx.objectStore(DB_STORE).getAll();
+      request.onsuccess = () => resolve(request.result.filter(row => row.id !== PROJECT_KEY && Array.isArray(row.files)));
+      request.onerror = () => reject(request.error || new Error("Could not list local projects."));
+    });
+  } finally { db.close(); }
 }
 async function restoreProject() {
   const db = await openProjectDB();
-  const record = await new Promise((resolve, reject) => {
-    const tx = db.transaction(DB_STORE, "readonly");
-    const request = tx.objectStore(DB_STORE).get(PROJECT_KEY);
-    request.onsuccess = () => resolve(request.result || null);
-    request.onerror = () => reject(request.error || new Error("Project restore failed."));
-  });
-  db.close();
-  if (!record || !Array.isArray(record.files)) return;
-  const candidate = { files: record.files, active: record.active };
+  let rows;
+  try {
+    rows = await new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readonly");
+      const request = tx.objectStore(DB_STORE).getAll();
+      request.onsuccess = () => resolve(request.result || []);
+      request.onerror = () => reject(request.error || new Error("Project restore failed."));
+    });
+  } finally { db.close(); }
+  let pointer = rows.find(row => row.id === PROJECT_KEY);
+  let record = pointer?.projectId ? rows.find(row => row.id === pointer.projectId) : null;
+  // Migrate the previous single-project IndexedDB record without discarding it.
+  if (!record && pointer && Array.isArray(pointer.files)) {
+    record = { ...pointer, id: crypto.randomUUID(), cloudId: null };
+  }
+  if (!record) {
+    record = rows.filter(row => row.id !== PROJECT_KEY && Array.isArray(row.files))
+      .sort((a,b) => (b.updatedAt || 0) - (a.updatedAt || 0))[0];
+  }
+  if (!record) return;
   const previous = state.files;
-  state.files = candidate.files;
+  state.files = record.files;
   try { validProject(); } catch (error) { state.files = previous; throw error; }
-  state.active = state.files.some(f => f.path === candidate.active) ? candidate.active : "index.html";
+  state.projectId = record.id || crypto.randomUUID();
+  state.cloudId = record.cloudId || null;
+  state.active = state.files.some(file => file.path === record.active) ? record.active : "index.html";
   $("project-name").value = typeof record.name === "string" ? record.name.slice(0,80) : "Untitled website";
+  await storeProject();
 }
 let saveQueued = false;
 function queueSave() {
@@ -58,6 +95,136 @@ function queueSave() {
     try { saveEditor(); await storeProject(); setStatus("Saved on this device"); }
     catch (error) { setStatus("Local save unavailable: " + error.message, true); }
   });
+}
+
+async function getCloudSession() {
+  let client = window.ASTRASupabase;
+  if (!client && window.supabase?.createClient && window.ASTRA_SUPABASE_URL && window.ASTRA_SUPABASE_ANON_KEY) {
+    client = window.supabase.createClient(window.ASTRA_SUPABASE_URL, window.ASTRA_SUPABASE_ANON_KEY, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+    });
+    window.ASTRASupabase = client;
+  }
+  if (!client) throw new Error("Supabase account connection is unavailable.");
+  const { data, error } = await client.auth.getUser();
+  if (error || !data?.user) throw new Error("Sign in to ASTRA before using cloud projects.");
+  return { client, user: data.user };
+}
+async function refreshProjectPicker() {
+  const picker = $("project-picker");
+  if (!picker) return;
+  localProjects = await readLocalProjects().catch(() => []);
+  cloudProjects = [];
+  try {
+    const { client } = await getCloudSession();
+    const result = await client.from("astra_website_projects")
+      .select("id,name,updated_at").order("updated_at", { ascending: false }).limit(20);
+    if (result.error) throw result.error;
+    cloudProjects = result.data || [];
+  } catch { /* Cloud sync stays optional until sign-in and migration are available. */ }
+  picker.replaceChildren();
+  const current = document.createElement("option");
+  current.value = ""; current.textContent = "Open saved project…"; picker.append(current);
+  const localGroup = document.createElement("optgroup");
+  localGroup.label = "This device";
+  for (const project of localProjects) {
+    const option = document.createElement("option");
+    option.value = "local:" + project.id;
+    option.textContent = project.name || "Untitled website";
+    localGroup.append(option);
+  }
+  if (localGroup.children.length) picker.append(localGroup);
+  const cloudGroup = document.createElement("optgroup");
+  cloudGroup.label = "Cloud";
+  for (const project of cloudProjects) {
+    const option = document.createElement("option");
+    option.value = "cloud:" + project.id;
+    option.textContent = project.name || "Untitled website";
+    cloudGroup.append(option);
+  }
+  if (cloudGroup.children.length) picker.append(cloudGroup);
+  picker.value = "";
+}
+async function loadLocalProject(id) {
+  const db = await openProjectDB();
+  let record;
+  try {
+    record = await new Promise((resolve, reject) => {
+      const tx = db.transaction(DB_STORE, "readonly");
+      const request = tx.objectStore(DB_STORE).get(id);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Could not open local project."));
+    });
+  } finally { db.close(); }
+  if (!record || !Array.isArray(record.files)) throw new Error("That local project is no longer available.");
+  const previous = state.files;
+  state.files = record.files;
+  try { validProject(); } catch (error) { state.files = previous; throw error; }
+  state.projectId = record.id;
+  state.cloudId = record.cloudId || null;
+  state.active = state.files.some(file => file.path === record.active) ? record.active : "index.html";
+  $("project-name").value = record.name || "Untitled website";
+  render(); await storeProject(); setStatus("Opened local project");
+}
+async function saveCloudProject() {
+  saveEditor(); validProject();
+  const { client, user } = await getCloudSession();
+  const id = state.cloudId || crypto.randomUUID();
+  const payload = {
+    id, user_id: user.id,
+    name: $("project-name").value.trim().slice(0,80) || "Untitled website",
+    project_manifest: { entry: "index.html", files: state.files },
+    updated_at: new Date().toISOString()
+  };
+  const { error } = await client.from("astra_website_projects").upsert(payload, { onConflict: "id" });
+  if (error) throw new Error(error.message || "Cloud save failed.");
+  state.cloudId = id;
+  await storeProject();
+  await refreshProjectPicker();
+  setStatus("Saved to your ASTRA cloud");
+}
+async function loadCloudProject(id) {
+  const { client } = await getCloudSession();
+  const { data, error } = await client.from("astra_website_projects")
+    .select("id,name,project_manifest").eq("id", id).single();
+  if (error || !data) throw new Error(error?.message || "Cloud project could not be opened.");
+  if (!data.project_manifest || !Array.isArray(data.project_manifest.files)) throw new Error("Cloud project manifest is invalid.");
+  const previous = state.files;
+  state.files = data.project_manifest.files;
+  try { validProject(); } catch (validationError) { state.files = previous; throw validationError; }
+  state.projectId = crypto.randomUUID();
+  state.cloudId = data.id;
+  state.active = state.files.some(file => file.path === "index.html") ? "index.html" : state.files[0].path;
+  $("project-name").value = data.name || "Untitled website";
+  render(); await storeProject(); setStatus("Cloud project opened and cached on this device");
+}
+async function deleteSelectedProject() {
+  const selection = $("project-picker").value;
+  if (!selection) throw new Error("Choose a saved project first.");
+  if (!confirm("Delete this saved project? This cannot be undone.")) return;
+  if (selection.startsWith("cloud:")) {
+    const id = selection.slice(6);
+    const { client } = await getCloudSession();
+    const { error } = await client.from("astra_website_projects").delete().eq("id", id);
+    if (error) throw new Error(error.message || "Cloud delete failed.");
+    if (state.cloudId === id) state.cloudId = null;
+  } else {
+    const id = selection.slice(6);
+    const db = await openProjectDB();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(DB_STORE, "readwrite");
+        tx.objectStore(DB_STORE).delete(id);
+        tx.oncomplete = resolve; tx.onerror = () => reject(tx.error || new Error("Local delete failed."));
+      });
+    } finally { db.close(); }
+    if (state.projectId === id) {
+      state.projectId = crypto.randomUUID(); state.cloudId = null;
+      state.files = starter.map(file => ({ ...file })); state.active = "index.html";
+      $("project-name").value = "Untitled website"; render(); await storeProject();
+    }
+  }
+  await refreshProjectPicker(); setStatus("Saved project deleted");
 }
 
 const $ = id => document.getElementById(id);
