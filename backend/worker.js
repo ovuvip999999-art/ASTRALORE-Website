@@ -11,6 +11,7 @@ import { applyPluginPreferences, normalizePluginPreference } from "./plugin-mana
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
+import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1017,7 +1018,14 @@ export default {
 
     // Search only explicit or time-sensitive safe questions. Provider failures are
     // non-fatal so ordinary chat continues to work without live search.
-    const toolRegistry = createAstraToolRegistry({ search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env), google: createGoogleToolHandlers(env, authenticatedUser.id) });
+    const toolRegistry = createAstraToolRegistry({
+      search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
+      google: createGoogleToolHandlers(env, authenticatedUser.id),
+      github: {
+        searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
+        repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
+      }
+    });
     let savedPluginPreferences = [];
     let pluginSettingsAvailable = true;
     try {
