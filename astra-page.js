@@ -1518,7 +1518,9 @@ function renderAnswer(container, text) {
           calculator: "Calculator",
           text_analyze: "Text Analysis",
           gmail_search: "Gmail",
-          calendar_events: "Google Calendar"
+          calendar_events: "Google Calendar",
+          github_repo_search: "GitHub Repository Search",
+          github_repo_details: "GitHub Repository Details"
         };
         const label = document.createElement("span");
         label.textContent = (toolNames[item.tool] || "Connected tool") + " · " + (item.status === "completed" ? "completed" : "unavailable");
