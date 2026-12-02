@@ -1,4 +1,4 @@
-const CURRENT_INFO = /\b(latest|current|currently|today|tonight|this week|this month|recent|recently|2026|2025|breaking|news|price|prices|weather|forecast|schedule|standings|score|release date|version|update|updated|who is the current|what happened)\b/i;
+const CURRENT_INFO = /\b(latest|today|tonight|this week|this month|recent|recently|breaking|news|price|prices|weather|forecast|schedule|standings|score|release date|version|update|updated|who is the current|what happened|current events)\b|\b(current|currently)\b.{0,40}\b(time|price|news|version|status|president|prime minister|leader|exchange rate|forecast)\b/i;
 const EXPLICIT_SEARCH = /\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\b/i;
 const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|porn(?:ography)?|sexual services?)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
 
