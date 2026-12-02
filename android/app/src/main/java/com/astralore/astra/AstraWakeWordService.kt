@@ -170,10 +170,15 @@ class AstraWakeWordService : Service() {
                         joiner = File(dir, MODEL_FILES[2].first).absolutePath
                     ),
                     tokens = File(dir, "tokens.txt").absolutePath,
+                    // Keep CPU inference deterministic and lightweight on mid-range phones.
+                    numThreads = 1,
+                    debug = true,
+                    provider = "cpu",
                     modelType = "zipformer2"
                 ),
                 keywordsFile = keywordFile.absolutePath,
-                maxActivePaths = 4,
+                // Start with a single active path to minimize decoder search load.
+                maxActivePaths = 1,
                 keywordsScore = 1.5f,
                 keywordsThreshold = 0.25f,
                 numTrailingBlanks = 2
