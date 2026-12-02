@@ -179,7 +179,8 @@ async function saveUserPluginPreference(env, authorization, userId, preference) 
       user_id: userId,
       tool_id: preference.tool_id,
       enabled: preference.enabled,
-      granted_permissions: preference.granted_permissions
+      granted_permissions: preference.granted_permissions,
+      updated_at: new Date().toISOString()
     })
   });
   if (!response.ok) throw new Error("Plugin preference update failed.");
