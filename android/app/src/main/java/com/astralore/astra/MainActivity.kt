@@ -279,6 +279,18 @@ class MainActivity : Activity() {
     private fun configureAssistantOverlay() {
         if (!this::rootView.isInitialized || !this::webView.isInitialized) return
         window.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+        // A system-invoked assistant may be shown over the keyguard. This does not
+        // dismiss the lock screen or bypass device authentication.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+            setShowWhenLocked(true)
+            setTurnScreenOn(true)
+        } else {
+            @Suppress("DEPRECATION")
+            window.addFlags(
+                WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or
+                    WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            )
+        }
         window.addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
         val params = window.attributes
         params.dimAmount = 0.42f
