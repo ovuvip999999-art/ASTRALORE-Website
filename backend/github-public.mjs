@@ -105,6 +105,7 @@ export async function getPublicGithubRepository({
   try {
     const data = await requestJson(url, fetchImpl, signal);
     if (data?.private === true || data?.visibility === "private") return { status: "unavailable", message: "Only public GitHub repositories can be inspected." };
+    if (data?.private === true || data?.visibility === "private") return { status: "unavailable", message: "Only public GitHub repositories can be inspected." };
     const projected = projectRepository(data);
     if (!projected) return { status: "unavailable", message: "GitHub returned an invalid repository record." };
     return {
