@@ -703,7 +703,7 @@ class MainActivity : Activity() {
                 if (saved.isSuccess) {
                     android.widget.Toast.makeText(
                         this,
-                        "Report saved. Attach ASTRA-wake-word-diagnostics.txt in this chat.",
+                        "Short report saved. Attach ASTRA-quick-diagnostics.txt in this chat.",
                         android.widget.Toast.LENGTH_LONG
                     ).show()
                 } else {
