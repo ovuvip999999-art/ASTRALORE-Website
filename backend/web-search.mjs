@@ -3,17 +3,18 @@ const EXPLICIT_SEARCH = /\b(search (?:the )?(?:web|internet|google)|search googl
 const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade|for sale|buy|purchase|order|shop for)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper spray|mace|brass knuckles|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports betting|betting|casino)\b|\b(?:suicide|self[- ]harm|weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper spray|mace|brass knuckles|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports betting|betting|casino)\b.{0,90}\b(?:for sale|buy|purchase|order|shop for)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
 const RESTRICTED_CONTENT = /\b(?:porn(?:ography)?|adult porn|sexually explicit content|explicit sexual videos|sexual services?)\b/i;
 const RESTRICTED_SERVICE_SEARCH = /\b(?:search|find|recommend|best|top|compare|list|where to (?:play|bet))\b.{0,100}\b(?:sports betting|betting sites?|sportsbooks?|online casinos?|gambling apps?|prediction markets?)\b/i;
+const RESTRICTED_CHALLENGE_SEARCH = /\b(?:search|find|how to do|try|join|participate in|best)\b.{0,100}\b(?:blackout challenge|choking challenge|fire challenge|skull breaker challenge|train surfing|rooftopping challenge)\b/i;
 const MAX_RESULTS = 6;
 
 export function shouldSearchWeb(message) {
   if (typeof message !== "string") return false;
   const query = message.trim();
-  if (query.length < 4 || query.length > 800 || RESTRICTED_INTENT.test(query) || RESTRICTED_CONTENT.test(query) || RESTRICTED_SERVICE_SEARCH.test(query)) return false;
+  if (query.length < 4 || query.length > 800 || RESTRICTED_INTENT.test(query) || RESTRICTED_CONTENT.test(query) || RESTRICTED_SERVICE_SEARCH.test(query) || RESTRICTED_CHALLENGE_SEARCH.test(query)) return false;
   return CURRENT_INFO.test(query) || EXPLICIT_SEARCH.test(query);
 }
 
 export function isRestrictedWebSearchQuery(message) {
-  return typeof message === "string" && (RESTRICTED_INTENT.test(message) || RESTRICTED_CONTENT.test(message) || RESTRICTED_SERVICE_SEARCH.test(message));
+  return typeof message === "string" && (RESTRICTED_INTENT.test(message) || RESTRICTED_CONTENT.test(message) || RESTRICTED_SERVICE_SEARCH.test(message) || RESTRICTED_CHALLENGE_SEARCH.test(message));
 }
 
 function normalizeResult(item, provider) {
