@@ -114,8 +114,7 @@ class MainActivity : Activity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 super.onPageFinished(view, url)
                 if (assistantOverlayMode) configureAssistantOverlay()
-                installWakeWordControl()
-                if (!assistantOverlayMode) maybeStartFirstRunVoiceSetup()
+                installOrbControl()
                 if (pendingVoiceActivation) {
                     pendingVoiceActivation = false
                     assistantInvocationBypassesConfirmation = true
@@ -252,8 +251,11 @@ class MainActivity : Activity() {
                 startActivityForResult(manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT), REQUEST_ASSISTANT_ROLE)
             }
         }
-        @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
-        @JavascriptInterface fun configureWakeWord() { runOnUiThread { showWakeWordControls() } }
+        // The old background wake-word path is intentionally retired.
+        // These legacy UI callbacks now open the standalone orb and never start a service.
+        @JavascriptInterface fun startListening() { runOnUiThread { openOrbActivity() } }
+        @JavascriptInterface fun configureWakeWord() { runOnUiThread { openOrbActivity() } }
+        @JavascriptInterface fun showOrb() { runOnUiThread { openOrbActivity() } }
         @JavascriptInterface fun authenticateForProtectedAction() { runOnUiThread { requestDeviceAuthentication() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
@@ -316,24 +318,36 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun installWakeWordControl() {
+    private fun installOrbControl() {
         if (!this::webView.isInitialized) return
         val script = """
             (function() {
-              if (document.getElementById('astra-native-wake-control')) return;
+              if (document.getElementById('astra-native-orb-control')) return;
               const button = document.createElement('button');
-              button.id = 'astra-native-wake-control';
+              button.id = 'astra-native-orb-control';
               button.type = 'button';
-              button.textContent = 'WAKE WORD SETTINGS';
-              button.setAttribute('aria-label', 'Configure ASTRA background wake word');
-              button.style.cssText = 'position:fixed;z-index:2147483000;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));padding:11px 14px;border:1px solid rgba(190,175,255,.55);border-radius:999px;background:rgba(18,14,42,.94);color:#eeeaff;font:600 11px system-ui;letter-spacing:.08em;box-shadow:0 6px 24px rgba(0,0,0,.35);';
+              button.textContent = 'OPEN ASTRA ORB';
+              button.setAttribute('aria-label', 'Open ASTRA floating orb');
+              button.style.cssText = 'position:fixed;z-index:2147483000;right:16px;bottom:calc(18px + env(safe-area-inset-bottom));padding:11px 14px;border:1px solid rgba(190,175,255,.65);border-radius:999px;background:rgba(18,14,42,.96);color:#eeeaff;font:600 11px system-ui;letter-spacing:.08em;box-shadow:0 6px 24px rgba(0,0,0,.35);';
               button.addEventListener('click', function() {
-                if (window.AstraNativeVoice) window.AstraNativeVoice.configureWakeWord();
+                if (window.AstraNativeVoice) window.AstraNativeVoice.showOrb();
               });
               document.body.appendChild(button);
             })();
         """.trimIndent()
         webView.evaluateJavascript(script, null)
+    }
+
+    private fun openOrbActivity() {
+        try {
+            startActivity(Intent(this, AstraOrbActivity::class.java))
+        } catch (error: Exception) {
+            android.widget.Toast.makeText(
+                this,
+                "Could not open ASTRA orb: ${error.message ?: "please retry"}",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     /**
