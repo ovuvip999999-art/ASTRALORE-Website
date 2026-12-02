@@ -118,9 +118,20 @@ class AstraWakeWordService : Service() {
             .notify(NOTIFICATION_ID, buildNotification(message))
     }
 
+    private fun recordDiagnostic(stage: String) {
+        // Persist meaningful stage changes so the last checkpoint survives a native process crash.
+        runCatching {
+            File(filesDir, "astra-wake-diagnostic.txt")
+                .writeText("${System.currentTimeMillis()} | $stage\n")
+        }
+        Log.i(TAG, "DIAGNOSTIC_STAGE: $stage")
+    }
+
     private fun initializeAndListen() {
+        recordDiagnostic("service worker started")
         try {
             val dir = File(filesDir, MODEL_DIR).apply { mkdirs() }
+            recordDiagnostic("model installation/check started")
             for ((index, model) in MODEL_FILES.withIndex()) {
                 val (name, sha) = model
                 if (!running.get()) return
@@ -132,6 +143,7 @@ class AstraWakeWordService : Service() {
                 }
             }
             if (!running.get()) return
+            recordDiagnostic("all bundled model files verified")
 
             // Sherpa-ONNX requires an existing keywords file at construction time.
             // A missing default "keywords.txt" makes its native layer terminate the
@@ -147,6 +159,7 @@ class AstraWakeWordService : Service() {
             }
 
             updateNotification("Loading private wake-word detector…")
+            recordDiagnostic("about to construct Sherpa KeywordSpotter")
             Log.i(TAG, "Creating Sherpa keyword spotter")
             val config = KeywordSpotterConfig(
                 featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
@@ -166,12 +179,16 @@ class AstraWakeWordService : Service() {
                 numTrailingBlanks = 2
             )
             spotter = KeywordSpotter(config = config)
+            recordDiagnostic("Sherpa KeywordSpotter constructed")
             // The keyword file already contains SentencePiece BPE tokens generated
             // with this model's own bpe.model. Use the configured file, not raw text.
+            recordDiagnostic("about to create Sherpa audio stream")
             stream = spotter!!.createStream()
-            if (stream?.ptr == 0L) throw IllegalStateException("Wake phrase could not be initialized")
+            if (stream?.ptr == 0L) throw IllegalStateException("Wake stream could not be initialized")
+            recordDiagnostic("Sherpa audio stream created")
             startAudioLoop()
         } catch (error: Throwable) {
+            recordDiagnostic("caught Kotlin error: ${error.javaClass.simpleName}: ${error.message}")
             Log.e(TAG, "Wake-word initialization failed: ${error.javaClass.simpleName}: ${error.message}", error)
             stopListener()
             val detail = error.message?.replace(Regex("\\s+"), " ")?.take(90)
@@ -241,18 +258,31 @@ class AstraWakeWordService : Service() {
         }
         audioRecord = recorder
         recorder.startRecording()
+        recordDiagnostic("microphone recording started")
         updateNotification("Listening for “ASTRA” · audio stays on this phone")
         Log.i(TAG, "Wake-word listener is now active")
         val samplesBuffer = ShortArray(RATE / 10)
+        var diagnosticFirstWaveform = false
+        var diagnosticFirstDecode = false
         val activeStream = stream ?: throw IllegalStateException("Wake stream unavailable")
         val activeSpotter = spotter ?: throw IllegalStateException("Wake model unavailable")
         while (running.get()) {
             val count = recorder.read(samplesBuffer, 0, samplesBuffer.size)
             if (count > 0) {
                 val samples = FloatArray(count) { samplesBuffer[it] / 32768.0f }
+                if (!diagnosticFirstWaveform) recordDiagnostic("about to submit first microphone frame to Sherpa")
                 activeStream.acceptWaveform(samples, sampleRate = RATE)
+                if (!diagnosticFirstWaveform) {
+                    diagnosticFirstWaveform = true
+                    recordDiagnostic("first microphone frame accepted by Sherpa")
+                }
                 while (activeSpotter.isReady(activeStream)) {
+                    if (!diagnosticFirstDecode) recordDiagnostic("about to run first Sherpa decode")
                     activeSpotter.decode(activeStream)
+                    if (!diagnosticFirstDecode) {
+                        diagnosticFirstDecode = true
+                        recordDiagnostic("first Sherpa decode completed")
+                    }
                     val keyword = activeSpotter.getResult(activeStream).keyword
                     if (keyword.isNotBlank()) {
                         activeSpotter.reset(activeStream)
