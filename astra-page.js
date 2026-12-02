@@ -751,7 +751,7 @@ function renderAnswer(container, text) {
     }
   }
 
-  async function askAstra(question, attachment = null, onToken = null) {
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -780,6 +780,10 @@ function renderAnswer(container, text) {
         if (status) status.textContent = "PDF ORIGINAL NOT CLOUD-SAVED · APPLY STORAGE SETUP";
       }
     }
+    // Stream on browsers with Fetch streams; keep the JSON path for older Android WebViews.
+    const requestStreaming = typeof ReadableStream !== "undefined" &&
+      typeof TextDecoder !== "undefined" &&
+      !/;\s*wv\)/i.test(navigator.userAgent || "");
     const response = await fetch(API_URL, {
       method: "POST",
       headers: {
@@ -796,8 +800,7 @@ function renderAnswer(container, text) {
         })),
         memory: window.ASTRAMemory ? window.ASTRAMemory.getMemories().map(item => item.text) : [],
         conversationId: cloudConversation?.id || null,
-        // Use the Worker JSON response path until streaming is verified end-to-end on Android WebView.
-        stream: false
+        stream: requestStreaming
       })
     });
 
@@ -821,7 +824,9 @@ function renderAnswer(container, text) {
             if (!payload) continue;
             let event;
             try { event = JSON.parse(payload); } catch { continue; }
-            if (event.type === "token" && typeof event.text === "string") {
+            if (event.type === "activity" && Array.isArray(event.items)) {
+              if (typeof onActivity === "function") onActivity(event.items);
+            } else if (event.type === "token" && typeof event.text === "string") {
               streamedReply += event.text;
               if (typeof onToken === "function") onToken(streamedReply);
             } else if (event.type === "done" && event.metadata && typeof event.metadata === "object") {
@@ -840,6 +845,7 @@ function renderAnswer(container, text) {
           if (!payload) continue;
           try {
             const event = JSON.parse(payload);
+            if (event.type === "activity" && Array.isArray(event.items) && typeof onActivity === "function") onActivity(event.items);
             if (event.type === "done" && event.metadata) data = { ...event.metadata, reply: streamedReply };
             if (event.type === "error") streamError = event.error || "ASTRA's response was interrupted.";
           } catch {}
@@ -1486,8 +1492,64 @@ function renderAnswer(container, text) {
       }
     }
 
-    const typing = addMessage("Receiving signal…", "bot");
+    const typing = addMessage("Connecting to ASTRA…", "bot");
     typing.classList.add("astra-message-loading");
+    const activityPanel = document.createElement("div");
+    activityPanel.className = "astra-activity-panel";
+    activityPanel.setAttribute("aria-live", "polite");
+    activityPanel.textContent = "Connecting to ASTRA";
+    typing.appendChild(activityPanel);
+    const showActivity = items => {
+      activityPanel.replaceChildren();
+      const heading = document.createElement("strong");
+      heading.textContent = "ACTIVITY";
+      activityPanel.appendChild(heading);
+      if (!Array.isArray(items) || !items.length) {
+        const line = document.createElement("div");
+        line.textContent = "No external tools used for this answer.";
+        activityPanel.appendChild(line);
+        return;
+      }
+      items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "astra-activity-item";
+        const toolNames = {
+          web_search: "Web Search",
+          calculator: "Calculator",
+          text_analyze: "Text Analysis",
+          gmail_search: "Gmail",
+          calendar_events: "Google Calendar"
+        };
+        const label = document.createElement("span");
+        label.textContent = (toolNames[item.tool] || "Connected tool") + " · " + (item.status === "completed" ? "completed" : "unavailable");
+        row.appendChild(label);
+        if (item.tool === "web_search" && item.query) {
+          const query = document.createElement("small");
+          query.textContent = "Query: " + String(item.query).slice(0, 800);
+          row.appendChild(query);
+        }
+        if (item.tool === "web_search" && Number.isInteger(item.resultCount)) {
+          const count = document.createElement("small");
+          count.textContent = item.resultCount + " source(s) returned";
+          row.appendChild(count);
+        }
+        if (Array.isArray(item.sources)) item.sources.slice(0, 4).forEach(source => {
+          let url;
+          try { url = new URL(source.url); } catch { return; }
+          if (!["https:", "http:"].includes(url.protocol)) return;
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = String(source.title || "Source").slice(0, 180);
+          row.appendChild(link);
+        });
+        activityPanel.appendChild(row);
+      });
+    };
+    const setActivityPhase = message => {
+      activityPanel.textContent = message;
+    };
 
     // These values are also needed by the catch handler. Keep them in the
     // function scope so a failed network/model request can be shown to the user.
@@ -1500,8 +1562,9 @@ function renderAnswer(container, text) {
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
         typingContent.textContent = partial;
+        setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      });
+      }, showActivity);
       let reply = typeof data.reply === "string" ? data.reply : "";
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
@@ -1579,7 +1642,17 @@ function renderAnswer(container, text) {
       }
 
       typing.remove();
-      addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
+      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
+      const finalActivity = document.createElement("div");
+      finalActivity.className = "astra-activity-panel astra-activity-complete";
+      const previousPanel = activityPanel;
+      finalActivity.append(...Array.from(previousPanel.childNodes).map(node => node.cloneNode(true)));
+      if (!finalActivity.childNodes.length) {
+        const note = document.createElement("div");
+        note.textContent = "Answer generated without external tools.";
+        finalActivity.appendChild(note);
+      }
+      answerBubble.appendChild(finalActivity);
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
