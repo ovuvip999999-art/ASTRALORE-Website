@@ -1,6 +1,7 @@
 name: ASTRA Android and voice validation
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - feature/astra-creative-skills
