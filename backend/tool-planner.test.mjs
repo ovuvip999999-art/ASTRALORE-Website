@@ -137,6 +137,13 @@ test("model-assisted planner refuses a plan that substitutes a different safe to
       ? { expression: input.expression } : null,
     handler: async input => input.expression
   });
+  registry.register({
+    id: "text_analyze", name: "Text analysis", description: "Analyzes text.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.text === "string"
+      ? { text: input.text } : null,
+    handler: async input => input.text
+  });
   const fallback = { steps: [
     { tool: "calculator", input: { expression: "3*7" } },
     { tool: "web_search", input: { query: "space exploration" } }
@@ -147,7 +154,7 @@ test("model-assisted planner refuses a plan that substitutes a different safe to
     registry,
     generate: async () => JSON.stringify({ steps: [
       { tool: "calculator", input: { expression: "3*7" } },
-      { tool: "web_search", input: { query: "space exploration" } }
+      { tool: "text_analyze", input: { text: "space exploration" } }
     ] })
   });
   assert.deepEqual(result, fallback);
