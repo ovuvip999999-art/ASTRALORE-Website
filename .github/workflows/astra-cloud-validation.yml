@@ -19,6 +19,7 @@ on:
       - "backend/worker.js"
       - "backend/tool-registry.mjs"
       - "backend/tool-planner.mjs"
+      - "backend/google-api.mjs"
       - "backend/plugin-management.mjs"
       - "backend/connected-apps.mjs"
       - "backend/queue-proxy.mjs"
@@ -98,6 +99,7 @@ jobs:
           node --check backend/plugin-management.mjs
           node --check backend/connected-apps.mjs
           node --check backend/google-oauth.mjs
+          node --check backend/google-api.mjs
           node --check backend/local-tools.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
