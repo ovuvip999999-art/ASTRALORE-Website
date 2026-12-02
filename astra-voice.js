@@ -2,8 +2,6 @@
 (() => {
   const micButton = document.getElementById("astraVoiceMic");
   const status = document.getElementById("astraVoiceStatus");
-  const assistantRoleButton = document.getElementById("astraSetDefaultAssistant");
-  const assistantCloseButton = document.getElementById("astraAssistantClose");
   if (!micButton) return;
 
   const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -285,20 +283,6 @@
     setButton("IN CALL · LISTENING", true);
   });
 
-  // A wake-word turn is intentionally one question and one spoken answer.
-  // Return to the quiet on-device keyword detector instead of keeping ASR open.
-  document.addEventListener("astra:native-voice-finished", () => {
-    voiceConversation = false;
-    listening = false;
-    restartPending = false;
-    setButton("CALL ASTRA", false);
-    setStatus("WAKE WORD ACTIVE · SAY HEY ASTRA");
-    hideVoiceStage();
-    if (nativeAvailable && typeof window.AstraNativeVoice.closeAssistant === "function") {
-      try { window.AstraNativeVoice.closeAssistant(); } catch {}
-    }
-  });
-
   document.addEventListener("astra:native-voice-transcript", event => {
     const transcript = typeof event.detail?.transcript === "string"
       ? event.detail.transcript.trim() : "";
@@ -353,23 +337,6 @@
       setStatus(message);
     }
   });
-
-  if (assistantRoleButton && nativeAvailable) {
-    assistantRoleButton.hidden = false;
-    assistantRoleButton.textContent = window.AstraNativeVoice.isAssistantRole()
-      ? "ASTRA IS DEFAULT ASSISTANT" : "SET ASTRA AS DEFAULT ASSISTANT";
-    assistantRoleButton.addEventListener("click", () => window.AstraNativeVoice.requestAssistantRole());
-    document.addEventListener("astra:assistant-role-result", event => {
-      if (typeof event.detail?.message === "string") setStatus(event.detail.message);
-      assistantRoleButton.textContent = event.detail?.granted
-        ? "ASTRA IS DEFAULT ASSISTANT" : "SET ASTRA AS DEFAULT ASSISTANT";
-    });
-  }
-
-  if (assistantCloseButton && nativeAvailable) {
-    assistantCloseButton.addEventListener("click", () => stopConversation("ASTRA CLOSED"));
-    assistantCloseButton.addEventListener("click", () => window.AstraNativeVoice.closeAssistant());
-  }
 
   micButton.addEventListener("click", toggleConversation);
   micButton.disabled = !supported;
