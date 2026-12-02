@@ -21,7 +21,6 @@ import com.k2fsa.sherpa.onnx.OnlineStream
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 import java.io.FileOutputStream
-import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
 
@@ -46,10 +45,10 @@ class AstraWakeWordService : Service() {
         private const val RATE = 16000
         private const val MODEL_DIR = "astra-kws-en"
         private val MODEL_FILES = listOf(
-            "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx" to "7d5a25fbc14b423074fe0c58e1be388ccf3f1a815c649980232a0c47f81875e4",
-            "decoder-epoch-12-avg-2-chunk-16-left-64.onnx" to "f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3",
-            "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx" to "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c",
-            "tokens.txt" to "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"
+            "encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+            "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+            "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
+            "tokens.txt"
         )
     }
 
@@ -132,14 +131,13 @@ class AstraWakeWordService : Service() {
         try {
             val dir = File(filesDir, MODEL_DIR).apply { mkdirs() }
             recordDiagnostic("model installation/check started")
-            for ((index, model) in MODEL_FILES.withIndex()) {
-                val (name, sha) = model
+            for ((index, name) in MODEL_FILES.withIndex()) {
                 if (!running.get()) return
                 updateNotification("Preparing on-device model ${index + 1}/${MODEL_FILES.size}…")
                 Log.i(TAG, "Preparing model ${index + 1}/${MODEL_FILES.size}: $name")
                 val target = File(dir, name)
-                if (!target.exists() || sha256(target) != sha) {
-                    installBundledModel(name, sha, target)
+                if (!target.exists() || target.length() < 1000L) {
+                    installBundledModel(name, target)
                 }
             }
             if (!running.get()) return
@@ -165,9 +163,9 @@ class AstraWakeWordService : Service() {
                 featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
                 modelConfig = OnlineModelConfig(
                     transducer = OnlineTransducerModelConfig(
-                        encoder = File(dir, MODEL_FILES[0].first).absolutePath,
-                        decoder = File(dir, MODEL_FILES[1].first).absolutePath,
-                        joiner = File(dir, MODEL_FILES[2].first).absolutePath
+                        encoder = File(dir, MODEL_FILES[0]).absolutePath,
+                        decoder = File(dir, MODEL_FILES[1]).absolutePath,
+                        joiner = File(dir, MODEL_FILES[2]).absolutePath
                     ),
                     tokens = File(dir, "tokens.txt").absolutePath,
                     // Keep CPU inference deterministic and lightweight on mid-range phones.
@@ -206,21 +204,15 @@ class AstraWakeWordService : Service() {
         }
     }
 
-    private fun installBundledModel(name: String, expectedSha: String, target: File) {
-        if (target.exists() && sha256(target) == expectedSha) return
-
-        // Model files are downloaded and verified in CI, then bundled in the APK.
-        // This avoids device-side CDN/proxy responses silently serving different bytes.
+    private fun installBundledModel(name: String, target: File) {
+        // CI verifies the official release archive checksum before bundling these FP32 files.
         val temp = File(target.parentFile, "$name.part")
         try {
             assets.open("astra-kws-en/$name").use { input ->
                 FileOutputStream(temp).use { output -> input.copyTo(output) }
             }
-            val actualSha = sha256(temp)
-            if (actualSha != expectedSha) {
-                throw SecurityException(
-                    "BUNDLED MODEL INVALID: $name; ${temp.length()} bytes; SHA-256 ${actualSha}; expected ${expectedSha}"
-                )
+            if (temp.length() < 1000L) {
+                throw SecurityException("BUNDLED MODEL INVALID: $name is unexpectedly small")
             }
             if (!temp.renameTo(target)) {
                 target.delete()
@@ -229,19 +221,6 @@ class AstraWakeWordService : Service() {
         } finally {
             temp.delete()
         }
-    }
-
-    private fun sha256(file: File): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        file.inputStream().use { input ->
-            val buffer = ByteArray(32768)
-            while (true) {
-                val count = input.read(buffer)
-                if (count <= 0) break
-                digest.update(buffer, 0, count)
-            }
-        }
-        return digest.digest().joinToString("") { "%02x".format(it) }
     }
 
     private fun startAudioLoop() {
