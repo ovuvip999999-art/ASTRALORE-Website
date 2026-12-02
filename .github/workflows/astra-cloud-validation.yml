@@ -34,6 +34,42 @@ on:
       - ".github/workflows/astra-cloud-validation.yml"
 
 jobs:
+
+  preview-worker-connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify preview Worker availability and CORS preflight
+        env:
+          ASTRA_API_URL: https://astralore-astra-api-preview.astralore.workers.dev
+          ASTRA_WEB_ORIGIN: https://feature-astra-creative-skill.astralore-aeb.pages.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = process.env.ASTRA_API_URL;
+          const origin = process.env.ASTRA_WEB_ORIGIN;
+          const preflight = await fetch(endpoint, {
+            method: "OPTIONS",
+            headers: {
+              Origin: origin,
+              "Access-Control-Request-Method": "POST",
+              "Access-Control-Request-Headers": "authorization,content-type"
+            }
+          });
+          const allowOrigin = preflight.headers.get("access-control-allow-origin");
+          console.log("Preflight:", preflight.status, "Allow-Origin:", allowOrigin);
+          if (preflight.status !== 204 || allowOrigin !== origin) {
+            throw new Error("Preview Worker CORS preflight failed. Check Worker deployment and allowed origins.");
+          }
+          const health = await fetch(endpoint + "/health/creative", {
+            headers: { Origin: origin, Accept: "application/json" }
+          });
+          const healthOrigin = health.headers.get("access-control-allow-origin");
+          const body = await health.json().catch(() => ({}));
+          console.log("Health:", health.status, "Allow-Origin:", healthOrigin, "API:", body.apiVersion);
+          if (!health.ok || healthOrigin !== origin || body.apiVersion !== "astra-private-queue-v1") {
+            throw new Error("Preview Worker health/CORS check failed.");
+          }
+          NODE
   syntax:
     runs-on: ubuntu-latest
     timeout-minutes: 15
