@@ -765,7 +765,8 @@ function renderAnswer(container, text) {
         })),
         memory: window.ASTRAMemory ? window.ASTRAMemory.getMemories().map(item => item.text) : [],
         conversationId: cloudConversation?.id || null,
-        stream: true
+        // Use the Worker JSON response path until streaming is verified end-to-end on Android WebView.
+        stream: false
       })
     });
 
@@ -1584,14 +1585,15 @@ function renderAnswer(container, text) {
       }
     } catch (error) {
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
-      if (status) status.textContent = "CONNECTION ISSUE";
+      if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
       typing.remove();
-      addMessage(
-        queueAssistantPersisted
-          ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
-          : (error.message || "Connection interrupted. Please try again."),
-        "bot"
-      );
+      const visibleError = queueAssistantPersisted
+        ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
+        : (error.message || "Connection interrupted. Please try again.");
+      addMessage(visibleError, "bot");
+      if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
+        window.ASTRAVoice.speak(visibleError);
+      }
     } finally {
       busy = false;
       input.disabled = false;
