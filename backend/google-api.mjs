@@ -22,10 +22,10 @@ export async function searchGoogleMail({accessToken,query,maxResults=5,fetchImpl
   const headers=Array.isArray(detail.payload?.headers)?detail.payload.headers:[];
   const header=name=>safeString(headers.find(h=>String(h?.name||"").toLowerCase()===name.toLowerCase())?.value,240);
   const internalDate=Number(detail.internalDate);
-  results.push({id:safeString(detail.id||item.id,256),threadId:safeString(detail.threadId||item.threadId,256),
-   from:header("From"),subject:header("Subject"),
-   date:header("Date")||(Number.isFinite(internalDate)&&internalDate>0?new Date(internalDate).toISOString():""),
-   snippet:safeString(detail.snippet,420)});
+  results.push({id:safeString(detail.id||item.id,128),threadId:safeString(detail.threadId||item.threadId,128),
+   from:safeString(header("From"),160),subject:safeString(header("Subject"),160),
+   date:safeString(header("Date")||(Number.isFinite(internalDate)&&internalDate>0?new Date(internalDate).toISOString():""),100),
+   snippet:safeString(detail.snippet,240)});
  }
  return {service:"gmail",query:q,estimatedTotal:Number.isInteger(list.resultSizeEstimate)?list.resultSizeEstimate:results.length,messages:results};
 }

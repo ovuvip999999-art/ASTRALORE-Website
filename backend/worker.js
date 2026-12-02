@@ -1027,7 +1027,9 @@ export default {
     );
     const availableToolIds = new Set(availableTools.map(tool => tool.id));
     const toolCatalogContext = formatToolCatalog(availableTools);
-    const webSearchRequested = Boolean(message && shouldSearchWeb(message));
+    const googleReadRequested = createDeterministicToolPlan({ searchRequested: false, query: message }).steps
+      .some(step => ["gmail_search", "calendar_events"].includes(step.tool));
+    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && !googleReadRequested);
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message

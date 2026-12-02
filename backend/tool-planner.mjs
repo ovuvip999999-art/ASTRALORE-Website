@@ -185,8 +185,8 @@ function extractSearchQuery(query) {
 }
 
 /**
- * Low-cost deterministic intent routing. It deliberately exposes only the
- * three registered read-only tools and never interprets arbitrary code.
+ * Low-cost deterministic intent routing. It selects only registered read-only
+ * tools from explicit request patterns and never interprets arbitrary code.
  */
 export function createDeterministicToolPlan({ searchRequested, query }) {
   if (typeof query !== "string") return { steps: [] };
