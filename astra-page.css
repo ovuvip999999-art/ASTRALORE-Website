@@ -2087,3 +2087,50 @@ body.astra-assistant-mode .astra-composer #astraVoiceMic::before {
   from { transform:scale(1.015) rotate(-1deg); }
   to { transform:scale(1.095) rotate(2deg); }
 }
+
+
+/* ASTRA response typewriter restoration */
+.astra-typing-char {
+  display: inline;
+  opacity: 0;
+  animation: astra-character-arrive .16s ease-out var(--char-delay, 0s) forwards;
+}
+@keyframes astra-character-arrive {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.astra-message-typing-animated::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: #b69cff;
+  animation: astra-cursor-blink .9s steps(2, start) 1.5s 2;
+}
+.astra-voice-presets {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:9px;
+  margin:18px 0 6px;
+}
+.astra-voice-presets button {
+  border:1px solid rgba(183,160,255,.38);
+  border-radius:999px;
+  padding:9px 13px;
+  background:rgba(132,105,215,.12);
+  color:#e8e0ff;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:.08em;
+  cursor:pointer;
+  transition:background .2s,border-color .2s,transform .2s;
+}
+.astra-voice-presets button.is-selected {
+  background:rgba(156,124,255,.34);
+  border-color:#c3adff;
+  box-shadow:0 0 18px rgba(159,126,255,.2);
+}
+.astra-voice-presets button:active { transform:scale(.96); }
