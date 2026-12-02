@@ -1,0 +1,53 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createWebsiteZip } from "./website-zip.mjs";
+
+function readEntries(bytes) {
+  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const entries = [];
+  let offset = 0;
+  while (view.getUint32(offset, true) === 0x04034b50) {
+    const nameLength = view.getUint16(offset + 26, true);
+    const extraLength = view.getUint16(offset + 28, true);
+    const size = view.getUint32(offset + 18, true);
+    const name = new TextDecoder().decode(bytes.slice(offset + 30, offset + 30 + nameLength));
+    const start = offset + 30 + nameLength + extraLength;
+    entries.push({ name, content: new TextDecoder().decode(bytes.slice(start, start + size)) });
+    offset = start + size;
+  }
+  return { entries, centralSignature: view.getUint32(offset, true), endSignature: view.getUint32(bytes.length - 22, true) };
+}
+
+test("creates a valid UTF-8 ZIP with nested paths and original text", () => {
+  const zip = createWebsiteZip([
+    { path: "index.html", content: "<h1>ASTRA 🌌</h1>" },
+    { path: "assets/site.css", content: "body { color: white; }" },
+    { path: "scripts/app.js", content: "console.log('ready')" }
+  ], new Date("2026-12-03T12:00:00Z"));
+  const parsed = readEntries(zip);
+  assert.deepEqual(parsed.entries, [
+    { name: "index.html", content: "<h1>ASTRA 🌌</h1>" },
+    { name: "assets/site.css", content: "body { color: white; }" },
+    { name: "scripts/app.js", content: "console.log('ready')" }
+  ]);
+  assert.equal(parsed.centralSignature, 0x02014b50);
+  assert.equal(parsed.endSignature, 0x06054b50);
+});
+
+test("rejects traversal, hidden, unsupported, duplicate, and missing-entry paths", () => {
+  for (const path of ["../secret.js", "..\\secret.js", "folder\\..\\secret.js", ".env", "src/.hidden.js", "node_modules/a.js", "run.py", "C:/temp/a.js"]) {
+    assert.throws(() => createWebsiteZip([{ path: "index.html", content: "" }, { path, content: "x" }]));
+  }
+  assert.throws(() => createWebsiteZip([{ path: "index.html", content: "" }, { path: "INDEX.html", content: "" }]));
+  assert.throws(() => createWebsiteZip([{ path: "about.html", content: "" }]), /index.html/);
+});
+
+test("enforces project file and byte limits", () => {
+  assert.throws(() => createWebsiteZip(Array.from({ length: 31 }, (_, i) => ({
+    path: i === 0 ? "index.html" : `f${i}.txt`, content: ""
+  }))));
+  assert.throws(() => createWebsiteZip([{ path: "index.html", content: "x".repeat(65537) }]));
+  assert.throws(() => createWebsiteZip(Array.from({ length: 9 }, (_, i) => ({
+    path: i === 0 ? "index.html" : `f${i}.txt`, content: "x".repeat(60000)
+  }))));
+});
