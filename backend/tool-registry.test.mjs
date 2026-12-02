@@ -65,7 +65,7 @@ test("validates inputs, fails closed for missing tools and caps oversized output
 test("routes ASTRA web search through the permission-checked registry", async () => {
   let seen = "";
   const registry = createAstraToolRegistry({
-    search: async query => { seen = query; return { status: "available", results: [] }; }
+    search: async (query, fetchImpl, signal) => { seen = query; assert.equal(typeof fetchImpl, "function"); assert.ok(signal instanceof AbortSignal); return { status: "available", results: [] }; }
   });
   const result = await registry.execute("web_search", { query: "latest astronomy news" }, {
     permissions: ["network.read"]
