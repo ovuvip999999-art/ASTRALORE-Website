@@ -11,7 +11,7 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 - `backend/migrations/20261203_astra_user_plugins.sql`: creates the per-user plugin preference table with Supabase Row Level Security; users can only read and modify their own settings.
 - `backend/tool-planner.mjs`: strict JSON plan parsing, registry validation, a maximum of three steps, rejection of side-effecting actions, sequential read-only execution, and constrained model-assisted refinement for compound requests.
 - `backend/local-tools.mjs`: safe local calculator and text-statistics utilities.
-- `backend/web-search.mjs`: keyless, read-only web research with bounded results, URL validation and safety filtering.
+- `backend/web-search.mjs`: read-only web research using optional Google Search Grounding plus Tavily keyless fallback, bounded source aggregation, URL validation, domain diversity and safety filtering.
 - The Worker currently routes calculator, text analysis and existing web-search intents into the registry. Results are supplied to the model as data, not instructions.
 
 ## Current registered tools
