@@ -23,7 +23,7 @@ jobs:
           curl -fL --retry 3 "$BASE/checksum.txt" -o /tmp/checksum.txt
           echo "=== OFFICIAL RELEASE CHECKSUM MANIFEST ==="
           cat /tmp/checksum.txt
-          EXPECTED_ARCHIVE_SHA="$(awk -v name="$ARCHIVE" 'index($0, name) {print $1; exit}' /tmp/checksum.txt)"
+          EXPECTED_ARCHIVE_SHA="$(awk -v name="$ARCHIVE" 'index($0, name) {print $2; exit}' /tmp/checksum.txt)"
           if [ -z "$EXPECTED_ARCHIVE_SHA" ]; then
             echo "::error::Official checksum manifest does not contain $ARCHIVE"
             exit 1
