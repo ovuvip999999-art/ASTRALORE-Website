@@ -114,7 +114,9 @@ export async function createModelAssistedToolPlan({
     calculator: { expression: "A mathematical expression using supported arithmetic only." },
     text_analyze: { text: "The exact user-provided text to analyze." },
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
-    calendar_events: { maxResults: 5 }
+    calendar_events: { maxResults: 5 },
+    github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
+    github_repo_details: { owner: "Repository owner", repo: "Repository name" }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
@@ -179,6 +181,24 @@ function extractGmailSearch(query) {
 function requestsCalendarEvents(query) {
   return /\b(?:check|show|list|view|look\s+at|find|what(?:'s|\s+is)\s+on|do\s+i\s+have)\b.{0,45}\b(?:my\s+)?(?:calendar|events?|meetings?|appointments?)\b|\b(?:upcoming|today|tomorrow)\s+(?:calendar\s+)?(?:events?|meetings?|appointments?)\b/i.test(query);
 }
+function extractGithubRepositorySearch(query) {
+  const match = query.match(/\\b(?:search|find|look\\s+for)\\s+(?:public\\s+)?github\\s+repositories\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i);
+  if (!match) return null;
+  return match[1].trim().slice(0, 160) || null;
+}
+
+function extractGithubRepositoryDetails(query) {
+  const patterns = [
+    /\\b(?:inspect|analy[sz]e|show\\s+(?:me\\s+)?details\\s+(?:for|of)|tell\\s+me\\s+about)\\s+(?:the\\s+)?(?:public\\s+)?github\\s+repo(?:sitory)?\\s+([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)/i,
+    /\\bgithub\\.com\\/([A-Za-z0-9_.-]+)\\/([A-Za-z0-9_.-]+)/i
+  ];
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+    if (match) return { owner: match[1], repo: match[2].replace(/[#?].*$/, "") };
+  }
+  return null;
+}
+
 function extractSearchQuery(query) {
   const match = query.match(/(?:search(?:\s+the\s+web)?\s+for|look\s+up|find)\s+(.+)$/i);
   return (match?.[1] || query).trim().slice(0, 800);
@@ -207,6 +227,10 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
+  const githubRepository = extractGithubRepositoryDetails(trimmed);
+  const githubSearch = extractGithubRepositorySearch(trimmed);
+  if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
+  else if (githubSearch) steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
   if (searchRequested && trimmed.length >= 4) steps.push({ tool: "web_search", input: { query: extractSearchQuery(trimmed) } });
   return { steps: steps.slice(0, MAX_PLAN_STEPS) };
 }
