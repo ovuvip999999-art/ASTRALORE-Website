@@ -479,7 +479,32 @@ function renderAnswer(container, text) {
     if (jobId && (!window.ASTRACloud || !window.ASTRASupabase || cloudReady)) recoverImageJob(jobId, bubble);
   }
 
-  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null) {
+  function animateAnswerText(container) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement;
+      if (!node.nodeValue || !node.nodeValue.trim() || parent?.closest("pre, code, .katex, button, .astra-reset-countdown")) continue;
+      nodes.push(node);
+    }
+    let characterIndex = 0;
+    nodes.forEach(node => {
+      const fragment = document.createDocumentFragment();
+      for (const character of Array.from(node.nodeValue)) {
+        const span = document.createElement("span");
+        span.className = "astra-typing-char";
+        span.textContent = character;
+        span.style.setProperty("--char-delay", Math.min(characterIndex * 0.008, 1.35).toFixed(3) + "s");
+        fragment.appendChild(span);
+        characterIndex++;
+      }
+      node.parentNode?.replaceChild(fragment, node);
+    });
+    if (characterIndex) container.classList.add("astra-message-typing-animated");
+  }
+
+  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false) {
     if (who === "bot") text = stripImageJobMarker(text);
     const bubble = document.createElement("div");
     bubble.className = "astra-message astra-message-" + who;
@@ -497,6 +522,7 @@ function renderAnswer(container, text) {
 
     if (who === "bot") {
       renderAnswer(content, text);
+      if (animate) animateAnswerText(content);
       if (availability?.state === "offline") {
         const resetAt = Date.parse(availability.dailyQuotaResetAt || "");
         const countdown = document.createElement("div");
@@ -1553,7 +1579,7 @@ function renderAnswer(container, text) {
       }
 
       typing.remove();
-      addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null);
+      addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
