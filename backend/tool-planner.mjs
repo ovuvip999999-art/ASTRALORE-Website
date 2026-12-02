@@ -51,6 +51,9 @@ export function validateToolPlan(plan, registry) {
     if (tool.sideEffect) {
       return { ok: false, error: "Plans cannot automatically execute side-effecting tools." };
     }
+    if (typeof registry.validate === "function" && !registry.validate(tool.id, step.input).ok) {
+      return { ok: false, error: "Plan contains invalid tool input." };
+    }
     steps.push({ tool: tool.id, input: step.input });
   }
   return { ok: true, steps };
