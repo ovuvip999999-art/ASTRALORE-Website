@@ -190,16 +190,26 @@ $("delete-file").addEventListener("click", () => {
   state.active = state.files.some(f => f.path === "index.html") ? "index.html" : state.files[0].path;
   render(); queueSave(); setStatus("File removed locally");
 });
-$("project-name").addEventListener("input", () => setStatus("Project name changed"));
-
 $("ask-astra").addEventListener("click", async () => {
   const prompt = $("astra-prompt").value.trim();
   if (prompt.length < 8 || prompt.length > 350) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
   const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
   if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
-  $("ask-astra").disabled = true; $("astra-result").textContent = "ASTRA is planning your website…";
+  $("ask-astra").disabled = true; $("astra-result").textContent = "Checking your ASTRA account…";
   try {
-    const response = await fetch(api, { method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({
+    let authClient = window.ASTRASupabase;
+    if (!authClient && window.supabase?.createClient && window.ASTRA_SUPABASE_URL && window.ASTRA_SUPABASE_ANON_KEY) {
+      authClient = window.supabase.createClient(window.ASTRA_SUPABASE_URL, window.ASTRA_SUPABASE_ANON_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+      });
+      window.ASTRASupabase = authClient;
+    }
+    if (!authClient) throw new Error("Account sign-in is unavailable. Open ASTRA and sign in first.");
+    const sessionResult = await authClient.auth.getSession();
+    const accessToken = sessionResult.data?.session?.access_token;
+    if (sessionResult.error || !accessToken) throw new Error("Sign in to your ASTRA account first, then return here.");
+    $("astra-result").textContent = "ASTRA is planning your website…";
+    const response = await fetch(api, { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + accessToken}, body:JSON.stringify({
       message: "Create a small static website project from this request: " + prompt + "\n\nReturn ONLY valid JSON with this exact shape: {\"name\":\"Project name\",\"files\":[{\"path\":\"index.html\",\"content\":\"complete file content\"}]}. Include index.html and any required CSS/JS files. Allowed extensions: html, css, js, mjs, json, md, txt, svg. No package manager, server code, external scripts, remote dependencies, tracking, forms, or network calls. Keep the result concise and functional. Do not wrap JSON in markdown.",
       history: [], memory: [], conversationId: null, stream: false
     })});
