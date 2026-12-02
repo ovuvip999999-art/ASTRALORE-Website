@@ -53,7 +53,11 @@ test("creates a valid UTF-8 ZIP with nested paths and original text", () => {
 });
 
 test("rejects traversal, hidden, unsupported, duplicate, and missing-entry paths", () => {
-  for (const path of ["../secret.js", "..\\secret.js", "folder\\..\\secret.js", ".env", "src/.hidden.js", "node_modules/a.js", "run.py", "C:/temp/a.js"]) {
+  for (const path of [
+    "../secret.js", "..\\secret.js", "folder\\..\\secret.js", ".env", "src/.hidden.js",
+    "node_modules/a.js", "run.py", "C:/temp/a.js", "bad:name.js", "question?.js",
+    "folder/trailing./file.js", "folder/trailing /file.js", "CON.txt", "aux/data.js", "nul"
+  ]) {
     assert.throws(() => createWebsiteZip([{ path: "index.html", content: "" }, { path, content: "x" }]));
   }
   assert.throws(() => createWebsiteZip([{ path: "index.html", content: "" }, { path: "INDEX.html", content: "" }]));
