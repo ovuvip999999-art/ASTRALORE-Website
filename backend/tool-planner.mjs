@@ -182,9 +182,16 @@ function requestsCalendarEvents(query) {
   return /\b(?:check|show|list|view|look\s+at|find|what(?:'s|\s+is)\s+on|do\s+i\s+have)\b.{0,45}\b(?:my\s+)?(?:calendar|events?|meetings?|appointments?)\b|\b(?:upcoming|today|tomorrow)\s+(?:calendar\s+)?(?:events?|meetings?|appointments?)\b/i.test(query);
 }
 function extractGithubRepositorySearch(query) {
-  const match = query.match(/\\b(?:search|find|look\\s+for)\\s+(?:public\\s+)?github\\s+repositories\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i);
-  if (!match) return null;
-  return match[1].trim().slice(0, 160) || null;
+  const patterns = [
+    /\\b(?:search|find|look\\s+for)\\s+(?:public\\s+)?github\\s+repositories\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i,
+    /\\b(?:search|find)\\s+github\\s+for\\s+(?:public\\s+)?repositories?\\s+(?:for|about|related\\s+to)\\s+(.+?)[?!.]*$/i,
+    /\\bfind\\s+(?:public\\s+)?repos?\\s+on\\s+github\\s+(?:for|about)\\s+(.+?)[?!.]*$/i
+  ];
+  for (const pattern of patterns) {
+    const match = query.match(pattern);
+    if (match) return match[1].trim().slice(0, 160) || null;
+  }
+  return null;
 }
 
 function extractGithubRepositoryDetails(query) {
