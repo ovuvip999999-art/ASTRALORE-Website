@@ -1,3 +1,6 @@
+import java.net.URL
+import java.security.MessageDigest
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -74,14 +77,14 @@ val downloadSherpaOnnxAar by tasks.registering {
         if (!target.exists() || target.length() == 0L) {
             target.parentFile.mkdirs()
             val temp = file("$target.part")
-            val url = java.net.URL("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar")
+            val url = URL("https://github.com/k2-fsa/sherpa-onnx/releases/download/v2.0.3/sherpa-onnx-2.0.3.aar")
             url.openConnection().apply {
                 connectTimeout = 20000
                 readTimeout = 120000
             }.getInputStream().use { input ->
                 temp.outputStream().use { output -> input.copyTo(output) }
             }
-            val digest = java.security.MessageDigest.getInstance("SHA-256")
+            val digest = MessageDigest.getInstance("SHA-256")
                 .digest(temp.readBytes()).joinToString("") { "%02x".format(it) }
             check(digest == "4c766e2e74c9d33d595338c21fe3b305c73ba45d47e96a235675c33142a2ec50") {
                 "Sherpa-ONNX AAR checksum verification failed"
