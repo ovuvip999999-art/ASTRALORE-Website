@@ -47,16 +47,24 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     return entry.id;
   }
 
-  function describe() {
+  function describe({ includeDisabled = false } = {}) {
     return [...tools.values()]
-      .filter(tool => tool.enabled)
+      .filter(tool => includeDisabled || tool.enabled)
       .map(tool => ({
         id: tool.id,
         name: tool.name,
         description: tool.description,
         permissions: [...tool.permissions],
-        sideEffect: tool.sideEffect
+        sideEffect: tool.sideEffect,
+        enabled: tool.enabled
       }));
+  }
+
+  function setEnabled(id, enabled) {
+    const tool = tools.get(id);
+    if (!tool || typeof enabled !== "boolean") return false;
+    tools.set(id, Object.freeze({ ...tool, enabled }));
+    return true;
   }
 
   function validate(id, input) {
@@ -121,7 +129,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     }
   }
 
-  return Object.freeze({ register, describe, validate, execute });
+  return Object.freeze({ register, describe, setEnabled, validate, execute });
 }
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
