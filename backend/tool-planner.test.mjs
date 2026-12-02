@@ -70,7 +70,7 @@ test("model-assisted planner refines only deterministic read-only candidates", a
   registry.register({
     id: "calculator", name: "Calculator", description: "Evaluates arithmetic.",
     permissions: [], sideEffect: false, enabled: true,
-    validateInput: input => typeof input?.expression === "string"
+    validateInput: input => typeof input?.expression === "string" && input.expression !== "2/0"
       ? { expression: input.expression } : null,
     handler: async input => input.expression
   });
