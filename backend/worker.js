@@ -9,6 +9,7 @@ import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
 import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
+import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken } from "./google-oauth.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -262,6 +263,165 @@ async function loadEnabledSkills(env, authorization, userId) {
 }
 
 
+
+const OAUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function oauthConfig(env) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || typeof key !== "string" || key.length < 32 ||
+      !env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET ||
+      !env.GOOGLE_OAUTH_REDIRECT_URI || !env.ASTRA_OAUTH_STATE_SECRET ||
+      !env.ASTRA_OAUTH_ENCRYPTION_KEY) throw new Error("Google OAuth secrets are not configured.");
+  const returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL || ""));
+  if (returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("OAuth return URL is not approved.");
+  return { baseUrl, key, returnUrl };
+}
+function oauthHeaders(key, extra = {}) {
+  return { apikey: key, Authorization: "Bearer " + key, Accept: "application/json", ...extra };
+}
+async function oauthDb(env, path, init = {}) {
+  const { baseUrl, key } = oauthConfig(env);
+  const response = await fetch(baseUrl + "/rest/v1/" + path, { ...init, headers: oauthHeaders(key, init.headers || {}) });
+  if (!response.ok) throw new Error("Private OAuth storage request failed (" + response.status + ").");
+  if (response.status === 204) return [];
+  const raw = await response.text();
+  return raw ? JSON.parse(raw) : [];
+}
+async function oauthHash(value) {
+  const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value)));
+  return [...bytes].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+function oauthReturn(env, result) {
+  const { returnUrl } = oauthConfig(env);
+  returnUrl.searchParams.set("google", result);
+  return new Response(null, { status: 302, headers: { Location: returnUrl.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+async function startGoogleOAuth(request, env, origin) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in before connecting Google." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    oauthConfig(env);
+    if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
+    const pkce = await createPkcePair();
+    const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const expiresAt = Date.now() + 300000;
+    const state = await signOAuthState({ userId: user.id, nonce, expiresAt }, env.ASTRA_OAUTH_STATE_SECRET);
+    await oauthDb(env, "astra_oauth_transactions", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({
+        nonce_hash: await oauthHash(nonce), user_id: user.id, provider_id: "google",
+        encrypted_pkce_verifier: await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY),
+        expires_at: new Date(expiresAt).toISOString()
+      })
+    });
+    const authorizationUrl = buildGoogleAuthorizationUrl({
+      clientId: env.GOOGLE_OAUTH_CLIENT_ID, redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI,
+      state, codeChallenge: pkce.challenge
+    });
+    return json({ authorizationUrl }, 200, origin);
+  } catch (error) {
+    console.error("Google OAuth start failed", String(error?.message || error).slice(0, 120));
+    return json({ error: "Google connection is not configured yet." }, 503, origin);
+  }
+}
+async function googleOAuthStatus(request, env, origin) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in to view connected apps." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    const query = new URLSearchParams({ select: "account_label,token_scopes,token_expires_at,updated_at,status", user_id: "eq." + user.id, provider_id: "eq.google", status: "eq.active", limit: "1" });
+    const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    return json({ connected: !!row, account: row ? {
+      email: row.account_label || "Google account",
+      scopes: Array.isArray(row.token_scopes) ? row.token_scopes.filter(s => typeof s === "string").slice(0, 8) : [],
+      expiresAt: row.token_expires_at || null, updatedAt: row.updated_at || null
+    } : null }, 200, origin);
+  } catch (error) {
+    console.error("Google OAuth status failed", String(error?.message || error).slice(0, 120));
+    return json({ error: "Could not load connected-account status." }, 503, origin);
+  }
+}
+async function disconnectGoogle(request, env, origin) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in to disconnect Google." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    const query = new URLSearchParams({ select: "encrypted_token_payload", user_id: "eq." + user.id, provider_id: "eq.google", status: "eq.active", limit: "1" });
+    const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    if (row?.encrypted_token_payload) {
+      try {
+        const tokens = JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload, env.ASTRA_OAUTH_ENCRYPTION_KEY));
+        if (tokens.refresh_token) await revokeGoogleToken(tokens.refresh_token);
+      } catch (error) { console.warn("Remote Google revocation unconfirmed", String(error?.message || error).slice(0, 100)); }
+    }
+    await oauthDb(env, "astra_oauth_token_vault?user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google", { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    return json({ disconnected: true }, 200, origin);
+  } catch (error) {
+    console.error("Google disconnect failed", String(error?.message || error).slice(0, 120));
+    return json({ error: "Could not disconnect Google." }, 503, origin);
+  }
+}
+async function handleGoogleOAuthCallback(request, env) {
+  const url = new URL(request.url);
+  if (url.searchParams.has("error")) return oauthReturn(env, "cancelled");
+  const code = url.searchParams.get("code") || "", state = url.searchParams.get("state") || "";
+  if (!code || code.length > 4096 || !state) return oauthReturn(env, "error");
+  try {
+    oauthConfig(env);
+    const signed = await verifyOAuthState(state, env.ASTRA_OAUTH_STATE_SECRET);
+    if (!signed || !OAUTH_UUID.test(signed.userId) || !/^[a-f0-9]{64}$/i.test(signed.nonce)) return oauthReturn(env, "error");
+    const hash = await oauthHash(signed.nonce);
+    const filter = new URLSearchParams({
+      select: "nonce_hash,user_id,encrypted_pkce_verifier", nonce_hash: "eq." + hash,
+      user_id: "eq." + signed.userId, provider_id: "eq.google", consumed_at: "is.null",
+      expires_at: "gt." + new Date().toISOString(), limit: "1"
+    });
+    const rows = await oauthDb(env, "astra_oauth_transactions?" + filter);
+    const transaction = Array.isArray(rows) ? rows[0] : null;
+    if (!transaction) return oauthReturn(env, "expired");
+    // Atomic conditional update makes a callback one-time even under concurrent replay.
+    const claimed = await oauthDb(env, "astra_oauth_transactions?nonce_hash=eq." + hash +
+      "&user_id=eq." + encodeURIComponent(signed.userId) +
+      "&provider_id=eq.google&consumed_at=is.null&expires_at=gt." +
+      encodeURIComponent(new Date().toISOString()), {
+        method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ consumed_at: new Date().toISOString() })
+      });
+    if (!Array.isArray(claimed) || claimed.length !== 1) return oauthReturn(env, "expired");
+    const verifier = await decryptOAuthSecret(transaction.encrypted_pkce_verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    const tokens = await exchangeGoogleAuthorizationCode({
+      code, verifier, clientId: env.GOOGLE_OAUTH_CLIENT_ID,
+      clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI
+    });
+    const account = await fetchGoogleAccount(tokens.access_token);
+    const encrypted = await encryptOAuthSecret(JSON.stringify(tokens), env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    await oauthDb(env, "astra_oauth_token_vault?on_conflict=user_id,provider_id,external_account_id", {
+      method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({
+        user_id: signed.userId, provider_id: "google", external_account_id: account.externalAccountId,
+        account_label: account.accountLabel, encrypted_token_payload: encrypted,
+        token_scopes: tokens.scope.split(" "),
+        token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+        status: "active", updated_at: new Date().toISOString()
+      })
+    });
+    return oauthReturn(env, "connected");
+  } catch (error) {
+    console.error("Google OAuth callback failed", String(error?.message || error).slice(0, 140));
+    try { return oauthReturn(env, "error"); } catch { return new Response("Google connection could not be completed.", { status: 400 }); }
+  }
+}
+
 async function reserveCreativeUsage(env, authorization, userId, kind) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Creative usage limits are not configured.");
@@ -315,6 +475,10 @@ async function releaseCreativeUsage(env, userId, kind) {
 
 export default {
   async fetch(request, env) {
+    const requestUrl = new URL(request.url);
+    if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
+      return handleGoogleOAuthCallback(request, env);
+    }
     const origin = request.headers.get("Origin") || "";
     if (!isAllowedOrigin(origin)) {
       return new Response("Origin not allowed", { status: 403 });
@@ -333,6 +497,18 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/oauth/google/start") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      return startGoogleOAuth(request, env, origin);
+    }
+    if (requestUrl.pathname === "/oauth/google/status") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      return googleOAuthStatus(request, env, origin);
+    }
+    if (requestUrl.pathname === "/oauth/google/disconnect") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      return disconnectGoogle(request, env, origin);
+    }
     if (new URL(request.url).pathname === "/plugins") {
       if (request.method !== "GET" && request.method !== "POST") {
         return json({ error: "Method not allowed." }, 405, origin);
