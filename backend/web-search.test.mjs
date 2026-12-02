@@ -6,6 +6,8 @@ test("searches explicit web requests and time-sensitive questions", () => {
   assert.equal(shouldSearchWeb("Search the web for the latest NASA Artemis update"), true);
   assert.equal(shouldSearchWeb("What is the current price of gold?"), true);
   assert.equal(shouldSearchWeb("Explain Newton's second law"), false);
+  assert.equal(shouldSearchWeb("What is electric current?"), false);
+  assert.equal(shouldSearchWeb("Who is the current prime minister?"), true);
 });
 
 test("does not send clearly harmful acquisition or evasion queries to search", () => {
