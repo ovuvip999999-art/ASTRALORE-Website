@@ -20,12 +20,15 @@ function validate(files) {
   let total = 0;
   const normalized = files.map(file => {
     if (!file || typeof file.path !== "string" || typeof file.content !== "string") throw new Error("Every exported file needs a path and text content.");
-    const path = file.path.replace(/\\/g, "/");
+    const path = file.path.replace(/\\/g, "/").normalize("NFC");
     const parts = path.split("/");
+    const windowsReserved = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i;
     if (!path || path.length > 160 || path.startsWith("/") || /^[a-z]:/i.test(path) ||
-        parts.some(part => !part || part === "." || part === ".." || part.startsWith(".")) ||
+        /[<>:"|?*\x00-\x1f]/.test(path) ||
+        parts.some(part => !part || part === "." || part === ".." || part.startsWith(".") ||
+          part.endsWith(".") || part.endsWith(" ") || windowsReserved.test(part)) ||
         parts.some(part => ["node_modules", ".git", ".env", "package-lock.json", "pnpm-lock.yaml", "yarn.lock"].includes(part.toLowerCase()))) {
-      throw new Error("Unsafe project path: " + file.path);
+      throw new Error("Unsafe or non-portable project path: " + file.path);
     }
     const ext = path.slice(path.lastIndexOf(".")).toLowerCase();
     if (![".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"].includes(ext)) throw new Error("Unsupported project file: " + path);
