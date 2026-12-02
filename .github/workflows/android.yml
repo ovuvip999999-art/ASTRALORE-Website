@@ -96,12 +96,26 @@ jobs:
               shutil.copyfile(sources[name], asset_dir / name)
 
           tokenizer = spm.SentencePieceProcessor(model_file=str(sources["bpe.model"]))
-          pieces = tokenizer.encode("ASTRA", out_type=str)
-          if not pieces or not all(pieces):
-              raise SystemExit("Could not tokenize ASTRA using the verified model's bpe.model")
+          # Distinct opt-in wake phrases. Avoid bare "hello" because it is
+          # common in ordinary conversation and would cause frequent false wakes.
+          phrases = (
+              "ASTRA",
+              "Hey ASTRA",
+              "Hello ASTRA",
+              "Hello there ASTRA",
+              "Wake up ASTRA",
+              "Wake up",
+              "ASTRA wake up",
+          )
+          encoded = []
+          for phrase in phrases:
+              pieces = tokenizer.encode(phrase, out_type=str)
+              if not pieces or not all(pieces):
+                  raise SystemExit(f"Could not tokenize wake phrase: {phrase}")
+              encoded.append(" ".join(pieces))
+              print(f"Generated wake phrase {phrase!r}: {' '.join(pieces)}")
           keywords = Path("android/app/src/main/assets/astra-keywords.txt")
-          keywords.write_text(" ".join(pieces) + "\n", encoding="utf-8")
-          print("Generated ASTRA keyword tokens:", " ".join(pieces))
+          keywords.write_text("\n".join(encoded) + "\n", encoding="utf-8")
           PY
       - name: Check browser JavaScript syntax
         run: |
