@@ -1130,14 +1130,14 @@ export default {
     const toolActivity = (planExecution.results || []).map(result => {
       const plannedStep = toolPlan.steps.find(step => step.tool === result.tool);
       const output = result.output && typeof result.output === "object" ? result.output : {};
-      const searchAvailable = result.tool !== "web_search" || output.status === "available";
+      const searchAvailable = typeof output.status !== "string" || output.status === "available";
       return {
         tool: result.tool,
         status: result.ok && searchAvailable ? "completed" : "unavailable",
-        reason: result.tool === "web_search" && typeof output.reason === "string" ? output.reason : null,
+        reason: typeof output.reason === "string" ? output.reason : (typeof output.status === "string" && output.status !== "available" ? output.status : null),
         providers: result.tool === "web_search" && output.providers && typeof output.providers === "object" ? output.providers : null,
         searchSuggestionsHtml: result.tool === "web_search" && typeof output.searchSuggestionsHtml === "string" ? output.searchSuggestionsHtml.slice(0, 5000) : "",
-        query: result.tool === "web_search" ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
+        query: ["web_search", "github_repo_search"].includes(result.tool) ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
         resultCount: result.tool === "web_search" && Array.isArray(output.results) ? output.results.length : null,
         sources: result.tool === "web_search" && Array.isArray(output.results)
           ? output.results.slice(0, 6).map(item => ({ title: String(item.title || "").slice(0, 180), url: String(item.url || "").slice(0, 1000), provider: String(item.provider || "").slice(0, 40) }))
