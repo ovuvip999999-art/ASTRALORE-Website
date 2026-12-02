@@ -66,6 +66,7 @@
         <button class="install-app-button sidebar-control-button" id="installAstra" type="button" hidden>↓ INSTALL APP</button>
         <button class="memory-open-button sidebar-control-button" id="astraAccountButton" type="button">SIGN IN</button>
         <button class="memory-open-button sidebar-control-button" id="astraSkillsButton" type="button">✧ SKILLS</button>
+        <button class="memory-open-button sidebar-control-button" id="astraPluginsButton" type="button">⚙ PLUGINS</button>
         <button class="memory-open-button sidebar-control-button" id="astraMemoryButton" type="button">✦ MEMORY</button>
       </div>
 
@@ -259,6 +260,17 @@
     <p class="astra-skills-limits">Maximum 10 files · up to 5 enabled · 24 KB per file · 20,000 characters</p>
     <p id="astraSkillsStatus" class="memory-notice" aria-live="polite"></p>
     <div id="astraSkillsList" class="astra-skills-list"></div>
+  </dialog>
+
+  <dialog class="astra-memory-dialog astra-plugins-dialog" id="astraPluginsDialog" aria-labelledby="astraPluginsTitle">
+    <form method="dialog" class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">ASTRALORE V2 · CAPABILITY CONTROL</span><h2 id="astraPluginsTitle">ASTRA PLUGINS</h2></div>
+      <button class="memory-dialog-close" aria-label="Close plugins">×</button>
+    </form>
+    <p class="memory-privacy-note">Manage ASTRA's built-in capabilities for your account. Only trusted, registered tools appear here. Permissions are private to your account; disabling a plugin blocks it from chat.</p>
+    <p id="astraPluginsStatus" class="memory-notice" aria-live="polite">Sign in to load your plugin settings.</p>
+    <div id="astraPluginsList" class="astra-plugins-list"></div>
+    <button type="button" id="astraPluginsRefresh" class="memory-clear-button">REFRESH PLUGINS</button>
   </dialog>
 
   <dialog class="astra-document-dialog" id="astraDocumentDialog" aria-labelledby="astraDocumentTitle">
