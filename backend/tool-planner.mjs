@@ -73,22 +73,53 @@ export async function executeToolPlan(plan, registry, { permissions = [] } = {})
   return { ok: results.every(result => result.ok), results };
 }
 
+function cleanExpression(value) {
+  const expression = value.trim().replace(/[?!.]+$/, "").trim();
+  if (!expression || expression.length > 120 ||
+      !/^[0-9\s()+\-*/^.]+$/.test(expression) ||
+      !/\d/.test(expression) || !/[+*/^()-]/.test(expression)) return null;
+  return expression;
+}
+
+function extractCalculation(query) {
+  const explicit = query.match(/(?:calculate|compute|solve|what is)\s+(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find|count|analy[sz]e)|[?!.]*$)/i);
+  if (explicit) return cleanExpression(explicit[1]);
+  const bare = query.match(/^([0-9\s()+\-*/^.]{1,120})[?!.]*$/);
+  return bare ? cleanExpression(bare[1]) : null;
+}
+
+function extractTextForAnalysis(query) {
+  const match = query.match(/(?:count|analy[sz]e)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*[:] ?\s*(.+?)(?=\s+(?:and|then|also)\s+(?:search|look up|find)|$)/i);
+  return match?.[1]?.trim().slice(0, 5000) || null;
+}
+
+function extractSearchQuery(query) {
+  const match = query.match(/(?:search(?:\s+the\s+web)?\s+for|look\s+up|find)\s+(.+)$/i);
+  return (match?.[1] || query).trim().slice(0, 800);
+}
+
+/**
+ * Low-cost deterministic intent routing. It deliberately exposes only the
+ * three registered read-only tools and never interprets arbitrary code.
+ */
 export function createDeterministicToolPlan({ searchRequested, query }) {
   if (typeof query !== "string") return { steps: [] };
-  const steps = [];
   const trimmed = query.trim();
-  const calculation = trimmed.match(/(?:calculate|compute|what is|solve)\s+([0-9\s()+\-*/^]{1,120})[?!.]?$/i);
-  const bareExpression = trimmed.match(/^([0-9\s()+\-*/^]{1,120})[?!.]?$/);
-  const expression = calculation?.[1] || bareExpression?.[1];
-  if (expression && /\d/.test(expression) && /[+*/^()-]/.test(expression)) {
-    steps.push({ tool: "calculator", input: { expression: expression.trim() } });
+  if (!trimmed) return { steps: [] };
+
+  const steps = [];
+  const expression = extractCalculation(trimmed);
+  if (expression) {
+    steps.push({ tool: "calculator", input: { expression } });
   }
-  const textRequest = trimmed.match(/(?:count|analyze|analyse)\s+(?:the\s+)?(?:words|characters|sentences|text)\s+(?:in|of)\s*[:]?\s*(.{1,5000})$/i);
-  if (textRequest?.[1]) {
-    steps.push({ tool: "text_analyze", input: { text: textRequest[1] } });
+
+  const text = extractTextForAnalysis(trimmed);
+  if (text) {
+    steps.push({ tool: "text_analyze", input: { text } });
   }
+
   if (searchRequested && trimmed.length >= 4) {
-    steps.push({ tool: "web_search", input: { query: trimmed.slice(0, 800) } });
+    steps.push({ tool: "web_search", input: { query: extractSearchQuery(trimmed) } });
   }
   return { steps: steps.slice(0, MAX_PLAN_STEPS) };
 }
