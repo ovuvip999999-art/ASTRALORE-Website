@@ -67,6 +67,26 @@ test("does not execute when permission is absent and stops after a failed step",
   assert.equal(getCalls(), 0);
 });
 
+test("executes each planned tool with its own permission grants", async () => {
+  const { registry } = registryWithTools();
+  registry.register({
+    id: "calculator", name: "Calculator", description: "Evaluates arithmetic.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.expression === "string"
+      ? { expression: input.expression } : null,
+    handler: async () => "calculated"
+  });
+  const plan = { steps: [
+    { tool: "calculator", input: { expression: "4+5" } },
+    { tool: "web_search", input: { query: "astronomy news" } }
+  ] };
+  const result = await executeToolPlan(plan, registry, {
+    permissionsForTool: id => id === "web_search" ? ["network.read"] : []
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.results.length, 2);
+});
+
 test("model-assisted planner refines only deterministic read-only candidates", async () => {
   const { registry } = registryWithTools();
   registry.register({
