@@ -51,7 +51,7 @@ jobs:
               "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx": ("4000908", "7d5a25fbc14b423074fe0c58e1be388ccf3f1a815c649980232a0c47f81875e4"),
               "decoder-epoch-12-avg-2-chunk-16-left-64.onnx": ("1063189", "f61ebd3eed3773a44d088d53dfae92dbb6aec4839f4dcaee2d402414741663a3"),
               "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx": ("163380", "eae9da0c7e1e6c6a3f4cc42d167899c388f6c6701b94cb96320e4f55df79624c"),
-              "tokens.txt": ("5006", "fd2ded4050a55d2b15788717806b7558bd0a5cc60f3ba53"),
+              "tokens.txt": ("5006", "fd2ded4050a55d2b1578870ba8697d02371980217806b7558bd0a5cc60f3ba53"),
               "bpe.model": ("244837", "c8a2a0129c4ab8e463164c142f82d25649661b122c8cd0b7aab5c9e80b90ad24"),
           }
           phone_prefix = "1e721676515bcd42a186979733981"
