@@ -31,6 +31,8 @@ function registryWithTools() {
 test("parses only strict bounded JSON plans", () => {
   assert.deepEqual(parseToolPlan('{"steps":[]}'), { steps: [] });
   assert.equal(parseToolPlan('Here is the plan: {"steps":[]}'), null);
+  assert.equal(parseToolPlan('{"steps":[],"permissions":["network.write"]}'), null);
+  assert.equal(parseToolPlan('{"steps":[{"tool":"web_search","input":{},"approved":true}]}'), null);
   assert.equal(parseToolPlan('{"steps":[' + "null,".repeat(4) + 'null]}'), null);
   assert.equal(parseToolPlan("x".repeat(12001)), null);
 });
