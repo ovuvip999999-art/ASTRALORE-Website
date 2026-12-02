@@ -781,12 +781,21 @@ export default {
     const pluginSettings = applyPluginPreferences(toolRegistry, savedPluginPreferences, {
       settingsAvailable: pluginSettingsAvailable
     });
-    const toolCatalogContext = formatToolCatalog(toolRegistry.describe());
+    const availableTools = toolRegistry.describe().filter(tool =>
+      tool.permissions.every(permission =>
+        (pluginSettings.grantsByTool[tool.id] || []).includes(permission)
+      )
+    );
+    const availableToolIds = new Set(availableTools.map(tool => tool.id));
+    const toolCatalogContext = formatToolCatalog(availableTools);
     const webSearchRequested = Boolean(message && shouldSearchWeb(message));
-    const candidateToolPlan = createDeterministicToolPlan({
+    const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message
     });
+    const candidateToolPlan = {
+      steps: detectedToolPlan.steps.filter(step => availableToolIds.has(step.tool))
+    };
     let toolPlan = candidateToolPlan;
 
     // Only compound requests incur a second, small Workers AI inference.
