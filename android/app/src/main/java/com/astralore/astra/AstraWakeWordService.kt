@@ -152,10 +152,15 @@ class AstraWakeWordService : Service() {
             stream = spotter!!.createStream("ASTRA")
             if (stream?.ptr == 0L) throw IllegalStateException("Wake phrase could not be initialized")
             startAudioLoop()
-        } catch (error: Exception) {
-            Log.e(TAG, "Wake-word initialization failed", error)
-            updateNotification("Setup failed. Open ASTRA to retry.")
+        } catch (error: Throwable) {
+            Log.e(TAG, "Wake-word initialization failed: ${error.javaClass.simpleName}: ${error.message}", error)
             stopListener()
+            val detail = error.message?.replace(Regex("\\s+"), " ")?.take(90)
+                ?: error.javaClass.simpleName
+            updateNotification("Setup failed: $detail")
+            // Keep the failure notification visible after the service exits so the
+            // user can see why setup stopped instead of seeing it vanish silently.
+            stopForeground(false)
             stopSelf()
         }
     }
