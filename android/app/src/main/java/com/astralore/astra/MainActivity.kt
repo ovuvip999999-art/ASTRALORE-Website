@@ -509,7 +509,7 @@ class MainActivity : Activity() {
         Thread({
             val report = runCatching {
                 java.io.File(filesDir, "astra-wake-diagnostic.txt")
-                    .takeIf { it.exists() }?.readText()?.take(3000)
+                    .takeIf { it.exists() }?.readText()?.takeLast(3000)
             }.getOrNull() ?: "No diagnostic checkpoint has been recorded yet."
 
             runOnUiThread {
