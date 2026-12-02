@@ -1997,3 +1997,33 @@ body.astra-menu-open .topbar {
  .astra-voice-orb{width:min(58vw,220px)}
  .astra-voice-orb:before{animation-duration:24s}
 }
+
+/* Compact Android voice control: keep the mic tappable without stretching across the screen. */
+body.astra-assistant-mode .astra-composer #astraVoiceMic {
+  flex: 0 0 46px !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  border-radius: 50% !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 0 !important;
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 380px) {
+  body.astra-assistant-mode .astra-composer #astraVoiceMic {
+    flex-basis: 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+}
