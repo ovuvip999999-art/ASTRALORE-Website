@@ -7,6 +7,7 @@ import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } fr
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
+import { createDeterministicToolPlan, executeToolPlan } from "./tool-planner.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -694,11 +695,14 @@ export default {
     const toolRegistry = createAstraToolRegistry({ search: searchWeb });
     const toolCatalogContext = formatToolCatalog(toolRegistry.describe());
     const webSearchRequested = Boolean(message && shouldSearchWeb(message));
-    const webSearchCall = webSearchRequested
-      ? await toolRegistry.execute("web_search", { query: message }, {
-          permissions: ["network.read"]
-        })
-      : null;
+    const toolPlan = createDeterministicToolPlan({
+      searchRequested: webSearchRequested,
+      query: message
+    });
+    const planExecution = await executeToolPlan(toolPlan, toolRegistry, {
+      permissions: ["network.read"]
+    });
+    const webSearchCall = planExecution.results?.find(result => result.tool === "web_search");
     const webSearch = webSearchCall?.ok
       ? webSearchCall.output
       : { status: webSearchRequested ? "unavailable" : "not_requested", results: [] };
