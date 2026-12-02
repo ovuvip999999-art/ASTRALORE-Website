@@ -443,12 +443,27 @@ $("ask-astra").addEventListener("click", async () => {
   finally { $("ask-astra").disabled = false; }
 });
 $("new-project").addEventListener("click", async () => {
-  if (!confirm("Start a fresh project? Your current project is saved locally and will be replaced in the active workspace.")) return;
-  state.files = starter.map(file => ({...file})); state.active = "index.html"; $("project-name").value = "Untitled website";
-  render(); await storeProject(); setStatus("New project saved");
+  try {
+    saveEditor(); await storeProject();
+    state.projectId = crypto.randomUUID(); state.cloudId = null;
+    state.files = starter.map(file => ({...file})); state.active = "index.html";
+    $("project-name").value = "Untitled website";
+    render(); await storeProject(); await refreshProjectPicker();
+    setStatus("New project created; previous projects are preserved");
+  } catch (error) { setStatus(error.message || "Could not create project", true); }
 });
+$("project-name").addEventListener("change", () => { refreshProjectPicker().catch(() => {}); });
 (async () => {
-  try { await restoreProject(); persistenceReady = true; render(); setStatus("Restored from this device"); }
-  catch (error) { persistenceReady = true; setStatus("Local storage unavailable; export files to keep a copy", true); }
+  try {
+    await restoreProject();
+    persistenceReady = true;
+    render();
+    await storeProject();
+    await refreshProjectPicker();
+    setStatus("Workspace restored on this device");
+  } catch (error) {
+    persistenceReady = true;
+    setStatus("Local storage unavailable; export files to keep a copy", true);
+  }
 })();
 render();
