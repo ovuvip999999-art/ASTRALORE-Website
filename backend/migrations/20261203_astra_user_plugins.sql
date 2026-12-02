@@ -22,20 +22,20 @@ drop policy if exists "Users can read their own ASTRA plugin settings" on public
 create policy "Users can read their own ASTRA plugin settings"
   on public.astra_user_plugins for select
   to authenticated
-  using (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can create their own ASTRA plugin settings" on public.astra_user_plugins;
 create policy "Users can create their own ASTRA plugin settings"
   on public.astra_user_plugins for insert
   to authenticated
-  with check (auth.uid() = user_id);
+  with check ((select auth.uid()) = user_id);
 
 drop policy if exists "Users can update their own ASTRA plugin settings" on public.astra_user_plugins;
 create policy "Users can update their own ASTRA plugin settings"
   on public.astra_user_plugins for update
   to authenticated
-  using (auth.uid() = user_id)
-  with check (auth.uid() = user_id);
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);
 
 grant select, insert, update on public.astra_user_plugins to authenticated;
 revoke all on public.astra_user_plugins from anon;
