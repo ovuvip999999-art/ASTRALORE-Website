@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAstraToolRegistry, createToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
+
+test("registers and describes only enabled tools without exposing handlers", () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "read_notes", name: "Read notes", description: "Reads user notes.",
+    permissions: ["files.read"], sideEffect: false, enabled: true,
+    validateInput: input => input && typeof input.id === "string" ? { id: input.id } : null,
+    handler: async input => input.id
+  });
+  registry.register({
+    id: "disabled_tool", name: "Disabled", description: "Not available.",
+    permissions: [], sideEffect: false, enabled: false,
+    validateInput: () => ({}), handler: async () => "no"
+  });
+  const catalog = registry.describe();
+  assert.equal(catalog.length, 1);
+  assert.equal(catalog[0].id, "read_notes");
+  assert.equal("handler" in catalog[0], false);
+});
+
+test("rejects duplicate ids and invalid permission declarations", () => {
+  const registry = createToolRegistry();
+  const definition = {
+    id: "read_notes", name: "Read notes", description: "Reads notes.",
+    permissions: ["files.read"], sideEffect: false, enabled: true,
+    validateInput: () => ({}), handler: async () => "ok"
+  };
+  registry.register(definition);
+  assert.throws(() => registry.register(definition), /already registered/);
+  assert.throws(() => registry.register({ ...definition, id: "bad", permissions: ["root.access"] }));
+});
+
+test("enforces permission grants and explicit approval for side effects", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "send_message", name: "Send message", description: "Sends a message.",
+    permissions: ["network.write"], sideEffect: true, enabled: true,
+    validateInput: input => input && typeof input.text === "string" ? input : null,
+    handler: async () => "sent"
+  });
+  assert.equal((await registry.execute("send_message", { text: "hello" }, { permissions: ["network.write"] })).ok, false);
+  assert.equal((await registry.execute("send_message", { text: "hello" }, { approved: true })).ok, false);
+  const result = await registry.execute("send_message", { text: "hello" }, {
+    approved: true, permissions: ["network.write"]
+  });
+  assert.equal(result.ok, true);
+});
+
+test("validates inputs, fails closed for missing tools and caps oversized output", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "large_output", name: "Large output", description: "Returns oversized data.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: input => input?.ok === true ? {} : null,
+    handler: async () => "x".repeat(12001)
+  });
+  assert.equal((await registry.execute("missing", {})).ok, false);
+  assert.equal((await registry.execute("large_output", {})).ok, false);
+  assert.equal((await registry.execute("large_output", { ok: true })).ok, false);
+});
+
+test("routes ASTRA web search through the permission-checked registry", async () => {
+  let seen = "";
+  const registry = createAstraToolRegistry({
+    search: async query => { seen = query; return { status: "available", results: [] }; }
+  });
+  const result = await registry.execute("web_search", { query: "latest astronomy news" }, {
+    permissions: ["network.read"]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(seen, "latest astronomy news");
+  assert.match(formatToolCatalog(registry.describe()), /web_search/);
+});
+
+test("aborts tools that exceed the execution time limit", async () => {
+  const registry = createToolRegistry({ timeoutMs: 5 });
+  registry.register({
+    id: "slow_tool", name: "Slow tool", description: "Never resolves before timeout.",
+    permissions: [], sideEffect: false, enabled: true,
+    validateInput: () => ({}),
+    handler: async (_input, context) => new Promise(resolve => {
+      context.signal.addEventListener("abort", () => resolve("aborted"), { once: true });
+    })
+  });
+  const result = await registry.execute("slow_tool", {});
+  assert.equal(result.ok, false);
+  assert.match(result.error, /timed out/);
+});
