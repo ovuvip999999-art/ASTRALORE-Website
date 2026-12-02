@@ -46,6 +46,7 @@ class MainActivity : Activity() {
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private var pendingDiagnosticExport: String? = null
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -53,6 +54,7 @@ class MainActivity : Activity() {
         private const val REQUEST_FILE_CHOOSER = 7103
         private const val REQUEST_WAKE_WORD_PERMISSIONS = 7104
         private const val REQUEST_DEVICE_AUTH = 7105
+        private const val REQUEST_DIAGNOSTIC_EXPORT = 7106
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -450,7 +452,10 @@ class MainActivity : Activity() {
                 AlertDialog.Builder(this)
                     .setTitle("ASTRA wake-word diagnostics")
                     .setMessage(preview)
-                    .setPositiveButton("Copy full report") { _, _ ->
+                    .setPositiveButton("Save report file") { _, _ ->
+                        exportWakeWordDiagnostics(fullReport)
+                    }
+                    .setNeutralButton("Copy full report") { _, _ ->
                         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         clipboard.setPrimaryClip(
                             android.content.ClipData.newPlainText("ASTRA wake-word diagnostics", fullReport)
@@ -461,6 +466,30 @@ class MainActivity : Activity() {
                     .show()
             }
         }, "astra-diagnostics-reader").start()
+    }
+
+    /**
+     * Export the complete diagnostic text through Android's document picker.
+     * This avoids putting a very large tombstone/Base64 payload on the clipboard
+     * or inside a share-sheet intent. The user chooses where the file is saved.
+     */
+    private fun exportWakeWordDiagnostics(report: String) {
+        pendingDiagnosticExport = report
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TITLE, "ASTRA-wake-word-diagnostics.txt")
+        }
+        try {
+            startActivityForResult(intent, REQUEST_DIAGNOSTIC_EXPORT)
+        } catch (error: Exception) {
+            pendingDiagnosticExport = null
+            android.widget.Toast.makeText(
+                this,
+                "Could not open file saver: ${error.message ?: "unknown error"}",
+                android.widget.Toast.LENGTH_LONG
+            ).show()
+        }
     }
 
     private fun requestWakeWordPermissions() {
@@ -661,6 +690,31 @@ class MainActivity : Activity() {
         super.onActivityResult(requestCode, resultCode, data)
         if (requestCode == REQUEST_DEVICE_AUTH) {
             dispatchDeviceAuthenticationResult(resultCode == RESULT_OK, if (resultCode == RESULT_OK) "DEVICE AUTHENTICATION SUCCESSFUL" else "DEVICE AUTHENTICATION CANCELLED")
+            return
+        }
+        if (requestCode == REQUEST_DIAGNOSTIC_EXPORT) {
+            val report = pendingDiagnosticExport
+            pendingDiagnosticExport = null
+            if (resultCode == RESULT_OK && data?.data != null && report != null) {
+                val saved = runCatching {
+                    contentResolver.openOutputStream(data.data!!)?.bufferedWriter(Charsets.UTF_8)?.use {
+                        it.write(report)
+                    } ?: error("Could not open the selected file")
+                }
+                if (saved.isSuccess) {
+                    android.widget.Toast.makeText(
+                        this,
+                        "Report saved. Attach ASTRA-wake-word-diagnostics.txt in this chat.",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                } else {
+                    android.widget.Toast.makeText(
+                        this,
+                        "Could not save report: ${saved.exceptionOrNull()?.message ?: "unknown error"}",
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
             return
         }
         if (requestCode == REQUEST_FILE_CHOOSER) {
