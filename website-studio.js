@@ -1,0 +1,138 @@
+const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
+const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
+const starter = [
+  { path: "index.html", content: "<!doctype html>\\n<html lang=\"en\">\\n<head>\\n  <meta charset=\"utf-8\">\\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\\n  <title>My ASTRA website</title>\\n  <link rel=\"stylesheet\" href=\"styles.css\">\\n</head>\\n<body>\\n  <main><p class=\"eyebrow\">BUILT WITH ASTRA</p><h1>Hello, universe.</h1><p>Edit this page and run the preview.</p></main>\\n  <script src=\"app.js\"></script>\\n</body>\\n</html>" },
+  { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#100b20;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#c49cff;letter-spacing:.18em;font-size:12px}" },
+  { path: "app.js", content: "console.log('ASTRA preview ready');" }
+];
+const state = { files: starter.map(x => ({...x})), active: "index.html" };
+const $ = id => document.getElementById(id);
+const encoder = new TextEncoder();
+
+function validatePath(raw) {
+  if (typeof raw !== "string" || !raw.trim() || raw.length > 160) return null;
+  const path = raw.replace(/\\/g, "/").trim();
+  const parts = path.split("/");
+  if (path.startsWith("/") || /^[a-z]:/i.test(path) || parts.some(p => !p || p === "." || p === ".." || p.startsWith("."))) return null;
+  if (parts.some(p => ["node_modules", ".git", ".env"].includes(p.toLowerCase()))) return null;
+  const ext = path.slice(path.lastIndexOf(".")).toLowerCase();
+  return ALLOWED.has(ext) ? path : null;
+}
+function validProject() {
+  if (state.files.length < 1 || state.files.length > LIMITS.files) throw Error("Project must contain 1–30 files.");
+  const seen = new Set(); let total = 0;
+  for (const file of state.files) {
+    if (!validatePath(file.path)) throw Error("Unsafe or unsupported path: " + file.path);
+    if (seen.has(file.path.toLowerCase())) throw Error("Duplicate file path: " + file.path);
+    const size = encoder.encode(file.content).byteLength;
+    if (size > LIMITS.fileBytes) throw Error(file.path + " exceeds 64 KiB.");
+    total += size; seen.add(file.path.toLowerCase());
+  }
+  if (total > LIMITS.totalBytes) throw Error("Project exceeds 512 KiB.");
+  if (!state.files.some(f => f.path === "index.html")) throw Error("The project needs an index.html entry point.");
+  return total;
+}
+function activeFile() { return state.files.find(f => f.path === state.active); }
+function setStatus(message, bad = false) { $("status").textContent = message; $("status").style.color = bad ? "#ffabb8" : "#b8e7c8"; }
+function renderFiles() {
+  $("file-list").replaceChildren();
+  for (const file of state.files) {
+    const button = document.createElement("button");
+    button.type = "button"; button.textContent = file.path; button.className = file.path === state.active ? "active" : "";
+    button.addEventListener("click", () => { saveEditor(); state.active = file.path; render(); });
+    $("file-list").append(button);
+  }
+  $("file-count").textContent = String(state.files.length);
+}
+function saveEditor() {
+  const file = activeFile(); if (!file) return;
+  file.content = $("editor").value;
+  $("byte-count").textContent = encoder.encode(file.content).byteLength + " bytes";
+}
+function render() {
+  renderFiles();
+  const file = activeFile();
+  $("active-path").textContent = file?.path || "No file selected";
+  $("editor").value = file?.content || "";
+  $("editor").disabled = !file;
+  $("byte-count").textContent = file ? encoder.encode(file.content).byteLength + " bytes" : "0 bytes";
+}
+function buildPreview() {
+  saveEditor();
+  const total = validProject();
+  const htmlFile = state.files.find(f => f.path === "index.html");
+  const parser = new DOMParser();
+  const doc = parser.parseFromString(htmlFile.content, "text/html");
+  for (const node of [...doc.querySelectorAll("script[src],link[rel=stylesheet][href],iframe,object,embed,base,form")]) {
+    const attr = node.tagName === "LINK" ? "href" : "src";
+    const url = node.getAttribute(attr);
+    if (url && !/^(?:\\.\\.?\/|[a-z0-9_-])/i.test(url)) node.remove();
+  }
+  const byPath = new Map(state.files.map(f => [f.path, f.content]));
+  for (const link of [...doc.querySelectorAll('link[rel="stylesheet"][href]')]) {
+    const target = resolveLocal("index.html", link.getAttribute("href"));
+    if (target && byPath.has(target)) {
+      const style = doc.createElement("style"); style.textContent = byPath.get(target); link.replaceWith(style);
+    } else link.remove();
+  }
+  for (const script of [...doc.querySelectorAll("script[src]")]) {
+    const target = resolveLocal("index.html", script.getAttribute("src"));
+    if (target && byPath.has(target) && /\\.m?js$/i.test(target)) {
+      const inline = doc.createElement("script"); inline.textContent = byPath.get(target); script.replaceWith(inline);
+    } else script.remove();
+  }
+  const policy = doc.createElement("meta");
+  policy.httpEquiv = "Content-Security-Policy";
+  policy.content = "default-src 'none'; img-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; media-src data: blob:; form-action 'none'; base-uri 'none'";
+  doc.head.prepend(policy);
+  const frame = $("preview-frame");
+  frame.srcdoc = "<!doctype html>\\n" + doc.documentElement.outerHTML;
+  $("preview-state").textContent = "Rendered · " + total + " bytes";
+  setStatus("Preview updated");
+}
+function resolveLocal(from, raw) {
+  if (!raw || /^(?:[a-z]+:|\/\/|#|data:|blob:)/i.test(raw)) return null;
+  const clean = raw.split(/[?#]/)[0];
+  const stack = from.split("/").slice(0, -1);
+  for (const part of clean.split("/")) {
+    if (!part || part === ".") continue;
+    if (part === "..") { if (!stack.length) return null; stack.pop(); }
+    else stack.push(part);
+  }
+  return stack.join("/");
+}
+function exportFiles() {
+  saveEditor(); validProject();
+  for (const file of state.files) {
+    const blob = new Blob([file.content], {type:"text/plain;charset=utf-8"});
+    const url = URL.createObjectURL(blob); const a = document.createElement("a");
+    a.href = url; a.download = file.path.replaceAll("/", "__"); a.click(); URL.revokeObjectURL(url);
+  }
+  setStatus("Exported " + state.files.length + " files");
+}
+$("editor").addEventListener("input", () => { saveEditor(); setStatus("Unsaved local edits"); });
+$("preview").addEventListener("click", () => {
+  try { buildPreview(); } catch (error) { $("preview-state").textContent = error.message; setStatus("Preview blocked", true); }
+});
+$("download").addEventListener("click", () => {
+  try { exportFiles(); } catch (error) { setStatus(error.message, true); }
+});
+$("new-file").addEventListener("click", () => { $("new-file-name").value = ""; $("dialog-error").textContent = ""; $("new-file-dialog").showModal(); });
+$("new-file-form").addEventListener("submit", event => {
+  if (event.submitter?.value !== "create") return;
+  event.preventDefault(); saveEditor();
+  const path = validatePath($("new-file-name").value);
+  if (!path) { $("dialog-error").textContent = "Use a safe relative path and a supported extension."; return; }
+  if (state.files.some(f => f.path.toLowerCase() === path.toLowerCase())) { $("dialog-error").textContent = "That file already exists."; return; }
+  if (state.files.length >= LIMITS.files) { $("dialog-error").textContent = "The project file limit is 30."; return; }
+  state.files.push({path,content:""}); state.active = path; $("new-file-dialog").close(); render(); setStatus("File created locally");
+});
+$("delete-file").addEventListener("click", () => {
+  saveEditor(); if (state.files.length <= 1) { setStatus("Keep at least one project file", true); return; }
+  if (!confirm("Delete " + state.active + " from this local project?")) return;
+  state.files = state.files.filter(f => f.path !== state.active);
+  state.active = state.files.some(f => f.path === "index.html") ? "index.html" : state.files[0].path;
+  render(); setStatus("File removed locally");
+});
+$("project-name").addEventListener("input", () => setStatus("Project name changed"));
+render();
