@@ -38,7 +38,6 @@ class MainActivity : Activity() {
     private var pendingVoiceActivation = false
     private var assistantInvocationBypassesConfirmation = false
     private var assistantOverlayMode = false
-    private var bargeInArmed = false
     private var recognitionActive = false
 
     companion object {
@@ -140,14 +139,11 @@ class MainActivity : Activity() {
                 textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         dispatchVoiceStatus("ASTRA IS SPEAKING")
-                        webView.postDelayed({ startBargeInRecognition() }, 300)
                     }
                     override fun onDone(utteranceId: String?) {
-                        bargeInArmed = false
                         dispatchVoiceStatus("VOICE READY · LISTENING AGAIN")
                     }
                     override fun onError(utteranceId: String?) {
-                        bargeInArmed = false
                         dispatchVoiceStatus("SPEECH PLAYBACK INTERRUPTED")
                     }
                     override fun onAudioAvailable(utteranceId: String?, audio: ByteArray?) {
@@ -247,12 +243,6 @@ class MainActivity : Activity() {
         beginVoiceRecognition()
     }
 
-    private fun startBargeInRecognition() {
-        if (isFinishing || recognitionActive) return
-        bargeInArmed = true
-        beginVoiceRecognition(silentReady = true)
-    }
-
     private fun beginVoiceRecognition(silentReady: Boolean = false) {
         if (recognitionActive) return
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -275,32 +265,17 @@ class MainActivity : Activity() {
                 speechRecognizer?.setRecognitionListener(object : RecognitionListener {
                     override fun onReadyForSpeech(params: Bundle?) {
                         recognitionActive = true
-                        if (bargeInArmed && textToSpeech?.isSpeaking == true) dispatchVoiceStatus("BARGE-IN READY")
-                        else {
-                            bargeInArmed = false
-                            if (!silentReady || textToSpeech?.isSpeaking != true) dispatchVoiceStatus("LISTENING · SPEAK NOW")
-                        }
+                        dispatchVoiceStatus("LISTENING · SPEAK NOW")
                     }
                     override fun onBeginningOfSpeech() {
-                        if (bargeInArmed) {
-                            bargeInArmed = false
-                            textToSpeech?.stop()
-                            dispatchVoiceStatus("USER INTERRUPTED · PROCESSING VOICE INPUT")
-                        } else {
-                            dispatchVoiceStatus("LISTENING · SPEAK NOW")
-                        }
+                        dispatchVoiceStatus("LISTENING · SPEAK NOW")
                     }
                     override fun onRmsChanged(rmsdB: Float) {}
                     override fun onBufferReceived(buffer: ByteArray?) {}
                     override fun onEndOfSpeech() = dispatchVoiceStatus("PROCESSING VOICE INPUT")
                     override fun onError(error: Int) {
                         recognitionActive = false
-                        val wasBargeIn = bargeInArmed
-                        bargeInArmed = false
-                        if (wasBargeIn && textToSpeech?.isSpeaking == true) {
-                            webView.postDelayed({ startBargeInRecognition() }, 350)
-                            dispatchVoiceStatus("BARGE-IN LISTENING RETRY")
-                        } else dispatchVoiceStatus(when (error) {
+                        dispatchVoiceStatus(when (error) {
                             SpeechRecognizer.ERROR_NO_MATCH, SpeechRecognizer.ERROR_SPEECH_TIMEOUT -> "NO SPEECH DETECTED · TAP MIC AND TRY AGAIN"
                             SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS -> "MICROPHONE PERMISSION IS REQUIRED"
                             else -> "VOICE INPUT INTERRUPTED · ERROR $error"
@@ -308,8 +283,7 @@ class MainActivity : Activity() {
                     }
                     override fun onResults(results: Bundle?) {
                         recognitionActive = false
-                        bargeInArmed = false
-                        val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                                        val transcript = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
                         if (transcript.isNotBlank()) dispatchVoiceTranscript(transcript)
                     }
                     override fun onPartialResults(partialResults: Bundle?) {}
@@ -330,7 +304,6 @@ class MainActivity : Activity() {
     }
 
     private fun stopVoiceRecognition() {
-        bargeInArmed = false
         recognitionActive = false
         try { speechRecognizer?.cancel() } catch (_: Exception) {}
         dispatchVoiceStatus("MICROPHONE STOPPED")
