@@ -1889,12 +1889,19 @@ function renderAnswer(container, text) {
 
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
-    if (signedIn) initializeCloudArchive();
+    if (signedIn) {
+      initializeCloudArchive();
+      if (pluginsDialog?.open) refreshPluginCatalog();
+    }
   });
   window.addEventListener("astra-auth-changed", event => {
     signedIn = !!event.detail?.user;
-    if (signedIn) initializeCloudArchive();
-    else {
+    if (signedIn) {
+      initializeCloudArchive();
+      if (pluginsDialog?.open) refreshPluginCatalog();
+    } else {
+      if (pluginsList) pluginsList.replaceChildren();
+      if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
       cloudConversation = null;
       history = [];
