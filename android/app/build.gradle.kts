@@ -65,3 +65,8 @@ android {
     // This app uses Android WebView and contains no ABI-specific native code.
     // The resulting APK is architecture-independent and works across supported Android ABIs.
 }
+
+dependencies {
+    // Sherpa-ONNX provides on-device keyword spotting; audio stays on the phone.
+    implementation("com.github.k2-fsa:sherpa-onnx:2.0.3")
+}
