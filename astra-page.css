@@ -2038,3 +2038,52 @@ body.astra-assistant-mode .astra-composer #astraVoiceMic svg {
 .astra-composer #astraVoiceMic.is-thinking svg{animation:astra-mic-think 1s linear infinite}
 @keyframes astra-mic-think{to{transform:rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){.astra-composer #astraVoiceMic.is-thinking svg{animation:none}}
+
+
+/* Voice state clarity: show the actual changing SVG, never the old static glyph. */
+.astra-composer #astraVoiceMic::before,
+body.astra-assistant-mode .astra-composer #astraVoiceMic::before {
+  content:none!important;
+  display:none!important;
+}
+.astra-composer #astraVoiceMic svg {
+  display:block!important;
+  width:23px!important;
+  height:23px!important;
+  opacity:1!important;
+  transition:transform .18s ease,filter .18s ease;
+}
+.astra-composer #astraVoiceMic.is-listening svg {
+  filter:drop-shadow(0 0 5px #ff9acb);
+  transform:scale(1.08);
+}
+.astra-composer #astraVoiceMic.is-speaking svg {
+  filter:drop-shadow(0 0 7px #8cf4ff);
+  transform:scale(1.13);
+  animation:astra-speaker-icon .55s ease-in-out infinite alternate;
+}
+.astra-composer #astraVoiceMic.is-thinking svg {
+  animation:astra-thinking-icon 1.8s linear infinite;
+}
+@keyframes astra-speaker-icon {
+  to { transform:scale(1.24); }
+}
+@keyframes astra-thinking-icon {
+  to { transform:rotate(180deg); }
+}
+
+/* Larger, unmistakable response to the live TTS audio envelope. */
+.astra-voice-orb {
+  scale:var(--voice-scale,1);
+  transition:scale 65ms linear,filter 65ms linear,box-shadow 65ms linear;
+}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb {
+  animation:astra-orb-audio-pulse .52s ease-in-out infinite alternate;
+}
+.astra-voice-stage[data-state="speaking"] .orb-petal {
+  filter:brightness(1.28) saturate(1.35);
+}
+@keyframes astra-orb-audio-pulse {
+  from { transform:scale(1.015) rotate(-1deg); }
+  to { transform:scale(1.095) rotate(2deg); }
+}
