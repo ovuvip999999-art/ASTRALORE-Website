@@ -98,3 +98,19 @@
   overflow-wrap: anywhere;
 }
 
+
+/* ASTRA V2 — per-account plugin controls */
+.astra-plugins-dialog{width:min(620px,calc(100vw - 28px));max-height:min(82dvh,760px);overflow:auto}
+.astra-plugins-list{display:grid;gap:12px;margin:14px 0}
+.astra-plugin-card{padding:14px;border:1px solid #ffffff20;border-radius:12px;background:#ffffff08}
+.astra-plugin-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.astra-plugin-heading h3{margin:0;color:var(--text,#fff);font-size:14px}
+.astra-plugin-toggle,.astra-plugin-permissions label{display:inline-flex;align-items:center;gap:7px;color:var(--muted,#aaa);font-size:11px}
+.astra-plugin-toggle input,.astra-plugin-permissions input{accent-color:#9b7bea}
+.astra-plugin-description{margin:9px 0;color:var(--muted,#aaa);font-size:12px;line-height:1.55}
+.astra-plugin-permissions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+.astra-plugin-permissions strong{width:100%;color:#b9a4e8;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.astra-plugin-permissions label{padding:5px 8px;border:1px solid #ffffff1c;border-radius:7px}
+.astra-plugin-save{padding:8px 12px;border:1px solid #9d82e4;border-radius:7px;background:#8c6bd52b;color:#eee;font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
+.astra-plugin-save:disabled{opacity:.5;cursor:wait}
+.astra-plugins-dialog .memory-clear-button{width:100%}
