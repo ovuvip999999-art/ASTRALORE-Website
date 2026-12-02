@@ -57,6 +57,6 @@ No production deployment or merge is authorized by this architecture work.
 
 - A second Workers AI inference is used only when deterministic intent detection identifies at least two read-only tool steps. Single-tool and ordinary chat requests do not pay this extra inference cost.
 - The model receives only the user's bounded request and the already-detected candidate tools. It must use each candidate exactly once and may only refine inputs or reorder them.
-- The model cannot add tools, permissions, or side-effecting operations. Strict JSON parsing and registry validation run before execution.
+- The model cannot add tools, permissions, or side-effecting operations. Strict JSON parsing, exact candidate-set checks, and each registered tool's input validator run before execution.
 - Malformed output, missing/extra tools, model errors, or unavailable inference fall back to the deterministic plan.
 - This is bounded planning, not open-ended agent autonomy. The current tool set remains web search, local arithmetic, and text statistics.
