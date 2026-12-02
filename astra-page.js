@@ -1533,6 +1533,27 @@ function renderAnswer(container, text) {
           count.textContent = item.resultCount + " source(s) returned";
           row.appendChild(count);
         }
+        if (item.tool === "web_search" && item.status !== "completed" && item.reason) {
+          const reasonLabels = {
+            rate_limited: "A search provider rate limit was reached",
+            provider_error: "A search provider returned an error",
+            timeout: "Web research timed out",
+            network_error: "A provider connection failed",
+            no_valid_results: "No usable sources were returned",
+            restricted_query: "This request cannot be sent to web search"
+          };
+          const reason = document.createElement("small");
+          reason.textContent = reasonLabels[item.reason] || "Web research unavailable";
+          row.appendChild(reason);
+        }
+        if (item.tool === "web_search" && item.providers) {
+          const providers = document.createElement("small");
+          const names = { google: "Google", tavily: "Tavily" };
+          providers.textContent = "Providers: " + Object.entries(item.providers)
+            .map(([key, value]) => (names[key] || key) + " " + value.replaceAll("_", " "))
+            .join(" · ");
+          row.appendChild(providers);
+        }
         if (Array.isArray(item.sources)) item.sources.slice(0, 4).forEach(source => {
           let url;
           try { url = new URL(source.url); } catch { return; }
@@ -1541,7 +1562,7 @@ function renderAnswer(container, text) {
           link.href = url.href;
           link.target = "_blank";
           link.rel = "noopener noreferrer";
-          link.textContent = String(source.title || "Source").slice(0, 180);
+          link.textContent = String(source.title || "Source").slice(0, 180) + (source.provider ? " · " + String(source.provider).slice(0, 40) : "");
           row.appendChild(link);
         });
         activityPanel.appendChild(row);
