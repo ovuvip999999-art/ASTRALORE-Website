@@ -1,0 +1,163 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+
+const ROOT = resolve(process.cwd());
+const JOB_ID = "22222222-2222-4222-8222-222222222222";
+const TOKEN = "browser-authenticated-user-token";
+const ASSET_URL = "https://assets.example/generated.png";
+const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII=", "base64");
+
+function fixtureHtml() {
+  return `<!doctype html><html><head><meta charset="utf-8"></head>
+<body data-authenticated="true">
+<form id="astraForm"><textarea id="astraInput" aria-label="Message ASTRA"></textarea><button type="submit">Send</button></form>
+<div id="astraChat" aria-live="polite"><section id="astraWelcome"></section><div id="astraSuggestions"></div></div>
+<div id="astraStatus" role="status"></div><input id="astraArchiveSearch"><div id="astraArchiveList"></div>
+<script>
+window.ASTRA_API_URL = "https://worker.example/chat";
+const memory = { messages: [] };
+window.ASTRAMemory = {
+ ensureConversation() {},
+ getCurrentMessages() { return memory.messages.slice(); },
+ getCurrentConversationId() { return "browser-conversation-1"; },
+ saveCurrentMessages(messages) { memory.messages = JSON.parse(JSON.stringify(messages)); return true; },
+ getMemories() { return []; },
+ searchConversations() { return []; },
+ getConversations() { return []; }
+};
+window.ASTRASupabase = { auth: { async getSession() {
+ return { data: { session: { access_token: "__TOKEN__" } }, error: null };
+} } };
+</script>
+<script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", TOKEN);
+}
+
+async function startFixtureServer() {
+  const server = createServer(async (request, response) => {
+    const pathname = new URL(request.url, "http://localhost").pathname;
+    if (pathname === "/") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(fixtureHtml());
+      return;
+    }
+    if (pathname === "/astra-page.js" || pathname === "/astra-queue-client.mjs") {
+      const content = await readFile(resolve(ROOT, pathname.slice(1)));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.end(content);
+      return;
+    }
+    response.writeHead(404);
+    response.end("Not found");
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  return {
+    url: "http://127.0.0.1:" + address.port,
+    close: () => new Promise((resolveClose, reject) =>
+      server.close(error => error ? reject(error) : resolveClose()))
+  };
+}
+
+test("authenticated ASTRA chat submits an image request and renders the mocked private result inline", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  const prompt = "Create an educational illustration of Saturn and its rings";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" },
+          contentType: "application/json", body: JSON.stringify({
+            apiVersion: "astra-private-queue-v1",
+            imageGeneration: "private-queue",
+            enabled: true
+          }) });
+        return;
+      }
+      const authorization = request.headers()["authorization"] || "";
+      const body = request.postDataJSON();
+      calls.push({ authorization, body });
+      if (authorization !== "Bearer " + TOKEN) {
+        await route.fulfill({ status: 401, headers: { "Access-Control-Allow-Origin": "*" },
+          contentType: "application/json", body: JSON.stringify({ error: "Authentication required" }) });
+        return;
+      }
+      let payload;
+      let status = 200;
+      if (body.message) {
+        payload = { reply: "I've accepted your image request. I'll show the result here.",
+          queueJob: { job_id: JOB_ID, status: "queued" } };
+        status = 202;
+      } else if (body.queueAction?.operation === "status") {
+        payload = { status: "succeeded", job: { id: JOB_ID, status: "succeeded" } };
+      } else if (body.queueAction?.operation === "asset-url") {
+        payload = { asset_url: ASSET_URL, mime_type: "image/png" };
+      } else {
+        payload = { error: "Unexpected browser test request" };
+        status = 400;
+      }
+      await route.fulfill({ status, headers: { "Access-Control-Allow-Origin": "*" },
+        contentType: "application/json", body: JSON.stringify(payload) });
+    });
+    await page.route(ASSET_URL, route => route.fulfill({
+      status: 200, contentType: "image/png", body: PNG
+    }));
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.waitForFunction(() => {
+      const image = document.querySelector(".astra-generated-image");
+      return image && image.complete && image.naturalWidth === 1;
+    }, null, { timeout: 10000 });
+
+    assert.equal(calls.length, 3);
+    assert.ok(calls.every(call => call.authorization === "Bearer " + TOKEN));
+    assert.equal(calls[0].body.message, prompt);
+    assert.deepEqual(calls[1].body.queueAction, { operation: "status", jobId: JOB_ID });
+    assert.deepEqual(calls[2].body.queueAction, { operation: "asset-url", jobId: JOB_ID });
+    assert.equal(await page.locator(".astra-generated-image").count(), 1);
+    const stored = await page.evaluate(() => window.ASTRAMemory.getCurrentMessages());
+    assert.ok(stored.some(item => item.role === "assistant" &&
+      item.content.includes("[[ASTRA_IMAGE_JOB:22222222-2222-4222-8222-222222222222]]")));
+    assert.equal(JSON.stringify(stored).includes("assets.example"), false);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+test("ASTRA refuses to submit when the browser has no authenticated session", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  let apiCalls = 0;
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      apiCalls += 1;
+      await route.fulfill({ status: 500, body: "Unexpected API call" });
+    });
+    await page.goto(fixture.url);
+    await page.evaluate(() => window.dispatchEvent(new CustomEvent("astra-auth-changed", { detail: { user: null } })));
+    await page.locator("#astraInput").fill("Create an educational image of Saturn");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator("#astraStatus").filter({ hasText: "SIGN IN REQUIRED" }).waitFor();
+    assert.equal(apiCalls, 0);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});

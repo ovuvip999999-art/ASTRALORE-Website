@@ -1,0 +1,51 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "./worker.js";
+
+test("disabled natural-language image generation returns offline status and reset time without reserving quota or queuing a job", async () => {
+  const originalFetch = globalThis.fetch;
+  let fetchCalls = 0;
+  globalThis.fetch = async (url) => {
+    fetchCalls++;
+    assert.equal(String(url), "https://supabase.example/auth/v1/user");
+    return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  try {
+    const request = new Request("https://worker.example/chat", {
+      method: "POST",
+      headers: {
+        "Origin": "https://astralore-aeb.pages.dev",
+        "Authorization": "Bearer test-session-token",
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ message: "Create an image of Saturn" })
+    });
+    const response = await worker.fetch(request, {
+      SUPABASE_URL: "https://supabase.example",
+      SUPABASE_ANON_KEY: "public-test-key",
+      AI: {
+        run: async () => ({
+          response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" })
+        })
+      }
+    });
+
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.reply, "The image-generation server is currently offline. Please try again later.");
+    assert.equal(data.availability.state, "offline");
+    assert.equal(data.queueJob, undefined);
+    assert.equal(data.queueRequest, undefined);
+    assert.ok(Number.isFinite(Date.parse(data.availability.dailyQuotaResetAt)));
+    assert.ok(Date.parse(data.availability.dailyQuotaResetAt) > Date.now());
+    // Only Supabase session validation is called: no quota RPC, moderation service,
+    // or queue endpoint is contacted while generation is disabled.
+    assert.equal(fetchCalls, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

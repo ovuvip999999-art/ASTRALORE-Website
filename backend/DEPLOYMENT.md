@@ -37,3 +37,17 @@ No API key or payment secret is required by this Worker. Keep the Cloudflare acc
 - Do not send personal or sensitive information to ASTRA.
 
 Official setup guide: https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/
+
+
+## Private first-image preview pilot
+
+The feature branch config enables only the isolated preview Worker to run one fixed-prompt FLUX.1 Schnell image test per account per UTC day. Production creative generation remains disabled. Image requests are limited to the configured project-owner Supabase user ID, checked by Llama Guard before generation, and reviewed by Gemma 4 Vision before the image is returned. Video generation remains disabled.
+
+Before testing, an adult project owner should:
+1. Keep the Cloudflare account on the Workers Free plan; do not add a payment method or upgrade for this test. Workers AI Free has a shared 10,000-Neuron daily allocation; requests fail when it is exhausted.
+2. Apply `backend/migrations/0022_astra_first_image_pilot_limit.sql` in the Supabase SQL Editor after the existing migrations. It limits the image pilot to one reservation per account per UTC day.
+3. Configure `ASTRA_CREATIVE_OWNER_USER_ID` as a secret on the preview Worker, using the project owner's own Supabase Auth user UUID. Do not put this UUID in browser code or commit it to Git.
+4. Deploy only the preview Worker with `npx wrangler deploy --env preview`. Do not run the production deploy for this test.
+5. Point the feature-preview site's `ASTRA_API_URL` at the preview Worker, sign in with the configured owner account, and run the fixed first-image test once.
+
+The visual safety model is an automated filter, not a guarantee. Rejected or uncertain outputs are never returned. This pilot does not enable public/open-ended image generation.

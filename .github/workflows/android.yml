@@ -1,0 +1,134 @@
+name: ASTRA Android and voice validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/astra-creative-skills
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "android/**"
+      - "astra.html"
+      - "astra-page.js"
+      - "astra-page.css"
+      - "astra-voice.js"
+      - "backend/worker.js"
+      - ".github/workflows/android.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  android-debug-build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          # The legacy "tools" SDK package no longer exists in Google's repositories.
+          packages: platform-tools
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Download and verify official Sherpa KWS mobile model
+        run: |
+          set -euo pipefail
+          BASE="https://github.com/k2-fsa/sherpa-onnx/releases/download/kws-models"
+          ARCHIVE="sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01.tar.bz2"
+          curl -fL --retry 3 "$BASE/checksum.txt" -o /tmp/sherpa-checksum.txt
+          EXPECTED_ARCHIVE_SHA="$(awk -v name="$ARCHIVE" '$1 == name {print $2; exit}' /tmp/sherpa-checksum.txt)"
+          if [ -z "$EXPECTED_ARCHIVE_SHA" ]; then
+            echo "::error::Official Sherpa checksum manifest does not list $ARCHIVE"
+            exit 1
+          fi
+          curl -fL --retry 3 "$BASE/$ARCHIVE" -o "/tmp/$ARCHIVE"
+          echo "$EXPECTED_ARCHIVE_SHA  /tmp/$ARCHIVE" | sha256sum --check
+          mkdir -p /tmp/astra-kws-model
+          tar -xjf "/tmp/$ARCHIVE" -C /tmp/astra-kws-model
+          python -m pip install --disable-pip-version-check sentencepiece==0.2.0
+          mkdir -p android/app/src/main/assets/astra-kws-en
+          python - <<'PY'
+          from pathlib import Path
+          import hashlib
+          import shutil
+          import sentencepiece as spm
+
+          root = Path("/tmp/astra-kws-model")
+          asset_dir = Path("android/app/src/main/assets/astra-kws-en")
+          expected = (
+              "encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
+              "tokens.txt",
+              "bpe.model",
+          )
+
+          sources = {}
+          for name in expected:
+              matches = list(root.rglob(name))
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected exactly one FP32 {name} in official archive, found {len(matches)}")
+              source = matches[0]
+              if source.stat().st_size < 1000:
+                  raise SystemExit(f"Official FP32 model file is unexpectedly small: {name}")
+              print(f"VERIFIED official archive member {name}: {source.stat().st_size} bytes")
+              sources[name] = source
+
+          for name in ("encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+                       "decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
+                       "joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
+                       "tokens.txt"):
+              shutil.copyfile(sources[name], asset_dir / name)
+
+          tokenizer = spm.SentencePieceProcessor(model_file=str(sources["bpe.model"]))
+          # Distinct opt-in wake phrases. Avoid bare "hello" because it is
+          # common in ordinary conversation and would cause frequent false wakes.
+          phrases = (
+              "ASTRA",
+              "Hey ASTRA",
+              "Hello ASTRA",
+              "Hello there ASTRA",
+              "Wake up ASTRA",
+              "Wake up",
+              "ASTRA wake up",
+          )
+          encoded = []
+          for phrase in phrases:
+              pieces = tokenizer.encode(phrase, out_type=str)
+              if not pieces or not all(pieces):
+                  raise SystemExit(f"Could not tokenize wake phrase: {phrase}")
+              encoded.append(" ".join(pieces))
+              print(f"Generated wake phrase {phrase!r}: {' '.join(pieces)}")
+          keywords = Path("android/app/src/main/assets/astra-keywords.txt")
+          keywords.write_text("\n".join(encoded) + "\n", encoding="utf-8")
+          PY
+      - name: Check browser JavaScript syntax
+        run: |
+          node --check astra-voice.js
+          node --check astra-page.js
+          node --check backend/worker.js
+      - name: Build Android debug APK
+        run: gradle -p android --no-daemon :app:assembleDebug
+      - name: Upload ASTRA preview APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: ASTRA-preview-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

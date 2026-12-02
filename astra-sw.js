@@ -1,10 +1,13 @@
-const CACHE_NAME = "astra-ai-shell-v14";
+const CACHE_NAME = "astra-ai-shell-v17";
 const APP_FILES = [
   "/astra.html",
   "/astra-page.css",
   "/astra-config.js",
+  "/astra-skills.js",
+  "/astra-creative-studio.js",
   "/astra-memory.js",
   "/astra-page.js",
+  "/astra-voice.js",
   "/astra-document-editor.js",
   "/astra-pwa.js",
   "/astra-manifest.webmanifest",

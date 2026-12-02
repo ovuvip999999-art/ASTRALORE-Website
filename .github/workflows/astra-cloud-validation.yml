@@ -1,24 +1,84 @@
 name: ASTRA Cloud Memory Validation
 
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-cloud-validation-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 on:
   push:
     branches:
       - feature/astra-cloud-memory
+      - feature/astra-creative-skills
   pull_request:
     types: [opened, synchronize, reopened, edited]
     paths:
+      - "backend/model-server/**"
       - "backend/worker.js"
+      - "backend/tool-registry.mjs"
+      - "backend/tool-planner.mjs"
+      - "backend/google-api.mjs"
+      - "backend/plugin-management.mjs"
+      - "backend/connected-apps.mjs"
+      - "backend/queue-proxy.mjs"
+      - "backend/creative-providers.js"
+      - "backend/CREATIVE-GENERATION-SAFETY.md"
+      - "backend/*.test.mjs"
+      - "backend/browser/**"
       - "backend/migrations/**"
+      - "backend/wrangler.toml"
       - "astra-page.js"
+      - "astra-skills.js"
+      - "astra-creative-studio.js"
       - "astra-document-editor.js"
       - "astra.html"
       - "astra-page.css"
+      - "astra.css"
       - "astra-cloud-*.js"
       - ".github/workflows/astra-cloud-validation.yml"
 
 jobs:
+
+  preview-worker-connectivity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify preview Worker availability and CORS preflight
+        env:
+          ASTRA_API_URL: https://astralore-astra-api-preview.astralore.workers.dev
+          ASTRA_WEB_ORIGIN: https://feature-astra-creative-skill.astralore-aeb.pages.dev
+        run: |
+          node --input-type=module <<'NODE'
+          const endpoint = process.env.ASTRA_API_URL;
+          const origin = process.env.ASTRA_WEB_ORIGIN;
+          const preflight = await fetch(endpoint, {
+            method: "OPTIONS",
+            headers: {
+              Origin: origin,
+              "Access-Control-Request-Method": "POST",
+              "Access-Control-Request-Headers": "authorization,content-type"
+            }
+          });
+          const allowOrigin = preflight.headers.get("access-control-allow-origin");
+          console.log("Preflight:", preflight.status, "Allow-Origin:", allowOrigin);
+          if (preflight.status !== 204 || allowOrigin !== origin) {
+            throw new Error("Preview Worker CORS preflight failed. Check Worker deployment and allowed origins.");
+          }
+          const health = await fetch(endpoint + "/health/creative", {
+            headers: { Origin: origin, Accept: "application/json" }
+          });
+          const healthOrigin = health.headers.get("access-control-allow-origin");
+          const body = await health.json().catch(() => ({}));
+          console.log("Health:", health.status, "Allow-Origin:", healthOrigin, "API:", body.apiVersion);
+          if (!health.ok || healthOrigin !== origin || body.apiVersion !== "astra-private-queue-v1") {
+            throw new Error("Preview Worker health/CORS check failed.");
+          }
+          NODE
   syntax:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -28,9 +88,25 @@ jobs:
           node-version: 22
       - name: Check Worker module syntax
         run: node --input-type=module --check < backend/worker.js
+      - name: Check creative provider module syntax
+        run: node --input-type=module --check < backend/creative-providers.js
+      - name: Check private queue proxy syntax
+        run: node --check backend/queue-proxy.mjs
+      - name: Check ASTRA tool, planner, search and connected-app modules
+        run: |
+          node --check backend/tool-registry.mjs
+          node --check backend/tool-planner.mjs
+          node --check backend/plugin-management.mjs
+          node --check backend/connected-apps.mjs
+          node --check backend/google-oauth.mjs
+          node --check backend/google-api.mjs
+          node --check backend/local-tools.mjs
+          node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
         run: |
           node --check astra-page.js
+          node --check astra-skills.js
+          node --check astra-creative-studio.js
           node --check astra-document-editor.js
           node --check astra-cloud-auth.js
           node --check astra-cloud-store.js
@@ -39,3 +115,77 @@ jobs:
         run: node --test backend/*.test.mjs
       - name: Check patch whitespace
         run: git diff --check
+
+  model-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: astra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d astra_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      ASTRA_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/astra_test
+    defaults:
+      run:
+        working-directory: backend/model-server
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/model-server/requirements-dev.txt
+      - name: Install model server API dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Compile model server
+        run: python -m compileall -q -x '(^|[\\/])(\.venv|\.git|__pycache__)([\\/]|$)' .
+      - name: Test authentication and model readiness
+        run: python -m unittest -v
+
+  windows-cpu:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: pwsh
+        working-directory: backend/model-server
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run Windows CPU-only suite
+        run: .\\run-tests.ps1
+
+  browser-chat-image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright
+        run: npm install --no-save --no-package-lock playwright@1.55.0
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test authenticated ASTRA chat-to-image flow in Chromium
+        run: node --test backend/browser/*.browser.test.mjs
