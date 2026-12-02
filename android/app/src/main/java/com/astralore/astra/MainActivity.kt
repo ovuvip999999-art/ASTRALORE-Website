@@ -350,16 +350,27 @@ class MainActivity : Activity() {
      * Read Android's own exit report for the previous ASTRA process. This is
      * especially useful for native crashes, which cannot be caught by Kotlin.
      */
+    /**
+     * Convert Android's previous-process exit record into a compact report.
+     * Never persist raw tombstone protobuf/Base64: it can be hundreds of KB.
+     */
     private fun recordPreviousProcessExit() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
         val diagnosticFile = java.io.File(filesDir, "astra-wake-diagnostic.txt")
         if (!diagnosticFile.exists()) return
 
-        val lastCheckpointTime = runCatching {
-            diagnosticFile.readLines().lastOrNull()
-                ?.substringBefore(" | ")
-                ?.toLongOrNull() ?: 0L
-        }.getOrDefault(0L)
+        // The service writes its current checkpoint as the first line. Read only
+        // a tiny prefix so an old oversized diagnostic file cannot exhaust memory.
+        val checkpointLine = runCatching {
+            diagnosticFile.inputStream().use { input ->
+                val bytes = ByteArray(1024)
+                val count = input.read(bytes)
+                if (count > 0) String(bytes, 0, count, Charsets.UTF_8).lineSequence().firstOrNull()
+                else null
+            }
+        }.getOrNull()
+        val lastCheckpointTime = checkpointLine
+            ?.substringBefore(" | ")?.toLongOrNull() ?: 0L
 
         val manager = getSystemService(ACTIVITY_SERVICE) as ActivityManager
         val previousExit = runCatching {
@@ -381,86 +392,79 @@ class MainActivity : Activity() {
             else -> "OTHER_${previousExit.reason}"
         }
 
+        val checkpoint = checkpointLine?.substringAfter(" | ")?.take(180) ?: "unknown"
         val description = previousExit.description
-            ?.replace(Regex("\\s+"), " ")
-            ?.take(1200)
-            ?: "none"
-        val report = buildString {
-            append("\n")
-            append(System.currentTimeMillis())
-            append(" | previous process exit: reason=")
-            append(reason)
-            append(", status=")
-            append(previousExit.status)
-            append(", importance=")
-            append(previousExit.importance)
-            append(", timestamp=")
-            append(previousExit.timestamp)
-            append(", process=")
-            append(previousExit.processName)
-            append(", description=")
-            append(description)
-            append("\n")
-        }
-        runCatching { diagnosticFile.appendText(report) }
+            ?.replace(Regex("\\s+"), " ")?.take(240) ?: "none"
 
-        // Android 12+ exposes native crash tombstones to the owning app as a
-        // protobuf stream. Preserve the bytes so the native backtrace can be
-        // decoded instead of stopping at the generic NATIVE_CRASH label.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+        // Native tombstones are protobuf streams. Extract only short printable
+        // diagnostic strings; do not save the raw bytes or Base64 representation.
+        val nativeClues = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
             previousExit.reason == ApplicationExitInfo.REASON_CRASH_NATIVE) {
-            val traceResult = runCatching {
-                previousExit.traceInputStream?.use { it.readBytes() }
-            }
-            val traceBytes = traceResult.getOrNull()
-            val traceReport = when {
-                traceResult.isFailure ->
-                    "native tombstone read failed: ${traceResult.exceptionOrNull()?.javaClass?.simpleName}: ${traceResult.exceptionOrNull()?.message}"
-                traceBytes == null ->
-                    "native tombstone unavailable from Android"
-                traceBytes.isEmpty() ->
-                    "native tombstone was empty"
-                else -> {
-                    val encoded = android.util.Base64.encodeToString(traceBytes, android.util.Base64.NO_WRAP)
-                    "native tombstone bytes=${traceBytes.size}; base64=${encoded}"
-                }
-            }
             runCatching {
-                diagnosticFile.appendText("${System.currentTimeMillis()} | ${traceReport}\n")
+                val bytes = previousExit.traceInputStream?.use { it.readBytes() }
+                    ?: ByteArray(0)
+                val printable = String(bytes, Charsets.ISO_8859_1)
+                Regex("[ -~]{8,240}").findAll(printable)
+                    .map { it.value.trim() }
+                    .filter {
+                        val lower = it.lowercase()
+                        listOf("exception", "onnx", "reshape", "sherpa", "signal", "abort", "error", "input shape")
+                            .any(lower::contains)
+                    }
+                    .distinct()
+                    .take(6)
+                    .toList()
+            }.getOrDefault(emptyList())
+        } else emptyList()
+
+        val report = buildString {
+            appendLine("ASTRA WAKE-WORD DIAGNOSTIC")
+            appendLine("time=${System.currentTimeMillis()}")
+            appendLine("app=${packageName} ${packageManager.getPackageInfo(packageName, 0).versionName ?: "unknown"}")
+            appendLine("device=${Build.MANUFACTURER} ${Build.MODEL}")
+            appendLine("android_sdk=${Build.VERSION.SDK_INT}")
+            appendLine("exit_reason=$reason")
+            appendLine("exit_status=${previousExit.status}")
+            appendLine("exit_time=${previousExit.timestamp}")
+            appendLine("process=${previousExit.processName}")
+            appendLine("last_checkpoint=$checkpoint")
+            appendLine("description=$description")
+            if (nativeClues.isNotEmpty()) {
+                appendLine("native_clues:")
+                nativeClues.forEach { appendLine(it.take(240)) }
+            } else if (reason == "NATIVE_CRASH") {
+                appendLine("native_clues=unavailable")
             }
-        }
+            appendLine("audio_uploaded=false")
+        }.take(3000)
+
+        // Replace, rather than append to, the previous large report.
+        runCatching { diagnosticFile.writeText(report) }
     }
 
     private fun showWakeWordDiagnostics() {
-        // Tombstones can contain a long Base64 payload. Never put the entire
-        // file into an AlertDialog TextView: huge text can freeze the UI.
         Thread({
-            val diagnostic = runCatching {
+            val report = runCatching {
                 java.io.File(filesDir, "astra-wake-diagnostic.txt")
-                    .takeIf { it.exists() }?.readText()?.trim()
-            }.getOrNull()
+                    .takeIf { it.exists() }?.readText()?.take(3000)
+            }.getOrNull() ?: "No diagnostic checkpoint has been recorded yet."
 
             runOnUiThread {
-                val fullReport = diagnostic ?: "No diagnostic checkpoint has been recorded yet."
-                val previewLimit = 6000
-                val preview = if (fullReport.length > previewLimit) {
-                    "[Showing the last $previewLimit characters. Use Copy full report to copy everything.]\n\n" +
-                        fullReport.takeLast(previewLimit)
-                } else {
-                    fullReport
-                }
                 AlertDialog.Builder(this)
-                    .setTitle("ASTRA wake-word diagnostics")
-                    .setMessage(preview)
-                    .setPositiveButton("Save report file") { _, _ ->
-                        exportWakeWordDiagnostics(fullReport)
-                    }
-                    .setNeutralButton("Copy full report") { _, _ ->
+                    .setTitle("ASTRA quick diagnostics")
+                    .setMessage(report)
+                    .setPositiveButton("Copy short report") { _, _ ->
                         val clipboard = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
                         clipboard.setPrimaryClip(
-                            android.content.ClipData.newPlainText("ASTRA wake-word diagnostics", fullReport)
+                            android.content.ClipData.newPlainText("ASTRA quick diagnostics", report)
                         )
-                        android.widget.Toast.makeText(this, "Full diagnostics copied", android.widget.Toast.LENGTH_SHORT).show()
+                        android.widget.Toast.makeText(
+                            this, "Short report copied · paste it here",
+                            android.widget.Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                    .setNeutralButton("Save report file") { _, _ ->
+                        exportWakeWordDiagnostics(report)
                     }
                     .setNegativeButton("Close", null)
                     .show()
@@ -468,17 +472,12 @@ class MainActivity : Activity() {
         }, "astra-diagnostics-reader").start()
     }
 
-    /**
-     * Export the complete diagnostic text through Android's document picker.
-     * This avoids putting a very large tombstone/Base64 payload on the clipboard
-     * or inside a share-sheet intent. The user chooses where the file is saved.
-     */
     private fun exportWakeWordDiagnostics(report: String) {
-        pendingDiagnosticExport = report
+        pendingDiagnosticExport = report.take(3000)
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
             type = "text/plain"
-            putExtra(Intent.EXTRA_TITLE, "ASTRA-wake-word-diagnostics.txt")
+            putExtra(Intent.EXTRA_TITLE, "ASTRA-quick-diagnostics.txt")
         }
         try {
             startActivityForResult(intent, REQUEST_DIAGNOSTIC_EXPORT)
