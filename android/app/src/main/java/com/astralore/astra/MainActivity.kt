@@ -5,6 +5,7 @@ import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.AlertDialog
 import android.app.role.RoleManager
+import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
@@ -49,6 +50,7 @@ class MainActivity : Activity() {
         private const val REQUEST_ASSISTANT_ROLE = 7102
         private const val REQUEST_FILE_CHOOSER = 7103
         private const val REQUEST_WAKE_WORD_PERMISSIONS = 7104
+        private const val REQUEST_DEVICE_AUTH = 7105
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -244,6 +246,7 @@ class MainActivity : Activity() {
         }
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
         @JavascriptInterface fun configureWakeWord() { runOnUiThread { showWakeWordControls() } }
+        @JavascriptInterface fun authenticateForProtectedAction() { runOnUiThread { requestDeviceAuthentication() } }
         @JavascriptInterface fun stopListening() { runOnUiThread { stopVoiceRecognition() } }
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
         @JavascriptInterface fun closeAssistant() { runOnUiThread { finish() } }
@@ -266,6 +269,42 @@ class MainActivity : Activity() {
                 if (ttsReady) textToSpeech?.speak(text.take(12000), TextToSpeech.QUEUE_FLUSH, Bundle(), "astra-reply")
                 else dispatchVoiceStatus("DEVICE SPEECH ENGINE IS NOT READY")
             }
+        }
+    }
+
+    private fun requestDeviceAuthentication() {
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (!keyguard.isDeviceSecure) {
+            dispatchDeviceAuthenticationResult(false, "SET A DEVICE SCREEN LOCK FIRST")
+            return
+        }
+        if (!keyguard.isDeviceLocked) {
+            dispatchDeviceAuthenticationResult(true, "DEVICE ALREADY UNLOCKED")
+            return
+        }
+        val confirmation = keyguard.createConfirmDeviceCredentialIntent(
+            "Authenticate for ASTRA",
+            "Use your device PIN, password, or pattern. ASTRA never receives it."
+        )
+        if (confirmation == null) {
+            dispatchDeviceAuthenticationResult(false, "ANDROID DEVICE AUTHENTICATION IS UNAVAILABLE")
+            return
+        }
+        try {
+            startActivityForResult(confirmation, REQUEST_DEVICE_AUTH)
+        } catch (_: Exception) {
+            dispatchDeviceAuthenticationResult(false, "COULD NOT OPEN ANDROID AUTHENTICATION")
+        }
+    }
+
+    private fun dispatchDeviceAuthenticationResult(success: Boolean, message: String) {
+        if (!this::webView.isInitialized) return
+        val safe = JSONObject.quote(message)
+        webView.post {
+            webView.evaluateJavascript(
+                "document.dispatchEvent(new CustomEvent('astra:device-auth-result',{detail:{authenticated:$success,message:$safe}}));",
+                null
+            )
         }
     }
 
@@ -497,6 +536,10 @@ class MainActivity : Activity() {
     @Deprecated("Use the platform role request flow; retained for Activity compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_DEVICE_AUTH) {
+            dispatchDeviceAuthenticationResult(resultCode == RESULT_OK, if (resultCode == RESULT_OK) "DEVICE AUTHENTICATION SUCCESSFUL" else "DEVICE AUTHENTICATION CANCELLED")
+            return
+        }
         if (requestCode == REQUEST_FILE_CHOOSER) {
             val callback = pendingFileChooser
             pendingFileChooser = null
