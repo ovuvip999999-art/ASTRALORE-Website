@@ -124,8 +124,11 @@ class AstraWakeWordService : Service() {
     private fun initializeAndListen() {
         try {
             val dir = File(filesDir, MODEL_DIR).apply { mkdirs() }
-            for ((name, sha) in MODEL_FILES) {
+            for ((index, model) in MODEL_FILES.withIndex()) {
+                val (name, sha) = model
                 if (!running.get()) return
+                updateNotification("Preparing on-device model ${index + 1}/${MODEL_FILES.size}…")
+                Log.i(TAG, "Preparing model ${index + 1}/${MODEL_FILES.size}: $name")
                 val target = File(dir, name)
                 if (!target.exists() || sha256(target) != sha) {
                     downloadVerified(name, sha, target)
@@ -146,6 +149,8 @@ class AstraWakeWordService : Service() {
                 throw IllegalStateException("ASTRA keyword file is empty")
             }
 
+            updateNotification("Loading private wake-word detector…")
+            Log.i(TAG, "Creating Sherpa keyword spotter")
             val config = KeywordSpotterConfig(
                 featConfig = FeatureConfig(sampleRate = RATE, featureDim = 80),
                 modelConfig = OnlineModelConfig(
@@ -175,10 +180,10 @@ class AstraWakeWordService : Service() {
             val detail = error.message?.replace(Regex("\\s+"), " ")?.take(90)
                 ?: error.javaClass.simpleName
             updateNotification("Setup failed: $detail")
-            // Keep the failure notification visible after the service exits so the
-            // user can see why setup stopped instead of seeing it vanish silently.
-            stopForeground(false)
-            stopSelf()
+            // Keep the foreground service and its ongoing notification alive on
+            // recoverable setup errors. This exposes the exact failing stage on
+            // devices that otherwise dismiss the notification immediately.
+            Log.e(TAG, "Wake-word service remains active in error state")
         }
     }
 
@@ -223,6 +228,7 @@ class AstraWakeWordService : Service() {
     }
 
     private fun startAudioLoop() {
+        updateNotification("Opening microphone for ASTRA…")
         val minBytes = AudioRecord.getMinBufferSize(
             RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
@@ -241,6 +247,7 @@ class AstraWakeWordService : Service() {
         audioRecord = recorder
         recorder.startRecording()
         updateNotification("Listening for “ASTRA” · audio stays on this phone")
+        Log.i(TAG, "Wake-word listener is now active")
         val samplesBuffer = ShortArray(RATE / 10)
         val activeStream = stream ?: throw IllegalStateException("Wake stream unavailable")
         val activeSpotter = spotter ?: throw IllegalStateException("Wake model unavailable")
@@ -268,10 +275,12 @@ class AstraWakeWordService : Service() {
             updateNotification("ASTRA activated · listening for your request")
             return
         }
-        updateNotification("ASTRA heard you · tap notification to open")
-        // Android may block background Activity launches. The notification is the
-        // reliable, user-visible handoff; the system assistant role remains the
-        // supported direct invocation path on devices that permit it.
+        updateNotification("ASTRA detected · set ASTRA as your default assistant to auto-open")
+        // Android blocks ordinary background Activity launches on modern versions.
+        // Direct foreground presentation is supported through the system assistant
+        // role and VoiceInteractionService, not a background startActivity call.
+        return
+        /*
         val intent = Intent(this, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
             putExtra("astra_voice_activation", true)
@@ -281,6 +290,7 @@ class AstraWakeWordService : Service() {
         } catch (error: Exception) {
             Log.w(TAG, "System deferred wake-word activity launch", error)
         }
+        */
     }
 
     private fun stopListener() {
