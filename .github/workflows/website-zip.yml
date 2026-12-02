@@ -1,0 +1,48 @@
+name: Website Studio ZIP export
+
+on:
+  pull_request:
+    paths:
+      - "backend/website-zip.mjs"
+      - "backend/website-zip.test.mjs"
+      - "website-studio.js"
+      - "website-studio.html"
+      - ".github/workflows/website-zip.yml"
+  push:
+    branches:
+      - main
+      - "feature/**"
+    paths:
+      - "backend/website-zip.mjs"
+      - "backend/website-zip.test.mjs"
+      - ".github/workflows/website-zip.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  zip-export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run ZIP unit tests
+        run: node --test backend/website-zip.test.mjs
+      - name: Verify archive with independent ZIP implementation
+        run: |
+          node --input-type=module -e '
+            import { writeFile } from "node:fs/promises";
+            import { createWebsiteZip } from "./backend/website-zip.mjs";
+            const bytes = createWebsiteZip([
+              { path: "index.html", content: "<h1>ASTRALORE</h1>" },
+              { path: "assets/site.css", content: "body { color: white; }" },
+              { path: "scripts/app.js", content: "console.log(\"ready\")" }
+            ]);
+            await writeFile("/tmp/website-studio-fixture.zip", bytes);
+          '
+          python -c "import zipfile; z=zipfile.ZipFile('/tmp/website-studio-fixture.zip'); assert z.testzip() is None; assert z.namelist() == ['index.html', 'assets/site.css', 'scripts/app.js']; print('Independent ZIP integrity check passed')"
