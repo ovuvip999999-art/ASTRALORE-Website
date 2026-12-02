@@ -562,6 +562,39 @@ class MainActivity : Activity() {
             requestPermissions(missing.toTypedArray(), REQUEST_WAKE_WORD_PERMISSIONS)
             return
         }
+        ensureAssistantRoleAndStartWakeWord()
+    }
+
+    /**
+     * A background microphone listener cannot display an assistant Activity by
+     * itself. Android must bind ASTRA as the active system assistant first.
+     * Always request that role from the visible app before enabling wake-word
+     * listening, including when the user enables it manually from settings.
+     */
+    private fun ensureAssistantRoleAndStartWakeWord() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            dispatchVoiceStatus("AUTOMATIC ASTRA ORB ACTIVATION REQUIRES ANDROID 10 OR NEWER")
+            return
+        }
+        val manager = getSystemService(RoleManager::class.java)
+        if (!manager.isRoleAvailable(RoleManager.ROLE_ASSISTANT)) {
+            dispatchVoiceStatus("THIS DEVICE DOES NOT OFFER THE ANDROID ASSISTANT ROLE")
+            return
+        }
+        if (!manager.isRoleHeld(RoleManager.ROLE_ASSISTANT)) {
+            firstRunSetupInProgress = true
+            try {
+                startActivityForResult(
+                    manager.createRequestRoleIntent(RoleManager.ROLE_ASSISTANT),
+                    REQUEST_ASSISTANT_ROLE
+                )
+                dispatchVoiceStatus("SELECT ASTRA AS YOUR DEFAULT ASSISTANT TO ENABLE WAKE-WORD ORB")
+            } catch (error: Exception) {
+                firstRunSetupInProgress = false
+                dispatchVoiceStatus("COULD NOT OPEN DEFAULT ASSISTANT SETUP · ${error.message ?: "TRY AGAIN"}")
+            }
+            return
+        }
         startWakeWordService()
     }
 
@@ -747,7 +780,7 @@ class MainActivity : Activity() {
         if (requestCode == REQUEST_WAKE_WORD_PERMISSIONS) {
             val micGranted = checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
             val notificationsGranted = Build.VERSION.SDK_INT < 33 || checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
-            if (micGranted && notificationsGranted) startWakeWordService()
+            if (micGranted && notificationsGranted) ensureAssistantRoleAndStartWakeWord()
             else dispatchVoiceStatus("WAKE WORD NEEDS MICROPHONE AND NOTIFICATION PERMISSION")
             return
         }
@@ -804,7 +837,11 @@ class MainActivity : Activity() {
             val granted = hasAssistantRole()
             if (firstRunSetupInProgress) {
                 firstRunSetupInProgress = false
-                startWakeWordService()
+                if (granted) {
+                    startWakeWordService()
+                } else {
+                    dispatchVoiceStatus("ASTRA MUST BE YOUR DEFAULT ASSISTANT FOR THE WAKE-WORD ORB TO OPEN")
+                }
             }
             val safe = JSONObject.quote(if (granted) "ASTRA IS NOW YOUR DEFAULT ASSISTANT" else "DEFAULT ASSISTANT SETUP WAS NOT COMPLETED")
             webView.evaluateJavascript(
