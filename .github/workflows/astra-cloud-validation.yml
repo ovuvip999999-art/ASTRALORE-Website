@@ -97,6 +97,7 @@ jobs:
           node --check backend/tool-planner.mjs
           node --check backend/plugin-management.mjs
           node --check backend/connected-apps.mjs
+          node --check backend/google-oauth.mjs
           node --check backend/local-tools.mjs
           node --check backend/web-search.mjs
       - name: Check browser JavaScript syntax
