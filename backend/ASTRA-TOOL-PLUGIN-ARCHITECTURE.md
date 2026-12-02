@@ -45,3 +45,10 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 5. Consider side-effecting tools only with explicit confirmation, auditability, rollback where possible, and usage limits.
 
 No production deployment or merge is authorized by this architecture work.
+
+
+## Compound intent routing checkpoint
+
+- The deterministic planner now decomposes simple compound read-only requests, such as a calculation followed by a web search or text statistics followed by a search.
+- Search arguments are narrowed to the explicit search clause when one is present; local calculation/text inputs are bounded and validated before execution.
+- The planner remains deterministic and low-cost. Model-generated autonomous planning is intentionally not enabled yet; it would add another Workers AI inference to selected requests and must remain constrained to registry-approved tools with deterministic fallback.
