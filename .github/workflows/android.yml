@@ -41,6 +41,23 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
+      - name: Generate ASTRA wake-word tokens
+        run: |
+          python -m pip install --disable-pip-version-check sentencepiece==0.2.0
+          curl -fL --retry 3 "https://huggingface.co/mobilebytesensei/sherpa-onnx-kws-zipformer-gigaspeech-3.3M/resolve/main/bpe.model" -o /tmp/astra-kws-bpe.model
+          echo "c8a2a0129c4ab8e463164c142f82d25649661b122c8cd0b7aab5c9e80b90ad24  /tmp/astra-kws-bpe.model" | sha256sum --check
+          mkdir -p android/app/src/main/assets
+          python - <<'PY'
+          from pathlib import Path
+          import sentencepiece as spm
+          tokenizer = spm.SentencePieceProcessor(model_file="/tmp/astra-kws-bpe.model")
+          pieces = tokenizer.encode("ASTRA", out_type=str)
+          if not pieces or not all(pieces):
+              raise SystemExit("Could not tokenize ASTRA for the wake-word model")
+          output = Path("android/app/src/main/assets/astra-keywords.txt")
+          output.write_text(" ".join(pieces) + "\\n", encoding="utf-8")
+          print("Generated ASTRA wake-word tokens:", " ".join(pieces))
+          PY
       - name: Check browser JavaScript syntax
         run: |
           node --check astra-voice.js
