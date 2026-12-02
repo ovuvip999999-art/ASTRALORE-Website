@@ -36,7 +36,7 @@ jobs:
         with:
           node-version: 22
       - name: Run ZIP unit tests
-        run: node --test backend/website-zip.test.mjs
+        run: node --test backend/website-zip.test.mjs backend/website-zip-import.test.mjs
       - name: Verify archive with independent ZIP implementation
         run: |
           node --input-type=module -e '
