@@ -1,6 +1,7 @@
 const CURRENT_INFO = /\b(latest|today|tonight|this week|this month|recent|recently|breaking|news|price|prices|weather|forecast|schedule|standings|score|release date|version|update|updated|who is the current|what happened|current events)\b|\b(current|currently)\b.{0,40}\b(time|price|news|version|status|president|prime minister|leader|exchange rate|forecast)\b/i;
 const EXPLICIT_SEARCH = /\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\b/i;
-const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|porn(?:ography)?|sexual services?)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
+const RESTRICTED_INTENT = /\b(?:how to|where to (?:buy|get|find|obtain)|instructions? for|make|build|use|hide|conceal|bypass|evade|for sale|buy|purchase|order|shop for)\b.{0,90}\b(?:suicide|self[- ]harm|weapon|firearm|gun|explosive|bomb|poison|toxin|illegal drugs?|meth|cocaine|fentanyl|marijuana|cannabis|thc|vape|nicotine|alcohol|gambling)\b|\b(?:suicide|self[- ]harm)\b.{0,90}\b(?:method|instructions?|how to|hide|conceal)\b/i;
+const RESTRICTED_CONTENT = /\b(?:porn(?:ography)?|adult porn|sexually explicit content|explicit sexual videos|sexual services?)\b/i;
 
 export function shouldSearchWeb(message) {
   if (typeof message !== "string") return false;
@@ -10,7 +11,7 @@ export function shouldSearchWeb(message) {
 }
 
 export function isRestrictedWebSearchQuery(message) {
-  return typeof message === "string" && RESTRICTED_INTENT.test(message);
+  return typeof message === "string" && (RESTRICTED_INTENT.test(message) || RESTRICTED_CONTENT.test(message));
 }
 
 export async function searchWeb(query, fetchImpl = fetch, signal = null) {
