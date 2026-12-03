@@ -1282,3 +1282,25 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 5. Treat AI Builder training as not implemented. Its next milestone is a real authenticated training-job contract and an approved runtime/resource budget; do not enable training merely because a project manifest validates.
 
 No production deployment, production migration, paid compute, billing change, or generation activation was performed during this continuation.
+
+
+### Final browser and CI checkpoint — 3 December 2026
+
+- Latest branch head: \`189c019ad486211fd00da1f6ef3bf5fe0c9fad3c\`.
+- Added and passed \`backend/browser/website-studio.browser.test.mjs\`. The Chromium suite now passes 4/4:
+  1. AI Builder local project save, reload, validation, export, and no dataset upload.
+  2. Authenticated ASTRA chat-to-image queue UI flow with mocked private queue output.
+  3. Unauthenticated ASTRA chat/image request is refused before API access.
+  4. Website Studio autosave/restore, project switching, sandbox preview, static checks, ZIP export and import.
+- The first Website Studio browser run failed only because the test treated the page's existing Google Fonts requests as unexpected external calls. The test was corrected to allow the known CDN/font assets while still rejecting other external requests; the final 4/4 browser run passed.
+- Latest CI:
+  - ASTRA Cloud Memory Validation run \`47077820590\`: syntax, Windows CPU, model-server, preview Worker connectivity, and browser jobs all passed.
+  - ASTRA Multi-Provider Research run \`47077820719\`: passed.
+  - Website Studio ZIP export run \`47077820459\`: passed, including independent archive verification.
+  - Both Cloudflare Pages projects deployed the branch preview successfully.
+- Current Pages branch preview aliases:
+  - \`https://feature-astra-ai-builder-wor.astralore-aeb.pages.dev\`
+  - \`https://feature-astra-ai-builder-wor.astralore-website.pages.dev\`
+- The AI Builder page is \`https://feature-astra-ai-builder-wor.astralore-aeb.pages.dev/ai-builder.html\`.
+- The Connected Apps description now accurately states that Gmail/Calendar data access requires enabling the corresponding plugin and granting \`account.read\`.
+- PR #35, #36, and #37 remain open, draft, and unmerged. Production \`main\` remains unchanged. The preview Worker has not been deployed from this feature branch; Google OAuth and live Google Search Grounding still require preview-only secrets, reviewed test migrations, and owner-side verification.
