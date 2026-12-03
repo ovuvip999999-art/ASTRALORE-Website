@@ -846,7 +846,7 @@ function renderAnswer(container, text) {
     const directVisualVerb = explicitAction && /\b(draw|paint|render|illustrate)\b/i.test(value);
     const bareVisualPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
     const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a|an|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
-    return (explicitAction && (target || directVisualVerb)) || bareVisualPrompt || implicitRequest;
+    return (explicitAction && (target || directVisualVerb)) || directPrompt || implicitRequest;
   }
 
   async function verifyPrivateImageBackend() {
