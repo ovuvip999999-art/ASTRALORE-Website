@@ -163,7 +163,6 @@ function setForm(project) {
   if (datasetInput) datasetInput.value = "";
   renderDatasetFiles();
   validateAndRender(false);
-  exportButton.disabled = false;
   deleteButton.disabled = false;
 }
 
