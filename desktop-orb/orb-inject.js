@@ -15,7 +15,7 @@
     body.astra-desktop-expanded .suggestion-grid { grid-template-columns:1fr 1fr; }
     body.astra-desktop-expanded .composer-area { padding:10px 12px 14px; }
     body.astra-desktop-expanded .composer-note { font-size:8px; }
-    #astraDesktopOrb {
+    #astraOrbDrag { position:fixed; top:0; left:0; width:100%; height:14px; z-index:20; -webkit-app-region:drag; }\n    #astraDesktopOrb {
       position:fixed; inset:0; width:100%; height:100%; border:0; border-radius:50%;
       display:grid; place-items:center; cursor:pointer; color:#f5edff; font-size:43px;
       background:radial-gradient(circle at 35% 28%,#f5eaff 0,#c4a4ff 8%,#8254db 30%,#39226d 58%,#100d24 76%);
