@@ -91,6 +91,89 @@ function extractReply(result) {
   return "";
 }
 
+function eventStream(origin, run) {
+  const encoder = new TextEncoder();
+  const stream = new ReadableStream({
+    async start(controller) {
+      const send = event => controller.enqueue(encoder.encode("data: " + JSON.stringify(event) + "\n\n"));
+      try {
+        await run(send);
+      } catch (error) {
+        console.error("ASTRA stream failed", {
+          name: error?.name || "Error",
+          message: String(error?.message || "Unknown stream error").slice(0, 180)
+        });
+        send({ type: "error", message: "ASTRA's connection was interrupted. Please try again." });
+      } finally {
+        try { controller.close(); } catch {}
+      }
+    }
+  });
+  return new Response(stream, {
+    status: 200,
+    headers: {
+      "Content-Type": "text/event-stream; charset=utf-8",
+      "Cache-Control": "no-cache, no-transform",
+      "Connection": "keep-alive",
+      "X-Accel-Buffering": "no",
+      "Access-Control-Allow-Origin": origin,
+      "Access-Control-Allow-Methods": "POST, OPTIONS",
+      "Access-Control-Allow-Headers": "Content-Type",
+      "Vary": "Origin"
+    }
+  });
+}
+
+async function streamModel(env, messages, send) {
+  send({ type: "status", stage: "thinking", message: "Working through your question…" });
+  const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+    messages,
+    max_tokens: 1100,
+    temperature: 0.45,
+    chat_template_kwargs: { enable_thinking: false }
+  }, { stream: true });
+
+  if (result && typeof result.getReader === "function") {
+    const reader = result.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "", reply = "";
+    const consume = line => {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data:")) return;
+      const raw = trimmed.slice(5).trim();
+      if (!raw || raw === "[DONE]") return;
+      try {
+        const payload = JSON.parse(raw);
+        const token = typeof payload?.response === "string" ? payload.response :
+          typeof payload?.token === "string" ? payload.token : "";
+        if (token) {
+          reply += token;
+          send({ type: "delta", text: token });
+        }
+      } catch {}
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop() || "";
+      for (const line of lines) consume(line);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consume(buffer);
+    if (reply.trim()) {
+      send({ type: "done", reply });
+      return;
+    }
+  }
+
+  const reply = extractReply(result);
+  if (!reply) throw new Error("ASTRA received an empty response.");
+  send({ type: "delta", text: reply });
+  send({ type: "done", reply });
+}
+
 export default {
   async fetch(request, env) {
     const origin = request.headers.get("Origin") || "";
@@ -128,53 +211,40 @@ export default {
       .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
       .map(item => ({ role: item.role, content: item.content.slice(0, 800) }));
 
-    let research = { status: "not_needed", results: [] };
-    if (shouldSearchWeb(message)) {
-      research = await searchWeb(message, fetch, request.signal, env);
-    }
-
-    let userContent = message;
-    if (research.status === "available") {
-      userContent += formatWebContext(research.results);
-    } else if (shouldSearchWeb(message)) {
-      userContent += "\n\n[Live web research status: " + research.status + ". No usable search results were returned. Do not claim to have searched successfully or invent citations.]";
-    }
-
-    const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS },
-      ...safeHistory,
-      { role: "user", content: userContent }
-    ];
-
-    try {
-      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-        messages,
-        max_tokens: 1400,
-        temperature: 0.55,
-        chat_template_kwargs: { enable_thinking: false }
-      });
-      const reply = extractReply(result);
-      if (!reply) {
-        console.log("ASTRA AI returned an unrecognised or empty result", {
-          keys: Object.keys(result ?? {}),
-          responseType: typeof result?.response,
-          choicesIsArray: Array.isArray(result?.choices)
-        });
-        return json({ error: "ASTRA received an empty response. Please try again." }, 502, origin);
+    return eventStream(origin, async send => {
+      let research = { status: "not_needed", results: [] };
+      if (shouldSearchWeb(message)) {
+        send({ type: "status", stage: "searching", message: "Searching the web for current sources…" });
+        research = await searchWeb(message, fetch, request.signal, env);
+        if (research.status === "available") {
+          send({ type: "status", stage: "sources", message: "Found " + research.results.length + " sources. Comparing evidence…" });
+        } else {
+          send({ type: "status", stage: "research_unavailable", message: "Live search returned no usable sources. Preparing an answer with that limitation noted…" });
+        }
+      } else {
+        send({ type: "status", stage: "thinking", message: "Understanding your question…" });
       }
-      return json({
-        reply,
+
+      let userContent = message;
+      if (research.status === "available") {
+        userContent += formatWebContext(research.results);
+      } else if (shouldSearchWeb(message)) {
+        userContent += "\n\n[Live web research status: " + research.status + ". No usable search results were returned. Do not claim to have searched successfully or invent citations.]";
+      }
+
+      const messages = [
+        { role: "system", content: ASTRA_INSTRUCTIONS },
+        ...safeHistory,
+        { role: "user", content: userContent }
+      ];
+      await streamModel(env, messages, send);
+      send({
+        type: "sources",
         research: {
           status: research.status,
           sources: research.status === "available" ? research.results.map(item => ({ title: item.title, url: item.url, provider: item.provider })) : []
         }
-      }, 200, origin);
-    } catch (error) {
-      console.error("ASTRA Workers AI request failed", {
-        name: error?.name || "Error",
-        message: String(error?.message || "Unknown AI error").slice(0, 240)
       });
-      return json({ error: "ASTRA's AI service is busy or its free allowance may be used up. Please try again later." }, 503, origin);
-    }
+    });
   }
 };
