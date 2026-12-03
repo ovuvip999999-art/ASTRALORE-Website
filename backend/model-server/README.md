@@ -123,7 +123,7 @@ This is a pure contract and validator, not a durable queue or API endpoint. Prod
 
 Install test dependencies with `pip install -r requirements-dev.txt`. The CI suite uses FastAPI's TestClient to exercise actual HTTP routing, bearer authentication, brief compilation, model-catalog routing, schema rejection, health output, and the intentionally disabled image/video inference endpoints. CI also starts an isolated PostgreSQL 16 service and executes migration 0010 against it, testing queue admission/idempotency, atomic claims, leases, retries, completion validation, owner RLS, cancellation, and concurrent worker claims. The generation endpoints are expected to return HTTP 503 until reviewed runtimes are installed.
 
-The same PostgreSQL 16 integration suite applies worker-presence migrations 0024/0025 and the pgcrypto schema correction 0029, with pgcrypto installed in the `extensions` schema as on Supabase. It verifies one-time enrollment, concurrent redemption, hashed-only session credentials, owner-assigned queue origin, heartbeat freshness, expiry/revocation, current GPU approval checks, and service-role-only RPC grants. Presence is deliberately not a job-claim or model-approval capability.
+The same PostgreSQL 16 integration suite applies worker-presence migrations 0024/0025 and the pgcrypto schema correction 0029, with pgcrypto installed in the `extensions` schema as on Supabase. It verifies one-time enrollment, concurrent redemption, hashed-only session credentials, owner-assigned queue origin, heartbeat freshness, expiry/revocation, current GPU approval checks, unambiguous PL/pgSQL output-column references, and service-role-only RPC grants. Presence is deliberately not a job-claim or model-approval capability.
 
 ### Run the checks on Windows
 
