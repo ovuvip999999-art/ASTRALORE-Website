@@ -674,7 +674,7 @@ export default {
           return json({ error: "Voice recording is empty or too large." }, 413, origin);
         }
         const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
-          audio: Array.from(new Uint8Array(audioBuffer)),
+          audio: audioBuffer,
           task: "transcribe",
           language: "en",
           vad_filter: true,
