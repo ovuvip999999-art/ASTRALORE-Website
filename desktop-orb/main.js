@@ -6,6 +6,10 @@ const ASTRA_URL = "https://feature-astra-emotion-v2-glo.astralore-aeb.pages.dev/
 const ASTRA_HOST_SUFFIX = ".astralore-aeb.pages.dev";
 const SUPABASE_HOST = "zsmryvlnhjsrneuppsle.supabase.co";
 
+const ORB_SIZE = 168;
+const CHAT_WIDTH = 560;
+const CHAT_HEIGHT = 760;
+
 let orbWindow = null;
 let expanded = false;
 
@@ -24,11 +28,11 @@ function resizeOrb(nextExpanded) {
   expanded = Boolean(nextExpanded);
   if (expanded) {
     orbWindow.setResizable(true);
-    orbWindow.setMinimumSize(360, 540);
-    orbWindow.setSize(430, 700, true);
+    orbWindow.setMinimumSize(460, 560);
+    orbWindow.setSize(CHAT_WIDTH, CHAT_HEIGHT, true);
   } else {
-    orbWindow.setSize(112, 112, true);
-    orbWindow.setMinimumSize(112, 112);
+    orbWindow.setSize(ORB_SIZE, ORB_SIZE, true);
+    orbWindow.setMinimumSize(ORB_SIZE, ORB_SIZE);
     orbWindow.setResizable(false);
   }
 }
@@ -45,7 +49,6 @@ function injectOrbInterface() {
 function createOrbWindow() {
   const appSession = session.fromPartition("persist:astra-desktop-orb");
 
-  // Grant microphone access only to the official ASTRALORE Pages origin.
   appSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
     const origin = details?.requestingUrl || webContents?.getURL() || "";
     const isAudioRequest = permission === "media" &&
@@ -58,10 +61,10 @@ function createOrbWindow() {
   });
 
   orbWindow = new BrowserWindow({
-    width: 112,
-    height: 112,
-    minWidth: 112,
-    minHeight: 112,
+    width: ORB_SIZE,
+    height: ORB_SIZE,
+    minWidth: ORB_SIZE,
+    minHeight: ORB_SIZE,
     resizable: false,
     frame: false,
     transparent: false,
