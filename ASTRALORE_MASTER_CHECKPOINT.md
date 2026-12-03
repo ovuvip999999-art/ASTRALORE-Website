@@ -1347,3 +1347,14 @@ No production deployment, production migration, paid compute, billing change, or
 - Live Google Search Grounding still requires \`GOOGLE_GEMINI_API_KEY\` to be configured as a Preview Worker secret. Without it, the code uses Tavily keyless fallback if that provider is reachable.
 - Live Gmail/Calendar access still requires the reviewed Supabase migrations, preview Google OAuth client/secrets, and a real Google consent/account test. No migration or Google secret was applied by this work.
 - Passing CI and deployment verify code, preview Worker deployment, and CORS; they do not claim that live Google Grounding, Gmail, or Calendar access has been configured or tested.
+
+
+### Preview database isolation safeguard — 3 December 2026
+
+- Security review found that [env.preview.vars] in backend/wrangler.toml duplicated the production Supabase URL and publishable key. That meant the preview Worker could attempt to access production account data even though preview migrations were described as test-only.
+- Corrected the preview configuration: SUPABASE_URL and SUPABASE_ANON_KEY are now empty in the preview environment until a dedicated test Supabase project is configured. The top-level production settings were not changed.
+- Updated backend/GOOGLE-OAUTH-SETUP.md to require a separate Supabase test project and explicitly prohibit using production project credentials or applying preview migrations to production.
+- The isolated preview Worker redeployed successfully after this safeguard: workflow run 47080966570 (success). The preview Worker remains at https://astralore-astra-api-preview.astralore.workers.dev.
+- This is intentionally fail-closed: preview UI pages deploy, but authenticated preview chat, plugin persistence, and Google OAuth are not considered live until the dedicated test Supabase URL/key and test-only migrations are configured.
+- Research unit workflow passed on the configuration-change head: run 47080976712. ZIP export passed: run 47080976804. The full validation workflow was cancelled by a newer branch update; the preceding code head 5532d30 had passed all five validation jobs in run 47080589863. The Wrangler preview deployment itself validates the updated TOML and deploy.
+- Latest branch source commit at this checkpoint: 7f10e04889854a4f59b3b651070c2e02ac2b07fd; documentation follow-up commit: d7b31a4afec5f6c674fb10835cbf7f1e5666fe35.
