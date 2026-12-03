@@ -21,6 +21,11 @@ function validateToolDefinition(definition) {
       definition.permissions.some(permission => !VALID_PERMISSION.test(permission))) {
     throw new TypeError("Tool permissions are invalid.");
   }
+  if (definition.chainablePaths !== undefined && (!Array.isArray(definition.chainablePaths) ||
+      definition.chainablePaths.length > 8 || definition.chainablePaths.some(path =>
+        typeof path !== "string" || path.length > 120))) {
+    throw new TypeError("Tool chaining paths are invalid.");
+  }
   if (typeof definition.sideEffect !== "boolean" || typeof definition.enabled !== "boolean" ||
       typeof definition.validateInput !== "function" || typeof definition.handler !== "function") {
     throw new TypeError("Tool execution contract is incomplete.");
@@ -41,6 +46,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       sideEffect: definition.sideEffect,
       enabled: definition.enabled,
       chainableOutput: definition.chainableOutput === true,
+      chainablePaths: Object.freeze([...(definition.chainablePaths || [])]),
       acceptsChainedInput: definition.acceptsChainedInput === true,
       validateInput: definition.validateInput,
       handler: definition.handler
@@ -60,6 +66,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
         sideEffect: tool.sideEffect,
         enabled: tool.enabled,
         chainableOutput: tool.chainableOutput,
+        chainablePaths: [...tool.chainablePaths],
         acceptsChainedInput: tool.acceptsChainedInput
       }));
   }
@@ -233,6 +240,7 @@ export function createAstraToolRegistry({ search, google = null, github = null }
     sideEffect: false,
     enabled: false,
     chainableOutput: true,
+    chainablePaths: ["repositories.0.owner", "repositories.0.repo"],
     validateInput(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
