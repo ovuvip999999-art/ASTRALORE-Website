@@ -673,8 +673,19 @@ export default {
         if (audioBuffer.byteLength < 500 || audioBuffer.byteLength > 2 * 1024 * 1024) {
           return json({ error: "Voice recording is empty or too large." }, 413, origin);
         }
+
+        // Workers AI Whisper expects base64-encoded audio, not an ArrayBuffer.
+        // Convert in chunks to avoid exceeding the argument limit of String.fromCharCode.
+        const audioBytes = new Uint8Array(audioBuffer);
+        let binaryAudio = "";
+        const base64ChunkSize = 0x8000;
+        for (let offset = 0; offset < audioBytes.length; offset += base64ChunkSize) {
+          binaryAudio += String.fromCharCode(...audioBytes.subarray(offset, offset + base64ChunkSize));
+        }
+        const audioBase64 = btoa(binaryAudio);
+
         const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
-          audio: audioBuffer,
+          audio: audioBase64,
           task: "transcribe",
           language: "en",
           vad_filter: true,
