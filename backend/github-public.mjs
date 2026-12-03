@@ -46,6 +46,8 @@ function projectRepository(item) {
   if (parts.length !== 2 || !safeRepoPart(parts[0]) || !safeRepoPart(parts[1])) return null;
   return {
     name: clean(item.name, 100),
+    owner: parts[0],
+    repo: parts[1],
     fullName: clean(item.full_name, 205),
     description: clean(item.description, 400) || "No description provided.",
     url: "https://github.com/" + parts[0] + "/" + parts[1],
