@@ -1,17 +1,23 @@
 # ASTRA Ephemeral Worker Enrollment — Operator Runbook
 
-Date: 1 December 2026
+Date: 3 December 2026
 Branch: `feature/astra-creative-skills`
 
 ## Current status
 
 The repository contains the short-lived enrollment, heartbeat, and worker API
-authentication path. Migrations 0001–0027 have now been applied to the connected
-ASTRALORE Supabase project and recorded in its migration history. CI passed for
-the migration ACL hardening commit. The live GPU inventory is still empty:
-no GPU has been registered or owner-enabled, no model profile has been
-approved, no enrollment code has been issued, and no worker has connected.
-Generation remains disabled.
+authentication path. Migrations 0001–0027 and the later allowance/plugin/
+connected-app migrations are recorded in the connected ASTRALORE Supabase
+project. The project has `pgcrypto` installed in the `extensions` schema.
+Migrations 0024/0025 created the presence/auth tables and RPCs, but their
+enrollment-code functions used unqualified pgcrypto calls while restricting
+`search_path` to `public, pg_temp`. Migration 0029 corrects these calls to
+`extensions.gen_random_bytes` and `extensions.digest`, and qualifies the
+`expires_at` enrollment-table column to avoid collision with the RPC's output
+column. **Do not issue enrollment codes or connect an ephemeral worker until
+migration 0029 has been applied and verified.** The live GPU inventory is still empty: no GPU has been
+registered or owner-enabled, no model profile has been approved, no enrollment
+code has been issued, and no worker has connected. Generation remains disabled.
 
 ## Required database order
 
@@ -21,6 +27,7 @@ backup:
 
 1. `backend/migrations/0024_astra_ephemeral_worker_presence.sql`
 2. `backend/migrations/0025_astra_ephemeral_worker_api_auth.sql`
+3. `backend/migrations/0029_astra_worker_enrollment_pgcrypto_schema.sql` (after the existing migration chain)
 
 Do not apply only 0025. It depends on the tables and constraints created by
 0024 and the GPU inventory introduced by migration 0015.
@@ -34,10 +41,11 @@ After applying, verify that these RPCs exist and are service-role-only:
 - `astra_get_ephemeral_worker_presence`
 - `astra_authenticate_ephemeral_worker`
 
-The live database now contains the enrollment and API-auth tables and RPCs.
-The migration chain is recorded through 0027. This does not prove a GPU host
-can enroll: that requires an owner-approved inventory row and a fresh server-
-side GPU observation.
+The live database contains the enrollment and API-auth tables and RPCs, but
+code issuance remains blocked until migration 0029 corrects the pgcrypto schema
+qualification. A migration being recorded does not prove a GPU host can enroll:
+that requires an owner-approved inventory row and a fresh server-side GPU
+observation.
 
 ## GPU approval prerequisites
 
@@ -53,8 +61,8 @@ quarantined device blocks enrollment.
 
 ## Issue a one-time enrollment code
 
-Only after the database migrations are applied and the owner has approved the
-exact GPU, use the Supabase SQL editor under an appropriately privileged
+Only after migration 0029 is applied and the owner has approved the exact GPU,
+use the Supabase SQL editor under an appropriately privileged
 operator account. For the public ASTRALORE generation queue, the owner can
 issue a 10-minute, public-origin code with:
 
@@ -111,7 +119,8 @@ host for production rather than weakening the security boundary.
 
 ## Explicitly not done
 
-- Supabase migrations 0001–0027 have been applied and recorded.
+- Supabase migrations 0001–0027 and later allowance/plugin/connected-app migrations are recorded.
+- Migration 0029 is pending; enrollment-code issuance must remain blocked until it is applied.
 - No GPU inventory row or model profile has been created or enabled.
 - No enrollment code or long-lived secret has been issued.
 - No Colab session has enrolled or sent a heartbeat.

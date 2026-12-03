@@ -48,9 +48,14 @@ Repository code now includes:
   every ephemeral worker API authentication.
 
 The protocol is present in the repository and covered by automated tests. Its
-SQL migrations (0024 and 0025) are now applied to the connected ASTRALORE
-Supabase project. No GPU has been registered, and no live worker has enrolled
-or sent a heartbeat.
+SQL migrations (0024 and 0025) are applied to the connected ASTRALORE Supabase
+project. The project installs pgcrypto in `extensions`, while the original
+0024/0025 enrollment-code functions omitted that schema from their restricted
+search path. The original enrollment RPC also had an ambiguous `expires_at`
+reference because that name is an output column. Follow-up migration 0029
+qualifies both the pgcrypto calls and the enrollment-table reference. Do not
+issue an enrollment code until 0029 is applied. No GPU has been registered, and no
+live worker has enrolled or sent a heartbeat.
 
 See `ASTRA-EPHEMERAL-WORKER-ENROLLMENT-RUNBOOK.md` for migration order,
 owner approval prerequisites, one-time code issuance, and worker setup.

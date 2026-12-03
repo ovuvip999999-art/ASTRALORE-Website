@@ -29,6 +29,11 @@ MIGRATIONS = [
     Path(__file__).resolve().parents[1] / "migrations" / "0019_retire_logical_only_worker_claims.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0020_drop_logical_only_worker_claims.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0021_astra_gpu_launch_intents.sql",
+    # Presence/auth migrations are exercised against the same PostgreSQL 16
+    # harness as GPU inventory, not just checked with static SQL fragments.
+    Path(__file__).resolve().parents[1] / "migrations" / "0024_astra_ephemeral_worker_presence.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0025_astra_ephemeral_worker_api_auth.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0029_astra_worker_enrollment_pgcrypto_schema.sql",
 ]
 
 
@@ -45,6 +50,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 end $$;
                 create schema if not exists auth;
                 create schema if not exists storage;
+                create schema if not exists extensions;
+                create extension if not exists pgcrypto with schema extensions;
                 create table if not exists storage.buckets (
                   id text primary key,
                   name text not null,
@@ -75,6 +82,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 grant usage on schema auth to authenticated, service_role;
                 grant execute on function auth.uid() to authenticated, service_role;
                 grant usage on schema public to anon, authenticated, service_role;
+                drop table if exists public.astra_ephemeral_worker_sessions cascade;
+                drop table if exists public.astra_worker_enrollment_codes cascade;
                 drop table if exists public.astra_gpu_reservations cascade;
                 drop table if exists public.astra_generation_jobs cascade;
                 drop table if exists public.astra_gpu_devices cascade;
@@ -91,6 +100,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
 
     def setUp(self):
         with psycopg.connect(DSN, autocommit=True) as conn:
+            conn.execute("delete from public.astra_ephemeral_worker_sessions")
+            conn.execute("delete from public.astra_worker_enrollment_codes")
             conn.execute("delete from public.astra_gpu_reservations")
             conn.execute("delete from public.astra_generation_jobs")
             conn.execute("delete from public.astra_gpu_devices")
@@ -1295,6 +1306,261 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
         self.assertIsNotNone(row["released_at"])
         self.assertIsNotNone(row["sandbox_stopped_at"])
         self.assertTrue(row["available"])
+
+
+    def _issue_ephemeral_worker_code(self, host_id, gpu_uuid, origin="internal"):
+        with self.connect("service_role") as service:
+            return service.execute(
+                """select public.astra_create_worker_enrollment_code(%s, %s, %s, %s) as code""",
+                (host_id, gpu_uuid, 600, origin),
+            ).fetchone()["code"]
+
+    def _redeem_ephemeral_worker_code(self, code, gpu_uuid, token, nonce):
+        import hashlib
+        with self.connect("service_role") as service:
+            return service.execute(
+                """select * from public.astra_enroll_ephemeral_worker(%s, %s, %s, %s, %s)""",
+                (
+                    hashlib.sha256(code.encode("utf-8")).hexdigest(),
+                    hashlib.sha256(token.encode("utf-8")).hexdigest(),
+                    nonce,
+                    gpu_uuid,
+                    "postgres-integration-test",
+                ),
+            ).fetchall()
+
+    def _authenticate_ephemeral_worker(self, token):
+        import hashlib
+        with self.connect("service_role") as service:
+            return service.execute(
+                "select * from public.astra_authenticate_ephemeral_worker(%s)",
+                (hashlib.sha256(token.encode("utf-8")).hexdigest(),),
+            ).fetchall()
+
+    def test_ephemeral_worker_enrollment_is_single_use_and_stores_only_hashes(self):
+        import hashlib
+        from uuid import uuid4
+
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        self.assertRegex(code, r"^[0-9a-f]{64}$")
+        with self.connect() as admin:
+            stored = admin.execute(
+                "select code_hash, used_at from public.astra_worker_enrollment_codes"
+            ).fetchone()
+        self.assertEqual(stored["code_hash"], hashlib.sha256(code.encode()).hexdigest())
+        self.assertIsNone(stored["used_at"])
+        self.assertNotEqual(stored["code_hash"], code)
+
+        token = "integration-session-token-" + ("a" * 48)
+        nonce = str(uuid4())
+        enrolled = self._redeem_ephemeral_worker_code(code, gpu_uuid, token, nonce)
+        self.assertEqual(len(enrolled), 1)
+        self.assertEqual(enrolled[0]["host_id"], host_id)
+        self.assertEqual(enrolled[0]["gpu_uuid"], gpu_uuid)
+
+        with self.connect() as admin:
+            session = admin.execute(
+                "select session_token_hash, session_nonce from public.astra_ephemeral_worker_sessions"
+            ).fetchone()
+            code_row = admin.execute(
+                "select used_at from public.astra_worker_enrollment_codes"
+            ).fetchone()
+        self.assertEqual(session["session_token_hash"], hashlib.sha256(token.encode()).hexdigest())
+        self.assertNotEqual(session["session_token_hash"], token)
+        self.assertEqual(str(session["session_nonce"]), nonce)
+        self.assertIsNotNone(code_row["used_at"])
+        self.assertEqual(self._redeem_ephemeral_worker_code(code, gpu_uuid, "second-" + token, str(uuid4())), [])
+
+    def test_ephemeral_worker_auth_requires_heartbeat_and_preserves_assigned_origin(self):
+        from uuid import uuid4
+
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid, origin="public")
+        token = "public-session-token-" + ("b" * 48)
+        nonce = str(uuid4())
+        self.assertEqual(len(self._redeem_ephemeral_worker_code(code, gpu_uuid, token, nonce)), 1)
+        self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+        import hashlib
+        with self.connect("service_role") as service:
+            heartbeat = service.execute(
+                "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                (hashlib.sha256(token.encode()).hexdigest(), nonce),
+            ).fetchall()
+            self.assertEqual(len(heartbeat), 1)
+            auth = service.execute(
+                "select * from public.astra_authenticate_ephemeral_worker(%s)",
+                (hashlib.sha256(token.encode()).hexdigest(),),
+            ).fetchall()
+            self.assertEqual(len(auth), 1)
+            self.assertEqual(auth[0]["request_origin"], "public")
+            self.assertEqual(auth[0]["host_id"], host_id)
+            self.assertEqual(auth[0]["gpu_uuid"], gpu_uuid)
+            presence = service.execute(
+                "select * from public.astra_get_ephemeral_worker_presence(%s)",
+                (host_id,),
+            ).fetchone()
+        self.assertTrue(presence["is_online"])
+
+    def test_ephemeral_worker_auth_rechecks_gpu_approval_and_freshness(self):
+        from uuid import uuid4
+
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        token = "gpu-recheck-session-" + ("c" * 48)
+        nonce = str(uuid4())
+        self.assertEqual(len(self._redeem_ephemeral_worker_code(code, gpu_uuid, token, nonce)), 1)
+        import hashlib
+        with self.connect("service_role") as service:
+            service.execute(
+                "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                (hashlib.sha256(token.encode()).hexdigest(), nonce),
+            )
+        self.assertEqual(len(self._authenticate_ephemeral_worker(token)), 1)
+
+        with self.connect() as admin:
+            admin.execute("update public.astra_gpu_devices set enabled = false where id = %s", (device_id,))
+        self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+        with self.connect() as admin:
+            admin.execute(
+                """update public.astra_gpu_devices
+                   set enabled = true, observed_at = now() - interval '31 seconds'
+                   where id = %s""",
+                (device_id,),
+            )
+        self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+        with self.connect() as admin:
+            admin.execute(
+                """update public.astra_gpu_devices
+                   set observed_at = now(), quarantined_until = now() + interval '1 hour'
+                   where id = %s""",
+                (device_id,),
+            )
+        self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+    def test_ephemeral_worker_enrollment_rechecks_gpu_before_consuming_code(self):
+        host_id, gpu_uuid, device_id = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        with self.connect() as admin:
+            admin.execute("update public.astra_gpu_devices set enabled = false where id = %s", (device_id,))
+        self.assertEqual(
+            self._redeem_ephemeral_worker_code(
+                code, gpu_uuid, "approval-recheck-token-" + ("d" * 40),
+                "77777777-7777-4777-8777-777777777777",
+            ),
+            [],
+        )
+        with self.connect() as admin:
+            row = admin.execute(
+                "select used_at from public.astra_worker_enrollment_codes"
+            ).fetchone()
+        self.assertIsNone(row["used_at"])
+
+    def test_ephemeral_worker_session_expiry_and_revocation_are_enforced(self):
+        from uuid import uuid4
+        import hashlib
+
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        token = "expiry-session-token-" + ("e" * 48)
+        nonce = str(uuid4())
+        self.assertEqual(len(self._redeem_ephemeral_worker_code(code, gpu_uuid, token, nonce)), 1)
+        token_hash = hashlib.sha256(token.encode()).hexdigest()
+        with self.connect("service_role") as service:
+            service.execute(
+                "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                (token_hash, nonce),
+            )
+        self.assertEqual(len(self._authenticate_ephemeral_worker(token)), 1)
+
+        with self.connect() as admin:
+            admin.execute(
+                "update public.astra_ephemeral_worker_sessions set expires_at = now() - interval '1 second'"
+            )
+        with self.connect("service_role") as service:
+            self.assertEqual(
+                service.execute(
+                    "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                    (token_hash, nonce),
+                ).fetchall(),
+                [],
+            )
+        self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+        # A separate live session must also stop authenticating immediately
+        # after explicit revocation, even if its last heartbeat is still fresh.
+        revoked_code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        revoked_token = "revoked-session-token-" + ("g" * 48)
+        revoked_nonce = str(uuid4())
+        self.assertEqual(
+            len(self._redeem_ephemeral_worker_code(revoked_code, gpu_uuid, revoked_token, revoked_nonce)),
+            1,
+        )
+        revoked_hash = hashlib.sha256(revoked_token.encode()).hexdigest()
+        with self.connect("service_role") as service:
+            service.execute(
+                "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                (revoked_hash, revoked_nonce),
+            )
+        self.assertEqual(len(self._authenticate_ephemeral_worker(revoked_token)), 1)
+        with self.connect() as admin:
+            admin.execute(
+                "update public.astra_ephemeral_worker_sessions set revoked_at = now() where session_token_hash = %s",
+                (revoked_hash,),
+            )
+        self.assertEqual(self._authenticate_ephemeral_worker(revoked_token), [])
+        with self.connect("service_role") as service:
+            self.assertEqual(
+                service.execute(
+                    "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                    (revoked_hash, revoked_nonce),
+                ).fetchall(),
+                [],
+            )
+
+    def test_ephemeral_worker_redemption_is_atomic_under_concurrent_replay(self):
+        from concurrent.futures import ThreadPoolExecutor
+        from uuid import uuid4
+
+        host_id, gpu_uuid, _ = self.register_gpu_for_test()
+        code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+
+        def redeem(index):
+            token = "parallel-session-" + str(index) + ("f" * 40)
+            return self._redeem_ephemeral_worker_code(code, gpu_uuid, token, str(uuid4()))
+
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(redeem, (1, 2)))
+        self.assertEqual(sum(len(result) for result in results), 1)
+        with self.connect() as admin:
+            self.assertEqual(
+                admin.execute("select count(*) as n from public.astra_ephemeral_worker_sessions").fetchone()["n"],
+                1,
+            )
+
+    def test_ephemeral_worker_presence_rpcs_are_service_role_only(self):
+        signatures = [
+            "public.astra_create_worker_enrollment_code(text,text,integer)",
+            "public.astra_create_worker_enrollment_code(text,text,integer,text)",
+            "public.astra_enroll_ephemeral_worker(text,text,uuid,text,text)",
+            "public.astra_worker_presence_heartbeat(text,uuid)",
+            "public.astra_get_ephemeral_worker_presence(text)",
+            "public.astra_authenticate_ephemeral_worker(text)",
+        ]
+        with self.connect() as admin:
+            for signature in signatures:
+                self.assertTrue(admin.execute(
+                    "select has_function_privilege('service_role', %s, 'EXECUTE') as allowed",
+                    (signature,),
+                ).fetchone()["allowed"], signature)
+                for role in ("anon", "authenticated"):
+                    self.assertFalse(admin.execute(
+                        "select has_function_privilege(%s, %s, 'EXECUTE') as allowed",
+                        (role, signature),
+                    ).fetchone()["allowed"], f"{role} unexpectedly has EXECUTE on {signature}")
 
 if __name__ == "__main__":
     unittest.main()

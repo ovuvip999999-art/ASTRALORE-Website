@@ -62,6 +62,20 @@ class WorkerPresenceMigrationTests(unittest.TestCase):
         self.assertNotIn("set quarantined_until = null", sql)
 
 
+    def test_followup_migration_qualifies_supabase_pgcrypto_schema(self):
+        migration_path = Path(__file__).resolve().parent.parent / "migrations" / "0029_astra_worker_enrollment_pgcrypto_schema.sql"
+        sql = migration_path.read_text(encoding="utf-8").lower()
+        self.assertEqual(sql.count("create or replace function public.astra_create_worker_enrollment_code("), 2)
+        self.assertEqual(sql.count("create or replace function public.astra_enroll_ephemeral_worker("), 1)
+        self.assertIn("c.expires_at > now()", sql)
+        self.assertIn("for update of c", sql)
+        self.assertEqual(sql.count("extensions.gen_random_bytes(32)"), 2)
+        self.assertEqual(sql.count("extensions.digest(v_code, 'sha256')"), 2)
+        self.assertEqual(sql.count("set search_path = public, pg_temp"), 3)
+        self.assertIn("to service_role", sql)
+        self.assertIn("from public, anon, authenticated", sql)
+
+
 class WorkerPresenceApiTests(unittest.TestCase):
     def setUp(self):
         self.client = TestClient(app)
