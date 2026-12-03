@@ -7,6 +7,10 @@ const RESTRICTED_SERVICE_SEARCH = /\b(?:search|find|recommend|best|top|compare|l
 const RESTRICTED_CHALLENGE_SEARCH = /\b(?:search|find|how to do|try|join|participate in|best)\b.{0,100}\b(?:blackout challenge|choking challenge|fire challenge|skull breaker challenge|train surfing|rooftopping challenge)\b/i;
 const MAX_RESULTS = 6;
 
+export function isExplicitWebSearch(message) {
+  return typeof message === "string" && EXPLICIT_SEARCH.test(message.trim());
+}
+
 export function shouldSearchWeb(message) {
   if (typeof message !== "string") return false;
   const query = message.trim();

@@ -66,6 +66,7 @@ No production deployment or merge is authorized by this architecture work.
 - The authenticated `POST /plugins` endpoint updates one registered tool preference. Unknown tool IDs, malformed settings, and permissions not declared by that tool are rejected.
 - `astra_user_plugins` stores `user_id`, `tool_id`, `enabled`, and `granted_permissions`. Supabase RLS restricts reads and writes to `auth.uid() = user_id`; the Worker uses the user's bearer token and the publishable/anon key, never a service-role key.
 - The ASTRA sidebar now includes a Plugins panel where users can enable/disable built-in tools and grant/revoke each tool's declared permissions.
+- External, account, and device plugins are opt-in for every account: a missing preference is not consent. Fresh accounts receive only local tools until they explicitly enable a plugin and grant its declared permissions.
 - Chat execution now uses per-tool grants rather than a global hard-coded network permission. If preference storage is unavailable, tools requiring external permissions are disabled for that request; local-only tools remain available.
 - The registry remains trusted server-side code. This is not an arbitrary plugin marketplace or remote code loader.
 - Database setup is delivered as a migration at `backend/migrations/20261203_astra_user_plugins.sql`; it must be applied to the Supabase project before the API can persist settings.

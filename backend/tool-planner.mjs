@@ -220,7 +220,7 @@ function extractGithubRepositoryDetails(query) {
 }
 
 function extractSearchQuery(query) {
-  const match = query.match(/(?:search(?:\s+the\s+web)?\s+for|look\s+up|find)\s+(.+)$/i);
+  const match = query.match(/(?:search\s+(?:(?:google|(?:the\s+)?(?:web|internet)|online)(?:\s+and\s+(?:the\s+)?web)?\s+for|for)|look\s+up|find)\s+(.+)$/i);
   return (match?.[1] || query).trim().slice(0, 800);
 }
 

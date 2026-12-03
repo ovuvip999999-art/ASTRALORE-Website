@@ -49,6 +49,19 @@ test("applies per-user enablement and permission grants without trusting unknown
   assert.deepEqual(settings.grantsByTool.calculator, []);
 });
 
+test("fresh accounts receive no external plugin permissions until they opt in", () => {
+  const registry = makeRegistry();
+  const settings = applyPluginPreferences(registry, []);
+  assert.equal(registry.describe().some(tool => tool.id === "web_search"), false);
+  assert.equal(registry.describe().some(tool => tool.id === "github_repo_search"), false);
+  assert.equal(registry.describe().some(tool => tool.id === "gmail_search"), false);
+  assert.equal(registry.describe().some(tool => tool.id === "calendar_events"), false);
+  assert.deepEqual(settings.grantsByTool.web_search, []);
+  assert.deepEqual(settings.grantsByTool.github_repo_search, []);
+  assert.equal(registry.describe().some(tool => tool.id === "calculator"), true);
+  assert.equal(registry.describe().some(tool => tool.id === "text_analyze"), true);
+});
+
 test("fails closed for permissioned plugins when preference storage is unavailable", () => {
   const registry = makeRegistry();
   const settings = applyPluginPreferences(registry, [], { settingsAvailable: false });

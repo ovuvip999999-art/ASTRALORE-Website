@@ -35,6 +35,11 @@ on:
       - "astra-document-editor.js"
       - "astra.html"
       - "astra-page.css"
+      - "ai-builder.html"
+      - "ai-builder.css"
+      - "ai-builder.js"
+      - "ai-builder-project.mjs"
+      - "ai-builder-project.test.mjs"
       - "astra.css"
       - "astra-cloud-*.js"
       - ".github/workflows/astra-cloud-validation.yml"
@@ -187,5 +192,5 @@ jobs:
         run: npm install --no-save --no-package-lock playwright@1.55.0
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
-      - name: Test authenticated ASTRA chat-to-image flow in Chromium
+      - name: Test ASTRA and workspace browser flows in Chromium
         run: node --test backend/browser/*.browser.test.mjs
