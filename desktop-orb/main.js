@@ -1,40 +1,157 @@
-const { app, BrowserWindow, ipcMain } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage } = require("electron");
 const path = require("node:path");
+const fs = require("node:fs/promises");
 
 const WINDOW_SIZE = 112;
+const PANEL_WIDTH = 430;
+const PANEL_HEIGHT = 620;
+const API_URL = "https://astralore-astra-api-preview.astralore.workers.dev";
+const SUPABASE_URL = "https://zsmryvlnhjsrneuppsle.supabase.co";
+const SUPABASE_KEY = "sb_publishable_m0h-9tkb8Y-lABu34mZJbQ_5MA1wEx8";
+const APP_ORIGIN = "https://feature-astra-emotion-v2-glo.astralore-aeb.pages.dev";
+
 let orbWindow = null;
 let dragOrigin = null;
+let session = null;
+let conversationId = null;
+let sequenceNo = 0;
 
-function createOrbWindow() {
+const sessionPath = () => path.join(app.getPath("userData"), "astra-session.bin");
+
+async function saveSession(refreshToken) {
+  if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable. ASTRA will not save this session.");
+  const encrypted = safeStorage.encryptString(refreshToken);
+  await fs.writeFile(sessionPath(), encrypted, { mode: 0o600 });
+}
+
+async function clearSession() {
+  session = null;
+  conversationId = null;
+  sequenceNo = 0;
+  await fs.rm(sessionPath(), { force: true });
+}
+
+async function supabase(pathname, options = {}, token = session?.access_token) {
+  const headers = {
+    apikey: SUPABASE_KEY,
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: "Bearer " + token } : {}),
+    ...(options.headers || {})
+  };
+  const response = await fetch(SUPABASE_URL + pathname, { ...options, headers });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.msg || data.message || data.error_description || data.error || "Account request failed (" + response.status + ").");
+  return data;
+}
+
+async function refreshSession(refreshToken) {
+  const data = await supabase("/auth/v1/token?grant_type=refresh_token", {
+    method: "POST",
+    body: JSON.stringify({ refresh_token: refreshToken })
+  }, null);
+  if (!data.access_token || !data.refresh_token) throw new Error("ASTRA could not refresh the saved account session.");
+  session = data;
+  await saveSession(data.refresh_token);
+  return { email: data.user?.email || "" };
+}
+
+async function restoreSession() {
+  try {
+    if (!safeStorage.isEncryptionAvailable()) return null;
+    const encrypted = await fs.readFile(sessionPath());
+    const refreshToken = safeStorage.decryptString(encrypted);
+    return await refreshSession(refreshToken);
+  } catch {
+    session = null;
+    return null;
+  }
+}
+
+async function requireSession() {
+  if (!session?.access_token) throw new Error("Connect your ASTRA account first.");
+  await supabase("/auth/v1/user", { method: "GET" });
+}
+
+async function ensureConversation(firstMessage) {
+  if (conversationId) return;
+  const user = await supabase("/auth/v1/user", { method: "GET" });
+  const rows = await supabase("/rest/v1/astra_conversations", {
+    method: "POST",
+    headers: { Prefer: "return=representation" },
+    body: JSON.stringify({ user_id: user.id, title: String(firstMessage || "Desktop conversation").replace(/\s+/g, " ").slice(0, 64) })
+  });
+  if (!Array.isArray(rows) || !rows[0]?.id) throw new Error("ASTRA could not create a cloud conversation.");
+  conversationId = rows[0].id;
+  sequenceNo = 0;
+}
+
+async function saveMessage(role, content) {
+  const user = await supabase("/auth/v1/user", { method: "GET" });
+  const row = {
+    conversation_id: conversationId,
+    user_id: user.id,
+    role,
+    content: String(content || "").slice(0, 30000),
+    sequence_no: sequenceNo++
+  };
+  await supabase("/rest/v1/astra_messages?on_conflict=conversation_id,sequence_no", {
+    method: "POST",
+    headers: { Prefer: "resolution=merge-duplicates,return=minimal" },
+    body: JSON.stringify([row])
+  });
+}
+
+async function saveMemories(items) {
+  if (!Array.isArray(items)) return;
+  const user = await supabase("/auth/v1/user", { method: "GET" });
+  const clean = [...new Set(items.slice(0, 3).map(v => String(v || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, 240)).filter(Boolean))];
+  for (const text of clean) {
+    const existing = await supabase("/rest/v1/astra_user_memories?select=id&user_id=eq." + encodeURIComponent(user.id) + "&text=eq." + encodeURIComponent(text) + "&limit=1", { method: "GET" });
+    if (!existing.length) {
+      await supabase("/rest/v1/astra_user_memories", {
+        method: "POST",
+        headers: { Prefer: "return=minimal" },
+        body: JSON.stringify({ user_id: user.id, text })
+      });
+    }
+  }
+}
+
+async function createOrbWindow() {
   orbWindow = new BrowserWindow({
-    width: WINDOW_SIZE,
-    height: WINDOW_SIZE,
-    minWidth: WINDOW_SIZE,
-    minHeight: WINDOW_SIZE,
-    maxWidth: WINDOW_SIZE,
-    maxHeight: WINDOW_SIZE,
-    resizable: false,
-    frame: false,
-    transparent: true,
-    backgroundColor: "#00000000",
-    alwaysOnTop: true,
-    roundedCorners: false,
-    show: false,
-    autoHideMenuBar: true,
+    width: WINDOW_SIZE, height: WINDOW_SIZE,
+    minWidth: WINDOW_SIZE, minHeight: WINDOW_SIZE,
+    resizable: false, frame: false, transparent: true,
+    backgroundColor: "#00000000", alwaysOnTop: true,
+    roundedCorners: false, show: false, autoHideMenuBar: true,
     hasShadow: false,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false,
-      sandbox: true
+      contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
-
   orbWindow.setAlwaysOnTop(true, "floating");
   orbWindow.setSkipTaskbar(true);
   orbWindow.on("ready-to-show", () => orbWindow.show());
   orbWindow.on("closed", () => { orbWindow = null; });
-  orbWindow.loadFile(path.join(__dirname, "index.html"));
+  await orbWindow.loadFile(path.join(__dirname, "index.html"));
+}
+
+function expandWindow() {
+  if (!orbWindow || orbWindow.isDestroyed()) return;
+  const [x, y] = orbWindow.getPosition();
+  orbWindow.setResizable(true);
+  orbWindow.setMinimumSize(390, 500);
+  orbWindow.setSize(PANEL_WIDTH, PANEL_HEIGHT, true);
+  orbWindow.setPosition(Math.max(0, x - PANEL_WIDTH + WINDOW_SIZE), Math.max(0, y - PANEL_HEIGHT + WINDOW_SIZE));
+}
+function collapseWindow() {
+  if (!orbWindow || orbWindow.isDestroyed()) return;
+  const [x, y] = orbWindow.getPosition();
+  orbWindow.setSize(WINDOW_SIZE, WINDOW_SIZE, true);
+  orbWindow.setMinimumSize(WINDOW_SIZE, WINDOW_SIZE);
+  orbWindow.setResizable(false);
+  orbWindow.setPosition(x + PANEL_WIDTH - WINDOW_SIZE, y + PANEL_HEIGHT - WINDOW_SIZE);
 }
 
 ipcMain.on("astra-orb:drag-start", (_event, point) => {
@@ -42,21 +159,52 @@ ipcMain.on("astra-orb:drag-start", (_event, point) => {
   const [x, y] = orbWindow.getPosition();
   dragOrigin = { windowX: x, windowY: y, pointerX: point.x, pointerY: point.y };
 });
-
 ipcMain.on("astra-orb:drag-move", (_event, point) => {
   if (!orbWindow || !dragOrigin || !point) return;
-  orbWindow.setPosition(
-    Math.round(dragOrigin.windowX + point.x - dragOrigin.pointerX),
-    Math.round(dragOrigin.windowY + point.y - dragOrigin.pointerY)
-  );
+  orbWindow.setPosition(Math.round(dragOrigin.windowX + point.x - dragOrigin.pointerX), Math.round(dragOrigin.windowY + point.y - dragOrigin.pointerY));
 });
-
 ipcMain.on("astra-orb:drag-end", () => { dragOrigin = null; });
+ipcMain.on("astra-orb:expand", expandWindow);
+ipcMain.on("astra-orb:collapse", collapseWindow);
 
-app.whenReady().then(createOrbWindow);
-app.on("activate", () => {
-  if (BrowserWindow.getAllWindows().length === 0) createOrbWindow();
+ipcMain.handle("astra:status", async () => ({ connected: !!session?.access_token, email: session?.user?.email || "" }));
+ipcMain.handle("astra:signin", async (_event, credentials) => {
+  const email = String(credentials?.email || "").trim();
+  const password = String(credentials?.password || "");
+  if (!email || !password) throw new Error("Enter your email and password.");
+  const data = await supabase("/auth/v1/token?grant_type=password", {
+    method: "POST", body: JSON.stringify({ email, password })
+  }, null);
+  if (!data.access_token || !data.refresh_token || !data.user) throw new Error("Sign-in did not return a valid ASTRA session.");
+  session = data;
+  await saveSession(data.refresh_token);
+  conversationId = null;
+  sequenceNo = 0;
+  return { connected: true, email: data.user.email || "" };
 });
-app.on("window-all-closed", () => {
-  if (process.platform !== "darwin") app.quit();
+ipcMain.handle("astra:signout", async () => { await clearSession(); return { connected: false }; });
+ipcMain.handle("astra:send", async (_event, message) => {
+  const clean = String(message || "").trim().slice(0, 800);
+  if (!clean) throw new Error("Type a message first.");
+  await requireSession();
+  await ensureConversation(clean);
+  await saveMessage("user", clean);
+  const response = await fetch(API_URL, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, Origin: APP_ORIGIN },
+    body: JSON.stringify({ message: clean, conversationId, history: [] })
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "ASTRA could not respond (" + response.status + ").");
+  if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("ASTRA returned an empty response.");
+  await saveMessage("assistant", data.reply);
+  await saveMemories(data.memoryUpdates);
+  return { reply: data.reply };
 });
+
+app.whenReady().then(async () => {
+  await restoreSession();
+  await createOrbWindow();
+});
+app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createOrbWindow(); });
+app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
