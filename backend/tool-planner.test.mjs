@@ -221,6 +221,17 @@ test("deterministic planner decomposes bounded compound read-only requests", () 
   ] });
 });
 
+test("planner narrows Google and combined Google/web search requests to the actual query", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: true,
+    query: "Search Google and the web for the latest NASA Artemis update"
+  }), { steps: [{ tool: "web_search", input: { query: "the latest NASA Artemis update" } }] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: true,
+    query: "Search Google for current CRISPR research"
+  }), { steps: [{ tool: "web_search", input: { query: "current CRISPR research" } }] });
+});
+
 test("deterministic planner selects calculator and web search when requested", () => {
   assert.deepEqual(createDeterministicToolPlan({
     searchRequested: true, query: "latest astronomy news"
