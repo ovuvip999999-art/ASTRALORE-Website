@@ -705,3 +705,38 @@ button, a {
   .topbar { flex-wrap: wrap; gap: 9px; }
   .install-app-button { padding: 8px 10px; font-size: 9px; }
 }
+
+
+/* ASTRA V16 — transparent activity and live research sources */
+.astra-message-loading {
+  opacity: .92;
+  animation: none;
+}
+.astra-message-loading .astra-message-content::before {
+  content: "ASTRA ACTIVITY";
+  display: block;
+  margin-bottom: 7px;
+  color: #a994e8;
+  font: 8px 'DM Mono', monospace;
+  letter-spacing: 1.4px;
+}
+.astra-source-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 15px;
+  padding-top: 11px;
+  border-top: 1px solid #ffffff20;
+}
+.astra-source-list strong {
+  color: #a994e8;
+  font: 8px 'DM Mono', monospace;
+  letter-spacing: 1.4px;
+}
+.astra-source-list a {
+  color: #c5a8ff;
+  font-size: 11px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.astra-source-list a:hover { color: #fff; }
