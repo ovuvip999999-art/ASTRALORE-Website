@@ -7,6 +7,7 @@ contextBridge.exposeInMainWorld("astraDesktop", Object.freeze({
   expand: () => ipcRenderer.send("astra-orb:expand"),
   collapse: () => ipcRenderer.send("astra-orb:collapse"),
   status: () => ipcRenderer.invoke("astra:status"),
+  load: () => ipcRenderer.invoke("astra:load"),
   signIn: credentials => ipcRenderer.invoke("astra:signin", credentials),
   signOut: () => ipcRenderer.invoke("astra:signout"),
   send: message => ipcRenderer.invoke("astra:send", message)
