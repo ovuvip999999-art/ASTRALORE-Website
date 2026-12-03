@@ -4,6 +4,9 @@
 :root{color-scheme:dark;font-family:Segoe UI,Inter,system-ui,sans-serif}*{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f5f1ff}
 body{display:grid;place-items:center}
+[hidden]{display:none!important}
+#orbButton[hidden]{display:none!important}
+#shell[hidden],#authView[hidden],#chatView[hidden]{display:none!important}
 #orbButton{width:66px;height:66px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:grab;touch-action:none;user-select:none;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 15px #a879ff99,0 0 30px #46d9ff55;animation:orbBreath 3.6s ease-in-out infinite,orbSpectrum 7s linear infinite}
 #orbButton:before{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;background:radial-gradient(circle at 34% 25%,#fff 0,#e9e5ff 5%,#a99cff 17%,#493c8c 48%,#111329 82%);box-shadow:inset 0 0 12px #fff8,inset 0 -8px 14px #050611}
 #orbButton:after{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid #d8caff88;box-shadow:0 0 15px #9b7bff99;animation:orbHalo 2.8s ease-in-out infinite;pointer-events:none}
