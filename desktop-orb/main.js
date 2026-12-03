@@ -1,6 +1,7 @@
 const { app, BrowserWindow, ipcMain, safeStorage, session: electronSession } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
+const { Tray, Menu, nativeImage } = require("electron");
 
 const WINDOW_SIZE = 112;
 const PANEL_WIDTH = 520;
@@ -17,8 +18,102 @@ let session = null;
 let conversationId = null;
 let sequenceNo = 0;
 let activeChatController = null;
+let tray = null;
+let voiceAssistantEnabled = false;
 
+const settingsPath = () => path.join(app.getPath("userData"), "astra-settings.json");
 const sessionPath = () => path.join(app.getPath("userData"), "astra-session.bin");
+
+async function loadAssistantSettings() {
+  try {
+    const saved = JSON.parse(await fs.readFile(settingsPath(), "utf8"));
+    voiceAssistantEnabled = saved.voiceAssistantEnabled === true;
+  } catch {
+    voiceAssistantEnabled = false;
+  }
+  app.setLoginItemSettings({
+    openAtLogin: voiceAssistantEnabled,
+    path: process.execPath,
+    args: app.isPackaged ? [] : [app.getAppPath()]
+  });
+}
+
+function refreshTrayMenu() {
+  if (!tray) return;
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: "ASTRA VOICE ASSISTANT", type: "checkbox", checked: voiceAssistantEnabled,
+      click: item => setVoiceAssistantEnabled(item.checked) },
+    { type: "separator" },
+    { label: "Show ASTRA Orb", click: () => {
+      if (!orbWindow || orbWindow.isDestroyed()) return;
+      orbWindow.show();
+      orbWindow.setIgnoreMouseEvents(false);
+    } },
+    { type: "separator" },
+    { label: "Quit ASTRA", click: () => app.quit() }
+  ]));
+}
+
+function createTray() {
+  if (tray) return;
+  const iconPath = path.join(__dirname, "..", "astra-icon.svg");
+  let icon = nativeImage.createFromPath(iconPath);
+  if (icon.isEmpty()) icon = nativeImage.createEmpty();
+  tray = new Tray(icon);
+  tray.setToolTip("ASTRALORE · ASTRA");
+  tray.on("click", () => {
+    if (!orbWindow || orbWindow.isDestroyed()) return;
+    orbWindow.show();
+    orbWindow.setIgnoreMouseEvents(false);
+  });
+  refreshTrayMenu();
+}
+
+async function setVoiceAssistantEnabled(enabled) {
+  voiceAssistantEnabled = Boolean(enabled);
+  await fs.writeFile(settingsPath(), JSON.stringify({ voiceAssistantEnabled }), "utf8");
+  app.setLoginItemSettings({
+    openAtLogin: voiceAssistantEnabled,
+    path: process.execPath,
+    args: app.isPackaged ? [] : [app.getAppPath()]
+  });
+  if (orbWindow && !orbWindow.isDestroyed()) {
+    if (voiceAssistantEnabled) orbWindow.hide();
+    else {
+      orbWindow.show();
+      orbWindow.setIgnoreMouseEvents(true, { forward: true });
+    }
+  }
+  refreshTrayMenu();
+}
+
+function handleProtocolUrl(rawUrl) {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "astra:" || parsed.hostname !== "voice-assistant") return;
+    const enabled = parsed.searchParams.get("enabled") === "1";
+    setVoiceAssistantEnabled(enabled).catch(error => {
+      console.error("Could not update ASTRA Voice Assistant setting:", error);
+    });
+  } catch (error) {
+    console.error("Invalid ASTRA app link:", error);
+  }
+}
+
+const hasSingleInstanceLock = app.requestSingleInstanceLock();
+if (!hasSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on("second-instance", (_event, commandLine) => {
+    const deepLink = commandLine.find(value => value.startsWith("astra://"));
+    if (deepLink) handleProtocolUrl(deepLink);
+    if (!voiceAssistantEnabled && orbWindow && !orbWindow.isDestroyed()) orbWindow.show();
+  });
+  app.on("open-url", (event, url) => {
+    event.preventDefault();
+    handleProtocolUrl(url);
+  });
+}
 
 async function saveSession(refreshToken) {
   if (!safeStorage.isEncryptionAvailable()) throw new Error("Windows secure storage is unavailable. ASTRA will not save this session.");
@@ -148,7 +243,7 @@ async function createOrbWindow() {
   orbWindow.setSkipTaskbar(true);
   orbWindow.on("ready-to-show", () => {
     orbWindow.setIgnoreMouseEvents(true, { forward: true });
-    orbWindow.show();
+    if (!voiceAssistantEnabled) orbWindow.show();
   });
   orbWindow.on("closed", () => { orbWindow = null; });
   await orbWindow.loadFile(path.join(__dirname, "index.html"));
@@ -308,8 +403,16 @@ ipcMain.handle("astra:send", async (_event, message) => {
 });
 
 app.whenReady().then(async () => {
+  if (process.platform === "win32" || process.platform === "linux") {
+    if (app.isPackaged) app.setAsDefaultProtocolClient("astra");
+    else app.setAsDefaultProtocolClient("astra", process.execPath, [app.getAppPath()]);
+  }
+  await loadAssistantSettings();
+  createTray();
   await restoreSession();
   await createOrbWindow();
+  const initialDeepLink = process.argv.find(value => value.startsWith("astra://"));
+  if (initialDeepLink) handleProtocolUrl(initialDeepLink);
 });
 app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createOrbWindow(); });
-app.on("window-all-closed", () => { if (process.platform !== "darwin") app.quit(); });
+app.on("window-all-closed", () => { if (process.platform !== "darwin" && !voiceAssistantEnabled) app.quit(); });
