@@ -1,0 +1,13 @@
+{
+  "name": "astra-desktop-orb",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Windows desktop companion for the ASTRALORE ASTRA assistant.",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron ."
+  },
+  "devDependencies": {
+    "electron": "^39.0.0"
+  }
+}
