@@ -85,6 +85,7 @@
       prompt.className = "astra-log-prompt";
       prompt.textContent = log.prompt || "No prompt saved";
       card.appendChild(prompt);
+      if (log.error) { const error=document.createElement("small"); error.className="astra-log-error"; error.textContent="Request error: "+log.error; card.appendChild(error); }
       (Array.isArray(log.items) ? log.items : []).forEach(item => {
         const row = document.createElement("section");
         row.className = "astra-log-item";
@@ -1599,6 +1600,7 @@ function renderAnswer(container, text) {
       }
     }
 
+    currentActivityItems = [];
     const typing = addMessage("Connecting to ASTRA…", "bot");
     typing.classList.add("astra-message-loading");
     const activityPanel = document.createElement("div");
@@ -1887,8 +1889,8 @@ function renderAnswer(container, text) {
     event.stopPropagation();
     const operation = action.dataset.astraAction;
     const actionMenu = action.closest(".astra-message-action-menu");
-    if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
     if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
+    if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
     const bubble = action.closest(".astra-message");
     const responseContent = bubble?.querySelector(".astra-message-content");
     const responseClone = responseContent?.cloneNode(true);
