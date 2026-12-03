@@ -247,8 +247,18 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
+  const inspectTopGithubResult = /\\band\\s+(?:inspect|analy[sz]e|show\\s+details\\s+for)\\s+(?:the\\s+)?(?:top|first)\\s+(?:result|repo|repository)\\b/i.test(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
-  else if (githubSearch) steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
+  else if (githubSearch) {
+    steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
+    if (inspectTopGithubResult) steps.push({
+      tool: "github_repo_details",
+      input: {
+        owner: { $from: { step: 0, path: "repositories.0.owner" } },
+        repo: { $from: { step: 0, path: "repositories.0.repo" } }
+      }
+    });
+  }
   if (searchRequested && trimmed.length >= 4) steps.push({ tool: "web_search", input: { query: extractSearchQuery(trimmed) } });
   return { steps: steps.slice(0, MAX_PLAN_STEPS) };
 }
