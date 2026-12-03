@@ -653,6 +653,60 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/voice/transcribe") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use ASTRA voice input." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      const contentType = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+      const allowedAudioTypes = new Set(["audio/webm", "audio/ogg", "audio/wav", "audio/mp4", "audio/mpeg", "audio/x-m4a"]);
+      if (!allowedAudioTypes.has(contentType)) {
+        return json({ error: "Unsupported microphone audio format." }, 415, origin);
+      }
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 2 * 1024 * 1024) return json({ error: "Voice recording is too large. Please record a shorter message." }, 413, origin);
+      try {
+        const audioBuffer = await request.arrayBuffer();
+        if (audioBuffer.byteLength < 500 || audioBuffer.byteLength > 2 * 1024 * 1024) {
+          return json({ error: "Voice recording is empty or too large." }, 413, origin);
+        }
+
+        // Workers AI Whisper expects base64-encoded audio, not an ArrayBuffer.
+        // Convert in chunks to avoid exceeding the argument limit of String.fromCharCode.
+        const audioBytes = new Uint8Array(audioBuffer);
+        let binaryAudio = "";
+        const base64ChunkSize = 0x8000;
+        for (let offset = 0; offset < audioBytes.length; offset += base64ChunkSize) {
+          binaryAudio += String.fromCharCode(...audioBytes.subarray(offset, offset + base64ChunkSize));
+        }
+        const audioBase64 = btoa(binaryAudio);
+
+        const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+          audio: audioBase64,
+          task: "transcribe",
+          language: "en",
+          vad_filter: true,
+          condition_on_previous_text: false,
+          compression_ratio_threshold: 2.4,
+          no_speech_threshold: 0.6,
+          beam_size: 5
+        });
+        const transcript = typeof result?.text === "string"
+          ? result.text.trim()
+          : typeof result?.transcription_info?.text === "string"
+            ? result.transcription_info.text.trim()
+            : "";
+        if (!transcript) return json({ error: "No clear speech was detected. Please try again." }, 422, origin);
+        return json({ text: transcript.slice(0, 800) }, 200, origin);
+      } catch (error) {
+        console.error("ASTRA voice transcription failed", String(error?.message || error).slice(0, 160));
+        return json({ error: "ASTRA voice transcription is busy. Please try again shortly." }, 503, origin);
+      }
+    }
+
     if (requestUrl.pathname === "/oauth/google/start") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return startGoogleOAuth(request, env, origin);

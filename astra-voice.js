@@ -354,4 +354,34 @@
     isSupported: supported,
     isConversationActive: () => voiceConversation
   };
+  // Persistent Windows desktop assistant control. The desktop app handles the
+  // custom protocol and stores the setting outside the browser session.
+  const desktopToggle = document.getElementById("astraDesktopVoiceToggle");
+  const desktopStatus = document.getElementById("astraDesktopVoiceStatus");
+  if (desktopToggle) {
+    let desktopEnabled = localStorage.getItem("astra-desktop-voice-enabled") === "true";
+    const paintDesktopToggle = () => {
+      desktopToggle.classList.toggle("is-enabled", desktopEnabled);
+      desktopToggle.setAttribute("aria-pressed", String(desktopEnabled));
+      desktopToggle.querySelector("span").textContent = desktopEnabled ? "ON" : "OFF";
+    };
+    paintDesktopToggle();
+    desktopToggle.addEventListener("click", () => {
+      desktopEnabled = !desktopEnabled;
+      localStorage.setItem("astra-desktop-voice-enabled", String(desktopEnabled));
+      paintDesktopToggle();
+      if (desktopStatus) {
+        desktopStatus.textContent = desktopEnabled
+          ? "SENDING ENABLE REQUEST TO ASTRA DESKTOP…"
+          : "SENDING DISABLE REQUEST TO ASTRA DESKTOP…";
+      }
+      const enabled = desktopEnabled ? "1" : "0";
+      window.location.href = "astra://voice-assistant?enabled=" + enabled;
+      window.setTimeout(() => {
+        if (desktopStatus) desktopStatus.textContent = desktopEnabled
+          ? "REQUEST SENT · ASTRA DESKTOP SHOULD BE RUNNING IN THE BACKGROUND"
+          : "REQUEST SENT · ASTRA VOICE ASSISTANT IS BEING DISABLED";
+      }, 1200);
+    });
+  }
 })();
