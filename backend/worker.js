@@ -653,6 +653,41 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/voice/transcribe") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use ASTRA voice input." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      const contentType = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
+      if (!/^audio\\/(webm|ogg|wav|mp4|mpeg|x-m4a)$/.test(contentType)) {
+        return json({ error: "Unsupported microphone audio format." }, 415, origin);
+      }
+      const declaredLength = Number(request.headers.get("Content-Length") || 0);
+      if (declaredLength > 2 * 1024 * 1024) return json({ error: "Voice recording is too large. Please record a shorter message." }, 413, origin);
+      try {
+        const audioBuffer = await request.arrayBuffer();
+        if (audioBuffer.byteLength < 500 || audioBuffer.byteLength > 2 * 1024 * 1024) {
+          return json({ error: "Voice recording is empty or too large." }, 413, origin);
+        }
+        const result = await env.AI.run("@cf/openai/whisper", {
+          audio: Array.from(new Uint8Array(audioBuffer))
+        });
+        const transcript = typeof result?.text === "string"
+          ? result.text.trim()
+          : typeof result?.transcription_info?.text === "string"
+            ? result.transcription_info.text.trim()
+            : "";
+        if (!transcript) return json({ error: "No clear speech was detected. Please try again." }, 422, origin);
+        return json({ text: transcript.slice(0, 800) }, 200, origin);
+      } catch (error) {
+        console.error("ASTRA voice transcription failed", String(error?.message || error).slice(0, 160));
+        return json({ error: "ASTRA voice transcription is busy. Please try again shortly." }, 503, origin);
+      }
+    }
+
     if (requestUrl.pathname === "/oauth/google/start") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return startGoogleOAuth(request, env, origin);
