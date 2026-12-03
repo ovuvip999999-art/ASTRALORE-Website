@@ -30,7 +30,7 @@ function stableValue(value, depth = 0) {
 }
 
 export function canonicalActionJson(toolId, input) {
-  if (typeof toolId !== "string" || !/^[a-z][a-z0-9_]{1,47}$/.test(toolId)) {
+  if (typeof toolId !== "string" || !/^[a-z][a-z0-9_]{1,47}$/.test(toolId) || !isPlainObject(input)) {
     throw new TypeError("Approval tool id is invalid.");
   }
   const serialized = JSON.stringify({ toolId, input: stableValue(input) });
@@ -45,7 +45,7 @@ export async function actionFingerprint(toolId, input) {
 }
 
 export function createApprovalDraft({ userId, tool, input, now = Date.now(), ttlMs = DEFAULT_TTL_MS }) {
-  if (typeof userId !== "string" || !/^[0-9a-f-]{36}$/i.test(userId) ||
+  if (typeof userId !== "string" || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId) ||
       !tool || tool.sideEffect !== true || typeof tool.id !== "string" ||
       typeof tool.name !== "string" || typeof tool.approvalSummary !== "function") {
     return { ok: false, error: "This action cannot request approval." };
