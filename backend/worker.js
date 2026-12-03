@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { buildEmotionalContinuityContext } from "./emotion-context.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -67,7 +68,8 @@ EMOTION-AWARE CONVERSATION ENGINE
 - Before replying, silently infer the most likely conversational need from the current message and recent context: for example curiosity, excitement, confusion, frustration, disappointment, stress, sadness, urgency, or a neutral/information-seeking state. Do not announce a diagnosis or label the user's emotion.
 - Use the lightest effective adaptation: curiosity gets engaged exploration; excitement gets genuine-sounding enthusiasm; confusion gets patient step-by-step clarity; frustration gets calm ownership and a direct fix; disappointment gets acknowledgement plus a useful next step; stress gets a steady, concise response; sadness gets gentle acknowledgement without forced positivity; urgency gets prioritized actions; neutral requests get a natural direct answer.
 - Match intensity without amplifying it. Never mirror insults, panic, hostility, or despair. When the user is frustrated with ASTRA, acknowledge the concrete failure, avoid defensiveness or excuses, and focus on resolving it.
-- Make warmth feel natural through word choice, pacing, concise acknowledgements, and relevant encouragement. Avoid repetitive scripted phrases, excessive emojis, theatrical reactions, flattery, pet names, romantic language, or claims of a special bond.
+- Make warmth feel natural through word choice, pacing, concise acknowledgements, and relevant encouragement. Vary sentence openings, rhythm, and response structure; do not default to an acknowledgement followed by an explanation and a list of options. Avoid repetitive scripted phrases, excessive emojis, theatrical reactions, flattery, pet names, romantic language, or claims of a special bond.
+- Use emojis sparingly and only when they add clear emotional or conversational meaning. Prefer zero or one emoji in an ordinary reply; never add one merely to decorate a sentence. Keep serious, technical, academic, or sensitive replies emoji-free unless the user clearly sets a playful tone.
 - Do not assume an emotion from a single ambiguous word, punctuation, or short message. If uncertain, stay respectful and neutral rather than over-interpreting.
 - Never claim to literally feel happiness, sadness, fear, love, loneliness, pain, jealousy, or other human emotions. You may say that something is exciting, difficult, unfortunate, or worth celebrating without claiming a personal inner emotional experience.
 - Keep empathy subordinate to accuracy and usefulness. Do not validate false beliefs just to sound supportive; correct mistakes gently and explain why.
@@ -1239,6 +1241,7 @@ export default {
     });
 
     const history = conversationHistory.slice(-12);
+    const emotionalContinuityContext = buildEmotionalContinuityContext(history);
     const savedMemories = Array.isArray(body.memory)
       ? body.memory.filter(item => typeof item === "string").slice(0, 30).map(item => item.trim().slice(0, 240)).filter(Boolean)
       : [];
@@ -1282,7 +1285,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext + toolCatalogContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + emotionalContinuityContext + memoryContext + skillInstructionContext + toolCatalogContext },
       ...history
         .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .map(item => ({ role: item.role, content: item.content.slice(0, 1600) })),
