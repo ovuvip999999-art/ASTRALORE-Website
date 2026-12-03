@@ -59,3 +59,13 @@ The Worker must not be deployed with placeholder values. The user must create th
 - The Worker still allows unauthenticated legacy requests for compatibility with the currently deployed public site. Those requests do not receive cross-chat archive retrieval.
 - This is not yet production-ready: the Worker changes have not been deployed or integration-tested against Supabase; the revised SQL migration must be applied; abuse/rate limiting, export and account-deletion flows, and browser/PWA/Android end-to-end tests remain before public rollout.
 - The SUPABASE_URL and SUPABASE_ANON_KEY Worker variables are public project configuration only. Never add a Supabase secret/service-role key to this repository or browser code.
+
+
+## Account-scoped long-term memories
+
+- Apply `backend/migrations/0002_astra_user_memories.sql` in the Supabase SQL Editor.
+- Long-term memories live in `public.astra_user_memories`, with each row owned by the authenticated `auth.uid()`.
+- RLS policies separately restrict SELECT, INSERT, UPDATE and DELETE to the owning account. The table is granted only to `authenticated`; it is not accessible to `anon`.
+- The browser reads and writes memories through the signed-in Supabase client. The Worker receives only the memory strings fetched for that authenticated account.
+- Device-local legacy memory entries are deliberately not migrated automatically or sent to the Worker, because a shared browser may contain entries from another account.
+- If cloud memory is unavailable, ASTRA continues without a saved-memory context rather than falling back to device-local memory.
