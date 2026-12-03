@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 
-const ORB_SIZE = 180;
+const ORB_SIZE = 88;
 const PANEL_WIDTH = 520;
 const PANEL_HEIGHT = 680;
 
