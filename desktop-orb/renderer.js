@@ -1,20 +1,64 @@
-const miniOrb = document.getElementById("orbButton");
-const largeOrb = document.getElementById("largeOrb");
-const minimize = document.getElementById("minimize");
-const close = document.getElementById("close");
+const orb = document.getElementById("orbButton");
+let moveMode = false;
+let pressTimer = null;
+let dragging = false;
+let pointerDown = false;
+let startPoint = null;
 
-function expand() {
-  document.body.classList.add("expanded");
-  window.astraDesktop?.expand();
+function sendPoint(event, channel) {
+  window.astraDesktop?.[channel]({ x: event.screenX, y: event.screenY });
 }
-function collapse() {
-  document.body.classList.remove("expanded");
-  window.astraDesktop?.collapse();
+
+function beginDrag(event) {
+  if (!pointerDown || dragging) return;
+  dragging = true;
+  orb.classList.add("dragging");
+  sendPoint(event, "dragStart");
 }
-miniOrb.addEventListener("click", expand);
-largeOrb.addEventListener("click", () => {
-  const hint = document.getElementById("hint");
-  hint.textContent = "ASTRA desktop shell is ready. Voice and AI connection are being integrated.";
+
+orb.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0) return;
+  pointerDown = true;
+  startPoint = { x: event.screenX, y: event.screenY };
+  orb.setPointerCapture(event.pointerId);
+
+  if (moveMode) {
+    beginDrag(event);
+    return;
+  }
+
+  pressTimer = setTimeout(() => beginDrag(event), 380);
 });
-minimize.addEventListener("click", collapse);
-close.addEventListener("click", () => window.astraDesktop?.close());
+
+orb.addEventListener("pointermove", (event) => {
+  if (!pointerDown) return;
+  if (dragging) {
+    sendPoint(event, "dragMove");
+    return;
+  }
+  if (startPoint && (Math.abs(event.screenX - startPoint.x) > 8 || Math.abs(event.screenY - startPoint.y) > 8)) {
+    clearTimeout(pressTimer);
+    pressTimer = null;
+  }
+});
+
+function endPointer() {
+  pointerDown = false;
+  clearTimeout(pressTimer);
+  pressTimer = null;
+  if (dragging) window.astraDesktop?.dragEnd();
+  dragging = false;
+  startPoint = null;
+  orb.classList.remove("dragging");
+}
+
+orb.addEventListener("pointerup", endPointer);
+orb.addEventListener("pointercancel", endPointer);
+orb.addEventListener("lostpointercapture", endPointer);
+
+orb.addEventListener("dblclick", (event) => {
+  event.preventDefault();
+  moveMode = !moveMode;
+  orb.classList.toggle("move-mode", moveMode);
+  orb.title = moveMode ? "Move mode on — drag the orb. Double-click to finish." : "Hold and drag, or double-click to move.";
+});
