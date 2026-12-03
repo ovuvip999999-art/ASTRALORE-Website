@@ -1066,7 +1066,7 @@ export default {
       ["github_repo_search", "github_repo_details"].includes(step.tool) && !availableToolIds.has(step.tool)
     );
     const githubToolAvailabilityContext = githubToolsNotGranted
-      ? "\\n\\nGITHUB PLUGIN NOTICE: ASTRA did not search GitHub because the requested GitHub plugin is disabled or its network.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins. Do not imply any repository data was read."
+      ? "\\n\\nGITHUB PLUGIN NOTICE: ASTRA skipped one or more requested GitHub steps because the matching plugin is disabled or its network.read permission has not been granted. Explain which requested capability is unavailable. Do not claim that every requested step completed."
       : "";
     let toolPlan = candidateToolPlan;
 

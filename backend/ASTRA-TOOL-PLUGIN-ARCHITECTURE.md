@@ -37,14 +37,14 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 - Additional reviewed tools for document operations, coding workflows, and approved connected services.
 - Action-specific approval records and approval UI for future side-effecting plugins.
 - Third-party plugin installation. The current manager intentionally exposes only built-in tools registered in trusted server code.
-- Multi-step plans that transform one tool's output into the next tool's input.
+- Action-specific approval records and confirmation UI for future side-effecting plugins.
+- Third-party plugin installation; only reviewed built-in tools are supported.
 
 ## Next stages
 
-1. Add and test more safe read-only tools.
-2. Expand the constrained planner only as new reviewed tools are added; retain strict JSON parsing, exact candidate-tool allowlists, registry validation, bounded plans, and deterministic fallback.
-3. Add action-specific approval records and confirmation UI before introducing any side-effecting tool.
-4. Review additional built-in tools before registering them; third-party code installation is not supported.
+1. Add action-specific approval records and confirmation UI before introducing any side-effecting tool.
+2. Review additional built-in tools before registering them; third-party code installation is not supported.
+3. Build the guided model-project workspace without arbitrary code execution or untrusted model hosting.
 
 No production deployment or merge is authorized by this architecture work.
 
@@ -82,3 +82,13 @@ No production deployment or merge is authorized by this architecture work.
 - No GitHub OAuth credentials, repository write permissions, private repository access, code downloads, cloning, or code execution are used.
 - Results are projected to an allowlist and treated as untrusted reference data. Rate limits and unavailable responses are reported honestly.
 - This is a read-only public research plugin, not a GitHub account connection or general code-hosting agent.
+
+## Validated read-only result chaining checkpoint
+
+- Tool plans can now pass a scalar field from an earlier successful tool result into a later tool input using a strict whole-value reference: `{"$from":{"step":0,"path":"repositories.0.owner"}}`.
+- References must point backward, match the source tool's exact `chainablePaths` allowlist, resolve to a short string or finite number, and originate from a tool explicitly marked `chainableOutput`. The receiving tool must explicitly opt in with `acceptsChainedInput`.
+- Every resolved value is passed through the receiving tool's normal input validator again immediately before execution. A failed prior step, missing field, unsafe path, invalid value, disabled tool, or missing permission stops the chain.
+- Only public GitHub repository search is marked chainable, and only public GitHub repository details accepts chained input. Gmail, Calendar, web-page results, and arbitrary provider text cannot be chained.
+- Explicit requests such as "Search GitHub repositories about astronomy education and inspect the top result" now run a two-step search → metadata inspection workflow. The search result contributes only its allowlisted owner and repository-name fields.
+- Plans remain capped at three steps, read-only, permission-scoped, and bounded by existing per-tool time/output limits. No arbitrary code, recursive agent loop, private-data forwarding, repository source download, or side effect is introduced.
+- The dedicated test suite covers successful chaining, private-source rejection, destination opt-in, forward/prototype/malformed references, failed predecessor handling, and deterministic intent routing.
