@@ -12,6 +12,7 @@ const APP_ORIGIN = "https://feature-astra-emotion-v2-glo.astralore-aeb.pages.dev
 
 let orbWindow = null;
 let dragOrigin = null;
+let savedOrbPosition = null;
 let session = null;
 let conversationId = null;
 let sequenceNo = 0;
@@ -143,19 +144,31 @@ async function createOrbWindow() {
 
 function expandWindow() {
   if (!orbWindow || orbWindow.isDestroyed()) return;
-  const [x, y] = orbWindow.getPosition();
+  if (!savedOrbPosition) {
+    const [x, y] = orbWindow.getPosition();
+    savedOrbPosition = { x, y };
+  }
+  const { x, y } = savedOrbPosition;
+  const { workArea } = require("electron").screen.getDisplayMatching({ x, y, width: WINDOW_SIZE, height: WINDOW_SIZE });
+  const panelX = Math.max(workArea.x, Math.min(x - PANEL_WIDTH + WINDOW_SIZE, workArea.x + workArea.width - PANEL_WIDTH));
+  const panelY = Math.max(workArea.y, Math.min(y - PANEL_HEIGHT + WINDOW_SIZE, workArea.y + workArea.height - PANEL_HEIGHT));
   orbWindow.setResizable(true);
   orbWindow.setMinimumSize(460, 600);
   orbWindow.setSize(PANEL_WIDTH, PANEL_HEIGHT, true);
-  orbWindow.setPosition(Math.max(0, x - PANEL_WIDTH + WINDOW_SIZE), Math.max(0, y - PANEL_HEIGHT + WINDOW_SIZE));
+  orbWindow.setPosition(panelX, panelY);
+  orbWindow.setAlwaysOnTop(true, "floating");
+  orbWindow.show();
 }
 function collapseWindow() {
   if (!orbWindow || orbWindow.isDestroyed()) return;
-  const [x, y] = orbWindow.getPosition();
+  const restore = savedOrbPosition;
   orbWindow.setSize(WINDOW_SIZE, WINDOW_SIZE, true);
   orbWindow.setMinimumSize(WINDOW_SIZE, WINDOW_SIZE);
   orbWindow.setResizable(false);
-  orbWindow.setPosition(x + PANEL_WIDTH - WINDOW_SIZE, y + PANEL_HEIGHT - WINDOW_SIZE);
+  if (restore) orbWindow.setPosition(restore.x, restore.y);
+  savedOrbPosition = null;
+  orbWindow.setAlwaysOnTop(true, "floating");
+  orbWindow.show();
 }
 
 ipcMain.on("astra-orb:drag-start", (_event, point) => {
