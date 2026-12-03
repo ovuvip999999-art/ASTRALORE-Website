@@ -10,6 +10,113 @@
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
 
+  const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
+  const logsDialog = document.getElementById("astraLogsDialog");
+  const logsList = document.getElementById("astraLogsList");
+  const logsNotice = document.getElementById("astraLogsNotice");
+  const logsClearButton = document.getElementById("astraLogsClear");
+  let currentActivityItems = [];
+  let currentLogId = null;
+
+  function readAstraLogs() {
+    try {
+      const value = JSON.parse(localStorage.getItem(ASTRA_LOGS_KEY) || "[]");
+      return Array.isArray(value) ? value.slice(0, 100) : [];
+    } catch { return []; }
+  }
+
+  function saveAstraLog(record) {
+    const logs = readAstraLogs();
+    logs.unshift(record);
+    try { localStorage.setItem(ASTRA_LOGS_KEY, JSON.stringify(logs.slice(0, 100))); }
+    catch (error) { console.warn("ASTRA logs could not be saved", error); }
+  }
+
+  function safeLogItems(items) {
+    if (!Array.isArray(items)) return [];
+    return items.slice(0, 30).map(item => ({
+      tool: String(item?.tool || "unknown").slice(0, 80),
+      status: item?.status === "completed" ? "completed" : "unavailable",
+      query: typeof item?.query === "string" ? item.query.slice(0, 800) : "",
+      resultCount: Number.isInteger(item?.resultCount) ? item.resultCount : null,
+      reason: typeof item?.reason === "string" ? item.reason.slice(0, 80) : "",
+      providers: item?.providers && typeof item.providers === "object"
+        ? Object.fromEntries(Object.entries(item.providers).slice(0, 8).map(([key,value]) => [String(key).slice(0,50),String(value).slice(0,60)]))
+        : null,
+      sources: Array.isArray(item?.sources) ? item.sources.slice(0, 12).map(source => ({
+        title: String(source?.title || "Source").slice(0, 180),
+        url: String(source?.url || "").slice(0, 2000),
+        provider: String(source?.provider || "").slice(0, 60)
+      })) : []
+    }));
+  }
+
+  function openAstraLogs(logId = null) {
+    if (!logsDialog || !logsList) return;
+    currentLogId = logId;
+    renderAstraLogs();
+    if (!logsDialog.open) logsDialog.showModal();
+  }
+
+  function renderAstraLogs() {
+    if (!logsList) return;
+    logsList.replaceChildren();
+    const allLogs = readAstraLogs();
+    const logs = currentLogId ? allLogs.filter(log => log.id === currentLogId) : allLogs;
+    if (!logs.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = currentLogId ? "No saved log is available for this response." : "No activity logs saved yet. Tool activity will appear here after ASTRA responds.";
+      logsList.appendChild(empty);
+      return;
+    }
+    logs.forEach(log => {
+      const card = document.createElement("article");
+      card.className = "astra-log-card";
+      const head = document.createElement("div");
+      head.className = "astra-log-card-head";
+      const date = document.createElement("strong");
+      date.textContent = new Date(log.createdAt).toLocaleString();
+      const timing = document.createElement("small");
+      timing.textContent = Number.isFinite(log.totalResponseMs) ? (log.totalResponseMs / 1000).toFixed(2) + "s response" : "Response timing unavailable";
+      head.append(date, timing);
+      card.appendChild(head);
+      const prompt = document.createElement("p");
+      prompt.className = "astra-log-prompt";
+      prompt.textContent = log.prompt || "No prompt saved";
+      card.appendChild(prompt);
+      (Array.isArray(log.items) ? log.items : []).forEach(item => {
+        const row = document.createElement("section");
+        row.className = "astra-log-item";
+        const label = document.createElement("strong");
+        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details"};
+        label.textContent = (names[item.tool] || item.tool || "Tool") + " · " + (item.status || "unknown");
+        row.appendChild(label);
+        if (item.query) { const query=document.createElement("small"); query.textContent="Query: "+item.query; row.appendChild(query); }
+        if (Number.isInteger(item.resultCount)) { const count=document.createElement("small"); count.textContent=item.resultCount+" source(s) returned"; row.appendChild(count); }
+        if (item.reason) { const reason=document.createElement("small"); reason.textContent="Reason: "+item.reason; row.appendChild(reason); }
+        if (item.providers) { const providers=document.createElement("small"); providers.textContent="Providers: "+Object.entries(item.providers).map(([key,value])=>key+" "+value).join(" · "); row.appendChild(providers); }
+        (Array.isArray(item.sources)?item.sources:[]).forEach(source=>{
+          let url; try { url=new URL(source.url); } catch { return; }
+          if (!["https:","http:"].includes(url.protocol)) return;
+          const link=document.createElement("a"); link.href=url.href; link.target="_blank"; link.rel="noopener noreferrer"; link.textContent=source.title || "Source"; row.appendChild(link);
+        });
+        card.appendChild(row);
+      });
+      if (!log.items?.length) { const none=document.createElement("small"); none.textContent="No external tools were used for this answer."; card.appendChild(none); }
+      logsList.appendChild(card);
+    });
+  }
+
+  logsClearButton?.addEventListener("click", () => {
+    if (!window.confirm("Delete all saved ASTRA activity logs from this browser?")) return;
+    try { localStorage.removeItem(ASTRA_LOGS_KEY); } catch {}
+    currentLogId = null;
+    renderAstraLogs();
+    if (logsNotice) logsNotice.textContent = "Saved logs cleared from this browser.";
+  });
+
+
   const API_URL = typeof window.ASTRA_API_URL === "string"
     ? window.ASTRA_API_URL.trim()
     : "";
@@ -678,7 +785,7 @@ function renderAnswer(container, text) {
       const menu = document.createElement("div");
       menu.className = "astra-message-action-menu";
       menu.hidden = true;
-      [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"]].forEach(([action,labelText]) => {
+      [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"],["logs","Logs"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
         button.className = "astra-message-action astra-message-action-" + action;
@@ -1500,6 +1607,7 @@ function renderAnswer(container, text) {
     activityPanel.textContent = "Connecting to ASTRA";
     typing.appendChild(activityPanel);
     const showActivity = items => {
+      currentActivityItems = safeLogItems(items);
       activityPanel.replaceChildren();
       const heading = document.createElement("strong");
       heading.textContent = "ACTIVITY";
@@ -1686,22 +1794,17 @@ function renderAnswer(container, text) {
 
       typing.remove();
       const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
-      const finalActivity = document.createElement("div");
-      finalActivity.className = "astra-activity-panel astra-activity-complete";
-      const previousPanel = activityPanel;
-      finalActivity.append(...Array.from(previousPanel.childNodes).map(node => node.cloneNode(true)));
-      if (!finalActivity.childNodes.length) {
-        const note = document.createElement("div");
-        note.textContent = "Answer generated without external tools.";
-        finalActivity.appendChild(note);
-      }
-      const timing = document.createElement("small");
-      timing.textContent = (firstTokenMs === null
-        ? "First token: not streamed"
-        : "First token: " + (firstTokenMs / 1000).toFixed(2) + "s") +
-        " · Total response: " + (totalResponseMs / 1000).toFixed(2) + "s";
-      finalActivity.appendChild(timing);
-      answerBubble.appendChild(finalActivity);
+      const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+      answerBubble.dataset.astraLogId = logId;
+      saveAstraLog({
+        id: logId,
+        createdAt: new Date().toISOString(),
+        conversationId: currentConversationKey(),
+        prompt: String(message || "").slice(0, 2000),
+        items: safeLogItems(data.activity || currentActivityItems),
+        firstTokenMs,
+        totalResponseMs
+      });
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
@@ -1740,6 +1843,7 @@ function renderAnswer(container, text) {
         }
       }
     } catch (error) {
+      saveAstraLog({ id: (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now()), createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
       typing.remove();
@@ -1781,6 +1885,7 @@ function renderAnswer(container, text) {
     event.stopPropagation();
     const operation = action.dataset.astraAction;
     const actionMenu = action.closest(".astra-message-action-menu");
+    if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
     if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     const bubble = action.closest(".astra-message");
     const responseContent = bubble?.querySelector(".astra-message-content");
