@@ -24,6 +24,11 @@ on:
       - "backend/plugin-management.test.mjs"
       - "backend/origin-policy.mjs"
       - "backend/origin-policy.test.mjs"
+      - "ai-builder-project.mjs"
+      - "ai-builder-project.test.mjs"
+      - "ai-builder.html"
+      - "ai-builder.css"
+      - "ai-builder.js"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/ASTRA-ACTION-APPROVALS.md"
       - "backend/worker.js"
@@ -46,6 +51,7 @@ jobs:
         run: |
           node --check backend/github-public.mjs
           node --check backend/origin-policy.mjs
+          node --check ai-builder.js
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
           node --check backend/action-approvals.mjs
@@ -53,6 +59,6 @@ jobs:
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/origin-policy.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/tool-input-references.test.mjs backend/action-approvals.test.mjs backend/plugin-management.test.mjs
+          node --test ai-builder-project.test.mjs backend/origin-policy.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/tool-input-references.test.mjs backend/action-approvals.test.mjs backend/plugin-management.test.mjs
       - name: Check patch whitespace
         run: git diff --check
