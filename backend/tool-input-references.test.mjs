@@ -7,7 +7,7 @@ import {
   validateToolPlan
 } from "./tool-planner.mjs";
 
-function chainedRegistry({ privateSource = false, accepts = true } = {}) {
+function chainedRegistry({ privateSource = false, accepts = true, missingOutput = false } = {}) {
   const registry = createToolRegistry();
   let inspected = null;
   registry.register({
@@ -19,10 +19,9 @@ function chainedRegistry({ privateSource = false, accepts = true } = {}) {
     enabled: true,
     chainableOutput: !privateSource,
     validateInput: input => typeof input?.query === "string" ? { query: input.query } : null,
-    handler: async () => ({
-      status: "available",
-      repositories: [{ owner: "open-science", repo: "astro-tools" }]
-    })
+    handler: async () => missingOutput
+      ? { status: "unavailable", repositories: [] }
+      : { status: "available", repositories: [{ owner: "open-science", repo: "astro-tools" }] }
   });
   registry.register({
     id: "public_details",
@@ -102,11 +101,12 @@ test("rejects forward references, unsafe object paths and malformed reference ob
 });
 
 test("stops before the next step when a referenced result field is missing", async () => {
-  const { registry, getInspected } = chainedRegistry();
-  registry.setEnabled("public_search", false);
+  const { registry, getInspected } = chainedRegistry({ missingOutput: true });
   const result = await executeToolPlan(chainedPlan, registry);
   assert.equal(result.ok, false);
-  assert.equal(result.results.length, 1);
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[0].ok, true);
+  assert.equal(result.results[1].ok, false);
   assert.equal(getInspected(), null);
 });
 
