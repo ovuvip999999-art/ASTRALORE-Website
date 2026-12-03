@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/astra-creative-skills
+      - feature/astra-ai-builder-workspace
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
