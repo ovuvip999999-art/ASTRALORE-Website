@@ -194,9 +194,9 @@ function requestsCalendarEvents(query) {
 }
 function extractGithubRepositorySearch(query) {
   const patterns = [
-    /\b(?:search|find|look\s+for)\s+(?:public\s+)?github\s+repositories\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
-    /\b(?:search|find)\s+github\s+for\s+(?:public\s+)?repositories?\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
-    /\bfind\s+(?:public\s+)?repos?\s+on\s+github\s+(?:for|about)\s+(.+?)[?!.]*$/i
+    /\b(?:search|find|look\s+for)\s+(?:public\s+)?github\s+repositories\s+(?:for|about|related\s+to)\s+(.+?)(?=\s+and\s+(?:inspect|analy[sz]e|show\s+details\s+for)\s+(?:the\s+)?(?:top|first)\s+(?:result|repo|repository)\b|[?!.]*$)/i,
+    /\b(?:search|find)\s+github\s+for\s+(?:public\s+)?repositories?\s+(?:for|about|related\s+to)\s+(.+?)(?=\s+and\s+(?:inspect|analy[sz]e|show\s+details\s+for)\s+(?:the\s+)?(?:top|first)\s+(?:result|repo|repository)\b|[?!.]*$)/i,
+    /\bfind\s+(?:public\s+)?repos?\s+on\s+github\s+(?:for|about)\s+(.+?)(?=\s+and\s+(?:inspect|analy[sz]e|show\s+details\s+for)\s+(?:the\s+)?(?:top|first)\s+(?:result|repo|repository)\b|[?!.]*$)/i
   ];
   for (const pattern of patterns) {
     const match = query.match(pattern);
@@ -204,7 +204,6 @@ function extractGithubRepositorySearch(query) {
   }
   return null;
 }
-
 function extractGithubRepositoryDetails(query) {
   const patterns = [
     /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
@@ -247,7 +246,7 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
-  const inspectTopGithubResult = /\\band\\s+(?:inspect|analy[sz]e|show\\s+details\\s+for)\\s+(?:the\\s+)?(?:top|first)\\s+(?:result|repo|repository)\\b/i.test(trimmed);
+  const inspectTopGithubResult = /\band\s+(?:inspect|analy[sz]e|show\s+details\s+for)\s+(?:the\s+)?(?:top|first)\s+(?:result|repo|repository)\b/i.test(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
   else if (githubSearch) {
     steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
