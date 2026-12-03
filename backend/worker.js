@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { createApprovalDraft, sealApprovalDraft, toApprovalCard, verifyClaimedApproval } from "./action-approvals.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -545,6 +546,137 @@ async function releaseCreativeUsage(env, userId, kind) {
   }
 }
 
+
+function createAuthenticatedToolRegistry(env, userId) {
+  return createAstraToolRegistry({
+    search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
+    google: createGoogleToolHandlers(env, userId),
+    github: {
+      searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
+      repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
+    }
+  });
+}
+
+async function approvalRest(env, authorization, path, options = {}) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Approval storage is not configured.");
+  const response = await fetch(baseUrl + "/rest/v1/" + path, {
+    ...options,
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization,
+      ...(options.body ? { "Content-Type": "application/json" } : {}),
+      ...(options.headers || {})
+    }
+  });
+  if (!response.ok) throw new Error("Approval storage request failed.");
+  if (response.status === 204) return [];
+  const text = await response.text();
+  return text ? JSON.parse(text) : [];
+}
+
+async function handleActionApprovals(request, env, origin, pathname) {
+  if (request.method !== "GET" && request.method !== "POST") {
+    return json({ error: "Method not allowed." }, 405, origin);
+  }
+  const authorization = request.headers.get("Authorization") || "";
+  if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to manage action approvals." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch {
+    return json({ error: "Account verification is temporarily unavailable." }, 503, origin);
+  }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+
+  const registry = createAuthenticatedToolRegistry(env, user.id);
+  try {
+    const preferenceRows = await loadUserPluginPreferences(env, authorization, user.id);
+    const settings = applyPluginPreferences(registry, preferenceRows);
+    const baseQuery = "select=id,tool_id,summary,expires_at,created_at&user_id=eq." + user.id;
+
+    if (request.method === "GET" && pathname === "/approvals") {
+      const query = baseQuery + "&status=eq.pending&expires_at=gt." +
+        encodeURIComponent(new Date().toISOString()) + "&order=created_at.desc&limit=10";
+      const rows = await approvalRest(env, authorization, "astra_action_approvals?" + query);
+      const names = new Map(registry.describe({ includeDisabled: true }).map(tool => [tool.id, tool.name]));
+      const approvals = rows.map(row => toApprovalCard({ ...row, tool_name: names.get(row.tool_id) || row.tool_id })).filter(Boolean);
+      return json({ approvals }, 200, origin);
+    }
+
+    if (request.method === "POST" && pathname === "/approvals") {
+      const raw = await request.text();
+      if (raw.length > 10000) return json({ error: "Approval request is too large." }, 413, origin);
+      let body;
+      try { body = JSON.parse(raw); } catch { return json({ error: "Invalid approval request." }, 400, origin); }
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          typeof body.toolId !== "string" || !body.input || typeof body.input !== "object" || Array.isArray(body.input)) {
+        return json({ error: "Approval request is invalid." }, 400, origin);
+      }
+      const prepared = registry.prepareApproval(body.toolId, body.input);
+      if (!prepared.ok) return json({ error: prepared.error }, 400, origin);
+      const grants = settings.grantsByTool[body.toolId] || [];
+      if (prepared.tool.permissions?.some(permission => !grants.includes(permission))) {
+        return json({ error: "Enable this plugin and grant its required permissions before requesting approval." }, 403, origin);
+      }
+      const draft = createApprovalDraft({ userId: user.id, tool: prepared.tool, input: prepared.input });
+      if (!draft.ok) return json({ error: draft.error }, 400, origin);
+      const record = await sealApprovalDraft(draft.draft);
+      const inserted = await approvalRest(env, authorization, "astra_action_approvals", {
+        method: "POST",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify(record)
+      });
+      const row = Array.isArray(inserted) ? inserted[0] : null;
+      if (!row) throw new Error("Approval request was not saved.");
+      return json({ approval: toApprovalCard({ ...row, tool_name: prepared.tool.name }) }, 201, origin);
+    }
+
+    const match = pathname.match(/^\/approvals\/([0-9a-f-]{36})\/(confirm|cancel)$/i);
+    if (request.method !== "POST" || !match) return json({ error: "Approval endpoint not found." }, 404, origin);
+    const [, approvalId, operation] = match;
+    if (operation === "cancel") {
+      const rows = await approvalRest(env, authorization,
+        "astra_action_approvals?id=eq." + approvalId + "&user_id=eq." + user.id + "&status=eq.pending", {
+          method: "PATCH",
+          headers: { Prefer: "return=representation" },
+          body: JSON.stringify({ status: "cancelled" })
+        });
+      if (!Array.isArray(rows) || !rows.length) return json({ error: "This approval has expired or is no longer pending." }, 409, origin);
+      return json({ cancelled: true }, 200, origin);
+    }
+
+    // Claim first with a single conditional UPDATE. Concurrent confirmations
+    // cannot both receive the pending action payload.
+    const claimed = await approvalRest(env, authorization,
+      "astra_action_approvals?id=eq." + approvalId + "&user_id=eq." + user.id +
+      "&status=eq.pending&expires_at=gt." + encodeURIComponent(new Date().toISOString()), {
+        method: "PATCH",
+        headers: { Prefer: "return=representation" },
+        body: JSON.stringify({ status: "consumed", consumed_at: new Date().toISOString() })
+      });
+    const row = Array.isArray(claimed) ? claimed[0] : null;
+    if (!row) return json({ error: "This approval has expired, was cancelled, or has already been used." }, 409, origin);
+
+    const tool = registry.describe({ includeDisabled: true }).find(item => item.id === row.tool_id);
+    const verified = await verifyClaimedApproval(row, { userId: user.id, tool });
+    if (!verified.ok) return json({ error: verified.error }, 409, origin);
+    if (!tool || !tool.enabled) return json({ error: "This plugin is disabled. The approval was consumed without running the action." }, 403, origin);
+    const grants = settings.grantsByTool[row.tool_id] || [];
+    if (tool.permissions.some(permission => !grants.includes(permission))) {
+      return json({ error: "Required permission is no longer granted. The approval was consumed without running the action." }, 403, origin);
+    }
+    const result = await registry.execute(row.tool_id, verified.input, {
+      permissions: grants,
+      approval: verified.approval
+    });
+    if (!result.ok) return json({ error: result.error || "The approved action could not be completed." }, 409, origin);
+    return json({ executed: true, tool: row.tool_id, result: result.output ?? null }, 200, origin);
+  } catch (error) {
+    console.error("ASTRA action approval failed", String(error?.message || error).slice(0, 140));
+    return json({ error: "ASTRA could not complete the approval request. Please retry." }, 503, origin);
+  }
+}
+
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
@@ -580,6 +712,9 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+    if (requestUrl.pathname === "/approvals" || /^\/approvals\/[0-9a-f-]{36}\/(?:confirm|cancel)$/i.test(requestUrl.pathname)) {
+      return handleActionApprovals(request, env, origin, requestUrl.pathname);
     }
     if (new URL(request.url).pathname === "/plugins") {
       if (request.method !== "GET" && request.method !== "POST") {
