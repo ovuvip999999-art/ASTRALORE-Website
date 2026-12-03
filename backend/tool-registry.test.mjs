@@ -50,16 +50,28 @@ test("rejects duplicate ids and invalid permission declarations", () => {
   assert.throws(() => registry.register({ ...definition, id: "bad", permissions: ["root.access"] }));
 });
 
+test("rejects side-effect tools that are enabled at registration time", () => {
+  const registry = createToolRegistry();
+  assert.throws(() => registry.register({
+    id: "unsafe_write", name: "Unsafe write", description: "Must be opt-in.",
+    permissions: ["network.write"], sideEffect: true, enabled: true,
+    approvalSummary: () => "Do the action",
+    validateInput: () => ({}), handler: async () => "done"
+  }), /execution contract is incomplete/);
+});
+
 test("requires exact consumed approval and permissions for side effects", async () => {
   const registry = createToolRegistry();
   registry.register({
     id: "send_message", name: "Send message", description: "Sends a message.",
-    permissions: ["network.write"], sideEffect: true, enabled: true,
+    permissions: ["network.write"], sideEffect: true, enabled: false,
     approvalSummary: input => "Send a message to " + input.to,
     validateInput: input => input && typeof input.text === "string" && typeof input.to === "string"
       ? { text: input.text, to: input.to } : null,
     handler: async () => "sent"
   });
+  assert.equal(registry.describe({ includeDisabled: true }).find(tool => tool.id === "send_message").enabled, false);
+  registry.setEnabled("send_message", true);
   const input = { text: "hello", to: "person@example.test" };
   assert.equal((await registry.execute("send_message", input, { permissions: ["network.write"] })).ok, false);
   assert.equal((await registry.execute("send_message", input, { approved: true, permissions: ["network.write"] })).ok, false);
@@ -88,6 +100,8 @@ test("prepares approval summaries only for validated side-effect tools", () => {
     validateInput: input => input && typeof input.to === "string" ? { to: input.to } : null,
     handler: async () => "sent"
   });
+  assert.equal(registry.prepareApproval("send_message", { to: "person@example.test" }).ok, false);
+  registry.setEnabled("send_message", true);
   const prepared = registry.prepareApproval("send_message", { to: "person@example.test" });
   assert.equal(prepared.ok, true);
   assert.equal(prepared.summary, "Send a message to person@example.test");
