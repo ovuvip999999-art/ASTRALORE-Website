@@ -10,8 +10,14 @@ test("routes explicit Google/web requests and current-information questions to r
   assert.equal(shouldSearchWeb("Search Google for the latest NASA Artemis update"), true);
   assert.equal(shouldSearchWeb("Search the web for current climate research"), true);
   assert.equal(shouldSearchWeb("What is the current price of gold?"), true);
-  assert.equal(shouldSearchWeb("Explain Newton's second law"), false);
-  assert.equal(shouldSearchWeb("What is electric current?"), false);
+  assert.equal(shouldSearchWeb("Explain Newton's second law"), true);
+  assert.equal(shouldSearchWeb("What is electric current?"), true);
+  assert.equal(shouldSearchWeb("How does photosynthesis work?"), true);
+  assert.equal(shouldSearchWeb("Compare mitosis and meiosis"), true);
+  assert.equal(shouldSearchWeb("How are you?"), false);
+  assert.equal(shouldSearchWeb("What do you think of my poem?"), false);
+  assert.equal(shouldSearchWeb("What is 24 * 8?"), false);
+  assert.equal(shouldSearchWeb("How do I organize my desk?"), false);
 });
 
 test("blocks restricted queries before either provider is contacted", async () => {
@@ -64,6 +70,7 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
   assert.equal(result.searchSuggestionsHtml, "<div>Google Search suggestions</div>");
   assert.match(formatWebContext(result.results), /multiple independent domains/);
   assert.match(formatWebContext(result.results), /Provider: Google Search/);
+  assert.match(formatWebContext(result.results, "Google's grounded research synthesis."), /grounded research synthesis/);
 });
 
 test("uses Tavily keyless mode when Google grounding credentials are absent", async () => {
