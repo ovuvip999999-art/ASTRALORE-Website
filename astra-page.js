@@ -2118,6 +2118,111 @@ function renderAnswer(container, text) {
     input.focus();
   });
 
+  const allConversationsDialog = document.getElementById("astraAllConversationsDialog");
+  const allConversationsOpen = document.getElementById("astraAllConversationsOpen");
+  const allConversationsClose = document.getElementById("astraAllConversationsClose");
+  const allConversationsSearch = document.getElementById("astraAllConversationsSearch");
+  const allConversationsList = document.getElementById("astraAllConversationsList");
+  let allConversationSearchRun = 0;
+
+  async function refreshAllConversations() {
+    if (!allConversationsList) return;
+    const run = ++allConversationSearchRun;
+    const query = allConversationsSearch ? allConversationsSearch.value.trim() : "";
+    allConversationsList.replaceChildren();
+    try {
+      let items = [];
+      if (cloudReady && window.ASTRACloud) {
+        const conversations = await window.ASTRACloud.listConversations();
+        if (query) {
+          const matches = await window.ASTRACloud.searchMessages(query);
+          const ids = new Set(matches.map(item => item.conversation_id));
+          items = conversations.filter(item => ids.has(item.id) || item.title.toLowerCase().includes(query.toLowerCase()));
+        } else {
+          items = conversations;
+        }
+      } else if (window.ASTRAMemory) {
+        items = window.ASTRAMemory.searchConversations(query);
+      }
+      if (run !== allConversationSearchRun) return;
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.className = "archive-empty";
+        empty.textContent = query ? "No conversations match your search." : "No saved conversations yet.";
+        allConversationsList.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "all-conversation-item" + ((cloudReady ? item.id === cloudConversation?.id : item.id === window.ASTRAMemory?.getCurrentConversationId()) ? " active" : "");
+        if (cloudReady) button.dataset.cloudConversationId = item.id;
+        else button.dataset.conversationId = item.id;
+        const details = document.createElement("span");
+        details.className = "all-conversation-details";
+        const title = document.createElement("strong");
+        title.textContent = item.title || "Conversation";
+        const preview = document.createElement("small");
+        preview.textContent = cloudReady ? "Saved to your ASTRA account" : ((item.messages || []).find(message => message.role === "user")?.content || "Saved on this device").replace(/\s+/g, " ").slice(0, 110);
+        details.append(title, preview);
+        const date = document.createElement("time");
+        date.textContent = new Date(cloudReady ? item.updated_at : item.updatedAt).toLocaleDateString();
+        button.append(details, date);
+        allConversationsList.appendChild(button);
+      });
+    } catch (error) {
+      if (run !== allConversationSearchRun) return;
+      const message = document.createElement("p");
+      message.className = "archive-empty";
+      message.textContent = "Couldn't load conversations: " + (error.message || "Please try again.");
+      allConversationsList.appendChild(message);
+    }
+  }
+
+  if (allConversationsOpen && allConversationsDialog) {
+    allConversationsOpen.addEventListener("click", () => {
+      allConversationsDialog.showModal();
+      refreshAllConversations();
+      if (document.body.classList.contains("astra-menu-open")) {
+        document.body.classList.remove("astra-menu-open");
+        const toggle = document.getElementById("astraMenuToggle");
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+  if (allConversationsClose) allConversationsClose.addEventListener("click", () => allConversationsDialog?.close());
+  if (allConversationsSearch) allConversationsSearch.addEventListener("input", refreshAllConversations);
+  if (allConversationsDialog) allConversationsDialog.addEventListener("click", event => {
+    if (event.target === allConversationsDialog) allConversationsDialog.close();
+  });
+  if (allConversationsList) allConversationsList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-cloud-conversation-id], [data-conversation-id]");
+    if (!button || busy) return;
+    try {
+      if (button.dataset.cloudConversationId && window.ASTRACloud) {
+        cloudConversation = (await window.ASTRACloud.listConversations()).find(item => item.id === button.dataset.cloudConversationId) || null;
+        if (!cloudConversation) throw new Error("Conversation not found.");
+        history = await window.ASTRACloud.loadMessages(cloudConversation.id);
+      } else if (button.dataset.conversationId && window.ASTRAMemory) {
+        cloudConversation = null;
+        history = window.ASTRAMemory.openConversation(button.dataset.conversationId) || [];
+      } else return;
+      currentDocument = null;
+      chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+      history.slice(-100).forEach((item, offset) => {
+        const index = history.length - Math.min(history.length, 100) + offset;
+        renderStoredMessage(item, index);
+      });
+      if (welcome) welcome.hidden = history.length > 0;
+      if (cloudReady) await refreshCloudArchive();
+      else renderArchive();
+      allConversationsDialog.close();
+      input.focus();
+    } catch (error) {
+      if (status) status.textContent = "COULD NOT OPEN CHAT · " + (error.message || "PLEASE TRY AGAIN");
+    }
+  });
+
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
