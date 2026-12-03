@@ -4,7 +4,7 @@ const VALID_RATIOS = new Set(["1:1", "9:16", "16:9"]);
 export function isImageIntentCandidate(message) {
   if (typeof message !== "string") return false;
   const value = message.trim();
-  if (value.length < 5 || value.length > 800 || !IMAGE_TARGET.test(value)) return false;
+  if (value.length < 5 || value.length > 800) return false;
 
   const explicitAction = /^(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce|turn|convert)\b/i.test(value) ||
     /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
