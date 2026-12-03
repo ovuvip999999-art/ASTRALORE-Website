@@ -33,7 +33,7 @@ No API key or payment secret is required by this Worker. Keep the Cloudflare acc
 - Request size and message lengths are capped; response length is limited.
 - No third-party API key is stored in the repository or browser.
 - This is a starter backend, not a complete abuse-prevention system. Public launch should include rate limiting and monitoring.
-- The model answers from its model knowledge and conversation context. It does not yet search the web or have a curated, verified ASTRALORE video catalogue.
+- The model answers from its model knowledge and conversation context. The preview research pipeline now automatically searches factual and educational questions when the user's network.read permission is available; Google Search Grounding requires the separate server-side GOOGLE_GEMINI_API_KEY secret, with Tavily keyless search as a fallback.
 - Do not send personal or sensitive information to ASTRA.
 
 Official setup guide: https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/
