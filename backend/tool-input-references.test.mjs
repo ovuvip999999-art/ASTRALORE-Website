@@ -18,6 +18,7 @@ function chainedRegistry({ privateSource = false, accepts = true, missingOutput 
     sideEffect: false,
     enabled: true,
     chainableOutput: !privateSource,
+    chainablePaths: ["repositories.0.owner", "repositories.0.repo"],
     validateInput: input => typeof input?.query === "string" ? { query: input.query } : null,
     handler: async () => missingOutput
       ? { status: "unavailable", repositories: [] }
@@ -124,4 +125,21 @@ test("deterministic GitHub intent creates a chain only when top-result inspectio
     searchRequested: false,
     query: "Search GitHub repositories about astronomy education"
   }).steps.length, 1);
+});
+
+test("rejects fields outside the source tool's explicit path allowlist", () => {
+  const { registry } = chainedRegistry();
+  const unapprovedPath = {
+    steps: [
+      { tool: "public_search", input: { query: "astronomy tools" } },
+      {
+        tool: "public_details",
+        input: {
+          owner: { $from: { step: 0, path: "repositories.0.description" } },
+          repo: { $from: { step: 0, path: "repositories.0.repo" } }
+        }
+      }
+    ]
+  };
+  assert.equal(validateToolPlan(unapprovedPath, registry).ok, false);
 });
