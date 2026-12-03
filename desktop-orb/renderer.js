@@ -117,17 +117,20 @@ async function startVoiceCapture() {
     }
   }, { once: true });
   mediaRecorder.start(250);
-  setVoiceStatus("Listening — tap STOP when finished. Maximum 20 seconds.", true);
+  setVoiceStatus("Listening — tap STOP when finished (20 sec max). Audio is sent to Cloudflare for transcription after you stop.", true);
   voiceTimeout = setTimeout(stopVoiceCapture, 20000);
 }
 function speakReply(text) {
   if (!voiceOutputEnabled || !("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
   window.speechSynthesis.cancel();
-  const spoken = String(text || "").replace(/\\[([^\\]]+)\\]\\([^)]+\\)/g, "$1")
-    .replace(/[\\`*_#>]/g, " ").slice(0, 3500);
+  const spoken = String(text || "").replaceAll("`", "").replaceAll("*", "").replaceAll("_", "").replaceAll("#", "").replaceAll(">", " ").slice(0, 3500);
   if (!spoken.trim()) return;
   const utterance = new SpeechSynthesisUtterance(spoken);
-  utterance.lang = /[\\u0900-\\u097F]/.test(spoken) ? "hi-IN" : "en-IN";
+  const hasHindi = Array.from(spoken).some(character => {
+    const code = character.codePointAt(0);
+    return code >= 0x0900 && code <= 0x097F;
+  });
+  utterance.lang = hasHindi ? "hi-IN" : "en-IN";
   const voices = window.speechSynthesis.getVoices();
   const preferred = voices.find(voice => voice.lang.toLowerCase() === utterance.lang.toLowerCase()) ||
     voices.find(voice => voice.lang.toLowerCase().startsWith(utterance.lang.slice(0, 2))) ||
@@ -205,6 +208,7 @@ authForm.addEventListener("submit",async event=>{
 });
 chatForm.addEventListener("submit",async event=>{
   event.preventDefault(); const text=messageInput.value.trim(); if(!text||busy)return;
+  window.speechSynthesis?.cancel();
   busy=true; cancelButton.hidden=false; sendButton.disabled=true; messageInput.value=""; addMessage(text,"user");
   const waiting=document.createElement("div"); waiting.className="message bot"; waiting.textContent="ASTRA is thinking…"; messages.append(waiting);
   try { const result=await window.astraDesktop.send(text); waiting.remove(); addMessage(result.reply,"bot"); speakReply(result.reply); }
