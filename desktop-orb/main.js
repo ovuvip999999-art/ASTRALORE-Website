@@ -69,6 +69,9 @@ async function restoreSession() {
 
 async function requireSession() {
   if (!session?.access_token) throw new Error("Connect your ASTRA account first.");
+  if (session.expires_at && Date.now() >= session.expires_at * 1000 - 60000) {
+    await refreshSession(session.refresh_token);
+  }
   await supabase("/auth/v1/user", { method: "GET" });
 }
 
@@ -189,11 +192,17 @@ ipcMain.handle("astra:send", async (_event, message) => {
   await requireSession();
   await ensureConversation(clean);
   await saveMessage("user", clean);
-  const response = await fetch(API_URL, {
+  const requestBody = JSON.stringify({ message: clean, conversationId, history: [] });
+  const sendRequest = () => fetch(API_URL, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, Origin: APP_ORIGIN },
-    body: JSON.stringify({ message: clean, conversationId, history: [] })
+    body: requestBody
   });
+  let response = await sendRequest();
+  if (response.status === 401 && session?.refresh_token) {
+    await refreshSession(session.refresh_token);
+    response = await sendRequest();
+  }
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.error || "ASTRA could not respond (" + response.status + ").");
   if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("ASTRA returned an empty response.");
