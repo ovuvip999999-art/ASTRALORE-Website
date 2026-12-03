@@ -294,6 +294,17 @@
     <button type="button" id="astraConnectedAppsRefresh" class="memory-clear-button">REFRESH STATUS</button>
   </dialog>
 
+  <dialog class="astra-memory-dialog astra-logs-dialog" id="astraLogsDialog" aria-labelledby="astraLogsTitle">
+    <form method="dialog" class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">ASTRALORE INTELLIGENCE · LOCAL ACTIVITY HISTORY</span><h2 id="astraLogsTitle">ASTRA LOGS</h2></div>
+      <button class="memory-dialog-close" aria-label="Close logs">×</button>
+    </form>
+    <p class="memory-privacy-note">Saved activity from ASTRA responses, including search queries, tools, source links and timing. Logs are stored in this browser only and are not synced to your cloud account.</p>
+    <p id="astraLogsNotice" class="memory-notice" aria-live="polite"></p>
+    <div id="astraLogsList" class="astra-logs-list"></div>
+    <button type="button" id="astraLogsClear" class="memory-clear-button">CLEAR ALL LOGS</button>
+  </dialog>
+
   <dialog class="astra-document-dialog" id="astraDocumentDialog" aria-labelledby="astraDocumentTitle">
     <div class="document-editor-head">
       <div><span class="memory-dialog-kicker">ASTRALORE DOCUMENT WORKSPACE</span><h2 id="astraDocumentTitle">DOCUMENT EDITOR</h2></div>
