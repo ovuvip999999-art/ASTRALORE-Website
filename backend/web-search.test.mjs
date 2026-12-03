@@ -1,13 +1,17 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { formatWebContext, isRestrictedWebSearchQuery, searchWeb, shouldSearchWeb } from "./web-search.mjs";
+import { formatWebContext, isExplicitWebSearch, isRestrictedWebSearchQuery, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 
 function jsonResponse(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 }
 
 test("routes explicit Google/web requests and current-information questions to research", () => {
+  assert.equal(isExplicitWebSearch("Search Google for the latest NASA Artemis update"), true);
+  assert.equal(isExplicitWebSearch("Search Google and the web for the latest NASA Artemis update"), true);
+  assert.equal(isExplicitWebSearch("Explain how Google search works"), false);
   assert.equal(shouldSearchWeb("Search Google for the latest NASA Artemis update"), true);
+  assert.equal(shouldSearchWeb("Search Google and the web for the latest NASA Artemis update"), true);
   assert.equal(shouldSearchWeb("Search the web for current climate research"), true);
   assert.equal(shouldSearchWeb("What is the current price of gold?"), true);
   assert.equal(shouldSearchWeb("Explain Newton's second law"), false);
