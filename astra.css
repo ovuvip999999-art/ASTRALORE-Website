@@ -114,3 +114,16 @@
 .astra-plugin-save{padding:8px 12px;border:1px solid #9d82e4;border-radius:7px;background:#8c6bd52b;color:#eee;font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
 .astra-plugin-save:disabled{opacity:.5;cursor:wait}
 .astra-plugins-dialog .memory-clear-button{width:100%}
+
+
+/* ASTRA action approval review */
+.astra-approvals-section{margin:22px 0 4px;padding-top:18px;border-top:1px solid #ffffff20}
+.astra-approvals-heading h3{margin:6px 0;color:var(--text,#fff);font:600 13px 'DM Mono',monospace;letter-spacing:1px}
+.astra-approvals-list{display:grid;gap:10px;margin:12px 0}
+.astra-approval-card{padding:13px;border:1px solid #b69af044;border-radius:11px;background:#8c6bd512}
+.astra-approval-card h4{margin:0;color:var(--text,#fff);font:600 12px 'Manrope',sans-serif}
+.astra-approval-expiry{color:#d8c58b;font:9px 'DM Mono',monospace;white-space:nowrap}
+.astra-approval-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.astra-approval-actions button{padding:8px 11px;border:1px solid #a68ce0;border-radius:7px;background:#8c6bd52b;color:#f4efff;font:10px 'DM Mono',monospace;cursor:pointer}
+.astra-approval-actions button:last-child{border-color:#ffffff35;background:#ffffff08;color:#c8c4d1}
+.astra-approval-actions button:disabled{opacity:.5;cursor:wait}
