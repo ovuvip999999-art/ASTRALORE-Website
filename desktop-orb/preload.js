@@ -10,5 +10,6 @@ contextBridge.exposeInMainWorld("astraDesktop", Object.freeze({
   load: () => ipcRenderer.invoke("astra:load"),
   signIn: credentials => ipcRenderer.invoke("astra:signin", credentials),
   signOut: () => ipcRenderer.invoke("astra:signout"),
-  send: message => ipcRenderer.invoke("astra:send", message)
+  send: message => ipcRenderer.invoke("astra:send", message),
+  cancel: () => ipcRenderer.send("astra:cancel")
 }));
