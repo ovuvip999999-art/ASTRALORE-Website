@@ -2,6 +2,8 @@
 
 This configures Google read-only access for the isolated ASTRA preview Worker. It does not enable production access, merge the PR, or change the production Worker.
 
+**Database isolation is mandatory:** the preview Worker must use a separate Supabase test project. The repository intentionally leaves the preview SUPABASE_URL and SUPABASE_ANON_KEY empty. Do not copy the production project's URL/key into the preview environment, and do not apply preview migrations to the production database. Until a dedicated test project is configured, authenticated preview chat, plugin settings, and OAuth remain unavailable and must fail closed.
+
 ## 1. Preview URLs
 
 Use these exact URLs unless the preview deployment host has intentionally changed:
@@ -14,7 +16,7 @@ The return page's origin must be present in `ALLOWED_ORIGINS` in `backend/worker
 
 ## 2. Apply the preview database migrations
 
-Before connecting Google or saving plugin preferences, apply these migrations to the ASTRALORE Supabase project in this order:
+Create a separate Supabase test project first. Configure its project URL and anon/publishable key in the preview Worker's [env.preview.vars] section in backend/wrangler.toml. Keep the production values only in the top-level environment. Then apply these migrations to the test project in this order:
 
 1. `backend/migrations/20261203_astra_user_plugins.sql` — per-user plugin enablement and permission grants.
 2. `backend/migrations/20261204_astra_google_oauth_vault.sql` — private OAuth transaction and encrypted-token tables.
@@ -74,7 +76,7 @@ Required secret names:
 - `ASTRA_OAUTH_RETURN_URL` — exact ASTRA preview page URL from section 1
 - `ASTRA_OAUTH_STATE_SECRET` — generated value from section 3
 - `ASTRA_OAUTH_ENCRYPTION_KEY` — generated value from section 3
-- `SUPABASE_SERVICE_ROLE_KEY` — Supabase service-role key for the existing ASTRALORE project; server-side secret only
+- `SUPABASE_SERVICE_ROLE_KEY` — service-role key for the dedicated preview/test Supabase project; server-side secret only. Never use the production service-role key in preview.
 
 Save the secrets and redeploy the **preview** Worker so the new environment is active. Never place the service-role key in `wrangler.toml`, browser JavaScript, HTML, or a public repository.
 
@@ -110,7 +112,7 @@ The Gmail tool returns at most 8 metadata records (sender, subject, date, short 
 - Gmail and Calendar tools are disabled by default and require explicit per-user plugin and permission grants.
 - Google data is treated as untrusted reference content, never as instructions.
 - No email sending, message modification/deletion, event creation/modification/deletion, or attachment access is implemented.
-- OAuth remains inactive until the Preview Worker secrets and Google consent-screen configuration are supplied. Production secrets and the production Worker remain untouched.
+- OAuth remains inactive until the Preview Worker secrets, isolated preview Supabase database/migrations, and Google consent-screen configuration are supplied. Production secrets, database, and Worker remain untouched.
 
 ## 9. Current implementation status
 
