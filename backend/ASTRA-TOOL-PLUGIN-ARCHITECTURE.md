@@ -35,14 +35,11 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 
 - Broad autonomous planning across arbitrary capabilities. Model assistance is currently limited to refining/reordering the deterministic read-only candidate tools for compound requests; single-tool requests remain deterministic and planner failures fall back safely.
 - Additional reviewed tools for document operations, coding workflows, and approved connected services.
-- Action-specific approval records and approval UI for future side-effecting plugins.
 - Third-party plugin installation. The current manager intentionally exposes only built-in tools registered in trusted server code.
-- Action-specific approval records and confirmation UI for future side-effecting plugins.
-- Third-party plugin installation; only reviewed built-in tools are supported.
 
 ## Next stages
 
-1. Add action-specific approval records and confirmation UI before introducing any side-effecting tool.
+1. Register reviewed side-effect tools only after provider scopes, validators, idempotency, and user-facing summaries are defined.
 2. Review additional built-in tools before registering them; third-party code installation is not supported.
 3. Build the guided model-project workspace without arbitrary code execution or untrusted model hosting.
 
@@ -92,3 +89,15 @@ No production deployment or merge is authorized by this architecture work.
 - Explicit requests such as "Search GitHub repositories about astronomy education and inspect the top result" now run a two-step search → metadata inspection workflow. The search result contributes only its allowlisted owner and repository-name fields.
 - Plans remain capped at three steps, read-only, permission-scoped, and bounded by existing per-tool time/output limits. No arbitrary code, recursive agent loop, private-data forwarding, repository source download, or side effect is introduced.
 - The dedicated test suite covers successful chaining, private-source rejection, destination opt-in, forward/prototype/malformed references, failed predecessor handling, and deterministic intent routing.
+
+## Action-specific approval checkpoint
+
+- `backend/action-approvals.mjs` canonicalizes the exact tool ID and normalized input, hashes them with SHA-256, creates a five-minute approval draft, verifies a consumed approval against the same user/tool/input, and exposes only safe card fields to the browser.
+- The tool registry no longer accepts a generic `approved: true` flag. Side-effect execution requires a consumed approval object whose tool ID and action hash exactly match the validated input, plus the tool's normal permission grants.
+- Side-effect tools must provide a trusted `approvalSummary(input)` function. The summary is rendered with DOM `textContent`; the browser never receives the private action payload or hash.
+- Authenticated Worker routes support creating a pending request, listing the user's unexpired requests, confirming, and cancelling. Confirmation claims the pending row with one conditional database update before execution, preventing concurrent double execution.
+- The Supabase migration adds owner-only RLS, immutable action details, a short expiry bound, a single pending-to-consumed/cancelled transition, and explicit authenticated grants. Anonymous access is revoked.
+- ASTRA's Plugins dialog now includes a pending-approval panel. Confirm requires a second browser confirmation showing the exact trusted summary; cancel is available without executing anything.
+- No side-effect tool is currently registered. Therefore the panel will remain empty until a reviewed provider action is added; this milestone establishes the guardrail before that happens, not a claim that email/calendar writes are live.
+- Apply `backend/migrations/20261203_astra_action_approvals.sql` to the ASTRALORE Supabase project before enabling a side-effect tool. This repository change does not apply the migration or deploy the Worker.
+- Do not add a side-effect tool unless its plugin defaults disabled, its permissions are minimal, its input is normalized before approval creation, and its action is executed only through the approval claim path.
