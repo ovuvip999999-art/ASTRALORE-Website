@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createAstraToolRegistry, createToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
+import { actionFingerprint } from "./action-approvals.mjs";
 
 test("registers and describes only enabled tools without exposing handlers", () => {
   const registry = createToolRegistry();
@@ -49,20 +50,50 @@ test("rejects duplicate ids and invalid permission declarations", () => {
   assert.throws(() => registry.register({ ...definition, id: "bad", permissions: ["root.access"] }));
 });
 
-test("enforces permission grants and explicit approval for side effects", async () => {
+test("requires exact consumed approval and permissions for side effects", async () => {
   const registry = createToolRegistry();
   registry.register({
     id: "send_message", name: "Send message", description: "Sends a message.",
     permissions: ["network.write"], sideEffect: true, enabled: true,
-    validateInput: input => input && typeof input.text === "string" ? input : null,
+    approvalSummary: input => "Send a message to " + input.to,
+    validateInput: input => input && typeof input.text === "string" && typeof input.to === "string"
+      ? { text: input.text, to: input.to } : null,
     handler: async () => "sent"
   });
-  assert.equal((await registry.execute("send_message", { text: "hello" }, { permissions: ["network.write"] })).ok, false);
-  assert.equal((await registry.execute("send_message", { text: "hello" }, { approved: true })).ok, false);
-  const result = await registry.execute("send_message", { text: "hello" }, {
-    approved: true, permissions: ["network.write"]
+  const input = { text: "hello", to: "person@example.test" };
+  assert.equal((await registry.execute("send_message", input, { permissions: ["network.write"] })).ok, false);
+  assert.equal((await registry.execute("send_message", input, { approved: true, permissions: ["network.write"] })).ok, false);
+  const actionHash = await actionFingerprint("send_message", input);
+  assert.equal((await registry.execute("send_message", input, {
+    approval: { toolId: "send_message", actionHash, consumed: true },
+    permissions: []
+  })).ok, false);
+  assert.equal((await registry.execute("send_message", { ...input, text: "changed" }, {
+    approval: { toolId: "send_message", actionHash, consumed: true },
+    permissions: ["network.write"]
+  })).ok, false);
+  const result = await registry.execute("send_message", input, {
+    approval: { toolId: "send_message", actionHash, consumed: true },
+    permissions: ["network.write"]
   });
   assert.equal(result.ok, true);
+});
+
+test("prepares approval summaries only for validated side-effect tools", () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "send_message", name: "Send message", description: "Sends a message.",
+    permissions: ["network.write"], sideEffect: true, enabled: true,
+    approvalSummary: input => "Send a message to " + input.to,
+    validateInput: input => input && typeof input.to === "string" ? { to: input.to } : null,
+    handler: async () => "sent"
+  });
+  const prepared = registry.prepareApproval("send_message", { to: "person@example.test" });
+  assert.equal(prepared.ok, true);
+  assert.equal(prepared.summary, "Send a message to person@example.test");
+  assert.deepEqual(prepared.tool.permissions, ["network.write"]);
+  assert.equal(registry.prepareApproval("send_message", { to: 12 }).ok, false);
+  assert.equal(registry.prepareApproval("missing", {}).ok, false);
 });
 
 test("validates inputs, fails closed for missing tools and caps oversized output", async () => {
