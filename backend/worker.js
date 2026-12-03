@@ -672,8 +672,12 @@ async function handleActionApprovals(request, env, origin, pathname) {
     if (!result.ok) return json({ error: result.error || "The approved action could not be completed." }, 409, origin);
     return json({ executed: true, tool: row.tool_id, result: result.output ?? null }, 200, origin);
   } catch (error) {
-    console.error("ASTRA action approval failed", String(error?.message || error).slice(0, 140));
-    return json({ error: "ASTRA could not complete the approval request. Please retry." }, 503, origin);
+    const detail = String(error?.message || "");
+    console.error("ASTRA action approval failed", detail.slice(0, 140));
+    const message = detail.includes("Approval storage")
+      ? "Action approval storage is not ready. Apply the ASTRA action approvals database migration before enabling side-effect tools."
+      : "ASTRA could not complete the approval request. Please retry.";
+    return json({ error: message }, 503, origin);
   }
 }
 
