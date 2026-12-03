@@ -12,9 +12,10 @@ project. The project has `pgcrypto` installed in the `extensions` schema.
 Migrations 0024/0025 created the presence/auth tables and RPCs, but their
 enrollment-code functions used unqualified pgcrypto calls while restricting
 `search_path` to `public, pg_temp`. Migration 0029 corrects these calls to
-`extensions.gen_random_bytes` and `extensions.digest`. **Do not issue
-enrollment codes or connect an ephemeral worker until migration 0029 has been
-applied and verified.** The live GPU inventory is still empty: no GPU has been
+`extensions.gen_random_bytes` and `extensions.digest`, and qualifies the
+`expires_at` enrollment-table column to avoid collision with the RPC's output
+column. **Do not issue enrollment codes or connect an ephemeral worker until
+migration 0029 has been applied and verified.** The live GPU inventory is still empty: no GPU has been
 registered or owner-enabled, no model profile has been approved, no enrollment
 code has been issued, and no worker has connected. Generation remains disabled.
 
