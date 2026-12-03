@@ -29,12 +29,12 @@ The prototype opens as a small always-on-top animated orb. Click it to expand th
 
 - Connection from this local UI to the ASTRA AI backend
 - Voice transcription and spoken AI replies
-- Wake-word detection ("Hey ASTRA")
-- Background microphone listening
-- Windows app launching or OS automation
+- Local wake-word detection for the custom phrase "Wake up ASTRA" (requires one-time model setup)
+- Background microphone listening only while the user has enabled ASTRA Voice Assistant
+- Windows startup registration and a tray menu for enable/disable/quit
 - Android floating orb
 
-The orb is currently a visual desktop-shell prototype. AI and voice integration are separate next steps. No microphone is activated automatically.
+The existing Orb, chat, transcription, and spoken-reply features are integrated. Wake-word listening is opt-in and remains off until the user enables it.
 
 
 ## ASTRA VOICE ASSISTANT · WAKE WORD
