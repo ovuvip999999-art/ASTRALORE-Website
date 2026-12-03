@@ -137,13 +137,17 @@ async function createOrbWindow() {
   });
   orbWindow.setAlwaysOnTop(true, "floating");
   orbWindow.setSkipTaskbar(true);
-  orbWindow.on("ready-to-show", () => orbWindow.show());
+  orbWindow.on("ready-to-show", () => {
+    orbWindow.setIgnoreMouseEvents(true, { forward: true });
+    orbWindow.show();
+  });
   orbWindow.on("closed", () => { orbWindow = null; });
   await orbWindow.loadFile(path.join(__dirname, "index.html"));
 }
 
 function expandWindow() {
   if (!orbWindow || orbWindow.isDestroyed()) return;
+  orbWindow.setIgnoreMouseEvents(false);
   if (!savedOrbPosition) {
     const [x, y] = orbWindow.getPosition();
     savedOrbPosition = { x, y };
@@ -169,6 +173,7 @@ function collapseWindow() {
   savedOrbPosition = null;
   orbWindow.setAlwaysOnTop(true, "floating");
   orbWindow.show();
+  orbWindow.setIgnoreMouseEvents(true, { forward: true });
 }
 
 ipcMain.on("astra-orb:drag-start", (_event, point) => {
@@ -181,6 +186,12 @@ ipcMain.on("astra-orb:drag-move", (_event, point) => {
   orbWindow.setPosition(Math.round(dragOrigin.windowX + point.x - dragOrigin.pointerX), Math.round(dragOrigin.windowY + point.y - dragOrigin.pointerY));
 });
 ipcMain.on("astra-orb:drag-end", () => { dragOrigin = null; });
+ipcMain.on("astra-orb:set-ignore", (event, ignore) => {
+  if (!orbWindow || orbWindow.isDestroyed() || event.sender !== orbWindow.webContents) return;
+  const [width, height] = orbWindow.getSize();
+  if (ignore && (width > WINDOW_SIZE || height > WINDOW_SIZE)) return;
+  orbWindow.setIgnoreMouseEvents(Boolean(ignore), ignore ? { forward: true } : undefined);
+});
 ipcMain.on("astra-orb:expand", expandWindow);
 ipcMain.on("astra-orb:collapse", collapseWindow);
 ipcMain.on("astra:cancel", () => { activeChatController?.abort(); });
