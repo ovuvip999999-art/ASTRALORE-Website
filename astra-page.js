@@ -36,7 +36,7 @@
   let queuedVoiceTranscript = "";
   let activeAttachment = null;
   let currentDocument = null;
-  let signedIn = document.body.dataset.authenticated === "true";
+  let signedIn = window.ASTRA_AUTH_MODE === "local" || document.body.dataset.authenticated === "true";
 
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
@@ -2010,15 +2010,15 @@ function renderAnswer(container, text) {
   });
 
   window.addEventListener("astra-auth-ready", event => {
-    signedIn = !!event.detail?.user;
-    if (signedIn) {
+    signedIn = window.ASTRA_AUTH_MODE === "local" || !!event.detail?.user;
+    if (signedIn && window.ASTRASupabase) {
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     }
   });
   window.addEventListener("astra-auth-changed", event => {
-    signedIn = !!event.detail?.user;
-    if (signedIn) {
+    signedIn = window.ASTRA_AUTH_MODE === "local" || !!event.detail?.user;
+    if (signedIn && window.ASTRASupabase) {
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
