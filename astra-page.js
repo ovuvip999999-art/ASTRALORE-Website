@@ -2020,7 +2020,7 @@ function renderAnswer(container, text) {
     signedIn = !!event.detail?.user;
     if (signedIn) {
       initializeCloudArchive();
-      if (pluginsDialog?.open) refreshPluginCatalog();
+      if (pluginsDialog?.open) { refreshPluginCatalog(); refreshApprovals(); }
     } else {
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
