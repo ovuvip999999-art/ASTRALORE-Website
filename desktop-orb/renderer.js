@@ -281,7 +281,13 @@ window.astraDesktop?.onWakeDetected?.(async () => {
   }
   try { await startVoiceCapture(true); }
   catch (error) {
+    autoVoiceTurn = false;
     setVoiceStatus(error.message || "ASTRA COULD NOT START THE MICROPHONE");
     window.astraDesktop?.resumeWake();
   }
+});
+
+window.astraDesktop?.onWakeIdle?.(() => {
+  shell.hidden = true;
+  orb.hidden = false;
 });
