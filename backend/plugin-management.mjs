@@ -49,10 +49,12 @@ export function applyPluginPreferences(registry, rows = [], { settingsAvailable 
   const grantsByTool = {};
   for (const tool of known.values()) {
     const preference = preferences.get(tool.id);
-    const enabled = preference ? preference.enabled : tool.enabled;
-    const grants = preference
-      ? preference.grantedPermissions
-      : (settingsAvailable ? tool.permissions : []);
+    // External/account/device permissions are opt-in per account. A missing
+    // preference is not consent, even when the preference store is available.
+    const enabled = preference
+      ? preference.enabled
+      : (tool.permissions.length === 0 && tool.enabled);
+    const grants = preference ? preference.grantedPermissions : [];
     registry.setEnabled(tool.id, enabled && (settingsAvailable || tool.permissions.length === 0));
     grantsByTool[tool.id] = grants;
   }
