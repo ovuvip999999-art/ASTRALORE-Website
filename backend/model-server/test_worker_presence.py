@@ -71,7 +71,7 @@ class WorkerPresenceMigrationTests(unittest.TestCase):
         self.assertIn("for update of c", sql)
         self.assertEqual(sql.count("extensions.gen_random_bytes(32)"), 2)
         self.assertEqual(sql.count("extensions.digest(v_code, 'sha256')"), 2)
-        self.assertEqual(sql.count("set search_path = public, pg_temp"), 2)
+        self.assertEqual(sql.count("set search_path = public, pg_temp"), 3)
         self.assertIn("to service_role", sql)
         self.assertIn("from public, anon, authenticated", sql)
 
