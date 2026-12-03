@@ -1801,7 +1801,7 @@ function renderAnswer(container, text) {
         createdAt: new Date().toISOString(),
         conversationId: currentConversationKey(),
         prompt: String(message || "").slice(0, 2000),
-        items: safeLogItems(data.activity || currentActivityItems),
+        items: safeLogItems(Array.isArray(data.activity) && data.activity.length ? data.activity : currentActivityItems),
         firstTokenMs,
         totalResponseMs
       });
@@ -1843,14 +1843,16 @@ function renderAnswer(container, text) {
         }
       }
     } catch (error) {
-      saveAstraLog({ id: (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now()), createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
+      const errorLogId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now());
+      saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
       typing.remove();
       const visibleError = queueAssistantPersisted
         ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
         : (error.message || "Connection interrupted. Please try again.");
-      addMessage(visibleError, "bot");
+      const errorBubble = addMessage(visibleError, "bot");
+      errorBubble.dataset.astraLogId = errorLogId;
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
       }
