@@ -1,31 +1,18 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 
-const ORB_SIZE = 112;
-const PANEL_WIDTH = 520;
-const PANEL_HEIGHT = 680;
-
+const WINDOW_SIZE = 112;
 let orbWindow = null;
-
-function resizeOrb(expanded) {
-  if (!orbWindow || orbWindow.isDestroyed()) return;
-  if (expanded) {
-    orbWindow.setResizable(true);
-    orbWindow.setMinimumSize(420, 560);
-    orbWindow.setSize(PANEL_WIDTH, PANEL_HEIGHT, true);
-  } else {
-    orbWindow.setSize(ORB_SIZE, ORB_SIZE, true);
-    orbWindow.setMinimumSize(ORB_SIZE, ORB_SIZE);
-    orbWindow.setResizable(false);
-  }
-}
+let dragOrigin = null;
 
 function createOrbWindow() {
   orbWindow = new BrowserWindow({
-    width: ORB_SIZE,
-    height: ORB_SIZE,
-    minWidth: ORB_SIZE,
-    minHeight: ORB_SIZE,
+    width: WINDOW_SIZE,
+    height: WINDOW_SIZE,
+    minWidth: WINDOW_SIZE,
+    minHeight: WINDOW_SIZE,
+    maxWidth: WINDOW_SIZE,
+    maxHeight: WINDOW_SIZE,
     resizable: false,
     frame: false,
     transparent: true,
@@ -50,9 +37,21 @@ function createOrbWindow() {
   orbWindow.loadFile(path.join(__dirname, "index.html"));
 }
 
-ipcMain.on("astra-orb:expand", () => resizeOrb(true));
-ipcMain.on("astra-orb:collapse", () => resizeOrb(false));
-ipcMain.on("astra-orb:close", () => orbWindow?.close());
+ipcMain.on("astra-orb:drag-start", (_event, point) => {
+  if (!orbWindow || !point) return;
+  const [x, y] = orbWindow.getPosition();
+  dragOrigin = { windowX: x, windowY: y, pointerX: point.x, pointerY: point.y };
+});
+
+ipcMain.on("astra-orb:drag-move", (_event, point) => {
+  if (!orbWindow || !dragOrigin || !point) return;
+  orbWindow.setPosition(
+    Math.round(dragOrigin.windowX + point.x - dragOrigin.pointerX),
+    Math.round(dragOrigin.windowY + point.y - dragOrigin.pointerY)
+  );
+});
+
+ipcMain.on("astra-orb:drag-end", () => { dragOrigin = null; });
 
 app.whenReady().then(createOrbWindow);
 app.on("activate", () => {
