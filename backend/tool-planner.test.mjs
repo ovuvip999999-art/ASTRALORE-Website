@@ -21,7 +21,7 @@ function registryWithTools() {
   });
   registry.register({
     id: "send_email", name: "Send email", description: "Sends an email.",
-    permissions: ["network.write"], sideEffect: true, enabled: true,
+    permissions: ["network.write"], sideEffect: true, enabled: false,
     validateInput: input => typeof input?.to === "string" ? input : null,
     handler: async () => "sent"
   });

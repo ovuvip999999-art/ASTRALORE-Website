@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=31.0">
+  <link rel="stylesheet" href="astra-page.css?v=32.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -272,6 +272,16 @@
     <p id="astraPluginsStatus" class="memory-notice" aria-live="polite">Sign in to load your plugin settings.</p>
     <div id="astraPluginsList" class="astra-plugins-list"></div>
     <button type="button" id="astraPluginsRefresh" class="memory-clear-button">REFRESH PLUGINS</button>
+    <section class="astra-approvals-section" aria-labelledby="astraApprovalsTitle">
+      <div class="astra-approvals-heading">
+        <span class="memory-dialog-kicker">USER CONTROL · ONE-TIME ACTION REVIEW</span>
+        <h3 id="astraApprovalsTitle">PENDING ACTION APPROVALS</h3>
+      </div>
+      <p class="memory-privacy-note">ASTRA must show the exact action before it runs. Approvals expire after five minutes and can only be used once. Read-only tools do not need this approval.</p>
+      <p id="astraApprovalsStatus" class="memory-notice" aria-live="polite">Sign in to check pending approvals.</p>
+      <div id="astraApprovalsList" class="astra-approvals-list"></div>
+      <button type="button" id="astraApprovalsRefresh" class="memory-clear-button">REFRESH APPROVALS</button>
+    </section>
   </dialog>
 
 
@@ -369,7 +379,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
-  <script src="astra-page.js?v=21.0"></script>
+  <script src="astra-page.js?v=22.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>

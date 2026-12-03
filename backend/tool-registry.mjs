@@ -1,3 +1,4 @@
+import { actionFingerprint } from "./action-approvals.mjs";
 const TOOL_ID = /^[a-z][a-z0-9_]{1,47}$/;
 const VALID_PERMISSION = /^(network\.read|network\.write|files\.read|files\.write|device\.read|device\.control|account\.read|account\.write)$/;
 const MAX_TOOL_OUTPUT = 12000;
@@ -27,6 +28,7 @@ function validateToolDefinition(definition) {
     throw new TypeError("Tool chaining paths are invalid.");
   }
   if (typeof definition.sideEffect !== "boolean" || typeof definition.enabled !== "boolean" ||
+      (definition.sideEffect && definition.enabled) ||
       typeof definition.validateInput !== "function" || typeof definition.handler !== "function") {
     throw new TypeError("Tool execution contract is incomplete.");
   }
@@ -48,6 +50,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       chainableOutput: definition.chainableOutput === true,
       chainablePaths: Object.freeze([...(definition.chainablePaths || [])]),
       acceptsChainedInput: definition.acceptsChainedInput === true,
+      approvalSummary: typeof definition.approvalSummary === "function" ? definition.approvalSummary : null,
       validateInput: definition.validateInput,
       handler: definition.handler
     });
@@ -67,7 +70,8 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
         enabled: tool.enabled,
         chainableOutput: tool.chainableOutput,
         chainablePaths: [...tool.chainablePaths],
-        acceptsChainedInput: tool.acceptsChainedInput
+        acceptsChainedInput: tool.acceptsChainedInput,
+        approvalRequired: tool.sideEffect
       }));
   }
 
@@ -92,12 +96,28 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     }
   }
 
+  function prepareApproval(id, input) {
+    const tool = tools.get(id);
+    if (!tool || !tool.enabled || !tool.sideEffect || typeof tool.approvalSummary !== "function") {
+      return { ok: false, error: "This action cannot request approval." };
+    }
+    try {
+      const normalized = tool.validateInput(input);
+      if (normalized === null || normalized === undefined) return { ok: false, error: "Tool input is invalid." };
+      const summary = tool.approvalSummary(normalized);
+      if (typeof summary !== "string" || !summary.trim() || summary.length > 500) {
+        return { ok: false, error: "A safe action summary could not be prepared." };
+      }
+      return { ok: true, tool: { id: tool.id, name: tool.name, sideEffect: true, permissions: [...tool.permissions], approvalSummary: tool.approvalSummary }, input: normalized, summary: summary.trim() };
+    } catch {
+      return { ok: false, error: "Tool input is invalid." };
+    }
+  }
+
   async function execute(id, input, context = {}) {
     const tool = tools.get(id);
     if (!tool || !tool.enabled) return { ok: false, error: "Tool is unavailable." };
-    if (tool.sideEffect && context.approved !== true) {
-      return { ok: false, error: "This tool requires explicit user approval." };
-    }
+
     const granted = new Set(Array.isArray(context.permissions) ? context.permissions : []);
     if (tool.permissions.some(permission => !granted.has(permission))) {
       return { ok: false, error: "Required tool permission has not been granted." };
@@ -110,6 +130,16 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     }
     if (normalized === null || normalized === undefined) {
       return { ok: false, error: "Tool input is invalid." };
+    }
+    if (tool.sideEffect) {
+      let fingerprint;
+      try { fingerprint = await actionFingerprint(id, normalized); } catch {
+        return { ok: false, error: "Approved action could not be verified." };
+      }
+      if (context.approval?.consumed !== true || context.approval?.toolId !== id ||
+          context.approval?.actionHash !== fingerprint) {
+        return { ok: false, error: "This exact action requires a valid, one-time user approval." };
+      }
     }
 
     const controller = new AbortController();
@@ -140,7 +170,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
     }
   }
 
-  return Object.freeze({ register, describe, setEnabled, validate, execute });
+  return Object.freeze({ register, describe, setEnabled, validate, prepareApproval, execute });
 }
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";

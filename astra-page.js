@@ -2013,17 +2013,20 @@ function renderAnswer(container, text) {
     signedIn = !!event.detail?.user;
     if (signedIn) {
       initializeCloudArchive();
-      if (pluginsDialog?.open) refreshPluginCatalog();
+      if (pluginsDialog?.open) { refreshPluginCatalog(); refreshApprovals(); }
     }
   });
   window.addEventListener("astra-auth-changed", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
       initializeCloudArchive();
-      if (pluginsDialog?.open) refreshPluginCatalog();
+      if (pluginsDialog?.open) { refreshPluginCatalog(); refreshApprovals(); }
     } else {
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+      pendingApprovals = [];
+      if (approvalsList) approvalsList.replaceChildren();
+      if (approvalsStatus) approvalsStatus.textContent = "SIGN IN TO CHECK ACTION APPROVALS";
       cloudReady = false;
       cloudConversation = null;
       history = [];
@@ -2208,6 +2211,10 @@ function renderAnswer(container, text) {
   const pluginsList = document.getElementById("astraPluginsList");
   const pluginsStatus = document.getElementById("astraPluginsStatus");
   const pluginsRefresh = document.getElementById("astraPluginsRefresh");
+  const approvalsList = document.getElementById("astraApprovalsList");
+  const approvalsStatus = document.getElementById("astraApprovalsStatus");
+  const approvalsRefresh = document.getElementById("astraApprovalsRefresh");
+  let pendingApprovals = [];
 
   async function pluginRequest(method = "GET", preference = null) {
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
@@ -2229,6 +2236,113 @@ function renderAnswer(container, text) {
     if (!response.ok) throw new Error(payload.error || "Could not update ASTRA plugins.");
     return payload.plugins || [];
   }
+
+
+  async function approvalRequest(path = "/approvals", method = "GET") {
+    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to manage action approvals.");
+    const response = await fetch(new URL(path, API_URL).href, {
+      method,
+      headers: { Accept: "application/json", Authorization: "Bearer " + token }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Action approval request failed.");
+    return payload;
+  }
+
+  function renderApprovals(approvals) {
+    pendingApprovals = Array.isArray(approvals) ? approvals : [];
+    if (!approvalsList) return;
+    approvalsList.replaceChildren();
+    if (!approvals.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No pending action requests. If a future plugin needs to change something outside ASTRA, it must appear here for your review first.";
+      approvalsList.appendChild(empty);
+      return;
+    }
+    pendingApprovals.forEach(approval => {
+      const card = document.createElement("article");
+      card.className = "astra-approval-card";
+      card.dataset.approvalId = approval.id;
+      const heading = document.createElement("div");
+      heading.className = "astra-plugin-heading";
+      const title = document.createElement("h4");
+      title.textContent = approval.toolName || approval.toolId || "Requested action";
+      const badge = document.createElement("span");
+      badge.className = "astra-approval-expiry";
+      const expires = Date.parse(approval.expiresAt);
+      badge.textContent = Number.isFinite(expires)
+        ? "EXPIRES " + new Date(expires).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+        : "EXPIRING SOON";
+      heading.append(title, badge);
+      const summary = document.createElement("p");
+      summary.className = "astra-plugin-description";
+      summary.textContent = approval.summary;
+      const actions = document.createElement("div");
+      actions.className = "astra-approval-actions";
+      const confirm = document.createElement("button");
+      confirm.type = "button";
+      confirm.dataset.approvalAction = "confirm";
+      confirm.textContent = "REVIEW & CONFIRM";
+      const cancel = document.createElement("button");
+      cancel.type = "button";
+      cancel.dataset.approvalAction = "cancel";
+      cancel.textContent = "CANCEL";
+      actions.append(confirm, cancel);
+      card.append(heading, summary, actions);
+      approvalsList.appendChild(card);
+    });
+  }
+
+  async function refreshApprovals() {
+    if (!approvalsStatus) return;
+    if (!signedIn) {
+      approvalsStatus.textContent = "SIGN IN TO CHECK ACTION APPROVALS";
+      if (approvalsList) approvalsList.replaceChildren();
+      return;
+    }
+    approvalsStatus.textContent = "CHECKING PENDING APPROVALS…";
+    if (approvalsRefresh) approvalsRefresh.disabled = true;
+    try {
+      const payload = await approvalRequest();
+      const approvals = Array.isArray(payload.approvals) ? payload.approvals : [];
+      renderApprovals(approvals);
+      approvalsStatus.textContent = approvals.length
+        ? approvals.length + " ACTION(S) WAITING FOR YOUR REVIEW"
+        : "NO PENDING ACTIONS · NOTHING HAS BEEN AUTHORIZED";
+    } catch (error) {
+      approvalsStatus.textContent = error.message || "COULD NOT LOAD ACTION APPROVALS";
+    } finally {
+      if (approvalsRefresh) approvalsRefresh.disabled = false;
+    }
+  }
+
+  if (approvalsRefresh) approvalsRefresh.addEventListener("click", refreshApprovals);
+  if (approvalsList) approvalsList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-approval-action]");
+    const card = button?.closest("[data-approval-id]");
+    if (!button || !card || button.disabled) return;
+    const summary = card.querySelector(".astra-plugin-description")?.textContent || "the requested action";
+    const action = button.dataset.approvalAction;
+    if (action === "confirm" && !window.confirm(
+      "Confirm this exact action?\\n\\n" + summary +
+      "\\n\\nThis approval is one-time and expires shortly. ASTRA cannot change the action after you confirm."
+    )) return;
+    button.disabled = true;
+    try {
+      const result = await approvalRequest("/approvals/" + encodeURIComponent(card.dataset.approvalId) + "/" + action, "POST");
+      if (approvalsStatus) approvalsStatus.textContent = action === "confirm"
+        ? (result.executed === true ? "ACTION COMPLETED · " + String(result.tool || "APPROVED TOOL") : "ACTION CONFIRMED")
+        : "ACTION REQUEST CANCELLED";
+      await refreshApprovals();
+    } catch (error) {
+      if (approvalsStatus) approvalsStatus.textContent = error.message || "ACTION APPROVAL FAILED";
+      button.disabled = false;
+    }
+  });
 
   function renderPluginCatalog(plugins) {
     if (!pluginsList) return;
@@ -2323,36 +2437,13 @@ function renderAnswer(container, text) {
         return;
       }
       refreshPluginCatalog();
+      refreshApprovals();
       if (typeof pluginsDialog.showModal === "function") pluginsDialog.showModal();
       else pluginsDialog.setAttribute("open", "");
     });
   }
 
   if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
-  if (pluginsList) pluginsList.addEventListener("click", async event => {
-    const save = event.target.closest("[data-plugin-save]");
-    if (!save) return;
-    const card = save.closest(".astra-plugin-card");
-    if (!card) return;
-    const enabled = card.querySelector("[data-plugin-enabled]");
-    const grantedPermissions = [...card.querySelectorAll("[data-plugin-permission]:checked")]
-      .map(input => input.dataset.pluginPermission);
-    save.disabled = true;
-    if (pluginsStatus) pluginsStatus.textContent = "SAVING " + save.dataset.pluginSave.toUpperCase() + "…";
-    try {
-      await pluginRequest("POST", {
-        toolId: save.dataset.pluginSave,
-        enabled: enabled?.checked === true,
-        grantedPermissions
-      });
-      await refreshPluginCatalog();
-      if (pluginsStatus) pluginsStatus.textContent = "PLUGIN SETTINGS SAVED";
-    } catch (error) {
-      if (pluginsStatus) pluginsStatus.textContent = error.message || "PLUGIN SETTINGS COULD NOT BE SAVED";
-      save.disabled = false;
-    }
-  });
-
 
   // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
   const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
