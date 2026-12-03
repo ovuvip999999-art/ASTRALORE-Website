@@ -171,6 +171,21 @@ ipcMain.on("astra-orb:expand", expandWindow);
 ipcMain.on("astra-orb:collapse", collapseWindow);
 
 ipcMain.handle("astra:status", async () => ({ connected: !!session?.access_token, email: session?.user?.email || "" }));
+ipcMain.handle("astra:load", async () => {
+  await requireSession();
+  const user = await supabase("/auth/v1/user", { method: "GET" });
+  const conversations = await supabase("/rest/v1/astra_conversations?select=id,title&user_id=eq." +
+    encodeURIComponent(user.id) + "&order=updated_at.desc&limit=1", { method: "GET" });
+  if (!Array.isArray(conversations) || !conversations[0]?.id) {
+    conversationId = null; sequenceNo = 0; return { messages: [] };
+  }
+  conversationId = conversations[0].id;
+  const rows = await supabase("/rest/v1/astra_messages?select=role,content,sequence_no&conversation_id=eq." +
+    encodeURIComponent(conversationId) + "&user_id=eq." + encodeURIComponent(user.id) +
+    "&order=sequence_no.asc&limit=100", { method: "GET" });
+  sequenceNo = rows.length ? Math.max(...rows.map(row => Number(row.sequence_no) || 0)) + 1 : 0;
+  return { messages: rows.filter(row => ["user", "assistant"].includes(row.role)).map(row => ({ role: row.role, content: row.content })) };
+});
 ipcMain.handle("astra:signin", async (_event, credentials) => {
   const email = String(credentials?.email || "").trim();
   const password = String(credentials?.password || "");
