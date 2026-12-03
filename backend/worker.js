@@ -662,7 +662,8 @@ export default {
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
       const contentType = (request.headers.get("Content-Type") || "").split(";")[0].toLowerCase();
-      if (!/^audio\\/(webm|ogg|wav|mp4|mpeg|x-m4a)$/.test(contentType)) {
+      const allowedAudioTypes = new Set(["audio/webm", "audio/ogg", "audio/wav", "audio/mp4", "audio/mpeg", "audio/x-m4a"]);
+      if (!allowedAudioTypes.has(contentType)) {
         return json({ error: "Unsupported microphone audio format." }, 415, origin);
       }
       const declaredLength = Number(request.headers.get("Content-Length") || 0);
