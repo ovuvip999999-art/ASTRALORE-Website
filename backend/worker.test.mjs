@@ -60,3 +60,15 @@ test("keeps the normal JSON error response for an invalid request", async () => 
   assert.equal(response.status, 400);
   assert.equal((await response.json()).error, "Invalid request.");
 });
+
+test("labels code-generation activity accurately before streaming code", async () => {
+  const request = new Request("https://astra.test/", {
+    method: "POST",
+    headers: { Origin: origin, "Content-Type": "application/json" },
+    body: JSON.stringify({ message: "Write a Python function to add two numbers", history: [] })
+  });
+  const response = await worker.fetch(request, { AI: makeAI() });
+  const body = await response.text();
+  assert.match(body, /"stage":"preparing_code"/);
+  assert.match(body, /Preparing your code response/);
+});
