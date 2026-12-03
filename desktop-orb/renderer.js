@@ -21,9 +21,14 @@ function beginDrag(event) {
   dragging = true; suppressNextClick = true; orb.classList.add("dragging");
   sendPoint(event, "dragStart");
 }
+orb.addEventListener("mouseenter", () => window.astraDesktop?.setMousePassthrough(false));
+orb.addEventListener("mouseleave", () => {
+  if (!pointerDown) window.astraDesktop?.setMousePassthrough(true);
+});
 orb.addEventListener("pointerdown", event => {
   if (event.button !== 0) return;
-  pointerDown = true; startPoint = { x: event.screenX, y: event.screenY }; orb.setPointerCapture(event.pointerId);
+  pointerDown = true; window.astraDesktop?.setMousePassthrough(false);
+  startPoint = { x: event.screenX, y: event.screenY }; orb.setPointerCapture(event.pointerId);
   if (moveMode) { beginDrag(event); return; }
   pressTimer = setTimeout(() => beginDrag(event), 380);
 });
@@ -36,6 +41,7 @@ function endPointer() {
   pointerDown=false; clearTimeout(pressTimer); pressTimer=null;
   if(dragging) window.astraDesktop?.dragEnd();
   dragging=false; startPoint=null; orb.classList.remove("dragging");
+  if (!orb.matches(":hover")) window.astraDesktop?.setMousePassthrough(true);
 }
 orb.addEventListener("pointerup", endPointer);
 orb.addEventListener("pointercancel", endPointer);
