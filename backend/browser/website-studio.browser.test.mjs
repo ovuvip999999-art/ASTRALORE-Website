@@ -59,8 +59,8 @@ test("Website Studio autosaves, restores, switches projects, previews in a sandb
     await page.locator("#status").filter({ hasText: "Workspace restored on this device" }).waitFor();
 
     const projectHtml = "<!doctype html><html><head><title>Studio QA</title><link rel='stylesheet' href='styles.css'></head><body><h1>Preview works</h1><script src='app.js'></script></body></html>";
-    await page.locator("#project-name").fill("Studio QA");
     await page.locator("#editor").fill(projectHtml);
+    await page.locator("#project-name").fill("Studio QA");
     await page.locator("#status").filter({ hasText: "Saved on this device" }).waitFor();
 
     await page.locator("#preview").click();
