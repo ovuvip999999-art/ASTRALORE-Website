@@ -81,6 +81,8 @@ function json(data, status, origin) {
   });
 }
 
+const CODE_INTENT = /\\b(write|create|build|generate|debug|fix|refactor|review|explain)\\b.{0,100}\\b(code|script|function|class|html|css|javascript|python|sql|api|bug|error)\\b/i;
+
 function extractReply(result) {
   if (typeof result?.response === "string") return result.response.trim();
   if (typeof result?.output_text === "string") return result.output_text.trim();
@@ -124,8 +126,12 @@ function eventStream(origin, run) {
   });
 }
 
-async function streamModel(env, messages, send) {
-  send({ type: "status", stage: "thinking", message: "Working through your question…" });
+async function streamModel(env, messages, send, isCodeRequest = false) {
+  send({
+    type: "status",
+    stage: isCodeRequest ? "preparing_code" : "thinking",
+    message: isCodeRequest ? "Preparing your code response…" : "Working through your question…"
+  });
   const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
     messages,
     max_tokens: 1100,
@@ -237,7 +243,7 @@ export default {
         ...safeHistory,
         { role: "user", content: userContent }
       ];
-      await streamModel(env, messages, send);
+      await streamModel(env, messages, send, CODE_INTENT.test(message));
       send({
         type: "sources",
         research: {
