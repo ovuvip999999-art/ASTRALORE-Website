@@ -2211,6 +2211,7 @@ function renderAnswer(container, text) {
   const approvalsList = document.getElementById("astraApprovalsList");
   const approvalsStatus = document.getElementById("astraApprovalsStatus");
   const approvalsRefresh = document.getElementById("astraApprovalsRefresh");
+  let pendingApprovals = [];
 
   async function pluginRequest(method = "GET", preference = null) {
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
@@ -2249,6 +2250,7 @@ function renderAnswer(container, text) {
   }
 
   function renderApprovals(approvals) {
+    pendingApprovals = Array.isArray(approvals) ? approvals : [];
     if (!approvalsList) return;
     approvalsList.replaceChildren();
     if (!approvals.length) {
@@ -2258,7 +2260,7 @@ function renderAnswer(container, text) {
       approvalsList.appendChild(empty);
       return;
     }
-    approvals.forEach(approval => {
+    pendingApprovals.forEach(approval => {
       const card = document.createElement("article");
       card.className = "astra-approval-card";
       card.dataset.approvalId = approval.id;
@@ -2320,9 +2322,7 @@ function renderAnswer(container, text) {
     const button = event.target.closest("[data-approval-action]");
     const card = button?.closest("[data-approval-id]");
     if (!button || !card || button.disabled) return;
-    const approval = Array.isArray(window.__astraPendingApprovals)
-      ? window.__astraPendingApprovals.find(item => item.id === card.dataset.approvalId)
-      : null;
+    const approval = pendingApprovals.find(item => item.id === card.dataset.approvalId);
     const summary = card.querySelector(".astra-plugin-description")?.textContent || "the requested action";
     const action = button.dataset.approvalAction;
     if (action === "confirm" && !window.confirm(
@@ -2331,9 +2331,9 @@ function renderAnswer(container, text) {
     )) return;
     button.disabled = true;
     try {
-      await approvalRequest("/approvals/" + encodeURIComponent(card.dataset.approvalId) + "/" + action, "POST");
+      const result = await approvalRequest("/approvals/" + encodeURIComponent(card.dataset.approvalId) + "/" + action, "POST");
       if (approvalsStatus) approvalsStatus.textContent = action === "confirm"
-        ? "APPROVED ACTION SUBMITTED · CHECK THE RESULT BELOW"
+        ? (result.executed === true ? "ACTION COMPLETED · " + String(result.tool || "APPROVED TOOL") : "ACTION CONFIRMED")
         : "ACTION REQUEST CANCELLED";
       await refreshApprovals();
     } catch (error) {
@@ -2442,37 +2442,6 @@ function renderAnswer(container, text) {
   }
 
   if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
-  if (approvalsList) {
-    const originalRenderApprovals = renderApprovals;
-    renderApprovals = function(approvals) {
-      window.__astraPendingApprovals = approvals;
-      originalRenderApprovals(approvals);
-    };
-  }
-  if (pluginsList) pluginsList.addEventListener("click", async event => {
-    const save = event.target.closest("[data-plugin-save]");
-    if (!save) return;
-    const card = save.closest(".astra-plugin-card");
-    if (!card) return;
-    const enabled = card.querySelector("[data-plugin-enabled]");
-    const grantedPermissions = [...card.querySelectorAll("[data-plugin-permission]:checked")]
-      .map(input => input.dataset.pluginPermission);
-    save.disabled = true;
-    if (pluginsStatus) pluginsStatus.textContent = "SAVING " + save.dataset.pluginSave.toUpperCase() + "…";
-    try {
-      await pluginRequest("POST", {
-        toolId: save.dataset.pluginSave,
-        enabled: enabled?.checked === true,
-        grantedPermissions
-      });
-      await refreshPluginCatalog();
-      if (pluginsStatus) pluginsStatus.textContent = "PLUGIN SETTINGS SAVED";
-    } catch (error) {
-      if (pluginsStatus) pluginsStatus.textContent = error.message || "PLUGIN SETTINGS COULD NOT BE SAVED";
-      save.disabled = false;
-    }
-  });
-
 
   // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
   const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
