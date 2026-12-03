@@ -215,6 +215,50 @@ function isFollowUpMessage(message, history) {
     /^(?:and|also|now|then)\s+(?:explain|simplify|compare|summarize|continue|elaborate|make)\b/.test(text);
 }
 
+async function loadActiveConversationHistory(env, authorization, userId, conversationId, currentMessage) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  if (!baseUrl || !env.SUPABASE_ANON_KEY || !conversationId) return [];
+  const params = new URLSearchParams({
+    select: "role,content,sequence_no",
+    user_id: "eq." + userId,
+    conversation_id: "eq." + conversationId,
+    order: "sequence_no.desc",
+    limit: "13"
+  });
+  try {
+    const response = await fetch(baseUrl + "/rest/v1/astra_messages?" + params.toString(), {
+      headers: {
+        "apikey": env.SUPABASE_ANON_KEY,
+        "Authorization": authorization,
+        "Accept": "application/json"
+      }
+    });
+    if (!response.ok) {
+      console.log("ASTRA active conversation history load failed", response.status);
+      return [];
+    }
+    const rows = await response.json();
+    if (!Array.isArray(rows)) return [];
+    const messages = rows
+      .filter(row => row && ["user", "assistant"].includes(row.role) && typeof row.content === "string" && row.content.trim())
+      .reverse()
+      .map(row => ({ role: row.role, content: row.content }));
+    // The frontend saves the current user message before requesting an answer.
+    // Remove that final stored copy so it is not duplicated in the model prompt.
+    const last = messages[messages.length - 1];
+    const current = String(currentMessage || "").trim();
+    if (last?.role === "user" && current &&
+        (last.content.trim() === current || last.content.trim().startsWith(current + "\\n["))) {
+      messages.pop();
+    }
+    return messages.slice(-12);
+  } catch (error) {
+    console.log("ASTRA active conversation history load error", String(error?.message || error).slice(0, 140));
+    return [];
+  }
+}
+
+
 async function searchPriorMessages(env, authorization, userId, query) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   const response = await fetch(baseUrl + "/rest/v1/rpc/astra_search_messages", {
@@ -1036,7 +1080,17 @@ export default {
         return json({ error: "ASTRA could not save or retrieve this conversation’s document. Please retry; your file has not been treated as persistent." }, 503, origin);
       }
     }
-    const followUpUsesCurrentHistory = isFollowUpMessage(message, body.history);
+    // The selected cloud conversation in Supabase is the source of truth.
+    // Do not rely only on browser-provided history: it can be stale or empty
+    // after switching between saved conversations or restoring a session.
+    let conversationHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    if (validConversationId) {
+      const savedHistory = await loadActiveConversationHistory(
+        env, authorization, authenticatedUser.id, conversationId, message
+      );
+      if (savedHistory.length) conversationHistory = savedHistory;
+    }
+    const followUpUsesCurrentHistory = isFollowUpMessage(message, conversationHistory);
     archiveRows = followUpUsesCurrentHistory
       ? []
       : await searchPriorMessages(env, authorization, authenticatedUser.id, message);
@@ -1172,7 +1226,7 @@ export default {
       };
     });
 
-    const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const history = conversationHistory.slice(-12);
     const savedMemories = Array.isArray(body.memory)
       ? body.memory.filter(item => typeof item === "string").slice(0, 30).map(item => item.trim().slice(0, 240)).filter(Boolean)
       : [];
