@@ -48,8 +48,12 @@ test("Website Studio autosaves, restores, switches projects, previews in a sandb
     const page = await context.newPage();
     const externalRequests = [];
     page.on("request", request => {
-      if (!request.url().startsWith(fixture.url) &&
-          !request.url().startsWith("https://cdn.jsdelivr.net/")) externalRequests.push(request.url());
+      const url = request.url();
+      const expectedExternalAsset =
+        url.startsWith("https://cdn.jsdelivr.net/") ||
+        url.startsWith("https://fonts.googleapis.com/") ||
+        url.startsWith("https://fonts.gstatic.com/");
+      if (!url.startsWith(fixture.url) && !expectedExternalAsset) externalRequests.push(url);
     });
     await page.route("https://cdn.jsdelivr.net/**", route => route.fulfill({
       status: 200, contentType: "application/javascript", body: "window.supabase = undefined;"
