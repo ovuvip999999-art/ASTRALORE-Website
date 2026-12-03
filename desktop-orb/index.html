@@ -9,10 +9,10 @@
 :root{color-scheme:dark;font-family:Segoe UI,Inter,system-ui,sans-serif}
 *{box-sizing:border-box}
 html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f5f1ff}
-body{display:grid;place-items:center;-webkit-app-region:drag}
+body{display:grid;place-items:center;-webkit-app-region:no-drag}\n#mini{grid-template-rows:22px 76px;align-content:center;justify-items:center;gap:0}\n#orbDragHandle{width:30px;height:13px;display:flex;align-items:center;justify-content:center;gap:3px;border:1px solid #cdbbff55;border-radius:9px;background:linear-gradient(180deg,#ffffff22,#75649a22);box-shadow:0 0 9px #9c7aff33;cursor:move;-webkit-app-region:drag}\n#orbDragHandle span{width:3px;height:3px;border-radius:50%;background:#e7dcffcc;box-shadow:0 0 4px #cbb4ff}
 button{font:inherit;-webkit-app-region:no-drag}
 #mini{width:100%;height:100%;display:grid;place-items:center}
-#orbButton{width:64px;height:64px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:pointer;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 13px #a879ff88,0 0 26px #46d9ff44;animation:orbBreath 3.6s ease-in-out infinite,orbSpectrum 7s linear infinite}
+ #orbButton{width:64px;height:64px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:pointer;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 13px #a879ff88,0 0 26px #46d9ff44;animation:orbBreath 3.6s ease-in-out infinite,orbSpectrum 7s linear infinite}
 #orbButton:before{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;background:radial-gradient(circle at 34% 25%,#fff 0,#e9e5ff 5%,#a99cff 17%,#493c8c 48%,#111329 82%);box-shadow:inset 0 0 12px #fff8,inset 0 -8px 14px #050611}
 #orbButton:after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid #d8caff88;box-shadow:0 0 12px #9b7bff88;animation:orbHalo 2.8s ease-in-out infinite}
 #orbButton span{font-size:19px;position:relative;text-shadow:0 0 9px #fff,0 0 16px #b7a1ff}
@@ -36,7 +36,7 @@ h1{font-weight:500;font-size:24px;letter-spacing:2px;margin:0}
 </style>
 </head>
 <body>
-<main id="mini"><button id="orbButton" aria-label="Open ASTRA"><span>✦</span></button></main>
+<main id="mini"><div id="orbDragHandle" title="Drag to move ASTRA" aria-label="Drag to move ASTRA"><span></span><span></span><span></span></div><button id="orbButton" aria-label="Open ASTRA"><span>✦</span></button></main>
 <section id="panel" aria-label="ASTRA desktop companion">
   <header class="header"><span>✦ ASTRA</span><div class="controls"><button id="minimize" title="Minimize" aria-label="Minimize">−</button><button id="close" title="Close" aria-label="Close">×</button></div></header>
   <div class="center"><button id="largeOrb" aria-label="ASTRA orb"></button><h1>ASTRA</h1><p id="hint">Your desktop companion</p></div>
