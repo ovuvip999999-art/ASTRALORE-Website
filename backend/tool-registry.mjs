@@ -107,7 +107,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       if (typeof summary !== "string" || !summary.trim() || summary.length > 500) {
         return { ok: false, error: "A safe action summary could not be prepared." };
       }
-      return { ok: true, tool: { id: tool.id, name: tool.name, sideEffect: true, approvalSummary: tool.approvalSummary }, input: normalized, summary: summary.trim() };
+      return { ok: true, tool: { id: tool.id, name: tool.name, sideEffect: true, permissions: [...tool.permissions], approvalSummary: tool.approvalSummary }, input: normalized, summary: summary.trim() };
     } catch {
       return { ok: false, error: "Tool input is invalid." };
     }
