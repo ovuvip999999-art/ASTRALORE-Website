@@ -40,6 +40,8 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       permissions: Object.freeze([...new Set(definition.permissions)]),
       sideEffect: definition.sideEffect,
       enabled: definition.enabled,
+      chainableOutput: definition.chainableOutput === true,
+      acceptsChainedInput: definition.acceptsChainedInput === true,
       validateInput: definition.validateInput,
       handler: definition.handler
     });
@@ -56,7 +58,9 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
         description: tool.description,
         permissions: [...tool.permissions],
         sideEffect: tool.sideEffect,
-        enabled: tool.enabled
+        enabled: tool.enabled,
+        chainableOutput: tool.chainableOutput,
+        acceptsChainedInput: tool.acceptsChainedInput
       }));
   }
 
@@ -228,6 +232,7 @@ export function createAstraToolRegistry({ search, google = null, github = null }
     permissions: ["network.read"],
     sideEffect: false,
     enabled: false,
+    chainableOutput: true,
     validateInput(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
@@ -249,6 +254,7 @@ export function createAstraToolRegistry({ search, google = null, github = null }
     permissions: ["network.read"],
     sideEffect: false,
     enabled: false,
+    acceptsChainedInput: true,
     validateInput(input) {
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const owner = safeText(input.owner, 100).trim();
