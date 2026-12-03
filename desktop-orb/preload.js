@@ -1,7 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("astraDesktop", Object.freeze({
-  expand: () => ipcRenderer.send("astra-orb:expand"),
-  collapse: () => ipcRenderer.send("astra-orb:collapse"),
-  close: () => ipcRenderer.send("astra-orb:close")
+  dragStart: (point) => ipcRenderer.send("astra-orb:drag-start", point),
+  dragMove: (point) => ipcRenderer.send("astra-orb:drag-move", point),
+  dragEnd: () => ipcRenderer.send("astra-orb:drag-end")
 }));
