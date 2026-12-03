@@ -17,11 +17,16 @@ on:
       - "backend/tool-planner.test.mjs"
       - "backend/tool-input-references.mjs"
       - "backend/tool-input-references.test.mjs"
+      - "backend/action-approvals.mjs"
+      - "backend/action-approvals.test.mjs"
+      - "backend/migrations/20261203_astra_action_approvals.sql"
       - "backend/plugin-management.mjs"
       - "backend/plugin-management.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
       - "astra-page.js"
+      - "astra-page.css"
+      - "astra.html"
       - "backend/ASTRA-MULTI-PROVIDER-RESEARCH.md"
       - ".github/workflows/astra-research.yml"
 
@@ -39,10 +44,11 @@ jobs:
           node --check backend/github-public.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
+          node --check backend/action-approvals.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/tool-input-references.test.mjs backend/plugin-management.test.mjs
+          node --test backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/tool-input-references.test.mjs backend/action-approvals.test.mjs backend/plugin-management.test.mjs
       - name: Check patch whitespace
         run: git diff --check
