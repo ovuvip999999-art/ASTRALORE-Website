@@ -24,7 +24,8 @@ jobs:
           node-version: "22"
       - name: Syntax check
         run: |
-          node --check astra-page.js\n          node --check backend/worker.js
+          node --check astra-page.js
+          node --check backend/worker.js
           node --check backend/web-search.mjs
       - name: Web research tests
         run: node --test backend/*.test.mjs
