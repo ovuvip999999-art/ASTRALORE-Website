@@ -216,7 +216,7 @@ function isFollowUpMessage(message, history) {
 }
 
 async function loadActiveConversationHistory(env, authorization, userId, conversationId, currentMessage) {
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY || !conversationId) return [];
   const params = new URLSearchParams({
     select: "role,content,sequence_no",
@@ -248,7 +248,7 @@ async function loadActiveConversationHistory(env, authorization, userId, convers
     const last = messages[messages.length - 1];
     const current = String(currentMessage || "").trim();
     if (last?.role === "user" && current &&
-        (last.content.trim() === current || last.content.trim().startsWith(current + "\\n["))) {
+        (last.content.trim() === current || last.content.trim().startsWith(current + "\n["))) {
       messages.pop();
     }
     return messages.slice(-12);
