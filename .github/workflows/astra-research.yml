@@ -23,6 +23,7 @@ on:
       - "backend/plugin-management.mjs"
       - "backend/plugin-management.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
+      - "backend/ASTRA-ACTION-APPROVALS.md"
       - "backend/worker.js"
       - "astra-page.js"
       - "astra-page.css"
