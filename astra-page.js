@@ -902,7 +902,7 @@ function renderAnswer(container, text) {
         message: question,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}) } : null,
-        history: history.slice(-9, -1).map(item => ({
+        history: history.slice(-13, -1).map(item => ({
           ...item,
           content: stripImageJobMarker(item.content)
         })),
