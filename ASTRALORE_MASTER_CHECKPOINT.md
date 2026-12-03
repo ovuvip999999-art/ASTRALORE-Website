@@ -1209,3 +1209,17 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - This validates browser-source syntax and mocked authenticated queue recovery. It does not prove browser-level Supabase behavior, a deployed private queue, live storage authorization, a running GPU worker, or real image inference.
 - No migrations, secrets, production flags, deployment, paid services, or PR merge were performed. PR #20 remains open/draft/unmerged.
 - Remaining no-Colab checks: a browser session test with real sign-in and a mocked queue response, then a final review of worker-readiness gates. Real GPU inference remains a separate Colab/runtime milestone.
+
+
+## Ephemeral worker readiness — PostgreSQL integration and enrollment fixes — 3 December 2026
+
+- Continued the no-Colab worker-readiness roadmap item on draft PR #34: https://github.com/ovuvip999999-art/ASTRALORE-Website/pull/34 (branch `feature/astra-worker-presence-db-ci`, based on `feature/astra-creative-skills`).
+- Extended the PostgreSQL 16 integration harness to apply migrations 0024, 0025, and 0029. The test database installs pgcrypto in the `extensions` schema to match the connected Supabase project.
+- Added seven live PostgreSQL lifecycle tests: hash-only one-time enrollment, owner-assigned origin, heartbeat-gated authentication, rechecking enabled/fresh/non-quarantined GPU inventory, rechecking approval at redemption, expiry/revocation, atomic concurrent redemption, and service-role-only RPC grants.
+- Added static/API migration contract tests and a dedicated worker-presence PostgreSQL workflow. Focused CI passed 7 real PostgreSQL tests plus 16 API/static tests (23 total).
+- Full ASTRA Cloud Memory Validation passed all five jobs: `syntax`, `model-server`, `preview-worker-connectivity`, `windows-cpu`, and `browser-chat-image`. The model-server suite reported 457 tests passed.
+- Read-only inspection of the connected Supabase project confirmed pgcrypto is installed in schema `extensions`, while the live 0024/0025 enrollment-code functions used unqualified `gen_random_bytes` and `digest` with `search_path = public, pg_temp`. The real PostgreSQL test run also exposed an ambiguous `expires_at` reference in `astra_enroll_ephemeral_worker`.
+- New migration `0029_astra_worker_enrollment_pgcrypto_schema.sql` replaces both enrollment-code overloads with schema-qualified pgcrypto calls and replaces the enrollment RPC with qualified table-column references. It preserves owner-approved/fresh GPU checks, one-time locking, fixed request origin, restricted search path, and service-role-only execution.
+- Migration 0029 is source-only and has **not** been applied to hosted Supabase. No GPU inventory was added or enabled, no enrollment code or worker session was created, no inference was run, no generation flags were enabled, and no production deployment occurred.
+- PR #34 remains draft/open/unmerged. PR #20 and its prerequisite branch remain unmerged.
+- Next gated step: after explicit authorization, apply migration 0029 through the normal Supabase migration workflow and verify the function definitions/ACLs read-only. Only then continue the Colab worker preflight; do not issue an enrollment code or connect a worker until a real GPU and its runtime/model/moderation/storage prerequisites are owner-approved.
