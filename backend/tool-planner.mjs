@@ -142,6 +142,7 @@ export async function createModelAssistedToolPlan({
       description: tool.description,
       input: inputHints[tool.id] || {},
       chainableOutput: tool.chainableOutput === true,
+      chainablePaths: tool.chainablePaths || [],
       acceptsChainedInput: tool.acceptsChainedInput === true
     }))),
     "User request (JSON string): " + JSON.stringify(String(query || "").slice(0, 2000))
