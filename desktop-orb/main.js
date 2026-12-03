@@ -20,6 +20,10 @@ let sequenceNo = 0;
 let activeChatController = null;
 let tray = null;
 let voiceAssistantEnabled = false;
+let wakeRecorder = null;
+let wakeEngine = null;
+let wakeLoopActive = false;
+let wakeStatus = "WAKE WORD NOT CONFIGURED";
 
 const settingsPath = () => path.join(app.getPath("userData"), "astra-settings.json");
 const sessionPath = () => path.join(app.getPath("userData"), "astra-session.bin");
@@ -38,11 +42,95 @@ async function loadAssistantSettings() {
   });
 }
 
+async function stopWakeWordService() {
+  wakeLoopActive = false;
+  const recorder = wakeRecorder;
+  const engine = wakeEngine;
+  wakeRecorder = null;
+  wakeEngine = null;
+  try { recorder?.stop(); } catch {}
+  try { recorder?.release(); } catch {}
+  try { engine?.release(); } catch {}
+}
+
+async function startWakeWordService() {
+  if (!voiceAssistantEnabled || wakeLoopActive) return;
+  await stopWakeWordService();
+  const configFile = path.join(app.getPath("userData"), "wake-word.config.json");
+  let config;
+  try {
+    config = JSON.parse(await fs.readFile(configFile, "utf8"));
+  } catch {
+    wakeStatus = "SETUP REQUIRED · ADD WAKE-WORD CONFIG";
+    refreshTrayMenu();
+    throw new Error("Wake-word setup is incomplete. Add wake-word.config.json and your Windows .ppn model in ASTRA's user-data folder.");
+  }
+  const accessKey = String(config.accessKey || "").trim();
+  const keywordPath = path.resolve(String(config.keywordPath || ""));
+  if (!accessKey || !keywordPath || !(await fs.stat(keywordPath).catch(() => null))) {
+    wakeStatus = "SETUP REQUIRED · ACCESS KEY OR MODEL MISSING";
+    refreshTrayMenu();
+    throw new Error("ASTRA needs a valid Picovoice AccessKey and the Windows wake-word .ppn model.");
+  }
+  try {
+    const { Porcupine } = require("@picovoice/porcupine-node");
+    const { PvRecorder } = require("@picovoice/pvrecorder-node");
+    const engine = new Porcupine(accessKey, [keywordPath], [0.58]);
+    const recorder = new PvRecorder(engine.frameLength, -1);
+    wakeEngine = engine;
+    wakeRecorder = recorder;
+    recorder.start();
+    wakeLoopActive = true;
+    wakeStatus = "LISTENING LOCALLY · MICROPHONE ACTIVE";
+    refreshTrayMenu();
+    (async () => {
+      while (wakeLoopActive && wakeRecorder === recorder && wakeEngine === engine) {
+        const frame = await recorder.read();
+        if (!wakeLoopActive || wakeRecorder !== recorder) break;
+        if (engine.process(frame) >= 0) {
+          await stopWakeWordService();
+          wakeStatus = "WAKE WORD DETECTED";
+          refreshTrayMenu();
+          if (orbWindow && !orbWindow.isDestroyed()) {
+            expandWindow();
+            orbWindow.webContents.send("astra-wake:detected");
+          }
+          break;
+        }
+      }
+    })().catch(error => {
+      if (wakeLoopActive) {
+        wakeStatus = "MICROPHONE ERROR · " + String(error.message || error).slice(0, 90);
+        console.error("ASTRA wake-word loop failed:", error);
+        stopWakeWordService();
+        refreshTrayMenu();
+      }
+    });
+  } catch (error) {
+    await stopWakeWordService();
+    wakeStatus = "WAKE ENGINE ERROR · " + String(error.message || error).slice(0, 90);
+    refreshTrayMenu();
+    throw error;
+  }
+}
+
+async function resumeWakeWordService() {
+  if (!voiceAssistantEnabled) return;
+  if (orbWindow && !orbWindow.isDestroyed()) {
+    collapseWindow();
+    orbWindow.hide();
+  }
+  try { await startWakeWordService(); }
+  catch (error) { console.error("ASTRA wake-word service is not ready:", error); }
+}
+
 function refreshTrayMenu() {
   if (!tray) return;
   tray.setContextMenu(Menu.buildFromTemplate([
     { label: "ASTRA VOICE ASSISTANT", type: "checkbox", checked: voiceAssistantEnabled,
       click: item => setVoiceAssistantEnabled(item.checked) },
+    { type: "separator" },
+    { label: wakeStatus, enabled: false },
     { type: "separator" },
     { label: "Show ASTRA Orb", click: () => {
       if (!orbWindow || orbWindow.isDestroyed()) return;
@@ -77,9 +165,19 @@ async function setVoiceAssistantEnabled(enabled) {
     path: process.execPath,
     args: app.isPackaged ? [] : [app.getAppPath()]
   });
-  if (orbWindow && !orbWindow.isDestroyed()) {
-    if (voiceAssistantEnabled) orbWindow.hide();
-    else {
+  if (voiceAssistantEnabled) {
+    try {
+      await startWakeWordService();
+      if (orbWindow && !orbWindow.isDestroyed()) orbWindow.hide();
+    } catch (error) {
+      wakeStatus = "SETUP NEEDED · " + String(error.message || error).slice(0, 72);
+      if (orbWindow && !orbWindow.isDestroyed()) orbWindow.show();
+      console.warn("ASTRA Voice Assistant enabled but wake-word setup is incomplete:", error.message);
+    }
+  } else {
+    await stopWakeWordService();
+    wakeStatus = "WAKE WORD OFF";
+    if (orbWindow && !orbWindow.isDestroyed()) {
       orbWindow.show();
       orbWindow.setIgnoreMouseEvents(true, { forward: true });
     }
@@ -299,6 +397,7 @@ ipcMain.on("astra-orb:set-ignore", (event, ignore) => {
 ipcMain.on("astra-orb:expand", expandWindow);
 ipcMain.on("astra-orb:collapse", collapseWindow);
 ipcMain.on("astra:cancel", () => { activeChatController?.abort(); });
+ipcMain.on("astra-wake:resume", () => { resumeWakeWordService(); });
 
 ipcMain.handle("astra:status", async () => ({ connected: !!session?.access_token, email: session?.user?.email || "" }));
 ipcMain.handle("astra:load", async () => {
@@ -411,8 +510,13 @@ app.whenReady().then(async () => {
   createTray();
   await restoreSession();
   await createOrbWindow();
+  if (voiceAssistantEnabled) {
+    try { await startWakeWordService(); if (orbWindow && !orbWindow.isDestroyed()) orbWindow.hide(); }
+    catch (error) { console.warn("ASTRA wake-word setup is incomplete:", error.message); }
+  }
   const initialDeepLink = process.argv.find(value => value.startsWith("astra://"));
   if (initialDeepLink) handleProtocolUrl(initialDeepLink);
 });
 app.on("activate", () => { if (BrowserWindow.getAllWindows().length === 0) createOrbWindow(); });
+app.on("before-quit", () => { stopWakeWordService(); });
 app.on("window-all-closed", () => { if (process.platform !== "darwin" && !voiceAssistantEnabled) app.quit(); });
