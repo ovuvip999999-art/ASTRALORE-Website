@@ -117,6 +117,7 @@ async function startWakeWordService() {
 async function resumeWakeWordService() {
   if (!voiceAssistantEnabled) return;
   if (orbWindow && !orbWindow.isDestroyed()) {
+    orbWindow.webContents.send("astra-wake:idle");
     collapseWindow();
     orbWindow.hide();
   }
@@ -507,12 +508,13 @@ app.whenReady().then(async () => {
     else app.setAsDefaultProtocolClient("astra", process.execPath, [app.getAppPath()]);
   }
   await loadAssistantSettings();
+  console.log("ASTRA user data folder:", app.getPath("userData"));
   createTray();
   await restoreSession();
   await createOrbWindow();
   if (voiceAssistantEnabled) {
     try { await startWakeWordService(); if (orbWindow && !orbWindow.isDestroyed()) orbWindow.hide(); }
-    catch (error) { console.warn("ASTRA wake-word setup is incomplete:", error.message); }
+    catch (error) { console.warn("ASTRA wake-word setup is incomplete:", error.message); if (orbWindow && !orbWindow.isDestroyed()) orbWindow.show(); }
   }
   const initialDeepLink = process.argv.find(value => value.startsWith("astra://"));
   if (initialDeepLink) handleProtocolUrl(initialDeepLink);
