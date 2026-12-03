@@ -5,7 +5,7 @@ import { forwardQueueAction } from "./queue-proxy.mjs";
 import { moderateCreativePrompt } from "./creative-safety.js";
 import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } from "./creative-intent.mjs";
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
-import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
+import { formatWebContext, isExplicitWebSearch, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
 import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
@@ -1161,7 +1161,7 @@ export default {
     const initialToolIntents = createDeterministicToolPlan({ searchRequested: false, query: message }).steps;
     const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
     const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
-    const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
+    const explicitWebSearch = isExplicitWebSearch(message);
     const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
