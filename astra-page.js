@@ -838,12 +838,15 @@ function renderAnswer(container, text) {
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
+    if (value.length < 5 || value.length > 800) return false;
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
-    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
-    const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
-      /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
-    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\b/i.test(value) && /\?\s*$/.test(value);
-    return target && (action || directPrompt) && !informationQuestion;
+    const explicitAction = /^(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
+      /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
+      /\b(?:i want|i would like|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value);
+    const directVisualVerb = explicitAction && /\b(draw|paint|render|illustrate)\b/i.test(value);
+    const directPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
+    const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a\s+|an\s+|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
+    return (explicitAction && (target || directVisualVerb)) || directPrompt || implicitRequest;
   }
 
   async function verifyPrivateImageBackend() {
@@ -888,6 +891,17 @@ function renderAnswer(container, text) {
         if (status) status.textContent = "PDF ORIGINAL NOT CLOUD-SAVED · APPLY STORAGE SETUP";
       }
     }
+    // Never use browser-local memories for an authenticated account. If cloud memory
+    // is unavailable, continue with an empty memory context rather than leaking device data.
+    let accountMemories = [];
+    if (cloudReady && window.ASTRACloud) {
+      try {
+        accountMemories = (await window.ASTRACloud.listMemories()).map(item => item.text);
+      } catch (memoryError) {
+        if (status) status.textContent = "ACCOUNT MEMORY UNAVAILABLE · CONTINUING WITHOUT SAVED MEMORIES";
+      }
+    }
+
     // Stream on browsers with Fetch streams; keep the JSON path for older Android WebViews.
     const requestStreaming = typeof ReadableStream !== "undefined" &&
       typeof TextDecoder !== "undefined" &&
@@ -906,7 +920,9 @@ function renderAnswer(container, text) {
           ...item,
           content: stripImageJobMarker(item.content)
         })),
-        memory: window.ASTRAMemory ? window.ASTRAMemory.getMemories().map(item => item.text) : [],
+        // Only account-scoped cloud memories may enter the model prompt.
+        // Device-local legacy memories are deliberately never sent.
+        memory: accountMemories,
         conversationId: cloudConversation?.id || null,
         stream: requestStreaming
       })
@@ -1832,16 +1848,18 @@ function renderAnswer(container, text) {
         } catch (saveError) {
           if (status) status.textContent = "CLOUD SAVE ISSUE · " + (saveError.message || "RETRY LATER");        }
       }
-      if (window.ASTRAMemory) {
-        if (!cloudReady) {
-          window.ASTRAMemory.saveCurrentMessages(history);
-          renderArchive();
-        }
-        const learned = Array.isArray(data.memoryUpdates) ? data.memoryUpdates : [];
-        if (learned.length) {
-          window.ASTRAMemory.addMemories(learned);
-          renderMemories();
-          if (memoryNotice) memoryNotice.textContent = "ASTRA updated its memory from this conversation.";
+      if (window.ASTRAMemory && !cloudReady) {
+        window.ASTRAMemory.saveCurrentMessages(history);
+        renderArchive();
+      }
+      const learned = Array.isArray(data.memoryUpdates) ? data.memoryUpdates : [];
+      if (learned.length && cloudReady && window.ASTRACloud) {
+        try {
+          await window.ASTRACloud.addMemories(learned);
+          await renderMemories();
+          if (memoryNotice) memoryNotice.textContent = "ASTRA saved these details to your account memory.";
+        } catch (memoryError) {
+          if (memoryNotice) memoryNotice.textContent = "ASTRA replied, but account memory could not be saved. " + (memoryError.message || "");
         }
       }
     } catch (error) {
@@ -2355,64 +2373,93 @@ function renderAnswer(container, text) {
     applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
   });
 
-  // User-controlled, device-only memory controls.
+  // User-controlled, account-only cloud memory controls.
   const memoryButton = document.getElementById("astraMemoryButton");
   const memoryDialog = document.getElementById("astraMemoryDialog");
   const memoryList = document.getElementById("astraMemoryList");
   const memoryNotice = document.getElementById("astraMemoryNotice");
+  const clearMemoryButton = document.getElementById("astraClearMemories");
 
-  function renderMemories() {
-    if (!memoryList || !window.ASTRAMemory) return;
+  async function renderMemories() {
+    if (!memoryList) return;
     memoryList.replaceChildren();
-    const memories = window.ASTRAMemory.getMemories();
-    if (!memories.length) {
+    if (clearMemoryButton) clearMemoryButton.disabled = !cloudReady;
+    if (!cloudReady || !window.ASTRACloud) {
       const empty = document.createElement("p");
       empty.className = "memory-empty";
-      empty.textContent = "ASTRA hasn't learned any long-term memories yet. Keep chatting naturally; useful details will be saved automatically.";
+      empty.textContent = "Account memory is unavailable until your signed-in cloud session is connected. ASTRA will not use device-local memories.";
       memoryList.appendChild(empty);
       return;
     }
-    memories.forEach(item => {
-      const row = document.createElement("div");
-      row.className = "astra-memory-item";
-      const content = document.createElement("span");
-      content.textContent = item.text;
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.textContent = "Remove";
-      remove.setAttribute("aria-label", "Remove saved memory");
-      remove.dataset.memoryRemove = item.id;
-      row.append(content, remove);
-      memoryList.appendChild(row);
-    });
+    try {
+      const memories = await window.ASTRACloud.listMemories();
+      if (clearMemoryButton) clearMemoryButton.disabled = memories.length === 0;
+      if (!memories.length) {
+        const empty = document.createElement("p");
+        empty.className = "memory-empty";
+        empty.textContent = "No account memories yet. ASTRA can save useful, non-sensitive details from your chats.";
+        memoryList.appendChild(empty);
+        return;
+      }
+      memories.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "astra-memory-item";
+        const content = document.createElement("span");
+        content.textContent = item.text;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove saved memory");
+        remove.dataset.memoryRemove = item.id;
+        row.append(content, remove);
+        memoryList.appendChild(row);
+      });
+    } catch (error) {
+      const unavailable = document.createElement("p");
+      unavailable.className = "memory-empty";
+      unavailable.textContent = "Cloud memory is not set up yet. Apply the ASTRA user-memory database migration, then refresh. " + (error.message || "");
+      memoryList.appendChild(unavailable);
+      if (clearMemoryButton) clearMemoryButton.disabled = true;
+    }
   }
 
   if (memoryButton && memoryDialog) {
-    memoryButton.addEventListener("click", () => {
-      renderMemories();
+    memoryButton.addEventListener("click", async () => {
       if (typeof memoryDialog.showModal === "function") memoryDialog.showModal();
       else memoryDialog.setAttribute("open", "");
+      await renderMemories();
     });
   }
 
   if (memoryList) {
-    memoryList.addEventListener("click", event => {
+    memoryList.addEventListener("click", async event => {
       const button = event.target.closest("[data-memory-remove]");
-      if (!button || !window.ASTRAMemory) return;
-      window.ASTRAMemory.removeMemory(button.dataset.memoryRemove);
-      renderMemories();
-      if (memoryNotice) memoryNotice.textContent = "Memory removed from this device.";
+      if (!button || !cloudReady || !window.ASTRACloud) return;
+      button.disabled = true;
+      try {
+        await window.ASTRACloud.removeMemory(button.dataset.memoryRemove);
+        await renderMemories();
+        if (memoryNotice) memoryNotice.textContent = "Memory removed from your account.";
+      } catch (error) {
+        button.disabled = false;
+        if (memoryNotice) memoryNotice.textContent = "Could not remove memory. " + (error.message || "");
+      }
     });
   }
 
-  const clearMemoryButton = document.getElementById("astraClearMemories");
   if (clearMemoryButton) {
-    clearMemoryButton.addEventListener("click", () => {
-      if (!window.ASTRAMemory || !window.ASTRAMemory.getMemories().length) return;
-      if (!window.confirm("Delete all saved ASTRA memories from this device?")) return;
-      window.ASTRAMemory.clearMemories();
-      renderMemories();
-      if (memoryNotice) memoryNotice.textContent = "All saved memories were deleted from this device.";
+    clearMemoryButton.addEventListener("click", async () => {
+      if (!cloudReady || !window.ASTRACloud || clearMemoryButton.disabled) return;
+      if (!window.confirm("Delete all ASTRA memories saved to your signed-in account?")) return;
+      clearMemoryButton.disabled = true;
+      try {
+        await window.ASTRACloud.clearMemories();
+        await renderMemories();
+        if (memoryNotice) memoryNotice.textContent = "All ASTRA memories for this account were deleted.";
+      } catch (error) {
+        if (memoryNotice) memoryNotice.textContent = "Could not delete account memories. " + (error.message || "");
+        await renderMemories();
+      }
     });
   }
 

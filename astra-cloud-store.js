@@ -62,7 +62,7 @@
     if (error) throw error;
     const firstUser = rows.find(row => row.role === "user");
     const updates = { updated_at: new Date().toISOString() };
-    if (firstUser) updates.title = firstUser.content.replace(/\\s+/g, " ").slice(0,64);
+    if (firstUser) updates.title = firstUser.content.replace(/\s+/g, " ").slice(0,64);
     const { error: updateError } = await client.from("astra_conversations")
       .update(updates)
       .eq("id", conversation.id).eq("user_id", user.id);
@@ -78,7 +78,7 @@
   }
   async function renameConversation(id, title) {
     const user = await requireUser();
-    const cleanTitle = String(title || "").trim().replace(/\\s+/g, " ").slice(0, 160);
+    const cleanTitle = String(title || "").trim().replace(/\s+/g, " ").slice(0, 160);
     if (!cleanTitle) throw new Error("Enter a conversation name.");
     const { error } = await client.from("astra_conversations").update({ title: cleanTitle })
       .eq("id", id).eq("user_id", user.id);
@@ -98,8 +98,59 @@
       .eq("id", id).eq("user_id", user.id);
     if (error) throw error;
   }
+  const MAX_MEMORIES = 40;
+  const MAX_MEMORY_TEXT = 240;
+
+  async function listMemories() {
+    const user = await requireUser();
+    const { data, error } = await client.from("astra_user_memories")
+      .select("id,text,created_at,updated_at")
+      .eq("user_id", user.id)
+      .order("updated_at", { ascending: false })
+      .limit(MAX_MEMORIES);
+    if (error) throw error;
+    return data || [];
+  }
+
+  async function addMemories(items) {
+    const user = await requireUser();
+    if (!Array.isArray(items)) return listMemories();
+    const cleaned = [...new Set(items.slice(0, 3).map(value =>
+      String(value || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_MEMORY_TEXT)
+    ).filter(Boolean))];
+    if (!cleaned.length) return listMemories();
+
+    const { data: existingRows, error: readError } = await client.from("astra_user_memories")
+      .select("text").eq("user_id", user.id).limit(MAX_MEMORIES);
+    if (readError) throw readError;
+    const existing = new Set((existingRows || []).map(row => String(row.text).toLowerCase()));
+
+    for (const text of cleaned) {
+      if (existing.has(text.toLowerCase())) continue;
+      const { error } = await client.from("astra_user_memories").insert({ user_id: user.id, text });
+      // A concurrent duplicate insert is harmless; all other failures must be surfaced.
+      if (error && error.code !== "23505") throw error;
+      existing.add(text.toLowerCase());
+    }
+    return listMemories();
+  }
+
+  async function removeMemory(id) {
+    const user = await requireUser();
+    const { error } = await client.from("astra_user_memories").delete()
+      .eq("id", id).eq("user_id", user.id);
+    if (error) throw error;
+  }
+
+  async function clearMemories() {
+    const user = await requireUser();
+    const { error } = await client.from("astra_user_memories").delete().eq("user_id", user.id);
+    if (error) throw error;
+  }
+
   window.ASTRACloud = Object.freeze({
     requireUser, listConversations, createConversation, loadMessages,
-    appendMessages, searchMessages, renameConversation, deleteMessagesFromSequence, deleteConversation
+    appendMessages, searchMessages, renameConversation, deleteMessagesFromSequence, deleteConversation,
+    listMemories, addMemories, removeMemory, clearMemories
   });
 })();

@@ -68,7 +68,7 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     AI: {
       run: async model => {
         if (model === "@cf/google/gemma-4-26b-a4b-it") {
-          return { response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" }) };
+          return { response: JSON.stringify({ intent: "visual_request", aspectRatio: "1:1" }) };
         }
         if (model === "@cf/meta/llama-guard-3-8b") {
           return { response: promptVerdict };
