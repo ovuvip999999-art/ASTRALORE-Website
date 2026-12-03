@@ -3,8 +3,8 @@ const path = require("node:path");
 const fs = require("node:fs/promises");
 
 const WINDOW_SIZE = 112;
-const PANEL_WIDTH = 430;
-const PANEL_HEIGHT = 620;
+const PANEL_WIDTH = 520;
+const PANEL_HEIGHT = 720;
 const API_URL = "https://astralore-astra-api-preview.astralore.workers.dev";
 const SUPABASE_URL = "https://zsmryvlnhjsrneuppsle.supabase.co";
 const SUPABASE_KEY = "sb_publishable_m0h-9tkb8Y-lABu34mZJbQ_5MA1wEx8";
@@ -145,7 +145,7 @@ function expandWindow() {
   if (!orbWindow || orbWindow.isDestroyed()) return;
   const [x, y] = orbWindow.getPosition();
   orbWindow.setResizable(true);
-  orbWindow.setMinimumSize(390, 500);
+  orbWindow.setMinimumSize(460, 600);
   orbWindow.setSize(PANEL_WIDTH, PANEL_HEIGHT, true);
   orbWindow.setPosition(Math.max(0, x - PANEL_WIDTH + WINDOW_SIZE), Math.max(0, y - PANEL_HEIGHT + WINDOW_SIZE));
 }
