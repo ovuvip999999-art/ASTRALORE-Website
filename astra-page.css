@@ -2430,3 +2430,20 @@ body.astra-menu-open .astra-menu-toggle {
 .astra-approval-actions button{padding:8px 11px;border:1px solid #a68ce0;border-radius:7px;background:#8c6bd52b;color:#f4efff;font:10px 'DM Mono',monospace;cursor:pointer}
 .astra-approval-actions button:last-child{border-color:#ffffff35;background:#ffffff08;color:#c8c4d1}
 .astra-approval-actions button:disabled{opacity:.5;cursor:wait}
+
+
+/* Direct workspace links from the ASTRA sidebar */
+.astra-sidebar a.sidebar-item.workspace-link {
+  display: block;
+  margin-top: 8px;
+  color: #c7bddf;
+  text-decoration: none;
+  transition: border-color .2s, background .2s, color .2s;
+}
+.astra-sidebar a.sidebar-item.workspace-link:hover,
+.astra-sidebar a.sidebar-item.workspace-link:focus-visible {
+  border-color: #a88bea88;
+  background: #8060c52b;
+  color: #fff;
+  outline: none;
+}
