@@ -122,7 +122,12 @@ async function resumeWakeWordService() {
     orbWindow.hide();
   }
   try { await startWakeWordService(); }
-  catch (error) { console.error("ASTRA wake-word service is not ready:", error); }
+  catch (error) {
+    wakeStatus = "WAKE LISTENING PAUSED · " + String(error.message || error).slice(0, 70);
+    refreshTrayMenu();
+    console.error("ASTRA wake-word service is not ready:", error);
+    if (orbWindow && !orbWindow.isDestroyed()) orbWindow.show();
+  }
 }
 
 function refreshTrayMenu() {
