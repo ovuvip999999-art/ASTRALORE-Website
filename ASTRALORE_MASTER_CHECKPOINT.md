@@ -1209,3 +1209,76 @@ The official Wan2.1 T2V 1.3B Diffusers model card identifies the exact candidate
 - This validates browser-source syntax and mocked authenticated queue recovery. It does not prove browser-level Supabase behavior, a deployed private queue, live storage authorization, a running GPU worker, or real image inference.
 - No migrations, secrets, production flags, deployment, paid services, or PR merge were performed. PR #20 remains open/draft/unmerged.
 - Remaining no-Colab checks: a browser session test with real sign-in and a mocked queue response, then a final review of worker-readiness gates. Real GPU inference remains a separate Colab/runtime milestone.
+
+
+---
+
+## ASTRA intelligence, plugins, AI Builder and Website Studio continuation — 3 December 2026
+
+### Active feature chain and safety boundary
+
+- Current working branch: \`feature/astra-ai-builder-workspace\`.
+- Current verified head: \`25078d4d77ea4dbd02dfca44c18740e0e809eeb1\`.
+- New draft PRs:
+  - PR #35 — [Evidence-first web research routing](https://github.com/ovuvip999999-art/ASTRALORE-Website/pull/35), based on \`feature/astra-action-approvals\`.
+  - PR #36 — [Trusted ASTRALORE Pages preview origin policy](https://github.com/ovuvip999999-art/ASTRALORE-Website/pull/36), based on PR #35.
+  - PR #37 — [AI Builder model project workspace](https://github.com/ovuvip999999-art/ASTRALORE-Website/pull/37), based on PR #36.
+- All three PRs remain open, draft, and unmerged. Production \`main\` was not changed.
+- Do not merge this nested feature chain directly into \`main\` without a separate integration/rebase review. GitHub compare currently reports the feature chain and \`main\` as diverged, with \`main\` eight commits ahead. Keep production isolated.
+
+### PR #35 — evidence-first web research
+
+- Added explicit evidence/citation/fact-check intent detection to \`backend/web-search.mjs\`.
+- ASTRA now routes requests such as source-backed explanations, citation requests, research/study questions, and fact-checking to the existing Google Search Grounding + Tavily pipeline.
+- Stable concept explanations such as Newton's second law remain on the fast no-search path.
+- Restricted-query checks still run before provider access.
+- Existing per-user \`network.read\` permission and source provenance/citation handling are reused; no new provider or paid API was added.
+- PR #35 CI passed: research, syntax, Windows CPU, model-server, browser chat/image, and preview Worker connectivity. Both Pages preview checks succeeded.
+- Google Search Grounding still requires the server-only \`GOOGLE_GEMINI_API_KEY\`; Tavily keyless fallback remains the fallback when Google is not configured. No live Google credential verification has been completed.
+
+### PR #36 — Pages preview origin policy
+
+- Extracted Worker origin checks into \`backend/origin-policy.mjs\` with regression tests.
+- Added support for branch/deployment preview hostnames only under the exact ASTRALORE Cloudflare Pages project suffixes \`astralore-aeb.pages.dev\` and \`astralore-website.pages.dev\`.
+- Rejects lookalike domains, HTTP branch previews, malformed host labels, paths, credentials, and non-string origin values.
+- No broad \`*.pages.dev\` wildcard is allowed.
+- PR #36 CI passed: research, syntax, Windows CPU, model-server, browser chat/image, preview Worker connectivity, and both Pages previews.
+- Important: this validates the feature-branch Worker source and origin-policy tests. The isolated preview Worker has not yet been redeployed from this branch; the existing preview Worker still needs a controlled preview-only deployment before the new origin policy is live there.
+
+### PR #37 — AI Builder workspace
+
+- Added \`ai-builder.html\`, \`ai-builder.css\`, and \`ai-builder.js\`: dedicated model-project workspace linked from ASTRA and Website Studio.
+- Added \`ai-builder-project.mjs\` and tests for bounded project manifests, model task/method/runtime enums, training settings, and dataset metadata limits.
+- Supports local project save/open/delete, dataset metadata selection, validation, and JSON configuration export.
+- Dataset file bytes are not uploaded; only filenames and sizes are retained in the local project manifest.
+- The Train Model control is intentionally disabled. No model weights are downloaded, no code is executed, no training/inference job is started, and no model deployment is claimed. This is a configuration workspace, not a live training service.
+- Projects are saved in this browser's \`localStorage\`; they are not synced to Supabase.
+- Added \`backend/browser/ai-builder.browser.test.mjs\` to verify save/reload/validation/export and no external data upload.
+- Updated \`backend/GOOGLE-OAUTH-SETUP.md\` with the current preview return URL and the required Supabase migration sequence.
+- PR #37 latest CI passed: research, ZIP export, syntax, Windows CPU, model-server, preview Worker connectivity, browser chat/image (including AI Builder browser test), and both Pages previews.
+- Latest Pages branch preview:
+  - ASTRA/AI Builder: https://feature-astra-ai-builder-wor.astralore-aeb.pages.dev
+  - Website Studio project: https://feature-astra-ai-builder-wor.astralore-website.pages.dev
+  - AI Builder page: https://feature-astra-ai-builder-wor.astralore-aeb.pages.dev/ai-builder.html
+
+### Existing plugin and Website Studio state carried forward
+
+- The existing feature chain already includes multi-provider research, GitHub repository search/details, per-user plugin enablement/permission grants, bounded multi-step read-only planning, action approvals, Google OAuth/PKCE, encrypted token storage, and read-only Gmail/Calendar handlers.
+- Google Connected Apps is implemented in the feature branch, but Google account connection is not yet live until preview-only secrets and database migrations are configured and a Google consent flow is verified.
+- Required Google OAuth/plugin migrations, in order:
+  1. \`20261203_astra_user_plugins.sql\`
+  2. \`20261204_astra_google_oauth_vault.sql\`
+  3. \`20261204_astra_google_oauth_extensions.sql\`
+  4. \`20261204_astra_google_oauth_service_role_grants.sql\`
+- Preview Worker secrets must be set in Cloudflare Dashboard, not committed or pasted into chat: \`GOOGLE_OAUTH_CLIENT_ID\`, \`GOOGLE_OAUTH_CLIENT_SECRET\`, \`GOOGLE_OAUTH_REDIRECT_URI\`, \`ASTRA_OAUTH_RETURN_URL\`, \`ASTRA_OAUTH_STATE_SECRET\`, \`ASTRA_OAUTH_ENCRYPTION_KEY\`, and server-only \`SUPABASE_SERVICE_ROLE_KEY\`. \`GOOGLE_GEMINI_API_KEY\` separately enables Google Search Grounding.
+- Website Studio already has local IndexedDB project persistence, sandboxed preview, ASTRA file-manifest generation, ZIP export/import, and optional Supabase cloud project sync. Cloud sync still requires its reviewed migration and manual owner-isolation verification; no Supabase migration was applied as part of PRs #35–#37.
+
+### Exact next work
+
+1. Complete a controlled preview-only Worker deployment from the feature chain, then verify CORS from the current branch Pages preview.
+2. Configure Google Search Grounding and Google OAuth secrets in the preview Worker; apply only the reviewed preview/test Supabase migrations and verify Google consent, Gmail read-only search, Calendar read-only events, plugin disable, permission revoke, and disconnect.
+3. Browser-test Website Studio local persistence, ZIP import/export, sandboxed preview, and project switching; verify cloud RLS in a test database before applying any cloud-project migration.
+4. Keep the feature chain draft/unmerged until its divergence from \`main\` is reconciled and the owner approves integration.
+5. Treat AI Builder training as not implemented. Its next milestone is a real authenticated training-job contract and an approved runtime/resource budget; do not enable training merely because a project manifest validates.
+
+No production deployment, production migration, paid compute, billing change, or generation activation was performed during this continuation.
