@@ -61,7 +61,8 @@ export function validateToolInputReferences(input, stepIndex, steps, catalog) {
         reference.step >= stepIndex || !sourceTool?.chainableOutput ||
         !destinationTool?.acceptsChainedInput) return false;
     const parts = reference.path.split(".");
-    return parts.length > 0 && parts.length <= MAX_REFERENCE_DEPTH &&
+    return Array.isArray(sourceTool.chainablePaths) && sourceTool.chainablePaths.includes(reference.path) &&
+      parts.length > 0 && parts.length <= MAX_REFERENCE_DEPTH &&
       parts.every(part => /^(?:[A-Za-z][A-Za-z0-9_]{0,39}|0|[1-9][0-9]{0,2})$/.test(part) &&
         !FORBIDDEN_PATH_PARTS.has(part));
   });
