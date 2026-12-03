@@ -29,7 +29,7 @@ test("disabled natural-language image generation returns offline status and rese
       SUPABASE_ANON_KEY: "public-test-key",
       AI: {
         run: async () => ({
-          response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" })
+          response: JSON.stringify({ intent: "visual_request", aspectRatio: "1:1" })
         })
       }
     });
