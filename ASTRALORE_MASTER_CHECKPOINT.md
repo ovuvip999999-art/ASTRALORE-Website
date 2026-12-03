@@ -1304,3 +1304,20 @@ No production deployment, production migration, paid compute, billing change, or
 - The AI Builder page is \`https://feature-astra-ai-builder-wor.astralore-aeb.pages.dev/ai-builder.html\`.
 - The Connected Apps description now accurately states that Gmail/Calendar data access requires enabling the corresponding plugin and granting \`account.read\`.
 - PR #35, #36, and #37 remain open, draft, and unmerged. Production \`main\` remains unchanged. The preview Worker has not been deployed from this feature branch; Google OAuth and live Google Search Grounding still require preview-only secrets, reviewed test migrations, and owner-side verification.
+
+
+### Plugin controls browser verification — 3 December 2026
+
+- Found a real UI wiring defect: the plugin catalog rendered per-plugin \`SAVE SETTINGS\` buttons, but no click handler submitted the selected settings to the authenticated \`POST /plugins\` endpoint.
+- Fixed \`astra-page.js\` to submit the exact \`toolId\`, \`enabled\` state, and checked \`grantedPermissions\` from the selected plugin card. The Worker remains responsible for validating declared permissions and saving owner-scoped preferences.
+- Added \`backend/browser/astra-plugins.browser.test.mjs\`:
+  - Verifies Web Search enablement and \`network.read\` grant are submitted to the Worker.
+  - Verifies Connected Apps displays the read-only Google connection status.
+  - Verifies signed-out users trigger no plugin or Google account API requests.
+- The first test attempt exposed a test-fixture issue (the plugin modal was still open when the Connected Apps button was clicked); the fixture now closes the modal before testing the second dialog.
+- Latest browser suite passes 6/6 in Chromium: AI Builder, ASTRA image queue flow, unauthenticated chat guard, plugin settings save, signed-out plugin/Google access guard, and Website Studio persistence/sandbox/ZIP round-trip.
+- Latest branch head at this checkpoint: \`764a98d57d50bd5710a964e73bbaa3e65f69ab52\`.
+- Latest ASTRA Cloud Memory Validation run \`47078889804\` passed all five jobs: browser, syntax, Windows CPU, preview Worker connectivity, and model-server.
+- Latest research run \`47078889809\` passed; latest ZIP-export run \`47078889900\` passed. Both Cloudflare Pages branch previews deployed successfully.
+- PR #37 remains open/draft/unmerged and mergeable. PRs #35 and #36 remain open/draft/unmerged. Production \`main\` remains untouched.
+- Preview Worker deployment, Google OAuth secret configuration, Google Search Grounding key configuration, and required Supabase preview migrations are still outstanding; passing mocked tests do not represent live Google provider or account verification.
