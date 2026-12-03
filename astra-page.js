@@ -287,82 +287,133 @@ function renderAnswer(container, text) {
     return bubble;
   }
 
-  async function askAstra(question) {
-    if (!API_URL) {
-      throw new Error("ASTRA's live connection is not configured.");
-    }
-
+  async function askAstra(question, onEvent) {
+    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
     const response = await fetch(API_URL, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        message: question,
-        history: history.slice(-8)
-      })
+      headers: { "Content-Type": "application/json", "Accept": "text/event-stream, application/json" },
+      body: JSON.stringify({ message: question, history: history.slice(-8) })
     });
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.error || "ASTRA couldn't connect. Please try again.");
+    }
+
+    if (response.headers.get("content-type")?.includes("text/event-stream") && response.body) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "", reply = "", sources = [];
+      const handleLine = line => {
+        const trimmed = line.trim();
+        if (!trimmed.startsWith("data:")) return;
+        const raw = trimmed.slice(5).trim();
+        if (!raw) return;
+        try {
+          const event = JSON.parse(raw);
+          if (event.type === "error") throw new Error(event.message || "ASTRA's stream was interrupted.");
+          if (event.type === "delta" && typeof event.text === "string") reply += event.text;
+          if (event.type === "done" && typeof event.reply === "string") reply = event.reply;
+          if (event.type === "sources" && Array.isArray(event.research?.sources)) sources = event.research.sources;
+          onEvent?.(event);
+        } catch (error) {
+          if (error instanceof Error && /interrupted|stream/i.test(error.message)) throw error;
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += decoder.decode(value, { stream: true });
+        const lines = buffer.split("\n");
+        buffer = lines.pop() || "";
+        for (const line of lines) handleLine(line);
+      }
+      buffer += decoder.decode();
+      if (buffer.trim()) handleLine(buffer);
+      if (!reply.trim()) throw new Error("ASTRA returned an empty response. Please try again.");
+      return { reply, sources };
+    }
 
     const data = await response.json().catch(() => ({}));
-
-    if (!response.ok) {
-      throw new Error(
-        data.error || "ASTRA couldn't connect. Please try again."
-      );
-    }
-
-    if (!data.reply || typeof data.reply !== "string") {
-      throw new Error("ASTRA returned an empty response. Please try again.");
-    }
-
-    return data.reply;
+    if (!data.reply || typeof data.reply !== "string") throw new Error("ASTRA returned an empty response. Please try again.");
+    onEvent?.({ type: "status", message: "Answer received. Finishing display…" });
+    return { reply: data.reply, sources: data.research?.sources || [] };
   }
 
   async function send(text) {
     const message = text.trim();
-
     if (!message || busy) return;
 
     busy = true;
     input.disabled = true;
-
     const sendButton = form.querySelector("button[type='submit']");
     if (sendButton) sendButton.disabled = true;
-
     if (welcome) welcome.hidden = true;
 
     addMessage(message, "user");
     input.value = "";
 
-    const typing = addMessage("Receiving signal…", "bot");
-    typing.classList.add("astra-message-loading");
+    const bubble = addMessage("Connecting to ASTRA…", "bot");
+    bubble.classList.add("astra-message-loading");
+    const content = bubble.querySelector(".astra-message-content");
+    let streamedText = "";
+    let rendered = false;
+    const showFinal = reply => {
+      if (!content || rendered) return;
+      rendered = true;
+      content.textContent = "";
+      renderAnswer(content, reply);
+      bubble.classList.remove("astra-message-loading");
+      chat.scrollTop = chat.scrollHeight;
+    };
 
     try {
-      const reply = await askAstra(message);
+      const result = await askAstra(message, event => {
+        if (event.type === "status" && content) {
+          content.textContent = event.message || "Working…";
+          bubble.classList.add("astra-message-loading");
+        } else if (event.type === "delta" && typeof event.text === "string" && content) {
+          streamedText += event.text;
+          content.textContent = streamedText;
+          bubble.classList.remove("astra-message-loading");
+          chat.scrollTop = chat.scrollHeight;
+        } else if (event.type === "done") {
+          showFinal(event.reply || streamedText);
+        } else if (event.type === "sources" && Array.isArray(event.research?.sources) && event.research.sources.length) {
+          const sourceBox = document.createElement("div");
+          sourceBox.className = "astra-source-list";
+          const heading = document.createElement("strong");
+          heading.textContent = "SOURCES CHECKED";
+          sourceBox.appendChild(heading);
+          event.research.sources.forEach((source, index) => {
+            try {
+              const url = new URL(source.url);
+              if (!["https:", "http:"].includes(url.protocol)) return;
+              const link = document.createElement("a");
+              link.href = url.href;
+              link.target = "_blank";
+              link.rel = "noopener noreferrer";
+              link.textContent = (index + 1) + ". " + (source.title || url.hostname) + " ↗";
+              sourceBox.appendChild(link);
+            } catch {}
+          });
+          content?.appendChild(sourceBox);
+        }
+      });
+      showFinal(result.reply);
       if (status) status.textContent = "ONLINE";
-
-      typing.remove();
-      addMessage(reply, "bot");
-
       history.push(
         { role: "user", content: message },
-        { role: "assistant", content: reply }
+        { role: "assistant", content: result.reply }
       );
-
-      if (history.length > 16) {
-        history.splice(0, history.length - 16);
-      }
+      if (history.length > 16) history.splice(0, history.length - 16);
     } catch (error) {
       if (status) status.textContent = "CONNECTION ISSUE";
-      typing.remove();
-      addMessage(
-        error.message || "Connection interrupted. Please try again.",
-        "bot"
-      );
+      bubble.remove();
+      addMessage(error.message || "Connection interrupted. Please try again.", "bot");
     } finally {
       busy = false;
       input.disabled = false;
-
       if (sendButton) sendButton.disabled = false;
-
       input.focus();
     }
   }
