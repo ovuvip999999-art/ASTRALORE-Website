@@ -75,7 +75,7 @@ function createOrbWindow() {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
-      session: appSession
+      partition: "persist:astra-desktop-orb"
     }
   });
 
