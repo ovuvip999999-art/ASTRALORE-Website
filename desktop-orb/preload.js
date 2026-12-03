@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld("astraDesktop", Object.freeze({
   dragStart: point => ipcRenderer.send("astra-orb:drag-start", point),
   dragMove: point => ipcRenderer.send("astra-orb:drag-move", point),
   dragEnd: () => ipcRenderer.send("astra-orb:drag-end"),
+  setMousePassthrough: ignore => ipcRenderer.send("astra-orb:set-ignore", Boolean(ignore)),
   expand: () => ipcRenderer.send("astra-orb:expand"),
   collapse: () => ipcRenderer.send("astra-orb:collapse"),
   status: () => ipcRenderer.invoke("astra:status"),
