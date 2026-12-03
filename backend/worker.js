@@ -81,7 +81,7 @@ function json(data, status, origin) {
   });
 }
 
-const CODE_INTENT = /\\b(write|create|build|generate|debug|fix|refactor|review|explain)\\b.{0,100}\\b(code|script|function|class|html|css|javascript|python|sql|api|bug|error)\\b/i;
+const CODE_INTENT = /\b(write|create|build|generate|debug|fix|refactor|review|explain)\b.{0,100}\b(code|script|function|class|html|css|javascript|python|sql|api|bug|error)\b/i;
 
 function extractReply(result) {
   if (typeof result?.response === "string") return result.response.trim();
