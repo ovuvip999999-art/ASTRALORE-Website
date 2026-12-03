@@ -30,7 +30,7 @@ export function parseCreativeIntent(raw) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const keys = Object.keys(value).sort();
   if (keys.join(",") !== "aspectRatio,intent") return null;
-  if (!["chat", "generate_image"].includes(value.intent)) return null;
+  if (!["normal_conversation", "visual_request", "ambiguous"].includes(value.intent)) return null;
   if (!VALID_RATIOS.has(value.aspectRatio)) return null;
   return { intent: value.intent, aspectRatio: value.aspectRatio };
 }
