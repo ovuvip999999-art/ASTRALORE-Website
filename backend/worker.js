@@ -1122,7 +1122,7 @@ export default {
     const webSearch = webSearchCall?.ok
       ? webSearchCall.output
       : { status: webSearchRequested ? "unavailable" : "not_requested", results: [] };
-    const webSearchContext = formatWebContext(webSearch.results);
+    const webSearchContext = formatWebContext(webSearch.results, webSearch.researchSummary);
     const webSearchNotice = webSearchRequested && webSearch.status !== "available"
       ? "\n\nLIVE WEB SEARCH STATUS: Search was requested, but no reliable live results were available. Be transparent about this and do not invent sources or claim you searched."
       : "";
