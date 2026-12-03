@@ -124,6 +124,7 @@ test("ASTRA plugin settings save enablement and exact permission grants; Google 
     });
     assert.equal(catalog.find(item => item.id === "web_search").enabled, true);
 
+    await page.locator("#astraPluginsDialog").evaluate(dialog => dialog.close());
     await page.locator("#astraConnectedAppsButton").click();
     await page.locator("#astraGoogleConnectionState").filter({ hasText: "NOT CONNECTED" }).waitFor();
     assert.equal(await page.locator("#astraGoogleConnect").isVisible(), true);
