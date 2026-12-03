@@ -84,6 +84,8 @@ create trigger astra_action_approval_immutable
   before update on public.astra_action_approvals
   for each row execute function public.astra_guard_action_approval_update();
 
+revoke all on function public.astra_guard_action_approval_update() from public, anon, authenticated;
+
 drop policy if exists "Users can consume or cancel their own pending ASTRA approvals"
   on public.astra_action_approvals;
 create policy "Users can consume or cancel their own pending ASTRA approvals"
