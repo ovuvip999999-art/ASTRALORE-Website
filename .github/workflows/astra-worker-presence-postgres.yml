@@ -8,6 +8,9 @@ concurrency:
   cancel-in-progress: true
 
 on:
+  push:
+    branches:
+      - feature/astra-worker-presence-db-ci
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
