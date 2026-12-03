@@ -86,7 +86,7 @@ No production deployment or merge is authorized by this architecture work.
 ## Validated read-only result chaining checkpoint
 
 - Tool plans can now pass a scalar field from an earlier successful tool result into a later tool input using a strict whole-value reference: `{"$from":{"step":0,"path":"repositories.0.owner"}}`.
-- References must point backward, use bounded own-property paths, resolve to a short string or finite number, and originate from a tool explicitly marked `chainableOutput`. The receiving tool must explicitly opt in with `acceptsChainedInput`.
+- References must point backward, match the source tool's exact `chainablePaths` allowlist, resolve to a short string or finite number, and originate from a tool explicitly marked `chainableOutput`. The receiving tool must explicitly opt in with `acceptsChainedInput`.
 - Every resolved value is passed through the receiving tool's normal input validator again immediately before execution. A failed prior step, missing field, unsafe path, invalid value, disabled tool, or missing permission stops the chain.
 - Only public GitHub repository search is marked chainable, and only public GitHub repository details accepts chained input. Gmail, Calendar, web-page results, and arbitrary provider text cannot be chained.
 - Explicit requests such as "Search GitHub repositories about astronomy education and inspect the top result" now run a two-step search → metadata inspection workflow. The search result contributes only its allowlisted owner and repository-name fields.
