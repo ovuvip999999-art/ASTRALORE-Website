@@ -63,7 +63,7 @@ The Worker must not be deployed with placeholder values. The user must create th
 
 ## Account-scoped long-term memories
 
-- Apply `backend/migrations/0002_astra_user_memories.sql` in the Supabase SQL Editor.
+- Apply `backend/migrations/0029_astra_user_memories.sql` in the Supabase SQL Editor.
 - Long-term memories live in `public.astra_user_memories`, with each row owned by the authenticated `auth.uid()`.
 - RLS policies separately restrict SELECT, INSERT, UPDATE and DELETE to the owning account. The table is granted only to `authenticated`; it is not accessible to `anon`.
 - The browser reads and writes memories through the signed-in Supabase client. The Worker receives only the memory strings fetched for that authenticated account.
