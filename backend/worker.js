@@ -673,8 +673,15 @@ export default {
         if (audioBuffer.byteLength < 500 || audioBuffer.byteLength > 2 * 1024 * 1024) {
           return json({ error: "Voice recording is empty or too large." }, 413, origin);
         }
-        const result = await env.AI.run("@cf/openai/whisper", {
-          audio: Array.from(new Uint8Array(audioBuffer))
+        const result = await env.AI.run("@cf/openai/whisper-large-v3-turbo", {
+          audio: Array.from(new Uint8Array(audioBuffer)),
+          task: "transcribe",
+          language: "en",
+          vad_filter: true,
+          condition_on_previous_text: false,
+          compression_ratio_threshold: 2.4,
+          no_speech_threshold: 0.6,
+          beam_size: 5
         });
         const transcript = typeof result?.text === "string"
           ? result.text.trim()
