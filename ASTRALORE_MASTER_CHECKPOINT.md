@@ -1321,3 +1321,29 @@ No production deployment, production migration, paid compute, billing change, or
 - Latest research run \`47078889809\` passed; latest ZIP-export run \`47078889900\` passed. Both Cloudflare Pages branch previews deployed successfully.
 - PR #37 remains open/draft/unmerged and mergeable. PRs #35 and #36 remain open/draft/unmerged. Production \`main\` remains untouched.
 - Preview Worker deployment, Google OAuth secret configuration, Google Search Grounding key configuration, and required Supabase preview migrations are still outstanding; passing mocked tests do not represent live Google provider or account verification.
+
+
+### ASTRA search routing, plugin consent, and preview deployment — 3 December 2026
+
+- Latest feature branch head: \`5532d307ed32e783705b982f89100095aa074508\`.
+- Fixed a real mixed-intent routing bug: Worker code had an over-escaped explicit-search regular expression, so explicit web-search requests could be missed when combined with Gmail or GitHub intents. The Worker now imports the shared \`isExplicitWebSearch()\` detector from \`web-search.mjs\`.
+- Expanded explicit search detection to recognize Google and combined Google/web requests.
+- Improved deterministic search query extraction so phrases such as \`Search Google and the web for the latest NASA Artemis update\` pass only the actual topic to providers, not the full instruction. Preserved generic \`search for\` routing.
+- Added unit tests for explicit Google/web search intent and focused query extraction. The research workflow passes.
+- Security improvement: fresh accounts now receive no external, account, or device plugin permissions by default. A missing preference is not treated as consent. Local-only calculator/text tools remain available; Web Search, public GitHub research, Gmail, and Calendar require an explicit per-user enablement and declared permission grant.
+- Added a regression test proving fresh accounts cannot call permissioned plugins until they opt in; documented this behavior in the plugin architecture.
+- Updated \`.github/workflows/deploy-astra-preview-worker.yml\` so this feature branch is included in the isolated preview Worker deployment trigger.
+- Preview Worker deployment succeeded from this branch:
+  - URL: \`https://astralore-astra-api-preview.astralore.workers.dev\`
+  - Cloudflare version: \`eb2fe151-710a-422f-8c02-bb75dab3ecea\`
+  - Workflow run: \`47080325154\` (success)
+- A subsequent preview deployment after the plugin opt-in change also succeeded:
+  - Workflow run: \`47080557856\` (success)
+  - Deployed source includes the explicit opt-in plugin-management behavior.
+- Latest ASTRA Cloud Memory Validation for head \`5532d307...\`: run \`47080589863\` passed all five jobs — Chromium browser suite, preview Worker connectivity/CORS, model-server, syntax, and Windows CPU-only suite.
+- Latest ASTRA Multi-Provider Research run \`47080590017\` passed. Latest Website Studio ZIP export run \`47080589925\` passed.
+- Earlier intermediate research runs at \`80eb8c0\` and \`23f9793\` failed because the new search extraction test exposed a missed generic \`search for\` case. The parser was corrected and the final research workflow passed at \`b3e236a\` and again at \`5532d30\`.
+- PR #37 remains open, draft, and unmerged; base is PR #36's feature branch. Production \`main\` remains unchanged.
+- Live Google Search Grounding still requires \`GOOGLE_GEMINI_API_KEY\` to be configured as a Preview Worker secret. Without it, the code uses Tavily keyless fallback if that provider is reachable.
+- Live Gmail/Calendar access still requires the reviewed Supabase migrations, preview Google OAuth client/secrets, and a real Google consent/account test. No migration or Google secret was applied by this work.
+- Passing CI and deployment verify code, preview Worker deployment, and CORS; they do not claim that live Google Grounding, Gmail, or Calendar access has been configured or tested.
