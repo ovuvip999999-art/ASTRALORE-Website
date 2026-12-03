@@ -13,5 +13,7 @@ contextBridge.exposeInMainWorld("astraDesktop", Object.freeze({
   signOut: () => ipcRenderer.invoke("astra:signout"),
   send: message => ipcRenderer.invoke("astra:send", message),
   transcribe: (bytes, mimeType) => ipcRenderer.invoke("astra:transcribe", { bytes, mimeType }),
-  cancel: () => ipcRenderer.send("astra:cancel")
+  cancel: () => ipcRenderer.send("astra:cancel"),
+  resumeWake: () => ipcRenderer.send("astra-wake:resume"),
+  onWakeDetected: callback => ipcRenderer.on("astra-wake:detected", () => callback())
 }));
