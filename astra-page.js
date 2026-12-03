@@ -844,7 +844,7 @@ function renderAnswer(container, text) {
       /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
       /\b(?:i want|i would like|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value);
     const directVisualVerb = explicitAction && /\b(draw|paint|render|illustrate)\b/i.test(value);
-    const bareVisualPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
+    const directPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
     const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a\s+|an\s+|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
     return (explicitAction && (target || directVisualVerb)) || directPrompt || implicitRequest;
   }
