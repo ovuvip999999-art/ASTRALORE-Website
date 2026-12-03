@@ -13,32 +13,7 @@ import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryp
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { createApprovalDraft, sealApprovalDraft, toApprovalCard, verifyClaimedApproval } from "./action-approvals.mjs";
-
-const ALLOWED_ORIGINS = new Set([
-  "https://86d63a08.astralore-aeb.pages.dev",
-  "https://feature-astra-cloud-memory.astralore-aeb.pages.dev",
-  "https://ovuvip999999-art.github.io",
-  "https://astralore-aeb.pages.dev",
-  "https://feature-astra-local-memory.astralore-aeb.pages.dev",
-  "https://feature-astra-creative-skill.astralore-aeb.pages.dev",
-  "https://astralore-website.pages.dev",
-  "https://feature-astra-ai-pwa-app.astralore-website.pages.dev",
-  "https://feature-astra-ai-pwa-app.astralore-aeb.pages.dev",
-  "http://localhost:5500",
-  "http://127.0.0.1:5500"
-]);
-
-function isAllowedOrigin(origin) {
-  if (ALLOWED_ORIGINS.has(origin)) return true;
-  try {
-    const parsed = new URL(origin);
-    return parsed.protocol === "https:" &&
-      parsed.origin === origin &&
-      /^[a-f0-9]{8}\.astralore-aeb\.pages\.dev$/i.test(parsed.hostname);
-  } catch {
-    return false;
-  }
-}
+import { isAllowedOrigin } from "./origin-policy.mjs";
 
 const ASTRALORE_KNOWLEDGE = `
 VERIFIED ASTRALORE WEBSITE ARCHIVE:
