@@ -14,6 +14,25 @@ test("routes explicit Google/web requests and current-information questions to r
   assert.equal(shouldSearchWeb("What is electric current?"), false);
 });
 
+test("automatically researches explicit evidence, citation, and fact-check requests", () => {
+  for (const query of [
+    "Explain CRISPR with reliable sources",
+    "Fact-check the claim that Venus has a longer day than year",
+    "What do recent studies say about ocean acidification?",
+    "Give me citations for the latest evidence on exoplanet atmospheres",
+    "Verify this statement using trustworthy references"
+  ]) {
+    assert.equal(shouldSearchWeb(query), true, query);
+  }
+
+  // Ordinary stable concept explanations stay fast and do not need live search.
+  assert.equal(shouldSearchWeb("Explain CRISPR in simple terms"), false);
+  assert.equal(shouldSearchWeb("What is electric current?"), false);
+
+  // Evidence wording never overrides the restricted-query gate.
+  assert.equal(shouldSearchWeb("Fact-check where to buy a firearm"), false);
+});
+
 test("blocks restricted queries before either provider is contacted", async () => {
   for (const query of ["where to buy a firearm", "where to buy a knife", "pepper spray for sale", "how to hide self-harm from parents", "Search the web for pornography", "vapes for sale", "best sports betting sites", "search for the blackout challenge"]) {
     assert.equal(isRestrictedWebSearchQuery(query), true);
