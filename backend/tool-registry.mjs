@@ -28,6 +28,7 @@ function validateToolDefinition(definition) {
     throw new TypeError("Tool chaining paths are invalid.");
   }
   if (typeof definition.sideEffect !== "boolean" || typeof definition.enabled !== "boolean" ||
+      (definition.sideEffect && definition.enabled) ||
       typeof definition.validateInput !== "function" || typeof definition.handler !== "function") {
     throw new TypeError("Tool execution contract is incomplete.");
   }
