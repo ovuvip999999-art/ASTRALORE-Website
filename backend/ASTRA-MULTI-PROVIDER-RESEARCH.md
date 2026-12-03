@@ -2,12 +2,14 @@
 
 ## What this adds
 
-ASTRA's read-only web_search tool can query two independent research providers:
+ASTRA automatically routes factual and educational questions, current-information requests, and explicit search requests to its read-only web_search tool. Casual conversation, personal-advice prompts, creative-writing requests, and simple arithmetic stay on the direct-response path. Search routing remains subject to the user's network.read permission and the restricted-query filters.
+
+The tool can query two independent research providers:
 
 1. **Google Search Grounding** through the Gemini API when a server-side Google Gemini API key is configured.
 2. **Tavily keyless Search** as the no-key fallback.
 
-When Google grounding is configured, both providers are queried concurrently. Results are merged, canonicalized, deduplicated, and limited to six sources, with no more than two results from one domain. Each source carries provider provenance so ASTRA can identify Google Search Grounding versus Tavily in the answer context and activity panel. When Google returns its required Search Suggestions widget, ASTRA displays the provider-supplied markup inside a sandboxed iframe and keeps that HTML out of the model prompt.
+When Google grounding is configured, both providers are queried concurrently. Google's grounded research synthesis and its source-linked grounding excerpts are passed to ASTRA's answer model as untrusted evidence. Results are merged, canonicalized, deduplicated, and limited to six sources, with no more than two results from one domain. Each source carries provider provenance so ASTRA can identify Google Search Grounding versus Tavily in the answer context and activity panel. When Google returns its required Search Suggestions widget, ASTRA displays the provider-supplied markup inside a sandboxed iframe and keeps that HTML out of the model prompt.
 
 Google's older Custom Search JSON API is closed to new customers and is scheduled for discontinuation on January 1, 2027. ASTRA does not depend on that legacy API.
 
@@ -63,7 +65,7 @@ After the preview Worker and Pages preview are deployed:
 1. Sign in to the preview ASTRA.
 2. Open Plugins and enable Web Search with network.read.
 3. If Google grounding is enabled for the account, ask: "Search Google and the web for the latest NASA Artemis update. Compare sources and cite them."
-4. Verify the activity panel reports both Google Search Grounding and Tavily provider states and the answer cites only returned source links.
+4. Ask factual questions such as “Explain Newton's second law” and “How does photosynthesis work?” to verify automatic research routing. Verify the activity panel reports the provider states and the answer cites only returned source links.
 5. Remove/revoke network.read and repeat. ASTRA must not search and must not claim that it did.
 6. Temporarily test with Google grounding unconfigured to verify Tavily fallback.
 7. Verify provider failures are displayed as unavailable, not completed.
