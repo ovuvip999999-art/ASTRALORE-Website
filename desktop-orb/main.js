@@ -15,6 +15,7 @@ let dragOrigin = null;
 let session = null;
 let conversationId = null;
 let sequenceNo = 0;
+let activeChatController = null;
 
 const sessionPath = () => path.join(app.getPath("userData"), "astra-session.bin");
 
@@ -169,6 +170,7 @@ ipcMain.on("astra-orb:drag-move", (_event, point) => {
 ipcMain.on("astra-orb:drag-end", () => { dragOrigin = null; });
 ipcMain.on("astra-orb:expand", expandWindow);
 ipcMain.on("astra-orb:collapse", collapseWindow);
+ipcMain.on("astra:cancel", () => { activeChatController?.abort(); });
 
 ipcMain.handle("astra:status", async () => ({ connected: !!session?.access_token, email: session?.user?.email || "" }));
 ipcMain.handle("astra:load", async () => {
@@ -204,26 +206,34 @@ ipcMain.handle("astra:signout", async () => { await clearSession(); return { con
 ipcMain.handle("astra:send", async (_event, message) => {
   const clean = String(message || "").trim().slice(0, 800);
   if (!clean) throw new Error("Type a message first.");
-  await requireSession();
-  await ensureConversation(clean);
-  await saveMessage("user", clean);
-  const requestBody = JSON.stringify({ message: clean, conversationId, history: [] });
-  const sendRequest = () => fetch(API_URL, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, Origin: APP_ORIGIN },
-    body: requestBody
-  });
-  let response = await sendRequest();
-  if (response.status === 401 && session?.refresh_token) {
-    await refreshSession(session.refresh_token);
-    response = await sendRequest();
+  if (activeChatController) throw new Error("A response is already running.");
+  activeChatController = new AbortController();
+  const controller = activeChatController;
+  try {
+    await requireSession();
+    await ensureConversation(clean);
+    await saveMessage("user", clean);
+    const requestBody = JSON.stringify({ message: clean, conversationId, history: [] });
+    const sendRequest = () => fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + session.access_token, Origin: APP_ORIGIN },
+      body: requestBody,
+      signal: controller.signal
+    });
+    let response = await sendRequest();
+    if (response.status === 401 && session?.refresh_token && !controller.signal.aborted) {
+      await refreshSession(session.refresh_token);
+      response = await sendRequest();
+    }
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "ASTRA could not respond (" + response.status + ").");
+    if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("ASTRA returned an empty response.");
+    await saveMessage("assistant", data.reply);
+    await saveMemories(data.memoryUpdates);
+    return { reply: data.reply };
+  } finally {
+    if (activeChatController === controller) activeChatController = null;
   }
-  const data = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error(data.error || "ASTRA could not respond (" + response.status + ").");
-  if (typeof data.reply !== "string" || !data.reply.trim()) throw new Error("ASTRA returned an empty response.");
-  await saveMessage("assistant", data.reply);
-  await saveMemories(data.memoryUpdates);
-  return { reply: data.reply };
 });
 
 app.whenReady().then(async () => {
