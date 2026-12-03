@@ -95,7 +95,7 @@ test("prepares approval summaries only for validated side-effect tools", () => {
   const registry = createToolRegistry();
   registry.register({
     id: "send_message", name: "Send message", description: "Sends a message.",
-    permissions: ["network.write"], sideEffect: true, enabled: true,
+    permissions: ["network.write"], sideEffect: true, enabled: false,
     approvalSummary: input => "Send a message to " + input.to,
     validateInput: input => input && typeof input.to === "string" ? { to: input.to } : null,
     handler: async () => "sent"
