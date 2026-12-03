@@ -838,12 +838,15 @@ function renderAnswer(container, text) {
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
+    if (value.length < 5 || value.length > 800) return false;
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
-    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
-    const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
-      /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
-    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\b/i.test(value) && /\?\s*$/.test(value);
-    return target && (action || directPrompt) && !informationQuestion;
+    const explicitAction = /^(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
+      /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
+      /\b(?:i want|i would like|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value);
+    const directVisualVerb = explicitAction && /\b(draw|paint|render|illustrate)\b/i.test(value);
+    const bareVisualPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
+    const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a|an|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
+    return (explicitAction && (target || directVisualVerb)) || bareVisualPrompt || implicitRequest;
   }
 
   async function verifyPrivateImageBackend() {
