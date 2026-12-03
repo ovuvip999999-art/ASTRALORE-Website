@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090914">
+  <meta name="description" content="ASTRA AI Builder — create and validate model project configurations.">
+  <title>ASTRA AI Builder — ASTRALORE</title>
+  <link rel="stylesheet" href="ai-builder.css">
+</head>
+<body>
+  <div class="builder-shell">
+    <header class="builder-topbar">
+      <a class="builder-brand" href="astra.html" aria-label="Back to ASTRA AI"><span>✦</span> ASTRA <b>AI BUILDER</b></a>
+      <nav aria-label="Workspace navigation">
+        <a href="astra.html">ASTRA CHAT</a>
+        <a href="website-studio.html">WEBSITE STUDIO</a>
+      </nav>
+    </header>
+
+    <main class="builder-layout">
+      <aside class="project-sidebar" aria-label="Model projects">
+        <div class="sidebar-heading">
+          <span>YOUR MODELS</span>
+          <button id="newProject" type="button">＋ NEW</button>
+        </div>
+        <div id="projectList" class="project-list" aria-live="polite"></div>
+        <p class="sidebar-footnote">Projects are saved in this browser only. Export a configuration to keep a separate copy.</p>
+      </aside>
+
+      <section class="builder-main">
+        <div class="page-heading">
+          <div>
+            <p class="eyebrow">ASTRALORE · MODEL DEVELOPMENT WORKSPACE</p>
+            <h1>Build an AI <span>project.</span></h1>
+            <p class="intro">Define a model task, choose a base model, describe your dataset, and validate the project configuration before any training setup.</p>
+          </div>
+          <span class="runtime-badge">CONFIGURATION MODE</span>
+        </div>
+
+        <div class="safety-notice" role="status">
+          <strong>TRAINING IS CURRENTLY DISABLED</strong>
+          <span>This workspace creates and validates project configurations only. It does not upload dataset contents, download model weights, run code, start training, or deploy a model. A verified runtime and resource budget are still required.</span>
+        </div>
+
+        <form id="projectForm" novalidate>
+          <section class="builder-card">
+            <div class="section-heading"><span>01</span><div><h2>Project definition</h2><p>What are you building?</p></div></div>
+            <div class="field-grid">
+              <label class="field"><span>PROJECT NAME</span><input id="projectName" maxlength="80" required placeholder="e.g. Astronomy Tutor"></label>
+              <label class="field"><span>MODEL TASK</span>
+                <select id="task">
+                  <option value="chat">Conversational assistant</option>
+                  <option value="text-classification">Text classification</option>
+                  <option value="image-generation">Image generation</option>
+                  <option value="video-generation">Video generation</option>
+                  <option value="embeddings">Embeddings / semantic search</option>
+                </select>
+              </label>
+            </div>
+            <label class="field"><span>PROJECT GOAL</span><textarea id="goal" rows="3" maxlength="2000" required placeholder="Describe the model's intended behaviour, users, and success criteria…"></textarea></label>
+            <label class="field"><span>BASE MODEL ID / REPOSITORY</span><input id="baseModelId" maxlength="160" required placeholder="e.g. google/gemma-4-26b-it"><small>Enter the exact model identifier you intend to evaluate. ASTRA does not download or verify it here.</small></label>
+          </section>
+
+          <section class="builder-card">
+            <div class="section-heading"><span>02</span><div><h2>Build strategy</h2><p>Choose an approach and target environment.</p></div></div>
+            <div class="field-grid">
+              <label class="field"><span>BUILD METHOD</span>
+                <select id="method">
+                  <option value="prompt-design">Prompt / instruction design</option>
+                  <option value="lora">LoRA fine-tuning</option>
+                  <option value="full-finetune">Full fine-tuning</option>
+                  <option value="evaluation-only">Evaluation only</option>
+                </select>
+              </label>
+              <label class="field"><span>TARGET RUNTIME</span>
+                <select id="runtime">
+                  <option value="colab-free">Google Colab free (availability varies)</option>
+                  <option value="local-cpu">Local CPU</option>
+                  <option value="self-hosted">Self-hosted runtime</option>
+                </select>
+              </label>
+            </div>
+            <div class="field-grid three">
+              <label class="field"><span>EPOCHS</span><input id="epochs" type="number" min="1" max="20" step="1" value="3"></label>
+              <label class="field"><span>BATCH SIZE</span><input id="batchSize" type="number" min="1" max="16" step="1" value="2"></label>
+              <label class="field"><span>LEARNING RATE</span><input id="learningRate" type="number" min="0.000001" max="0.1" step="0.000001" value="0.0002"></label>
+            </div>
+          </section>
+
+          <section class="builder-card">
+            <div class="section-heading"><span>03</span><div><h2>Dataset manifest</h2><p>Add dataset file metadata. The file contents stay on your device.</p></div></div>
+            <label class="file-drop" for="datasetFiles">
+              <span class="upload-symbol">＋</span>
+              <strong>Choose dataset files</strong>
+              <small>CSV, JSON, JSONL, TXT, MD or Parquet · up to 1 GB per file</small>
+            </label>
+            <input id="datasetFiles" type="file" accept=".csv,.json,.jsonl,.txt,.md,.parquet" multiple hidden>
+            <div id="datasetList" class="dataset-list"><p class="empty-dataset">No dataset metadata added yet.</p></div>
+            <p class="privacy-line">Only filenames and file sizes are recorded in this project. No file bytes are uploaded or stored by ASTRA.</p>
+          </section>
+
+          <div class="action-row">
+            <button id="saveProject" class="primary-button" type="submit">SAVE PROJECT</button>
+            <button id="validateProject" class="secondary-button" type="button">VALIDATE CONFIG</button>
+            <button id="exportProject" class="secondary-button" type="button" disabled>EXPORT JSON</button>
+            <button id="deleteProject" class="danger-button" type="button" disabled>DELETE</button>
+            <button class="disabled-button" type="button" disabled title="Training is not enabled">TRAIN MODEL · OFFLINE</button>
+          </div>
+          <p id="builderStatus" class="builder-status" aria-live="polite">Create a project to begin. Configuration is stored locally in this browser.</p>
+        </form>
+
+        <section class="builder-card preview-card">
+          <div class="section-heading"><span>04</span><div><h2>Project validation</h2><p>Review the normalized manifest and runtime warnings.</p></div></div>
+          <div id="validationSummary" class="validation-summary">No project has been validated yet.</div>
+          <pre id="manifestPreview" class="manifest-preview" hidden></pre>
+        </section>
+
+        <footer class="builder-footer">ASTRA AI BUILDER · PROJECT CONFIGURATION ONLY · NO TRAINING OR DEPLOYMENT</footer>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="ai-builder.js"></script>
+</body>
+</html>
