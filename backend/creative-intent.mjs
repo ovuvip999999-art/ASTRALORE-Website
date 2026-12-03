@@ -11,7 +11,7 @@ export function isImageIntentCandidate(message) {
     /\b(?:i want|i would like|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value);
   const bareVisualPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
   const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a|an|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
-  const visualVerbRequest = /\\b(draw|paint|illustrate|render)\\b/i.test(value) && explicitAction;
+  const visualVerbRequest = /\b(draw|paint|illustrate|render)\b/i.test(value) && explicitAction;
   return (explicitAction && (IMAGE_TARGET.test(value) || visualVerbRequest)) || bareVisualPrompt || implicitRequest;
 }
 
