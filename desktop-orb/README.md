@@ -35,3 +35,22 @@ The prototype opens as a small always-on-top animated orb. Click it to expand th
 - Android floating orb
 
 The orb is currently a visual desktop-shell prototype. AI and voice integration are separate next steps. No microphone is activated automatically.
+
+
+## ASTRA VOICE ASSISTANT · WAKE WORD
+
+The website toggle uses the `astra://voice-assistant?enabled=1` desktop protocol. The Windows app stores the enabled state in Electron userData and registers itself to start with Windows. When enabled, the app runs wake-word detection locally; audio is only sent to the ASTRA Worker after the wake phrase starts a voice turn.
+
+### One-time wake-word setup
+
+1. Install the optional local wake-word packages from this folder:
+   `npm.cmd install --save @picovoice/porcupine-node @picovoice/pvrecorder-node`
+2. Create a Picovoice AccessKey and train a custom **Windows** keyword model for the phrase **Wake up ASTRA**. Download the Windows `.ppn` file.
+3. Create `wake-word.config.json` in Electron's user-data folder (shown in the app's startup logs if needed) with this shape:
+   ```json
+   { "accessKey": "YOUR_ACCESS_KEY", "keywordPath": "C:\\\\path\\\\to\\\\wake-up-astra_windows.ppn" }
+   ```
+   Keep this file private. Do not commit the AccessKey or the custom model into the repository.
+4. Start the desktop app once, then enable **ASTRA VOICE ASSISTANT** on the ASTRA website. Windows may ask to open the ASTRA desktop app the first time.
+
+Wake-word detection is local on the PC. The microphone remains active while the feature is enabled, with the desktop app showing a tray status. Only the post-wake voice turn is sent to the existing transcription endpoint. Disable the website toggle or use the tray menu to stop listening. A powered-off computer cannot listen; ASTRA starts again after Windows boots.
