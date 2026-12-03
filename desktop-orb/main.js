@@ -3,6 +3,14 @@ const path = require("node:path");
 const fs = require("node:fs/promises");
 
 const WINDOW_SIZE = 112;
+// Approximate the visible orb/halo with horizontal hit-test bands.
+const ORB_HIT_REGION = [
+  { x: 32, y: 16, width: 48, height: 16 },
+  { x: 24, y: 32, width: 64, height: 16 },
+  { x: 20, y: 48, width: 72, height: 16 },
+  { x: 24, y: 64, width: 64, height: 16 },
+  { x: 32, y: 80, width: 48, height: 16 }
+];
 const PANEL_WIDTH = 520;
 const PANEL_HEIGHT = 720;
 const API_URL = "https://astralore-astra-api-preview.astralore.workers.dev";
@@ -140,6 +148,17 @@ async function createOrbWindow() {
   orbWindow.on("ready-to-show", () => orbWindow.show());
   orbWindow.on("closed", () => { orbWindow = null; });
   await orbWindow.loadFile(path.join(__dirname, "index.html"));
+  applyOrbHitRegion();
+}
+
+function applyOrbHitRegion() {
+  if (!orbWindow || orbWindow.isDestroyed() || typeof orbWindow.setShape !== "function") return;
+  orbWindow.setShape(ORB_HIT_REGION);
+}
+
+function applyPanelHitRegion() {
+  if (!orbWindow || orbWindow.isDestroyed() || typeof orbWindow.setShape !== "function") return;
+  orbWindow.setShape([{ x: 0, y: 0, width: PANEL_WIDTH, height: PANEL_HEIGHT }]);
 }
 
 function expandWindow() {
@@ -155,6 +174,7 @@ function expandWindow() {
   orbWindow.setResizable(true);
   orbWindow.setMinimumSize(460, 600);
   orbWindow.setSize(PANEL_WIDTH, PANEL_HEIGHT, true);
+  applyPanelHitRegion();
   orbWindow.setPosition(panelX, panelY);
   orbWindow.setAlwaysOnTop(true, "floating");
   orbWindow.show();
@@ -164,6 +184,7 @@ function collapseWindow() {
   const restore = savedOrbPosition;
   orbWindow.setSize(WINDOW_SIZE, WINDOW_SIZE, true);
   orbWindow.setMinimumSize(WINDOW_SIZE, WINDOW_SIZE);
+  applyOrbHitRegion();
   orbWindow.setResizable(false);
   if (restore) orbWindow.setPosition(restore.x, restore.y);
   savedOrbPosition = null;
