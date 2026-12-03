@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=32.0">
+  <link rel="stylesheet" href="astra-page.css?v=33.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -53,6 +53,7 @@
       <input id="astraArchiveSearch" class="archive-search" type="search"
         placeholder="Search conversations..." aria-label="Search conversations">
       <div id="astraArchiveList" class="archive-list" aria-live="polite"></div>
+      <button class="all-conversations-open" id="astraAllConversationsOpen" type="button"><span>▤</span> ALL CONVERSATIONS <span class="all-conversations-arrow">↗</span></button>
 
       <div class="sidebar-section-label">YOUR WORKSPACE</div>
 
@@ -79,6 +80,16 @@
         </div>
       </div>
     </aside>
+
+  <dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
+    <div class="all-conversations-header">
+      <div><span class="all-conversations-kicker">ASTRALORE · YOUR HISTORY</span><h2 id="astraAllConversationsTitle">All conversations</h2><p>Open any previous chat and continue where you left off.</p></div>
+      <button type="button" class="all-conversations-close" id="astraAllConversationsClose" aria-label="Close conversations">×</button>
+    </div>
+    <label class="all-conversations-search-label" for="astraAllConversationsSearch">SEARCH YOUR CONVERSATIONS</label>
+    <input id="astraAllConversationsSearch" class="all-conversations-search" type="search" placeholder="Search titles and messages...">
+    <div id="astraAllConversationsList" class="all-conversations-list" aria-live="polite"><p class="archive-empty">Loading your conversations…</p></div>
+  </dialog>
 
     <main class="astra-main">
 
@@ -380,7 +391,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
-  <script src="astra-page.js?v=22.0"></script>
+  <script src="astra-page.js?v=23.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
