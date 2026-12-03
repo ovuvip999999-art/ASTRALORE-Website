@@ -7,6 +7,8 @@ const emailInput = document.getElementById("email");
 const passwordInput = document.getElementById("password");
 const authStatus = document.getElementById("authStatus");
 const chatForm = document.getElementById("chatForm");
+const cancelButton = document.getElementById("cancelResponse");
+const sendButton = chatForm.querySelector("button[type=submit]");
 const messageInput = document.getElementById("message");
 const messages = document.getElementById("messages");
 const connectionLabel = document.getElementById("connectionLabel");
@@ -94,9 +96,17 @@ authForm.addEventListener("submit",async event=>{
 });
 chatForm.addEventListener("submit",async event=>{
   event.preventDefault(); const text=messageInput.value.trim(); if(!text||busy)return;
-  busy=true; messageInput.value=""; addMessage(text,"user");
+  busy=true; cancelButton.hidden=false; sendButton.disabled=true; messageInput.value=""; addMessage(text,"user");
   const waiting=document.createElement("div"); waiting.className="message bot"; waiting.textContent="ASTRA is thinking…"; messages.append(waiting);
   try { const result=await window.astraDesktop.send(text); waiting.remove(); addMessage(result.reply,"bot"); }
   catch(error) { waiting.remove(); addMessage(error.message||"Connection interrupted.","bot"); }
-  finally { busy=false; messageInput.focus(); }
+  finally { busy=false; cancelButton.hidden=true; cancelButton.disabled=false; cancelButton.textContent="Cancel"; sendButton.disabled=false; messageInput.focus(); }
+});
+
+
+cancelButton.addEventListener("click", () => {
+  if (!busy) return;
+  cancelButton.disabled = true;
+  cancelButton.textContent = "Cancelling…";
+  window.astraDesktop?.cancel();
 });
