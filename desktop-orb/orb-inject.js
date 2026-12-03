@@ -41,6 +41,11 @@
   `;
   document.head.appendChild(style);
 
+  const dragStrip = document.createElement("div");
+  dragStrip.id = "astraOrbDrag";
+  dragStrip.setAttribute("aria-hidden", "true");
+  document.body.appendChild(dragStrip);
+
   const orb = document.createElement("button");
   orb.id = "astraDesktopOrb";
   orb.type = "button";
