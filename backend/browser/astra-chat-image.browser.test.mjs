@@ -161,3 +161,49 @@ test("ASTRA refuses to submit when the browser has no authenticated session", as
     await fixture.close();
   }
 });
+
+
+test("descriptive discussion of an existing picture stays in normal chat", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = { health: 0, chat: 0 };
+  const message = "I just looked at a picture of Saturn, and those rings are absolutely beautiful.";
+  const reply = "Saturn's rings are remarkable: they are made mostly of icy particles.";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        calls.health += 1;
+        await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" },
+          contentType: "application/json", body: JSON.stringify({
+            apiVersion: "astra-private-queue-v1",
+            imageGeneration: "private-queue",
+            enabled: false
+          }) });
+        return;
+      }
+      calls.chat += 1;
+      await route.fulfill({ status: 200, headers: { "Access-Control-Allow-Origin": "*" },
+        contentType: "application/json", body: JSON.stringify({ reply }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(message);
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator("#astraChat").getByText(reply).waitFor({ timeout: 10000 });
+
+    assert.equal(calls.health, 0, "ordinary discussion must not call the image-engine health endpoint");
+    assert.equal(calls.chat, 1, "ordinary discussion must reach the normal chat endpoint");
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
