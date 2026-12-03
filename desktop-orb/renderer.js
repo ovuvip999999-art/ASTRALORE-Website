@@ -11,7 +11,7 @@ const messageInput = document.getElementById("message");
 const messages = document.getElementById("messages");
 const connectionLabel = document.getElementById("connectionLabel");
 let moveMode = false, pressTimer = null, dragging = false, pointerDown = false, startPoint = null;
-let suppressNextClick = false, busy = false;
+let suppressNextClick = false, busy = false, clickTimer = null;
 
 function sendPoint(event, channel) { window.astraDesktop?.[channel]({ x: event.screenX, y: event.screenY }); }
 function beginDrag(event) {
@@ -38,14 +38,18 @@ function endPointer() {
 orb.addEventListener("pointerup", endPointer);
 orb.addEventListener("pointercancel", endPointer);
 orb.addEventListener("lostpointercapture", endPointer);
-orb.addEventListener("click", async () => {
+orb.addEventListener("click", () => {
   if (suppressNextClick) { suppressNextClick=false; return; }
-  shell.hidden=false; orb.hidden=true; window.astraDesktop?.expand();
-  await refreshStatus();
-  if (authView.hidden) messageInput.focus(); else emailInput.focus();
+  clearTimeout(clickTimer);
+  clickTimer = setTimeout(async () => {
+    shell.hidden=false; orb.hidden=true; window.astraDesktop?.expand();
+    await refreshStatus();
+    if (authView.hidden) messageInput.focus(); else emailInput.focus();
+  }, 260);
 });
 orb.addEventListener("dblclick", event => {
-  event.preventDefault(); moveMode=!moveMode; orb.classList.toggle("move-mode",moveMode);
+  event.preventDefault(); clearTimeout(clickTimer); clickTimer=null;
+  moveMode=!moveMode; orb.classList.toggle("move-mode",moveMode);
 });
 function addMessage(text, who) {
   const item=document.createElement("div"); item.className="message "+who;
@@ -59,8 +63,15 @@ function setConnected(connected,email="") {
   connectionLabel.textContent=connected ? "CONNECTED · "+email : "ACCOUNT CONNECTION";
 }
 async function refreshStatus() {
-  try { const status=await window.astraDesktop.status(); setConnected(status.connected,status.email); }
-  catch { setConnected(false); }
+  try {
+    const status=await window.astraDesktop.status();
+    setConnected(status.connected,status.email);
+    messages.replaceChildren();
+    if (status.connected) {
+      const restored=await window.astraDesktop.load();
+      for (const item of restored.messages || []) addMessage(item.content,item.role==="user"?"user":"bot");
+    }
+  } catch { setConnected(false); }
 }
 document.getElementById("collapse").addEventListener("click",()=>{
   shell.hidden=true; orb.hidden=false; window.astraDesktop?.collapse();
@@ -73,7 +84,11 @@ authForm.addEventListener("submit",async event=>{
   const button=authForm.querySelector("button"); button.disabled=true;
   try {
     const result=await window.astraDesktop.signIn({email:emailInput.value,password:passwordInput.value});
-    passwordInput.value=""; setConnected(true,result.email); messageInput.focus();
+    passwordInput.value=""; setConnected(true,result.email);
+    messages.replaceChildren();
+    const restored=await window.astraDesktop.load();
+    for (const item of restored.messages || []) addMessage(item.content,item.role==="user"?"user":"bot");
+    messageInput.focus();
   } catch(error) { authStatus.textContent=error.message||"Sign-in failed."; }
   finally { button.disabled=false; }
 });
