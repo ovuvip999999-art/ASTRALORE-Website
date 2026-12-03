@@ -2024,6 +2024,9 @@ function renderAnswer(container, text) {
     } else {
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+      pendingApprovals = [];
+      if (approvalsList) approvalsList.replaceChildren();
+      if (approvalsStatus) approvalsStatus.textContent = "SIGN IN TO CHECK ACTION APPROVALS";
       cloudReady = false;
       cloudConversation = null;
       history = [];
@@ -2322,7 +2325,6 @@ function renderAnswer(container, text) {
     const button = event.target.closest("[data-approval-action]");
     const card = button?.closest("[data-approval-id]");
     if (!button || !card || button.disabled) return;
-    const approval = pendingApprovals.find(item => item.id === card.dataset.approvalId);
     const summary = card.querySelector(".astra-plugin-description")?.textContent || "the requested action";
     const action = button.dataset.approvalAction;
     if (action === "confirm" && !window.confirm(
