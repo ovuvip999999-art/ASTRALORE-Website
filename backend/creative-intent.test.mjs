@@ -22,6 +22,11 @@ test("candidate filter catches common natural-language image requests", () => {
   assert.equal(isImageIntentCandidate("A cinematic image of Saturn with its rings"), true);
   assert.equal(isImageIntentCandidate("Explain how image generation works"), false);
   assert.equal(isImageIntentCandidate("I like this picture"), false);
+  assert.equal(isImageIntentCandidate("I just looked at a picture of Saturn, and those rings are beautiful."), false);
+  assert.equal(isImageIntentCandidate("Saturn's rings are absolutely beautiful."), false);
+  assert.equal(isImageIntentCandidate("Create an image of Saturn"), true);
+  assert.equal(isImageIntentCandidate("Can you draw Saturn?"), true);
+  assert.equal(isImageIntentCandidate("I want a picture of Saturn"), true);
 });
 
 test("intent parser accepts only the exact structured schema", () => {
