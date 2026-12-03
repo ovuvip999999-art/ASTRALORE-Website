@@ -1,14 +1,8 @@
 <!doctype html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
-<title>ASTRA</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:"><title>ASTRA</title>
 <style>
-:root{color-scheme:dark;font-family:Segoe UI,Inter,system-ui,sans-serif}
-*{box-sizing:border-box}
-html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent}
+:root{color-scheme:dark;font-family:Segoe UI,Inter,system-ui,sans-serif}*{box-sizing:border-box}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent;color:#f5f1ff}
 body{display:grid;place-items:center}
 #orbButton{width:66px;height:66px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:grab;touch-action:none;user-select:none;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 15px #a879ff99,0 0 30px #46d9ff55;animation:orbBreath 3.6s ease-in-out infinite,orbSpectrum 7s linear infinite}
 #orbButton:before{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;background:radial-gradient(circle at 34% 25%,#fff 0,#e9e5ff 5%,#a99cff 17%,#493c8c 48%,#111329 82%);box-shadow:inset 0 0 12px #fff8,inset 0 -8px 14px #050611}
@@ -16,14 +10,22 @@ body{display:grid;place-items:center}
 #orbButton span{font-size:19px;position:relative;text-shadow:0 0 9px #fff,0 0 16px #b7a1ff;pointer-events:none}
 #orbButton.move-mode{cursor:move;box-shadow:0 0 18px #fff,0 0 38px #8c70ffbb}
 #orbButton.dragging{cursor:grabbing;animation:none;transform:scale(1.06)}
-@keyframes orbBreath{0%,100%{transform:scale(.97);filter:brightness(.96)}50%{transform:scale(1.035);filter:brightness(1.16)}}
-@keyframes orbHalo{0%,100%{opacity:.45;transform:scale(.98)}50%{opacity:1;transform:scale(1.06)}}
-@keyframes orbSpectrum{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
+#shell{width:100%;height:100%;padding:15px;background:radial-gradient(ellipse at 50% 0%,#302052 0,#11101c 58%,#0a0a12 100%);border:1px solid #9d82dc55;border-radius:18px;display:flex;flex-direction:column;gap:12px;box-shadow:0 10px 45px #0009}
+.top{display:flex;align-items:center;justify-content:space-between}.brand{font-size:14px;letter-spacing:3px;font-weight:700}.sub{font-size:10px;color:#a99cbd;margin-top:4px}
+button{font:inherit} .smallbtn{background:#ffffff12;color:#eee;border:1px solid #ffffff22;border-radius:8px;padding:7px 10px;cursor:pointer}
+#messages{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:10px;padding:4px}
+.message{max-width:92%;padding:10px 12px;border-radius:12px;font-size:13px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
+.message small{display:block;font-size:9px;letter-spacing:1.4px;opacity:.65;margin-bottom:4px}
+.message.user{align-self:flex-end;background:#59428b}.message.bot{align-self:flex-start;background:#ffffff12;border:1px solid #ffffff14}
+form{display:flex;gap:8px}input{min-width:0;flex:1;background:#0c0b14;color:#fff;border:1px solid #77649b88;border-radius:10px;padding:11px;outline:none}
+.primary{background:linear-gradient(110deg,#7959c8,#4a85c9);border:0;color:white;border-radius:10px;padding:10px 14px;cursor:pointer;font-weight:600}.primary:disabled{opacity:.5}
+#authView{margin:auto;width:100%;max-width:330px}#authView h2{font-size:21px;margin:0 0 7px}#authView p{font-size:12px;color:#bcb1cf;line-height:1.5;margin:0 0 18px}#authForm{flex-direction:column}#authForm input{width:100%;flex:auto}#authStatus{font-size:11px;color:#c5b6e4;min-height:28px;margin-top:12px}
+@keyframes orbBreath{0%,100%{transform:scale(.97);filter:brightness(.96)}50%{transform:scale(1.035);filter:brightness(1.16)}}@keyframes orbHalo{0%,100%{opacity:.45;transform:scale(.98)}50%{opacity:1;transform:scale(1.06)}}@keyframes orbSpectrum{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
-</style>
-</head>
-<body>
-<button id="orbButton" aria-label="ASTRA orb. Double-click to toggle move mode, or hold and drag to move."><span>✦</span></button>
-<script src="./renderer.js"></script>
-</body>
-</html>
+</style></head><body>
+<button id="orbButton" aria-label="ASTRA orb"><span>✦</span></button>
+<section id="shell" hidden>
+<header class="top"><div><div class="brand">ASTRALORE · ASTRA</div><div id="connectionLabel" class="sub">ACCOUNT CONNECTION</div></div><div><button id="signOut" class="smallbtn">Sign out</button> <button id="collapse" class="smallbtn" aria-label="Minimize">—</button></div></header>
+<section id="authView" hidden><h2>Connect your ASTRA account</h2><p>Sign in once to use your existing account and cloud conversations. Your refresh session is encrypted with Windows secure storage.</p><form id="authForm"><input id="email" type="email" placeholder="Email address" autocomplete="username" required><input id="password" type="password" placeholder="Password" autocomplete="current-password" required><button class="primary" type="submit">Connect account</button></form><div id="authStatus" role="status"></div></section>
+<section id="chatView" hidden style="display:flex;flex:1;min-height:0;flex-direction:column;gap:10px"><div id="messages" aria-live="polite"></div><form id="chatForm"><input id="message" placeholder="Ask ASTRA anything…" autocomplete="off" maxlength="800" required><button class="primary" type="submit">Send</button></form></section>
+</section><script src="./renderer.js"></script></body></html>
