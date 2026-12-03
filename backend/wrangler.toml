@@ -4,3 +4,12 @@ compatibility_date = "2026-11-25"
 
 [ai]
 binding = "AI"
+
+
+# Isolated preview Worker for ASTRA activity and streaming tests.
+# This environment intentionally has no Supabase bindings or production secrets.
+[env.preview]
+name = "astralore-astra-api-preview"
+
+[env.preview.ai]
+binding = "AI"
