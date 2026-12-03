@@ -14,6 +14,23 @@
   const signUp = document.getElementById("astraSignUp");
   const signOut = document.getElementById("astraSignOut");
 
+  // The isolated preview intentionally runs without cloud accounts.
+  // Keep chat and device-local memory usable without opening a dead sign-in dialog.
+  if (window.ASTRA_AUTH_MODE === "local") {
+    document.body.dataset.authenticated = "true";
+    document.body.classList.remove("astra-auth-required");
+    if (button) {
+      button.textContent = "LOCAL MODE";
+      button.disabled = true;
+      button.title = "Cloud sign-in is disabled in this isolated preview.";
+    }
+    if (dialog?.open) dialog.close();
+    window.dispatchEvent(new CustomEvent("astra-auth-ready", {
+      detail: { user: null, localMode: true }
+    }));
+    return;
+  }
+
   if (!config?.createClient || !url || !key || !button || !dialog || !form) {
     if (button) button.disabled = true;
     return;
