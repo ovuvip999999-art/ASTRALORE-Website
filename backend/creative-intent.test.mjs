@@ -31,15 +31,19 @@ test("candidate filter catches common natural-language image requests", () => {
 
 test("intent parser accepts only the exact structured schema", () => {
   assert.deepEqual(
-    parseCreativeIntent('{"intent":"generate_image","aspectRatio":"9:16"}'),
+    parseCreativeIntent('{"intent":"visual_request","aspectRatio":"9:16"}'),
     { intent: "generate_image", aspectRatio: "9:16" }
   );
   assert.deepEqual(
-    parseCreativeIntent('{"intent":"chat","aspectRatio":"1:1"}'),
+    parseCreativeIntent('{"intent":"normal_conversation","aspectRatio":"1:1"}'),
     { intent: "chat", aspectRatio: "1:1" }
   );
-  assert.equal(parseCreativeIntent('{"intent":"generate_image","aspectRatio":"4:3"}'), null);
-  assert.equal(parseCreativeIntent('{"intent":"generate_image","aspectRatio":"1:1","prompt":"override"}'), null);
+  assert.equal(parseCreativeIntent('{"intent":"visual_request","aspectRatio":"4:3"}'), null);
+  assert.equal(parseCreativeIntent('{"intent":"visual_request","aspectRatio":"1:1","prompt":"override"}'), null);
+  assert.deepEqual(
+    parseCreativeIntent('{"intent":"ambiguous","aspectRatio":"1:1"}'),
+    { intent: "ambiguous", aspectRatio: "1:1" }
+  );
   assert.equal(parseCreativeIntent("not json"), null);
 });
 
