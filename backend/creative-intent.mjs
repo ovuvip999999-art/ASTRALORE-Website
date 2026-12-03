@@ -1,14 +1,17 @@
 const IMAGE_TARGET = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|visual|painting|thumbnail)\b/i;
-const IMAGE_ACTION = /\b(create|generate|draw|make|paint|render|design|illustrate|produce|turn|convert)\b/i;
 const VALID_RATIOS = new Set(["1:1", "9:16", "16:9"]);
 
 export function isImageIntentCandidate(message) {
   if (typeof message !== "string") return false;
   const value = message.trim();
-  if (value.length < 5 || value.length > 800) return false;
-  const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
-    /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
-  return IMAGE_TARGET.test(value) && (IMAGE_ACTION.test(value) || directPrompt);
+  if (value.length < 5 || value.length > 800 || !IMAGE_TARGET.test(value)) return false;
+
+  const explicitAction = /^(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce|turn|convert)\b/i.test(value) ||
+    /\b(?:can|could|would)\s+you\s+(?:please\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value) ||
+    /\b(?:i want|i would like|i'd like)\s+(?:you to\s+)?(?:create|generate|draw|make|paint|render|design|illustrate|produce)\b/i.test(value);
+  const bareVisualPrompt = /^(?:(?:a|an|the)\s+)?(?:(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\s+of\b/i.test(value);
+  const implicitRequest = /\b(?:show me|give me|i want|i'd like)\s+(?:a|an|the\s+)?(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
+  return explicitAction || bareVisualPrompt || implicitRequest;
 }
 
 export function parseCreativeIntent(raw) {
