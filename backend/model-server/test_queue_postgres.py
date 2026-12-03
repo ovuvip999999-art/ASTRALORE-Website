@@ -33,6 +33,7 @@ MIGRATIONS = [
     # harness as GPU inventory, not just checked with static SQL fragments.
     Path(__file__).resolve().parents[1] / "migrations" / "0024_astra_ephemeral_worker_presence.sql",
     Path(__file__).resolve().parents[1] / "migrations" / "0025_astra_ephemeral_worker_api_auth.sql",
+    Path(__file__).resolve().parents[1] / "migrations" / "0029_astra_worker_enrollment_pgcrypto_schema.sql",
 ]
 
 
@@ -49,6 +50,8 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 end $$;
                 create schema if not exists auth;
                 create schema if not exists storage;
+                create schema if not exists extensions;
+                create extension if not exists pgcrypto with schema extensions;
                 create table if not exists storage.buckets (
                   id text primary key,
                   name text not null,
@@ -1486,6 +1489,37 @@ class QueuePostgresIntegrationTests(unittest.TestCase):
                 [],
             )
         self.assertEqual(self._authenticate_ephemeral_worker(token), [])
+
+        # A separate live session must also stop authenticating immediately
+        # after explicit revocation, even if its last heartbeat is still fresh.
+        revoked_code = self._issue_ephemeral_worker_code(host_id, gpu_uuid)
+        revoked_token = "revoked-session-token-" + ("g" * 48)
+        revoked_nonce = str(uuid4())
+        self.assertEqual(
+            len(self._redeem_ephemeral_worker_code(revoked_code, gpu_uuid, revoked_token, revoked_nonce)),
+            1,
+        )
+        revoked_hash = hashlib.sha256(revoked_token.encode()).hexdigest()
+        with self.connect("service_role") as service:
+            service.execute(
+                "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                (revoked_hash, revoked_nonce),
+            )
+        self.assertEqual(len(self._authenticate_ephemeral_worker(revoked_token)), 1)
+        with self.connect() as admin:
+            admin.execute(
+                "update public.astra_ephemeral_worker_sessions set revoked_at = now() where session_token_hash = %s",
+                (revoked_hash,),
+            )
+        self.assertEqual(self._authenticate_ephemeral_worker(revoked_token), [])
+        with self.connect("service_role") as service:
+            self.assertEqual(
+                service.execute(
+                    "select * from public.astra_worker_presence_heartbeat(%s, %s)",
+                    (revoked_hash, revoked_nonce),
+                ).fetchall(),
+                [],
+            )
 
     def test_ephemeral_worker_redemption_is_atomic_under_concurrent_replay(self):
         from concurrent.futures import ThreadPoolExecutor
