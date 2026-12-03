@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, safeStorage } = require("electron");
+const { app, BrowserWindow, ipcMain, safeStorage, session: electronSession } = require("electron");
 const path = require("node:path");
 const fs = require("node:fs/promises");
 
@@ -135,6 +135,15 @@ async function createOrbWindow() {
       contextIsolation: true, nodeIntegration: false, sandbox: true
     }
   });
+  const isOrbContents = webContents => !!orbWindow && !orbWindow.isDestroyed() && webContents === orbWindow.webContents;
+  electronSession.defaultSession.setPermissionCheckHandler((webContents, permission) =>
+    permission === "media" && isOrbContents(webContents)
+  );
+  electronSession.defaultSession.setPermissionRequestHandler((webContents, permission, callback, details) => {
+    const mediaTypes = Array.isArray(details?.mediaTypes) ? details.mediaTypes : [];
+    const audioOnly = mediaTypes.includes("audio") && !mediaTypes.includes("video");
+    callback(permission === "media" && audioOnly && isOrbContents(webContents));
+  });
   orbWindow.setAlwaysOnTop(true, "floating");
   orbWindow.setSkipTaskbar(true);
   orbWindow.on("ready-to-show", () => {
@@ -227,6 +236,44 @@ ipcMain.handle("astra:signin", async (_event, credentials) => {
   return { connected: true, email: data.user.email || "" };
 });
 ipcMain.handle("astra:signout", async () => { await clearSession(); return { connected: false }; });
+ipcMain.handle("astra:transcribe", async (_event, payload) => {
+  const supplied = payload?.bytes;
+  if (!(supplied instanceof ArrayBuffer) && !ArrayBuffer.isView(supplied)) {
+    throw new Error("ASTRA did not receive a valid audio recording.");
+  }
+  const bytes = supplied instanceof ArrayBuffer
+    ? Buffer.from(supplied)
+    : Buffer.from(supplied.buffer, supplied.byteOffset, supplied.byteLength);
+  if (!bytes.length || bytes.length > 2 * 1024 * 1024) {
+    throw new Error("Voice recordings must be under 2 MB. Please try a shorter recording.");
+  }
+  const mimeType = String(payload?.mimeType || "audio/webm").split(";")[0].toLowerCase();
+  if (!/^audio\/(webm|ogg|wav|mp4|mpeg|x-m4a)$/.test(mimeType)) {
+    throw new Error("This microphone audio format is not supported.");
+  }
+  await requireSession();
+  const sendRequest = () => fetch(API_URL + "/voice/transcribe", {
+    method: "POST",
+    headers: {
+      "Content-Type": mimeType,
+      Authorization: "Bearer " + session.access_token,
+      Origin: APP_ORIGIN
+    },
+    body: bytes
+  });
+  let response = await sendRequest();
+  if (response.status === 401 && session?.refresh_token) {
+    await refreshSession(session.refresh_token);
+    response = await sendRequest();
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "ASTRA could not transcribe this recording.");
+  if (typeof data.text !== "string" || !data.text.trim()) {
+    throw new Error("I couldn't make out any speech. Please try again.");
+  }
+  return { text: data.text.trim().slice(0, 800) };
+});
+
 ipcMain.handle("astra:send", async (_event, message) => {
   const clean = String(message || "").trim().slice(0, 800);
   if (!clean) throw new Error("Type a message first.");
