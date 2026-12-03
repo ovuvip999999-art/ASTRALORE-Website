@@ -31,13 +31,18 @@ function normalizeResult(item) {
   } catch { return null; }
 }
 
+function boundedSignal(signal, timeoutMs = 4500) {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  return signal ? AbortSignal.any([signal, timeout]) : timeout;
+}
+
 async function searchTavily(query, fetchImpl, signal) {
   try {
     const response = await fetchImpl("https://api.tavily.com/search", {
       method: "POST",
       headers: { "Content-Type": "application/json", "X-Tavily-Access-Mode": "keyless" },
       body: JSON.stringify({ query, topic: "general", search_depth: "basic", max_results: 5, include_answer: false }),
-      signal: signal || AbortSignal.timeout(8000)
+      signal: boundedSignal(signal)
     });
     if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
     const payload = await response.json();
@@ -63,7 +68,7 @@ async function searchGoogleGrounded(query, fetchImpl, signal, env) {
         tools: [{ google_search: {} }],
         generationConfig: { temperature: 0.1, maxOutputTokens: 700 }
       }),
-      signal: signal || AbortSignal.timeout(8000)
+      signal: boundedSignal(signal)
     });
     if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
     const payload = await response.json();
