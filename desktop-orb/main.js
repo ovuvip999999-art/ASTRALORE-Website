@@ -1,7 +1,7 @@
 const { app, BrowserWindow, ipcMain } = require("electron");
 const path = require("node:path");
 
-const ORB_SIZE = 88;
+const ORB_SIZE = 112;
 const PANEL_WIDTH = 520;
 const PANEL_HEIGHT = 680;
 
@@ -31,7 +31,7 @@ function createOrbWindow() {
     transparent: true,
     backgroundColor: "#00000000",
     alwaysOnTop: true,
-    roundedCorners: true,
+    roundedCorners: false,
     show: false,
     autoHideMenuBar: true,
     hasShadow: false,
