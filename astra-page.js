@@ -2445,6 +2445,29 @@ function renderAnswer(container, text) {
 
   if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
 
+  if (pluginsList) pluginsList.addEventListener("click", async event => {
+    const save = event.target.closest("[data-plugin-save]");
+    if (!save) return;
+    const card = save.closest("[data-plugin-id]");
+    const toolId = card?.dataset.pluginId;
+    if (!toolId) return;
+    const enabled = card.querySelector("[data-plugin-enabled]")?.checked === true;
+    const grantedPermissions = [...card.querySelectorAll("[data-plugin-permission]:checked")]
+      .map(input => input.dataset.pluginPermission)
+      .filter(permission => typeof permission === "string");
+    save.disabled = true;
+    if (pluginsStatus) pluginsStatus.textContent = "SAVING PLUGIN SETTINGS…";
+    try {
+      const plugins = await pluginRequest("POST", { toolId, enabled, grantedPermissions });
+      renderPluginCatalog(plugins);
+      if (pluginsStatus) pluginsStatus.textContent = "PLUGIN SETTINGS SAVED · PRIVATE TO YOUR ACCOUNT";
+    } catch (error) {
+      if (pluginsStatus) pluginsStatus.textContent = error.message || "COULD NOT SAVE PLUGIN SETTINGS";
+      save.disabled = false;
+    }
+  });
+
+
   // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
   const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
   const connectedAppsDialog = document.getElementById("astraConnectedAppsDialog");
