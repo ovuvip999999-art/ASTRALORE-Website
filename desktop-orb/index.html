@@ -12,7 +12,7 @@ html,body{margin:0;width:100%;height:100%;overflow:hidden;background:transparent
 body{display:grid;place-items:center;-webkit-app-region:drag}
 button{font:inherit;-webkit-app-region:no-drag}
 #mini{width:100%;height:100%;display:grid;place-items:center}
-#orbButton{width:64px;height:64px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:pointer;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 13px #a879ff88,0 0 26px #46d9ff44;animation:orbBreath 3.6s ease-in-out infinite}
+#orbButton{width:64px;height:64px;padding:3px;border:0;border-radius:50%;position:relative;isolation:isolate;cursor:pointer;color:#fff;background:conic-gradient(from 0deg,#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d);box-shadow:0 0 13px #a879ff88,0 0 26px #46d9ff44;animation:orbBreath 3.6s ease-in-out infinite,orbSpectrum 7s linear infinite}
 #orbButton:before{content:"";position:absolute;inset:3px;border-radius:50%;z-index:-1;background:radial-gradient(circle at 34% 25%,#fff 0,#e9e5ff 5%,#a99cff 17%,#493c8c 48%,#111329 82%);box-shadow:inset 0 0 12px #fff8,inset 0 -8px 14px #050611}
 #orbButton:after{content:"";position:absolute;inset:-3px;border-radius:50%;border:1px solid #d8caff88;box-shadow:0 0 12px #9b7bff88;animation:orbHalo 2.8s ease-in-out infinite}
 #orbButton span{font-size:19px;position:relative;text-shadow:0 0 9px #fff,0 0 16px #b7a1ff}
@@ -24,13 +24,14 @@ body.expanded #panel{display:flex;flex-direction:column}
 .controls{display:flex;gap:8px}
 .controls button{width:32px;height:30px;border-radius:9px;border:1px solid #a88ad866;background:#211a34;color:#eee;cursor:pointer}
 .center{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}
-#largeOrb{width:150px;height:150px;border-radius:50%;position:relative;border:3px solid transparent;cursor:pointer;background:radial-gradient(circle at 34% 27%,#fff 0 2%,#e9dcff 5%,#c5a1ff 13%,#9566fa 29%,#5934b0 52%,#21123f 76%,#090713 100%) padding-box,conic-gradient(#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d) border-box;box-shadow:0 0 26px #a77bff77,0 0 55px #8154df44,inset 0 0 22px #fff8;animation:orbBreath 4s ease-in-out infinite;-webkit-app-region:no-drag}
+#largeOrb{width:150px;height:150px;border-radius:50%;position:relative;border:3px solid transparent;cursor:pointer;background:radial-gradient(circle at 34% 27%,#fff 0 2%,#e9dcff 5%,#c5a1ff 13%,#9566fa 29%,#5934b0 52%,#21123f 76%,#090713 100%) padding-box,conic-gradient(#ff3b8d,#ffb13b,#eaff55,#38f5ad,#35c9ff,#7965ff,#e84cff,#ff3b8d) border-box;box-shadow:0 0 26px #a77bff77,0 0 55px #8154df44,inset 0 0 22px #fff8;animation:orbBreath 4s ease-in-out infinite,orbSpectrum 7s linear infinite;-webkit-app-region:no-drag}
 #largeOrb:before{content:"";position:absolute;inset:-7px;border-radius:50%;border:1px solid #c7a9ff66;box-shadow:0 0 18px #a879ff88;animation:orbHalo 3s ease-in-out infinite}
 h1{font-weight:500;font-size:24px;letter-spacing:2px;margin:0}
 #hint{font-size:13px;color:#bdb2d2;margin:0}
 .footer{font-size:11px;color:#837a99;text-align:center;letter-spacing:.4px}
 @keyframes orbBreath{0%,100%{transform:scale(.97);filter:brightness(.96)}50%{transform:scale(1.035);filter:brightness(1.16)}}
 @keyframes orbHalo{0%,100%{opacity:.45;transform:scale(.98)}50%{opacity:1;transform:scale(1.06)}}
+@keyframes orbSpectrum{from{filter:hue-rotate(0deg)}to{filter:hue-rotate(360deg)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important}}
 </style>
 </head>
