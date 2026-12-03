@@ -1,0 +1,67 @@
+name: ASTRA Worker Presence PostgreSQL
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-worker-presence-postgres-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - "backend/migrations/0024_astra_ephemeral_worker_presence.sql"
+      - "backend/migrations/0025_astra_ephemeral_worker_api_auth.sql"
+      - "backend/migrations/0029_astra_worker_enrollment_pgcrypto_schema.sql"
+      - "backend/model-server/test_queue_postgres.py"
+      - "backend/model-server/test_worker_presence.py"
+      - "backend/model-server/test_ephemeral_worker_api_auth_migration.py"
+      - ".github/workflows/astra-worker-presence-postgres.yml"
+
+jobs:
+  worker-presence-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: astra_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d astra_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      ASTRA_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/astra_test
+    defaults:
+      run:
+        working-directory: backend/model-server
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/model-server/requirements-dev.txt
+      - name: Install model-server test dependencies
+        run: python -m pip install -r requirements-dev.txt
+      - name: Test real PostgreSQL enrollment and presence lifecycle
+        run: |
+          python -m unittest -v \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_enrollment_is_single_use_and_stores_only_hashes \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_auth_requires_heartbeat_and_preserves_assigned_origin \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_auth_rechecks_gpu_approval_and_freshness \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_enrollment_rechecks_gpu_before_consuming_code \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_session_expiry_and_revocation_are_enforced \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_redemption_is_atomic_under_concurrent_replay \
+            test_queue_postgres.QueuePostgresIntegrationTests.test_ephemeral_worker_presence_rpcs_are_service_role_only
+      - name: Test worker-presence API and migration contracts
+        run: python -m unittest -v test_worker_presence test_ephemeral_worker_api_auth_migration
