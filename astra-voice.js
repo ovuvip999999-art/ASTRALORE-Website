@@ -39,13 +39,25 @@
         <button type="button" data-voice-style="warm" aria-pressed="false">WARM</button>
         <button type="button" data-voice-style="cinematic" aria-pressed="false">CINEMATIC</button>
       </div>
+      <div class="astra-voice-picker">
+        <label for="astraVoiceChoice">SPOKEN VOICE</label>
+        <select id="astraVoiceChoice" aria-label="Choose ASTRA's spoken voice" disabled>
+          <option value="">Loading available voices…</option>
+        </select>
+        <p id="astraVoicePickerHint">Indian English voices are listed first when available.</p>
+      </div>
       <p class="astra-voice-stage-hint">PREVIEW A STYLE · CLOSE TO END</p>
     </div>`;
   document.body.appendChild(voiceStage);
   const stageStatus = voiceStage.querySelector(".astra-voice-stage-status");
   const stageClose = voiceStage.querySelector(".astra-voice-stage-close");
   const voicePresetButtons = [...voiceStage.querySelectorAll("[data-voice-style]")];
+  const voiceSelect = voiceStage.querySelector("#astraVoiceChoice");
+  const voicePickerHint = voiceStage.querySelector("#astraVoicePickerHint");
   let selectedVoiceStyle = "natural";
+  let selectedBrowserVoice = null;
+  let browserVoiceById = new Map();
+  const browserVoiceStorageKey = "astra-voice-browser-selection";
   voicePresetButtons.forEach(button => button.addEventListener("click", () => {
     selectedVoiceStyle = button.dataset.voiceStyle || "natural";
     voicePresetButtons.forEach(item => {
@@ -58,12 +70,138 @@
     } else if ("speechSynthesis" in window && typeof window.SpeechSynthesisUtterance === "function") {
       window.speechSynthesis.cancel();
       const sample = new SpeechSynthesisUtterance("Hello. I'm ASTRA. Let's explore something extraordinary together.");
-      sample.lang = "en-IN";
+      sample.lang = selectedBrowserVoice?.lang || "en-IN";
+      if (selectedBrowserVoice) sample.voice = selectedBrowserVoice;
       sample.pitch = selectedVoiceStyle === "warm" ? 0.94 : selectedVoiceStyle === "cinematic" ? 0.90 : 1;
       sample.rate = selectedVoiceStyle === "warm" ? 0.92 : selectedVoiceStyle === "cinematic" ? 0.96 : 0.98;
       window.speechSynthesis.speak(sample);
     }
   }));
+
+  function renderVoiceOptions(options, selectedId, emptyMessage) {
+    if (!voiceSelect) return;
+    voiceSelect.replaceChildren();
+    if (!Array.isArray(options) || options.length === 0) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = emptyMessage || "No English voices are available";
+      voiceSelect.appendChild(option);
+      voiceSelect.disabled = true;
+      if (voicePickerHint) voicePickerHint.textContent = emptyMessage || "Install an English speech voice in your device settings.";
+      return;
+    }
+    for (const item of options) {
+      const option = document.createElement("option");
+      option.value = item.id;
+      option.textContent = item.label;
+      voiceSelect.appendChild(option);
+    }
+    const selected = options.find(item => item.id === selectedId) || options[0];
+    voiceSelect.value = selected.id;
+    voiceSelect.disabled = false;
+  }
+
+  function loadNativeVoiceOptions(payload) {
+    const options = Array.isArray(payload?.voices) ? payload.voices
+      .filter(item => typeof item?.id === "string" && typeof item?.label === "string")
+      : [];
+    renderVoiceOptions(options, typeof payload?.selected === "string" ? payload.selected : "", "No installed English voices found");
+    if (voicePickerHint && options.length) {
+      voicePickerHint.textContent = "Installed device voices · Indian English options appear first when available.";
+    }
+  }
+
+  function refreshBrowserVoiceOptions() {
+    if (!("speechSynthesis" in window) || typeof window.speechSynthesis.getVoices !== "function") {
+      renderVoiceOptions([], "", "Device voice selection is not supported");
+      return;
+    }
+    const allVoices = window.speechSynthesis.getVoices();
+    const englishVoices = allVoices.filter(voice => /^en(?:[-_]|$)/i.test(voice.lang || ""));
+    englishVoices.sort((a, b) => {
+      const aIndia = /^en[-_]IN$/i.test(a.lang || "") ? 0 : 1;
+      const bIndia = /^en[-_]IN$/i.test(b.lang || "") ? 0 : 1;
+      if (aIndia !== bIndia) return aIndia - bIndia;
+      if (Boolean(a.default) !== Boolean(b.default)) return a.default ? -1 : 1;
+      if (Boolean(a.localService) !== Boolean(b.localService)) return a.localService ? -1 : 1;
+      return String(a.name).localeCompare(String(b.name));
+    });
+    browserVoiceById = new Map();
+    const options = englishVoices.map((voice, index) => {
+      const id = (voice.voiceURI || voice.name || "english-voice") + "::" + index;
+      browserVoiceById.set(id, voice);
+      return { id, label: (voice.lang || "English") + " · " + voice.name };
+    });
+    let savedId = "";
+    try { savedId = localStorage.getItem(browserVoiceStorageKey) || ""; } catch {}
+    let selected = options.find(item => item.id === savedId);
+    if (!selected) {
+      const india = englishVoices.find(voice => /^en[-_]IN$/i.test(voice.lang || ""));
+      const preferred = india || englishVoices.find(voice => voice.default) || englishVoices[0];
+      selected = options.find(item => browserVoiceById.get(item.id) === preferred);
+    }
+    selectedBrowserVoice = selected ? browserVoiceById.get(selected.id) : null;
+    renderVoiceOptions(options, selected?.id || "", "No English voices found on this device");
+    if (voicePickerHint && options.length) {
+      voicePickerHint.textContent = "Browser voices · Indian English options appear first when available. Your choice is saved in this browser.";
+    }
+  }
+
+  function previewBrowserVoice() {
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") return;
+    window.speechSynthesis.cancel();
+    const sample = new SpeechSynthesisUtterance("Hello. I'm ASTRA. Let's explore something extraordinary together.");
+    sample.lang = selectedBrowserVoice?.lang || "en-IN";
+    if (selectedBrowserVoice) sample.voice = selectedBrowserVoice;
+    sample.pitch = selectedVoiceStyle === "warm" ? 0.94 : selectedVoiceStyle === "cinematic" ? 0.90 : 1;
+    sample.rate = selectedVoiceStyle === "warm" ? 0.92 : selectedVoiceStyle === "cinematic" ? 0.96 : 0.98;
+    sample.onstart = () => setStatus("PREVIEWING SELECTED VOICE");
+    sample.onend = () => {
+      if (voiceConversation) setStatus("VOICE READY · SPEAK AGAIN");
+    };
+    sample.onerror = () => setStatus("VOICE PREVIEW INTERRUPTED");
+    window.speechSynthesis.speak(sample);
+  }
+
+  if (voiceSelect) {
+    voiceSelect.addEventListener("change", () => {
+      const voiceId = voiceSelect.value;
+      if (!voiceId) return;
+      if (nativeAvailable && typeof window.AstraNativeVoice.setVoice === "function") {
+        try {
+          window.AstraNativeVoice.setVoice(voiceId);
+          if (typeof window.AstraNativeVoice.previewVoice === "function") {
+            window.AstraNativeVoice.previewVoice(selectedVoiceStyle);
+          }
+        } catch {
+          setStatus("COULD NOT CHANGE DEVICE VOICE");
+        }
+        return;
+      }
+      selectedBrowserVoice = browserVoiceById.get(voiceId) || null;
+      if (!selectedBrowserVoice) return;
+      try { localStorage.setItem(browserVoiceStorageKey, voiceId); } catch {}
+      previewBrowserVoice();
+    });
+  }
+
+  if (nativeAvailable && typeof window.AstraNativeVoice.getVoiceOptions === "function") {
+    document.addEventListener("astra:native-voice-options", event => loadNativeVoiceOptions(event.detail));
+    try {
+      loadNativeVoiceOptions(JSON.parse(window.AstraNativeVoice.getVoiceOptions() || "{}"));
+    } catch {
+      renderVoiceOptions([], "", "Could not load device voices");
+    }
+  } else if (!nativeAvailable && "speechSynthesis" in window) {
+    refreshBrowserVoiceOptions();
+    if (typeof window.speechSynthesis.addEventListener === "function") {
+      window.speechSynthesis.addEventListener("voiceschanged", refreshBrowserVoiceOptions);
+    } else {
+      window.speechSynthesis.onvoiceschanged = refreshBrowserVoiceOptions;
+    }
+  } else {
+    renderVoiceOptions([], "", "Voice selection is not supported on this device");
+  }
 
   function showVoiceStage(state = "listening") {
     voiceStage.hidden = false;
@@ -261,7 +399,8 @@
     }
     stopSpeaking();
     const utterance = new SpeechSynthesisUtterance(spoken.slice(0, 12000));
-    utterance.lang = "en-IN";
+    utterance.lang = selectedBrowserVoice?.lang || "en-IN";
+    if (selectedBrowserVoice) utterance.voice = selectedBrowserVoice;
     utterance.rate = 1;
     utterance.pitch = 1;
     utterance.onstart = () => {
