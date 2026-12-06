@@ -22,6 +22,7 @@ import android.webkit.ValueCallback
 import android.net.Uri
 import android.widget.FrameLayout
 import android.widget.ProgressBar
+import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
 
@@ -34,12 +35,15 @@ class MainActivity : Activity() {
     private var pendingMicStart = false
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
+    private var selectedVoiceId = ""
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
         private const val REQUEST_FILE_CHOOSER = 7103
         private const val REQUEST_DEVICE_AUTH = 7105
+        private const val VOICE_PREFERENCES = "astra_voice_preferences"
+        private const val VOICE_NAME_KEY = "selected_tts_voice_name"
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -125,21 +129,24 @@ class MainActivity : Activity() {
                 val languageResult = textToSpeech?.setLanguage(Locale("en", "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 if (languageResult < TextToSpeech.LANG_AVAILABLE) textToSpeech?.language = Locale.getDefault()
 
-                // Start with a natural baseline. Voice previews let the user choose a
-                // warmer or more cinematic delivery supported by the installed TTS engine.
+                // Keep delivery style separate from the actual selected device voice.
                 applyVoiceStyle("natural")
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
-                    val voices = textToSpeech?.voices.orEmpty()
-                    val preferredVoice = voices
-                        .filter { it.locale.language == "en" && !it.isNetworkConnectionRequired }
-                        .sortedWith(
-                            compareByDescending<android.speech.tts.Voice> {
-                                it.locale.country.equals("IN", ignoreCase = true)
-                            }.thenByDescending { it.quality }
-                        )
-                        .firstOrNull()
-                    if (preferredVoice != null) textToSpeech?.voice = preferredVoice
+                    val savedVoiceName = getSharedPreferences(VOICE_PREFERENCES, MODE_PRIVATE)
+                        .getString(VOICE_NAME_KEY, "")
+                        .orEmpty()
+                    val availableVoices = availableEnglishVoices()
+                    val preferredVoice = availableVoices.firstOrNull { it.name == savedVoiceName }
+                        ?: availableVoices.firstOrNull()
+                    if (preferredVoice != null) {
+                        textToSpeech?.voice = preferredVoice
+                        selectedVoiceId = preferredVoice.name
+                        getSharedPreferences(VOICE_PREFERENCES, MODE_PRIVATE).edit()
+                            .putString(VOICE_NAME_KEY, selectedVoiceId)
+                            .apply()
+                    }
                 }
+                dispatchVoiceOptions()
                 textToSpeech?.setOnUtteranceProgressListener(object : android.speech.tts.UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) {
                         dispatchVoiceStatus("ASTRA IS SPEAKING")
@@ -183,6 +190,11 @@ class MainActivity : Activity() {
 
     private inner class NativeVoiceBridge {
         @JavascriptInterface fun isAvailable(): Boolean = true
+        @JavascriptInterface fun getVoiceOptions(): String = buildVoiceOptionsPayload().toString()
+        @JavascriptInterface fun setVoice(voiceName: String) {
+            val requestedName = voiceName.take(256)
+            runOnUiThread { selectNativeVoice(requestedName) }
+        }
         // Explicit, user-started voice conversation controls.
         @JavascriptInterface fun startListening() { runOnUiThread { startVoiceRecognition() } }
         @JavascriptInterface fun authenticateForProtectedAction() { runOnUiThread { requestDeviceAuthentication() } }
@@ -244,6 +256,60 @@ class MainActivity : Activity() {
                 null
             )
         }
+    }
+
+    private fun availableEnglishVoices(): List<android.speech.tts.Voice> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.LOLLIPOP) return emptyList()
+        return textToSpeech?.voices.orEmpty()
+            .filter { it.locale.language.equals("en", ignoreCase = true) && !it.isNetworkConnectionRequired }
+            .sortedWith(
+                compareBy<android.speech.tts.Voice> {
+                    if (it.locale.country.equals("IN", ignoreCase = true)) 0 else 1
+                }.thenByDescending { it.quality }.thenBy { it.name }
+            )
+    }
+
+    private fun buildVoiceOptionsPayload(): JSONObject {
+        val options = JSONArray()
+        for (voice in availableEnglishVoices()) {
+            val languageName = voice.locale.getDisplayName(Locale.ENGLISH)
+            options.put(
+                JSONObject()
+                    .put("id", voice.name)
+                    .put("label", "$languageName · ${voice.name}")
+                    .put("locale", voice.locale.toLanguageTag())
+            )
+        }
+        return JSONObject()
+            .put("voices", options)
+            .put("selected", selectedVoiceId)
+    }
+
+    private fun dispatchVoiceOptions() {
+        if (!this::webView.isInitialized) return
+        val detail = buildVoiceOptionsPayload().toString()
+        webView.post {
+            webView.evaluateJavascript(
+                "document.dispatchEvent(new CustomEvent('astra:native-voice-options',{detail:$detail}));",
+                null
+            )
+        }
+    }
+
+    private fun selectNativeVoice(voiceName: String) {
+        val voice = availableEnglishVoices().firstOrNull { it.name == voiceName }
+        if (voice == null || !ttsReady) {
+            dispatchVoiceStatus("SELECTED DEVICE VOICE IS NOT AVAILABLE")
+            dispatchVoiceOptions()
+            return
+        }
+        textToSpeech?.voice = voice
+        selectedVoiceId = voice.name
+        getSharedPreferences(VOICE_PREFERENCES, MODE_PRIVATE).edit()
+            .putString(VOICE_NAME_KEY, selectedVoiceId)
+            .apply()
+        dispatchVoiceOptions()
+        dispatchVoiceStatus("VOICE SELECTED · ${voice.locale.getDisplayName(Locale.ENGLISH)}")
     }
 
     private fun applyVoiceStyle(style: String) {
