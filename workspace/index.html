@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#090d18">
+  <title>ASTRA · Live Workspace</title>
+  <link rel="stylesheet" href="./workspace.css">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#" aria-label="ASTRA Live Workspace home"><span class="brand-mark">A</span><span>ASTRA <small>LIVE WORKSPACE</small></span></a>
+      <button class="nav-item active" data-view="overview"><span>◫</span> Overview</button>
+      <button class="nav-item" data-view="projects"><span>▦</span> Projects</button>
+      <button class="nav-item" data-view="tasks"><span>☑</span> Tasks</button>
+      <button class="nav-item" data-view="notes"><span>▤</span> Notes</button>
+      <div class="sidebar-bottom">
+        <div class="storage-status"><i></i><span>Saved on this device</span></div>
+        <button id="export-btn" class="subtle-btn">Export workspace ↗</button>
+        <button id="import-btn" class="subtle-btn">Import backup ↙</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">YOUR PERSONAL COMMAND CENTRE</div><h1 id="view-title">Overview</h1></div>
+        <div class="top-actions"><label class="search"><span>⌕</span><input id="global-search" type="search" placeholder="Search projects, tasks, notes…" aria-label="Search workspace"></label><button id="quick-add" class="primary-btn">＋ Quick add</button></div>
+      </header>
+      <section id="view-root" aria-live="polite"></section>
+      <footer>ASTRA LIVE WORKSPACE <span>·</span> Your work stays on this device in this preview</footer>
+    </main>
+  </div>
+  <dialog id="item-dialog"><form method="dialog" id="item-form"><div class="dialog-head"><div><div class="eyebrow">WORKSPACE</div><h2 id="dialog-title">Create item</h2></div><button class="icon-btn" value="cancel" aria-label="Close">×</button></div><div id="dialog-fields"></div><div class="dialog-actions"><button class="subtle-btn" value="cancel">Cancel</button><button id="dialog-save" class="primary-btn" value="default">Save</button></div></form></dialog>
+  <script src="./workspace-core.js"></script>
+  <script src="./workspace.js"></script>
+</body>
+</html>
