@@ -8,7 +8,7 @@
   function normalizeState(input){
     if(!input||typeof input!=="object"||Array.isArray(input))throw new Error("Backup must contain a workspace object.");
     const s=emptyState();
-    for(const key of ["projects","tasks","notes"]){if(!Array.isArray(input[key]))throw new Error("Backup is missing "+key+".");if(input[key].length>MAX_ITEMS)throw new Error("Backup contains too many "+key+".");}
+    for(const key of ["projects","tasks","notes"]){if(!Array.isArray(input[key]))throw new Error("Backup is missing "+key+".");if(input[key].length>MAX_ITEMS)throw new Error("Backup contains too many "+key+".");if(input[key].some(item=>!item||typeof item!=="object"||Array.isArray(item)))throw new Error("Backup contains an invalid "+key+" item.");}
     s.projects=input.projects.map(x=>({id:clean(x.id,100)||id(),name:clean(x.name,100),description:clean(x.description,1000),color:clean(x.color,20)||"violet",createdAt:clean(x.createdAt,40)||stamp()})).filter(x=>x.name);
     const projectIds=new Set(s.projects.map(x=>x.id));
     s.tasks=input.tasks.map(x=>({id:clean(x.id,100)||id(),title:clean(x.title,180),description:clean(x.description,1200),projectId:projectIds.has(x.projectId)?x.projectId:"",dueDate:/^\d{4}-\d{2}-\d{2}$/.test(x.dueDate||"")?x.dueDate:"",priority:["low","normal","high"].includes(x.priority)?x.priority:"normal",done:Boolean(x.done),createdAt:clean(x.createdAt,40)||stamp()})).filter(x=>x.title);
