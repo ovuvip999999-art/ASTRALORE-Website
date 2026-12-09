@@ -103,7 +103,7 @@ async function loadCloud() {
   });
 }
 
-accountButton.addEventListener("click", showDialog);
+window.addEventListener("astra-workspace-local-change", () => {\n  setStatus(user ? (cloudAvailable ? "Local changes · not yet saved to cloud" : "Local changes · save to cloud to create backup") : "Saved locally · sign in to sync");\n});\naccountButton.addEventListener("click", showDialog);
 $("account-close").addEventListener("click", closeDialog);
 signIn.addEventListener("click", signInAccount);
 signUp.addEventListener("click", createAccount);
