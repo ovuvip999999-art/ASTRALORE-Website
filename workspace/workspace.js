@@ -4,7 +4,7 @@ const Core=window.AstraWorkspaceCore,KEY="astra.live-workspace.v1";
 const $=s=>document.querySelector(s),root=$("#view-root"),dialog=$("#item-dialog"),fields=$("#dialog-fields");
 let state=load(),view="overview",editing=null,query="";
 function load(){try{const raw=localStorage.getItem(KEY);return raw?Core.normalizeState(JSON.parse(raw)):Core.emptyState()}catch(e){console.warn("Workspace storage unavailable",e);return Core.emptyState()}}
-function save(){state.updatedAt=Core.stamp();try{localStorage.setItem(KEY,JSON.stringify(state));$(".storage-status span").textContent="Saved on this device"}catch(e){$(".storage-status span").textContent="Storage unavailable";console.error(e)}}
+function save(){state.updatedAt=Core.stamp();try{localStorage.setItem(KEY,JSON.stringify(state));$(".storage-status span").textContent="Saved on this device";window.dispatchEvent(new CustomEvent("astra-workspace-local-change"))}catch(e){$(".storage-status span").textContent="Storage unavailable";console.error(e)}}
 function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function projectName(id){return state.projects.find(p=>p.id===id)?.name||"Personal"}
 function empty(title,body,action){return '<div class="empty"><strong>'+esc(title)+'</strong>'+esc(body)+(action?'<div class="empty-state-action"><button class="primary-btn" data-action="'+action+'">Create one</button></div>':"")+'</div>'}
