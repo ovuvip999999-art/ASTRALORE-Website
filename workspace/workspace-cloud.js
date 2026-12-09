@@ -5,7 +5,7 @@ const status = $("cloud-status"), accountButton = $("account-btn");
 const saveButton = $("cloud-save-btn"), loadButton = $("cloud-load-btn");
 const dialog = $("account-dialog"), email = $("account-email"), password = $("account-password");
 const message = $("account-message"), signIn = $("account-signin"), signUp = $("account-signup"), signOut = $("account-signout");
-let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, busy = false;
+let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, cloudReady = false, busy = false;
 
 function setStatus(text, error = false) {
   if (status) { status.querySelector("span").textContent = text; status.dataset.error = error ? "true" : "false"; }
@@ -13,8 +13,8 @@ function setStatus(text, error = false) {
 }
 function setBusy(value) {
   busy = value;
-  saveButton.disabled = !user || busy;
-  loadButton.disabled = !user || !cloudAvailable || busy;
+  saveButton.disabled = !user || !cloudReady || busy;
+  loadButton.disabled = !user || !cloudReady || !cloudAvailable || busy;
   signIn.disabled = busy;
   signUp.disabled = busy;
   signOut.disabled = busy;
@@ -29,13 +29,15 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "recently" : date.toLocaleString();
 }
 async function refreshCloudStatus() {
-  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; setStatus("Local only · sign in to sync"); if (!busy) setBusy(false); return; }
+  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; cloudReady = false; setStatus("Local only · sign in to sync"); if (!busy) setBusy(false); return; }
   try {
     const row = await store.read();
+    cloudReady = true;
     cloudAvailable = !!row;
     cloudUpdatedAt = row?.updated_at || null;
     setStatus(row ? "Cloud copy available · " + formatDate(row.updated_at) : "Signed in · no cloud copy yet");
   } catch (error) {
+    cloudReady = false;
     cloudAvailable = false;
     cloudUpdatedAt = null;
     const missingTable = /astra_live_workspaces|relation .* does not exist|schema cache/i.test(error.message || "");
@@ -73,7 +75,7 @@ async function signInAccount() {
 async function createAccount() {
   if (!email.value.trim() || password.value.length < 8) { message.textContent = "Enter a valid email and a password of at least 8 characters."; return; }
   await withBusy(async () => {
-    const { data, error } = await client.auth.signUp({ email: email.value.trim(), password: password.value, options: { emailRedirectTo: window.location.origin + "/workspace/" } });
+    const { data, error } = await client.auth.signUp({ email: email.value.trim(), password: password.value, options: { emailRedirectTo: window.location.origin + "/astra.html" } });
     if (error) throw error;
     password.value = "";
     message.textContent = data.session ? "Account created and signed in." : "Account created. Check your email, then sign in.";
