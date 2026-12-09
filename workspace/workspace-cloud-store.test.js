@@ -77,3 +77,10 @@ test("save updates only when the loaded cloud version still matches",async()=>{
   assert.equal(row.updated_at,"2026-12-10T00:01:00.000Z");
   assert.equal(mock.getWrites(),1);
 });
+
+test("save rejects oversized workspace payloads before network access",async()=>{
+  const mock=fakeClient();
+  const store=Store.create(mock.client);
+  await assert.rejects(()=>store.save({projects:[],tasks:[],notes:[],extra:"x".repeat(1800001)},null),/1.8 MB cloud save limit/i);
+  assert.equal(mock.getWrites(),0);
+});
