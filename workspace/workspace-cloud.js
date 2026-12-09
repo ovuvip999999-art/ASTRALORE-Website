@@ -41,7 +41,7 @@ async function refreshCloudStatus() {
     const missingTable = /astra_live_workspaces|relation .* does not exist|schema cache/i.test(error.message || "");
     setStatus(missingTable ? "Cloud database migration not enabled yet" : "Cloud status unavailable · " + (error.message || "try again"), true);
   }
-  setBusy(false);
+  if (!busy) setBusy(false);
 }
 async function updateAccount(session) {
   user = session?.user || null;
@@ -128,7 +128,7 @@ if (!config?.createClient || !url || !key || !window.AstraWorkspaceCloudStore) {
   client = config.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   window.ASTRASupabase = client;
   store = window.AstraWorkspaceCloudStore.create(client);
-  client.auth.onAuthStateChange((_event, session) => { void updateAccount(session); });
+  client.auth.onAuthStateChange((_event, session) => {\n    user = session?.user || null;\n    accountButton.textContent = user ? "Account · " + (user.email || "signed in") : "Sign in to ASTRA";\n    signOut.hidden = !user; signIn.hidden = !!user; signUp.hidden = !!user;\n    if (user) email.value = user.email || "";\n    setTimeout(() => { void refreshCloudStatus(); }, 0);\n  });
   client.auth.getSession().then(({ data, error }) => {
     if (error) throw error;
     return updateAccount(data.session);
