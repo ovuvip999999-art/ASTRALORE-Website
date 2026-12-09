@@ -1,6 +1,6 @@
 -- ASTRA Live Workspace: per-account cloud quota with chunked Supabase Storage.
 -- Quotas are per user's active workspace snapshot, enforced against astra_user_plans.
--- Free: 70 MiB. Premium: 500 MiB. Objects are split into 5 MiB chunks so
+-- Free: 70 MiB. Premium: 500 MiB. Objects are split into 5 MB chunks so
 -- Free Supabase projects' 50 MB per-object maximum is never exceeded.
 
 create schema if not exists private;
@@ -10,7 +10,7 @@ create table if not exists public.astra_live_workspaces (
   user_id uuid primary key references auth.users(id) on delete cascade,
   snapshot_id uuid not null,
   chunk_count integer not null check (chunk_count between 1 and 100),
-  total_bytes bigint not null check (total_bytes between 1 and 524288000),
+  total_bytes bigint not null check (total_bytes between 1 and 500000000),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -41,7 +41,7 @@ create table if not exists public.astra_workspace_upload_reservations (
   user_id uuid primary key references auth.users(id) on delete cascade,
   snapshot_id uuid not null unique,
   chunk_count integer not null check (chunk_count between 1 and 100),
-  total_bytes bigint not null check (total_bytes between 1 and 524288000),
+  total_bytes bigint not null check (total_bytes between 1 and 500000000),
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '2 hours')
 );
@@ -64,10 +64,10 @@ create policy "ASTRA users cancel their own workspace upload"
   using ((select auth.uid()) = user_id);
 
 insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
-values ('astra-live-workspaces', 'astra-live-workspaces', false, 5242880, array['application/octet-stream'])
+values ('astra-live-workspaces', 'astra-live-workspaces', false, 5000000, array['application/octet-stream'])
 on conflict (id) do update
 set public = false,
-    file_size_limit = 5242880,
+    file_size_limit = 5000000,
     allowed_mime_types = array['application/octet-stream'];
 
 drop policy if exists "ASTRA users read their own workspace chunks" on storage.objects;
@@ -108,8 +108,8 @@ set search_path = pg_catalog, public
 as $$
 declare
   v_plan text := 'free';
-  v_limit bigint := 73400320;
-  v_chunk_size constant bigint := 5242880;
+  v_limit bigint := 70000000;
+  v_chunk_size constant bigint := 5000000;
 begin
   if auth.uid() is null or new.user_id is distinct from auth.uid() then
     raise exception 'Workspace reservation owner must match the authenticated account';
@@ -119,7 +119,7 @@ begin
   from (select 1) seed
   left join public.astra_user_plans p on p.user_id = new.user_id;
 
-  v_limit := case when v_plan = 'premium' then 524288000 else 73400320 end;
+  v_limit := case when v_plan = 'premium' then 500000000 else 70000000 end;
 
   if new.total_bytes < 1 or new.total_bytes > v_limit then
     raise exception 'ASTRA workspace quota exceeded. Your plan allows % bytes.', v_limit;
@@ -181,7 +181,7 @@ begin
   end if;
 
   v_size := coalesce(nullif(new.metadata->>'size', '')::bigint, 0);
-  if v_size > 5242880 then raise exception 'Workspace chunk exceeds the 5 MiB chunk limit'; end if;
+  if v_size > 5000000 then raise exception 'Workspace chunk exceeds the 5 MB chunk limit'; end if;
   return new;
 end;
 $$;
@@ -201,7 +201,7 @@ as $$
 declare
   v_reservation public.astra_workspace_upload_reservations%rowtype;
   v_plan text := 'free';
-  v_limit bigint := 73400320;
+  v_limit bigint := 70000000;
   v_count bigint;
   v_bytes bigint;
   v_index integer;
@@ -226,7 +226,7 @@ begin
   from (select 1) seed
   left join public.astra_user_plans p on p.user_id = new.user_id;
 
-  v_limit := case when v_plan = 'premium' then 524288000 else 73400320 end;
+  v_limit := case when v_plan = 'premium' then 500000000 else 70000000 end;
   if new.total_bytes > v_limit then
     raise exception 'ASTRA workspace quota exceeded for the current subscription';
   end if;
