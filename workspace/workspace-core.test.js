@@ -6,3 +6,5 @@ test("orphaned project references become unassigned",()=>{const s=Core.normalize
 test("rejects malformed and oversized backups",()=>{assert.throws(()=>Core.normalizeState(null));assert.throws(()=>Core.normalizeState({projects:[],tasks:[],notes:[...Array(2001)].map(()=>({title:"x"}))}))});
 test("progress counts only completed project tasks",()=>{const s={tasks:[{projectId:"p",done:true},{projectId:"p",done:false},{projectId:"q",done:true}]};assert.equal(Core.progress(s,"p"),50);assert.equal(Core.progress(s,"missing"),0)});
 test("search is case-insensitive across content types",()=>{const s={projects:[{name:"Biology"}],tasks:[{title:"Read NCERT"}],notes:[{title:"Idea",body:"Artemis"}]};assert.equal(Core.search(s,"biology").projects.length,1);assert.equal(Core.search(s,"ncert").tasks.length,1);assert.equal(Core.search(s,"ARTEMIS").notes.length,1)});
+
+test("rejects null and non-object collection entries",()=>{assert.throws(()=>Core.normalizeState({projects:[null],tasks:[],notes:[]}));assert.throws(()=>Core.normalizeState({projects:[],tasks:[[]],notes:[]}));});
