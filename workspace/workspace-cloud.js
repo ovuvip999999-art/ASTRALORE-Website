@@ -29,7 +29,7 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "recently" : date.toLocaleString();
 }
 async function refreshCloudStatus() {
-  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; setStatus("Local only · sign in to sync"); setBusy(false); return; }
+  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; setStatus("Local only · sign in to sync"); if (!busy) setBusy(false); return; }
   try {
     const row = await store.read();
     cloudAvailable = !!row;
