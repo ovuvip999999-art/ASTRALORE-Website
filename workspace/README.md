@@ -7,8 +7,8 @@ A responsive workspace for organizing projects, tasks and notes alongside ASTRA.
 - Cross-workspace search
 - Local-first persistence with JSON backup export/import
 - Optional explicit cloud save/load using the existing ASTRA Supabase account
-- Per-account cloud snapshot quota: **70 MiB Free / 500 MiB Premium**
-- Chunked 5 MiB object uploads, so a 70 MiB Free snapshot does not depend on a single 70 MiB object upload
+- Per-account cloud snapshot quota: **70 MB Free / 500 MB Premium**
+- Chunked 5 MB object uploads, so a 70 MB Free snapshot does not depend on a single 70 MB object upload
 - PostgreSQL RLS, subscription-aware database enforcement and optimistic concurrency checks
 - No service-role key or new runtime package in the browser
 
@@ -29,10 +29,10 @@ node --check workspace/workspace-cloud.js
 
 ## Cloud storage and quotas
 Cloud storage uses the existing `astra_user_plans` table as the authoritative entitlement source:
-- `free`: 70 MiB per user's active workspace snapshot.
-- `premium`: 500 MiB per user's active workspace snapshot.
+- `free`: 70 MB per user's active workspace snapshot.
+- `premium`: 500 MB per user's active workspace snapshot.
 
-The browser never chooses its own tier. A database trigger checks the signed-in account's server-side plan when reserving and committing a snapshot. Snapshot bytes are split into 5 MiB private Storage objects. This also works within Supabase Free's 50 MB per-object upload ceiling. Supabase's project-wide Storage quota still applies in addition to ASTRA's per-user quota.
+The browser never chooses its own tier. A database trigger checks the signed-in account's server-side plan when reserving and committing a snapshot. Snapshot bytes are split into 5 MB private Storage objects. This also works within Supabase Free's 50 MB per-object upload ceiling. Supabase's project-wide Storage quota still applies in addition to ASTRA's per-user quota.
 
 Apply `backend/migrations/20261210_astra_live_workspace.sql` in the ASTRALORE Supabase SQL Editor before enabling cloud sync. The migration creates the private bucket, manifest/reservation tables, owner-only Storage policies, and database-side quota validation. Confirm the tables are exposed in Supabase Dashboard > Integrations > Data API.
 
