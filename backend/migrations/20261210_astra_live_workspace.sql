@@ -8,6 +8,7 @@ create table if not exists public.astra_live_workspaces (
   updated_at timestamptz not null default now(),
   constraint astra_live_workspace_state_shape check (
     jsonb_typeof(workspace_state) = 'object'
+    and workspace_state->>'version' = '1'
     and jsonb_typeof(workspace_state->'projects') = 'array'
     and jsonb_typeof(workspace_state->'tasks') = 'array'
     and jsonb_typeof(workspace_state->'notes') = 'array'
@@ -59,10 +60,34 @@ begin
   end if;
 
   if jsonb_typeof(new.workspace_state) <> 'object'
+     or new.workspace_state->>'version' is distinct from '1'
      or jsonb_typeof(new.workspace_state->'projects') <> 'array'
      or jsonb_typeof(new.workspace_state->'tasks') <> 'array'
      or jsonb_typeof(new.workspace_state->'notes') <> 'array' then
-    raise exception 'Workspace state must contain project, task and note arrays';
+    raise exception 'Workspace state must contain version 1 and project, task and note arrays';
+  end if;
+
+  if exists (
+       select 1 from jsonb_array_elements(new.workspace_state->'projects') item
+       where jsonb_typeof(item) <> 'object'
+          or jsonb_typeof(item->'name') is distinct from 'string'
+          or char_length(coalesce(item->>'name','')) not between 1 and 100
+     )
+     or exists (
+       select 1 from jsonb_array_elements(new.workspace_state->'tasks') item
+       where jsonb_typeof(item) <> 'object'
+          or jsonb_typeof(item->'title') is distinct from 'string'
+          or char_length(coalesce(item->>'title','')) not between 1 and 180
+     )
+     or exists (
+       select 1 from jsonb_array_elements(new.workspace_state->'notes') item
+       where jsonb_typeof(item) <> 'object'
+          or jsonb_typeof(item->'title') is distinct from 'string'
+          or char_length(coalesce(item->>'title','')) > 140
+          or jsonb_typeof(item->'body') is distinct from 'string'
+          or char_length(coalesce(item->>'body','')) > 12000
+     ) then
+    raise exception 'Workspace contains an invalid project, task or note item';
   end if;
 
   if jsonb_array_length(new.workspace_state->'projects') > 2000
