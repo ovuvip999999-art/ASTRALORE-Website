@@ -7,7 +7,7 @@ function quotaForPlan(plan){return plan==="premium"?PREMIUM_QUOTA_BYTES:FREE_QUO
 function chunkName(index){return "chunk-"+String(index).padStart(5,"0")+".bin"}
 function chunkBytes(bytes){const chunks=[];for(let offset=0;offset<bytes.length;offset+=CHUNK_BYTES)chunks.push(bytes.slice(offset,Math.min(offset+CHUNK_BYTES,bytes.length)));return chunks}
 function paths(userId,snapshotId,count){return Array.from({length:count},(_,index)=>userId+"/"+snapshotId+"/"+chunkName(index))}
-async function removeSnapshot(storage,userId,snapshotId,count){if(!snapshotId||!count)return;const list=paths(userId,snapshotId,count);for(let offset=0;offset<list.length;offset+=100){const {error}=await storage.from(BUCKET).remove(list.slice(offset,offset+100));if(error)throw error}}
+async function removeSnapshot(storage,userId,snapshotId,count){if(!snapshotId||!count)return;const prefix=userId+"/"+snapshotId;const {data,error:listError}=await storage.from(BUCKET).list(prefix,{limit:100});if(listError)throw listError;const list=(data||[]).map(item=>prefix+"/"+item.name);for(let offset=0;offset<list.length;offset+=100){const {error}=await storage.from(BUCKET).remove(list.slice(offset,offset+100));if(error)throw error}}
 function create(client){if(!client)throw new Error("Supabase client is unavailable.");const storage=client.storage;
   async function getManifest(){const user=await requireUser(client);const {data,error}=await client.from(TABLE).select("user_id,snapshot_id,chunk_count,total_bytes,updated_at").eq("user_id",user.id).maybeSingle();if(error)throw error;return data||null}
   async function getQuota(){const user=await requireUser(client);const [{data:planRow,error:planError},{data:manifest,error:manifestError}]=await Promise.all([
