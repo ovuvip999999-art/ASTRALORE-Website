@@ -20,7 +20,7 @@ jobs:
         with:
           node-version: 22
       - name: Run workspace core regression tests
-        run: node --test workspace/workspace-core.test.js
+        run: node --test workspace/workspace-core.test.js workspace/workspace-cloud-store.test.js
       - name: Check JavaScript syntax
         run: |
           node --check workspace/workspace-core.js
