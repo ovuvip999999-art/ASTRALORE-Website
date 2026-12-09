@@ -8,7 +8,7 @@ const message = $("account-message"), signIn = $("account-signin"), signUp = $("
 let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, cloudReady = false, busy = false;
 
 function formatBytes(value) {
-  const mb = Number(value || 0) / (1024 * 1024);
+  const mb = Number(value || 0) / 1000000;
   return mb >= 10 ? mb.toFixed(0) + " MB" : mb.toFixed(1) + " MB";
 }
 function setQuota(info) {
