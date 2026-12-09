@@ -4,10 +4,12 @@ on:
     branches: [feature/astra-live-workspace-mvp]
     paths:
       - "workspace/**"
+      - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/workflows/astra-workspace-tests.yml"
   pull_request:
     paths:
       - "workspace/**"
+      - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/workflows/astra-workspace-tests.yml"
 jobs:
   workspace-core:
@@ -23,3 +25,5 @@ jobs:
         run: |
           node --check workspace/workspace-core.js
           node --check workspace/workspace.js
+          node --check workspace/workspace-cloud-store.js
+          node --check workspace/workspace-cloud.js
