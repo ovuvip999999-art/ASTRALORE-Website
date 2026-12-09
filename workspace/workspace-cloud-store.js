@@ -1,7 +1,7 @@
 (function(root,factory){const api=factory();if(typeof module==="object"&&module.exports)module.exports=api;root.AstraWorkspaceCloudStore=api})(typeof globalThis!=="undefined"?globalThis:this,function(){
 "use strict";
 const TABLE="astra_live_workspaces", RESERVATIONS="astra_workspace_upload_reservations", BUCKET="astra-live-workspaces";
-const CHUNK_BYTES=5*1024*1024, FREE_QUOTA_BYTES=70*1024*1024, PREMIUM_QUOTA_BYTES=500*1024*1024, MAX_CHUNKS=100;
+const CHUNK_BYTES=5*1000*1000, FREE_QUOTA_BYTES=70*1000*1000, PREMIUM_QUOTA_BYTES=500*1000*1000, MAX_CHUNKS=100;
 async function requireUser(client){const {data,error}=await client.auth.getUser();if(error)throw error;if(!data?.user)throw new Error("Sign in to use cloud workspace.");return data.user}
 function quotaForPlan(plan){return plan==="premium"?PREMIUM_QUOTA_BYTES:FREE_QUOTA_BYTES}
 function chunkName(index){return "chunk-"+String(index).padStart(5,"0")+".bin"}
