@@ -7,7 +7,8 @@ const dialog = $("account-dialog"), email = $("account-email"), password = $("ac
 const message = $("account-message"), signIn = $("account-signin"), signUp = $("account-signup"), signOut = $("account-signout");
 let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, cloudReady = false, busy = false, quotaInfo = null;
 
-function formatBytes(value) { const mb = Number(value || 0) / (1024 * 1024); return mb >= 10 ? mb.toFixed(0) + " MB" : mb.toFixed(1) + " MB"; }\nfunction setQuota(info) { quotaInfo = info; const node = $("cloud-quota"); if (node) node.textContent = info ? "Cloud storage · " + formatBytes(info.usedBytes) + " / " + formatBytes(info.limitBytes) + " · " + (info.plan === "premium" ? "Premium" : "Free") : "Cloud quota unavailable"; }\nfunction setStatus(text, error = false) {
+function formatBytes(value) { const mb = Number(value || 0) / (1024 * 1024); return mb >= 10 ? mb.toFixed(0) + " MB" : mb.toFixed(1) + " MB"; }
+function setQuota(info) { quotaInfo = info; const node = $("cloud-quota"); if (node) node.textContent = info ? "Cloud storage · " + formatBytes(info.usedBytes) + " / " + formatBytes(info.limitBytes) + " · " + (info.plan === "premium" ? "Premium" : "Free") : "Cloud quota unavailable"; }\nfunction setStatus(text, error = false) {
   if (status) { status.querySelector("span").textContent = text; status.dataset.error = error ? "true" : "false"; }
   if (window.AstraLiveWorkspace) window.AstraLiveWorkspace.setStorageStatus(text);
 }
