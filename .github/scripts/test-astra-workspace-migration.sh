@@ -31,6 +31,7 @@ CREATE TABLE storage.objects (
   name text NOT NULL,
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb
 );
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 CREATE FUNCTION storage.foldername(object_name text) RETURNS text[]
 LANGUAGE sql IMMUTABLE
 AS $$
@@ -64,6 +65,11 @@ BEGIN
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND c.relname='astra_workspace_upload_reservations' AND c.relrowsecurity
   ) THEN RAISE EXCEPTION 'Workspace reservation table is missing RLS'; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='storage' AND c.relname='objects' AND c.relrowsecurity
+  ) THEN RAISE EXCEPTION 'Storage objects table is missing RLS'; END IF;
 
   IF NOT EXISTS (
     SELECT 1 FROM storage.buckets
