@@ -121,7 +121,7 @@ signOut.addEventListener("click", () => withBusy(async () => {
 }));
 saveButton.addEventListener("click", saveCloud);
 loadButton.addEventListener("click", loadCloud);
-$("account-form").addEventListener("submit", event => event.preventDefault());
+$("account-form").addEventListener("submit", event => { event.preventDefault(); if (!user) void signInAccount(); });
 
 const config = window.supabase, url = window.ASTRA_SUPABASE_URL, key = window.ASTRA_SUPABASE_ANON_KEY;
 if (!config?.createClient || !url || !key || !window.AstraWorkspaceCloudStore) {
