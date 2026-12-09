@@ -16,7 +16,10 @@
       <button class="nav-item" data-view="tasks"><span>☑</span> Tasks</button>
       <button class="nav-item" data-view="notes"><span>▤</span> Notes</button>
       <div class="sidebar-bottom">
-        <div class="storage-status"><i></i><span>Saved on this device</span></div>
+        <div class="storage-status" id="cloud-status" role="status"><i></i><span>Local only · sign in to sync</span></div>
+        <button id="account-btn" class="subtle-btn">Sign in to ASTRA</button>
+        <button id="cloud-save-btn" class="subtle-btn" disabled>Save to cloud</button>
+        <button id="cloud-load-btn" class="subtle-btn" disabled>Load cloud copy</button>
         <button id="export-btn" class="subtle-btn">Export workspace ↗</button>
         <button id="import-btn" class="subtle-btn">Import backup ↙</button>
         <input id="import-file" type="file" accept="application/json,.json" hidden>
@@ -28,11 +31,16 @@
         <div class="top-actions"><label class="search"><span>⌕</span><input id="global-search" type="search" placeholder="Search projects, tasks, notes…" aria-label="Search workspace"></label><button id="quick-add" class="primary-btn">＋ Quick add</button></div>
       </header>
       <section id="view-root" aria-live="polite"></section>
-      <footer>ASTRA LIVE WORKSPACE <span>·</span> Your work stays on this device in this preview</footer>
+      <footer>ASTRA LIVE WORKSPACE <span>·</span> Local backup is always available; cloud sync requires an enabled account database.</footer>
     </main>
   </div>
   <dialog id="item-dialog"><form method="dialog" id="item-form"><div class="dialog-head"><div><div class="eyebrow">WORKSPACE</div><h2 id="dialog-title">Create item</h2></div><button class="icon-btn" value="cancel" aria-label="Close">×</button></div><div id="dialog-fields"></div><div class="dialog-actions"><button class="subtle-btn" value="cancel">Cancel</button><button id="dialog-save" class="primary-btn" value="default">Save</button></div></form></dialog>
+  <dialog id="account-dialog"><form id="account-form"><div class="dialog-head"><div><div class="eyebrow">ASTRALORE CLOUD ACCOUNT</div><h2>Workspace sync</h2></div><button type="button" id="account-close" class="icon-btn" aria-label="Close">×</button></div><p class="muted">Sign in with your existing ASTRA account. Your workspace is private to your account; cloud access is protected by Supabase row-level security.</p><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required></div><div class="field"><label for="account-password">Password</label><input id="account-password" type="password" autocomplete="current-password" minlength="8" required></div><div class="dialog-actions"><button type="button" id="account-signout" class="subtle-btn" hidden>Sign out</button><button type="button" id="account-signin" class="primary-btn">Sign in</button><button type="button" id="account-signup" class="subtle-btn">Create account</button></div><p id="account-message" class="account-message" role="status" aria-live="polite"></p></form></dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../astra-config.js"></script>
   <script src="./workspace-core.js"></script>
   <script src="./workspace.js"></script>
+  <script src="./workspace-cloud-store.js"></script>
+  <script src="./workspace-cloud.js"></script>
 </body>
 </html>
