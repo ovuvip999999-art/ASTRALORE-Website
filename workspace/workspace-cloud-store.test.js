@@ -3,84 +3,32 @@ const test=require("node:test");
 const assert=require("node:assert/strict");
 const Store=require("./workspace-cloud-store.js");
 
-function fakeClient(initialRow=null){
-  let row=initialRow?structuredClone(initialRow):null;
-  let writes=0;
-  const client={
-    auth:{getUser:async()=>({data:{user:{id:"user-1"}},error:null})},
-    from(table){
-      assert.equal(table,"astra_live_workspaces");
-      let action="select",filters={},payload=null;
-      const query={
-        select(){return this;},
-        eq(key,value){filters[key]=value;return this;},
-        insert(value){action="insert";payload=value;return this;},
-        update(value){action="update";payload=value;return this;},
-        maybeSingle:async()=>{
-          if(action==="select")return {data:row?structuredClone(row):null,error:null};
-          if(action==="update"){
-            if(!row||row.user_id!==filters.user_id||row.updated_at!==filters.updated_at)return {data:null,error:null};
-            writes++;
-            row={...row,...payload,updated_at:"2026-12-10T00:01:00.000Z"};
-            return {data:{updated_at:row.updated_at},error:null};
-          }
-          throw new Error("Unexpected maybeSingle operation: "+action);
-        },
-        single:async()=>{
-          if(action!=="insert")throw new Error("Unexpected single operation: "+action);
-          if(row)return {data:null,error:{message:"duplicate row"}};
-          writes++;
-          row={...payload,updated_at:"2026-12-10T00:00:00.000Z"};
-          return {data:{updated_at:row.updated_at},error:null};
-        }
-      };
-      return query;
-    }
-  };
-  return {client,getRow:()=>row,getWrites:()=>writes};
-}
-
-test("read returns only the signed-in user's workspace row",async()=>{
-  const mock=fakeClient({user_id:"user-1",workspace_state:{projects:[],tasks:[],notes:[]},updated_at:"2026-12-10T00:00:00.000Z"});
-  const store=Store.create(mock.client);
-  const row=await store.read();
-  assert.equal(row.user_id,"user-1");
-  assert.equal(row.workspace_state.projects.length,0);
+test("free accounts receive a 70 MiB workspace quota",()=>{
+  assert.equal(Store.quotaForPlan("free"),70*1024*1024);
+  assert.equal(Store.quotaForPlan(null),70*1024*1024);
 });
 
-test("save creates the first cloud copy when none exists",async()=>{
-  const mock=fakeClient();
-  const store=Store.create(mock.client);
-  const row=await store.save({version:1,projects:[],tasks:[],notes:[]},null);
-  assert.equal(row.updated_at,"2026-12-10T00:00:00.000Z");
-  assert.equal(mock.getWrites(),1);
+test("premium accounts receive a 500 MiB workspace quota",()=>{
+  assert.equal(Store.quotaForPlan("premium"),500*1024*1024);
 });
 
-test("save refuses to overwrite a cloud copy when no baseline was loaded",async()=>{
-  const mock=fakeClient({user_id:"user-1",workspace_state:{projects:[],tasks:[],notes:[]},updated_at:"2026-12-10T00:00:00.000Z"});
-  const store=Store.create(mock.client);
-  await assert.rejects(()=>store.save({projects:[],tasks:[],notes:[]},null),/cloud copy already exists/i);
-  assert.equal(mock.getWrites(),0);
+test("workspace snapshots are split into chunks no larger than 5 MiB",()=>{
+  const source=new Uint8Array(12*1024*1024+17);
+  const chunks=Store.chunkBytes(source);
+  assert.equal(chunks.length,3);
+  assert.equal(chunks[0].byteLength,5*1024*1024);
+  assert.equal(chunks[1].byteLength,5*1024*1024);
+  assert.equal(chunks[2].byteLength,2*1024*1024+17);
+  assert.equal(chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0),source.byteLength);
 });
 
-test("save refuses a stale cloud version without writing",async()=>{
-  const mock=fakeClient({user_id:"user-1",workspace_state:{projects:[],tasks:[],notes:[]},updated_at:"2026-12-10T00:00:00.000Z"});
-  const store=Store.create(mock.client);
-  await assert.rejects(()=>store.save({projects:[],tasks:[],notes:[]},"2026-12-09T00:00:00.000Z"),/changed since you last checked/i);
-  assert.equal(mock.getWrites(),0);
+test("a full 500 MiB premium snapshot fits exactly 100 chunks",()=>{
+  const chunks=Store.chunkBytes(new Uint8Array(Store.PREMIUM_QUOTA_BYTES));
+  assert.equal(chunks.length,100);
+  assert.equal(chunks.every(chunk=>chunk.byteLength<=Store.CHUNK_BYTES),true);
 });
 
-test("save updates only when the loaded cloud version still matches",async()=>{
-  const mock=fakeClient({user_id:"user-1",workspace_state:{projects:[],tasks:[],notes:[]},updated_at:"2026-12-10T00:00:00.000Z"});
-  const store=Store.create(mock.client);
-  const row=await store.save({version:1,projects:[{id:"p1"}],tasks:[],notes:[]},"2026-12-10T00:00:00.000Z");
-  assert.equal(row.updated_at,"2026-12-10T00:01:00.000Z");
-  assert.equal(mock.getWrites(),1);
-});
-
-test("save rejects oversized workspace payloads before network access",async()=>{
-  const mock=fakeClient();
-  const store=Store.create(mock.client);
-  await assert.rejects(()=>store.save({projects:[],tasks:[],notes:[],extra:"x".repeat(1800001)},null),/1.8 MB cloud save limit/i);
-  assert.equal(mock.getWrites(),0);
+test("chunk names are fixed-width and lexically sortable",()=>{
+  assert.equal(Store.chunkName(0),"chunk-00000.bin");
+  assert.equal(Store.chunkName(99),"chunk-00099.bin");
 });
