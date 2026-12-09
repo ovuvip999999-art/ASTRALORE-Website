@@ -5,9 +5,9 @@ const status = $("cloud-status"), accountButton = $("account-btn");
 const saveButton = $("cloud-save-btn"), loadButton = $("cloud-load-btn");
 const dialog = $("account-dialog"), email = $("account-email"), password = $("account-password");
 const message = $("account-message"), signIn = $("account-signin"), signUp = $("account-signup"), signOut = $("account-signout");
-let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, cloudReady = false, busy = false;
+let client = null, store = null, user = null, cloudUpdatedAt = null, cloudAvailable = false, cloudReady = false, busy = false, quotaInfo = null;
 
-function setStatus(text, error = false) {
+function formatBytes(value) { const mb = Number(value || 0) / (1024 * 1024); return mb >= 10 ? mb.toFixed(0) + " MB" : mb.toFixed(1) + " MB"; }\nfunction setQuota(info) { quotaInfo = info; const node = $("cloud-quota"); if (node) node.textContent = info ? "Cloud storage · " + formatBytes(info.usedBytes) + " / " + formatBytes(info.limitBytes) + " · " + (info.plan === "premium" ? "Premium" : "Free") : "Cloud quota unavailable"; }\nfunction setStatus(text, error = false) {
   if (status) { status.querySelector("span").textContent = text; status.dataset.error = error ? "true" : "false"; }
   if (window.AstraLiveWorkspace) window.AstraLiveWorkspace.setStorageStatus(text);
 }
@@ -29,7 +29,7 @@ function formatDate(value) {
   return Number.isNaN(date.getTime()) ? "recently" : date.toLocaleString();
 }
 async function refreshCloudStatus() {
-  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; cloudReady = false; setStatus("Local only · sign in to sync"); if (!busy) setBusy(false); return; }
+  if (!user || !store) { cloudUpdatedAt = null; cloudAvailable = false; cloudReady = false; setQuota(null); setStatus("Local only · sign in to sync"); if (!busy) setBusy(false); return; }
   try {
     const row = await store.read();
     cloudReady = true;
@@ -97,7 +97,7 @@ async function loadCloud() {
     const row = await store.read();
     if (!row) { cloudAvailable = false; cloudUpdatedAt = null; setStatus("No cloud copy exists yet"); alert("There is no cloud workspace to load. Use Save to cloud first."); return; }
     if (window.AstraLiveWorkspace.hasData() && !confirm("Replace this browser's current workspace with the cloud copy? Export a backup first if you want to keep both.")) return;
-    window.AstraLiveWorkspace.replaceState(row.workspace_state);
+    window.AstraLiveWorkspace.replaceState(loaded.workspace_state);
     cloudUpdatedAt = row.updated_at;
     cloudAvailable = true;
     setStatus("Loaded cloud copy · " + formatDate(row.updated_at));
