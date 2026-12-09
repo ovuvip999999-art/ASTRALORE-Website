@@ -128,7 +128,13 @@ if (!config?.createClient || !url || !key || !window.AstraWorkspaceCloudStore) {
   client = config.createClient(url, key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   window.ASTRASupabase = client;
   store = window.AstraWorkspaceCloudStore.create(client);
-  client.auth.onAuthStateChange((_event, session) => {\n    user = session?.user || null;\n    accountButton.textContent = user ? "Account · " + (user.email || "signed in") : "Sign in to ASTRA";\n    signOut.hidden = !user; signIn.hidden = !!user; signUp.hidden = !!user;\n    if (user) email.value = user.email || "";\n    setTimeout(() => { void refreshCloudStatus(); }, 0);\n  });
+  client.auth.onAuthStateChange((_event, session) => {
+    user = session?.user || null;
+    accountButton.textContent = user ? "Account · " + (user.email || "signed in") : "Sign in to ASTRA";
+    signOut.hidden = !user; signIn.hidden = !!user; signUp.hidden = !!user;
+    if (user) email.value = user.email || "";
+    setTimeout(() => { void refreshCloudStatus(); }, 0);
+  });
   client.auth.getSession().then(({ data, error }) => {
     if (error) throw error;
     return updateAccount(data.session);
