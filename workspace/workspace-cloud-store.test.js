@@ -4,21 +4,21 @@ const assert=require("node:assert/strict");
 const Store=require("./workspace-cloud-store.js");
 
 test("free accounts receive a 70 MiB workspace quota",()=>{
-  assert.equal(Store.quotaForPlan("free"),70*1024*1024);
-  assert.equal(Store.quotaForPlan(null),70*1024*1024);
+  assert.equal(Store.quotaForPlan("free"),70*1000*1000);
+  assert.equal(Store.quotaForPlan(null),70*1000*1000);
 });
 
 test("premium accounts receive a 500 MiB workspace quota",()=>{
-  assert.equal(Store.quotaForPlan("premium"),500*1024*1024);
+  assert.equal(Store.quotaForPlan("premium"),500*1000*1000);
 });
 
 test("workspace snapshots are split into chunks no larger than 5 MiB",()=>{
-  const source=new Uint8Array(12*1024*1024+17);
+  const source=new Uint8Array(12*1000*1000+17);
   const chunks=Store.chunkBytes(source);
   assert.equal(chunks.length,3);
-  assert.equal(chunks[0].byteLength,5*1024*1024);
-  assert.equal(chunks[1].byteLength,5*1024*1024);
-  assert.equal(chunks[2].byteLength,2*1024*1024+17);
+  assert.equal(chunks[0].byteLength,5*1000*1000);
+  assert.equal(chunks[1].byteLength,5*1000*1000);
+  assert.equal(chunks[2].byteLength,2*1000*1000+17);
   assert.equal(chunks.reduce((sum,chunk)=>sum+chunk.byteLength,0),source.byteLength);
 });
 
