@@ -277,3 +277,72 @@ grant execute on function public.astra_get_attachment_upload(uuid, uuid) to auth
 grant execute on function public.astra_complete_attachment_upload(uuid, uuid) to authenticated;
 grant execute on function public.astra_cancel_attachment_upload(uuid, uuid) to authenticated;
 grant execute on function public.astra_cleanup_stale_attachment_uploads(uuid) to authenticated;
+
+
+create or replace function public.astra_list_conversation_attachments(
+  p_user_id uuid,
+  p_conversation_id uuid
+)
+returns table (
+  id uuid,
+  object_key text,
+  upload_id text,
+  size_bytes bigint,
+  status text
+)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $$
+begin
+  if auth.uid() is null or auth.uid() <> p_user_id then raise exception 'Not authorized'; end if;
+  if not exists (
+    select 1 from public.astra_conversations c
+    where c.id = p_conversation_id and c.user_id = p_user_id
+  ) then raise exception 'Conversation not found'; end if;
+  return query
+    select u.id, u.object_key, u.upload_id, u.size_bytes, u.status
+    from private.astra_attachment_uploads u
+    where u.user_id = p_user_id and u.conversation_id = p_conversation_id;
+end;
+$$;
+
+create or replace function public.astra_delete_conversation_attachments(
+  p_user_id uuid,
+  p_conversation_id uuid
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $$
+declare
+  v_released bigint := 0;
+begin
+  if auth.uid() is null or auth.uid() <> p_user_id then raise exception 'Not authorized'; end if;
+  if not exists (
+    select 1 from public.astra_conversations c
+    where c.id = p_conversation_id and c.user_id = p_user_id
+  ) then raise exception 'Conversation not found'; end if;
+
+  perform pg_advisory_xact_lock(hashtext('astra-attachment-storage-global')::bigint);
+  with removed as (
+    delete from private.astra_attachment_uploads u
+    where u.user_id = p_user_id and u.conversation_id = p_conversation_id
+    returning u.size_bytes
+  )
+  select coalesce(sum(size_bytes), 0) into v_released from removed;
+
+  if v_released > 0 then
+    update private.astra_attachment_storage_guard
+    set reserved_bytes = greatest(0, reserved_bytes - v_released), updated_at = now()
+    where singleton = true;
+  end if;
+  return v_released;
+end;
+$$;
+
+revoke all on function public.astra_list_conversation_attachments(uuid, uuid) from public, anon;
+revoke all on function public.astra_delete_conversation_attachments(uuid, uuid) from public, anon;
+grant execute on function public.astra_list_conversation_attachments(uuid, uuid) to authenticated;
+grant execute on function public.astra_delete_conversation_attachments(uuid, uuid) to authenticated;
