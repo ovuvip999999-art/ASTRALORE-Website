@@ -98,7 +98,8 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
   const metadata = {
     reserve(record, ceiling) {
       return exclusive(async () => {
-        if (ceiling !== maxReservedBytes || state.files[record.uploadId]) return false;
+        if (ceiling !== maxReservedBytes) throw new Error("Storage quota configuration mismatch.");
+        if (state.files[record.uploadId]) throw Object.assign(new Error("Upload ID already exists."), { status: 409 });
         if (state.reservedBytes + record.sizeBytes > maxReservedBytes) return false;
         const next = clone(state);
         next.files[record.uploadId] = clone(record);
