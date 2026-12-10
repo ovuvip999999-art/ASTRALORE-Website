@@ -37,7 +37,7 @@ export function validateAttachmentUpload(input, plan = "free") {
     ? input.mimeType.trim().toLowerCase()
     : "application/octet-stream";
   const sizeBytes = input?.sizeBytes;
-  if (!name || name.length > 240 || /[\\/\\u0000-\\u001f]/.test(name)) {
+  if (!name || name.length > 240 || name.includes("/") || name.includes("\\\\") || [...name].some(char => char.charCodeAt(0) < 32)) {
     return { ok: false, error: "Choose a valid file name." };
   }
   if (!ASTRA_ATTACHMENT_MIME_TYPES.has(mimeType)) {
