@@ -1,0 +1,144 @@
+import { createHash } from "node:crypto";
+import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import path from "node:path";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const HASH = /^[a-f0-9]{64}$/;
+const MAX_CHUNK_BYTES = 5 * 1024 * 1024;
+const emptyState = () => ({ version: 1, reservedBytes: 0, files: {} });
+const clone = value => structuredClone(value);
+const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+
+function validKey(key) {
+  const parts = typeof key === "string" ? key.split("/") : [];
+  return parts.length === 3 && UUID.test(parts[0]) && UUID.test(parts[1]) && /^\d{4}$/.test(parts[2]);
+}
+function validPrefix(prefix) {
+  const parts = typeof prefix === "string" ? prefix.split("/") : [];
+  return parts.length === 2 && UUID.test(parts[0]) && UUID.test(parts[1]);
+}
+function safeResolve(root, relative) {
+  const target = path.resolve(root, relative);
+  if (target !== root && !target.startsWith(root + path.sep)) throw new TypeError("Storage path escaped its root.");
+  return target;
+}
+
+/**
+ * First-party, dependency-free Node.js adapter for ASTRA Storage Engine.
+ * One process must own a data directory at a time. Put the directory on a
+ * persistent disk and back it up; do not use ephemeral serverless filesystems.
+ */
+export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 800_000_000 } = {}) {
+  if (typeof dataDir !== "string" || !dataDir.trim()) throw new TypeError("A persistent dataDir is required.");
+  if (!Number.isSafeInteger(maxReservedBytes) || maxReservedBytes < 1) throw new TypeError("Invalid storage ceiling.");
+  const root = path.resolve(dataDir);
+  const objectsRoot = path.join(root, "objects");
+  await mkdir(objectsRoot, { recursive: true, mode: 0o700 });
+  let state;
+  try {
+    state = JSON.parse(await readFile(path.join(root, "metadata.json"), "utf8"));
+    if (state?.version !== 1 || !Number.isSafeInteger(state.reservedBytes) || !state.files || typeof state.files !== "object") throw new Error("invalid metadata shape");
+  } catch (error) {
+    if (error.code !== "ENOENT") throw new Error("ASTRA native storage metadata is corrupt; refusing to overwrite it.", { cause: error });
+    state = emptyState();
+  }
+  let queue = Promise.resolve();
+  const exclusive = fn => {
+    const next = queue.then(fn, fn);
+    queue = next.then(() => undefined, () => undefined);
+    return next;
+  };
+  async function persist(next) {
+    const target = path.join(root, "metadata.json");
+    const temp = path.join(root, "metadata." + process.pid + ".tmp");
+    await writeFile(temp, JSON.stringify(next), { mode: 0o600 });
+    await rename(temp, target);
+    state = next;
+  }
+  const metadata = {
+    reserve(record, ceiling) {
+      return exclusive(async () => {
+        if (ceiling !== maxReservedBytes || state.files[record.uploadId]) return false;
+        if (state.reservedBytes + record.sizeBytes > maxReservedBytes) return false;
+        const next = clone(state);
+        next.files[record.uploadId] = clone(record);
+        next.reservedBytes += record.sizeBytes;
+        await persist(next);
+        return true;
+      });
+    },
+    get(ownerId, uploadId) {
+      return exclusive(async () => {
+        const record = state.files[uploadId];
+        return record?.ownerId === ownerId ? clone(record) : null;
+      });
+    },
+    recordChunk(ownerId, uploadId, index, hash) {
+      return exclusive(async () => {
+        const record = state.files[uploadId];
+        if (!record || record.ownerId !== ownerId || record.status !== "uploading" || !Number.isInteger(index) || index < 0 || index >= record.chunkCount || !HASH.test(hash)) return false;
+        const old = record.chunkHashes[String(index)];
+        if (old && old !== hash) throw new Error("Chunk checksum conflict.");
+        const next = clone(state);
+        next.files[uploadId].chunkHashes[String(index)] = hash;
+        await persist(next);
+        return true;
+      });
+    },
+    update(ownerId, uploadId, patch) {
+      return exclusive(async () => {
+        const record = state.files[uploadId];
+        if (!record || record.ownerId !== ownerId) throw new Error("Upload not found.");
+        const next = clone(state);
+        Object.assign(next.files[uploadId], clone(patch));
+        await persist(next);
+        return clone(next.files[uploadId]);
+      });
+    },
+    release(ownerId, uploadId) {
+      return exclusive(async () => {
+        const record = state.files[uploadId];
+        if (!record || record.ownerId !== ownerId) return false;
+        const next = clone(state);
+        delete next.files[uploadId];
+        next.reservedBytes -= record.sizeBytes;
+        await persist(next);
+        return true;
+      });
+    }
+  };
+  const objects = {
+    async put(key, bytes) {
+      if (!validKey(key) || !(bytes instanceof Uint8Array) || bytes.byteLength < 1 || bytes.byteLength > MAX_CHUNK_BYTES) throw new TypeError("Invalid ASTRA storage chunk.");
+      const target = safeResolve(objectsRoot, key);
+      await mkdir(path.dirname(target), { recursive: true, mode: 0o700 });
+      const temp = target + "." + process.pid + ".tmp";
+      try {
+        await writeFile(temp, bytes, { flag: "wx", mode: 0o600 });
+        try { await rename(temp, target); }
+        catch (error) { await rm(temp, { force: true }); throw error; }
+      } catch (error) {
+        if (error.code !== "EEXIST") throw error;
+        const old = await readFile(target);
+        if (old.length !== bytes.length || digest(old) !== digest(bytes)) throw new Error("Existing chunk differs from retry.");
+      }
+      return true;
+    },
+    async get(key) {
+      if (!validKey(key)) return null;
+      try { return new Uint8Array(await readFile(safeResolve(objectsRoot, key))); }
+      catch (error) { if (error.code === "ENOENT") return null; throw error; }
+    },
+    async exists(key) {
+      if (!validKey(key)) return false;
+      try { return (await stat(safeResolve(objectsRoot, key))).isFile(); }
+      catch (error) { if (error.code === "ENOENT") return false; throw error; }
+    },
+    async deletePrefix(prefix) {
+      if (!validPrefix(prefix)) throw new TypeError("Invalid ASTRA storage prefix.");
+      await rm(safeResolve(objectsRoot, prefix), { recursive: true, force: true });
+      return true;
+    }
+  };
+  return { metadata, objects, close: async () => queue };
+}
