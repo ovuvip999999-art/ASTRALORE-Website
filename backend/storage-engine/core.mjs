@@ -55,6 +55,23 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       if (!saved) throw new Error("Chunk metadata could not be committed.");
       return { index, bytes: bytes.byteLength, sha256: digest };
     },
+    async resumeUpload({ ownerId, uploadId }) {
+      const record = await getOwned(ownerId, uploadId);
+      if (!record) throw new Error("Upload not found.");
+      const receivedChunks = [];
+      const missingChunks = [];
+      for (let index = 0; index < record.chunkCount; index++) {
+        const digest = record.chunkHashes?.[String(index)];
+        const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
+        if (digest && /^[a-f0-9]{64}$/.test(digest) && await objects.exists(key)) receivedChunks.push(index);
+        else missingChunks.push(index);
+      }
+      return Object.freeze({
+        uploadId, status: record.status, sizeBytes: record.sizeBytes,
+        chunkBytes: record.chunkBytes, chunkCount: record.chunkCount,
+        receivedChunks, missingChunks, manifestSha256: record.manifestSha256 || null
+      });
+    },
     async completeUpload({ ownerId, uploadId }) {
       const record = await getOwned(ownerId, uploadId);
       if (!record) throw new Error("Upload not found.");
