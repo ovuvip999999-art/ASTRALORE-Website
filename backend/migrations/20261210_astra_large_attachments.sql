@@ -69,7 +69,7 @@ begin
     return;
   end if;
 
-  if p_mime_type not in (
+  if p_mime_type is null or p_mime_type not in (
     'application/pdf',
     'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
     'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
