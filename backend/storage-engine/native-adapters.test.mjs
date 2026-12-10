@@ -69,6 +69,26 @@ test("stale upload cleanup releases reservation only after deleting chunks", asy
   assert.ok(await adapters.metadata.get(other, next));
 });
 
+test("stale cleanup waits for an in-flight chunk write and leaves no orphan", async t => {
+  const { engine, adapters } = await fixture(t);
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "race.bin", sizeBytes: 4 });
+  const put = adapters.objects.put;
+  let started;
+  const began = new Promise(resolve => { started = resolve; });
+  let continuePut;
+  const gate = new Promise(resolve => { continuePut = resolve; });
+  adapters.objects.put = async (key, bytes) => { started(); await gate; return put(key, bytes); };
+  const writing = engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([7,7,7,7]) });
+  await began;
+  const sweeping = engine.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
+  continuePut();
+  await writing;
+  const result = await sweeping;
+  assert.equal(result.deleted, 1);
+  assert.equal(await adapters.objects.exists(owner + "/" + upload + "/0000"), false);
+  assert.equal(await adapters.metadata.get(owner, upload), null);
+});
+
 test("cleanup retains reservation when object deletion fails and retries later", async t => {
   const { engine, adapters } = await fixture(t);
   await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "retry-cleanup.bin", sizeBytes: 4 });
