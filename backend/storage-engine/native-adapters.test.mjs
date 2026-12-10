@@ -99,7 +99,7 @@ test("cleanup retains reservation when object deletion fails and retries later",
     if (first) { first = false; throw new Error("simulated disk error"); }
     return remove(prefix);
   };
-  const failed = await adapters.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
+  const failed = await engine.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
   assert.equal(failed.failed, 1);
   assert.equal((await adapters.metadata.get(owner, upload)).status, "deleting");
   const retried = await adapters.sweepStaleUploads();
