@@ -1,0 +1,45 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createStorageEngine } from "./core.mjs";
+import { createMemoryStorageAdapters } from "./memory-adapters.mjs";
+const owner = "11111111-1111-4111-8111-111111111111";
+const upload = "22222222-2222-4222-8222-222222222222";
+function setup() { const adapters = createMemoryStorageAdapters(); return { adapters, engine: createStorageEngine({ ...adapters, chunkBytes: 4, maxFileBytes: 100, maxReservedBytes: 100 }) }; }
+
+test("writes, completes and streams chunks in order", async () => {
+  const { engine } = setup();
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "notes.txt", sizeBytes: 10, mimeType: "text/plain" });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 2, bytes: new Uint8Array([9,10]) });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,2,3,4]) });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 1, bytes: new Uint8Array([5,6,7,8]) });
+  await engine.completeUpload({ ownerId: owner, uploadId: upload });
+  const result = []; for await (const chunk of engine.readChunks({ ownerId: owner, uploadId: upload })) result.push(...chunk);
+  assert.deepEqual(result, [1,2,3,4,5,6,7,8,9,10]);
+});
+test("rejects missing and malformed chunks", async () => {
+  const { engine } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 6 });
+  await assert.rejects(engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1]) }), /size or index/);
+  await assert.rejects(engine.completeUpload({ ownerId: owner, uploadId: upload }), /missing/);
+});
+test("prevents cross-account reads", async () => {
+  const { engine } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 1 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([7]) }); await engine.completeUpload({ ownerId: owner, uploadId: upload });
+  await assert.rejects(async () => { for await (const chunk of engine.readChunks({ ownerId: "33333333-3333-4333-8333-333333333333", uploadId: upload })) void chunk; }, /not found/);
+});
+test("enforces shared quota and releases reservations on abort", async () => {
+  const { engine, adapters } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 80 });
+  await assert.rejects(engine.createUpload({ ownerId: owner, uploadId: "33333333-3333-4333-8333-333333333333", fileName: "b.bin", sizeBytes: 30 }), /capacity is full/);
+  await engine.abortUpload({ ownerId: owner, uploadId: upload }); assert.equal(adapters.inspect().reservedBytes, 0);
+});
+test("rejects unsafe identifiers, names and file sizes", async () => {
+  const { engine } = setup();
+  await assert.rejects(engine.createUpload({ ownerId: "../", uploadId: upload, fileName: "x", sizeBytes: 1 }), /owner ID/);
+  await assert.rejects(engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "../x", sizeBytes: 1 }), /file name/);
+  await assert.rejects(engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "x", sizeBytes: 101 }), /configured limit/);
+});
+test("detects corrupted chunks during streaming", async () => {
+  const { engine, adapters } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 4 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,2,3,4]) }); await engine.completeUpload({ ownerId: owner, uploadId: upload });
+  await adapters.objects.put(owner + "/" + upload + "/0000", new Uint8Array([1]));
+  await assert.rejects(async () => { for await (const chunk of engine.readChunks({ ownerId: owner, uploadId: upload })) void chunk; }, /integrity check failed/);
+});
