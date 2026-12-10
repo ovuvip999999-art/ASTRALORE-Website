@@ -867,6 +867,16 @@ function renderAnswer(container, text) {
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
     if (attachment?.kind === "document" && attachment.originalFile &&
+        attachment.originalFile.size > LEGACY_MAX_FILE_BYTES) {
+      if (!accessToken || !cloudConversation?.id) {
+        throw new Error("Sign in and start a cloud conversation before uploading a large file.");
+      }
+      storedOriginalPath = await uploadLargeAttachment(attachment.originalFile, cloudConversation.id, accessToken);
+      attachment.storagePath = storedOriginalPath;
+      if (currentDocument?.name === attachment.name) currentDocument.storagePath = storedOriginalPath;
+    }
+    if (attachment?.kind === "document" && attachment.originalFile &&
+        attachment.originalFile.size <= LEGACY_MAX_FILE_BYTES &&
         /\.pdf$/i.test(attachment.name) && window.ASTRASupabase && cloudConversation?.id) {
       try {
         const userResult = await window.ASTRASupabase.auth.getUser();
@@ -1059,9 +1069,147 @@ function renderAnswer(container, text) {
   const attachmentName = document.getElementById("astraAttachmentName");
   const attachmentKind = document.getElementById("astraAttachmentKind");
   const removeAttachment = document.getElementById("astraRemoveAttachment");
-  const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const LEGACY_MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const ABSOLUTE_MAX_FILE_BYTES = 500 * 1000 * 1000;
   const MAX_EXTRACTED_CHARS = 50000;
   let lastPdfDiagnostic = null;
+
+  async function getAttachmentUploadConfig() {
+    const fallback = { enabled: false, maxBytes: LEGACY_MAX_FILE_BYTES, chunkBytes: 10 * 1024 * 1024 };
+    if (!API_URL || !window.ASTRASupabase) return fallback;
+    try {
+      const sessionResult = await window.ASTRASupabase.auth.getSession();
+      const token = sessionResult.data?.session?.access_token;
+      if (!token) return fallback;
+      const response = await fetch(new URL("/attachments/limits", API_URL).href, {
+        method: "GET",
+        headers: { "Accept": "application/json", "Authorization": "Bearer " + token }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.enabled !== true ||
+          !Number.isSafeInteger(payload.maxBytes) || payload.maxBytes < LEGACY_MAX_FILE_BYTES ||
+          payload.maxBytes > ABSOLUTE_MAX_FILE_BYTES) return fallback;
+      return {
+        enabled: true,
+        maxBytes: payload.maxBytes,
+        chunkBytes: Number.isSafeInteger(payload.chunkBytes) ? payload.chunkBytes : 10 * 1024 * 1024,
+        plan: payload.plan === "premium" ? "premium" : "free"
+      };
+    } catch {
+      return fallback;
+    }
+  }
+
+  async function uploadLargeAttachment(file, conversationId, accessToken) {
+    const config = await getAttachmentUploadConfig();
+    if (!config.enabled || file.size > config.maxBytes) {
+      throw new Error("Large-file storage is not enabled for this account or the file exceeds your plan limit.");
+    }
+    const stateKey = "astralore.astra.upload.v1:" + conversationId + ":" +
+      file.name + ":" + file.size + ":" + file.lastModified;
+    let uploadState = null;
+    try {
+      uploadState = JSON.parse(localStorage.getItem(stateKey) || "null");
+    } catch {}
+    const headers = { "Authorization": "Bearer " + accessToken };
+    const api = path => new URL(path, API_URL).href;
+    const saveState = () => {
+      try { localStorage.setItem(stateKey, JSON.stringify(uploadState)); } catch {}
+    };
+
+    if (uploadState?.attachmentId && uploadState?.sizeBytes === file.size &&
+        uploadState?.name === file.name) {
+      try {
+        const check = await fetch(api("/attachments/" + uploadState.attachmentId), { headers });
+        const current = await check.json().catch(() => ({}));
+        if (!check.ok || current.sizeBytes !== file.size || current.name !== file.name) {
+          uploadState = null;
+        } else if (current.status === "complete" && typeof current.objectKey === "string") {
+          try { localStorage.removeItem(stateKey); } catch {}
+          return current.objectKey;
+        } else if (current.status !== "uploading" || !current.uploadId) {
+          uploadState = null;
+        } else {
+          uploadState.objectKey = current.objectKey;
+          uploadState.uploadId = current.uploadId;
+          uploadState.partCount = Math.ceil(file.size / config.chunkBytes);
+          uploadState.parts = uploadState.parts || [];
+        }
+      } catch {
+        uploadState = null;
+      }
+    }
+
+    if (!uploadState) {
+      const created = await fetch(api("/attachments/create"), {
+        method: "POST",
+        headers: { ...headers, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          name: file.name,
+          mimeType: file.type || "application/octet-stream",
+          sizeBytes: file.size
+        })
+      });
+      const createdData = await created.json().catch(() => ({}));
+      if (!created.ok) throw new Error(createdData.error || "Could not start the large-file upload.");
+      uploadState = {
+        attachmentId: createdData.attachmentId,
+        objectKey: createdData.objectKey,
+        uploadId: createdData.uploadId,
+        sizeBytes: file.size,
+        name: file.name,
+        chunkBytes: createdData.chunkBytes || config.chunkBytes,
+        partCount: createdData.partCount,
+        parts: []
+      };
+      saveState();
+    }
+
+    const chunkBytes = uploadState.chunkBytes || config.chunkBytes;
+    const partCount = uploadState.partCount || Math.ceil(file.size / chunkBytes);
+    for (let partNumber = 1; partNumber <= partCount; partNumber++) {
+      if (uploadState.parts.some(part => part.partNumber === partNumber && part.etag)) continue;
+      const start = (partNumber - 1) * chunkBytes;
+      const chunk = file.slice(start, Math.min(file.size, start + chunkBytes));
+      let uploaded = null;
+      let lastError = null;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        try {
+          const result = await fetch(api("/attachments/" + uploadState.attachmentId + "/parts/" + partNumber), {
+            method: "PUT",
+            headers: { ...headers, "Content-Type": "application/octet-stream" },
+            body: chunk
+          });
+          const data = await result.json().catch(() => ({}));
+          if (!result.ok || !data.etag) throw new Error(data.error || "Upload part failed.");
+          uploaded = data;
+          break;
+        } catch (error) {
+          lastError = error;
+          if (attempt < 3) await new Promise(resolve => setTimeout(resolve, attempt * 700));
+        }
+      }
+      if (!uploaded) throw new Error(lastError?.message || "Upload paused. Select the same file again to resume.");
+      uploadState.parts = uploadState.parts.filter(part => part.partNumber !== partNumber);
+      uploadState.parts.push({ partNumber, etag: uploaded.etag });
+      saveState();
+      if (status) status.textContent = "UPLOADING ATTACHMENT · " + partNumber + " / " + partCount;
+    }
+
+    const completed = await fetch(api("/attachments/" + uploadState.attachmentId + "/complete"), {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ parts: uploadState.parts.slice().sort((a, b) => a.partNumber - b.partNumber) })
+    });
+    const completedData = await completed.json().catch(() => ({}));
+    if (!completed.ok || completedData.status !== "complete") {
+      throw new Error(completedData.error || "The attachment could not be finalized.");
+    }
+    try { localStorage.removeItem(stateKey); } catch {}
+    if (status) status.textContent = "ATTACHMENT UPLOADED SECURELY";
+    return completedData.objectKey;
+  }
 
   function clearAttachment() {
     activeAttachment = null;
@@ -1088,7 +1236,7 @@ function renderAnswer(container, text) {
   async function extractDocument(file) {
     const lower = file.name.toLowerCase();
     if (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv")) {
-      return await file.text();
+      return await file.slice(0, MAX_EXTRACTED_CHARS * 4).text();
     }
     if (lower.endsWith(".pdf") || file.type === "application/pdf") {
       lastPdfDiagnostic = null;
@@ -1472,8 +1620,10 @@ function renderAnswer(container, text) {
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
-      if (file.size > MAX_FILE_BYTES) {
-        if (status) status.textContent = "FILE TOO LARGE · MAXIMUM 10 MB";
+      const uploadConfig = await getAttachmentUploadConfig();
+      const maxFileBytes = uploadConfig.enabled ? uploadConfig.maxBytes : LEGACY_MAX_FILE_BYTES;
+      if (file.size > maxFileBytes || file.size > ABSOLUTE_MAX_FILE_BYTES) {
+        if (status) status.textContent = "FILE TOO LARGE · MAXIMUM " + Math.round(maxFileBytes / 1000000) + " MB";
         clearAttachment();
         return;
       }
@@ -1502,7 +1652,7 @@ function renderAnswer(container, text) {
         if (status) status.textContent = "READING DOCUMENT · PLEASE WAIT";
         const extracted = await extractDocument(file);
         if (!extracted.trim()) throw new Error("No readable text was found. Scanned PDFs and image-only documents need OCR, which is not available yet.");
-        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, ...(lower.endsWith(".pdf") ? { originalFile: file } : {}) };
+        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, originalFile: file };
         currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
         if (lastPdfDiagnostic) {
           addMessage(
