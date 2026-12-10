@@ -125,6 +125,13 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
   const enabled = env.ASTRA_ATTACHMENT_STORAGE === STORAGE_MARKER;
   if (url.pathname === "/attachments/limits" && request.method === "GET") {
     try {
+      if (enabled) {
+        const stale = await callRpc(env, authorization, "astra_list_stale_attachment_uploads", { p_user_id: user.id });
+        for (const item of (Array.isArray(stale) ? stale : [])) {
+          if (typeof item.object_key !== "string" || !item.object_key.startsWith(user.id + "/")) throw new Error("Stale attachment ownership metadata is invalid.");
+          await removePrefix(env, authorization, item.object_key);
+        }
+      }
       await callRpc(env, authorization, "astra_cleanup_stale_attachment_uploads", { p_user_id: user.id });
       const plan = await getPlan(env, authorization, user.id);
       return response({
