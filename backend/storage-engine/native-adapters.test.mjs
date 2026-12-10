@@ -102,7 +102,7 @@ test("cleanup retains reservation when object deletion fails and retries later",
   const failed = await engine.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
   assert.equal(failed.failed, 1);
   assert.equal((await adapters.metadata.get(owner, upload)).status, "deleting");
-  const retried = await adapters.sweepStaleUploads();
+  const retried = await engine.sweepStaleUploads();
   assert.equal(retried.deleted, 1);
   assert.equal(await adapters.metadata.get(owner, upload), null);
 });
@@ -112,7 +112,7 @@ test("cleanup resumes records already marked deleting after a crash", async t =>
   await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "interrupted.bin", sizeBytes: 4 });
   await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,1,1,1]) });
   await adapters.metadata.update(owner, upload, { status: "deleting" });
-  const result = await adapters.sweepStaleUploads();
+  const result = await engine.sweepStaleUploads();
   assert.equal(result.deleted, 1);
   assert.equal(await adapters.metadata.get(owner, upload), null);
 });
