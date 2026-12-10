@@ -6,15 +6,22 @@ function expectedChunkBytes(sizeBytes, chunkBytes, index) {
   if (!Number.isInteger(index) || index < 0 || index >= count) return 0;
   return index === count - 1 ? sizeBytes - index * chunkBytes : chunkBytes;
 }
+async function sha256(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+}
+async function manifestHash(hashes) {
+  return sha256(new TextEncoder().encode(hashes.join(":")));
+}
 /**
  * Provider-independent storage orchestration.
- * metadata: reserve(record, ceiling), get(ownerId, uploadId), update(ownerId, uploadId, patch), release(ownerId, uploadId)
- * objects: put(key, bytes), get(key), exists(key), deletePrefix(prefix)
- * Metadata reserve() MUST enforce the shared quota atomically.
+ * Metadata: reserve(record, ceiling), get(ownerId, uploadId), recordChunk(ownerId, uploadId, index, sha256), update(...), release(...)
+ * Objects: put(key, bytes), get(key), exists(key), deletePrefix(prefix)
+ * Metadata reservation and chunk-hash recording MUST be atomic.
  */
 export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CHUNK_BYTES, maxFileBytes = 500_000_000, maxReservedBytes = 800_000_000 }) {
   if (!metadata || !objects) throw new TypeError("Metadata and object adapters are required.");
-  for (const method of ["reserve", "get", "update", "release"]) if (typeof metadata[method] !== "function") throw new TypeError("Metadata adapter is missing " + method + "().");
+  for (const method of ["reserve", "get", "recordChunk", "update", "release"]) if (typeof metadata[method] !== "function") throw new TypeError("Metadata adapter is missing " + method + "().");
   for (const method of ["put", "get", "exists", "deletePrefix"]) if (typeof objects[method] !== "function") throw new TypeError("Object adapter is missing " + method + "().");
   for (const value of [chunkBytes, maxFileBytes, maxReservedBytes]) if (!Number.isSafeInteger(value) || value < 1) throw new TypeError("Storage limits must be positive safe integers.");
   const prefixFor = record => record.ownerId + "/" + record.uploadId;
@@ -30,7 +37,7 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       if (typeof fileName !== "string" || !fileName.trim() || fileName.length > 240 || /[/\\\\]/.test(fileName)) throw new TypeError("Invalid file name.");
       if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxFileBytes) throw new RangeError("File size is outside the configured limit.");
       if (typeof mimeType !== "string" || !mimeType.trim() || mimeType.length > 160) throw new TypeError("Invalid MIME type.");
-      const record = { ownerId, uploadId, fileName: fileName.trim(), mimeType: mimeType.toLowerCase(), sizeBytes, chunkBytes, chunkCount: Math.ceil(sizeBytes / chunkBytes), status: "uploading", createdAt: new Date().toISOString() };
+      const record = { ownerId, uploadId, fileName: fileName.trim(), mimeType: mimeType.toLowerCase(), sizeBytes, chunkBytes, chunkCount: Math.ceil(sizeBytes / chunkBytes), chunkHashes: {}, status: "uploading", createdAt: new Date().toISOString() };
       const reserved = await metadata.reserve(record, maxReservedBytes);
       if (!reserved) throw new RangeError("Shared storage capacity is full.");
       return Object.freeze({ uploadId, chunkBytes, chunkCount: record.chunkCount, sizeBytes, status: "uploading" });
@@ -41,17 +48,27 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       if (!(bytes instanceof Uint8Array)) throw new TypeError("Chunk must be a Uint8Array.");
       const expected = expectedChunkBytes(record.sizeBytes, record.chunkBytes, index);
       if (!expected || bytes.byteLength !== expected) throw new RangeError("Chunk size or index is invalid.");
-      await objects.put(prefixFor(record) + "/" + String(index).padStart(4, "0"), bytes);
-      return { index, bytes: bytes.byteLength };
+      const digest = await sha256(bytes);
+      const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
+      await objects.put(key, bytes);
+      const saved = await metadata.recordChunk(ownerId, uploadId, index, digest);
+      if (!saved) throw new Error("Chunk metadata could not be committed.");
+      return { index, bytes: bytes.byteLength, sha256: digest };
     },
     async completeUpload({ ownerId, uploadId }) {
       const record = await getOwned(ownerId, uploadId);
       if (!record) throw new Error("Upload not found.");
-      if (record.status === "complete") return { uploadId, status: "complete" };
+      if (record.status === "complete") return { uploadId, status: "complete", manifestSha256: record.manifestSha256 };
       if (record.status !== "uploading") throw new Error("Upload cannot be completed.");
-      for (let index = 0; index < record.chunkCount; index++) if (!(await objects.exists(prefixFor(record) + "/" + String(index).padStart(4, "0")))) throw new Error("Upload is missing one or more chunks.");
-      await metadata.update(ownerId, uploadId, { status: "complete", completedAt: new Date().toISOString() });
-      return { uploadId, status: "complete" };
+      const hashes = [];
+      for (let index = 0; index < record.chunkCount; index++) {
+        const hash = record.chunkHashes?.[String(index)];
+        if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !(await objects.exists(prefixFor(record) + "/" + String(index).padStart(4, "0")))) throw new Error("Upload is missing one or more verified chunks.");
+        hashes.push(hash);
+      }
+      const manifestSha256 = await manifestHash(hashes);
+      await metadata.update(ownerId, uploadId, { status: "complete", manifestSha256, completedAt: new Date().toISOString() });
+      return { uploadId, status: "complete", manifestSha256 };
     },
     async *readChunks({ ownerId, uploadId }) {
       const record = await getOwned(ownerId, uploadId);
@@ -59,6 +76,7 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       for (let index = 0; index < record.chunkCount; index++) {
         const bytes = await objects.get(prefixFor(record) + "/" + String(index).padStart(4, "0"));
         if (!(bytes instanceof Uint8Array) || bytes.byteLength !== expectedChunkBytes(record.sizeBytes, record.chunkBytes, index)) throw new Error("Stored file integrity check failed at chunk " + index + ".");
+        if (await sha256(bytes) !== record.chunkHashes?.[String(index)]) throw new Error("Stored file checksum mismatch at chunk " + index + ".");
         yield bytes;
       }
     },
