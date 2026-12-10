@@ -24,7 +24,7 @@ export async function createStorageNodeClient({ baseUrl, secret, ownerId, fetchI
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
-      throw new Error(payload.error || "ASTRA Storage Node request failed (" + response.status + ").");
+      throw Object.assign(new Error(payload.error || "ASTRA Storage Node request failed (" + response.status + ")."), { status: response.status });
     }
     return response;
   }
