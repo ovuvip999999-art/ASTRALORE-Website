@@ -30,14 +30,14 @@ async function fixture(t, plan = "free") {
     SUPABASE_URL: "https://supabase.test",
     SUPABASE_ANON_KEY: "test-anon-key"
   };
-  const invoke = (method, pathname, body) => handleStorageNodeRequest({
+  const invoke = (method, pathname, body, contentType = "application/json") => handleStorageNodeRequest({
     request: new Request("https://worker.test" + pathname, {
-      method, headers: { Authorization: authorization, "Content-Type": "application/json" },
-      body: body === undefined ? undefined : (typeof body === "string" ? body : JSON.stringify(body))
+      method, headers: { Authorization: authorization, "Content-Type": contentType },
+      body: body === undefined ? undefined : (body instanceof Uint8Array || typeof body === "string" ? body : JSON.stringify(body))
     }),
     env, user: { id: owner }, origin, authorization, fetchImpl
   });
-  return { invoke, node, env, fetchImpl };
+  return { invoke };
 }
 
 test("Worker gateway enforces the 70 MB Free file limit before storage reservation", async t => {
@@ -64,24 +64,12 @@ test("Worker gateway streams a complete Free upload through the native node", as
     fileName: "gateway.bin", sizeBytes: 6, mimeType: "application/octet-stream"
   });
   assert.equal(created.status, 201);
-  const chunkRequest = await handleStorageNodeRequest({
-    request: new Request("https://worker.test/storage/uploads/" + upload + "/chunks/0", {
-      method: "PUT", headers: { Authorization: authorization, "Content-Type": "application/octet-stream" },
-      body: new Uint8Array([1,2,3,4,5,6])
-    }),
-    env: {
-      ASTRA_STORAGE_NODE_URL: "https://storage.test",
-      ASTRA_STORAGE_NODE_SECRET: secret,
-      SUPABASE_URL: "https://supabase.test",
-      SUPABASE_ANON_KEY: "test-anon-key"
-    },
-    user: { id: owner }, origin, authorization,
-    fetchImpl: async (input, init) => {
-      const url = new URL(input);
-      if (url.hostname === "storage.test") return fetch((await import("node:process")).env.ASTRA_TEST_NODE_URL || globalThis.__astraNodeUrl || "", init);
-      if (url.hostname === "supabase.test") return Response.json([{ plan: "free" }]);
-      throw new Error("Unexpected test network destination.");
-    }
-  });
-  assert.equal(chunkRequest.status, 200);
+  const chunk = await invoke("PUT", "/storage/uploads/" + upload + "/chunks/0",
+    new Uint8Array([1,2,3,4,5,6]), "application/octet-stream");
+  assert.equal(chunk.status, 200);
+  const completed = await invoke("POST", "/storage/uploads/" + upload + "/complete");
+  assert.equal(completed.status, 200);
+  const downloaded = await invoke("GET", "/storage/uploads/" + upload);
+  assert.equal(downloaded.status, 200);
+  assert.deepEqual([...new Uint8Array(await downloaded.arrayBuffer())], [1,2,3,4,5,6]);
 });
