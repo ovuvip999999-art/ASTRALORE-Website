@@ -6,7 +6,8 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 - Core: upload lifecycle, chunk validation, streaming reads, SHA-256 checks per chunk, abort and deletion.
 - Metadata adapter: durable owner-scoped records and atomic global quota reservations.
 - Object adapter: chunk object operations.
-- Supabase adapter: current physical provider. Replacing it must not require rewriting the core.
+- Native adapter: first-party Node.js filesystem adapter with persistent metadata and immutable chunk objects; no third-party storage SDK or remote storage service.
+- Supabase adapter: optional compatibility provider, not a core dependency. Replacing it does not require rewriting the core.
 - SQL migration: private metadata tables, atomic quota RPCs, private chunk bucket and owner-scoped policies.
 
 ## Defaults
@@ -23,4 +24,4 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 - Incomplete uploads retain their reservation until safely aborted. A stale-upload cleanup worker remains to be implemented.
 
 ## Status
-The in-memory adapter is test-only. The durable Supabase adapter and additive migration are prepared but not yet connected to the Worker or applied to the live database. No production deployment or billing change is included.
+The in-memory adapter is test-only. The native adapter is implemented and covered by CI tests, but is not yet wired to the Worker or hosted on a persistent ASTRA-controlled machine. It currently requires a single Node.js process and a persistent local disk; do not point it at ephemeral serverless storage. The Supabase adapter remains optional compatibility code. No production deployment, live migration, or billing change is included.
