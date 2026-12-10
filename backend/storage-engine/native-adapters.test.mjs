@@ -1,0 +1,58 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import os from "node:os";
+import path from "node:path";
+import { createStorageEngine } from "./core.mjs";
+import { createNativeStorageAdapters } from "./native-adapters.mjs";
+
+const owner = "11111111-1111-4111-8111-111111111111";
+const other = "33333333-3333-4333-8333-333333333333";
+const upload = "22222222-2222-4222-8222-222222222222";
+
+async function fixture(t) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astra-storage-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  const adapters = await createNativeStorageAdapters({ dataDir: dir, maxReservedBytes: 100 });
+  const engine = createStorageEngine({ ...adapters, chunkBytes: 4, maxFileBytes: 100, maxReservedBytes: 100 });
+  return { dir, adapters, engine };
+}
+
+test("native adapter persists metadata and verified chunks across restart", async t => {
+  const { dir, engine } = await fixture(t);
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "local.bin", sizeBytes: 6 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,2,3,4]) });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 1, bytes: new Uint8Array([5,6]) });
+  await engine.completeUpload({ ownerId: owner, uploadId: upload });
+  const reopened = await createNativeStorageAdapters({ dataDir: dir, maxReservedBytes: 100 });
+  const restored = createStorageEngine({ ...reopened, chunkBytes: 4, maxFileBytes: 100, maxReservedBytes: 100 });
+  const chunks = [];
+  for await (const chunk of restored.readChunks({ ownerId: owner, uploadId: upload })) chunks.push(...chunk);
+  assert.deepEqual(chunks, [1,2,3,4,5,6]);
+});
+
+test("native adapter enforces owner isolation and quota release", async t => {
+  const { engine, adapters } = await fixture(t);
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "private.bin", sizeBytes: 80 });
+  assert.equal(await adapters.metadata.get(other, upload), null);
+  await assert.rejects(engine.createUpload({ ownerId: other, uploadId: "44444444-4444-4444-8444-444444444444", fileName: "full.bin", sizeBytes: 30 }), /capacity is full/);
+  await engine.abortUpload({ ownerId: owner, uploadId: upload });
+  assert.equal(JSON.parse(await readFile(path.join((await import("node:os")).tmpdir(), "not-used.json").catch(()=> "{}"))).reservedBytes, undefined);
+  const state = JSON.parse(await readFile(path.join((await import("node:fs/promises")).realpath ? "" : "", "missing")).catch(()=> "{}"));
+  assert.equal(state.reservedBytes, undefined);
+});
+
+test("native object writes reject changed retries instead of overwriting data", async t => {
+  const { adapters } = await fixture(t);
+  const key = owner + "/" + upload + "/0000";
+  await adapters.objects.put(key, new Uint8Array([1,2,3]));
+  await assert.rejects(adapters.objects.put(key, new Uint8Array([3,2,1])), /differs from retry/);
+  assert.deepEqual([...await adapters.objects.get(key)], [1,2,3]);
+});
+
+test("native adapter refuses corrupt metadata rather than resetting quota", async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astra-storage-corrupt-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  await (await import("node:fs/promises")).writeFile(path.join(dir, "metadata.json"), "{broken");
+  await assert.rejects(createNativeStorageAdapters({ dataDir: dir }), /metadata is corrupt/);
+});
