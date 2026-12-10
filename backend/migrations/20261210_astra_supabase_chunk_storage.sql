@@ -61,3 +61,24 @@ using (
   bucket_id = 'astra-attachment-chunks'
   and (storage.foldername(name))[1] = auth.uid()::text
 );
+
+
+create or replace function public.astra_list_stale_attachment_uploads(p_user_id uuid)
+returns table (object_key text)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, private
+as $$
+begin
+  if auth.uid() is null or auth.uid() <> p_user_id then raise exception 'Not authorized'; end if;
+  return query
+    select u.object_key
+    from private.astra_attachment_uploads u
+    where u.user_id = p_user_id
+      and u.status = 'uploading'
+      and u.created_at < now() - interval '8 days';
+end;
+$$;
+
+revoke all on function public.astra_list_stale_attachment_uploads(uuid) from public, anon;
+grant execute on function public.astra_list_stale_attachment_uploads(uuid) to authenticated;
