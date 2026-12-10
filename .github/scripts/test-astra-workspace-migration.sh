@@ -17,7 +17,7 @@ CREATE SCHEMA storage;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
-AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$$;
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
 CREATE TABLE storage.buckets (
   id text PRIMARY KEY,
   name text NOT NULL,
@@ -102,7 +102,7 @@ BEGIN
   IF secured_functions <> 4 THEN
     RAISE EXCEPTION 'Expected four private trigger functions with fixed search_path, found %', secured_functions;
   END IF;
-END $$$;
+END $$;
 
 -- Exercise the Free quota, chunk path, manifest completeness and reservation consumption.
 INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000001');
@@ -131,7 +131,7 @@ BEGIN
                  WHERE user_id='10000000-0000-4000-8000-000000000001' AND total_bytes=5000000) THEN
     RAISE EXCEPTION 'Free workspace manifest was not saved';
   END IF;
-END $$$;
+END $$;
 
 DO $$
 BEGIN
@@ -142,7 +142,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE 'ASTRA workspace quota exceeded%' THEN RAISE; END IF;
   END;
-END $$$;
+END $$;
 
 -- Exercise the Premium maximum: 100 chunks and 500,000,000 bytes.
 INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000002');
@@ -168,7 +168,7 @@ BEGIN
                    AND chunk_count=100 AND total_bytes=500000000) THEN
     RAISE EXCEPTION 'Premium maximum workspace quota failed';
   END IF;
-END $$$;
+END $$;
 
 -- Verify cross-account isolation while running as an ordinary authenticated user.
 SET ROLE authenticated;
