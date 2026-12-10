@@ -30,6 +30,21 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
     const record = await metadata.get(ownerId, uploadId);
     return record && record.ownerId === ownerId && record.uploadId === uploadId ? record : null;
   }
+  const uploadQueues = new Map();
+  async function withUploadLock(ownerId, uploadId, operation) {
+    const key = ownerId + ":" + uploadId;
+    const previous = uploadQueues.get(key) || Promise.resolve();
+    let release;
+    const gate = new Promise(resolve => { release = resolve; });
+    const current = previous.then(() => gate);
+    uploadQueues.set(key, current);
+    await previous;
+    try { return await operation(); }
+    finally {
+      release();
+      if (uploadQueues.get(key) === current) uploadQueues.delete(key);
+    }
+  }
   return Object.freeze({
     limits: Object.freeze({ chunkBytes, maxFileBytes, maxReservedBytes }),
     async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream" }) {
@@ -43,17 +58,19 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       return Object.freeze({ uploadId, chunkBytes, chunkCount: record.chunkCount, sizeBytes, status: "uploading" });
     },
     async writeChunk({ ownerId, uploadId, index, bytes }) {
-      const record = await getOwned(ownerId, uploadId);
-      if (!record || record.status !== "uploading") throw new Error("Upload is not active.");
-      if (!(bytes instanceof Uint8Array)) throw new TypeError("Chunk must be a Uint8Array.");
-      const expected = expectedChunkBytes(record.sizeBytes, record.chunkBytes, index);
-      if (!expected || bytes.byteLength !== expected) throw new RangeError("Chunk size or index is invalid.");
-      const digest = await sha256(bytes);
-      const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
-      await objects.put(key, bytes);
-      const saved = await metadata.recordChunk(ownerId, uploadId, index, digest);
-      if (!saved) throw new Error("Chunk metadata could not be committed.");
-      return { index, bytes: bytes.byteLength, sha256: digest };
+      return withUploadLock(ownerId, uploadId, async () => {
+        const record = await getOwned(ownerId, uploadId);
+        if (!record || record.status !== "uploading") throw new Error("Upload is not active.");
+        if (!(bytes instanceof Uint8Array)) throw new TypeError("Chunk must be a Uint8Array.");
+        const expected = expectedChunkBytes(record.sizeBytes, record.chunkBytes, index);
+        if (!expected || bytes.byteLength !== expected) throw new RangeError("Chunk size or index is invalid.");
+        const digest = await sha256(bytes);
+        const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
+        await objects.put(key, bytes);
+        const saved = await metadata.recordChunk(ownerId, uploadId, index, digest);
+        if (!saved) throw new Error("Chunk metadata could not be committed.");
+        return { index, bytes: bytes.byteLength, sha256: digest };
+      });
     },
     async resumeUpload({ ownerId, uploadId }) {
       const record = await getOwned(ownerId, uploadId);
@@ -73,22 +90,24 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       });
     },
     async completeUpload({ ownerId, uploadId }) {
-      const record = await getOwned(ownerId, uploadId);
-      if (!record) throw new Error("Upload not found.");
-      if (record.status === "complete") return { uploadId, status: "complete", manifestSha256: record.manifestSha256 };
-      if (record.status !== "uploading") throw new Error("Upload cannot be completed.");
-      const hashes = [];
-      for (let index = 0; index < record.chunkCount; index++) {
-        const hash = record.chunkHashes?.[String(index)];
-        const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
-        if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !(await objects.exists(key))) throw new Error("Upload is missing one or more verified chunks.");
-        const bytes = await objects.get(key);
-        if (!(bytes instanceof Uint8Array) || bytes.byteLength !== expectedChunkBytes(record.sizeBytes, record.chunkBytes, index) || await sha256(bytes) !== hash) throw new Error("Upload chunk integrity verification failed.");
-        hashes.push(hash);
-      }
-      const manifestSha256 = await manifestHash(hashes);
-      await metadata.update(ownerId, uploadId, { status: "complete", manifestSha256, completedAt: new Date().toISOString() });
-      return { uploadId, status: "complete", manifestSha256 };
+      return withUploadLock(ownerId, uploadId, async () => {
+        const record = await getOwned(ownerId, uploadId);
+        if (!record) throw new Error("Upload not found.");
+        if (record.status === "complete") return { uploadId, status: "complete", manifestSha256: record.manifestSha256 };
+        if (record.status !== "uploading") throw new Error("Upload cannot be completed.");
+        const hashes = [];
+        for (let index = 0; index < record.chunkCount; index++) {
+          const hash = record.chunkHashes?.[String(index)];
+          const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
+          if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !(await objects.exists(key))) throw new Error("Upload is missing one or more verified chunks.");
+          const bytes = await objects.get(key);
+          if (!(bytes instanceof Uint8Array) || bytes.byteLength !== expectedChunkBytes(record.sizeBytes, record.chunkBytes, index) || await sha256(bytes) !== hash) throw new Error("Upload chunk integrity verification failed.");
+          hashes.push(hash);
+        }
+        const manifestSha256 = await manifestHash(hashes);
+        await metadata.update(ownerId, uploadId, { status: "complete", manifestSha256, completedAt: new Date().toISOString() });
+        return { uploadId, status: "complete", manifestSha256 };
+      });
     },
     async *readChunks({ ownerId, uploadId }) {
       const record = await getOwned(ownerId, uploadId);
@@ -101,15 +120,48 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       }
     },
     async abortUpload({ ownerId, uploadId }) {
-      const record = await getOwned(ownerId, uploadId);
-      if (!record) return false;
-      if (record.status === "complete") throw new Error("Completed files must be deleted explicitly.");
-      await objects.deletePrefix(prefixFor(record) + "/"); await metadata.release(ownerId, uploadId); return true;
+      return withUploadLock(ownerId, uploadId, async () => {
+        const record = await getOwned(ownerId, uploadId);
+        if (!record) return false;
+        if (record.status === "complete") throw new Error("Completed files must be deleted explicitly.");
+        await objects.deletePrefix(prefixFor(record) + "/");
+        await metadata.release(ownerId, uploadId);
+        return true;
+      });
     },
     async deleteFile({ ownerId, uploadId }) {
-      const record = await getOwned(ownerId, uploadId);
-      if (!record) return false;
-      await objects.deletePrefix(prefixFor(record) + "/"); await metadata.release(ownerId, uploadId); return true;
+      return withUploadLock(ownerId, uploadId, async () => {
+        const record = await getOwned(ownerId, uploadId);
+        if (!record) return false;
+        await objects.deletePrefix(prefixFor(record) + "/");
+        await metadata.release(ownerId, uploadId);
+        return true;
+      });
+    },
+    async sweepStaleUploads({ olderThanMs = 24 * 60 * 60 * 1000, limit = 100, now = Date.now() } = {}) {
+      if (typeof metadata.listForCleanup !== "function" || typeof metadata.claimForCleanup !== "function") throw new Error("This metadata adapter does not support stale-upload cleanup.");
+      if (!Number.isSafeInteger(olderThanMs) || olderThanMs < 60_000) throw new RangeError("Cleanup age must be at least one minute.");
+      if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new RangeError("Cleanup batch size is invalid.");
+      if (!Number.isFinite(now)) throw new TypeError("Invalid cleanup time.");
+      const cutoffIso = new Date(now - olderThanMs).toISOString();
+      const candidates = await metadata.listForCleanup(cutoffIso, limit);
+      const results = { scanned: candidates.length, deleted: 0, skipped: 0, failed: 0 };
+      for (const candidate of candidates) {
+        await withUploadLock(candidate.ownerId, candidate.uploadId, async () => {
+          try {
+            if (!await metadata.claimForCleanup(candidate.ownerId, candidate.uploadId, cutoffIso)) {
+              results.skipped++;
+              return;
+            }
+            await objects.deletePrefix(prefixFor(candidate) + "/");
+            await metadata.release(candidate.ownerId, candidate.uploadId);
+            results.deleted++;
+          } catch {
+            results.failed++;
+          }
+        });
+      }
+      return results;
     }
   });
 }
