@@ -52,10 +52,12 @@ BEGIN
       'astra_get_attachment_upload',
       'astra_complete_attachment_upload',
       'astra_cancel_attachment_upload',
-      'astra_cleanup_stale_attachment_uploads'
+      'astra_cleanup_stale_attachment_uploads',
+      'astra_list_conversation_attachments',
+      'astra_delete_conversation_attachments'
     )
     AND p.prosecdef AND p.proconfig IS NOT NULL;
-  IF v_count <> 6 THEN RAISE EXCEPTION 'Expected six secured attachment RPCs, found %', v_count; END IF;
+  IF v_count <> 8 THEN RAISE EXCEPTION 'Expected eight secured attachment RPCs, found %', v_count; END IF;
 END $$;
 
 INSERT INTO auth.users(id) VALUES
