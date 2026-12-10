@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile, link } from "node:fs/promises";
+import { mkdir, open, readFile, rename, rm, stat, writeFile, link } from "node:fs/promises";
 import path from "node:path";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -35,13 +35,26 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
   const root = path.resolve(dataDir);
   const objectsRoot = path.join(root, "objects");
   await mkdir(objectsRoot, { recursive: true, mode: 0o700 });
+  const lockPath = path.join(root, ".astra-storage.lock");
+  let lockHandle;
+  try {
+    lockHandle = await open(lockPath, "wx", 0o600);
+    await lockHandle.writeFile(String(process.pid));
+  } catch (error) {
+    if (error.code === "EEXIST") throw new Error("ASTRA native storage data directory is already in use by another process.");
+    throw error;
+  }
   let state;
   try {
     state = JSON.parse(await readFile(path.join(root, "metadata.json"), "utf8"));
     if (state?.version !== 1 || !Number.isSafeInteger(state.reservedBytes) || !state.files || typeof state.files !== "object") throw new Error("invalid metadata shape");
   } catch (error) {
-    if (error.code !== "ENOENT") throw new Error("ASTRA native storage metadata is corrupt; refusing to overwrite it.", { cause: error });
-    state = emptyState();
+    if (error.code === "ENOENT") state = emptyState();
+    else {
+      await lockHandle.close();
+      await rm(lockPath, { force: true });
+      throw new Error("ASTRA native storage metadata is corrupt; refusing to overwrite it.", { cause: error });
+    }
   }
   let queue = Promise.resolve();
   const exclusive = fn => {
@@ -148,5 +161,12 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
       return true;
     }
   };
-  return { metadata, objects, close: async () => queue };
+  return {
+    metadata, objects,
+    close: async () => {
+      await queue;
+      await lockHandle.close();
+      await rm(lockPath, { force: true });
+    }
+  };
 }
