@@ -4,6 +4,8 @@ on:
     branches: [feature/astra-live-workspace-mvp]
     paths:
       - "workspace/**"
+      - "astra.html"
+      - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/workflows/astra-workspace-tests.yml"
   pull_request:
@@ -27,3 +29,9 @@ jobs:
           node --check workspace/workspace.js
           node --check workspace/workspace-cloud-store.js
           node --check workspace/workspace-cloud.js
+      - name: Check ASTRA sidebar integration
+        run: |
+          grep -Fq 'href="/workspace/"' astra.html
+          grep -Fq 'class="sidebar-item sidebar-item-link"' astra.html
+          grep -Fq '.sidebar-item-link' astra-page.css
+          test -f workspace/index.html
