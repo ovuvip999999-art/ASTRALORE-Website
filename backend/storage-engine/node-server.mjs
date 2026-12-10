@@ -121,7 +121,7 @@ export async function createAstraStorageNode({
       await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
       await adapters.close();
     },
-    async sweepStaleUploads(options) { return adapters.sweepStaleUploads(options); }
+    async sweepStaleUploads(options) { return engine.sweepStaleUploads(options); }
   };
 }
 
