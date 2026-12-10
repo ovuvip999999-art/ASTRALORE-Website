@@ -49,13 +49,26 @@ test("Worker gateway enforces the 70 MB Free file limit before storage reservati
   assert.match((await response.json()).error, /70 MB/);
 });
 
-test("Worker gateway permits Premium file sizes up to 500 MB", async t => {
+test("Worker gateway permits the exact 500 MB Premium limit and rejects one byte above", async t => {
   const { invoke } = await fixture(t, "premium");
   const response = await invoke("POST", "/storage/uploads/" + upload, {
-    fileName: "premium-large.bin", sizeBytes: 70_000_001, mimeType: "application/octet-stream"
+    fileName: "premium-large.bin", sizeBytes: 500_000_000, mimeType: "application/octet-stream"
   });
   assert.equal(response.status, 201);
-  assert.equal((await response.json()).sizeBytes, 70_000_001);
+  assert.equal((await response.json()).sizeBytes, 500_000_000);
+  const over = await invoke("POST", "/storage/uploads/44444444-4444-4444-8444-444444444444", {
+    fileName: "over-limit.bin", sizeBytes: 500_000_001, mimeType: "application/octet-stream"
+  });
+  assert.equal(over.status, 413);
+});
+
+test("Worker gateway permits the exact 70 MB Free limit", async t => {
+  const { invoke } = await fixture(t, "free");
+  const response = await invoke("POST", "/storage/uploads/" + upload, {
+    fileName: "free-limit.bin", sizeBytes: 70_000_000, mimeType: "application/octet-stream"
+  });
+  assert.equal(response.status, 201);
+  assert.equal((await response.json()).sizeBytes, 70_000_000);
 });
 
 test("Worker gateway streams a complete Free upload through the native node", async t => {
