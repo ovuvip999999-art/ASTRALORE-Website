@@ -15,6 +15,7 @@ CREATE SCHEMA auth;
 CREATE SCHEMA storage;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false, file_size_limit bigint, allowed_mime_types text[]);
 CREATE TABLE storage.objects (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_id text NOT NULL, name text NOT NULL);
+ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $ SELECT string_to_array($1, '/') $;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid
@@ -142,6 +143,9 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='astra-attachment-chunks' AND NOT public AND file_size_limit=10485760) THEN
     RAISE EXCEPTION 'Private 10 MiB chunk bucket was not configured';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='public' AND p.proname='astra_list_stale_attachment_uploads') THEN
+    RAISE EXCEPTION 'Stale upload cleanup listing RPC is missing';
   END IF;
 END $$;
 
