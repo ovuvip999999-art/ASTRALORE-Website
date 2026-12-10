@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { handleAttachmentUploadRequest } from "./attachment-upload-api.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -641,12 +642,32 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Methods": requestUrl.pathname.startsWith("/attachments/") ? "GET, POST, PUT, DELETE, OPTIONS" : "GET, POST, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
         }
       });
+    }
+
+    if (requestUrl.pathname.startsWith("/attachments/")) {
+      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) {
+        return json({ error: "Sign in to upload attachments." }, 401, origin);
+      }
+      let attachmentUser;
+      try {
+        attachmentUser = await getAuthenticatedUser(request, env);
+      } catch {
+        return json({ error: "Account verification is temporarily unavailable." }, 503, origin);
+      }
+      if (!attachmentUser || attachmentUser === false) {
+        return json({ error: "Your session is invalid or expired." }, 401, origin);
+      }
+      return handleAttachmentUploadRequest(request, env, origin, attachmentUser);
     }
 
     if (requestUrl.pathname === "/oauth/google/start") {
