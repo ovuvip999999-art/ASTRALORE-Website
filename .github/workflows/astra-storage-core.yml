@@ -27,5 +27,7 @@ jobs:
           node --check backend/storage-engine/memory-adapters.mjs
           node --check backend/storage-engine/core.test.mjs
           node --check backend/storage-engine/supabase-adapters.mjs
+          node --check backend/storage-engine/native-adapters.mjs
+          node --check backend/storage-engine/native-adapters.test.mjs
       - name: Storage core tests
-        run: node --test backend/storage-engine/core.test.mjs
+        run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs
