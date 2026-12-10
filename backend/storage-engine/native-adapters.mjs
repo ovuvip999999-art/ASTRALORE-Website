@@ -148,6 +148,8 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
       return exclusive(async () => {
         const record = state.files[uploadId];
         if (!record || record.ownerId !== ownerId) throw new Error("Upload not found.");
+        if (patch.status === "complete" && record.status !== "uploading") throw new Error("Upload is no longer active.");
+        if (patch.status === "deleting" && !["uploading", "deleting"].includes(record.status)) throw new Error("Completed upload cannot enter cleanup.");
         const next = clone(state);
         Object.assign(next.files[uploadId], clone(patch));
         await persist(next);
