@@ -206,33 +206,9 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
       return true;
     }
   };
-  async function sweepStaleUploads({ olderThanMs = 24 * 60 * 60 * 1000, limit = 100, now = Date.now() } = {}) {
-    if (!Number.isSafeInteger(olderThanMs) || olderThanMs < 60_000) throw new RangeError("Cleanup age must be at least one minute.");
-    if (!Number.isSafeInteger(limit) || limit < 1 || limit > 1000) throw new RangeError("Cleanup batch size is invalid.");
-    if (!Number.isFinite(now)) throw new TypeError("Invalid cleanup time.");
-    const cutoffIso = new Date(now - olderThanMs).toISOString();
-    const candidates = await metadata.listForCleanup(cutoffIso, limit);
-    const results = { scanned: candidates.length, deleted: 0, skipped: 0, failed: 0 };
-    for (const record of candidates) {
-      try {
-        if (!await metadata.claimForCleanup(record.ownerId, record.uploadId, cutoffIso)) {
-          results.skipped++;
-          continue;
-        }
-        // Object deletion happens before releasing the reservation. If it fails,
-        // the durable deleting state makes the next sweep retry it safely.
-        await objects.deletePrefix(record.ownerId + "/" + record.uploadId + "/");
-        await metadata.release(record.ownerId, record.uploadId);
-        results.deleted++;
-      } catch {
-        results.failed++;
-      }
-    }
-    return results;
-  }
   let closed = false;
   return {
-    metadata, objects, sweepStaleUploads,
+    metadata, objects,
     close: async () => {
       if (closed) return;
       await queue;
