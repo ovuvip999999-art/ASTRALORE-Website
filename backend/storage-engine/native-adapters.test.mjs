@@ -79,6 +79,14 @@ test("cleanup resumes records already marked deleting after a crash", async t =>
   assert.equal(await adapters.metadata.get(owner, upload), null);
 });
 
+test("native adapter refuses inconsistent quota metadata on startup", async t => {
+  const dir = await mkdtemp(path.join(os.tmpdir(), "astra-storage-quota-corrupt-"));
+  t.after(async () => rm(dir, { recursive: true, force: true }));
+  await writeFile(path.join(dir, "metadata.json"), JSON.stringify({ version: 1, reservedBytes: 100, files: {} }));
+  await assert.rejects(createNativeStorageAdapters({ dataDir: dir, maxReservedBytes: 100 }), /metadata is corrupt/);
+  assert.equal(await readFile(path.join(dir, ".astra-storage.lock")).catch(() => null), null);
+});
+
 test("native adapter refuses corrupt metadata rather than resetting quota", async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astra-storage-corrupt-"));
   t.after(async () => rm(dir, { recursive: true, force: true }));
