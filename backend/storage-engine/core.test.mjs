@@ -22,6 +22,15 @@ test("rejects missing and malformed chunks", async () => {
   await assert.rejects(engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1]) }), /size or index/);
   await assert.rejects(engine.completeUpload({ ownerId: owner, uploadId: upload }), /verified chunks/);
 });
+test("reports missing chunks so interrupted uploads can resume", async () => {
+  const { engine } = setup();
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "resume.bin", sizeBytes: 8 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,2,3,4]) });
+  const state = await engine.resumeUpload({ ownerId: owner, uploadId: upload });
+  assert.deepEqual(state.receivedChunks, [0]);
+  assert.deepEqual(state.missingChunks, [1]);
+  assert.equal(state.status, "uploading");
+});
 test("prevents cross-account reads", async () => {
   const { engine } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 1 });
   await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([7]) }); await engine.completeUpload({ ownerId: owner, uploadId: upload });
