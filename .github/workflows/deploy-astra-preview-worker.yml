@@ -5,6 +5,7 @@ on:
     branches:
       - feature/astra-creative-skills
       - feature/astra-large-attachments-r2
+      - feature/astra-storage-engine-supabase
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
