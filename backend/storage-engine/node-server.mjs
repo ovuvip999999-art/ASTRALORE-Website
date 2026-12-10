@@ -104,7 +104,7 @@ export async function createAstraStorageNode({
       return send(res, 404, { error: "Not found." });
     } catch (error) {
       if (res.headersSent) { res.destroy(error); return; }
-      const status = error.status || (/not found/i.test(error.message) ? 404 : /capacity|limit|size/i.test(error.message) ? 413 : 400);
+      const status = error.status || (/not found/i.test(error.message) ? 404 : /capacity is full/i.test(error.message) ? 507 : /limit|size/i.test(error.message) ? 413 : 400);
       return send(res, status, { error: status >= 500 ? "Storage node error." : error.message });
     }
   });
