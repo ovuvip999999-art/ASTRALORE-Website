@@ -57,6 +57,28 @@ test("native object writes reject changed retries instead of overwriting data", 
   assert.deepEqual([...await adapters.objects.get(key)], [1,2,3]);
 });
 
+test("stale upload cleanup releases reservation only after deleting chunks", async t => {
+  const { engine, adapters } = await fixture(t);
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "stale.bin", sizeBytes: 4 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([9,8,7,6]) });
+  const result = await adapters.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
+  assert.deepEqual(result, { scanned: 1, deleted: 1, skipped: 0, failed: 0 });
+  assert.equal(await adapters.metadata.get(owner, upload), null);
+  const next = "44444444-4444-4444-8444-444444444444";
+  await engine.createUpload({ ownerId: other, uploadId: next, fileName: "new.bin", sizeBytes: 90 });
+  assert.ok(await adapters.metadata.get(other, next));
+});
+
+test("cleanup resumes records already marked deleting after a crash", async t => {
+  const { engine, adapters } = await fixture(t);
+  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "interrupted.bin", sizeBytes: 4 });
+  await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1,1,1,1]) });
+  await adapters.metadata.update(owner, upload, { status: "deleting" });
+  const result = await adapters.sweepStaleUploads();
+  assert.equal(result.deleted, 1);
+  assert.equal(await adapters.metadata.get(owner, upload), null);
+});
+
 test("native adapter refuses corrupt metadata rather than resetting quota", async t => {
   const dir = await mkdtemp(path.join(os.tmpdir(), "astra-storage-corrupt-"));
   t.after(async () => rm(dir, { recursive: true, force: true }));
