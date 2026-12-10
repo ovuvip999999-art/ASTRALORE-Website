@@ -251,7 +251,8 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
         return response({ error: "This attachment upload is unavailable or already completed." }, 404, origin);
       }
       const expectedBytes = expectedAttachmentPartBytes(Number(record.size_bytes), partNumber);
-      const declaredBytes = Number(request.headers.get("Content-Length") || 0);
+      const declaredHeader = request.headers.get("Content-Length");
+      const declaredBytes = declaredHeader === null ? expectedBytes : Number(declaredHeader);
       if (!expectedBytes || declaredBytes !== expectedBytes || declaredBytes > ASTRA_ATTACHMENT_LIMITS.chunkBytes) {
         return response({ error: "The uploaded chunk has an invalid size or part number." }, 400, origin);
       }
