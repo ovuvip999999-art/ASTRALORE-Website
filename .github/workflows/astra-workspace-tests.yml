@@ -11,7 +11,10 @@ on:
   pull_request:
     paths:
       - "workspace/**"
+      - "astra.html"
+      - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
+      - ".github/scripts/test-astra-workspace-migration.sh"
       - ".github/workflows/astra-workspace-tests.yml"
 jobs:
   workspace-core:
@@ -35,3 +38,30 @@ jobs:
           grep -Fq 'class="sidebar-item sidebar-item-link"' astra.html
           grep -Fq '.sidebar-item-link' astra-page.css
           test -f workspace/index.html
+
+  postgres-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Validate Workspace migration in disposable PostgreSQL
+        env:
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-workspace-migration.sh
