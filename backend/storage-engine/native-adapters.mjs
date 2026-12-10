@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { mkdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, rm, stat, writeFile, link } from "node:fs/promises";
 import path from "node:path";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -115,8 +115,15 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
       const temp = target + "." + process.pid + ".tmp";
       try {
         await writeFile(temp, bytes, { flag: "wx", mode: 0o600 });
-        try { await rename(temp, target); }
-        catch (error) { await rm(temp, { force: true }); throw error; }
+        try {
+          await link(temp, target);
+          await rm(temp, { force: true });
+        } catch (error) {
+          await rm(temp, { force: true });
+          if (error.code !== "EEXIST") throw error;
+          const old = await readFile(target);
+          if (old.length !== bytes.length || digest(old) !== digest(bytes)) throw new Error("Existing chunk differs from retry.");
+        }
       } catch (error) {
         if (error.code !== "EEXIST") throw error;
         const old = await readFile(target);
