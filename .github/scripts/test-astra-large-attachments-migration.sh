@@ -14,7 +14,7 @@ CREATE ROLE authenticated NOLOGIN;
 CREATE SCHEMA auth;
 CREATE SCHEMA storage;
 CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false, file_size_limit bigint, allowed_mime_types text[]);
-CREATE TABLE storage.objects (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_id text NOT NULL, name text NOT NULL);
+CREATE TABLE storage.objects (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_id text NOT NULL, name text NOT NULL, metadata jsonb NOT NULL DEFAULT '{}'::jsonb);
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $fn$ SELECT string_to_array($1, '/') $fn$;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
@@ -100,6 +100,19 @@ BEGIN
     'free-over.pdf','application/pdf',70000001
   );
   IF v.allowed THEN RAISE EXCEPTION 'Free attachment over 70 MB was accepted'; END IF;
+
+  IF NOT public.astra_can_write_attachment_chunk(
+    '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000001/part-001',
+    '{"size":10485760}'::jsonb
+  ) THEN RAISE EXCEPTION 'A correctly-sized reserved chunk was rejected'; END IF;
+  IF public.astra_can_write_attachment_chunk(
+    '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000001/part-001',
+    '{"size":10485759}'::jsonb
+  ) THEN RAISE EXCEPTION 'A wrongly-sized chunk was accepted'; END IF;
+  IF public.astra_can_write_attachment_chunk(
+    '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/30000000-0000-4000-8000-000000000099/part-001',
+    '{"size":10485760}'::jsonb
+  ) THEN RAISE EXCEPTION 'An unreserved attachment chunk was accepted'; END IF;
 
   IF NOT public.astra_set_attachment_upload_id(
     '10000000-0000-4000-8000-000000000001',
