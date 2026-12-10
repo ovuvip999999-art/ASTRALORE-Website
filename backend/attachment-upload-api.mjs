@@ -86,6 +86,7 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
 
   if (url.pathname === "/attachments/limits" && request.method === "GET") {
     try {
+      await callRpc(env, authorization, "astra_cleanup_stale_attachment_uploads", { p_user_id: user.id });
       const plan = await getPlan(env, authorization, user.id);
       const enabled = Boolean(env.ASTRA_ATTACHMENTS);
       return response({
