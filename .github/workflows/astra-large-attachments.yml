@@ -3,13 +3,19 @@ on:
   push:
     branches: [feature/astra-large-attachments-r2]
     paths:
-      - "backend/attachment-upload.*"
+      - "backend/attachment-upload*"
       - "backend/migrations/20261210_astra_large_attachments.sql"
       - ".github/scripts/test-astra-large-attachments-migration.sh"
+      - "backend/worker.js"
+      - "astra-page.js"
       - ".github/workflows/astra-large-attachments.yml"
   pull_request:
     paths:
-      - "backend/attachment-upload.*"
+      - "backend/attachment-upload*"
+      - "backend/worker.js"
+      - "astra-page.js"
+      - "backend/migrations/20261210_astra_large_attachments.sql"
+      - ".github/scripts/test-astra-large-attachments-migration.sh"
       - ".github/workflows/astra-large-attachments.yml"
 jobs:
   attachment-validation:
@@ -21,8 +27,12 @@ jobs:
           node-version: 22
       - name: Test attachment limits and multipart validation
         run: node --test backend/attachment-upload.test.mjs
-      - name: Check attachment module syntax
-        run: node --check backend/attachment-upload.mjs
+      - name: Check attachment and chat integration syntax
+        run: |
+          node --check backend/attachment-upload.mjs
+          node --check backend/attachment-upload-api.mjs
+          node --check backend/worker.js
+          node --check astra-page.js
 
   postgres-migration:
     runs-on: ubuntu-latest
