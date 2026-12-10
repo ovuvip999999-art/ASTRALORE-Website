@@ -8,6 +8,30 @@ const MAX_CHUNK_BYTES = 5 * 1024 * 1024;
 const emptyState = () => ({ version: 1, reservedBytes: 0, files: {} });
 const clone = value => structuredClone(value);
 const digest = bytes => createHash("sha256").update(bytes).digest("hex");
+function validateState(value, maxReservedBytes) {
+  if (!value || value.version !== 1 || !Number.isSafeInteger(value.reservedBytes) ||
+      value.reservedBytes < 0 || value.reservedBytes > maxReservedBytes ||
+      !value.files || typeof value.files !== "object" || Array.isArray(value.files)) return false;
+  let total = 0;
+  for (const [uploadId, record] of Object.entries(value.files)) {
+    if (!UUID.test(uploadId) || !record || record.uploadId !== uploadId ||
+        !UUID.test(record.ownerId || "") ||
+        typeof record.fileName !== "string" || !record.fileName.trim() ||
+        typeof record.mimeType !== "string" || !record.mimeType.trim() ||
+        !Number.isSafeInteger(record.sizeBytes) || record.sizeBytes < 1 ||
+        !Number.isSafeInteger(record.chunkBytes) || record.chunkBytes < 1 || record.chunkBytes > MAX_CHUNK_BYTES ||
+        record.chunkCount !== Math.ceil(record.sizeBytes / record.chunkBytes) ||
+        !["uploading", "deleting", "complete"].includes(record.status) ||
+        !Number.isFinite(Date.parse(record.createdAt)) ||
+        !record.chunkHashes || typeof record.chunkHashes !== "object" || Array.isArray(record.chunkHashes)) return false;
+    for (const [index, hash] of Object.entries(record.chunkHashes)) {
+      if (!/^\\d+$/.test(index) || Number(index) >= record.chunkCount || !HASH.test(hash)) return false;
+    }
+    total += record.sizeBytes;
+    if (!Number.isSafeInteger(total) || total > maxReservedBytes) return false;
+  }
+  return total === value.reservedBytes;
+}
 
 function validKey(key) {
   const parts = typeof key === "string" ? key.split("/") : [];
@@ -47,7 +71,7 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
   let state;
   try {
     state = JSON.parse(await readFile(path.join(root, "metadata.json"), "utf8"));
-    if (state?.version !== 1 || !Number.isSafeInteger(state.reservedBytes) || !state.files || typeof state.files !== "object") throw new Error("invalid metadata shape");
+    if (!validateState(state, maxReservedBytes)) throw new Error("invalid metadata shape");
   } catch (error) {
     if (error.code === "ENOENT") state = emptyState();
     else {
