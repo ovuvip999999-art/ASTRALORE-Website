@@ -15,6 +15,7 @@ function validKey(key) {
 }
 function validPrefix(prefix) {
   const parts = typeof prefix === "string" ? prefix.split("/") : [];
+  if (parts.at(-1) === "") parts.pop();
   return parts.length === 2 && UUID.test(parts[0]) && UUID.test(parts[1]);
 }
 function safeResolve(root, relative) {
