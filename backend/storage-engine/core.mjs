@@ -80,7 +80,10 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       const hashes = [];
       for (let index = 0; index < record.chunkCount; index++) {
         const hash = record.chunkHashes?.[String(index)];
-        if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !(await objects.exists(prefixFor(record) + "/" + String(index).padStart(4, "0")))) throw new Error("Upload is missing one or more verified chunks.");
+        const key = prefixFor(record) + "/" + String(index).padStart(4, "0");
+        if (!hash || !/^[a-f0-9]{64}$/.test(hash) || !(await objects.exists(key))) throw new Error("Upload is missing one or more verified chunks.");
+        const bytes = await objects.get(key);
+        if (!(bytes instanceof Uint8Array) || bytes.byteLength !== expectedChunkBytes(record.sizeBytes, record.chunkBytes, index) || await sha256(bytes) !== hash) throw new Error("Upload chunk integrity verification failed.");
         hashes.push(hash);
       }
       const manifestSha256 = await manifestHash(hashes);
