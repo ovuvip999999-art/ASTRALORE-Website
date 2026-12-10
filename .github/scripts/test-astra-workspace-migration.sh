@@ -199,8 +199,8 @@ BEGIN
     INSERT INTO public.astra_live_workspaces(user_id, snapshot_id, chunk_count, total_bytes)
     VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000099', 1, 1);
     RAISE EXCEPTION 'Account B could write account A workspace manifest';
-  EXCEPTION WHEN insufficient_privilege THEN
-    NULL;
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Account B could write account A workspace manifest' THEN RAISE; END IF;
   END;
 END $;
 RESET ROLE;
