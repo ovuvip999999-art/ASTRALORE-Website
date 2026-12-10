@@ -866,7 +866,7 @@ function renderAnswer(container, text) {
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
-    if (attachment?.kind === "document" && attachment.originalFile &&
+    if (attachment?.kind === "document" && attachment.originalFile && !storedOriginalPath &&
         attachment.originalFile.size > LEGACY_MAX_FILE_BYTES) {
       if (!accessToken || !cloudConversation?.id) {
         throw new Error("Sign in and start a cloud conversation before uploading a large file.");
