@@ -8,6 +8,8 @@ import {
 } from "./attachment-upload.mjs";
 
 const LEGACY_LIMIT_BYTES = 10 * 1024 * 1024;
+const BUCKET = "astra-attachment-chunks";
+const STORAGE_MARKER = "supabase-chunks-v1";
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function response(data, status, origin) {
@@ -32,16 +34,48 @@ async function readSmallJson(request, maxBytes = 64 * 1024) {
   return JSON.parse(raw);
 }
 
+function storageUrl(env, path = "") {
+  const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  if (!base || !env.SUPABASE_ANON_KEY) throw new Error("Supabase Storage is not configured.");
+  return base + "/storage/v1/object/" + BUCKET + (path ? "/" + path.split("/").map(encodeURIComponent).join("/") : "");
+}
+
+async function storageRequest(env, authorization, method, path, body, contentType) {
+  const headers = { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization };
+  if (contentType) headers["Content-Type"] = contentType;
+  if (method === "POST") headers["x-upsert"] = "true";
+  const result = await fetch(storageUrl(env, path), { method, headers, body: body ?? undefined });
+  if (!result.ok) throw new Error("Supabase Storage request failed (" + result.status + ").");
+  return result;
+}
+
+async function removePrefix(env, authorization, prefix) {
+  const paths = Array.from(
+    { length: ASTRA_ATTACHMENT_LIMITS.maxParts },
+    (_, index) => prefix + "/part-" + String(index + 1).padStart(3, "0")
+  );
+  const result = await fetch(storageUrl(env), {
+    method: "DELETE",
+    headers: {
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ prefixes: paths })
+  });
+  if (!result.ok && result.status !== 404) throw new Error("Supabase Storage cleanup failed (" + result.status + ").");
+}
+
 async function callRpc(env, authorization, name, args) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Attachment quota storage is not configured.");
   const result = await fetch(baseUrl + "/rest/v1/rpc/" + name, {
     method: "POST",
     headers: {
-      "apikey": env.SUPABASE_ANON_KEY,
-      "Authorization": authorization,
+      apikey: env.SUPABASE_ANON_KEY,
+      Authorization: authorization,
       "Content-Type": "application/json",
-      "Accept": "application/json"
+      Accept: "application/json"
     },
     body: JSON.stringify(args)
   });
@@ -64,12 +98,16 @@ function firstRow(value) {
   return Array.isArray(value) ? value[0] : value;
 }
 
+function partPath(prefix, partNumber) {
+  return prefix + "/part-" + String(partNumber).padStart(3, "0");
+}
+
 async function getUpload(env, authorization, userId, attachmentId) {
   const result = firstRow(await callRpc(env, authorization, "astra_get_attachment_upload", {
     p_user_id: userId,
     p_attachment_id: attachmentId
   }));
-  if (!result || result.user_id && result.user_id !== userId) return null;
+  if (!result || (result.user_id && result.user_id !== userId)) return null;
   const expectedKey = result.conversation_id
     ? buildAttachmentObjectKey(userId, result.conversation_id, attachmentId)
     : "";
@@ -84,13 +122,14 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
     return response({ error: "Sign in to upload attachments." }, 401, origin);
   }
 
+  const enabled = env.ASTRA_ATTACHMENT_STORAGE === STORAGE_MARKER;
   if (url.pathname === "/attachments/limits" && request.method === "GET") {
     try {
       await callRpc(env, authorization, "astra_cleanup_stale_attachment_uploads", { p_user_id: user.id });
       const plan = await getPlan(env, authorization, user.id);
-      const enabled = Boolean(env.ASTRA_ATTACHMENTS);
       return response({
         enabled,
+        backend: enabled ? "supabase-chunks" : null,
         plan,
         maxBytes: enabled ? getAttachmentLimit(plan) : LEGACY_LIMIT_BYTES,
         chunkBytes: ASTRA_ATTACHMENT_LIMITS.chunkBytes
@@ -110,21 +149,11 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
       });
       const uploads = Array.isArray(records) ? records : [];
       if (!uploads.length) return response({ conversationId, deletedBytes: 0 }, 200, origin);
-      if (!env.ASTRA_ATTACHMENTS) {
-        return response({ error: "Large-file storage is unavailable, so this conversation was not deleted." }, 503, origin);
-      }
+      if (!enabled) return response({ error: "Large-file storage is unavailable, so this conversation was not deleted." }, 503, origin);
       for (const record of uploads) {
-        const expectedPrefix = user.id + "/" + conversationId + "/";
-        if (typeof record.object_key !== "string" || !record.object_key.startsWith(expectedPrefix)) {
-          throw new Error("Attachment ownership metadata is invalid.");
-        }
-        if (record.status === "complete") {
-          await env.ASTRA_ATTACHMENTS.delete(record.object_key);
-        } else if (record.status === "uploading" && record.upload_id) {
-          await env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id).abort();
-        } else if (record.status !== "uploading") {
-          throw new Error("Attachment status is invalid.");
-        }
+        const expectedPrefix = user.id + "/" + conversationId + "/" + record.id;
+        if (record.object_key !== expectedPrefix) throw new Error("Attachment ownership metadata is invalid.");
+        await removePrefix(env, authorization, record.object_key);
       }
       const deletedBytes = firstRow(await callRpc(env, authorization, "astra_delete_conversation_attachments", {
         p_user_id: user.id,
@@ -137,7 +166,7 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
     }
   }
 
-  if (!env.ASTRA_ATTACHMENTS) {
+  if (!enabled) {
     return response({ error: "Large-file storage is not enabled yet. Existing attachment limits remain active." }, 503, origin);
   }
 
@@ -172,33 +201,17 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
         return response({ error: reserved?.error || "The shared free storage safety limit has been reached." }, 429, origin);
       }
 
-      let multipart;
-      try {
-        multipart = await env.ASTRA_ATTACHMENTS.createMultipartUpload(expectedKey, {
-          httpMetadata: { contentType: checked.mimeType }
-        });
-        await callRpc(env, authorization, "astra_set_attachment_upload_id", {
-          p_user_id: user.id,
-          p_attachment_id: attachmentId,
-          p_upload_id: multipart.uploadId
-        });
-      } catch (error) {
-        if (multipart) {
-          try { await multipart.abort(); } catch {}
-        }
-        try {
-          await callRpc(env, authorization, "astra_cancel_attachment_upload", {
-            p_user_id: user.id,
-            p_attachment_id: attachmentId
-          });
-        } catch {}
-        throw error;
-      }
+      const marked = await callRpc(env, authorization, "astra_set_attachment_upload_id", {
+        p_user_id: user.id,
+        p_attachment_id: attachmentId,
+        p_upload_id: STORAGE_MARKER
+      });
+      if (firstRow(marked) !== true) throw new Error("Attachment upload metadata could not be initialized.");
 
       return response({
         attachmentId,
         objectKey: expectedKey,
-        uploadId: multipart.uploadId,
+        uploadId: STORAGE_MARKER,
         sizeBytes: checked.sizeBytes,
         chunkBytes: ASTRA_ATTACHMENT_LIMITS.chunkBytes,
         partCount: checked.partCount
@@ -223,7 +236,7 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
         name: record.file_name,
         mimeType: record.mime_type
       }, 200, origin);
-    } catch (error) {
+    } catch {
       return response({ error: "ASTRA could not verify this upload session." }, 503, origin);
     }
   }
@@ -234,7 +247,7 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
     const partNumber = Number(partText);
     try {
       const record = await getUpload(env, authorization, user.id, attachmentId);
-      if (!record || record.status !== "uploading" || !record.upload_id) {
+      if (!record || record.status !== "uploading" || record.upload_id !== STORAGE_MARKER) {
         return response({ error: "This attachment upload is unavailable or already completed." }, 404, origin);
       }
       const expectedBytes = expectedAttachmentPartBytes(Number(record.size_bytes), partNumber);
@@ -246,9 +259,8 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
       if (bytes.byteLength !== expectedBytes) {
         return response({ error: "The uploaded chunk was incomplete. Please retry this part." }, 400, origin);
       }
-      const multipart = env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id);
-      const uploaded = await multipart.uploadPart(partNumber, bytes);
-      return response({ partNumber: uploaded.partNumber, etag: uploaded.etag }, 200, origin);
+      await storageRequest(env, authorization, "POST", partPath(record.object_key, partNumber), bytes, "application/octet-stream");
+      return response({ partNumber, etag: "supabase-part-" + partNumber + "-" + bytes.byteLength }, 200, origin);
     } catch (error) {
       console.error("ASTRA attachment part upload failed", String(error?.message || error).slice(0, 140));
       return response({ error: "This upload part failed. Please retry it." }, 503, origin);
@@ -267,17 +279,19 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
       if (record.status === "complete") {
         return response({ attachmentId, objectKey: record.object_key, status: "complete" }, 200, origin);
       }
-      if (record.status !== "uploading" || !record.upload_id) {
+      if (record.status !== "uploading" || record.upload_id !== STORAGE_MARKER) {
         return response({ error: "This attachment upload cannot be completed." }, 409, origin);
       }
       const expectedCount = Math.ceil(Number(record.size_bytes) / ASTRA_ATTACHMENT_LIMITS.chunkBytes);
       if (!validateUploadedParts(input?.parts, expectedCount)) {
         return response({ error: "Some upload parts are missing or invalid." }, 400, origin);
       }
-      const existingObject = await env.ASTRA_ATTACHMENTS.head(record.object_key);
-      if (!existingObject) {
-        const multipart = env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id);
-        await multipart.complete(input.parts.slice().sort((a, b) => a.partNumber - b.partNumber));
+      for (let partNumber = 1; partNumber <= expectedCount; partNumber++) {
+        const part = await fetch(storageUrl(env, partPath(record.object_key, partNumber)), {
+          method: "HEAD",
+          headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization }
+        });
+        if (!part.ok) return response({ error: "Upload verification failed for part " + partNumber + "." }, 400, origin);
       }
       const finalized = firstRow(await callRpc(env, authorization, "astra_complete_attachment_upload", {
         p_user_id: user.id,
@@ -304,10 +318,7 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
       if (record.status === "complete") {
         return response({ error: "A completed attachment cannot be cancelled through the upload endpoint." }, 409, origin);
       }
-      if (record.upload_id) {
-        const multipart = env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id);
-        await multipart.abort();
-      }
+      await removePrefix(env, authorization, record.object_key);
       await callRpc(env, authorization, "astra_cancel_attachment_upload", {
         p_user_id: user.id,
         p_attachment_id: attachmentId
