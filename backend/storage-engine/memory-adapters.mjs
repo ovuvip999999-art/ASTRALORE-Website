@@ -9,6 +9,13 @@ export function createMemoryStorageAdapters() {
       records.set(key, structuredClone(record)); reservedBytes += record.sizeBytes; return structuredClone(record);
     },
     async get(ownerId, uploadId) { const value = records.get(ownerId + ":" + uploadId); return value ? structuredClone(value) : null; },
+    async recordChunk(ownerId, uploadId, index, digest) {
+      const value = records.get(ownerId + ":" + uploadId);
+      if (!value || value.status !== "uploading") return false;
+      const key = String(index), old = value.chunkHashes?.[key];
+      if (old && old !== digest) throw new Error("Chunk index already has a different checksum.");
+      value.chunkHashes = { ...(value.chunkHashes || {}), [key]: digest }; return true;
+    },
     async update(ownerId, uploadId, patch) {
       const value = records.get(ownerId + ":" + uploadId); if (!value) throw new Error("Upload not found.");
       Object.assign(value, structuredClone(patch)); return structuredClone(value);
