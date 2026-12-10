@@ -100,6 +100,43 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
     }
   }
 
+  const conversationDeleteMatch = url.pathname.match(new RegExp("^/attachments/conversation/([0-9a-f-]{36})$", "i"));
+  if (conversationDeleteMatch && request.method === "DELETE") {
+    const conversationId = conversationDeleteMatch[1];
+    try {
+      const records = await callRpc(env, authorization, "astra_list_conversation_attachments", {
+        p_user_id: user.id,
+        p_conversation_id: conversationId
+      });
+      const uploads = Array.isArray(records) ? records : [];
+      if (!uploads.length) return response({ conversationId, deletedBytes: 0 }, 200, origin);
+      if (!env.ASTRA_ATTACHMENTS) {
+        return response({ error: "Large-file storage is unavailable, so this conversation was not deleted." }, 503, origin);
+      }
+      for (const record of uploads) {
+        const expectedPrefix = user.id + "/" + conversationId + "/";
+        if (typeof record.object_key !== "string" || !record.object_key.startsWith(expectedPrefix)) {
+          throw new Error("Attachment ownership metadata is invalid.");
+        }
+        if (record.status === "complete") {
+          await env.ASTRA_ATTACHMENTS.delete(record.object_key);
+        } else if (record.status === "uploading" && record.upload_id) {
+          await env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id).abort();
+        } else if (record.status !== "uploading") {
+          throw new Error("Attachment status is invalid.");
+        }
+      }
+      const deletedBytes = firstRow(await callRpc(env, authorization, "astra_delete_conversation_attachments", {
+        p_user_id: user.id,
+        p_conversation_id: conversationId
+      }));
+      return response({ conversationId, deletedBytes: Number(deletedBytes || 0) }, 200, origin);
+    } catch (error) {
+      console.error("ASTRA conversation attachment cleanup failed", String(error?.message || error).slice(0, 140));
+      return response({ error: "ASTRA could not safely remove this conversation's stored attachments. The conversation was not deleted." }, 503, origin);
+    }
+  }
+
   if (!env.ASTRA_ATTACHMENTS) {
     return response({ error: "Large-file storage is not enabled yet. Existing attachment limits remain active." }, 503, origin);
   }
