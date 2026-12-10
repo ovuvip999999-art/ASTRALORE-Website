@@ -1,0 +1,23 @@
+name: ASTRA Large Attachment Tests
+on:
+  push:
+    branches: [feature/astra-large-attachments-r2]
+    paths:
+      - "backend/attachment-upload.*"
+      - ".github/workflows/astra-large-attachments.yml"
+  pull_request:
+    paths:
+      - "backend/attachment-upload.*"
+      - ".github/workflows/astra-large-attachments.yml"
+jobs:
+  attachment-validation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test attachment limits and multipart validation
+        run: node --test backend/attachment-upload.test.mjs
+      - name: Check attachment module syntax
+        run: node --check backend/attachment-upload.mjs
