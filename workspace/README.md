@@ -34,9 +34,9 @@ Cloud storage uses the existing `astra_user_plans` table as the authoritative en
 
 The browser never chooses its own tier. A database trigger checks the signed-in account's server-side plan when reserving and committing a snapshot. Snapshot bytes are split into 5 MB private Storage objects. This also works within Supabase Free's 50 MB per-object upload ceiling. Supabase's project-wide Storage quota still applies in addition to ASTRA's per-user quota.
 
-Apply `backend/migrations/20261210_astra_live_workspace.sql` in the ASTRALORE Supabase SQL Editor before enabling cloud sync. The migration creates the private bucket, manifest/reservation tables, owner-only Storage policies, and database-side quota validation. Confirm the tables are exposed in Supabase Dashboard > Integrations > Data API.
+The migration `astra_live_workspace_20261210` has been applied to the ASTRALORE Supabase project. It creates the private bucket, manifest/reservation tables, owner-only Storage policies, and database-side quota validation. Confirm the tables are exposed in Supabase Dashboard > Integrations > Data API if the REST API reports a schema-cache error.
 
 Local edits remain on-device until the user explicitly selects **Save to cloud**. **Load cloud copy** asks before replacing non-empty local data. JSON export/import remains available as a portable backup. Stale cloud versions are rejected rather than silently overwritten.
 
 ## Boundaries
-This remains a draft preview module. It is not merged or deployed to production. Browser-level sign-in, large snapshot transfer, cloud save/load and cross-account isolation still require end-to-end testing after the migration is applied.
+This remains a preview module and is not yet merged or deployed to production. The database migration is applied, but browser-level sign-in, large snapshot transfer, cloud save/load and cross-account isolation still require end-to-end testing.
