@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -119,7 +120,7 @@ function json(data, status, origin) {
       "Content-Type": "application/json; charset=utf-8",
       "Cache-Control": "no-store",
       "Access-Control-Allow-Origin": origin,
-      "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+      "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
       "Access-Control-Allow-Headers": "Content-Type, Authorization",
       "Vary": "Origin"
     }
@@ -641,7 +642,7 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
@@ -697,6 +698,19 @@ export default {
         console.error("ASTRA plugin settings failed", String(error?.message || error).slice(0, 140));
         return json({ error: "ASTRA could not load or save plugin settings. Please retry." }, 503, origin);
       }
+    }
+
+    if (requestUrl.pathname.startsWith("/storage/uploads/")) {
+      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use ASTRA storage." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      return handleStorageNodeRequest({ request, env, user, origin, authorization });
     }
 
     if (request.method === "GET") {
