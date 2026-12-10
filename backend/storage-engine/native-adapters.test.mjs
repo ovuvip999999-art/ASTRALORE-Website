@@ -61,7 +61,7 @@ test("stale upload cleanup releases reservation only after deleting chunks", asy
   const { engine, adapters } = await fixture(t);
   await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "stale.bin", sizeBytes: 4 });
   await engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([9,8,7,6]) });
-  const result = await adapters.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
+  const result = await engine.sweepStaleUploads({ olderThanMs: 60_000, now: Date.now() + 120_000 });
   assert.deepEqual(result, { scanned: 1, deleted: 1, skipped: 0, failed: 0 });
   assert.equal(await adapters.metadata.get(owner, upload), null);
   const next = "44444444-4444-4444-8444-444444444444";
