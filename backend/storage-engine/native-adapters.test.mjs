@@ -37,9 +37,9 @@ test("native adapter enforces owner isolation and quota release", async t => {
   assert.equal(await adapters.metadata.get(other, upload), null);
   await assert.rejects(engine.createUpload({ ownerId: other, uploadId: "44444444-4444-4444-8444-444444444444", fileName: "full.bin", sizeBytes: 30 }), /capacity is full/);
   await engine.abortUpload({ ownerId: owner, uploadId: upload });
-  assert.equal(JSON.parse(await readFile(path.join((await import("node:os")).tmpdir(), "not-used.json").catch(()=> "{}"))).reservedBytes, undefined);
-  const state = JSON.parse(await readFile(path.join((await import("node:fs/promises")).realpath ? "" : "", "missing")).catch(()=> "{}"));
-  assert.equal(state.reservedBytes, undefined);
+  const next = "44444444-4444-4444-8444-444444444444";
+  await engine.createUpload({ ownerId: other, uploadId: next, fileName: "after-release.bin", sizeBytes: 30 });
+  assert.ok(await adapters.metadata.get(other, next));
 });
 
 test("native object writes reject changed retries instead of overwriting data", async t => {
