@@ -4,6 +4,7 @@ on:
     branches: [feature/astra-live-workspace-mvp]
     paths:
       - "backend/storage-engine/**"
+      - "backend/migrations/*astra_storage_engine_core.sql"
       - ".github/workflows/astra-storage-core.yml"
   push:
     branches: [feature/astra-storage-core]
