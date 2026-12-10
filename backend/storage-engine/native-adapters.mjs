@@ -161,10 +161,13 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
       return true;
     }
   };
+  let closed = false;
   return {
     metadata, objects,
     close: async () => {
+      if (closed) return;
       await queue;
+      closed = true;
       await lockHandle.close();
       await rm(lockPath, { force: true });
     }
