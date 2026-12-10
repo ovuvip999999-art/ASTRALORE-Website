@@ -23,7 +23,7 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 - A chunk retry is accepted only when the stored bytes match the original checksum.
 - Upload mutations and stale cleanup are serialized per upload in the core, preventing a cleanup race from leaving a chunk orphaned.
 - Startup validates persisted metadata and reconciles the exact reserved-byte total before serving requests.
-- Incomplete uploads retain their reservation until safely aborted. A stale-upload cleanup worker remains to be implemented.
+- Incomplete uploads retain their reservation until safely aborted. The native service runs a periodic stale-upload cleanup sweep; cleanup marks records before deleting objects and retains reservations when deletion fails, so retries remain safe.
 
 ## Status
 The in-memory adapter is test-only. The native adapter and authenticated Worker gateway are implemented and covered by CI tests, but the node is not hosted on a persistent ASTRA-controlled machine. It currently requires a single Node.js process and a persistent local disk; an exclusive lock prevents concurrent processes from opening the same data directory. If the process is force-killed, an operator must verify that it is stopped before removing the stale lock file. Do not point it at ephemeral serverless storage. The Supabase adapter remains optional compatibility code. No production deployment, live migration, or billing change is included.
