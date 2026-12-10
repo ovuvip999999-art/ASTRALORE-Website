@@ -2450,6 +2450,18 @@ function renderAnswer(container, text) {
       } else if (operation === "delete") {
         if (!window.confirm("Delete this conversation permanently? This cannot be undone.")) return;
         if (isCloud) {
+          const uploadConfig = await getAttachmentUploadConfig();
+          if (uploadConfig.enabled) {
+            const sessionResult = await window.ASTRASupabase.auth.getSession();
+            const token = sessionResult.data?.session?.access_token;
+            if (!token) throw new Error("Sign in again before deleting this conversation's stored files.");
+            const cleanup = await fetch(new URL("/attachments/conversation/" + id, API_URL).href, {
+              method: "DELETE",
+              headers: { "Authorization": "Bearer " + token }
+            });
+            const cleanupData = await cleanup.json().catch(() => ({}));
+            if (!cleanup.ok) throw new Error(cleanupData.error || "Stored attachments could not be removed.");
+          }
           await window.ASTRACloud.deleteConversation(id);
           if (cloudConversation?.id === id) {
             cloudConversation = await window.ASTRACloud.createConversation("New conversation");
