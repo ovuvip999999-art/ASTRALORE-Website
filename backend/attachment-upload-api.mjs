@@ -172,6 +172,25 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
     }
   }
 
+  const statusMatch = url.pathname.match(new RegExp("^/attachments/([0-9a-f-]{36})$", "i"));
+  if (statusMatch && request.method === "GET") {
+    try {
+      const record = await getUpload(env, authorization, user.id, statusMatch[1]);
+      if (!record) return response({ error: "This attachment upload was not found." }, 404, origin);
+      return response({
+        attachmentId: statusMatch[1],
+        objectKey: record.object_key,
+        uploadId: record.upload_id,
+        sizeBytes: Number(record.size_bytes),
+        status: record.status,
+        name: record.file_name,
+        mimeType: record.mime_type
+      }, 200, origin);
+    } catch (error) {
+      return response({ error: "ASTRA could not verify this upload session." }, 503, origin);
+    }
+  }
+
   const partMatch = url.pathname.match(/^\/attachments\/([0-9a-f-]{36})\/parts\/([0-9]+)$/i);
   if (partMatch && request.method === "PUT") {
     const [, attachmentId, partText] = partMatch;
@@ -223,10 +242,11 @@ export async function handleAttachmentUploadRequest(request, env, origin, user) 
         const multipart = env.ASTRA_ATTACHMENTS.resumeMultipartUpload(record.object_key, record.upload_id);
         await multipart.complete(input.parts.slice().sort((a, b) => a.partNumber - b.partNumber));
       }
-      await callRpc(env, authorization, "astra_complete_attachment_upload", {
+      const finalized = firstRow(await callRpc(env, authorization, "astra_complete_attachment_upload", {
         p_user_id: user.id,
         p_attachment_id: attachmentId
-      });
+      }));
+      if (finalized !== true) throw new Error("Attachment metadata could not be finalized.");
       return response({
         attachmentId,
         objectKey: record.object_key,
