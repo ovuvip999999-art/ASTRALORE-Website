@@ -23,6 +23,7 @@ jobs:
           node-version: 22
       - name: Syntax checks
         run: |
+          node --check backend/worker.js
           node --check backend/storage-engine/core.mjs
           node --check backend/storage-engine/memory-adapters.mjs
           node --check backend/storage-engine/core.test.mjs
