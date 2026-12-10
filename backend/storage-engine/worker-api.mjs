@@ -45,19 +45,22 @@ async function readBounded(request, limit) {
 }
 async function planFileLimit({ env, authorization, userId, fetchImpl }) {
   const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
-  if (!base || !env.SUPABASE_ANON_KEY) throw new Error("ASTRA account plan verification is not configured.");
+  if (!base || !env.SUPABASE_ANON_KEY) throw Object.assign(new Error("ASTRA account plan verification is not configured."), { status: 503 });
   const query = new URLSearchParams({ select: "plan", user_id: "eq." + userId, limit: "1" });
   const response = await fetchImpl(base + "/rest/v1/astra_user_plans?" + query, {
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization, Accept: "application/json" }
   });
-  if (!response.ok) throw new Error("ASTRA could not verify this account's storage plan.");
+  if (!response.ok) throw Object.assign(new Error("ASTRA could not verify this account's storage plan."), { status: 503 });
   const rows = await response.json();
-  if (!Array.isArray(rows)) throw new Error("ASTRA account plan response is invalid.");
+  if (!Array.isArray(rows)) throw Object.assign(new Error("ASTRA account plan response is invalid."), { status: 503 });
   return rows[0]?.plan === "premium" ? PREMIUM_FILE_LIMIT : FREE_FILE_LIMIT;
 }
 
 export async function handleStorageNodeRequest({ request, env, user, origin, authorization, fetchImpl = fetch }) {
-  if (!env.ASTRA_STORAGE_NODE_URL || !env.ASTRA_STORAGE_NODE_SECRET) {
+  let nodeUrl;
+  try { nodeUrl = new URL(String(env.ASTRA_STORAGE_NODE_URL || "")); } catch {}
+  if (!nodeUrl || nodeUrl.protocol !== "https:" || !env.ASTRA_STORAGE_NODE_SECRET ||
+      new TextEncoder().encode(String(env.ASTRA_STORAGE_NODE_SECRET)).length < 32) {
     return reply({ error: "ASTRA's independent storage node is not connected yet." }, 503, origin);
   }
   if (!user || !UUID.test(user.id || "") || typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
