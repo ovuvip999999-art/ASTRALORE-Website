@@ -2,7 +2,7 @@ export const ASTRA_ATTACHMENT_LIMITS = Object.freeze({
   freeBytes: 70_000_000,
   premiumBytes: 500_000_000,
   chunkBytes: 10 * 1024 * 1024,
-  globalStorageCeilingBytes: 8_000_000_000,
+  globalStorageCeilingBytes: 800_000_000,
   maxParts: 50
 });
 
