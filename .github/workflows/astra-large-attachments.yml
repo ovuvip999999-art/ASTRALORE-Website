@@ -4,6 +4,8 @@ on:
     branches: [feature/astra-large-attachments-r2]
     paths:
       - "backend/attachment-upload.*"
+      - "backend/migrations/20261210_astra_large_attachments.sql"
+      - ".github/scripts/test-astra-large-attachments-migration.sh"
       - ".github/workflows/astra-large-attachments.yml"
   pull_request:
     paths:
@@ -21,3 +23,30 @@ jobs:
         run: node --test backend/attachment-upload.test.mjs
       - name: Check attachment module syntax
         run: node --check backend/attachment-upload.mjs
+
+  postgres-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Validate attachment quota migration and isolation
+        env:
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-large-attachments-migration.sh
