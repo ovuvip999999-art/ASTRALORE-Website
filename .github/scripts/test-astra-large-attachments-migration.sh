@@ -12,6 +12,10 @@ psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 
 CREATE ROLE anon NOLOGIN;
 CREATE ROLE authenticated NOLOGIN;
 CREATE SCHEMA auth;
+CREATE SCHEMA storage;
+CREATE TABLE storage.buckets (id text PRIMARY KEY, name text NOT NULL, public boolean NOT NULL DEFAULT false, file_size_limit bigint, allowed_mime_types text[]);
+CREATE TABLE storage.objects (id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, bucket_id text NOT NULL, name text NOT NULL);
+CREATE FUNCTION storage.foldername(text) RETURNS text[] LANGUAGE sql IMMUTABLE AS $ SELECT string_to_array($1, '/') $;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
@@ -27,6 +31,7 @@ CREATE TABLE public.astra_conversations (
 SQL
 
 psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f "$MIGRATION"
+psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 -f backend/migrations/20261210_astra_supabase_chunk_storage.sql
 
 psql -h "$DB_HOST" -p "$DB_PORT" -U "$DB_USER" -d "$DB_NAME" -v ON_ERROR_STOP=1 <<'SQL'
 DO $$
@@ -132,6 +137,12 @@ BEGIN
   SELECT reserved_bytes INTO v_used
   FROM private.astra_attachment_storage_guard WHERE singleton=true;
   IF v_used <> 70000000 THEN RAISE EXCEPTION 'Storage accounting mismatch: %', v_used; END IF;
+  IF (SELECT ceiling_bytes FROM private.astra_attachment_storage_guard WHERE singleton=true) <> 800000000 THEN
+    RAISE EXCEPTION 'Supabase free-tier safety ceiling was not applied';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM storage.buckets WHERE id='astra-attachment-chunks' AND NOT public AND file_size_limit=10485760) THEN
+    RAISE EXCEPTION 'Private 10 MiB chunk bucket was not configured';
+  END IF;
 END $$;
 
 SET request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
