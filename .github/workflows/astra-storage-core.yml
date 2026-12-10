@@ -31,5 +31,6 @@ jobs:
           node --check backend/storage-engine/native-adapters.test.mjs
           node --check backend/storage-engine/node-server.mjs
           node --check backend/storage-engine/node-client.mjs
+          node --check backend/storage-engine/node-service.mjs
       - name: Storage core tests
         run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/node-server.test.mjs
