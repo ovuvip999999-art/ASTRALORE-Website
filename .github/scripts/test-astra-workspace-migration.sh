@@ -41,7 +41,10 @@ AS $$
     THEN (string_to_array(object_name, '/'))[1:array_length(string_to_array(object_name, '/'), 1)-1]
     ELSE ARRAY[]::text[]
   END
-$$;
+$;
+GRANT USAGE ON SCHEMA auth, storage TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated;
 CREATE TABLE public.astra_user_plans (
   user_id uuid PRIMARY KEY,
   plan text NOT NULL DEFAULT 'free',
