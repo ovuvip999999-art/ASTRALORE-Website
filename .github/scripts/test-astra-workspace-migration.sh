@@ -17,7 +17,7 @@ CREATE SCHEMA storage;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE FUNCTION auth.uid() RETURNS uuid
 LANGUAGE sql STABLE
-AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
+AS $$ SELECT nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$$;
 CREATE TABLE storage.buckets (
   id text PRIMARY KEY,
   name text NOT NULL,
@@ -41,7 +41,7 @@ AS $$
     THEN (string_to_array(object_name, '/'))[1:array_length(string_to_array(object_name, '/'), 1)-1]
     ELSE ARRAY[]::text[]
   END
-$;
+$$;
 GRANT USAGE ON SCHEMA auth, storage TO authenticated;
 GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
 GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated;
@@ -102,7 +102,7 @@ BEGIN
   IF secured_functions <> 4 THEN
     RAISE EXCEPTION 'Expected four private trigger functions with fixed search_path, found %', secured_functions;
   END IF;
-END $$;
+END $$$;
 
 -- Exercise the Free quota, chunk path, manifest completeness and reservation consumption.
 INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000001');
@@ -131,7 +131,7 @@ BEGIN
                  WHERE user_id='10000000-0000-4000-8000-000000000001' AND total_bytes=5000000) THEN
     RAISE EXCEPTION 'Free workspace manifest was not saved';
   END IF;
-END $$;
+END $$$;
 
 DO $$
 BEGIN
@@ -142,7 +142,7 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM NOT LIKE 'ASTRA workspace quota exceeded%' THEN RAISE; END IF;
   END;
-END $$;
+END $$$;
 
 -- Exercise the Premium maximum: 100 chunks and 500,000,000 bytes.
 INSERT INTO auth.users(id) VALUES ('10000000-0000-4000-8000-000000000002');
@@ -168,12 +168,12 @@ BEGIN
                    AND chunk_count=100 AND total_bytes=500000000) THEN
     RAISE EXCEPTION 'Premium maximum workspace quota failed';
   END IF;
-END $$;
+END $$$;
 
 -- Verify cross-account isolation while running as an ordinary authenticated user.
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
-DO $
+DO $$
 BEGIN
   IF EXISTS (
     SELECT 1 FROM public.astra_live_workspaces
@@ -202,17 +202,17 @@ BEGIN
   EXCEPTION WHEN OTHERS THEN
     IF SQLERRM = 'Account B could write account A workspace manifest' THEN RAISE; END IF;
   END;
-END $;
+END $$;
 RESET ROLE;
 
-DO $
+DO $$
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM storage.objects
     WHERE bucket_id='astra-live-workspaces'
       AND name='10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/chunk-00000.bin'
   ) THEN RAISE EXCEPTION 'Account B was able to delete account A workspace chunks'; END IF;
-END $;
+END $$;
 
 SELECT 'ASTRA Workspace migration validation passed' AS result;
 SQL
