@@ -32,6 +32,7 @@ CREATE TABLE storage.objects (
   metadata jsonb NOT NULL DEFAULT '{}'::jsonb
 );
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
+GRANT SELECT, INSERT, DELETE ON storage.objects TO authenticated;
 CREATE FUNCTION storage.foldername(object_name text) RETURNS text[]
 LANGUAGE sql IMMUTABLE
 AS $$
@@ -41,6 +42,9 @@ AS $$
     ELSE ARRAY[]::text[]
   END
 $$;
+GRANT USAGE ON SCHEMA auth, storage TO authenticated;
+GRANT EXECUTE ON FUNCTION auth.uid() TO authenticated;
+GRANT EXECUTE ON FUNCTION storage.foldername(text) TO authenticated;
 CREATE TABLE public.astra_user_plans (
   user_id uuid PRIMARY KEY,
   plan text NOT NULL DEFAULT 'free',
@@ -164,6 +168,50 @@ BEGIN
                    AND chunk_count=100 AND total_bytes=500000000) THEN
     RAISE EXCEPTION 'Premium maximum workspace quota failed';
   END IF;
+END $$;
+
+-- Verify cross-account isolation while running as an ordinary authenticated user.
+SET ROLE authenticated;
+SET request.jwt.claim.sub = '10000000-0000-4000-8000-000000000002';
+DO $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM public.astra_live_workspaces
+    WHERE user_id='10000000-0000-4000-8000-000000000001'
+  ) THEN RAISE EXCEPTION 'Account B can read account A workspace manifest'; END IF;
+
+  IF EXISTS (
+    SELECT 1 FROM storage.objects
+    WHERE bucket_id='astra-live-workspaces'
+      AND name LIKE '10000000-0000-4000-8000-000000000001/%'
+  ) THEN RAISE EXCEPTION 'Account B can read account A workspace chunks'; END IF;
+
+  IF NOT EXISTS (
+    SELECT 1 FROM public.astra_live_workspaces
+    WHERE user_id='10000000-0000-4000-8000-000000000002'
+  ) THEN RAISE EXCEPTION 'Account B cannot read its own workspace manifest'; END IF;
+
+  DELETE FROM storage.objects
+  WHERE bucket_id='astra-live-workspaces'
+    AND name LIKE '10000000-0000-4000-8000-000000000001/%';
+
+  BEGIN
+    INSERT INTO public.astra_live_workspaces(user_id, snapshot_id, chunk_count, total_bytes)
+    VALUES ('10000000-0000-4000-8000-000000000001', '20000000-0000-4000-8000-000000000099', 1, 1);
+    RAISE EXCEPTION 'Account B could write account A workspace manifest';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM = 'Account B could write account A workspace manifest' THEN RAISE; END IF;
+  END;
+END $$;
+RESET ROLE;
+
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM storage.objects
+    WHERE bucket_id='astra-live-workspaces'
+      AND name='10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/chunk-00000.bin'
+  ) THEN RAISE EXCEPTION 'Account B was able to delete account A workspace chunks'; END IF;
 END $$;
 
 SELECT 'ASTRA Workspace migration validation passed' AS result;
