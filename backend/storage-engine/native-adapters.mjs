@@ -25,7 +25,7 @@ function validateState(value, maxReservedBytes) {
         !Number.isFinite(Date.parse(record.createdAt)) ||
         !record.chunkHashes || typeof record.chunkHashes !== "object" || Array.isArray(record.chunkHashes)) return false;
     for (const [index, hash] of Object.entries(record.chunkHashes)) {
-      if (!/^\\d+$/.test(index) || Number(index) >= record.chunkCount || !HASH.test(hash)) return false;
+      if (!/^\d+$/.test(index) || Number(index) >= record.chunkCount || !HASH.test(hash)) return false;
     }
     total += record.sizeBytes;
     if (!Number.isSafeInteger(total) || total > maxReservedBytes) return false;
