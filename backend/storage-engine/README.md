@@ -25,3 +25,22 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 
 ## Status
 The in-memory adapter is test-only. The native adapter is implemented and covered by CI tests, but is not yet wired to the Worker or hosted on a persistent ASTRA-controlled machine. It currently requires a single Node.js process and a persistent local disk; an exclusive lock prevents concurrent processes from opening the same data directory. If the process is force-killed, an operator must verify that it is stopped before removing the stale lock file. Do not point it at ephemeral serverless storage. The Supabase adapter remains optional compatibility code. No production deployment, live migration, or billing change is included.
+
+
+## First-party native storage node
+
+The standalone service is implemented in `node-service.mjs` and uses only Node.js built-ins plus the ASTRA storage core. It exposes an authenticated HTTP API for create, chunk upload, resume, complete, download and delete. It periodically sweeps abandoned uploads (default age: 24 hours). The native data directory contains `metadata.json` and immutable chunk objects.
+
+Run it with Node.js 22 or newer:
+
+```sh
+ASTRA_STORAGE_DATA_DIR=/srv/astra-storage/data \
+ASTRA_STORAGE_NODE_SECRET='replace-with-a-random-secret-of-at-least-32-bytes' \
+ASTRA_STORAGE_NODE_HOST=127.0.0.1 \
+ASTRA_STORAGE_NODE_PORT=8788 \
+node backend/storage-engine/node-service.mjs
+```
+
+The service binds to loopback by default. Put it behind a TLS-terminating reverse proxy for remote access; do not expose the raw HTTP listener to the public internet. The HMAC secret belongs only in the trusted Worker/gateway and the storage-node environment, never in browser code. The signed owner ID must be derived by that trusted gateway from a verified ASTRA user session. Requests have a short timestamp window and per-process nonce replay protection. Use a firewall, backups, disk monitoring and an OS service manager in a real deployment.
+
+The native adapter currently requires one active process per data directory. A force-killed process may leave a lock file; verify the old process is stopped before removing it. Metadata writes use atomic replacement, but production-grade power-loss durability still requires filesystem/disk guarantees and tested backups. The node is a self-hostable first-party service, not yet deployed or connected to the ASTRA Worker. A publicly reachable host and TLS endpoint are still required for a remote Worker to use it.
