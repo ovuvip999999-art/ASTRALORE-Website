@@ -61,6 +61,7 @@ begin
  if auth.uid() is null then raise exception 'Authentication required'; end if;
  select * into v_record from private.astra_storage_files where upload_id=p_upload_id and owner_id=auth.uid() for update;
  if not found then return false; end if;
+ if exists(select 1 from storage.objects where bucket_id='astra-storage-core' and name like auth.uid()::text || '/' || p_upload_id::text || '/%') then return false; end if;
  delete from private.astra_storage_files where upload_id=p_upload_id and owner_id=auth.uid();
  update private.astra_storage_guard set reserved_bytes=greatest(0,reserved_bytes-v_record.size_bytes),updated_at=now() where singleton; return true;
 end $$;
