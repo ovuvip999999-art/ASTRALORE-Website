@@ -22,11 +22,13 @@ function validateState(value, maxReservedBytes) {
         !Number.isSafeInteger(record.chunkBytes) || record.chunkBytes < 1 || record.chunkBytes > MAX_CHUNK_BYTES ||
         record.chunkCount !== Math.ceil(record.sizeBytes / record.chunkBytes) ||
         !["uploading", "deleting", "complete"].includes(record.status) ||
-        !Number.isFinite(Date.parse(record.createdAt)) ||
+        typeof record.createdAt !== "string" || !Number.isFinite(Date.parse(record.createdAt)) ||
         !record.chunkHashes || typeof record.chunkHashes !== "object" || Array.isArray(record.chunkHashes)) return false;
     for (const [index, hash] of Object.entries(record.chunkHashes)) {
       if (!/^\d+$/.test(index) || Number(index) >= record.chunkCount || !HASH.test(hash)) return false;
     }
+    if (record.status === "complete" &&
+        (Object.keys(record.chunkHashes).length !== record.chunkCount || !HASH.test(record.manifestSha256 || ""))) return false;
     total += record.sizeBytes;
     if (!Number.isSafeInteger(total) || total > maxReservedBytes) return false;
   }
