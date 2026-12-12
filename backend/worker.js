@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -641,7 +642,7 @@ export default {
         status: 204,
         headers: {
           "Access-Control-Allow-Origin": origin,
-          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
           "Access-Control-Allow-Headers": "Content-Type, Authorization",
           "Access-Control-Max-Age": "86400",
           "Vary": "Origin"
@@ -699,6 +700,19 @@ export default {
       }
     }
 
+    if (requestUrl.pathname.startsWith("/storage/uploads/")) {
+      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use ASTRA storage." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      return handleStorageNodeRequest({ request, env, user, origin, authorization });
+    }
+
     if (request.method === "GET") {
       const pathname = new URL(request.url).pathname;
       if (pathname === "/health/creative") {
@@ -748,6 +762,8 @@ export default {
         (typeof value.storagePath === "string" && value.storagePath.length <= 700 &&
           value.storagePath.split("/").length === 3 &&
           value.storagePath.split("/")[0].length === 36 && value.storagePath.split("/")[1].length === 36)) &&
+      (value.nativeStorageId === undefined || value.nativeStorageId === null ||
+        (typeof value.nativeStorageId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.nativeStorageId))) &&
       (value.editorState === undefined || value.editorState === null ||
         (typeof value.editorState === "object" && !Array.isArray(value.editorState) &&
           Array.isArray(value.editorState.annotations) && value.editorState.annotations.length <= 100 &&
@@ -758,7 +774,7 @@ export default {
               item[key] === undefined || (Number.isFinite(item[key]) && item[key] >= 0 && item[key] <= 1000)) &&
             (item.text === undefined || (typeof item.text === "string" && item.text.length <= 2000)))));
     if (document && !validDocument(document)) {
-      return json({ error: "Unsupported or invalid document. Upload a text-based PDF, DOCX, XLSX, XLS, CSV, TXT or MD file up to 10 MB." }, 400, origin);
+      return json({ error: "Unsupported or invalid document. Supported text-based PDF, DOCX, XLSX, XLS, CSV, TXT and MD files must be within your account storage limit." }, 400, origin);
     }
     if (documentAction && !["load", "save", "plan-edit"].includes(documentAction.operation)) {
       return json({ error: "Unsupported document operation." }, 400, origin);
