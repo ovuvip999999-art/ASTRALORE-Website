@@ -762,6 +762,8 @@ export default {
         (typeof value.storagePath === "string" && value.storagePath.length <= 700 &&
           value.storagePath.split("/").length === 3 &&
           value.storagePath.split("/")[0].length === 36 && value.storagePath.split("/")[1].length === 36)) &&
+      (value.nativeStorageId === undefined || value.nativeStorageId === null ||
+        (typeof value.nativeStorageId === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value.nativeStorageId))) &&
       (value.editorState === undefined || value.editorState === null ||
         (typeof value.editorState === "object" && !Array.isArray(value.editorState) &&
           Array.isArray(value.editorState.annotations) && value.editorState.annotations.length <= 100 &&
@@ -772,7 +774,7 @@ export default {
               item[key] === undefined || (Number.isFinite(item[key]) && item[key] >= 0 && item[key] <= 1000)) &&
             (item.text === undefined || (typeof item.text === "string" && item.text.length <= 2000)))));
     if (document && !validDocument(document)) {
-      return json({ error: "Unsupported or invalid document. Upload a text-based PDF, DOCX, XLSX, XLS, CSV, TXT or MD file up to 10 MB." }, 400, origin);
+      return json({ error: "Unsupported or invalid document. Supported text-based PDF, DOCX, XLSX, XLS, CSV, TXT and MD files must be within your account storage limit." }, 400, origin);
     }
     if (documentAction && !["load", "save", "plan-edit"].includes(documentAction.operation)) {
       return json({ error: "Unsupported document operation." }, 400, origin);
