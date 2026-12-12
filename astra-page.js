@@ -866,7 +866,7 @@ function renderAnswer(container, text) {
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
-    if (attachment?.kind === "document" && attachment.originalFile &&
+    if (attachment?.kind === "document" && attachment.originalFile && !attachment.nativeStorageId &&
         /\.pdf$/i.test(attachment.name) && window.ASTRASupabase && cloudConversation?.id) {
       try {
         const userResult = await window.ASTRASupabase.auth.getUser();
@@ -1600,7 +1600,7 @@ function renderAnswer(container, text) {
     if (attachmentForSend?.kind === "document") {
       currentDocument = { ...attachmentForSend, conversationId: cloudConversation?.id || null };
     }
-    const archivedMessage = message + (attachmentForSend ? (message ? "\n" : "") + "[" + (attachmentForSend.kind === "image" ? "Image" : "File") + " attached: " + attachmentForSend.name + "]" : "");
+    const archivedMessage = message + (attachmentForSend ? (message ? "\n" : "") + "[" + (attachmentForSend.kind === "image" ? "Image" : "File") + " attached: " + attachmentForSend.name + (attachmentForSend.nativeStorageId ? " · ASTRA storage ID: " + attachmentForSend.nativeStorageId : "") + "]" : "");
     addMessage(message, "user", userSequence, attachmentForSend);
     input.value = "";
     clearAttachment();
