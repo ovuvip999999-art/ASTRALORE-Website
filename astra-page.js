@@ -901,7 +901,7 @@ function renderAnswer(container, text) {
       body: JSON.stringify({
         message: question,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
-        document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}) } : null,
+        document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
         history: history.slice(-13, -1).map(item => ({
           ...item,
           content: stripImageJobMarker(item.content)
@@ -1026,10 +1026,11 @@ function renderAnswer(container, text) {
         mimeType: updatedDocument.mimeType,
         text: updatedDocument.text,
         storagePath: updatedDocument.storagePath || currentDocument?.storagePath || null,
+        nativeStorageId: updatedDocument.nativeStorageId || currentDocument?.nativeStorageId || null,
         editorState: updatedDocument.editorState || { annotations: [] }
       });
       if (result.documentPersistenceStatus !== "SAVED") throw new Error("Cloud storage did not confirm the save.");
-      currentDocument = { ...updatedDocument, conversationId: cloudConversation.id };
+      currentDocument = { ...updatedDocument, nativeStorageId: updatedDocument.nativeStorageId || currentDocument?.nativeStorageId || null, conversationId: cloudConversation.id };
       if (activeAttachment?.kind === "document" && activeAttachment.name === updatedDocument.name) {
         activeAttachment.text = updatedDocument.text;
       }
@@ -1059,7 +1060,7 @@ function renderAnswer(container, text) {
   const attachmentName = document.getElementById("astraAttachmentName");
   const attachmentKind = document.getElementById("astraAttachmentKind");
   const removeAttachment = document.getElementById("astraRemoveAttachment");
-  const MAX_FILE_BYTES = 10 * 1024 * 1024;
+  const MAX_FILE_BYTES = 500 * 1000 * 1000;
   const MAX_EXTRACTED_CHARS = 50000;
   let lastPdfDiagnostic = null;
 
@@ -1473,7 +1474,7 @@ function renderAnswer(container, text) {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
       if (file.size > MAX_FILE_BYTES) {
-        if (status) status.textContent = "FILE TOO LARGE · MAXIMUM 10 MB";
+        if (status) status.textContent = "FILE TOO LARGE · MAXIMUM 500 MB";
         clearAttachment();
         return;
       }
@@ -1499,10 +1500,26 @@ function renderAnswer(container, text) {
           reader.readAsDataURL(file);
           return;
         }
+        let nativeStorage = null;
+        if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+          const session = await window.ASTRASupabase.auth.getSession();
+          const token = session.data?.session?.access_token;
+          if (token) {
+            if (status) status.textContent = "SAVING ORIGINAL TO ASTRA STORAGE · 0%";
+            try {
+              nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token,
+                onProgress: progress => { if (status) status.textContent = "ASTRA STORAGE · " + progress.percent + "%"; } });
+            } catch (storageError) {
+              if (file.size > 10 * 1024 * 1024) throw storageError;
+              if (status) status.textContent = "NATIVE STORAGE OFFLINE · USING STANDARD ATTACHMENT";
+            }
+          }
+        }
+        if (file.size > 10 * 1024 * 1024 && !nativeStorage) throw new Error("Large files require ASTRA native storage. The storage node is not connected yet.");
         if (status) status.textContent = "READING DOCUMENT · PLEASE WAIT";
         const extracted = await extractDocument(file);
         if (!extracted.trim()) throw new Error("No readable text was found. Scanned PDFs and image-only documents need OCR, which is not available yet.");
-        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, ...(lower.endsWith(".pdf") ? { originalFile: file } : {}) };
+        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}), ...(lower.endsWith(".pdf") ? { originalFile: file } : {}) };
         currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
         if (lastPdfDiagnostic) {
           addMessage(
