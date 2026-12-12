@@ -1020,7 +1020,17 @@ function renderAnswer(container, text) {
       if (status) status.textContent = "DOCUMENT RESTORED · " + String(documentData.name).slice(0, 48);
     }
     if (!window.ASTRADocumentEditor) throw new Error("The document editor did not load. Refresh and try again.");
-    window.ASTRADocumentEditor.open({ ...documentData, originalFile: currentDocument?.originalFile || null }, async updatedDocument => {
+    let restoredOriginal = currentDocument?.originalFile || null;
+    if (!restoredOriginal && documentData.nativeStorageId && /\\.pdf$/i.test(documentData.name || "") && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (token) {
+        const blob = await window.ASTRAStorage.download(documentData.nativeStorageId, { apiUrl: API_URL, accessToken: token });
+        restoredOriginal = new File([blob], documentData.name, { type: documentData.mimeType || "application/pdf" });
+        currentDocument = { ...currentDocument, originalFile: restoredOriginal, nativeStorageId: documentData.nativeStorageId };
+      }
+    }
+    window.ASTRADocumentEditor.open({ ...documentData, originalFile: restoredOriginal }, async updatedDocument => {
       const result = await sendDocumentAction("save", {
         name: updatedDocument.name,
         mimeType: updatedDocument.mimeType,
