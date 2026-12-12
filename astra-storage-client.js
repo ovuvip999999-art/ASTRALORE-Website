@@ -39,5 +39,10 @@
     const result = await request(apiUrl, accessToken, base + "/complete", { method: "POST" }).then(r => r.json());
     return { uploadId, fileName: String(file.name || "attachment"), sizeBytes: file.size, mimeType: file.type || "application/octet-stream", manifestSha256: result.manifestSha256 || null, stored: true };
   }
-  window.ASTRAStorage = Object.freeze({ upload, chunkBytes: CHUNK_BYTES, maxFileBytes: MAX_FILE_BYTES });
+  async function download(uploadId, { apiUrl, accessToken }) {
+    if (!UUID.test(String(uploadId || ""))) throw new Error("Invalid ASTRA storage file reference.");
+    const response = await request(apiUrl, accessToken, "/storage/uploads/" + uploadId);
+    return response.blob();
+  }
+  window.ASTRAStorage = Object.freeze({ upload, download, chunkBytes: CHUNK_BYTES, maxFileBytes: MAX_FILE_BYTES });
 })();
