@@ -6,11 +6,17 @@ on:
       - "backend/storage-engine/**"
       - "backend/migrations/*astra_storage_engine_core.sql"
       - ".github/workflows/astra-storage-core.yml"
+      - "astra-page.js"
+      - "astra-storage-client.js"
+      - "astra.html"
   push:
     branches: [feature/astra-storage-core]
     paths:
       - "backend/storage-engine/**"
       - ".github/workflows/astra-storage-core.yml"
+      - "astra-page.js"
+      - "astra-storage-client.js"
+      - "astra.html"
 permissions:
   contents: read
 jobs:
@@ -23,6 +29,8 @@ jobs:
           node-version: 22
       - name: Syntax checks
         run: |
+          node --check astra-page.js
+          node --check astra-storage-client.js
           node --check backend/worker.js
           node --check backend/storage-engine/core.mjs
           node --check backend/storage-engine/memory-adapters.mjs
