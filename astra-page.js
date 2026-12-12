@@ -1021,7 +1021,7 @@ function renderAnswer(container, text) {
     }
     if (!window.ASTRADocumentEditor) throw new Error("The document editor did not load. Refresh and try again.");
     let restoredOriginal = currentDocument?.originalFile || null;
-    if (!restoredOriginal && documentData.nativeStorageId && /\\.pdf$/i.test(documentData.name || "") && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+    if (!restoredOriginal && documentData.nativeStorageId && /\.pdf$/i.test(documentData.name || "") && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
       const session = await window.ASTRASupabase.auth.getSession();
       const token = session.data?.session?.access_token;
       if (token) {
@@ -1483,8 +1483,20 @@ function renderAnswer(container, text) {
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
-      if (file.size > MAX_FILE_BYTES) {
-        if (status) status.textContent = "FILE TOO LARGE · MAXIMUM 500 MB";
+      let accountFileLimit = 70_000_000;
+      if (window.ASTRASupabase) {
+        try {
+          const userResult = await window.ASTRASupabase.auth.getUser();
+          const userId = userResult.data?.user?.id;
+          if (userId) {
+            const planResult = await window.ASTRASupabase.from("astra_user_plans")
+              .select("plan").eq("user_id", userId).maybeSingle();
+            if (!planResult.error && planResult.data?.plan === "premium") accountFileLimit = 500_000_000;
+          }
+        } catch { /* Fail closed to the Free allowance; the Worker enforces the authoritative limit. */ }
+      }
+      if (file.size > accountFileLimit || file.size > MAX_FILE_BYTES) {
+        if (status) status.textContent = "FILE TOO LARGE · YOUR PLAN LIMIT IS " + Math.floor(accountFileLimit / 1_000_000) + " MB";
         clearAttachment();
         return;
       }
