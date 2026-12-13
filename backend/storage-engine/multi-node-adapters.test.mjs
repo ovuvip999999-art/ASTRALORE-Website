@@ -98,3 +98,34 @@ test("rejects unsafe keys, duplicate nodes, and insufficient replicas", async ()
   await assert.rejects(adapter.get("../../private"), /object key/i);
   await assert.rejects(adapter.put(key, new Uint8Array(5 * 1024 * 1024 + 1)), /chunk/i);
 });
+
+test("rejects a provider that acknowledges writes but cannot read back identical bytes", async () => {
+  const good = memoryObjects();
+  const dishonest = {
+    async put() { return true; },
+    async get() { return new Uint8Array([99]); },
+    async exists() { return true; },
+    async deletePrefix() { return true; }
+  };
+  const adapter = createMultiNodeObjectAdapter({
+    nodes: [{ id: "node-a", objects: good }, { id: "node-b", objects: dishonest }]
+  });
+  await assert.rejects(adapter.put(key, new Uint8Array([1, 2, 3])), /write and verify both storage replicas/i);
+  assert.equal(good.values.has(key), false, "best-effort rollback removes the partial copy");
+});
+
+test("rejects a provider that acknowledges a write but reports the object missing", async () => {
+  const good = memoryObjects();
+  const missing = {
+    async put() { return true; },
+    async get() { return null; },
+    async exists() { return false; },
+    async deletePrefix() { return true; }
+  };
+  const adapter = createMultiNodeObjectAdapter({
+    nodes: [{ id: "node-a", objects: good }, { id: "node-b", objects: missing }]
+  });
+  await assert.rejects(adapter.put(key, new Uint8Array([3])), /write and verify both storage replicas/i);
+  assert.equal(good.values.has(key), false);
+});
+
