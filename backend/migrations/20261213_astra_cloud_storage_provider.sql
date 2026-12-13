@@ -305,6 +305,7 @@ as $$
 declare
   v_plan text:='free'; v_limit bigint:=70000000; v_account_limit bigint:=1000000000;
   v_account_used bigint:=0; v_used bigint:=0; v_ceiling bigint:=800000000; v_key text;
+  v_guard private.astra_attachment_storage_guard%rowtype;
 begin
   if auth.uid() is null or auth.uid()<>p_user_id then raise exception 'Not authorized'; end if;
   if p_file_name is null or char_length(btrim(p_file_name)) not between 1 and 240
@@ -338,7 +339,7 @@ begin
   if v_account_used+p_size_bytes>v_account_limit then
     return query select false,'Your ASTRA account storage quota is full. Delete files you no longer need.',null::text,v_plan; return;
   end if;
-  select reserved_bytes,ceiling_bytes into v_used,v_ceiling from private.astra_attachment_storage_guard where singleton=true;
+  v_used:=v_guard.reserved_bytes; v_ceiling:=v_guard.ceiling_bytes;
   if v_used+p_size_bytes>v_ceiling then
     return query select false,'ASTRA has reached its shared free-storage safety ceiling. Try again after stored files are removed.',null::text,v_plan; return;
   end if;
