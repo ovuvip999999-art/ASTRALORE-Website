@@ -103,26 +103,24 @@ begin
     if cardinality(v_nodes)=2 then return jsonb_build_object('reserved',true,'nodes',v_nodes,'existing',true); end if;
     raise exception 'Replica reservation is incomplete; reconcile before retrying';
   end if;
-  select array_agg(node_id order by available_bytes desc,node_id)
-    into v_nodes
-    from (
-      select n.node_id,n.free_tier_limit_bytes-n.measured_used_bytes-n.reserved_bytes as available_bytes
-      from private.astra_storage_provider_nodes n
-      where n.enabled and n.health_status='healthy'
-        and n.last_health_check_at>now()-interval '5 minutes'
-        and n.measured_used_bytes+n.reserved_bytes+p_size_bytes<=n.free_tier_limit_bytes
-        and n.failure_domain in (
-          select distinct failure_domain from private.astra_storage_provider_nodes
-          where enabled and health_status='healthy' and last_health_check_at>now()-interval '5 minutes'
-        )
-      order by available_bytes desc,n.node_id
-      limit 2
-    ) candidates;
-  if coalesce(cardinality(v_nodes),0)<>2 then
-    return jsonb_build_object('reserved',false,'reason','TWO_HEALTHY_INDEPENDENT_CAPACITIES_UNAVAILABLE');
-  end if;
-  if (select count(distinct failure_domain) from private.astra_storage_provider_nodes where node_id=any(v_nodes))<>2
-     or (select count(distinct provider) from private.astra_storage_provider_nodes where node_id=any(v_nodes))<>2 then
+  select array[a.node_id,b.node_id] into v_nodes
+    from private.astra_storage_provider_nodes a
+    join private.astra_storage_provider_nodes b
+      on a.node_id < b.node_id
+     and a.provider <> b.provider
+     and a.failure_domain <> b.failure_domain
+    where a.enabled and b.enabled
+      and a.health_status='healthy' and b.health_status='healthy'
+      and a.last_health_check_at>now()-interval '5 minutes'
+      and b.last_health_check_at>now()-interval '5 minutes'
+      and a.measured_used_bytes+a.reserved_bytes+p_size_bytes<=a.free_tier_limit_bytes
+      and b.measured_used_bytes+b.reserved_bytes+p_size_bytes<=b.free_tier_limit_bytes
+    order by
+      least(a.free_tier_limit_bytes-a.measured_used_bytes-a.reserved_bytes,
+            b.free_tier_limit_bytes-b.measured_used_bytes-b.reserved_bytes) desc,
+      a.node_id,b.node_id
+    limit 1;
+  if v_nodes is null then
     return jsonb_build_object('reserved',false,'reason','TWO_HEALTHY_INDEPENDENT_CAPACITIES_UNAVAILABLE');
   end if;
   foreach v_node in array v_nodes loop
@@ -181,7 +179,7 @@ begin
 end
 $$;
 
-revoke all on all functions in schema private from public,anon,authenticated;
+revoke all on function private.astra_storage_register_provider_node(text,text,text,bigint,bigint,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_set_provider_enabled(text,boolean) from public,anon,authenticated;\nrevoke all on function private.astra_storage_reserve_two_replicas(uuid,uuid,bigint) from public,anon,authenticated;\nrevoke all on function private.astra_storage_mark_replica_verified(uuid,text,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_two_replicas_verified(uuid,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_confirm_replica_deleted(uuid,text) from public,anon,authenticated;\ngrant usage on schema private to service_role;
 grant execute on function private.astra_storage_register_provider_node(text,text,text,bigint,bigint,text) to service_role;
 grant execute on function private.astra_storage_set_provider_enabled(text,boolean) to service_role;
 grant execute on function private.astra_storage_reserve_two_replicas(uuid,uuid,bigint) to service_role;
