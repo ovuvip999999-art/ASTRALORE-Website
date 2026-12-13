@@ -101,6 +101,9 @@ export async function createAstraStorageNode({
         const accountLimitBytes = Number(route.searchParams.get("accountLimitBytes"));
         return send(res, 200, await engine.getUsage(owner, accountLimitBytes));
       }
+      if (req.method === "GET" && route.pathname === "/v1/files") {
+        return send(res, 200, { files: await engine.listFiles(owner) });
+      }
       const parts = route.pathname.split("/").filter(Boolean);
       if (parts[0] !== "v1" || parts[1] !== "uploads" || !UUID.test(parts[2] || "")) return send(res, 404, { error: "Not found." });
       const uploadId = parts[2];
