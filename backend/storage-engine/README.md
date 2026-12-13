@@ -71,6 +71,7 @@ CI runs Node storage-engine and browser-client regression tests, plus a disposab
 - The browser creates a separate bounded JPEG preview (maximum 2.8 MB, with a 2,048-pixel long edge) for AI inference. The original is not recompressed or replaced. Very high-pixel images are rejected before canvas processing to reduce browser-memory risk.
 - Images larger than 10 MB require the native node. Small images retain the existing compatibility path if native storage is offline.
 - Conversation history stores the owner-scoped native upload ID with the attachment marker. When a conversation is reopened, ASTRA retrieves the original through the authenticated Worker gateway and rebuilds only the bounded display preview; the stored original remains unchanged. If storage is unavailable, the chat keeps the attachment record and reports that restoration could not complete.
+- Deleting a conversation also requests deletion of every referenced native original using the signed-in account. The UI distinguishes complete cleanup from cases where stored originals still need cleanup.
 - PDF text extraction now supports up to 120 pages and 250,000 extracted characters. OCR remains limited to the first 12 pages when a PDF text layer is unreadable; the UI keeps that limitation visible rather than implying every scanned page was processed.
 - The Worker accepts up to 250,000 extracted document characters and continues to select relevant sections for the model context instead of placing the entire document into every prompt.
 
