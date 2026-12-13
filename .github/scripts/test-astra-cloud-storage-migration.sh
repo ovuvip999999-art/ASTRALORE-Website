@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-: "\${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
+: "${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create role anon nologin;
 create role authenticated nologin;
