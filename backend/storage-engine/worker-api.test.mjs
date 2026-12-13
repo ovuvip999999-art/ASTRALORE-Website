@@ -102,6 +102,20 @@ test("Worker usage endpoint returns the signed-in account's usage and global cap
   assert.equal(usage.account.totalAccountedBytes, 9);
   assert.equal(usage.global.state, "healthy");
   assert.equal(usage.global.uploadAvailable, true);
+  assert.equal(usage.quota.limitBytes, 1_000_000_000);
+  assert.equal(usage.quota.alert, "healthy");
+  assert.equal(usage.plan, "free");
   assert.equal("reservedBytes" in usage.global, false);
   assert.equal("files" in usage.account, false);
+});
+
+test("Worker reports the Premium 10 GB account allowance separately from the 500 MB file limit", async t => {
+  const { invoke } = await fixture(t, "premium");
+  const response = await invoke("GET", "/storage/usage");
+  assert.equal(response.status, 200);
+  const usage = await response.json();
+  assert.equal(usage.plan, "premium");
+  assert.equal(usage.quota.limitBytes, 10_000_000_000);
+  assert.equal(usage.quota.usedBytes, 0);
+  assert.equal(usage.quota.alert, "healthy");
 });
