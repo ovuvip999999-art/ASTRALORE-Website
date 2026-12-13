@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createStorageEngine } from "./core.mjs";
@@ -30,11 +30,13 @@ test("offline backup and restore preserve complete files and verify chunk hashes
   const restoreReport = await restoreAstraStorage(backup, restored);
   assert.deepEqual(restoreReport, backupReport);
   assert.deepEqual(await verifyStorageSnapshot(restored), backupReport);
+  await writeFile(path.join(backup, "objects", owner, upload, "0000"), new Uint8Array([99, 99]));
+  await assert.rejects(verifyStorageSnapshot(backup), /integrity check failed/);
 
   const restoredAdapters = await createNativeStorageAdapters({ dataDir: restored });
   const restoredEngine = createStorageEngine({ ...restoredAdapters });
   const output = [];
-  for await (const chunk of restoredEngine.readChunks({ ownerId, uploadId })) output.push(...chunk);
+  for await (const chunk of restoredEngine.readChunks({ ownerId: owner, uploadId })) output.push(...chunk);
   assert.deepEqual(output, [...bytes]);
   await restoredAdapters.close();
 });
