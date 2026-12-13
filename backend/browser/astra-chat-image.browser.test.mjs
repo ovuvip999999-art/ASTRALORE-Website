@@ -158,10 +158,20 @@ test("reopened local chat restores a native image attachment using the signed-in
   try {
     const page = await browser.newPage();
     await page.goto(fixture.url + "?restore=1");
-    await page.waitForFunction(() => {
-      const image = document.querySelector(".astra-user-attachment");
-      return image && image.complete && image.naturalWidth === 1;
-    }, null, { timeout: 10000 });
+    try {
+      await page.waitForFunction(() => {
+        const image = document.querySelector(".astra-user-attachment");
+        return image && image.complete && image.naturalWidth === 1;
+      }, null, { timeout: 10000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        status: document.querySelector("#astraStatus")?.textContent,
+        storageCalls: window.__storageRestoreCalls,
+        messages: [...document.querySelectorAll(".astra-message-content")].map(node => node.innerText),
+        attachmentCount: document.querySelectorAll(".astra-user-file-attachment").length
+      }));
+      throw new Error(error.message + " · diagnostics=" + JSON.stringify(diagnostics));
+    }
     assert.equal(await page.locator(".astra-user-attachment").count(), 1);
     const calls = await page.evaluate(() => window.__storageRestoreCalls);
     assert.deepEqual(calls, [{
