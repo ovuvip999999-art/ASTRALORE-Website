@@ -1,7 +1,7 @@
 name: ASTRA Storage Core
 on:
   pull_request:
-    branches: [feature/astra-live-workspace-mvp, feature/astra-storage-core, feature/astra-cloud-dashboard]
+    branches: [feature/astra-live-workspace-mvp, feature/astra-storage-core, feature/astra-public-scale-guardrails]
     paths:
       - "backend/storage-engine/**"
       - "backend/migrations/*astra_storage_engine_core.sql"
