@@ -27,7 +27,13 @@ window.__storageRestoreCalls = [];
 window.ASTRAStorage = {
  async download(uploadId, options) {
   window.__storageRestoreCalls.push({ uploadId, accessToken: options?.accessToken });
-  return new Blob([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="), char => char.charCodeAt(0))], { type: "image/png" });
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 2;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#336699";
+  context.fillRect(0, 0, 2, 2);
+  return await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
  }
 };
 window.ASTRAMemory = {
@@ -178,7 +184,8 @@ test("reopened local chat restores a native image attachment using the signed-in
       uploadId: "33333333-3333-4333-8333-333333333333",
       accessToken: TOKEN
     }]);
-    assert.equal(await page.locator(".astra-message-content").first().innerText(), "Review this image");
+    assert.match(await page.locator(".astra-message-content").first().innerText(), /Review this image/);
+    assert.match(await page.locator(".astra-user-file-attachment").innerText(), /sample\.png/);
   } finally {
     await browser.close();
     await fixture.close();
