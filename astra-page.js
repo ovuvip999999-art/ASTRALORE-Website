@@ -1071,7 +1071,7 @@ function renderAnswer(container, text) {
   const attachmentKind = document.getElementById("astraAttachmentKind");
   const removeAttachment = document.getElementById("astraRemoveAttachment");
   const MAX_FILE_BYTES = 500 * 1000 * 1000;
-  const MAX_EXTRACTED_CHARS = 50000;
+  const MAX_EXTRACTED_CHARS = 250000;
   let lastPdfDiagnostic = null;
 
   function clearAttachment() {
@@ -1105,6 +1105,42 @@ function renderAnswer(container, text) {
       return { uploadId: crypto.randomUUID(), key: null };
     }
   }
+  async function createImagePreview(file) {
+    if (typeof createImageBitmap !== "function") throw new Error("This browser cannot safely prepare an image preview.");
+    const bitmap = await createImageBitmap(file);
+    try {
+      const pixels = bitmap.width * bitmap.height;
+      if (!Number.isSafeInteger(pixels) || pixels < 1 || pixels > 100_000_000) {
+        throw new Error("This image has too many pixels for safe browser preview. Please resize it and retry.");
+      }
+      let scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+      let canvas = document.createElement("canvas");
+      let blob = null;
+      for (let attempt = 0; attempt < 7; attempt++) {
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image preview canvas is unavailable.");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", Math.max(0.52, 0.84 - attempt * 0.06)));
+        if (blob && blob.size <= 2_800_000) break;
+        scale *= 0.78;
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+      if (!blob || blob.size > 2_800_000) throw new Error("Could not create a small enough AI image preview. Please resize the image and retry.");
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read the prepared image preview."));
+        reader.readAsDataURL(blob);
+      });
+      return { dataUrl, mimeType: "image/jpeg", previewBytes: blob.size };
+    } finally {
+      bitmap.close?.();
+    }
+  }
+
   function loadScriptOnce(src, globalName) {
     if (window[globalName]) return Promise.resolve(window[globalName]);
     return new Promise((resolve, reject) => {
@@ -1131,7 +1167,7 @@ function renderAnswer(container, text) {
       const pdfjs = await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "pdfjsLib");
       pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
       const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
-      const pageLimit = Math.min(pdf.numPages, 40);
+      const pageLimit = Math.min(pdf.numPages, 120);
       const pages = [];
       for (let pageNo = 1; pageNo <= pageLimit; pageNo++) {
         const page = await pdf.getPage(pageNo);
@@ -1527,26 +1563,43 @@ function renderAnswer(container, text) {
       }
       const lower = file.name.toLowerCase();
       const isImage = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
-      if (isImage && file.size > 3 * 1024 * 1024) {
-        if (status) status.textContent = "IMAGE TOO LARGE · MAXIMUM 3 MB";
-        clearAttachment();
-        return;
-      }
       let nativeStorage = null;
       let uploadSession = null;
       try {
         if (isImage) {
-          const reader = new FileReader();
-          reader.onload = () => {
-            activeAttachment = { kind: "image", name: file.name, mimeType: file.type, dataUrl: String(reader.result) };
-            if (attachmentThumb) { attachmentThumb.src = activeAttachment.dataUrl; attachmentThumb.hidden = false; }
-            if (attachmentName) attachmentName.textContent = file.name;
-            if (attachmentKind) attachmentKind.textContent = "Image ready · ASTRA can analyse it";
-            if (attachmentPreview) attachmentPreview.hidden = false;
-            if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
+          if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+            const session = await window.ASTRASupabase.auth.getSession();
+            const token = session.data?.session?.access_token;
+            if (token) {
+              uploadSession = await getNativeUploadSession(file, session.data?.session?.user?.id);
+              if (status) status.textContent = "SAVING ORIGINAL IMAGE TO ASTRA STORAGE · 0%";
+              try {
+                nativeStorage = await window.ASTRAStorage.upload(file, {
+                  apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
+                  onProgress: progress => { if (status) status.textContent = "ASTRA IMAGE STORAGE · " + progress.percent + "%"; }
+                });
+                if (uploadSession.key) localStorage.removeItem(uploadSession.key);
+              } catch (storageError) {
+                if (file.size > 10 * 1024 * 1024) throw storageError;
+                if (status) status.textContent = "NATIVE STORAGE OFFLINE · PREPARING AI PREVIEW";
+              }
+            }
+          }
+          if (file.size > 10 * 1024 * 1024 && !nativeStorage) {
+            throw new Error("Large images require ASTRA native storage. The storage node is not connected yet.");
+          }
+          if (status) status.textContent = "PREPARING IMAGE PREVIEW · ORIGINAL REMAINS UNCHANGED";
+          const preview = await createImagePreview(file);
+          activeAttachment = {
+            kind: "image", name: file.name, mimeType: preview.mimeType, originalMimeType: file.type,
+            dataUrl: preview.dataUrl, previewBytes: preview.previewBytes,
+            ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {})
           };
-          reader.onerror = () => { if (status) status.textContent = "COULD NOT READ THIS IMAGE"; };
-          reader.readAsDataURL(file);
+          if (attachmentThumb) { attachmentThumb.src = activeAttachment.dataUrl; attachmentThumb.hidden = false; }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
+          if (attachmentPreview) attachmentPreview.hidden = false;
+          if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
           return;
         }
         if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
