@@ -6,3 +6,22 @@
 
 .storage-status[data-error="true"]{color:#e6a1a1}.sidebar-bottom .subtle-btn:disabled{opacity:.38;cursor:not-allowed}.account-message{min-height:20px;color:var(--muted);font-size:11px;line-height:1.6}.account-message:empty{display:none}#account-dialog .muted{line-height:1.7}#account-dialog .dialog-actions{flex-wrap:wrap}#account-dialog .dialog-actions button{flex:1}#account-dialog input{background:#0c1423;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px 12px;width:100%;outline:none}#account-dialog input:focus{border-color:#7d91ed}
 @media(max-width:900px){.sidebar-bottom .subtle-btn{display:flex;width:52px;overflow:hidden;white-space:nowrap;justify-content:center;font-size:0;padding:12px 0}.sidebar-bottom .subtle-btn::first-letter{font-size:15px}.sidebar-bottom .subtle-btn:disabled{display:flex}.sidebar-bottom .storage-status{justify-content:center;padding:10px 0}.sidebar-bottom .storage-status span{display:none}}
+
+.storage-manager{margin-top:22px;padding:20px;border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,#121c2e,#0f1726)}
+.storage-manager[hidden]{display:none}
+.storage-manager-head{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.storage-manager-head h2{font-size:17px;margin:6px 0 0}
+.storage-manager-track{height:8px;margin:17px 0 10px;border-radius:99px;background:#26344b;overflow:hidden}
+.storage-manager-track span{display:block;width:0;height:100%;background:var(--green);border-radius:inherit;transition:width .2s ease}
+.storage-manager[data-alert="warning"] .storage-manager-track span{background:#e4ad57}
+.storage-manager[data-alert="critical"] .storage-manager-track span,.storage-manager[data-alert="full"] .storage-manager-track span{background:#e58d8d}
+.storage-manager p{line-height:1.6}
+.storage-file-list{display:grid;gap:8px;margin-top:14px}
+.storage-file-row{display:flex;align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#0c1423}
+.storage-file-copy{flex:1;min-width:0}
+.storage-file-copy strong{display:block;overflow-wrap:anywhere;font-size:12px}
+.storage-file-copy small{display:block;color:var(--muted);font:10px 'DM Mono',monospace;margin-top:4px}
+.storage-file-row button{border:1px solid #71414b;background:#321c28;color:#ffb4b4;border-radius:9px;padding:8px 10px;font-size:10px}
+.storage-file-row button:disabled{opacity:.5;cursor:wait}
+.storage-file-empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px;text-align:center}
+@media(max-width:580px){.storage-manager{padding:15px}.storage-file-row{align-items:flex-start}.storage-manager-head{align-items:flex-start;flex-direction:column}}
