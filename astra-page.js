@@ -580,10 +580,56 @@ function renderAnswer(container, text) {
     }
   }
 
+  function parseArchivedAttachment(value) {
+    const match = String(value || "").match(/\\[(Image|File) attached: (.*?)(?: · ASTRA storage ID: ([0-9a-f-]{36}))?\\]$/i);
+    if (!match) return null;
+    return {
+      kind: match[1].toLowerCase() === "image" ? "image" : "document",
+      name: match[2],
+      ...(match[3] ? { nativeStorageId: match[3] } : {})
+    };
+  }
+
+  async function recoverStoredImageAttachment(attachment, targetBubble) {
+    if (!attachment?.nativeStorageId || attachment.kind !== "image" || !signedIn ||
+        !API_URL || !window.ASTRAStorage || !window.ASTRASupabase || !targetBubble?.isConnected) return;
+    const conversationKey = currentConversationKey();
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (!token) return;
+      const blob = await window.ASTRAStorage.download(attachment.nativeStorageId, {
+        apiUrl: API_URL, accessToken: token
+      });
+      if (currentConversationKey() !== conversationKey || !targetBubble.isConnected) return;
+      const restoredFile = new File([blob], attachment.name, { type: blob.type || "image/jpeg" });
+      const preview = await createImagePreview(restoredFile);
+      if (currentConversationKey() !== conversationKey || !targetBubble.isConnected) return;
+      const content = targetBubble.querySelector(".astra-message-content");
+      if (!content || content.querySelector(".astra-user-attachment")) return;
+      const image = document.createElement("img");
+      image.className = "astra-user-attachment";
+      image.alt = "Image attached: " + attachment.name;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.src = preview.dataUrl;
+      content.appendChild(image);
+    } catch (error) {
+      if (currentConversationKey() === conversationKey && status) {
+        status.textContent = "ATTACHED ORIGINAL COULD NOT BE RESTORED · " + String(error?.message || "RETRY WHEN STORAGE IS ONLINE").slice(0, 80);
+      }
+    }
+  }
+
   function renderStoredMessage(item, index) {
     const isUser = item.role === "user";
     const jobId = isUser ? null : readImageJobId(item.content);
-    const bubble = addMessage(isUser ? item.content : stripImageJobMarker(item.content), isUser ? "user" : "bot", index);
+    const archivedAttachment = isUser ? parseArchivedAttachment(item.content) : null;
+    const bubble = addMessage(
+      isUser ? item.content : stripImageJobMarker(item.content),
+      isUser ? "user" : "bot", index, archivedAttachment
+    );
+    if (archivedAttachment?.kind === "image") recoverStoredImageAttachment(archivedAttachment, bubble);
     if (jobId && (!window.ASTRACloud || !window.ASTRASupabase || cloudReady)) recoverImageJob(jobId, bubble);
   }
 
@@ -735,14 +781,13 @@ function renderAnswer(container, text) {
       });
       content.appendChild(exportButton);
     } else {
-      const archivedAttachment = String(text).match(/\[(Image|File) attached: ([^\]]+)\]$/);
-      const visibleText = archivedAttachment
-        ? String(text).slice(0, archivedAttachment.index).trim()
+      const archivedAttachment = parseArchivedAttachment(text);
+      const archivedMarkerIndex = String(text).lastIndexOf("[");
+      const visibleText = archivedAttachment && archivedMarkerIndex >= 0
+        ? String(text).slice(0, archivedMarkerIndex).trim()
         : String(text);
       content.textContent = visibleText;
-      const attachment = attachmentInfo || (archivedAttachment
-        ? { kind: archivedAttachment[1].toLowerCase() === "image" ? "image" : "document", name: archivedAttachment[2] }
-        : null);
+      const attachment = attachmentInfo || archivedAttachment;
       if (who === "user" && attachment) {
         if (attachment.kind === "image" && attachment.dataUrl) {
           const image = document.createElement("img");
