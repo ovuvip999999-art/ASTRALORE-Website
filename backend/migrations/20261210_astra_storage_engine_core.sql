@@ -49,9 +49,31 @@ begin
 end $$;
 
 create or replace function public.astra_storage_complete_upload(p_upload_id uuid,p_manifest_sha256 text) returns boolean language plpgsql security definer set search_path=pg_catalog,public,private,auth as $$
-declare v_record private.astra_storage_files%rowtype; v_count integer; v_index integer;
+declare
+ v_record private.astra_storage_files%rowtype;
+ v_count integer;
+ v_index integer;
 begin
- if auth.uid() is null or p_manifest_sha256 !~ '^[a-f0-9]{64}
+ if auth.uid() is null or p_manifest_sha256 !~ '^[a-f0-9]{64}$' then return false; end if;
+ select * into v_record
+ from private.astra_storage_files
+ where upload_id=p_upload_id and owner_id=auth.uid()
+ for update;
+ if not found then return false; end if;
+ if v_record.status='complete' then return v_record.manifest_sha256=p_manifest_sha256; end if;
+ select count(*) into v_count from jsonb_object_keys(v_record.chunk_hashes);
+ if v_count<>v_record.chunk_count then return false; end if;
+ for v_index in 0..v_record.chunk_count-1 loop
+   if not (v_record.chunk_hashes ? v_index::text) or not exists (
+     select 1 from storage.objects o
+     where o.bucket_id='astra-storage-core'
+       and o.name=auth.uid()::text || '/' || p_upload_id::text || '/' || lpad(v_index::text,4,'0')
+   ) then return false; end if;
+ end loop;
+ update private.astra_storage_files
+ set status='complete',manifest_sha256=p_manifest_sha256,completed_at=now()
+ where upload_id=p_upload_id and owner_id=auth.uid();
+ return true;
 end $$;
 
 create or replace function public.astra_storage_release_upload(p_upload_id uuid) returns boolean language plpgsql security definer set search_path=pg_catalog,public,private,auth as $$
