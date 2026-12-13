@@ -1,0 +1,11 @@
+[Unit]
+Description=Daily ASTRA Storage backup schedule
+
+[Timer]
+OnCalendar=daily
+Persistent=true
+RandomizedDelaySec=15m
+Unit=astra-storage-backup.service
+
+[Install]
+WantedBy=timers.target
