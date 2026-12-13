@@ -100,7 +100,8 @@ test("Worker usage endpoint returns the signed-in account's usage and global cap
   assert.equal(usage.account.ownerId, owner);
   assert.equal(usage.account.pendingUploadCount, 1);
   assert.equal(usage.account.totalAccountedBytes, 9);
-  assert.equal(usage.global.reservedBytes, 9);
-  assert.equal(usage.global.maxReservedBytes, 800_000_000);
+  assert.equal(usage.global.state, "healthy");
+  assert.equal(usage.global.uploadAvailable, true);
+  assert.equal("reservedBytes" in usage.global, false);
   assert.equal("files" in usage.account, false);
 });
