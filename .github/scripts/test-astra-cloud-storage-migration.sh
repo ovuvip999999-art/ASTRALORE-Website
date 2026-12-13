@@ -44,6 +44,7 @@ create policy "ASTRA generated assets remain server private" on storage.objects
   with check(bucket_id <> 'astra-generated-private');
 
 \i backend/migrations/20261213_astra_cloud_storage_provider.sql
+\i backend/migrations/20261213_astra_cloud_storage_upload_verification.sql
 
 do $$
 begin
@@ -68,6 +69,25 @@ insert into public.astra_user_plans(user_id,plan) values
  ('22222222-2222-4222-8222-222222222222','free');
 insert into public.astra_conversations(id,user_id) values
  ('33333333-3333-4333-8333-333333333333','11111111-1111-4111-8111-111111111111');
+
+insert into private.astra_storage_files(upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count)
+values ('88888888-8888-4888-8888-888888888888','11111111-1111-4111-8111-111111111111',
+        'pending.bin','application/octet-stream',5,5242880,1);
+begin;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+do $$
+begin
+  if not private.astra_storage_object_access(
+    '11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888/0000','read'
+  ) then raise exception 'Owner cannot verify an in-progress chunk'; end if;
+  perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+  if private.astra_storage_object_access(
+    '11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888/0000','read'
+  ) then raise exception 'Other account can read another owner chunk'; end if;
+end
+$$;
+rollback;
+
 insert into private.astra_attachment_uploads(id,user_id,conversation_id,object_key,file_name,mime_type,size_bytes)
 values ('44444444-4444-4444-8444-444444444444','11111111-1111-4111-8111-111111111111',
         '33333333-3333-4333-8333-333333333333','owner/conversation/attachment','large.bin',
