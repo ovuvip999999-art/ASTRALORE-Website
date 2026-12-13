@@ -6,7 +6,7 @@ function validConfig(env) {
   return typeof env?.SUPABASE_URL === "string" &&
     /^https:\/\//i.test(env.SUPABASE_URL) &&
     typeof env.SUPABASE_ANON_KEY === "string" &&
-    env.SUPABASE_ANON_KEY.length > 20;
+    env.SUPABASE_ANON_KEY.length > 10;
 }
 
 /**
