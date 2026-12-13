@@ -15,6 +15,7 @@ import { searchPublicGithubRepositories, getPublicGithubRepository } from "./git
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
+import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1341,6 +1342,31 @@ export default {
       { role: "user", content: userContent }
     ];
 
+    const inferenceSlot = await acquireAstraAiInferenceSlot({ env, authorization });
+    if (!inferenceSlot.allowed) {
+      const retryAfterSeconds = inferenceSlot.retryAfterSeconds || 5;
+      return new Response(JSON.stringify({ error: inferenceSlot.error, retryAfterSeconds, scope: "inference_queue" }), {
+        status: inferenceSlot.status || 503,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Access-Control-Allow-Origin": origin,
+          "Access-Control-Allow-Methods": "POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization",
+          "Retry-After": String(retryAfterSeconds),
+          "Vary": "Origin"
+        }
+      });
+    }
+    let streamOwnsInferenceLease = false;
+    const inferenceHeartbeat = setInterval(() => {
+      renewAstraAiInferenceSlot({
+        env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+      }).then(renewed => {
+        if (!renewed) console.error("ASTRA inference lease renewal was not confirmed");
+      }).catch(() => console.error("ASTRA inference lease renewal failed"));
+    }, 25000);
+
     try {
       if (body.stream === true) {
         const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
@@ -1350,6 +1376,8 @@ export default {
           stream: true,
           chat_template_kwargs: { enable_thinking: false }
         });
+        streamOwnsInferenceLease = true;
+        let activeModelReader = null;
         const encoder = new TextEncoder();
         const decoder = new TextDecoder();
         const streamBody = new ReadableStream({
@@ -1361,6 +1389,7 @@ export default {
             try {
               emit({ type: "activity", items: toolActivity });
               const reader = modelStream.getReader();
+              activeModelReader = reader;
               while (true) {
                 const { value, done } = await reader.read();
                 if (done) break;
@@ -1443,9 +1472,17 @@ export default {
             } catch (error) {
               try { emit({ type: "error", error: "ASTRA's free AI service was interrupted. Please try again." }); } catch {}
               try { controller.close(); } catch {}
+            } finally {
+              clearInterval(inferenceHeartbeat);
+              await releaseAstraAiInferenceSlot({
+                env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+              }).catch(() => false);
             }
             };
             void pump();
+          },
+          cancel(reason) {
+            try { activeModelReader?.cancel(reason); } catch {}
           }
         });
         return new Response(streamBody, {
@@ -1535,6 +1572,13 @@ export default {
         message: String(error?.message || "Unknown AI error").slice(0, 240)
       });
       return json({ error: "ASTRA's free AI service is busy or its daily free allowance may be used up. Please try again later." }, 503, origin);
+    } finally {
+      if (!streamOwnsInferenceLease) {
+        clearInterval(inferenceHeartbeat);
+        await releaseAstraAiInferenceSlot({
+          env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+        }).catch(() => false);
+      }
     }
   }
 };
