@@ -141,6 +141,19 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
         availableReservedBytes: Math.max(0, maxReservedBytes - state.reservedBytes)
       }));
     },
+    listFiles(ownerId) {
+      return exclusive(async () => Object.values(state.files)
+        .filter(record => record.ownerId === ownerId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(record => ({
+          uploadId: record.uploadId,
+          fileName: record.fileName,
+          mimeType: record.mimeType,
+          sizeBytes: record.sizeBytes,
+          status: record.status,
+          createdAt: record.createdAt
+        })));
+    },
     listForCleanup(cutoffIso, limit = 100) {
       return exclusive(async () => Object.values(state.files)
         .filter(record => record.status === "deleting" || (record.status === "uploading" && record.createdAt <= cutoffIso))
