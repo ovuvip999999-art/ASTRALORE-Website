@@ -20,6 +20,16 @@ function fixtureHtml() {
 <script>
 window.ASTRA_API_URL = "https://worker.example/chat";
 const memory = { messages: [] };
+if (new URLSearchParams(location.search).get("restore") === "1") {
+ memory.messages = [{ role: "user", content: "Review this image\\n[Image attached: sample.png · ASTRA storage ID: 33333333-3333-4333-8333-333333333333]" }];
+}
+window.__storageRestoreCalls = [];
+window.ASTRAStorage = {
+ async download(uploadId, options) {
+  window.__storageRestoreCalls.push({ uploadId, accessToken: options?.accessToken });
+  return new Blob([Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/p9sAAAAASUVORK5CYII="), char => char.charCodeAt(0))], { type: "image/png" });
+ }
+};
 window.ASTRAMemory = {
  ensureConversation() {},
  getCurrentMessages() { return memory.messages.slice(); },
@@ -134,6 +144,30 @@ test("authenticated ASTRA chat submits an image request and renders the mocked p
     assert.ok(stored.some(item => item.role === "assistant" &&
       item.content.includes("[[ASTRA_IMAGE_JOB:22222222-2222-4222-8222-222222222222]]")));
     assert.equal(JSON.stringify(stored).includes("assets.example"), false);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("reopened local chat restores a native image attachment using the signed-in account", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(fixture.url + "?restore=1");
+    await page.waitForFunction(() => {
+      const image = document.querySelector(".astra-user-attachment");
+      return image && image.complete && image.naturalWidth === 1;
+    }, null, { timeout: 10000 });
+    assert.equal(await page.locator(".astra-user-attachment").count(), 1);
+    const calls = await page.evaluate(() => window.__storageRestoreCalls);
+    assert.deepEqual(calls, [{
+      uploadId: "33333333-3333-4333-8333-333333333333",
+      accessToken: TOKEN
+    }]);
+    assert.equal(await page.locator(".astra-message-content").first().innerText(), "Review this image");
   } finally {
     await browser.close();
     await fixture.close();
