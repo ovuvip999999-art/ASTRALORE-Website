@@ -13,6 +13,7 @@ import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryp
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
+import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -714,6 +715,9 @@ export default {
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      if (env.ASTRA_STORAGE_PROVIDER === "supabase") {
+        return handleSupabaseStorageRequest({ request, env, user, origin, authorization });
+      }
       return handleStorageNodeRequest({ request, env, user, origin, authorization });
     }
 
