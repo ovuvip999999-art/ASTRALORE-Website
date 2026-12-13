@@ -25,7 +25,7 @@ async function rpc({ env, authorization, name, body, fetchImpl }) {
           Accept: "application/json"
         },
         body: JSON.stringify(body),
-        redirect: "error"
+        redirect: "follow"
       }
     );
     if (!response.ok) return { ok: false, error: "ASTRA inference queue is temporarily unavailable." };
