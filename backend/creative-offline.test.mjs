@@ -42,9 +42,9 @@ test("disabled natural-language image generation returns offline status and rese
     assert.equal(data.queueRequest, undefined);
     assert.ok(Number.isFinite(Date.parse(data.availability.dailyQuotaResetAt)));
     assert.ok(Date.parse(data.availability.dailyQuotaResetAt) > Date.now());
-    // Only Supabase session validation is called: no quota RPC, moderation service,
-    // or queue endpoint is contacted while generation is disabled.
-    assert.equal(fetchCalls, 1);
+    // Session validation and the durable AI request-budget check run; no creative
+    // quota RPC, moderation service, or queue endpoint is contacted.
+    assert.equal(fetchCalls, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
