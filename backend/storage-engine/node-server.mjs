@@ -98,14 +98,15 @@ export async function createAstraStorageNode({
       }
       const route = new URL(req.url, "http://storage-node.invalid");
       if (req.method === "GET" && route.pathname === "/v1/usage") {
-        return send(res, 200, await engine.getUsage(owner));
+        const accountLimitBytes = Number(route.searchParams.get("accountLimitBytes"));
+        return send(res, 200, await engine.getUsage(owner, accountLimitBytes));
       }
       const parts = route.pathname.split("/").filter(Boolean);
       if (parts[0] !== "v1" || parts[1] !== "uploads" || !UUID.test(parts[2] || "")) return send(res, 404, { error: "Not found." });
       const uploadId = parts[2];
       if (parts.length === 3 && req.method === "POST") {
         const input = JSON.parse(body.toString("utf8"));
-        const result = await engine.createUpload({ ownerId: owner, uploadId, fileName: input.fileName, sizeBytes: input.sizeBytes, mimeType: input.mimeType });
+        const result = await engine.createUpload({ ownerId: owner, uploadId, fileName: input.fileName, sizeBytes: input.sizeBytes, mimeType: input.mimeType, accountLimitBytes: input.accountLimitBytes });
         return send(res, 201, result);
       }
       if (parts.length === 5 && parts[3] === "chunks" && req.method === "PUT") {
@@ -132,7 +133,7 @@ export async function createAstraStorageNode({
       return send(res, 404, { error: "Not found." });
     } catch (error) {
       if (res.headersSent) { res.destroy(error); return; }
-      const status = error.status || (/not found/i.test(error.message) ? 404 : /capacity is full/i.test(error.message) ? 507 : /limit|size/i.test(error.message) ? 413 : 400);
+      const status = error.status || (/not found/i.test(error.message) ? 404 : /capacity is full/i.test(error.message) ? 507 : /quota is full/i.test(error.message) || /limit|size/i.test(error.message) ? 413 : 400);
       return send(res, status, { error: status >= 500 ? "Storage node error." : error.message });
     }
   });
