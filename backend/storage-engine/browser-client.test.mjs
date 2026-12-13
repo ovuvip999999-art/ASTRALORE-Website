@@ -95,3 +95,16 @@ test("browser client fetches authenticated account storage usage", async () => {
   assert.equal(result.quota.limitBytes, 1_000_000_000);
   assert.equal(result.global.state, "healthy");
 });
+
+test("browser client retrieves private stored-file metadata", async () => {
+  let observed;
+  const storage = loadClient(async (input, init = {}) => {
+    observed = { path: new URL(input).pathname, method: init.method || "GET", authorization: init.headers?.Authorization };
+    return Response.json({ files: [{ uploadId, fileName: "private.txt", sizeBytes: 12, status: "complete" }] });
+  });
+  const result = await storage.listFiles({ apiUrl: "https://worker.test", accessToken: "account-token" });
+  assert.equal(observed.path, "/storage/files");
+  assert.equal(observed.method, "GET");
+  assert.equal(observed.authorization, "Bearer account-token");
+  assert.equal(result.files[0].fileName, "private.txt");
+});
