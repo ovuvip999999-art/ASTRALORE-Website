@@ -77,6 +77,11 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
         global: { state, uploadAvailable: utilization < 1 }
       });
     },
+    async listFiles(ownerId) {
+      assertUuid(ownerId, "owner ID");
+      if (typeof metadata.listFiles !== "function") throw new Error("Storage metadata adapter does not support file listing.");
+      return metadata.listFiles(ownerId);
+    },
     async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream", accountLimitBytes = maxReservedBytes }) {
       assertUuid(ownerId, "owner ID"); assertUuid(uploadId, "upload ID");
       if (typeof fileName !== "string" || !fileName.trim() || fileName.length > 240 || /[/\\\\]/.test(fileName)) throw new TypeError("Invalid file name.");
