@@ -22,6 +22,19 @@ test("rejects missing and malformed chunks", async () => {
   await assert.rejects(engine.writeChunk({ ownerId: owner, uploadId: upload, index: 0, bytes: new Uint8Array([1]) }), /size or index/);
   await assert.rejects(engine.completeUpload({ ownerId: owner, uploadId: upload }), /verified chunks/);
 });
+test("reopening the same upload ID is idempotent and does not reserve quota twice", async () => {
+  const { engine, adapters } = setup();
+  const first = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "resume.bin", sizeBytes: 8 });
+  const second = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "resume.bin", sizeBytes: 8 });
+  assert.equal(second.uploadId, first.uploadId);
+  assert.equal(second.status, "uploading");
+  assert.equal(adapters.inspect().reservedBytes, 8);
+  await assert.rejects(
+    engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "different.bin", sizeBytes: 8 }),
+    /different file metadata/
+  );
+});
+
 test("reports missing chunks so interrupted uploads can resume", async () => {
   const { engine } = setup();
   await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "resume.bin", sizeBytes: 8 });
