@@ -14,17 +14,17 @@ if ! [[ "$RETENTION_DAYS" =~ ^[0-9]+$ ]] || (( RETENTION_DAYS < 1 )); then
 fi
 
 was_active=0
-if systemctl is-active --quiet "$ASTRA_STORAGE_SERVICE"; then
-  was_active=1
-  systemctl stop "$ASTRA_STORAGE_SERVICE"
-fi
-
 restart_storage() {
   if (( was_active )); then
     systemctl start "$ASTRA_STORAGE_SERVICE"
   fi
 }
 trap restart_storage EXIT
+
+if systemctl is-active --quiet "$ASTRA_STORAGE_SERVICE"; then
+  was_active=1
+  systemctl stop "$ASTRA_STORAGE_SERVICE"
+fi
 
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
 destination="$ASTRA_STORAGE_BACKUP_DIR/astra-storage-$stamp"
