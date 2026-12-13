@@ -22,8 +22,9 @@ SQL
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261213_astra_ai_public_capacity.sql"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+delete from private.astra_ai_request_buckets where bucket_key = 'global-minute';
 set role authenticated;
-do $$
+do $
 declare
   v_result jsonb;
   v_user uuid := '11111111-1111-4111-8111-111111111111';
@@ -43,12 +44,12 @@ begin
 end
 $$;
 
-delete from private.astra_ai_request_buckets where bucket_key = 'global-minute';
-do $$
+do $
 declare
   v_result jsonb;
   v_user uuid;
   i integer;
+  account_no integer;
 begin
   for account_no in 1..15 loop
     v_user := ('22222222-2222-4222-8222-' || lpad(account_no::text, 12, '0'))::uuid;
