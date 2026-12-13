@@ -1080,6 +1080,31 @@ function renderAnswer(container, text) {
     if (attachmentPreview) attachmentPreview.hidden = true;
     if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
   }
+  async function deleteNativeAttachment(uploadId) {
+    if (!uploadId || !window.ASTRAStorage || !window.ASTRASupabase || !API_URL) return;
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (token) await window.ASTRAStorage.remove(uploadId, { apiUrl: API_URL, accessToken: token });
+    } catch (error) {
+      console.warn("ASTRA could not clean up an unused native upload.", String(error?.message || error).slice(0, 120));
+    }
+  }
+  async function getNativeUploadSession(file) {
+    const identity = [file.name, file.size, file.lastModified, file.type].join("\\n");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
+    const key = "astra-upload:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    try {
+      let uploadId = localStorage.getItem(key);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId || "")) {
+        uploadId = crypto.randomUUID();
+        localStorage.setItem(key, uploadId);
+      }
+      return { uploadId, key };
+    } catch {
+      return { uploadId: crypto.randomUUID(), key: null };
+    }
+  }
   function loadScriptOnce(src, globalName) {
     if (window[globalName]) return Promise.resolve(window[globalName]);
     return new Promise((resolve, reject) => {
@@ -1523,14 +1548,17 @@ function renderAnswer(container, text) {
           return;
         }
         let nativeStorage = null;
+        let uploadSession = null;
         if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
           const session = await window.ASTRASupabase.auth.getSession();
           const token = session.data?.session?.access_token;
           if (token) {
+            uploadSession = await getNativeUploadSession(file);
             if (status) status.textContent = "SAVING ORIGINAL TO ASTRA STORAGE · 0%";
             try {
-              nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token,
+              nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
                 onProgress: progress => { if (status) status.textContent = "ASTRA STORAGE · " + progress.percent + "%"; } });
+              if (uploadSession.key) localStorage.removeItem(uploadSession.key);
             } catch (storageError) {
               if (file.size > 10 * 1024 * 1024) throw storageError;
               if (status) status.textContent = "NATIVE STORAGE OFFLINE · USING STANDARD ATTACHMENT";
@@ -1557,7 +1585,9 @@ function renderAnswer(container, text) {
         if (attachmentPreview) attachmentPreview.hidden = false;
         if (status) status.textContent = "DOCUMENT READY · ASTRA CAN READ IT";
       } catch (error) {
+        const abandonedUploadId = error?.uploadId || null;
         clearAttachment();
+        if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
         const message = String(error?.message || "COULD NOT READ THIS FILE");
         const diagnosticMarker = "Diagnostic report: ";
         const diagnosticIndex = message.indexOf(diagnosticMarker);
@@ -1580,7 +1610,11 @@ function renderAnswer(container, text) {
       }
     });
   }
-  if (removeAttachment) removeAttachment.addEventListener("click", clearAttachment);
+  if (removeAttachment) removeAttachment.addEventListener("click", () => {
+    const abandonedUploadId = activeAttachment?.nativeStorageId || null;
+    clearAttachment();
+    if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
+  });
 
   async function send(text) {
     const message = text.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
