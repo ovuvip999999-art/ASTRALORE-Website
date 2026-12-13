@@ -9,6 +9,9 @@ on:
       - "backend/wrangler.toml"
       - "backend/*.js"
       - "backend/*.mjs"
+      - "backend/storage-engine/**"
+      - "backend/migrations/**"
+      - "astra-config.js"
       - ".github/workflows/deploy-astra-preview-worker.yml"
   workflow_dispatch:
 
