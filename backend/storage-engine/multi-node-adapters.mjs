@@ -44,12 +44,17 @@ function validateNodes(nodes) {
   }).sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function sameBytes(left, right) {
+  if (!(left instanceof Uint8Array) || !(right instanceof Uint8Array) || left.byteLength !== right.byteLength) return false;
+  for (let index = 0; index < left.byteLength; index++) if (left[index] !== right[index]) return false;
+  return true;
+}
+
 /**
- * Stores every new chunk on two distinct nodes selected by deterministic
- * rendezvous hashing. Reads can recover from either replica. This is an
- * object-layer foundation only: do not activate it until metadata completion,
- * deletion, repair, capacity reservation, and node fault-domain checks are
- * integrated and tested end-to-end.
+ * Two-copy object adapter. A successful put requires write + read-back
+ * verification on both selected nodes. This adapter does not reserve durable
+ * capacity or persist replica metadata; callers must provide those controls
+ * before enabling it for production traffic.
  */
 export function createMultiNodeObjectAdapter({ nodes, legacy }) {
   const configured = validateNodes(nodes);
@@ -65,15 +70,25 @@ export function createMultiNodeObjectAdapter({ nodes, legacy }) {
 
   return Object.freeze({
     async put(key, bytes) {
-      const { uploadId } = parseObjectKey(key);
+      const { uploadId, ownerId } = parseObjectKey(key);
       if (!(bytes instanceof Uint8Array) || bytes.byteLength < 1 || bytes.byteLength > MAX_CHUNK_BYTES) {
         throw new TypeError("Invalid ASTRA storage chunk.");
       }
       const targets = replicas(uploadId);
-      const results = await Promise.allSettled(targets.map(node => node.objects.put(key, bytes)));
-      const failed = results.some(result => result.status === "rejected" || result.value === false);
-      if (failed) {
-        throw new Error("ASTRA could not verify both storage replicas; the chunk is not accepted as safely stored.");
+      const writes = await Promise.allSettled(targets.map(node => node.objects.put(key, bytes)));
+      let verified = writes.every(result => result.status === "fulfilled" && result.value !== false);
+      if (verified) {
+        const checks = await Promise.allSettled(targets.map(async node => {
+          if (!await node.objects.exists(key)) return false;
+          return sameBytes(await node.objects.get(key), bytes);
+        }));
+        verified = checks.every(result => result.status === "fulfilled" && result.value === true);
+      }
+      if (!verified) {
+        // Best-effort rollback prevents an incomplete replica pair being
+        // mistaken for a completed write. Metadata is not committed by caller.
+        await Promise.allSettled(targets.map(node => node.objects.deletePrefix(ownerId + "/" + uploadId + "/")));
+        throw new Error("ASTRA could not write and verify both storage replicas; the chunk was rejected.");
       }
       return true;
     },
@@ -118,7 +133,7 @@ export function createMultiNodeObjectAdapter({ nodes, legacy }) {
         ...configured.map(node => node.objects.deletePrefix(prefix)),
         ...(legacy ? [legacy.deletePrefix(prefix)] : [])
       ]);
-      if (results.some(result => result.status === "rejected" || result.value === false)) {
+      if (results.some(result => result.status !== "fulfilled" || result.value === false)) {
         throw new Error("ASTRA could not confirm deletion from every storage node.");
       }
       return true;
