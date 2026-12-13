@@ -28,6 +28,7 @@ on:
       - "backend/*.test.mjs"
       - "backend/browser/**"
       - "backend/migrations/**"
+      - ".github/scripts/test-astra-ai-capacity-migration.sh"
       - "backend/wrangler.toml"
       - "astra-page.js"
       - "astra-skills.js"
@@ -189,3 +190,32 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test authenticated ASTRA chat-to-image flow in Chromium
         run: node --test backend/browser/*.browser.test.mjs
+
+  ai-capacity-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Validate AI request limits and global overload cap
+        env:
+          ASTRA_TEST_DATABASE_URL: postgresql://postgres:postgres@localhost:5432/postgres
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-ai-capacity-migration.sh
