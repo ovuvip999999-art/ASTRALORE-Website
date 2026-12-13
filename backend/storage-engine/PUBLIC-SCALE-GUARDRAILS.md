@@ -13,13 +13,18 @@ Prepare ASTRA for multiple accounts and bursty public traffic without treating o
 - Account usage reports completed bytes, active upload reservations, file count, and pending upload count without exposing file names or other users' metadata.
 - Account-facing usage responses expose only a coarse global capacity state (healthy, warning, critical, or full), never exact shared capacity figures. Exact global figures remain in the operator-only authenticated storage-node health path.
 - Usage is derived from the same metadata ledger used to reserve and release capacity; deleting a file releases its reservation.
+- Free accounts have a 1,000,000,000-byte total quota; Premium accounts have a 10,000,000,000-byte total quota.
+- The existing 70,000,000-byte Free and 500,000,000-byte Premium limits remain per-file limits.
+- Native metadata reservation checks each account's total atomically, including pending uploads, before accepting a new upload.
+- Workspace displays a usage meter and cleanup alerts at 80%, 90%, and 100%; the account owner chooses which files to delete.
 
-## Alert policy to implement next
+## Alert behavior
 
-- Global storage warning at 80%, critical at 90%, and upload admission closed at 100%.
-- Per-account cleanup alerts must be based on an explicit Free/Premium total-storage allowance. The existing 70 MB Free / 500 MB Premium values are **per-file** limits, not total account quotas; do not silently reinterpret them.
-- Alerts should be persisted and deduplicated by account, alert type, and threshold crossing. A user should be able to dismiss an alert, but dismissal must not bypass upload limits.
-- No automatic deletion of user files. Cleanup suggestions must let the account owner choose what to remove.
+- Account usage warning at 80%, critical at 90%, and account uploads blocked at 100%.
+- Shared infrastructure capacity remains a separate global admission limit.
+- The current UI refreshes usage after sign-in, successful uploads, and when the user returns to the ASTRA tab.
+- No automatic deletion of user files. Cleanup suggestions direct the account owner to Workspace to choose what to remove.
+- Persisted/deduplicated cross-device notifications and a largest-files cleanup list remain follow-up work.
 
 ## Public AI traffic policy to implement next
 
@@ -36,6 +41,6 @@ Prepare ASTRA for multiple accounts and bursty public traffic without treating o
 - Expansion requires an actual provisioned disk or storage provider. Software cannot manufacture physical capacity.
 - Keep production disabled until a persistent host, backup/recovery, global quota configuration, and end-to-end tests are approved.
 
-## Unresolved product setting
+## Capacity caveat
 
-Choose total per-account storage allowances for Free and Premium. Until those are chosen, ASTRA can report usage and global capacity but must not invent per-account quota numbers or show misleading percentage-to-quota alerts.
+The native development service currently defaults to an 800,000,000-byte shared reservation ceiling. This is independent of per-account quotas and can block uploads before an account reaches its 1 GB or 10 GB allowance. A production deployment must set the global ceiling from verified persistent capacity and reserve headroom for metadata, backups, and filesystem overhead.
