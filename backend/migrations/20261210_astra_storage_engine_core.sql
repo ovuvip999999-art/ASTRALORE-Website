@@ -19,10 +19,13 @@ insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types) v
 
 create or replace function public.astra_storage_reserve_upload(p_upload_id uuid,p_file_name text,p_mime_type text,p_size_bytes bigint,p_chunk_bytes integer,p_max_reserved_bytes bigint)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public,private,auth as $$
-declare v_owner uuid:=auth.uid(); v_guard private.astra_storage_guard%rowtype; v_record private.astra_storage_files%rowtype;
+declare v_owner uuid:=auth.uid(); v_guard private.astra_storage_guard%rowtype; v_record private.astra_storage_files%rowtype; v_plan text:='free'; v_plan_limit bigint:=70000000;
 begin
  if v_owner is null then raise exception 'Authentication required'; end if;
  if p_upload_id is null or p_file_name is null or length(btrim(p_file_name)) not between 1 and 240 or p_file_name ~ '[/\\\\]' or p_mime_type is null or length(p_mime_type)>160 or p_size_bytes not between 1 and 500000000 or p_chunk_bytes<>5242880 or p_max_reserved_bytes<>800000000 then raise exception 'Invalid storage metadata'; end if;
+ select coalesce((select p.plan from public.astra_user_plans p where p.user_id=v_owner),'free') into v_plan;
+ v_plan_limit:=case when v_plan='premium' then 500000000 else 70000000 end;
+ if p_size_bytes>v_plan_limit then raise exception 'ASTRA plan file limit exceeded: % bytes allowed',v_plan_limit; end if;
  select * into v_guard from private.astra_storage_guard where singleton for update;
  if v_guard.reserved_bytes+p_size_bytes>least(v_guard.ceiling_bytes,p_max_reserved_bytes) then return jsonb_build_object('allowed',false,'error','Shared ASTRA storage capacity is full.'); end if;
  insert into private.astra_storage_files(upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count) values(p_upload_id,v_owner,btrim(p_file_name),lower(p_mime_type),p_size_bytes,p_chunk_bytes,ceil(p_size_bytes::numeric/p_chunk_bytes)::integer) returning * into v_record;
