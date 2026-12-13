@@ -107,7 +107,83 @@ begin
  v_parts:=string_to_array(p_name,'/');
  if cardinality(v_parts)<>3 or v_parts[1]<>auth.uid()::text
    or v_parts[2] !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+   or v_parts[3] !~ '^[0-9]{4} then return false; end if;
+ v_chunk:=v_parts[3]::integer;
+ select exists(select 1 from private.astra_storage_files f
+   where f.owner_id=auth.uid() and f.upload_id=v_parts[2]::uuid
+   and v_chunk<f.chunk_count and (p_mode<>'write' or f.status='uploading'))
+ into v_allowed;
+ return v_allowed;
+exception when others then return false;
+end $$;
+revoke all on function public.astra_storage_object_access(text,text) from public,anon;
+grant execute on function public.astra_storage_object_access(text,text) to authenticated;
+
+drop policy if exists "ASTRA storage core upload own chunks" on storage.objects;
+create policy "ASTRA storage core upload own chunks" on storage.objects for insert to authenticated
+with check(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'write'));
+drop policy if exists "ASTRA storage core read own chunks" on storage.objects;
+create policy "ASTRA storage core read own chunks" on storage.objects for select to authenticated
+using(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'read'));
+drop policy if exists "ASTRA storage core delete own chunks" on storage.objects;
+create policy "ASTRA storage core delete own chunks" on storage.objects for delete to authenticated
+using(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'delete'));
+comment on table private.astra_storage_files is 'ASTRA logical file metadata; physical chunk objects use replaceable adapters.';
+
+create or replace function public.astra_storage_release_upload(p_upload_id uuid) returns boolean language plpgsql security definer set search_path=pg_catalog,public,private,auth as $$
+declare v_record private.astra_storage_files%rowtype;
+begin
+ if auth.uid() is null then raise exception 'Authentication required'; end if;
+ select * into v_record from private.astra_storage_files where upload_id=p_upload_id and owner_id=auth.uid() for update;
+ if not found then return false; end if;
+ if exists(select 1 from storage.objects where bucket_id='astra-storage-core' and name like auth.uid()::text || '/' || p_upload_id::text || '/%') then return false; end if;
+ delete from private.astra_storage_files where upload_id=p_upload_id and owner_id=auth.uid();
+ update private.astra_storage_guard set reserved_bytes=greatest(0,reserved_bytes-v_record.size_bytes),updated_at=now() where singleton; return true;
+end $$;
+
+revoke all on function public.astra_storage_reserve_upload(uuid,text,text,bigint,integer,bigint) from public,anon;
+revoke all on function public.astra_storage_get_upload(uuid) from public,anon;
+revoke all on function public.astra_storage_record_chunk(uuid,integer,text) from public,anon;
+revoke all on function public.astra_storage_complete_upload(uuid,text) from public,anon;
+revoke all on function public.astra_storage_release_upload(uuid) from public,anon;
+grant execute on function public.astra_storage_reserve_upload(uuid,text,text,bigint,integer,bigint) to authenticated;
+grant execute on function public.astra_storage_get_upload(uuid) to authenticated;
+grant execute on function public.astra_storage_record_chunk(uuid,integer,text) to authenticated;
+grant execute on function public.astra_storage_complete_upload(uuid,text) to authenticated;
+grant execute on function public.astra_storage_release_upload(uuid) to authenticated;
+
+create or replace function public.astra_storage_object_access(p_name text,p_mode text)
+returns boolean language plpgsql security definer
+set search_path=pg_catalog,public,private,auth,storage as $$
+declare v_parts text[]; v_chunk integer; v_allowed boolean;
+begin
+ if auth.uid() is null or p_name is null or p_mode not in ('write','read','delete') then return false; end if;
+ v_parts:=string_to_array(p_name,'/');
+ if cardinality(v_parts)<>3 or v_parts[1]<>auth.uid()::text
+   or v_parts[2] !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
    or v_parts[3] !~ '^\d{4}$' then return false; end if;
+ v_chunk:=v_parts[3]::integer;
+ select exists(select 1 from private.astra_storage_files f
+   where f.owner_id=auth.uid() and f.upload_id=v_parts[2]::uuid
+   and v_chunk<f.chunk_count and (p_mode<>'write' or f.status='uploading'))
+ into v_allowed;
+ return v_allowed;
+exception when others then return false;
+end $$;
+revoke all on function public.astra_storage_object_access(text,text) from public,anon;
+grant execute on function public.astra_storage_object_access(text,text) to authenticated;
+
+drop policy if exists "ASTRA storage core upload own chunks" on storage.objects;
+create policy "ASTRA storage core upload own chunks" on storage.objects for insert to authenticated
+with check(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'write'));
+drop policy if exists "ASTRA storage core read own chunks" on storage.objects;
+create policy "ASTRA storage core read own chunks" on storage.objects for select to authenticated
+using(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'read'));
+drop policy if exists "ASTRA storage core delete own chunks" on storage.objects;
+create policy "ASTRA storage core delete own chunks" on storage.objects for delete to authenticated
+using(bucket_id='astra-storage-core' and public.astra_storage_object_access(name,'delete'));
+comment on table private.astra_storage_files is 'ASTRA logical file metadata; physical chunk objects use replaceable adapters.';
+ then return false; end if;
  v_chunk:=v_parts[3]::integer;
  select exists(select 1 from private.astra_storage_files f
    where f.owner_id=auth.uid() and f.upload_id=v_parts[2]::uuid
