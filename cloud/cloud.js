@@ -70,7 +70,7 @@ async function uploadFiles(files){
    await window.ASTRAStorage.upload(file,{...options,onProgress:p=>{fill.style.width=p.percent+"%";setMessage("Uploading "+file.name+" · "+p.percent+"%");}});
    setMessage(file.name+" uploaded successfully.");
   }
-  await refresh();
+  busy=false;await refresh();
  }catch(e){setMessage(e.message||"Upload failed. You can retry after checking your connection and storage quota.");}
  finally{busy=false;input.value="";setTimeout(()=>{progress.hidden=true;fill.style.width="0%";},900);}
 }
@@ -85,6 +85,7 @@ function init(){
  $("mode-toggle").addEventListener("click",()=>{creating=!creating;$("auth-title").textContent=creating?"Create account":"Sign in";$("auth-submit").textContent=creating?"Create account":"Sign in";$("mode-toggle").textContent=creating?"Already have an account? Sign in":"Need an account? Create one";$("password").autocomplete=creating?"new-password":"current-password";});
  $("signout").addEventListener("click",async()=>{const {error}=await client.auth.signOut();if(error)setMessage(error.message);else setSignedIn(null);});
  $("file-input").addEventListener("change",event=>void uploadFiles(Array.from(event.target.files||[])));
+ document.addEventListener("visibilitychange",()=>{if(!document.hidden&&user)void refresh();});
 }
 init();
 })();
