@@ -1090,8 +1090,8 @@ function renderAnswer(container, text) {
       console.warn("ASTRA could not clean up an unused native upload.", String(error?.message || error).slice(0, 120));
     }
   }
-  async function getNativeUploadSession(file) {
-    const identity = [file.name, file.size, file.lastModified, file.type].join("\\n");
+  async function getNativeUploadSession(file, ownerId) {
+    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\\n");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
     const key = "astra-upload:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
     try {
@@ -1532,6 +1532,8 @@ function renderAnswer(container, text) {
         clearAttachment();
         return;
       }
+      let nativeStorage = null;
+      let uploadSession = null;
       try {
         if (isImage) {
           const reader = new FileReader();
@@ -1547,13 +1549,11 @@ function renderAnswer(container, text) {
           reader.readAsDataURL(file);
           return;
         }
-        let nativeStorage = null;
-        let uploadSession = null;
         if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
           const session = await window.ASTRASupabase.auth.getSession();
           const token = session.data?.session?.access_token;
           if (token) {
-            uploadSession = await getNativeUploadSession(file);
+            uploadSession = await getNativeUploadSession(file, session.data?.session?.user?.id);
             if (status) status.textContent = "SAVING ORIGINAL TO ASTRA STORAGE · 0%";
             try {
               nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
@@ -1585,7 +1585,7 @@ function renderAnswer(container, text) {
         if (attachmentPreview) attachmentPreview.hidden = false;
         if (status) status.textContent = "DOCUMENT READY · ASTRA CAN READ IT";
       } catch (error) {
-        const abandonedUploadId = error?.uploadId || null;
+        const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
         clearAttachment();
         if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
         const message = String(error?.message || "COULD NOT READ THIS FILE");
