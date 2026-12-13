@@ -1677,6 +1677,7 @@ function renderAnswer(container, text) {
                   onProgress: progress => { if (status) status.textContent = "ASTRA IMAGE STORAGE · " + progress.percent + "%"; }
                 });
                 if (uploadSession.key) localStorage.removeItem(uploadSession.key);
+                refreshStorageQuota();
               } catch (storageError) {
                 if (file.size > 10 * 1024 * 1024) throw storageError;
                 if (status) status.textContent = "NATIVE STORAGE OFFLINE · PREPARING AI PREVIEW";
@@ -1710,6 +1711,7 @@ function renderAnswer(container, text) {
               nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
                 onProgress: progress => { if (status) status.textContent = "ASTRA STORAGE · " + progress.percent + "%"; } });
               if (uploadSession.key) localStorage.removeItem(uploadSession.key);
+              refreshStorageQuota();
             } catch (storageError) {
               if (file.size > 10 * 1024 * 1024) throw storageError;
               if (status) status.textContent = "NATIVE STORAGE OFFLINE · USING STANDARD ATTACHMENT";
@@ -2447,6 +2449,7 @@ function renderAnswer(container, text) {
     }
   });
 
+  window.addEventListener("focus", () => { if (signedIn) refreshStorageQuota(); });
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
@@ -2460,6 +2463,7 @@ function renderAnswer(container, text) {
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
+      if (storageQuotaPanel) storageQuotaPanel.hidden = true;
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
