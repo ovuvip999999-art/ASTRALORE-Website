@@ -170,8 +170,6 @@ begin
 end
 $expiry$;
 reset role;
-SQL
-
 
 insert into private.astra_ai_inference_queue(request_id,user_id,status,created_at)
 values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','66666666-6666-4666-8666-666666666666','queued',clock_timestamp()-interval '3 minutes')
@@ -193,5 +191,6 @@ begin
   end if;
 end
 $verify_stale$;
+SQL
 
 echo "ASTRA AI FIFO queue, concurrency slots, owner isolation, lease renewal/release and expiry recovery: PASS"
