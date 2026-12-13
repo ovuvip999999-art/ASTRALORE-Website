@@ -45,6 +45,7 @@ create policy "ASTRA generated assets remain server private" on storage.objects
 
 \i backend/migrations/20261213_astra_cloud_storage_provider.sql
 \i backend/migrations/20261213_astra_cloud_storage_upload_verification.sql
+\i backend/migrations/20261213_astra_storage_rpc_private_schema_execution_fix.sql
 
 do $$
 begin
@@ -57,6 +58,16 @@ begin
   end if;
   if not exists(select 1 from pg_policies where schemaname='storage' and tablename='objects' and policyname='ASTRA storage core read own chunks') then
     raise exception 'Owner-scoped read policy missing';
+  end if;
+  if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+      where n.nspname='public' and p.proname like 'astra_storage_%' and not p.prosecdef) <> 8 then
+    raise exception 'All eight public storage RPCs must execute as their trusted owner';
+  end if;
+  if has_function_privilege('anon','public.astra_storage_get_usage()','EXECUTE') then
+    raise exception 'Anonymous role must not execute storage usage RPC';
+  end if;
+  if not has_function_privilege('authenticated','public.astra_storage_get_usage()','EXECUTE') then
+    raise exception 'Authenticated role must execute storage usage RPC';
   end if;
 end
 $$;
