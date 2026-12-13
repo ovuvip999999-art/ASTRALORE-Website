@@ -47,6 +47,25 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
   }
   return Object.freeze({
     limits: Object.freeze({ chunkBytes, maxFileBytes, maxReservedBytes }),
+    async getUsage(ownerId) {
+      assertUuid(ownerId, "owner ID");
+      if (typeof metadata.getUsage !== "function" || typeof metadata.getCapacity !== "function") {
+        throw new Error("Storage metadata adapter does not support usage reporting.");
+      }
+      const [account, global] = await Promise.all([
+        metadata.getUsage(ownerId),
+        metadata.getCapacity()
+      ]);
+      return Object.freeze({
+        account,
+        global: {
+          reservedBytes: global.reservedBytes,
+          maxReservedBytes: global.maxReservedBytes,
+          availableReservedBytes: global.availableReservedBytes,
+          utilization: global.maxReservedBytes > 0 ? global.reservedBytes / global.maxReservedBytes : 1
+        }
+      });
+    },
     async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream" }) {
       assertUuid(ownerId, "owner ID"); assertUuid(uploadId, "upload ID");
       if (typeof fileName !== "string" || !fileName.trim() || fileName.length > 240 || /[/\\\\]/.test(fileName)) throw new TypeError("Invalid file name.");
