@@ -86,3 +86,51 @@ test("Worker gateway streams a complete Free upload through the native node", as
   assert.equal(downloaded.status, 200);
   assert.deepEqual([...new Uint8Array(await downloaded.arrayBuffer())], [1,2,3,4,5,6]);
 });
+
+test("Worker usage endpoint returns the signed-in account's usage and global capacity", async t => {
+  const { invoke } = await fixture(t, "free");
+  const created = await invoke("POST", "/storage/uploads/" + upload, {
+    fileName: "usage.bin", sizeBytes: 9, mimeType: "application/octet-stream"
+  });
+  assert.equal(created.status, 201);
+
+  const response = await invoke("GET", "/storage/usage");
+  assert.equal(response.status, 200);
+  const usage = await response.json();
+  assert.equal(usage.account.ownerId, owner);
+  assert.equal(usage.account.pendingUploadCount, 1);
+  assert.equal(usage.account.totalAccountedBytes, 9);
+  assert.equal(usage.global.state, "healthy");
+  assert.equal(usage.global.uploadAvailable, true);
+  assert.equal(usage.quota.limitBytes, 1_000_000_000);
+  assert.equal(usage.quota.alert, "healthy");
+  assert.equal(usage.plan, "free");
+  assert.equal("reservedBytes" in usage.global, false);
+  assert.equal("files" in usage.account, false);
+});
+
+test("Worker reports the Premium 10 GB account allowance separately from the 500 MB file limit", async t => {
+  const { invoke } = await fixture(t, "premium");
+  const response = await invoke("GET", "/storage/usage");
+  assert.equal(response.status, 200);
+  const usage = await response.json();
+  assert.equal(usage.plan, "premium");
+  assert.equal(usage.quota.limitBytes, 10_000_000_000);
+  assert.equal(usage.quota.usedBytes, 0);
+  assert.equal(usage.quota.alert, "healthy");
+});
+
+test("Worker file listing returns only the signed-in account's stored metadata", async t => {
+  const { invoke } = await fixture(t, "free");
+  const created = await invoke("POST", "/storage/uploads/" + upload, {
+    fileName: "workspace-note.txt", sizeBytes: 8, mimeType: "text/plain"
+  });
+  assert.equal(created.status, 201);
+  const response = await invoke("GET", "/storage/files");
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.plan, "free");
+  assert.equal(result.files.length, 1);
+  assert.equal(result.files[0].fileName, "workspace-note.txt");
+  assert.equal("ownerId" in result.files[0], false);
+});

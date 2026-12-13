@@ -4,6 +4,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MAX_CHUNK_BYTES = 5 * 1024 * 1024;
 const FREE_FILE_LIMIT = 70_000_000;
 const PREMIUM_FILE_LIMIT = 500_000_000;
+const FREE_ACCOUNT_QUOTA = 1_000_000_000;
+const PREMIUM_ACCOUNT_QUOTA = 10_000_000_000;
 
 function reply(value, status, origin, extra = {}) {
   return new Response(JSON.stringify(value), {
@@ -43,7 +45,7 @@ async function readBounded(request, limit) {
   for (const chunk of chunks) { output.set(chunk, offset); offset += chunk.byteLength; }
   return output;
 }
-async function planFileLimit({ env, authorization, userId, fetchImpl }) {
+async function accountStorageLimits({ env, authorization, userId, fetchImpl }) {
   const base = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!base || !env.SUPABASE_ANON_KEY) throw Object.assign(new Error("ASTRA account plan verification is not configured."), { status: 503 });
   const query = new URLSearchParams({ select: "plan", user_id: "eq." + userId, limit: "1" });
@@ -53,7 +55,12 @@ async function planFileLimit({ env, authorization, userId, fetchImpl }) {
   if (!response.ok) throw Object.assign(new Error("ASTRA could not verify this account's storage plan."), { status: 503 });
   const rows = await response.json();
   if (!Array.isArray(rows)) throw Object.assign(new Error("ASTRA account plan response is invalid."), { status: 503 });
-  return rows[0]?.plan === "premium" ? PREMIUM_FILE_LIMIT : FREE_FILE_LIMIT;
+  const premium = rows[0]?.plan === "premium";
+  return {
+    fileLimitBytes: premium ? PREMIUM_FILE_LIMIT : FREE_FILE_LIMIT,
+    accountLimitBytes: premium ? PREMIUM_ACCOUNT_QUOTA : FREE_ACCOUNT_QUOTA,
+    plan: premium ? "premium" : "free"
+  };
 }
 
 export async function handleStorageNodeRequest({ request, env, user, origin, authorization, fetchImpl = fetch }) {
@@ -67,6 +74,38 @@ export async function handleStorageNodeRequest({ request, env, user, origin, aut
     return reply({ error: "Sign in to your ASTRA account." }, 401, origin);
   }
   const url = new URL(request.url);
+  if (url.pathname === "/storage/usage") {
+    if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405, origin);
+    try {
+      const limits = await accountStorageLimits({ env, authorization, userId: user.id, fetchImpl });
+      const client = await createStorageNodeClient({
+        baseUrl: env.ASTRA_STORAGE_NODE_URL,
+        secret: env.ASTRA_STORAGE_NODE_SECRET,
+        ownerId: user.id,
+        fetchImpl
+      });
+      return reply({ ...(await client.usage(limits.accountLimitBytes)), plan: limits.plan }, 200, origin);
+    } catch (error) {
+      const status = error?.status || 502;
+      return reply({ error: status === 502 ? "ASTRA storage usage is temporarily unavailable." : error.message }, status, origin);
+    }
+  }
+  if (url.pathname === "/storage/files") {
+    if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405, origin);
+    try {
+      const limits = await accountStorageLimits({ env, authorization, userId: user.id, fetchImpl });
+      const client = await createStorageNodeClient({
+        baseUrl: env.ASTRA_STORAGE_NODE_URL,
+        secret: env.ASTRA_STORAGE_NODE_SECRET,
+        ownerId: user.id,
+        fetchImpl
+      });
+      return reply({ ...(await client.files()), plan: limits.plan }, 200, origin);
+    } catch (error) {
+      const status = error?.status || 502;
+      return reply({ error: status === 502 ? "ASTRA file list is temporarily unavailable." : error.message }, status, origin);
+    }
+  }
   const match = url.pathname.match(/^\/storage\/uploads\/([0-9a-f-]{36})(?:\/(chunks\/(\d+)|resume|complete))?$/i);
   if (!match || !UUID.test(match[1])) return reply({ error: "Invalid storage route." }, 404, origin);
   const uploadId = match[1];
@@ -90,11 +129,14 @@ export async function handleStorageNodeRequest({ request, env, user, origin, aut
       catch { return reply({ error: "Invalid storage upload request." }, 400, origin); }
       if (!input || typeof input.fileName !== "string" || !Number.isSafeInteger(input.sizeBytes) ||
           typeof input.mimeType !== "string") return reply({ error: "Invalid storage upload metadata." }, 400, origin);
-      const maximum = await planFileLimit({ env, authorization, userId: user.id, fetchImpl });
-      if (input.sizeBytes < 1 || input.sizeBytes > maximum) {
-        return reply({ error: "This file exceeds your plan's " + Math.floor(maximum / 1_000_000) + " MB per-file limit." }, 413, origin);
+      const limits = await accountStorageLimits({ env, authorization, userId: user.id, fetchImpl });
+      if (input.sizeBytes < 1 || input.sizeBytes > limits.fileLimitBytes) {
+        return reply({ error: "This file exceeds your plan's " + Math.floor(limits.fileLimitBytes / 1_000_000) + " MB per-file limit." }, 413, origin);
       }
-      return reply(await client.createUpload({ uploadId, fileName: input.fileName, sizeBytes: input.sizeBytes, mimeType: input.mimeType }), 201, origin);
+      return reply(await client.createUpload({
+        uploadId, fileName: input.fileName, sizeBytes: input.sizeBytes,
+        mimeType: input.mimeType, accountLimitBytes: limits.accountLimitBytes
+      }), 201, origin);
     }
     if (request.method === "PUT" && action.startsWith("chunks/")) {
       const bytes = await readBounded(request, MAX_CHUNK_BYTES);

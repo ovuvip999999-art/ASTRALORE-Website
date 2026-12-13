@@ -47,11 +47,47 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
   }
   return Object.freeze({
     limits: Object.freeze({ chunkBytes, maxFileBytes, maxReservedBytes }),
-    async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream" }) {
+    async getUsage(ownerId, accountLimitBytes = maxReservedBytes) {
+      assertUuid(ownerId, "owner ID");
+      if (typeof metadata.getUsage !== "function" || typeof metadata.getCapacity !== "function") {
+        throw new Error("Storage metadata adapter does not support usage reporting.");
+      }
+      if (!Number.isSafeInteger(accountLimitBytes) || accountLimitBytes < 1) throw new TypeError("Invalid account storage quota.");
+      const [account, global] = await Promise.all([
+        metadata.getUsage(ownerId),
+        metadata.getCapacity()
+      ]);
+      const utilization = global.maxReservedBytes > 0 ? global.reservedBytes / global.maxReservedBytes : 1;
+      const state = utilization >= 1 ? "full"
+        : utilization >= 0.9 ? "critical"
+          : utilization >= 0.8 ? "warning" : "healthy";
+      return Object.freeze({
+        account,
+        // Ordinary accounts receive only a coarse capacity state. Exact shared
+        // capacity figures remain internal to the operator/admin monitoring path.
+        quota: {
+          limitBytes: accountLimitBytes,
+          usedBytes: account.totalAccountedBytes,
+          remainingBytes: Math.max(0, accountLimitBytes - account.totalAccountedBytes),
+          utilization: accountLimitBytes > 0 ? account.totalAccountedBytes / accountLimitBytes : 1,
+          alert: account.totalAccountedBytes >= accountLimitBytes ? "full"
+            : account.totalAccountedBytes / accountLimitBytes >= 0.9 ? "critical"
+              : account.totalAccountedBytes / accountLimitBytes >= 0.8 ? "warning" : "healthy"
+        },
+        global: { state, uploadAvailable: utilization < 1 }
+      });
+    },
+    async listFiles(ownerId) {
+      assertUuid(ownerId, "owner ID");
+      if (typeof metadata.listFiles !== "function") throw new Error("Storage metadata adapter does not support file listing.");
+      return metadata.listFiles(ownerId);
+    },
+    async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream", accountLimitBytes = maxReservedBytes }) {
       assertUuid(ownerId, "owner ID"); assertUuid(uploadId, "upload ID");
       if (typeof fileName !== "string" || !fileName.trim() || fileName.length > 240 || /[/\\\\]/.test(fileName)) throw new TypeError("Invalid file name.");
       if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxFileBytes) throw new RangeError("File size is outside the configured limit.");
       if (typeof mimeType !== "string" || !mimeType.trim() || mimeType.length > 160) throw new TypeError("Invalid MIME type.");
+      if (!Number.isSafeInteger(accountLimitBytes) || accountLimitBytes < 1) throw new TypeError("Invalid account storage quota.");
       const normalizedName = fileName.trim();
       const normalizedMime = mimeType.toLowerCase();
       const existing = await metadata.get(ownerId, uploadId);
@@ -62,8 +98,9 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
         return Object.freeze({ uploadId, chunkBytes: existing.chunkBytes, chunkCount: existing.chunkCount, sizeBytes, status: existing.status });
       }
       const record = { ownerId, uploadId, fileName: normalizedName, mimeType: normalizedMime, sizeBytes, chunkBytes, chunkCount: Math.ceil(sizeBytes / chunkBytes), chunkHashes: {}, status: "uploading", createdAt: new Date().toISOString() };
-      const reserved = await metadata.reserve(record, maxReservedBytes);
-      if (!reserved) throw new RangeError("Shared storage capacity is full.");
+      const reserved = await metadata.reserve(record, maxReservedBytes, accountLimitBytes);
+      if (reserved === "account-quota") throw Object.assign(new RangeError("Your ASTRA account storage quota is full. Delete files you no longer need to upload more."), { status: 413, code: "ACCOUNT_STORAGE_QUOTA" });
+      if (!reserved) throw Object.assign(new RangeError("Shared storage capacity is full."), { status: 507, code: "SHARED_STORAGE_CAPACITY" });
       return Object.freeze({ uploadId, chunkBytes, chunkCount: record.chunkCount, sizeBytes, status: "uploading" });
     },
     async writeChunk({ ownerId, uploadId, index, bytes }) {

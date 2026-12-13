@@ -16,7 +16,7 @@
       <button class="nav-item" data-view="tasks"><span>☑</span> Tasks</button>
       <button class="nav-item" data-view="notes"><span>▤</span> Notes</button>
       <div class="sidebar-bottom">
-        <div class="storage-status" id="cloud-status" role="status"><i></i><span>Local only · sign in to sync</span></div><div class="storage-status quota-status" id="cloud-quota" aria-live="polite">Cloud quota: 70 MB free / 500 MB premium</div>
+        <div class="storage-status" id="cloud-status" role="status"><i></i><span>Local only · sign in to sync</span></div><div class="storage-status quota-status" id="cloud-quota" aria-live="polite">Workspace backup quota · separate from uploaded-file storage</div>
         <button id="account-btn" class="subtle-btn">Sign in to ASTRA</button>
         <button id="cloud-save-btn" class="subtle-btn" disabled>Save to cloud</button>
         <button id="cloud-load-btn" class="subtle-btn" disabled>Load cloud copy</button>
@@ -31,6 +31,12 @@
         <div class="top-actions"><label class="search"><span>⌕</span><input id="global-search" type="search" placeholder="Search projects, tasks, notes…" aria-label="Search workspace"></label><button id="quick-add" class="primary-btn">＋ Quick add</button></div>
       </header>
       <section id="view-root" aria-live="polite"></section>
+      <section class="storage-manager panel" id="astra-file-storage" aria-labelledby="astra-file-storage-title" hidden>
+        <div class="storage-manager-head"><div><div class="eyebrow">ASTRA CLOUD · PRIVATE FILES</div><h2 id="astra-file-storage-title">Your uploaded files</h2></div><span id="astra-file-storage-plan" class="muted">Checking quota…</span></div>
+        <div class="storage-manager-track"><span id="astra-file-storage-fill"></span></div>
+        <p id="astra-file-storage-message" class="muted" role="status" aria-live="polite">Checking your storage usage…</p>
+        <div id="astra-file-storage-list" class="storage-file-list"></div>
+      </section>
       <footer>ASTRA LIVE WORKSPACE <span>·</span> Local backup is always available; cloud sync requires an enabled account database.</footer>
     </main>
   </div>
@@ -38,6 +44,7 @@
   <dialog id="account-dialog"><form id="account-form"><div class="dialog-head"><div><div class="eyebrow">ASTRALORE CLOUD ACCOUNT</div><h2>Workspace sync</h2></div><button type="button" id="account-close" class="icon-btn" aria-label="Close">×</button></div><p class="muted">Sign in with your existing ASTRA account. Your workspace is private to your account; cloud access is protected by Supabase row-level security.</p><div class="field"><label for="account-email">Email</label><input id="account-email" type="email" autocomplete="username" required></div><div class="field"><label for="account-password">Password</label><input id="account-password" type="password" autocomplete="current-password" minlength="8" required></div><div class="dialog-actions"><button type="button" id="account-signout" class="subtle-btn" hidden>Sign out</button><button type="button" id="account-signin" class="primary-btn">Sign in</button><button type="button" id="account-signup" class="subtle-btn">Create account</button></div><p id="account-message" class="account-message" role="status" aria-live="polite"></p></form></dialog>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../astra-config.js"></script>
+  <script src="../astra-storage-client.js?v=1.2"></script>
   <script src="./workspace-core.js"></script>
   <script src="./workspace.js"></script>
   <script src="./workspace-cloud-store.js"></script>

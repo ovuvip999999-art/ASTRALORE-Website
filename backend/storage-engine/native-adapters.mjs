@@ -96,10 +96,15 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
     state = next;
   }
   const metadata = {
-    reserve(record, ceiling) {
+    reserve(record, ceiling, accountLimitBytes = maxReservedBytes) {
       return exclusive(async () => {
         if (ceiling !== maxReservedBytes) throw new Error("Storage quota configuration mismatch.");
+        if (!Number.isSafeInteger(accountLimitBytes) || accountLimitBytes < 1) throw new Error("Invalid account storage quota.");
         if (state.files[record.uploadId]) throw Object.assign(new Error("Upload ID already exists."), { status: 409 });
+        const accountReserved = Object.values(state.files)
+          .filter(item => item.ownerId === record.ownerId)
+          .reduce((sum, item) => sum + item.sizeBytes, 0);
+        if (accountReserved + record.sizeBytes > accountLimitBytes) return "account-quota";
         if (state.reservedBytes + record.sizeBytes > maxReservedBytes) return false;
         const next = clone(state);
         next.files[record.uploadId] = clone(record);
@@ -113,6 +118,41 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
         const record = state.files[uploadId];
         return record?.ownerId === ownerId ? clone(record) : null;
       });
+    },
+    getUsage(ownerId) {
+      return exclusive(async () => {
+        const files = Object.values(state.files).filter(record => record.ownerId === ownerId);
+        const completedBytes = files.filter(record => record.status === "complete").reduce((sum, record) => sum + record.sizeBytes, 0);
+        const pendingBytes = files.filter(record => record.status !== "complete").reduce((sum, record) => sum + record.sizeBytes, 0);
+        return {
+          ownerId,
+          fileCount: files.filter(record => record.status === "complete").length,
+          pendingUploadCount: files.filter(record => record.status !== "complete").length,
+          usedBytes: completedBytes,
+          reservedBytes: pendingBytes,
+          totalAccountedBytes: completedBytes + pendingBytes
+        };
+      });
+    },
+    getCapacity() {
+      return exclusive(async () => ({
+        reservedBytes: state.reservedBytes,
+        maxReservedBytes,
+        availableReservedBytes: Math.max(0, maxReservedBytes - state.reservedBytes)
+      }));
+    },
+    listFiles(ownerId) {
+      return exclusive(async () => Object.values(state.files)
+        .filter(record => record.ownerId === ownerId)
+        .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+        .map(record => ({
+          uploadId: record.uploadId,
+          fileName: record.fileName,
+          mimeType: record.mimeType,
+          sizeBytes: record.sizeBytes,
+          status: record.status,
+          createdAt: record.createdAt
+        })));
     },
     listForCleanup(cutoffIso, limit = 100) {
       return exclusive(async () => Object.values(state.files)

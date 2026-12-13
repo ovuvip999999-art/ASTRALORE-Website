@@ -13,6 +13,7 @@ import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryp
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
+import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -700,8 +701,11 @@ export default {
       }
     }
 
-    if (requestUrl.pathname.startsWith("/storage/uploads/")) {
-      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
+    if (requestUrl.pathname === "/storage/usage" || requestUrl.pathname === "/storage/files" || requestUrl.pathname.startsWith("/storage/uploads/")) {
+      if ((requestUrl.pathname === "/storage/usage" || requestUrl.pathname === "/storage/files") && request.method !== "GET") {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      if (requestUrl.pathname.startsWith("/storage/uploads/") && !["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
         return json({ error: "Method not allowed." }, 405, origin);
       }
       const authorization = request.headers.get("Authorization") || "";
@@ -824,6 +828,32 @@ export default {
     if (!authenticatedUser) {
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
+
+    // Durable account and global request budgets protect the shared AI endpoint.
+    // Fail closed if the Postgres limiter is unavailable or its migration is missing.
+    const capacity = await consumeAstraAiCapacity({ env, authorization });
+    if (!capacity.allowed) {
+      if (capacity.status === 429) {
+        return new Response(JSON.stringify({
+          error: capacity.error,
+          retryAfterSeconds: capacity.retryAfterSeconds,
+          scope: capacity.scope
+        }), {
+          status: 429,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Retry-After": String(capacity.retryAfterSeconds || 60),
+            "Vary": "Origin"
+          }
+        });
+      }
+      return json({ error: capacity.error }, 503, origin);
+    }
+
     // Job creation must use the natural-language chat path above, which enforces
     // project-owner access, prompt moderation, model-catalog policy and quota.
     // The public queue action is intentionally limited to status/cancel/asset retrieval.

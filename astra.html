@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=33.0">
+  <link rel="stylesheet" href="astra-page.css?v=34.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -63,6 +63,15 @@
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
         <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
       </a>
+      <section class="astra-storage-quota" id="astraStorageQuotaPanel" aria-live="polite" hidden>
+        <div class="astra-storage-quota-heading">
+          <strong id="astraStorageQuotaTitle">ASTRA STORAGE</strong>
+          <button type="button" id="astraStorageQuotaDismiss" aria-label="Dismiss storage notice">×</button>
+        </div>
+        <div class="astra-storage-quota-track"><span id="astraStorageQuotaFill"></span></div>
+        <p id="astraStorageQuotaMessage">Checking your storage…</p>
+        <a href="/workspace/" target="_blank" rel="noopener noreferrer">MANAGE FILES ↗</a>
+      </section>
 
       <div class="sidebar-controls" aria-label="Appearance and account controls">
         <div class="sidebar-controls-label">PREFERENCES & ACCOUNT</div>
@@ -394,8 +403,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
-  <script src="astra-storage-client.js?v=1.1"></script>
-  <script src="astra-page.js?v=25.0"></script>
+  <script src="astra-storage-client.js?v=1.2"></script>
+  <script src="astra-page.js?v=26.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>

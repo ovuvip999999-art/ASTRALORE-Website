@@ -101,3 +101,17 @@ test("storage node rejects replayed signed requests", async t => {
 test("storage node rejects short shared secrets", async () => {
   await assert.rejects(createAstraStorageNode({ dataDir: "/tmp/unused-astra-node", secret: "short" }), /at least 32 bytes/);
 });
+
+test("storage node lists only the authenticated owner's file metadata", async t => {
+  const { baseUrl } = await fixture(t);
+  const ownerClient = await createStorageNodeClient({ baseUrl, secret, ownerId: owner });
+  const otherClient = await createStorageNodeClient({ baseUrl, secret, ownerId: other });
+  await ownerClient.createUpload({ uploadId: upload, fileName: "private-report.pdf", sizeBytes: 17 });
+  const own = await ownerClient.files();
+  const theirs = await otherClient.files();
+  assert.equal(own.files.length, 1);
+  assert.equal(own.files[0].fileName, "private-report.pdf");
+  assert.equal(own.files[0].sizeBytes, 17);
+  assert.equal(theirs.files.length, 0);
+  assert.equal("ownerId" in own.files[0], false);
+});

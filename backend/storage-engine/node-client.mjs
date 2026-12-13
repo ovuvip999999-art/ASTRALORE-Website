@@ -32,8 +32,15 @@ export async function createStorageNodeClient({ baseUrl, secret, ownerId, fetchI
     async health() {
       return (await request("GET", "/health")).json();
     },
-    async createUpload({ uploadId, fileName, sizeBytes, mimeType }) {
-      const body = encoder.encode(JSON.stringify({ fileName, sizeBytes, mimeType }));
+    async usage(accountLimitBytes) {
+      const query = new URLSearchParams({ accountLimitBytes: String(accountLimitBytes) });
+      return (await request("GET", "/v1/usage?" + query)).json();
+    },
+    async files() {
+      return (await request("GET", "/v1/files")).json();
+    },
+    async createUpload({ uploadId, fileName, sizeBytes, mimeType, accountLimitBytes }) {
+      const body = encoder.encode(JSON.stringify({ fileName, sizeBytes, mimeType, accountLimitBytes }));
       return (await request("POST", "/v1/uploads/" + uploadId, body, { "content-type": "application/json" })).json();
     },
     async writeChunk({ uploadId, index, bytes }) {

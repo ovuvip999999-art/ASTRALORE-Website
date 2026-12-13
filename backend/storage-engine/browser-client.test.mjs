@@ -74,3 +74,37 @@ test("browser client exposes authenticated deletion for abandoned uploads", asyn
   assert.equal(result.deleted, true);
   assert.deepEqual(request, { path: "/storage/uploads/" + uploadId, method: "DELETE" });
 });
+
+test("browser client fetches authenticated account storage usage", async () => {
+  let observed;
+  const usage = {
+    account: { fileCount: 2, pendingUploadCount: 1, usedBytes: 1200, reservedBytes: 300, totalAccountedBytes: 1500 },
+    quota: { limitBytes: 1_000_000_000, usedBytes: 1500, remainingBytes: 999_998_500, utilization: 0.0000015, alert: "healthy" },
+    global: { state: "healthy", uploadAvailable: true }
+  };
+  const storage = loadClient(async (input, init = {}) => {
+    const url = new URL(input);
+    observed = { path: url.pathname, method: init.method || "GET", authorization: init.headers?.Authorization };
+    return Response.json(usage);
+  });
+  const result = await storage.getUsage({ apiUrl: "https://worker.test", accessToken: "account-token" });
+  assert.equal(observed.path, "/storage/usage");
+  assert.equal(observed.method, "GET");
+  assert.equal(observed.authorization, "Bearer account-token");
+  assert.equal(result.account.totalAccountedBytes, 1500);
+  assert.equal(result.quota.limitBytes, 1_000_000_000);
+  assert.equal(result.global.state, "healthy");
+});
+
+test("browser client retrieves private stored-file metadata", async () => {
+  let observed;
+  const storage = loadClient(async (input, init = {}) => {
+    observed = { path: new URL(input).pathname, method: init.method || "GET", authorization: init.headers?.Authorization };
+    return Response.json({ files: [{ uploadId, fileName: "private.txt", sizeBytes: 12, status: "complete" }] });
+  });
+  const result = await storage.listFiles({ apiUrl: "https://worker.test", accessToken: "account-token" });
+  assert.equal(observed.path, "/storage/files");
+  assert.equal(observed.method, "GET");
+  assert.equal(observed.authorization, "Bearer account-token");
+  assert.equal(result.files[0].fileName, "private.txt");
+});
