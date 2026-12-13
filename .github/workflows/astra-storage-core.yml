@@ -1,7 +1,7 @@
 name: ASTRA Storage Core
 on:
   pull_request:
-    branches: [feature/astra-live-workspace-mvp]
+    branches: [feature/astra-live-workspace-mvp, feature/astra-storage-core]
     paths:
       - "backend/storage-engine/**"
       - "backend/migrations/*astra_storage_engine_core.sql"
@@ -10,6 +10,11 @@ on:
       - "astra-page.js"
       - "astra-storage-client.js"
       - "astra.html"
+      - "astra-page.css"
+      - "workspace/index.html"
+      - "workspace/workspace.js"
+      - "workspace/workspace-cloud.js"
+      - "workspace/workspace.css"
   push:
     branches: [feature/astra-storage-core]
     paths:
@@ -34,6 +39,8 @@ jobs:
         run: |
           node --check astra-page.js
           node --check astra-storage-client.js
+          node --check workspace/workspace.js
+          node --check workspace/workspace-cloud.js
           node --check backend/worker.js
           node --check backend/storage-engine/core.mjs
           node --check backend/storage-engine/memory-adapters.mjs
@@ -47,11 +54,12 @@ jobs:
           node --check backend/storage-engine/backup.mjs
           node --check backend/storage-engine/worker-api.mjs
           node --check backend/storage-engine/worker-api.test.mjs
+          node --check backend/storage-engine/capacity-monitor.test.mjs
           node --check backend/storage-engine/browser-client.test.mjs
           node --check backend/storage-engine/backup.test.mjs
           bash -n backend/storage-engine/backup-scheduler.sh
       - name: Storage core tests
-        run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/node-server.test.mjs backend/storage-engine/worker-api.test.mjs backend/storage-engine/browser-client.test.mjs backend/storage-engine/backup.test.mjs
+        run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/capacity-monitor.test.mjs backend/storage-engine/node-server.test.mjs backend/storage-engine/worker-api.test.mjs backend/storage-engine/browser-client.test.mjs backend/storage-engine/backup.test.mjs
 
   postgres-storage-migration:
     runs-on: ubuntu-latest
