@@ -56,14 +56,15 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
         metadata.getUsage(ownerId),
         metadata.getCapacity()
       ]);
+      const utilization = global.maxReservedBytes > 0 ? global.reservedBytes / global.maxReservedBytes : 1;
+      const state = utilization >= 1 ? "full"
+        : utilization >= 0.9 ? "critical"
+          : utilization >= 0.8 ? "warning" : "healthy";
       return Object.freeze({
         account,
-        global: {
-          reservedBytes: global.reservedBytes,
-          maxReservedBytes: global.maxReservedBytes,
-          availableReservedBytes: global.availableReservedBytes,
-          utilization: global.maxReservedBytes > 0 ? global.reservedBytes / global.maxReservedBytes : 1
-        }
+        // Ordinary accounts receive only a coarse capacity state. Exact shared
+        // capacity figures remain internal to the operator/admin monitoring path.
+        global: { state, uploadAvailable: utilization < 1 }
       });
     },
     async createUpload({ ownerId, uploadId, fileName, sizeBytes, mimeType = "application/octet-stream" }) {
