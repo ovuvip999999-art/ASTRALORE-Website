@@ -39,12 +39,12 @@ test("native adapter prevents two processes from opening the same data directory
 });
 
 test("native adapter resumes matching upload IDs and rejects mismatched metadata", async t => {
-  const { engine, adapters } = await fixture(t);
+  const { engine } = await fixture(t);
   const first = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "first.bin", sizeBytes: 4 });
   const resumed = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "first.bin", sizeBytes: 4 });
   assert.equal(resumed.uploadId, first.uploadId);
   assert.equal(resumed.status, "uploading");
-  assert.equal(adapters.inspect().reservedBytes, 4);
+  await engine.createUpload({ ownerId: owner, uploadId: "33333333-3333-4333-8333-333333333333", fileName: "quota.bin", sizeBytes: 96 });
   await assert.rejects(
     engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "second.bin", sizeBytes: 4 }),
     /different file metadata/
