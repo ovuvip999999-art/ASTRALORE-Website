@@ -20,6 +20,24 @@ async function fixture(t) {
   return { node, baseUrl };
 }
 
+test("storage node exposes a minimal unauthenticated liveness probe on loopback", async t => {
+  const { baseUrl } = await fixture(t);
+  const response = await fetch(baseUrl + "/healthz");
+  assert.equal(response.status, 200);
+  const health = await response.json();
+  assert.equal(health.service, "astra-storage-node");
+  assert.equal(health.status, "ok");
+  assert.ok(Number.isSafeInteger(health.uptimeSeconds));
+  assert.equal("disk" in health, false);
+  assert.equal("capacity" in health, false);
+});
+
+test("storage node keeps detailed health authenticated", async t => {
+  const { baseUrl } = await fixture(t);
+  const response = await fetch(baseUrl + "/health");
+  assert.equal(response.status, 401);
+});
+
 test("storage node exposes authenticated disk and reservation health", async t => {
   const { baseUrl } = await fixture(t);
   const client = await createStorageNodeClient({ baseUrl, secret, ownerId: owner });
