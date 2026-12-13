@@ -68,8 +68,8 @@ export async function createAstraStorageNode({
       for (const [key, expiry] of nonces) if (expiry < now) nonces.delete(key);
       const nonceKey = owner + ":" + nonce;
       if (nonces.has(nonceKey)) return send(res, 409, { error: "Request already used." });
+      if (nonces.size >= 50_000) return send(res, 503, { error: "Storage node is busy; retry shortly." });
       nonces.set(nonceKey, now + MAX_CLOCK_SKEW_MS * 2);
-      if (nonces.size > 50_000) return send(res, 503, { error: "Storage node is busy; retry shortly." });
 
       if (req.method === "GET" && req.url === "/health") {
         const disk = await statfs(dataDir);
