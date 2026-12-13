@@ -60,7 +60,7 @@ begin
     raise exception 'Owner-scoped read policy missing';
   end if;
   if (select count(*) from pg_proc p join pg_namespace n on n.oid=p.pronamespace
-      where n.nspname='public' and p.proname like 'astra_storage_%' and not p.prosecdef) <> 8 then
+      where n.nspname='public' and p.proname like 'astra_storage_%' and p.prosecdef) <> 8 then
     raise exception 'All eight public storage RPCs must execute as their trusted owner';
   end if;
   if has_function_privilege('anon','public.astra_storage_get_usage()','EXECUTE') then
