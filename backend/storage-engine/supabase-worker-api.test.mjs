@@ -84,3 +84,24 @@ test("invalid user is rejected before any Supabase call", async () => {
   });
   assert.equal(response.status, 401);
 });
+
+
+test("Premium per-file limit is 500 MB and larger files are rejected", async () => {
+  const response = await invoke("/storage/uploads/22222222-2222-4222-8222-222222222222", {
+    method: "POST",
+    plan: "premium",
+    body: { fileName: "too-large.bin", sizeBytes: 500_000_001, mimeType: "application/octet-stream" }
+  });
+  assert.equal(response.status, 413);
+  assert.match((await response.json()).error, /500 MB/);
+});
+
+test("unauthenticated requests cannot read storage usage", async () => {
+  const request = new Request("https://api.example.test/storage/usage");
+  const response = await handleSupabaseStorageRequest({
+    request, env, user: null, origin: "https://astralore-website.pages.dev",
+    authorization: null,
+    fetchImpl: async () => { throw new Error("Must not be called"); }
+  });
+  assert.equal(response.status, 401);
+});
