@@ -53,7 +53,7 @@ export async function consumeAstraAiCapacity({
       status: response.status,
       statusText: String(response.statusText || "").slice(0, 120)
     });
-    return { allowed: false, status: 503, error: "ASTRA could not verify request capacity. Please retry shortly." };
+    return { allowed: false, status: 503, error: "ASTRA could not verify request capacity (Supabase HTTP " + response.status + "). Please retry shortly." };
   }
 
   let result;
