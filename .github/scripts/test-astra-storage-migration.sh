@@ -82,7 +82,7 @@ END $$;
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '10000000-0000-4000-8000-000000000001';
 DO $$
-DECLARE result jsonb;
+DECLARE result jsonb; chunk_index integer;
 BEGIN
   result := public.astra_storage_reserve_upload(
     '20000000-0000-4000-8000-000000000001',
@@ -106,6 +106,18 @@ BEGIN
     '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/0000',
     '{"size":"5242880"}'::jsonb
   );
+
+  FOR chunk_index IN 0..13 LOOP
+    IF NOT public.astra_storage_record_chunk(
+      '20000000-0000-4000-8000-000000000001',chunk_index,repeat('a',64)
+    ) THEN RAISE EXCEPTION 'Could not record a valid test chunk hash'; END IF;
+  END LOOP;
+  IF public.astra_storage_complete_upload(
+    '20000000-0000-4000-8000-000000000001',repeat('b',64)
+  ) THEN RAISE EXCEPTION 'Storage upload completed while 13 chunk objects were missing'; END IF;
+  IF public.astra_storage_object_access(
+    '10000000-0000-4000-8000-000000000001/20000000-0000-4000-8000-000000000001/0014','write'
+  ) THEN RAISE EXCEPTION 'Storage policy allowed an out-of-range chunk index'; END IF;
 
   BEGIN
     PERFORM public.astra_storage_reserve_upload(
