@@ -70,6 +70,7 @@ CI runs Node storage-engine and browser-client regression tests, plus a disposab
 - Original JPG, PNG and WEBP files are stored unchanged in native ASTRA storage when the node is available, using the same plan-enforced 70 MB Free / 500 MB Premium upload path as documents.
 - The browser creates a separate bounded JPEG preview (maximum 2.8 MB, with a 2,048-pixel long edge) for AI inference. The original is not recompressed or replaced. Very high-pixel images are rejected before canvas processing to reduce browser-memory risk.
 - Images larger than 10 MB require the native node. Small images retain the existing compatibility path if native storage is offline.
+- Conversation history stores the owner-scoped native upload ID with the attachment marker. When a conversation is reopened, ASTRA retrieves the original through the authenticated Worker gateway and rebuilds only the bounded display preview; the stored original remains unchanged. If storage is unavailable, the chat keeps the attachment record and reports that restoration could not complete.
 - PDF text extraction now supports up to 120 pages and 250,000 extracted characters. OCR remains limited to the first 12 pages when a PDF text layer is unreadable; the UI keeps that limitation visible rather than implying every scanned page was processed.
 - The Worker accepts up to 250,000 extracted document characters and continues to select relevant sections for the model context instead of placing the entire document into every prompt.
 
@@ -77,7 +78,7 @@ CI runs Node storage-engine and browser-client regression tests, plus a disposab
 
 The native node exposes an authenticated `GET /health` endpoint with uptime, configured reservation ceiling and filesystem total/free/available bytes. The service-to-service client exposes this as `client.health()`; the health response is not a public unauthenticated endpoint.
 
-The dependency-free `backup.mjs` utility verifies metadata totals and SHA-256 hashes for available chunk objects before and after copying. It refuses to back up a live data directory (the service lock file must be absent), refuses overwrites, and restores only into a new destination:
+The dependency-free `backup.mjs` utility verifies metadata totals and SHA-256 hashes for available chunk objects before and after copying. It refuses to back up a live data directory (the service lock file must be absent), rejects symbolic links and non-regular entries anywhere in the storage tree, refuses overwrites, and restores only into a new destination:
 
 ```sh
 node backend/storage-engine/backup.mjs verify /srv/astra-storage/data
