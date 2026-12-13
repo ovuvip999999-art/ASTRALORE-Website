@@ -119,3 +119,18 @@ test("Worker reports the Premium 10 GB account allowance separately from the 500
   assert.equal(usage.quota.usedBytes, 0);
   assert.equal(usage.quota.alert, "healthy");
 });
+
+test("Worker file listing returns only the signed-in account's stored metadata", async t => {
+  const { invoke } = await fixture(t, "free");
+  const created = await invoke("POST", "/storage/uploads/" + upload, {
+    fileName: "workspace-note.txt", sizeBytes: 8, mimeType: "text/plain"
+  });
+  assert.equal(created.status, 201);
+  const response = await invoke("GET", "/storage/files");
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.plan, "free");
+  assert.equal(result.files.length, 1);
+  assert.equal(result.files[0].fileName, "workspace-note.txt");
+  assert.equal("ownerId" in result.files[0], false);
+});
