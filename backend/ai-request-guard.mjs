@@ -34,7 +34,7 @@ export async function consumeAstraAiCapacity({
         Accept: "application/json"
       },
       body: "{}",
-      redirect: "error"
+      redirect: "follow"
     });
   } catch (error) {
     // Never log bearer tokens, API keys, or request headers.
