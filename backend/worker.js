@@ -757,7 +757,7 @@ export default {
     const validDocument = value => value &&
       typeof value.name === "string" && value.name.trim() && value.name.length <= 240 &&
       validDocumentTypes.has(value.mimeType) &&
-      typeof value.text === "string" && value.text.trim() && value.text.length <= 50000 &&
+      typeof value.text === "string" && value.text.trim() && value.text.length <= 250000 &&
       (value.storagePath === undefined || value.storagePath === null ||
         (typeof value.storagePath === "string" && value.storagePath.length <= 700 &&
           value.storagePath.split("/").length === 3 &&
