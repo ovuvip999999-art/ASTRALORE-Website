@@ -22,35 +22,49 @@ export async function consumeAstraAiCapacity({
     return { allowed: false, status: 503, error: "ASTRA traffic protection is not configured." };
   }
 
+  const rpcUrl = String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/astra_consume_ai_request_capacity";
   let response;
   try {
-    response = await fetchImpl(
-      String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/rpc/astra_consume_ai_request_capacity",
-      {
-        method: "POST",
-        headers: {
-          apikey: env.SUPABASE_ANON_KEY,
-          Authorization: authorization,
-          "Content-Type": "application/json",
-          Accept: "application/json"
-        },
-        body: "{}",
-        redirect: "error"
-      }
-    );
-  } catch {
+    response = await fetchImpl(rpcUrl, {
+      method: "POST",
+      headers: {
+        apikey: env.SUPABASE_ANON_KEY,
+        Authorization: authorization,
+        "Content-Type": "application/json",
+        Accept: "application/json"
+      },
+      body: "{}",
+      redirect: "error"
+    });
+  } catch (error) {
+    // Never log bearer tokens, API keys, or request headers.
+    let host = "unknown";
+    try { host = new URL(rpcUrl).host; } catch {}
+    console.error("[ASTRA AI capacity] Supabase RPC network failure", {
+      host,
+      errorName: String(error?.name || "Error").slice(0, 80),
+      errorMessage: String(error?.message || "fetch failed").slice(0, 240)
+    });
     return { allowed: false, status: 503, error: "ASTRA traffic protection is temporarily unavailable." };
   }
 
   if (!response.ok) {
+    console.error("[ASTRA AI capacity] Supabase RPC rejected request", {
+      status: response.status,
+      statusText: String(response.statusText || "").slice(0, 120)
+    });
     return { allowed: false, status: 503, error: "ASTRA could not verify request capacity. Please retry shortly." };
   }
 
   let result;
   try { result = await response.json(); }
-  catch { return { allowed: false, status: 503, error: "ASTRA traffic protection returned an invalid response." }; }
+  catch {
+    console.error("[ASTRA AI capacity] Supabase RPC returned invalid JSON");
+    return { allowed: false, status: 503, error: "ASTRA traffic protection returned an invalid response." };
+  }
 
   if (!result || typeof result.allowed !== "boolean") {
+    console.error("[ASTRA AI capacity] Supabase RPC returned an unexpected payload");
     return { allowed: false, status: 503, error: "ASTRA traffic protection returned an invalid response." };
   }
   if (!result.allowed) {
