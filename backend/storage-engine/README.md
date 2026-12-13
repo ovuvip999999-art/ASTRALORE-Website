@@ -23,6 +23,8 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 - A chunk retry is accepted only when the stored bytes match the original checksum.
 - Upload mutations and stale cleanup are serialized per upload in the core, preventing a cleanup race from leaving a chunk orphaned.
 - Startup validates persisted metadata and reconciles the exact reserved-byte total before serving requests.
+- The authenticated node bounds its replay-nonce cache; once full, it rejects new requests rather than growing memory without limit.
+- Backup verification rejects symbolic links and non-regular filesystem entries throughout the storage tree, preventing backup reads from following unexpected filesystem links.
 - Incomplete uploads retain their reservation until safely aborted. The native service runs a periodic stale-upload cleanup sweep; cleanup marks records before deleting objects and retains reservations when deletion fails, so retries remain safe.
 
 ## Status
