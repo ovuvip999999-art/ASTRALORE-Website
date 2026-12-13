@@ -46,6 +46,7 @@ create policy "ASTRA generated assets remain server private" on storage.objects
 \i backend/migrations/20261213_astra_cloud_storage_provider.sql
 \i backend/migrations/20261213_astra_cloud_storage_upload_verification.sql
 \i backend/migrations/20261213_astra_storage_rpc_private_schema_execution_fix.sql
+\i backend/migrations/20261213_astra_cloud_list_incomplete_uploads.sql
 
 do $$
 begin
@@ -84,19 +85,36 @@ insert into public.astra_conversations(id,user_id) values
 insert into private.astra_storage_files(upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count)
 values ('88888888-8888-4888-8888-888888888888','11111111-1111-4111-8111-111111111111',
         'pending.bin','application/octet-stream',5,5242880,1);
+insert into private.astra_storage_files(
+  upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count,status,manifest_sha256,completed_at
+) values (
+  '99999999-9999-4999-8999-999999999999','11111111-1111-4111-8111-111111111111',
+  'stored.bin','application/octet-stream',5,5242880,1,'complete',
+  repeat('a',64),clock_timestamp()
+);
 begin;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-do $$
+do $
+declare v_files jsonb;
 begin
   if not private.astra_storage_object_access(
     '11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888/0000','read'
   ) then raise exception 'Owner cannot verify an in-progress chunk'; end if;
+  v_files := private.astra_storage_list_files();
+  if jsonb_array_length(v_files) <> 2
+     or not (v_files @> '[{"uploadId":"88888888-8888-4888-8888-888888888888","status":"uploading"}]'::jsonb)
+     or not (v_files @> '[{"uploadId":"99999999-9999-4999-8999-999999999999","status":"complete"}]'::jsonb) then
+    raise exception 'Owner file list must include both complete and incomplete uploads: %',v_files;
+  end if;
   perform set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
   if private.astra_storage_object_access(
     '11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888/0000','read'
   ) then raise exception 'Other account can read another owner chunk'; end if;
+  if jsonb_array_length(private.astra_storage_list_files()) <> 0 then
+    raise exception 'Other account can see another owner file listing';
+  end if;
 end
-$$;
+$;
 rollback;
 
 insert into private.astra_attachment_uploads(id,user_id,conversation_id,object_key,file_name,mime_type,size_bytes)
