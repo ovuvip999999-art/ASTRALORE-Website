@@ -107,7 +107,7 @@ begin
  v_parts:=string_to_array(p_name,'/');
  if cardinality(v_parts)<>3 or v_parts[1]<>auth.uid()::text
    or v_parts[2] !~ '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
-   or v_parts[3] !~ '^[0-9]{4} then return false; end if;
+   or length(v_parts[3])<>4 or v_parts[3] !~ '^[0-9]+' then return false; end if;
  v_chunk:=v_parts[3]::integer;
  select exists(select 1 from private.astra_storage_files f
    where f.owner_id=auth.uid() and f.upload_id=v_parts[2]::uuid
