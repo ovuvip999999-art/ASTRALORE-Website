@@ -74,3 +74,22 @@ test("browser client exposes authenticated deletion for abandoned uploads", asyn
   assert.equal(result.deleted, true);
   assert.deepEqual(request, { path: "/storage/uploads/" + uploadId, method: "DELETE" });
 });
+
+test("browser client fetches authenticated account storage usage", async () => {
+  let observed;
+  const usage = {
+    account: { fileCount: 2, pendingUploadCount: 1, usedBytes: 1200, reservedBytes: 300, totalAccountedBytes: 1500 },
+    global: { reservedBytes: 1500, maxReservedBytes: 800000000, availableReservedBytes: 799998500, utilization: 1500 / 800000000 }
+  };
+  const storage = loadClient(async (input, init = {}) => {
+    const url = new URL(input);
+    observed = { path: url.pathname, method: init.method || "GET", authorization: init.headers?.Authorization };
+    return Response.json(usage);
+  });
+  const result = await storage.getUsage({ apiUrl: "https://worker.test", accessToken: "account-token" });
+  assert.equal(observed.path, "/storage/usage");
+  assert.equal(observed.method, "GET");
+  assert.equal(observed.authorization, "Bearer account-token");
+  assert.equal(result.account.totalAccountedBytes, 1500);
+  assert.equal(result.global.maxReservedBytes, 800000000);
+});
