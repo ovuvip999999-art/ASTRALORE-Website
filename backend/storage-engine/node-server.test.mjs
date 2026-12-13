@@ -53,6 +53,22 @@ test("storage node enforces owner isolation", async t => {
   await assert.rejects(attacker.resumeUpload(upload), /not found/i);
 });
 
+
+test("storage node prevents cross-account deletion and confirms owner deletion", async t => {
+  const { baseUrl } = await fixture(t);
+  const client = await createStorageNodeClient({ baseUrl, secret, ownerId: owner });
+  const attacker = await createStorageNodeClient({ baseUrl, secret, ownerId: other });
+  await client.createUpload({ uploadId: upload, fileName: "private.bin", sizeBytes: 3 });
+  await client.writeChunk({ uploadId: upload, index: 0, bytes: new Uint8Array([7, 8, 9]) });
+  await client.completeUpload(upload);
+  await assert.rejects(attacker.delete(upload), /not found/i);
+  const stillAvailable = await client.download(upload);
+  assert.deepEqual([...new Uint8Array(await stillAvailable.arrayBuffer())], [7, 8, 9]);
+  const removed = await client.delete(upload);
+  assert.equal(removed.deleted, true);
+  await assert.rejects(client.download(upload), /not found/i);
+});
+
 test("storage node rejects replayed signed requests", async t => {
   const { baseUrl } = await fixture(t);
   const pathname = "/v1/uploads/" + upload;
