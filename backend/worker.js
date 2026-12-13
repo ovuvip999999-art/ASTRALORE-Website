@@ -700,8 +700,11 @@ export default {
       }
     }
 
-    if (requestUrl.pathname.startsWith("/storage/uploads/")) {
-      if (!["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
+    if (requestUrl.pathname === "/storage/usage" || requestUrl.pathname.startsWith("/storage/uploads/")) {
+      if (requestUrl.pathname === "/storage/usage" && request.method !== "GET") {
+        return json({ error: "Method not allowed." }, 405, origin);
+      }
+      if (requestUrl.pathname.startsWith("/storage/uploads/") && !["GET", "POST", "PUT", "DELETE"].includes(request.method)) {
         return json({ error: "Method not allowed." }, 405, origin);
       }
       const authorization = request.headers.get("Authorization") || "";
