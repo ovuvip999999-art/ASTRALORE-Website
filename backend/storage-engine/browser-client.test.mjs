@@ -79,7 +79,7 @@ test("browser client fetches authenticated account storage usage", async () => {
   let observed;
   const usage = {
     account: { fileCount: 2, pendingUploadCount: 1, usedBytes: 1200, reservedBytes: 300, totalAccountedBytes: 1500 },
-    global: { reservedBytes: 1500, maxReservedBytes: 800000000, availableReservedBytes: 799998500, utilization: 1500 / 800000000 }
+    global: { state: "healthy", uploadAvailable: true }
   };
   const storage = loadClient(async (input, init = {}) => {
     const url = new URL(input);
@@ -91,5 +91,5 @@ test("browser client fetches authenticated account storage usage", async () => {
   assert.equal(observed.method, "GET");
   assert.equal(observed.authorization, "Bearer account-token");
   assert.equal(result.account.totalAccountedBytes, 1500);
-  assert.equal(result.global.maxReservedBytes, 800000000);
+  assert.equal(result.global.state, "healthy");
 });
