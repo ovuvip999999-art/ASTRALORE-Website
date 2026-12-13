@@ -19,8 +19,8 @@ function setQuota(info) {
 }
 function formatFileBytes(value) {
   const bytes = Math.max(0, Number(value) || 0);
-  if (bytes >= 1_000_000_000) return (bytes / 1_000_000_000).toFixed(2).replace(/\\.00$/, "") + " GB";
-  if (bytes >= 1_000_000) return (bytes / 1_000_000).toFixed(1).replace(/\\.0$/, "") + " MB";
+  if (bytes >= 1_000_000_000) return (bytes / 1_000_000_000).toFixed(2).replace(/[.]00$/, "") + " GB";
+  if (bytes >= 1_000_000) return (bytes / 1_000_000).toFixed(1).replace(/[.]0$/, "") + " MB";
   if (bytes >= 1_000) return Math.round(bytes / 1_000) + " KB";
   return bytes + " B";
 }
