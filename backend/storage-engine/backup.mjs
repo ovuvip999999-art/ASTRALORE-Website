@@ -76,8 +76,11 @@ export async function verifyStorageSnapshot(directory) {
       verifiedChunks++;
     }
     if (record.status === "complete") {
-      if (hashes.length !== record.chunkCount || !HASH.test(record.manifestSha256 || "")) {
-        throw new Error("Completed file manifest is incomplete: " + uploadId);
+      const orderedHashes = Array.from({ length: record.chunkCount }, (_, index) => record.chunkHashes[String(index)]);
+      if (hashes.length !== record.chunkCount || orderedHashes.some(hash => !HASH.test(hash || "")) ||
+          !HASH.test(record.manifestSha256 || "") ||
+          digest(Buffer.from(orderedHashes.join(":"))) !== record.manifestSha256) {
+        throw new Error("Completed file manifest is incomplete or invalid: " + uploadId);
       }
       completeFiles++;
     }
