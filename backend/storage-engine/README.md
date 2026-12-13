@@ -114,3 +114,21 @@ sudo systemctl status astra-storage-backup.timer
 ```
 
 The scheduled script briefly stops the configured storage service, verifies and copies the data, prunes only matching `astra-storage-*` backup directories older than the configured retention period, then restarts the service. This causes a short storage maintenance window. The service unit runs as root so it can control systemd; protect the environment file and backup disk. A daily local backup is not an off-site backup—keep a separate offline copy for disaster recovery.
+
+
+## Windows local development mode (no public hosting)
+
+For the laptop-only development workflow, run the PowerShell launcher from the repository root:
+
+\`\`\`powershell
+.\backend\storage-engine\start-dev-windows.ps1
+\`\`\`
+
+Requirements: Node.js 22 or newer. The launcher:
+- Stores development data under \`%LOCALAPPDATA%\\ASTRA\\storage\\dev-data\` by default, so stopping the process does not delete files.
+- Generates a fresh 32-byte service secret in memory for each run and restores the caller's previous environment variables on exit.
+- Binds only to \`127.0.0.1\`; it does not create a Cloudflare Tunnel, change firewall rules, or expose a public endpoint.
+- Uses a 500,000,000-byte default reservation ceiling for local development. Set \`ASTRA_STORAGE_MAX_RESERVED_BYTES\` before launch to choose a different ceiling, after checking free disk space and backup capacity.
+- Keeps the storage process in the PowerShell window. Press \`Ctrl+C\` to stop it cleanly; the data directory remains on disk for the next run.
+
+This mode is for local development and tests only. The remote Cloudflare Worker cannot reach a laptop's loopback address, and this launcher intentionally does not configure a tunnel or Worker secrets. It does not make ASTRA uploads available to real remote users. Never expose the raw HTTP service to the internet. For real users, a separate always-on host with persistent disk, HTTPS, firewalling and tested backups is required.
