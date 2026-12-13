@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-: "${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+: "\${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
+ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-do $$
+do $setup$
 begin
   if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon nologin; end if;
   if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated nologin; end if;
 end
-$$;
+$setup$;
 create schema if not exists auth;
 create or replace function auth.uid()
 returns uuid language sql stable
@@ -24,7 +24,7 @@ psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 delete from private.astra_ai_request_buckets where bucket_key = 'global-minute';
 set role authenticated;
-do $
+do $account$
 declare
   v_result jsonb;
   v_user uuid := '11111111-1111-4111-8111-111111111111';
@@ -42,9 +42,11 @@ begin
     raise exception 'Account minute limit did not reject request 21: %', v_result;
   end if;
 end
-$$;
-
-do $
+$account$;
+reset role;
+delete from private.astra_ai_request_buckets where bucket_key = 'global-minute';
+set role authenticated;
+do $global$
 declare
   v_result jsonb;
   v_user uuid;
@@ -67,7 +69,7 @@ begin
     raise exception 'Global minute limit did not reject request 301: %', v_result;
   end if;
 end
-$$;
+$global$;
 reset role;
 SQL
 
