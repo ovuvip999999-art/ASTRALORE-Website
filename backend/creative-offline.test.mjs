@@ -7,11 +7,16 @@ test("disabled natural-language image generation returns offline status and rese
   let fetchCalls = 0;
   globalThis.fetch = async (url) => {
     fetchCalls++;
-    assert.equal(String(url), "https://supabase.example/auth/v1/user");
-    return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" }
-    });
+    if (String(url) === "https://supabase.example/auth/v1/user") {
+      return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" }
+      });
+    }
+    if (String(url) === "https://supabase.example/rest/v1/rpc/astra_consume_ai_request_capacity") {
+      return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+    }
+    throw new Error("Unexpected request: " + String(url));
   };
 
   try {
@@ -26,7 +31,7 @@ test("disabled natural-language image generation returns offline status and rese
     });
     const response = await worker.fetch(request, {
       SUPABASE_URL: "https://supabase.example",
-      SUPABASE_ANON_KEY: "public-test-key",
+      SUPABASE_ANON_KEY: "public-test-key-long-enough",
       AI: {
         run: async () => ({
           response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" })
