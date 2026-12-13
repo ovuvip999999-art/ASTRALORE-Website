@@ -20,6 +20,17 @@ async function fixture(t) {
   return { node, baseUrl };
 }
 
+test("storage node exposes authenticated disk and reservation health", async t => {
+  const { baseUrl } = await fixture(t);
+  const client = await createStorageNodeClient({ baseUrl, secret, ownerId: owner });
+  const health = await client.health();
+  assert.equal(health.service, "astra-storage-node");
+  assert.equal(health.status, "ok");
+  assert.equal(health.capacity.maxReservedBytes, 800_000_000);
+  assert.ok(Number.isSafeInteger(health.disk.availableBytes));
+  assert.ok(health.disk.availableBytes > 0);
+});
+
 test("storage node supports authenticated create, chunk, complete, resume and download", async t => {
   const { baseUrl } = await fixture(t);
   const client = await createStorageNodeClient({ baseUrl, secret, ownerId: owner });
