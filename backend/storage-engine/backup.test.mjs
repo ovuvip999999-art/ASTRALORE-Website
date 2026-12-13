@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { createStorageEngine } from "./core.mjs";
@@ -39,6 +39,19 @@ test("offline backup and restore preserve complete files and verify chunk hashes
   for await (const chunk of restoredEngine.readChunks({ ownerId: owner, uploadId: upload })) output.push(...chunk);
   assert.deepEqual(output, [...bytes]);
   await restoredAdapters.close();
+});
+
+
+test("backup rejects symbolic links anywhere inside the storage tree", async t => {
+  const root = await mkdtemp(path.join(os.tmpdir(), "astra-backup-symlink-"));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  const data = path.join(root, "data");
+  const outside = path.join(root, "outside");
+  await mkdir(data);
+  await mkdir(outside);
+  await writeFile(path.join(outside, "private.txt"), "not storage data");
+  await symlink(outside, path.join(data, "objects"));
+  await assert.rejects(verifyStorageSnapshot(data), /symbolic links/);
 });
 
 test("backup refuses to copy a live storage data directory", async t => {
