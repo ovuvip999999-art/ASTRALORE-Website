@@ -94,7 +94,7 @@ insert into private.astra_storage_files(
 );
 begin;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-do $
+do $astra$
 declare v_files jsonb;
 begin
   if not private.astra_storage_object_access(
@@ -114,7 +114,7 @@ begin
     raise exception 'Other account can see another owner file listing';
   end if;
 end
-$;
+$astra$;
 rollback;
 
 insert into private.astra_attachment_uploads(id,user_id,conversation_id,object_key,file_name,mime_type,size_bytes)
