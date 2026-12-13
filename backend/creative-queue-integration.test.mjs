@@ -18,6 +18,9 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     if (target === "https://supabase.example/auth/v1/user") {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200 });
     }
+    if (target === "https://supabase.example/rest/v1/rpc/astra_consume_ai_request_capacity") {
+      return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+    }
     if (target === "https://supabase.example/rest/v1/rpc/astra_reserve_creative_usage") {
       return new Response(JSON.stringify([{
         allowed: true,
