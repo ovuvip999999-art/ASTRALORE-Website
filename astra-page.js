@@ -1126,13 +1126,16 @@ function renderAnswer(container, text) {
     if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
   }
   async function deleteNativeAttachment(uploadId) {
-    if (!uploadId || !window.ASTRAStorage || !window.ASTRASupabase || !API_URL) return;
+    if (!uploadId || !window.ASTRAStorage || !window.ASTRASupabase || !API_URL) return false;
     try {
       const session = await window.ASTRASupabase.auth.getSession();
       const token = session.data?.session?.access_token;
-      if (token) await window.ASTRAStorage.remove(uploadId, { apiUrl: API_URL, accessToken: token });
+      if (!token) return false;
+      await window.ASTRAStorage.remove(uploadId, { apiUrl: API_URL, accessToken: token });
+      return true;
     } catch (error) {
       console.warn("ASTRA could not clean up an unused native upload.", String(error?.message || error).slice(0, 120));
+      return false;
     }
   }
   async function getNativeUploadSession(file, ownerId) {
@@ -2438,7 +2441,7 @@ function renderAnswer(container, text) {
       if (isCloud) {
         item = (await window.ASTRACloud.listConversations()).find(entry => entry.id === id);
         if (!item) throw new Error("Conversation not found.");
-        if (operation === "share") messages = await window.ASTRACloud.loadMessages(id);
+        if (operation === "share" || operation === "delete") messages = await window.ASTRACloud.loadMessages(id);
       } else {
         item = window.ASTRAMemory.getConversations().find(entry => entry.id === id);
         if (!item) throw new Error("Conversation not found.");
@@ -2470,6 +2473,9 @@ function renderAnswer(container, text) {
         }
       } else if (operation === "delete") {
         if (!window.confirm("Delete this conversation permanently? This cannot be undone.")) return;
+        const nativeUploadIds = [...new Set((messages || [])
+          .map(entry => parseArchivedAttachment(entry.content)?.nativeStorageId)
+          .filter(Boolean))];
         if (isCloud) {
           await window.ASTRACloud.deleteConversation(id);
           if (cloudConversation?.id === id) {
@@ -2492,7 +2498,11 @@ function renderAnswer(container, text) {
           }
           renderArchive();
         }
-        if (status) status.textContent = "CONVERSATION DELETED";
+        const cleanupResults = await Promise.all(nativeUploadIds.map(deleteNativeAttachment));
+        const cleanupComplete = cleanupResults.every(Boolean);
+        if (status) status.textContent = cleanupComplete
+          ? "CONVERSATION AND ATTACHED ORIGINALS DELETED"
+          : "CONVERSATION DELETED · SOME STORED ORIGINALS NEED CLEANUP";
       }
     } catch (error) {
       if (status) status.textContent = "CHAT ACTION FAILED · " + (error.message || "PLEASE RETRY");
