@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
+import { statfs } from "node:fs/promises";
 import { Readable } from "node:stream";
 import { createStorageEngine } from "./core.mjs";
 import { createNativeStorageAdapters } from "./native-adapters.mjs";
@@ -70,7 +71,21 @@ export async function createAstraStorageNode({
       nonces.set(nonceKey, now + MAX_CLOCK_SKEW_MS * 2);
       if (nonces.size > 50_000) return send(res, 503, { error: "Storage node is busy; retry shortly." });
 
-      if (req.method === "GET" && req.url === "/health") return send(res, 200, { service: "astra-storage-node", status: "ok" });
+      if (req.method === "GET" && req.url === "/health") {
+        const disk = await statfs(dataDir);
+        const blockSize = Number(disk.bsize);
+        return send(res, 200, {
+          service: "astra-storage-node",
+          status: "ok",
+          uptimeSeconds: Math.floor(process.uptime()),
+          capacity: { maxReservedBytes },
+          disk: {
+            totalBytes: Number(disk.blocks) * blockSize,
+            freeBytes: Number(disk.bfree) * blockSize,
+            availableBytes: Number(disk.bavail) * blockSize
+          }
+        });
+      }
       const route = new URL(req.url, "http://storage-node.invalid");
       const parts = route.pathname.split("/").filter(Boolean);
       if (parts[0] !== "v1" || parts[1] !== "uploads" || !UUID.test(parts[2] || "")) return send(res, 404, { error: "Not found." });
