@@ -151,6 +151,7 @@ test("authenticated ASTRA chat submits an image request and renders the mocked p
 });
 
 
+// Exercise archived attachment parsing, signed-in retrieval, and bounded preview rendering.
 test("reopened local chat restores a native image attachment using the signed-in account", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
