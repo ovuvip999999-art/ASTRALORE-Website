@@ -5,7 +5,7 @@ on:
     paths:
       - "backend/storage-engine/**"
       - "backend/migrations/*astra_storage_engine_core.sql"
-      - "backend/migrations/20261213_astra_cloud_storage_provider.sql"
+      - "backend/migrations/20261213_astra_cloud_storage_provider.sql"\n      - "backend/migrations/20261213_astra_durable_replica_ledger.sql"\n      - ".github/scripts/test-astra-durable-replica-ledger.sh"
       - ".github/scripts/test-astra-cloud-storage-migration.sh"
       - ".github/workflows/astra-storage-core.yml"
       - ".github/scripts/test-astra-storage-migration.sh"
