@@ -2,8 +2,12 @@
 set -euo pipefail
 : "${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-create role anon nologin;
-create role authenticated nologin;
+do $roles$
+begin
+  if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
+  if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+end
+$roles$;
 create schema auth;
 create schema private;
 create schema storage;
