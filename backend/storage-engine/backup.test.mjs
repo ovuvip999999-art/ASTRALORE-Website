@@ -36,7 +36,7 @@ test("offline backup and restore preserve complete files and verify chunk hashes
   const restoredAdapters = await createNativeStorageAdapters({ dataDir: restored });
   const restoredEngine = createStorageEngine({ ...restoredAdapters });
   const output = [];
-  for await (const chunk of restoredEngine.readChunks({ ownerId: owner, uploadId })) output.push(...chunk);
+  for await (const chunk of restoredEngine.readChunks({ ownerId: owner, uploadId: upload })) output.push(...chunk);
   assert.deepEqual(output, [...bytes]);
   await restoredAdapters.close();
 });
