@@ -586,6 +586,7 @@ function renderAnswer(container, text) {
     return {
       kind: match[1].toLowerCase() === "image" ? "image" : "document",
       name: match[2],
+      markerIndex: match.index,
       ...(match[3] ? { nativeStorageId: match[3] } : {})
     };
   }
@@ -782,9 +783,8 @@ function renderAnswer(container, text) {
       content.appendChild(exportButton);
     } else {
       const archivedAttachment = parseArchivedAttachment(text);
-      const archivedMarkerIndex = String(text).lastIndexOf("[");
-      const visibleText = archivedAttachment && archivedMarkerIndex >= 0
-        ? String(text).slice(0, archivedMarkerIndex).trim()
+      const visibleText = archivedAttachment
+        ? String(text).slice(0, archivedAttachment.markerIndex).trim()
         : String(text);
       content.textContent = visibleText;
       const attachment = attachmentInfo || archivedAttachment;
