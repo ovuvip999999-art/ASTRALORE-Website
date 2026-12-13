@@ -79,6 +79,7 @@ SQL
 echo "ASTRA AI capacity migration and atomic quota tests: PASS"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261213_astra_ai_inference_queue.sql"
+psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261213_astra_ai_inference_queue_stale_cleanup.sql"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 insert into auth.users(id) values
@@ -170,5 +171,27 @@ end
 $expiry$;
 reset role;
 SQL
+
+
+insert into private.astra_ai_inference_queue(request_id,user_id,status,created_at)
+values ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','66666666-6666-4666-8666-666666666666','queued',clock_timestamp()-interval '3 minutes')
+on conflict (request_id) do update set status='queued',created_at=excluded.created_at,completed_at=null,lease_token=null,lease_expires_at=null;
+set role authenticated;
+do $stale$
+declare v_result jsonb;
+begin
+  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',false);
+  v_result:=public.astra_acquire_ai_inference_slot('dddddddd-dddd-4ddd-8ddd-dddddddddddd',180);
+  if v_result->>'granted'<>'true' then raise exception 'New queue request was not admitted after stale cleanup: %',v_result; end if;
+end
+$stale$;
+reset role;
+do $verify_stale$
+begin
+  if not exists(select 1 from private.astra_ai_inference_queue where request_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and status='completed') then
+    raise exception 'Abandoned waiting request was not expired';
+  end if;
+end
+$verify_stale$;
 
 echo "ASTRA AI FIFO queue, concurrency slots, owner isolation, lease renewal/release and expiry recovery: PASS"
