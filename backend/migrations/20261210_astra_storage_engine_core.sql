@@ -67,7 +67,7 @@ begin
    if not (v_record.chunk_hashes ? v_index::text) or not exists (
      select 1 from storage.objects o
      where o.bucket_id='astra-storage-core'
-       and o.name=auth.uid()::text || '/' || p_upload_id::text || '/' || lpad(v_index::text,4,'0')
+       and o.name=(auth.uid()::text || '/' || p_upload_id::text || '/' || lpad(v_index::text,4,'0'))
    ) then return false; end if;
  end loop;
  update private.astra_storage_files
