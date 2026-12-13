@@ -86,3 +86,21 @@ test("Worker gateway streams a complete Free upload through the native node", as
   assert.equal(downloaded.status, 200);
   assert.deepEqual([...new Uint8Array(await downloaded.arrayBuffer())], [1,2,3,4,5,6]);
 });
+
+test("Worker usage endpoint returns the signed-in account's usage and global capacity", async t => {
+  const { invoke } = await fixture(t, "free");
+  const created = await invoke("POST", "/storage/uploads/" + upload, {
+    fileName: "usage.bin", sizeBytes: 9, mimeType: "application/octet-stream"
+  });
+  assert.equal(created.status, 201);
+
+  const response = await invoke("GET", "/storage/usage");
+  assert.equal(response.status, 200);
+  const usage = await response.json();
+  assert.equal(usage.account.ownerId, owner);
+  assert.equal(usage.account.pendingUploadCount, 1);
+  assert.equal(usage.account.totalAccountedBytes, 9);
+  assert.equal(usage.global.reservedBytes, 9);
+  assert.equal(usage.global.maxReservedBytes, 800_000_000);
+  assert.equal("files" in usage.account, false);
+});
