@@ -62,3 +62,25 @@ The native adapter currently requires one active process per data directory. A f
 The optional Supabase adapter migration independently enforces the Free/Premium per-file limits in its reservation RPC. Completion requires every expected chunk hash and every corresponding object to exist. The private metadata schema remains inaccessible directly to authenticated client roles; access is through owner-scoped security-definer RPCs and Storage RLS policies.
 
 CI runs Node storage-engine and browser-client regression tests, plus a disposable PostgreSQL 17 migration test covering plan boundaries, missing-chunk completion, chunk path bounds, private metadata grants and cross-account object isolation.
+
+## Image attachments and large-document retrieval
+
+- Original JPG, PNG and WEBP files are stored unchanged in native ASTRA storage when the node is available, using the same plan-enforced 70 MB Free / 500 MB Premium upload path as documents.
+- The browser creates a separate bounded JPEG preview (maximum 2.8 MB, with a 2,048-pixel long edge) for AI inference. The original is not recompressed or replaced. Very high-pixel images are rejected before canvas processing to reduce browser-memory risk.
+- Images larger than 10 MB require the native node. Small images retain the existing compatibility path if native storage is offline.
+- PDF text extraction now supports up to 120 pages and 250,000 extracted characters. OCR remains limited to the first 12 pages when a PDF text layer is unreadable; the UI keeps that limitation visible rather than implying every scanned page was processed.
+- The Worker accepts up to 250,000 extracted document characters and continues to select relevant sections for the model context instead of placing the entire document into every prompt.
+
+## Offline backup, restore and health checks
+
+The native node exposes an authenticated `GET /health` endpoint with uptime, configured reservation ceiling and filesystem total/free/available bytes. The service-to-service client exposes this as `client.health()`; the health response is not a public unauthenticated endpoint.
+
+The dependency-free `backup.mjs` utility verifies metadata totals and SHA-256 hashes for available chunk objects before and after copying. It refuses to back up a live data directory (the service lock file must be absent), refuses overwrites, and restores only into a new destination:
+
+```sh
+node backend/storage-engine/backup.mjs verify /srv/astra-storage/data
+node backend/storage-engine/backup.mjs backup /srv/astra-storage/data /srv/astra-storage-backups/backup-YYYYMMDD
+node backend/storage-engine/backup.mjs restore /srv/astra-storage-backups/backup-YYYYMMDD /srv/astra-storage/restored-data
+```
+
+Stop the storage service before backup or restore. Keep backups on a separate persistent disk or offline medium, restrict access because they contain users' original files, and periodically perform a restore test. The utility does not upload backups to a third-party service or provide off-site storage by itself.
