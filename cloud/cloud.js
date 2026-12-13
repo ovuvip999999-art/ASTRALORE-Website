@@ -2,7 +2,7 @@
 "use strict";
 const $ = id => document.getElementById(id);
 const authGate = $("auth-gate"), cloudContent = $("cloud-content"), dialog = $("auth-dialog");
-let client = null, user = null, creating = false, busy = false;
+let client = null, user = null, creating = false, busy = false, currentPlan = "free";
 const fmt = bytes => { const n=Math.max(0,Number(bytes)||0); if(n>=1e9)return (n/1e9).toFixed(2).replace(/\.00$/,"")+" GB"; if(n>=1e6)return (n/1e6).toFixed(1).replace(/\.0$/,"")+" MB"; if(n>=1e3)return Math.round(n/1e3)+" KB"; return n+" B"; };
 const setMessage = value => { $("upload-status").textContent=value; };
 function showAuth(){ if(typeof dialog.showModal==="function")dialog.showModal();else dialog.setAttribute("open",""); }
@@ -37,6 +37,7 @@ async function refresh(){
   const options=await opts();const [usage,listing]=await Promise.all([window.ASTRAStorage.getUsage(options),window.ASTRAStorage.listFiles(options)]);
   const q=usage.quota;if(!q||!Number.isFinite(q.limitBytes)||!Array.isArray(listing.files))throw new Error("Storage service returned incomplete usage data.");
   const used=Number(q.usedBytes)||0,limit=Number(q.limitBytes)||0,remaining=Math.max(0,limit-used),pct=limit?Math.min(100,used/limit*100):0,plan=listing.plan==="premium"?"Premium":"Free";
+  currentPlan=plan.toLowerCase();
   $("used-value").textContent=fmt(used);$("limit-value").textContent="of "+fmt(limit);$("remaining-value").textContent=fmt(remaining)+" available";$("percent-value").textContent=Math.floor(pct)+"%";
   $("meter-fill").style.width=pct+"%";$("plan-chip").textContent=plan.toUpperCase();$("allowance-title").textContent=plan+" storage";$("allowance-total").textContent=fmt(limit);$("file-limit").textContent=plan==="premium"?"500 MB":"70 MB";
   const panel=document.querySelector(".usage-panel");panel.dataset.alert=q.alert||"healthy";
@@ -66,7 +67,8 @@ async function uploadFiles(files){
  try{
   const options=await opts();
   for(const file of files){
-   if(file.size>500_000_000)throw new Error(file.name+" exceeds ASTRA's 500 MB maximum file size.");
+   const maxFileBytes=currentPlan==="premium"?500_000_000:70_000_000;
+   if(file.size>maxFileBytes)throw new Error(file.name+" exceeds your "+(currentPlan==="premium"?"Premium 500 MB":"Free 70 MB")+" per-file limit.");
    progress.hidden=false;fill.style.width="0%";setMessage("Uploading "+file.name+"…");
    await window.ASTRAStorage.upload(file,{...options,onProgress:p=>{fill.style.width=p.percent+"%";setMessage("Uploading "+file.name+" · "+p.percent+"%");}});
    setMessage(file.name+" uploaded successfully.");
