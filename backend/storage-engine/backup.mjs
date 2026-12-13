@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { cp, lstat, mkdir, readFile, rename, rm, stat } from "node:fs/promises";
+import { cp, lstat, mkdir, readFile, readdir, rename, rm, stat } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -19,8 +19,26 @@ async function assertInactive(root) {
   }
 }
 
+async function assertSafeTree(root) {
+  const rootInfo = await lstat(root);
+  if (!rootInfo.isDirectory() || rootInfo.isSymbolicLink()) {
+    throw new Error("Storage data root must be a real directory, not a symbolic link.");
+  }
+  const pending = [root];
+  while (pending.length) {
+    const directory = pending.pop();
+    for (const entry of await readdir(directory, { withFileTypes: true })) {
+      const target = path.join(directory, entry.name);
+      if (entry.isSymbolicLink()) throw new Error("Storage snapshots cannot contain symbolic links.");
+      if (entry.isDirectory()) pending.push(target);
+      else if (!entry.isFile()) throw new Error("Storage snapshots may contain only regular files and directories.");
+    }
+  }
+}
+
 export async function verifyStorageSnapshot(directory) {
   const root = path.resolve(directory);
+  await assertSafeTree(root);
   await assertInactive(root);
   const metadataPath = path.join(root, "metadata.json");
   let state;
@@ -95,6 +113,7 @@ async function copyVerified(source, destination) {
   if (within(sourceRoot, destinationRoot) || within(destinationRoot, sourceRoot)) {
     throw new Error("Storage source and destination directories must not contain one another.");
   }
+  await assertSafeTree(sourceRoot);
   await assertInactive(sourceRoot);
   if (await exists(destinationRoot)) throw new Error("Destination already exists; refusing to overwrite storage data.");
   await verifyStorageSnapshot(sourceRoot);
