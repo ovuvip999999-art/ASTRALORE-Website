@@ -14,7 +14,7 @@ function formatBytes(value) {
 function setQuota(info) {
   const node = $("cloud-quota");
   if (node) node.textContent = info
-    ? "Cloud storage · " + formatBytes(info.usedBytes) + " / " + formatBytes(info.limitBytes) + " · " + (info.plan === "premium" ? "Premium" : "Free")
+    ? "Workspace backup · " + formatBytes(info.usedBytes) + " / " + formatBytes(info.limitBytes) + " · " + (info.plan === "premium" ? "Premium" : "Free")
     : "Cloud quota unavailable";
 }
 function formatFileBytes(value) {
