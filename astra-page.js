@@ -581,7 +581,7 @@ function renderAnswer(container, text) {
   }
 
   function parseArchivedAttachment(value) {
-    const match = String(value || "").match(/\\[(Image|File) attached: (.*?)(?: · ASTRA storage ID: ([0-9a-f-]{36}))?\\]$/i);
+    const match = String(value || "").match(/\[(Image|File) attached: (.*?)(?: · ASTRA storage ID: ([0-9a-f-]{36}))?\]$/i);
     if (!match) return null;
     return {
       kind: match[1].toLowerCase() === "image" ? "image" : "document",
