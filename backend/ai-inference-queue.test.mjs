@@ -15,6 +15,7 @@ test("waits in FIFO polling until Postgres grants a lease", async () => {
     fetchImpl: async (url, options) => {
       assert.match(url, /astra_acquire_ai_inference_slot$/);
       assert.equal(options.headers.Authorization, "Bearer user-jwt");
+      assert.equal(options.redirect, "follow");
       attempt++;
       return new Response(JSON.stringify(attempt === 1
         ? { granted: false, full: false, queue_position: 2 }
