@@ -1,0 +1,81 @@
+name: ASTRA Storage Core
+on:
+  pull_request:
+    branches: [feature/astra-live-workspace-mvp]
+    paths:
+      - "backend/storage-engine/**"
+      - "backend/migrations/*astra_storage_engine_core.sql"
+      - ".github/workflows/astra-storage-core.yml"
+      - ".github/scripts/test-astra-storage-migration.sh"
+      - "astra-page.js"
+      - "astra-storage-client.js"
+      - "astra.html"
+  push:
+    branches: [feature/astra-storage-core]
+    paths:
+      - "backend/storage-engine/**"
+      - "backend/migrations/*astra_storage_engine_core.sql"
+      - ".github/scripts/test-astra-storage-migration.sh"
+      - ".github/workflows/astra-storage-core.yml"
+      - "astra-page.js"
+      - "astra-storage-client.js"
+      - "astra.html"
+permissions:
+  contents: read
+jobs:
+  storage-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax checks
+        run: |
+          node --check astra-page.js
+          node --check astra-storage-client.js
+          node --check backend/worker.js
+          node --check backend/storage-engine/core.mjs
+          node --check backend/storage-engine/memory-adapters.mjs
+          node --check backend/storage-engine/core.test.mjs
+          node --check backend/storage-engine/supabase-adapters.mjs
+          node --check backend/storage-engine/native-adapters.mjs
+          node --check backend/storage-engine/native-adapters.test.mjs
+          node --check backend/storage-engine/node-server.mjs
+          node --check backend/storage-engine/node-client.mjs
+          node --check backend/storage-engine/node-service.mjs
+          node --check backend/storage-engine/backup.mjs
+          node --check backend/storage-engine/worker-api.mjs
+          node --check backend/storage-engine/worker-api.test.mjs
+          node --check backend/storage-engine/browser-client.test.mjs
+          node --check backend/storage-engine/backup.test.mjs
+          bash -n backend/storage-engine/backup-scheduler.sh
+      - name: Storage core tests
+        run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/node-server.test.mjs backend/storage-engine/worker-api.test.mjs backend/storage-engine/browser-client.test.mjs backend/storage-engine/backup.test.mjs
+
+  postgres-storage-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Validate native Storage migration and account isolation
+        env:
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-storage-migration.sh

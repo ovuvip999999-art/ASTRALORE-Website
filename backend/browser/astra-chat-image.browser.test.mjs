@@ -20,6 +20,22 @@ function fixtureHtml() {
 <script>
 window.ASTRA_API_URL = "https://worker.example/chat";
 const memory = { messages: [] };
+if (new URLSearchParams(location.search).get("restore") === "1") {
+ memory.messages = [{ role: "user", content: "Review this image\\n[Image attached: sample.png · ASTRA storage ID: 33333333-3333-4333-8333-333333333333]" }];
+}
+window.__storageRestoreCalls = [];
+window.ASTRAStorage = {
+ async download(uploadId, options) {
+  window.__storageRestoreCalls.push({ uploadId, accessToken: options?.accessToken });
+  const canvas = document.createElement("canvas");
+  canvas.width = 2;
+  canvas.height = 2;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#336699";
+  context.fillRect(0, 0, 2, 2);
+  return await new Promise(resolve => canvas.toBlob(resolve, "image/png"));
+ }
+};
 window.ASTRAMemory = {
  ensureConversation() {},
  getCurrentMessages() { return memory.messages.slice(); },
@@ -134,6 +150,42 @@ test("authenticated ASTRA chat submits an image request and renders the mocked p
     assert.ok(stored.some(item => item.role === "assistant" &&
       item.content.includes("[[ASTRA_IMAGE_JOB:22222222-2222-4222-8222-222222222222]]")));
     assert.equal(JSON.stringify(stored).includes("assets.example"), false);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+// Exercise archived attachment parsing, signed-in retrieval, and bounded preview rendering.
+test("reopened local chat restores a native image attachment using the signed-in account", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.goto(fixture.url + "?restore=1");
+    try {
+      await page.waitForFunction(() => {
+        const image = document.querySelector(".astra-user-attachment");
+        return image && image.complete && image.naturalWidth === 2;
+      }, null, { timeout: 10000 });
+    } catch (error) {
+      const diagnostics = await page.evaluate(() => ({
+        status: document.querySelector("#astraStatus")?.textContent,
+        storageCalls: window.__storageRestoreCalls,
+        messages: [...document.querySelectorAll(".astra-message-content")].map(node => node.innerText),
+        attachmentCount: document.querySelectorAll(".astra-user-file-attachment").length
+      }));
+      throw new Error(error.message + " · diagnostics=" + JSON.stringify(diagnostics));
+    }
+    assert.equal(await page.locator(".astra-user-attachment").count(), 1);
+    const calls = await page.evaluate(() => window.__storageRestoreCalls);
+    assert.deepEqual(calls, [{
+      uploadId: "33333333-3333-4333-8333-333333333333",
+      accessToken: TOKEN
+    }]);
+    assert.match(await page.locator(".astra-message-content").first().innerText(), /Review this image/);
+    assert.match(await page.locator(".astra-user-file-attachment").innerText(), /sample\.png/);
   } finally {
     await browser.close();
     await fixture.close();

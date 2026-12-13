@@ -1,0 +1,9 @@
+[Unit]
+Description=Create a verified offline ASTRA Storage backup
+After=local-fs.target
+
+[Service]
+Type=oneshot
+User=root
+EnvironmentFile=/etc/astra-storage-backup.env
+ExecStart=/opt/astra/backend/storage-engine/backup-scheduler.sh
