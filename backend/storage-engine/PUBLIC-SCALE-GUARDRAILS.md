@@ -11,7 +11,7 @@ Prepare ASTRA for multiple accounts and bursty public traffic without treating o
 - Authenticated `GET /storage/usage` route through the ASTRA Worker.
 - Storage Node usage query is HMAC-authenticated and owner-scoped.
 - Account usage reports completed bytes, active upload reservations, file count, and pending upload count without exposing file names or other users' metadata.
-- Global storage report includes reserved bytes, configured reservation ceiling, remaining reservation capacity, and utilization ratio.
+- Account-facing usage responses expose only a coarse global capacity state (healthy, warning, critical, or full), never exact shared capacity figures. Exact global figures remain in the operator-only authenticated storage-node health path.
 - Usage is derived from the same metadata ledger used to reserve and release capacity; deleting a file releases its reservation.
 
 ## Alert policy to implement next
