@@ -114,6 +114,28 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
         return record?.ownerId === ownerId ? clone(record) : null;
       });
     },
+    getUsage(ownerId) {
+      return exclusive(async () => {
+        const files = Object.values(state.files).filter(record => record.ownerId === ownerId);
+        const completedBytes = files.filter(record => record.status === "complete").reduce((sum, record) => sum + record.sizeBytes, 0);
+        const pendingBytes = files.filter(record => record.status !== "complete").reduce((sum, record) => sum + record.sizeBytes, 0);
+        return {
+          ownerId,
+          fileCount: files.filter(record => record.status === "complete").length,
+          pendingUploadCount: files.filter(record => record.status !== "complete").length,
+          usedBytes: completedBytes,
+          reservedBytes: pendingBytes,
+          totalAccountedBytes: completedBytes + pendingBytes
+        };
+      });
+    },
+    getCapacity() {
+      return exclusive(async () => ({
+        reservedBytes: state.reservedBytes,
+        maxReservedBytes,
+        availableReservedBytes: Math.max(0, maxReservedBytes - state.reservedBytes)
+      }));
+    },
     listForCleanup(cutoffIso, limit = 100) {
       return exclusive(async () => Object.values(state.files)
         .filter(record => record.status === "deleting" || (record.status === "uploading" && record.createdAt <= cutoffIso))
