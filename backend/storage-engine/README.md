@@ -46,3 +46,18 @@ node backend/storage-engine/node-service.mjs
 The service binds to loopback by default. Put it behind a TLS-terminating reverse proxy for remote access; do not expose the raw HTTP listener to the public internet. The HMAC secret belongs only in the trusted Worker/gateway and the storage-node environment, never in browser code. The signed owner ID must be derived by that trusted gateway from a verified ASTRA user session. Requests have a short timestamp window and per-process nonce replay protection. Use a firewall, backups, disk monitoring and an OS service manager in a real deployment.
 
 The native adapter currently requires one active process per data directory. A force-killed process may leave a lock file; verify the old process is stopped before removing it. Metadata writes use atomic replacement, but production-grade power-loss durability still requires filesystem/disk guarantees and tested backups. The node is a self-hostable first-party service. The Worker now has authenticated routes at `/storage/uploads/:id` for create, chunk upload, resume, complete, download and delete. The Worker verifies the signed-in user, checks `astra_user_plans` and enforces 70,000,000 bytes for Free or 500,000,000 bytes for Premium before creating a reservation. It then signs service-to-service requests with the node secret. The route remains safely unavailable until `ASTRA_STORAGE_NODE_URL` (HTTPS) and `ASTRA_STORAGE_NODE_SECRET` (32+ bytes) are configured in the Worker and a reachable node is actually running. A publicly reachable host and TLS endpoint are still required for a remote Worker to use it.
+
+## Browser attachment integration
+
+- The browser client uploads 5 MiB chunks through the authenticated Worker gateway.
+- Upload IDs are retained per signed-in account and local file fingerprint so a retry can resume missing chunks after a network interruption or page reload.
+- Reopening a matching upload ID is idempotent and does not reserve the file quota a second time. Reusing an ID with different file metadata is rejected.
+- Removing an unsent attachment requests deletion of its native upload. Failed extraction also requests cleanup; the stale-upload sweep remains the recovery path if the node is offline.
+- The browser performs an early plan check for usability. The Worker gateway remains authoritative and enforces 70,000,000 bytes for Free and 500,000,000 bytes for Premium.
+- Image analysis still uses the existing 3 MB inference-payload cap; the native document upload path does not silently imply that the image inference path supports 500 MB image payloads.
+
+## SQL compatibility adapter safeguards
+
+The optional Supabase adapter migration independently enforces the Free/Premium per-file limits in its reservation RPC. Completion requires every expected chunk hash and every corresponding object to exist. The private metadata schema remains inaccessible directly to authenticated client roles; access is through owner-scoped security-definer RPCs and Storage RLS policies.
+
+CI runs Node storage-engine and browser-client regression tests, plus a disposable PostgreSQL 17 migration test covering plan boundaries, missing-chunk completion, chunk path bounds, private metadata grants and cross-account object isolation.
