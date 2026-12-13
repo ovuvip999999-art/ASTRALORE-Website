@@ -33,10 +33,9 @@ test("storage usage reports account-scoped bytes and shared capacity without cro
     totalAccountedBytes: 12
   });
   assert.equal(b.account.totalAccountedBytes, 23);
-  assert.equal(a.global.reservedBytes, 35);
-  assert.equal(a.global.maxReservedBytes, maxReservedBytes);
-  assert.equal(a.global.availableReservedBytes, maxReservedBytes - 35);
-  assert.equal(a.global.utilization, 35 / maxReservedBytes);
+  assert.equal(a.global.state, "healthy");
+  assert.equal(a.global.uploadAvailable, true);
+  assert.equal("reservedBytes" in a.global, false);
   assert.equal("files" in a.account, false);
 });
 
@@ -53,6 +52,6 @@ test("deleting a file releases its capacity reservation from account and global 
   await engine.deleteFile({ ownerId: ownerA, uploadId: uploadA });
   const after = await engine.getUsage(ownerA);
   assert.equal(after.account.totalAccountedBytes, 0);
-  assert.equal(after.global.reservedBytes, 0);
-  assert.equal(after.global.availableReservedBytes, maxReservedBytes);
+  assert.equal(after.global.state, "healthy");
+  assert.equal(after.global.uploadAvailable, true);
 });
