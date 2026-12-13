@@ -67,6 +67,21 @@ export async function handleStorageNodeRequest({ request, env, user, origin, aut
     return reply({ error: "Sign in to your ASTRA account." }, 401, origin);
   }
   const url = new URL(request.url);
+  if (url.pathname === "/storage/usage") {
+    if (request.method !== "GET") return reply({ error: "Method not allowed." }, 405, origin);
+    try {
+      const client = await createStorageNodeClient({
+        baseUrl: env.ASTRA_STORAGE_NODE_URL,
+        secret: env.ASTRA_STORAGE_NODE_SECRET,
+        ownerId: user.id,
+        fetchImpl
+      });
+      return reply(await client.usage(), 200, origin);
+    } catch (error) {
+      const status = error?.status || 502;
+      return reply({ error: status === 502 ? "ASTRA storage usage is temporarily unavailable." : error.message }, status, origin);
+    }
+  }
   const match = url.pathname.match(/^\/storage\/uploads\/([0-9a-f-]{36})(?:\/(chunks\/(\d+)|resume|complete))?$/i);
   if (!match || !UUID.test(match[1])) return reply({ error: "Invalid storage route." }, 404, origin);
   const uploadId = match[1];
