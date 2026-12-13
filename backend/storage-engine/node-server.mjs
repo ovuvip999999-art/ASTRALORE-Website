@@ -53,6 +53,16 @@ export async function createAstraStorageNode({
   const engine = createStorageEngine({ ...adapters, maxFileBytes, maxReservedBytes });
   const nonces = new Map();
   const server = createServer(async (req, res) => {
+    // Minimal unauthenticated liveness probe is available only when explicitly
+    // bound to a loopback address. It intentionally exposes no disk or account data.
+    if (req.method === "GET" && req.url === "/healthz") {
+      if (host !== "127.0.0.1" && host !== "::1") return send(res, 404, { error: "Not found." });
+      return send(res, 200, {
+        service: "astra-storage-node",
+        status: "ok",
+        uptimeSeconds: Math.floor(process.uptime())
+      });
+    }
     try {
       const body = await readBody(req);
       const owner = String(req.headers["x-astra-owner"] || "");
