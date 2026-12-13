@@ -44,7 +44,7 @@
       throw error;
     }
   }
-  async function getUsage({ apiUrl, accessToken }) {
+  async function finalize(uploadId, { apiUrl, accessToken }) {\n    if (!UUID.test(String(uploadId || ""))) throw new Error("Invalid ASTRA upload reference.");\n    return request(apiUrl, accessToken, "/storage/uploads/" + uploadId + "/complete", { method: "POST" }).then(response => response.json());\n  }\n  async function getUsage({ apiUrl, accessToken }) {
     return request(apiUrl, accessToken, "/storage/usage").then(response => response.json());
   }
   async function listFiles({ apiUrl, accessToken }) {
@@ -59,5 +59,5 @@
     if (!UUID.test(String(uploadId || ""))) throw new Error("Invalid ASTRA storage file reference.");
     return request(apiUrl, accessToken, "/storage/uploads/" + uploadId, { method: "DELETE" }).then(r => r.json());
   }
-  window.ASTRAStorage = Object.freeze({ upload, getUsage, listFiles, download, remove, chunkBytes: CHUNK_BYTES, maxFileBytes: MAX_FILE_BYTES });
+  window.ASTRAStorage = Object.freeze({ upload, finalize, getUsage, listFiles, download, remove, chunkBytes: CHUNK_BYTES, maxFileBytes: MAX_FILE_BYTES });
 })();
