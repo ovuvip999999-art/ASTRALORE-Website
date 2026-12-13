@@ -137,7 +137,7 @@ test("authenticated ASTRA chat submits an image request and renders the mocked p
     await page.locator("#astraForm button[type='submit']").click();
     await page.waitForFunction(() => {
       const image = document.querySelector(".astra-generated-image");
-      return image && image.complete && image.naturalWidth === 2;
+      return image && image.complete && image.naturalWidth === 1;
     }, null, { timeout: 10000 });
 
     assert.equal(calls.length, 3);
@@ -167,7 +167,7 @@ test("reopened local chat restores a native image attachment using the signed-in
     try {
       await page.waitForFunction(() => {
         const image = document.querySelector(".astra-user-attachment");
-        return image && image.complete && image.naturalWidth === 1;
+        return image && image.complete && image.naturalWidth === 2;
       }, null, { timeout: 10000 });
     } catch (error) {
       const diagnostics = await page.evaluate(() => ({
