@@ -6,6 +6,7 @@ on:
       - "backend/storage-engine/**"
       - "backend/migrations/*astra_storage_engine_core.sql"
       - ".github/workflows/astra-storage-core.yml"
+      - ".github/scripts/test-astra-storage-migration.sh"
       - "astra-page.js"
       - "astra-storage-client.js"
       - "astra.html"
@@ -13,6 +14,8 @@ on:
     branches: [feature/astra-storage-core]
     paths:
       - "backend/storage-engine/**"
+      - "backend/migrations/*astra_storage_engine_core.sql"
+      - ".github/scripts/test-astra-storage-migration.sh"
       - ".github/workflows/astra-storage-core.yml"
       - "astra-page.js"
       - "astra-storage-client.js"
@@ -45,3 +48,30 @@ jobs:
           node --check backend/storage-engine/worker-api.test.mjs
       - name: Storage core tests
         run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/node-server.test.mjs backend/storage-engine/worker-api.test.mjs
+
+  postgres-storage-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+      - name: Validate native Storage migration and account isolation
+        env:
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-storage-migration.sh
