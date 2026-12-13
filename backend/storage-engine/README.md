@@ -84,3 +84,29 @@ node backend/storage-engine/backup.mjs restore /srv/astra-storage-backups/backup
 ```
 
 Stop the storage service before backup or restore. Keep backups on a separate persistent disk or offline medium, restrict access because they contain users' original files, and periodically perform a restore test. The utility does not upload backups to a third-party service or provide off-site storage by itself.
+
+### Optional daily Linux backup schedule
+
+The repository includes a systemd oneshot service and daily timer. Install the repository under `/opt/astra` or adjust the service's `ExecStart`, then create `/etc/astra-storage-backup.env`:
+
+```sh
+ASTRA_STORAGE_SERVICE=astra-storage-node.service
+ASTRA_STORAGE_DATA_DIR=/var/lib/astra-storage
+ASTRA_STORAGE_BACKUP_DIR=/var/backups/astra-storage
+ASTRA_STORAGE_BACKUP_RETENTION_DAYS=14
+NODE_BIN=/usr/bin/node
+```
+
+Keep `ASTRA_STORAGE_BACKUP_DIR` outside the live data directory and preferably on a separate disk. Install and enable the schedule:
+
+```sh
+sudo install -m 0750 backend/storage-engine/backup-scheduler.sh /opt/astra/backend/storage-engine/backup-scheduler.sh
+sudo install -m 0644 backend/storage-engine/astra-storage-backup.service /etc/systemd/system/
+sudo install -m 0644 backend/storage-engine/astra-storage-backup.timer /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now astra-storage-backup.timer
+sudo systemctl start astra-storage-backup.service
+sudo systemctl status astra-storage-backup.timer
+```
+
+The scheduled script briefly stops the configured storage service, verifies and copies the data, prunes only matching `astra-storage-*` backup directories older than the configured retention period, then restarts the service. This causes a short storage maintenance window. The service unit runs as root so it can control systemd; protect the environment file and backup disk. A daily local backup is not an off-site backup—keep a separate offline copy for disaster recovery.
