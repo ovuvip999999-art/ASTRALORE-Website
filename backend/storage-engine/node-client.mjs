@@ -32,6 +32,9 @@ export async function createStorageNodeClient({ baseUrl, secret, ownerId, fetchI
     async health() {
       return (await request("GET", "/health")).json();
     },
+    async usage() {
+      return (await request("GET", "/v1/usage")).json();
+    },
     async createUpload({ uploadId, fileName, sizeBytes, mimeType }) {
       const body = encoder.encode(JSON.stringify({ fileName, sizeBytes, mimeType }));
       return (await request("POST", "/v1/uploads/" + uploadId, body, { "content-type": "application/json" })).json();
