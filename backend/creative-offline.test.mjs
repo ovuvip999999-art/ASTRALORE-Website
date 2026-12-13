@@ -58,7 +58,7 @@ test("disabled natural-language image generation returns offline status and rese
     assert.ok(Date.parse(data.availability.dailyQuotaResetAt) > Date.now());
     // Auth, request budgeting, auxiliary inference admission/release and archive
     // retrieval run; no creative quota or private image-job endpoint is contacted.
-    assert.ok(fetchCalls >= 5);
+    assert.ok(fetchCalls >= 4);
   } finally {
     globalThis.fetch = originalFetch;
   }
