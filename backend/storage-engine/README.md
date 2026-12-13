@@ -40,6 +40,7 @@ ASTRA_STORAGE_DATA_DIR=/srv/astra-storage/data \
 ASTRA_STORAGE_NODE_SECRET='replace-with-a-random-secret-of-at-least-32-bytes' \
 ASTRA_STORAGE_NODE_HOST=127.0.0.1 \
 ASTRA_STORAGE_NODE_PORT=8788 \
+ASTRA_STORAGE_MAX_RESERVED_BYTES=800000000 \
 node backend/storage-engine/node-service.mjs
 ```
 
