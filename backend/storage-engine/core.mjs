@@ -52,7 +52,16 @@ export function createStorageEngine({ metadata, objects, chunkBytes = DEFAULT_CH
       if (typeof fileName !== "string" || !fileName.trim() || fileName.length > 240 || /[/\\\\]/.test(fileName)) throw new TypeError("Invalid file name.");
       if (!Number.isSafeInteger(sizeBytes) || sizeBytes < 1 || sizeBytes > maxFileBytes) throw new RangeError("File size is outside the configured limit.");
       if (typeof mimeType !== "string" || !mimeType.trim() || mimeType.length > 160) throw new TypeError("Invalid MIME type.");
-      const record = { ownerId, uploadId, fileName: fileName.trim(), mimeType: mimeType.toLowerCase(), sizeBytes, chunkBytes, chunkCount: Math.ceil(sizeBytes / chunkBytes), chunkHashes: {}, status: "uploading", createdAt: new Date().toISOString() };
+      const normalizedName = fileName.trim();
+      const normalizedMime = mimeType.toLowerCase();
+      const existing = await metadata.get(ownerId, uploadId);
+      if (existing) {
+        if (existing.fileName !== normalizedName || existing.mimeType !== normalizedMime || existing.sizeBytes !== sizeBytes) {
+          throw new Error("Upload session already exists with different file metadata.");
+        }
+        return Object.freeze({ uploadId, chunkBytes: existing.chunkBytes, chunkCount: existing.chunkCount, sizeBytes, status: existing.status });
+      }
+      const record = { ownerId, uploadId, fileName: normalizedName, mimeType: normalizedMime, sizeBytes, chunkBytes, chunkCount: Math.ceil(sizeBytes / chunkBytes), chunkHashes: {}, status: "uploading", createdAt: new Date().toISOString() };
       const reserved = await metadata.reserve(record, maxReservedBytes);
       if (!reserved) throw new RangeError("Shared storage capacity is full.");
       return Object.freeze({ uploadId, chunkBytes, chunkCount: record.chunkCount, sizeBytes, status: "uploading" });
