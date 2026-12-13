@@ -49,6 +49,7 @@ jobs:
           node --check backend/storage-engine/worker-api.test.mjs
           node --check backend/storage-engine/browser-client.test.mjs
           node --check backend/storage-engine/backup.test.mjs
+          bash -n backend/storage-engine/backup-scheduler.sh
       - name: Storage core tests
         run: node --test backend/storage-engine/core.test.mjs backend/storage-engine/native-adapters.test.mjs backend/storage-engine/node-server.test.mjs backend/storage-engine/worker-api.test.mjs backend/storage-engine/browser-client.test.mjs backend/storage-engine/backup.test.mjs
 
