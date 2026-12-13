@@ -38,12 +38,16 @@ test("native adapter prevents two processes from opening the same data directory
   await assert.rejects(createNativeStorageAdapters({ dataDir: dir, maxReservedBytes: 100 }), /already in use/);
 });
 
-test("native adapter returns a conflict for duplicate upload IDs", async t => {
-  const { engine } = await fixture(t);
-  await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "first.bin", sizeBytes: 4 });
+test("native adapter resumes matching upload IDs and rejects mismatched metadata", async t => {
+  const { engine, adapters } = await fixture(t);
+  const first = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "first.bin", sizeBytes: 4 });
+  const resumed = await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "first.bin", sizeBytes: 4 });
+  assert.equal(resumed.uploadId, first.uploadId);
+  assert.equal(resumed.status, "uploading");
+  assert.equal(adapters.inspect().reservedBytes, 4);
   await assert.rejects(
     engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "second.bin", sizeBytes: 4 }),
-    error => error.status === 409
+    /different file metadata/
   );
 });
 
