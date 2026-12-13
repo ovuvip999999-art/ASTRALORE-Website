@@ -72,3 +72,58 @@ test("detects same-length chunk tampering through SHA-256", async () => {
   await adapters.objects.put(owner + "/" + upload + "/0000", new Uint8Array([4,3,2,1]));
   await assert.rejects(async () => { for await (const chunk of engine.readChunks({ ownerId: owner, uploadId: upload })) void chunk; }, /checksum mismatch/);
 });
+
+
+test("account cleanup alerts trigger at 80%, 90%, and 100% quota usage", async () => {
+  const { metadata, objects } = createMemoryStorageAdapters();
+  const engine = createStorageEngine({
+    metadata: {
+      ...metadata,
+      async getUsage() { return { totalAccountedBytes: 79 }; },
+      async getCapacity() { return { reservedBytes: 0, maxReservedBytes: 100 }; }
+    },
+    objects
+  });
+  const at79 = await engine.getUsage(owner, 100);
+  assert.equal(at79.quota.alert, "healthy");
+  const thresholds = [
+    [80, "warning"],
+    [90, "critical"],
+    [100, "full"]
+  ];
+  for (const [usedBytes, expected] of thresholds) {
+    const thresholdEngine = createStorageEngine({
+      metadata: {
+        ...metadata,
+        async getUsage() { return { totalAccountedBytes: usedBytes }; },
+        async getCapacity() { return { reservedBytes: 0, maxReservedBytes: 100 }; }
+      },
+      objects
+    });
+    const usage = await thresholdEngine.getUsage(owner, 100);
+    assert.equal(usage.quota.alert, expected);
+    assert.equal(usage.quota.remainingBytes, 100 - usedBytes);
+  }
+});
+
+test("shared physical capacity alerts at 80%, 90%, and 100%", async () => {
+  const { metadata, objects } = createMemoryStorageAdapters();
+  for (const [reservedBytes, expectedState, uploadAvailable] of [
+    [79, "healthy", true],
+    [80, "warning", true],
+    [90, "critical", true],
+    [100, "full", false]
+  ]) {
+    const engine = createStorageEngine({
+      metadata: {
+        ...metadata,
+        async getUsage() { return { totalAccountedBytes: 0 }; },
+        async getCapacity() { return { reservedBytes, maxReservedBytes: 100 }; }
+      },
+      objects
+    });
+    const usage = await engine.getUsage(owner, 100);
+    assert.equal(usage.global.state, expectedState);
+    assert.equal(usage.global.uploadAvailable, uploadAvailable);
+  }
+});
