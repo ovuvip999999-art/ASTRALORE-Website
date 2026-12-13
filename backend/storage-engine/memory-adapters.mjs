@@ -2,9 +2,11 @@
 export function createMemoryStorageAdapters() {
   const records = new Map(), objects = new Map(); let reservedBytes = 0;
   const metadata = {
-    async reserve(record, ceiling) {
+    async reserve(record, ceiling, accountLimitBytes = ceiling) {
       const key = record.ownerId + ":" + record.uploadId;
       if (records.has(key)) throw new Error("Upload already exists.");
+      const accountReserved = [...records.values()].filter(item => item.ownerId === record.ownerId).reduce((sum, item) => sum + item.sizeBytes, 0);
+      if (accountReserved + record.sizeBytes > accountLimitBytes) return "account-quota";
       if (reservedBytes + record.sizeBytes > ceiling) return null;
       records.set(key, structuredClone(record)); reservedBytes += record.sizeBytes; return structuredClone(record);
     },
