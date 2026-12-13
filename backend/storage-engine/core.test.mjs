@@ -50,8 +50,8 @@ test("prevents cross-account reads", async () => {
   await assert.rejects(async () => { for await (const chunk of engine.readChunks({ ownerId: "33333333-3333-4333-8333-333333333333", uploadId: upload })) void chunk; }, /not found/);
 });
 test("enforces shared quota and releases reservations on abort", async () => {
-  const { engine, adapters } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 80 });
-  await assert.rejects(engine.createUpload({ ownerId: owner, uploadId: "33333333-3333-4333-8333-333333333333", fileName: "b.bin", sizeBytes: 30 }), /capacity is full/);
+  const { engine, adapters } = setup(); await engine.createUpload({ ownerId: owner, uploadId: upload, fileName: "a.bin", sizeBytes: 80, accountLimitBytes: 1000 });
+  await assert.rejects(engine.createUpload({ ownerId: owner, uploadId: "33333333-3333-4333-8333-333333333333", fileName: "b.bin", sizeBytes: 30, accountLimitBytes: 1000 }), /capacity is full/);
   await engine.abortUpload({ ownerId: owner, uploadId: upload }); assert.equal(adapters.inspect().reservedBytes, 0);
 });
 test("rejects unsafe identifiers, names and file sizes", async () => {
