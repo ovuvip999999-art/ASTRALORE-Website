@@ -8,7 +8,7 @@ create table if not exists private.astra_storage_provider_nodes (
   failure_domain text not null check (length(failure_domain) between 1 and 120),
   enabled boolean not null default false,
   free_tier_limit_bytes bigint not null check (free_tier_limit_bytes > 0),
-  measured_used_bytes bigint not null default 0 check (measured_used_bytes >= 0),
+  -- Provider usage excluding ASTRA-reserved objects; ASTRA bytes are accounted by reserved_bytes.\n  measured_used_bytes bigint not null default 0 check (measured_used_bytes >= 0),
   reserved_bytes bigint not null default 0 check (reserved_bytes >= 0),
   health_status text not null default 'unknown' check (health_status in ('healthy','degraded','offline','unknown')),
   last_health_check_at timestamptz,
@@ -100,7 +100,7 @@ begin
   if exists(select 1 from private.astra_storage_file_replicas where upload_id=p_upload_id) then
     select array_agg(node_id order by node_id) into v_nodes
       from private.astra_storage_file_replicas where upload_id=p_upload_id;
-    if cardinality(v_nodes)=2 then return jsonb_build_object('reserved',true,'nodes',v_nodes,'existing',true); end if;
+    if cardinality(v_nodes)=2 and (select count(*)=2 from private.astra_storage_file_replicas\n      where upload_id=p_upload_id and status in ('reserved','writing','verified')) then\n      return jsonb_build_object('reserved',true,'nodes',v_nodes,'existing',true);\n    end if;
     raise exception 'Replica reservation is incomplete; reconcile before retrying';
   end if;
   select array[a.node_id,b.node_id] into v_nodes
@@ -143,7 +143,50 @@ create or replace function private.astra_storage_mark_replica_verified(
 ) returns boolean language plpgsql security definer set search_path=pg_catalog,private
 as $$
 begin
-  if p_manifest_sha256 !~ '^[a-f0-9]{64}$' then return false; end if;
+  if p_manifest_sha256 is null or p_manifest_sha256 !~ '^[a-f0-9]{64}
+  update private.astra_storage_file_replicas
+    set status='verified',manifest_sha256=p_manifest_sha256,verified_at=now(),updated_at=now()
+    where upload_id=p_upload_id and node_id=p_node_id and status in ('reserved','writing','repair_needed');
+  return found;
+end
+$$;
+
+create or replace function private.astra_storage_two_replicas_verified(p_upload_id uuid,p_manifest_sha256 text)
+returns boolean language sql stable security definer set search_path=pg_catalog,private
+as $$
+  select count(*)=2 and count(*) filter(where status='verified'
+    and manifest_sha256=p_manifest_sha256 and verified_at is not null)=2
+  from private.astra_storage_file_replicas where upload_id=p_upload_id
+$$;
+
+-- Release capacity only after the caller has confirmed deletion at that provider.
+create or replace function private.astra_storage_confirm_replica_deleted(p_upload_id uuid,p_node_id text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,private
+as $$
+declare v_bytes bigint;
+begin
+  select reserved_bytes into v_bytes from private.astra_storage_file_replicas
+    where upload_id=p_upload_id and node_id=p_node_id and status in ('delete_pending','repair_needed','reserved','writing','verified')
+    for update;
+  if not found then return false; end if;
+  update private.astra_storage_provider_nodes
+    set reserved_bytes=greatest(0,reserved_bytes-v_bytes),updated_at=now()
+    where node_id=p_node_id;
+  update private.astra_storage_file_replicas
+    set status='deleted',updated_at=now()
+    where upload_id=p_upload_id and node_id=p_node_id;
+  return true;
+end
+$$;
+
+revoke all on function private.astra_storage_register_provider_node(text,text,text,bigint,bigint,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_set_provider_enabled(text,boolean) from public,anon,authenticated;\nrevoke all on function private.astra_storage_reserve_two_replicas(uuid,uuid,bigint) from public,anon,authenticated;\nrevoke all on function private.astra_storage_mark_replica_verified(uuid,text,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_two_replicas_verified(uuid,text) from public,anon,authenticated;\nrevoke all on function private.astra_storage_confirm_replica_deleted(uuid,text) from public,anon,authenticated;\ngrant usage on schema private to service_role;
+grant execute on function private.astra_storage_register_provider_node(text,text,text,bigint,bigint,text) to service_role;
+grant execute on function private.astra_storage_set_provider_enabled(text,boolean) to service_role;
+grant execute on function private.astra_storage_reserve_two_replicas(uuid,uuid,bigint) to service_role;
+grant execute on function private.astra_storage_mark_replica_verified(uuid,text,text) to service_role;
+grant execute on function private.astra_storage_two_replicas_verified(uuid,text) to service_role;
+grant execute on function private.astra_storage_confirm_replica_deleted(uuid,text) to service_role;
+ then return false; end if;
   update private.astra_storage_file_replicas
     set status='verified',manifest_sha256=p_manifest_sha256,verified_at=now(),updated_at=now()
     where upload_id=p_upload_id and node_id=p_node_id and status in ('reserved','writing','repair_needed');
