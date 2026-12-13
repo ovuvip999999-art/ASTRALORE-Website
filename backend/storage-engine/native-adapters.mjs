@@ -96,10 +96,15 @@ export async function createNativeStorageAdapters({ dataDir, maxReservedBytes = 
     state = next;
   }
   const metadata = {
-    reserve(record, ceiling) {
+    reserve(record, ceiling, accountLimitBytes = maxReservedBytes) {
       return exclusive(async () => {
         if (ceiling !== maxReservedBytes) throw new Error("Storage quota configuration mismatch.");
+        if (!Number.isSafeInteger(accountLimitBytes) || accountLimitBytes < 1) throw new Error("Invalid account storage quota.");
         if (state.files[record.uploadId]) throw Object.assign(new Error("Upload ID already exists."), { status: 409 });
+        const accountReserved = Object.values(state.files)
+          .filter(item => item.ownerId === record.ownerId)
+          .reduce((sum, item) => sum + item.sizeBytes, 0);
+        if (accountReserved + record.sizeBytes > accountLimitBytes) return "account-quota";
         if (state.reservedBytes + record.sizeBytes > maxReservedBytes) return false;
         const next = clone(state);
         next.files[record.uploadId] = clone(record);
