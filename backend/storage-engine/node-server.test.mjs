@@ -61,10 +61,10 @@ test("storage node prevents cross-account deletion and confirms owner deletion",
   await client.createUpload({ uploadId: upload, fileName: "private.bin", sizeBytes: 3 });
   await client.writeChunk({ uploadId: upload, index: 0, bytes: new Uint8Array([7, 8, 9]) });
   await client.completeUpload(upload);
-  await assert.rejects(attacker.delete(upload), /not found/i);
+  await assert.rejects(attacker.deleteFile(upload), /not found/i);
   const stillAvailable = await client.download(upload);
   assert.deepEqual([...new Uint8Array(await stillAvailable.arrayBuffer())], [7, 8, 9]);
-  const removed = await client.delete(upload);
+  const removed = await client.deleteFile(upload);
   assert.equal(removed.deleted, true);
   await assert.rejects(client.download(upload), /not found/i);
 });
