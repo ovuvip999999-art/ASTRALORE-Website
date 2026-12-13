@@ -12,7 +12,7 @@ ASTRA owns the logical storage system. Physical storage is isolated behind repla
 
 ## Defaults
 - 5 MiB per chunk; 500,000,000 bytes per logical file.
-- 800,000,000 bytes maximum reserved across the app.
+- 800,000,000 bytes default maximum reserved on the native node, configurable with `ASTRA_STORAGE_MAX_RESERVED_BYTES` after checking available disk and backup capacity. The optional SQL compatibility adapter retains its 800,000,000-byte reservation ceiling.
 - SHA-256 is stored for each chunk. The manifest digest hashes the ordered chunk digests; it is not the SHA-256 of the concatenated original file.
 
 ## Security and recovery
