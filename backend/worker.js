@@ -23,6 +23,7 @@ const ALLOWED_ORIGINS = new Set([
   "https://astralore-aeb.pages.dev",
   "https://feature-astra-local-memory.astralore-aeb.pages.dev",
   "https://feature-astra-creative-skill.astralore-aeb.pages.dev",
+  "https://feature-astra-cloud-dashboar.astralore-aeb.pages.dev",
   "https://astralore-website.pages.dev",
   "https://feature-astra-ai-pwa-app.astralore-website.pages.dev",
   "https://feature-astra-ai-pwa-app.astralore-aeb.pages.dev",
