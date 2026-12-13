@@ -14,17 +14,15 @@ if (!Number.isSafeInteger(maxReservedBytes) || maxReservedBytes < 500_000_000) t
 
 const node = await createAstraStorageNode({ dataDir, secret, host, port, maxReservedBytes });
 const address = await node.listen();
-process.stdout.write("ASTRA Storage Node listening on " + JSON.stringify(address) + "
-");
+const newline = String.fromCharCode(10);
+process.stdout.write("ASTRA Storage Node listening on " + JSON.stringify(address) + newline);
 
 const cleanup = setInterval(async () => {
   try {
     const result = await node.sweepStaleUploads({ olderThanMs: cleanupAgeMs, limit: 100 });
-    if (result.scanned) process.stdout.write("ASTRA Storage cleanup: " + JSON.stringify(result) + "
-");
+    if (result.scanned) process.stdout.write("ASTRA Storage cleanup: " + JSON.stringify(result) + newline);
   } catch (error) {
-    process.stderr.write("ASTRA Storage cleanup failed: " + error.message + "
-");
+    process.stderr.write("ASTRA Storage cleanup failed: " + error.message + newline);
   }
 }, 15 * 60 * 1000);
 cleanup.unref();
@@ -34,8 +32,7 @@ async function shutdown(signal) {
   if (stopping) return;
   stopping = true;
   clearInterval(cleanup);
-  process.stdout.write("ASTRA Storage Node stopping (" + signal + ").
-");
+  process.stdout.write("ASTRA Storage Node stopping (" + signal + ")." + newline);
   await node.close();
   process.exitCode = 0;
 }
