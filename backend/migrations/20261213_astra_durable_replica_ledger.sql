@@ -194,6 +194,7 @@ revoke all on function private.astra_storage_mark_replica_verified(uuid,text,tex
 revoke all on function private.astra_storage_two_replicas_verified(uuid,text) from public,anon,authenticated;
 revoke all on function private.astra_storage_confirm_replica_deleted(uuid,text) from public,anon,authenticated;
 grant usage on schema private to service_role;
+grant select on private.astra_storage_provider_nodes,private.astra_storage_file_replicas to service_role;
 grant execute on function private.astra_storage_register_provider_node(text,text,text,bigint,bigint,text) to service_role;
 grant execute on function private.astra_storage_set_provider_enabled(text,boolean) to service_role;
 grant execute on function private.astra_storage_reserve_two_replicas(uuid,uuid,bigint) to service_role;
