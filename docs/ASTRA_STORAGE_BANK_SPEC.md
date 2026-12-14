@@ -1,6 +1,6 @@
 # ASTRA Storage Bank — Architecture and Implementation Specification
 
-Status: initial engineering specification
+Status: phased implementation in progress
 Branch: feature/astra-local-storage-bank
 Product direction: local-first storage; no Premium storage tier; no automatic paid cloud dependency.
 
@@ -152,7 +152,26 @@ The index is not the source of truth for file bytes. It must be rebuildable from
 - Security review, platform compatibility matrix, automated tests, recovery drills and user-facing limitations.
 - No production enablement until relevant platform tests pass and the user explicitly approves deployment.
 
-## 10. Explicit non-goals
+## 10. Current implementation status (PR #51)
+
+Implemented on the feature branch:
+- Android SAF folder selection with persisted user-granted URI permission.
+- A dedicated `ASTRA Storage Bank` subfolder is created inside the selected parent folder; listing and writes are scoped to that subfolder rather than scanning the selected parent.
+- Chunked Android writes and reads, recursive file listing, and browser recovery downloads.
+- Browser File System Access API folder selection with the same dedicated subfolder.
+- Explicit attachment-to-local-save action and 70 MB per-file validation.
+- Client-side aggregate 2 GB logical quota check based on a fresh file listing before each serialized save; unknown file sizes or an index at the safety limit fail closed.
+- No overwrite or automatic deletion of existing files.
+
+Not yet implemented or not yet verified:
+- Durable manifest/index and content-hash integrity/rebuild.
+- Accurate device free-space reporting and atomic staging/commit semantics across all SAF providers.
+- Android physical-device testing, browser compatibility testing and permission-revocation testing.
+- Workspace-wide storage-provider integration and paired-device backup.
+- A local listing is not a remote backup; no second copy is claimed.
+- The 2 GB check is an application-level logical limit and remains subject to device capacity, provider behavior, and the selected folder's contents. It is not a guarantee that 2 GB of physical space is available.
+
+## 11. Explicit non-goals
 
 - No use of a user's device as a public storage node for other users.
 - No hidden background file sharing or scanning.
