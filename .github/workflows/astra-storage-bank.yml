@@ -41,5 +41,6 @@ jobs:
           node --check astra-storage-bank.js
           node --check backend/storage-bank/core.mjs
           node --check backend/storage-bank/core.test.mjs
-      - name: Run Storage Bank core tests
-        run: node --test backend/storage-bank/core.test.mjs
+          node --check backend/storage-bank/browser-adapter.test.mjs
+      - name: Run Storage Bank core and browser adapter tests
+        run: node --test backend/storage-bank/core.test.mjs backend/storage-bank/browser-adapter.test.mjs
