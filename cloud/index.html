@@ -31,6 +31,21 @@
         <p>Your files and storage usage are private to your ASTRA account.</p>
         <button id="gate-signin" class="primary-btn">Continue to sign in</button>
       </section>
+      <section id="local-bank" class="panel files-panel local-bank-panel">
+        <div class="files-head">
+          <div><div class="eyebrow">ON THIS DEVICE · LOCAL STORAGE BANK</div><h2>ASTRA Storage Bank</h2><p>Files saved automatically from ASTRA Chat to your device.</p></div>
+          <div class="local-bank-actions"><button id="local-bank-refresh" class="outline-btn" type="button">Refresh</button></div>
+        </div>
+        <div class="local-bank-meter">
+          <div class="usage-numbers"><strong id="local-bank-used">—</strong><span>used of 2 GB logical quota</span></div>
+          <div class="meter"><span id="local-bank-meter-fill"></span></div>
+          <div class="usage-foot"><span id="local-bank-remaining">Connect the folder to calculate remaining storage.</span><strong id="local-bank-percent">—</strong></div>
+        </div>
+        <p id="local-bank-status" class="upload-status" role="status" aria-live="polite">Checking the folder already connected in ASTRA Chat on this website…</p>
+        <div class="table-head local-bank-table-head"><span>FILE</span><span>SIZE</span><span>LOCATION</span></div>
+        <div id="local-bank-files" class="file-list"><div class="empty">Loading your locally saved files…</div></div>
+        <p class="privacy-note">Local device storage is separate from ASTRA Cloud account storage. The 2 GB figure is a logical target, not guaranteed free disk space. The backup folder is on the same device and is not counted twice.</p>
+      </section>
       <div id="cloud-content" hidden>
         <section id="usage" class="usage-grid">
           <article class="panel usage-panel">
@@ -47,21 +62,7 @@
             <p>Limits are enforced by ASTRA's authenticated storage service. Your plan determines the available allowance.</p>
           </article>
         </section>
-        <section id="local-bank" class="panel files-panel local-bank-panel">
-          <div class="files-head">
-            <div><div class="eyebrow">ON THIS DEVICE · LOCAL STORAGE BANK</div><h2>ASTRA Storage Bank</h2><p>Files saved automatically from ASTRA Chat to your device.</p></div>
-            <div class="local-bank-actions"><button id="local-bank-refresh" class="outline-btn" type="button">Refresh</button></div>
-          </div>
-          <div class="local-bank-meter">
-            <div class="usage-numbers"><strong id="local-bank-used">—</strong><span>used of 2 GB logical quota</span></div>
-            <div class="meter"><span id="local-bank-meter-fill"></span></div>
-            <div class="usage-foot"><span id="local-bank-remaining">Connect the folder to calculate remaining storage.</span><strong id="local-bank-percent">—</strong></div>
-          </div>
-          <p id="local-bank-status" class="upload-status" role="status" aria-live="polite">Checking the folder already connected in ASTRA Chat on this website…</p>
-          <div class="table-head local-bank-table-head"><span>FILE</span><span>SIZE</span><span>LOCATION</span></div>
-          <div id="local-bank-files" class="file-list"><div class="empty">Loading your locally saved files…</div></div>
-          <p class="privacy-note">Local device storage is separate from ASTRA Cloud account storage. The 2 GB figure is a logical target, not guaranteed free disk space. The backup folder is on the same device and is not counted twice.</p>
-        </section>
+
         <section id="files" class="panel files-panel">
           <div class="files-head"><div><div class="eyebrow">YOUR PRIVATE FILES</div><h2>File manager</h2><p>Upload, download, or remove files from your account.</p></div>
             <label class="primary-btn upload-btn" for="file-input">＋ Upload files</label><input id="file-input" type="file" multiple hidden>
