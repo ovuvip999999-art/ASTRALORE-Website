@@ -1873,7 +1873,14 @@ function renderAnswer(container, text) {
         if (attachmentPreview) attachmentPreview.hidden = false;
         return { matched: true, attachment: activeAttachment };
       }
-      return { matched: true, error: "I couldn't find “" + candidates[0] + "” in your connected ASTRA Storage Bank. Check the filename or use the full path shown in the Storage Bank dashboard." };
+      const wantedName = normalize(candidates[0]).split("/").pop();
+      const indexedPaths = files
+        .filter(item => normalize(item.path || item.name).split("/").pop() === wantedName)
+        .map(item => normalize(item.path || item.name));
+      const indexDetail = indexedPaths.length
+        ? " Chat currently indexes: " + indexedPaths.join(", ") + "."
+        : " Chat's current index contains no file with the name “" + wantedName + "”.";
+      return { matched: true, error: "I couldn't find the requested path “" + candidates[0] + "” in Chat's Storage Bank index." + indexDetail + " The dashboard and Chat may be using different folder handles; no file was attached." };
     } catch (error) {
       return { matched: true, error: "ASTRA found a Storage Bank file reference but couldn't read the file: " + String(error?.message || "Check folder permission.") };
     }
