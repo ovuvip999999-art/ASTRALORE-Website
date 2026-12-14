@@ -72,20 +72,20 @@ const sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
 const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\\n":"")+e.data.text};
 window.addEventListener("message",handler);
 frame.hidden=false;
-const policy="<meta http-equiv=\\"Content-Security-Policy\\" content=\\"default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net; worker-src blob:; style-src 'unsafe-inline'\\">";
+const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net; worker-src blob:; style-src 'unsafe-inline'\">";
 const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');";
 if(lang==="python"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js\\"><\\/script></head><body><script>"+prelude+
-"(async()=>{try{send('log','Loading Python 3 WebAssembly runtime…');const py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});py.setStdout({batched:s=>send('log',s)});py.setStderr({batched:s=>send('error',s)});await py.runPythonAsync("+sourceJSON+");send('log','[ASTRA] Python execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\\/script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js\"><\/script></head><body><script>"+prelude+
+"(async()=>{try{send('log','Loading Python 3 WebAssembly runtime…');const py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});py.setStdout({batched:s=>send('log',s)});py.setStderr({batched:s=>send('error',s)});await py.runPythonAsync("+sourceJSON+");send('log','[ASTRA] Python execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\/script></body></html>";
 output.textContent="Starting Python 3 locally in WebAssembly…";return;
 }
 if(lang==="typescript"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/typescript@5.8.3/lib/typescript.js\\"><\\/script></head><body><script>"+prelude+
-"try{const js=ts.transpile("+sourceJSON+",{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});const logger={log:(...a)=>send('log',a.join(' ')),error:(...a)=>send('error',a.join(' ')),warn:(...a)=>send('log',a.join(' '))};console=logger;const script=document.createElement('script');script.textContent=js;document.body.appendChild(script);send('log','[ASTRA] TypeScript compiled and executed.');}catch(e){send('error',e&&e.stack?e.stack:String(e));}send('done','');<\\/script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/typescript@5.8.3/lib/typescript.js\"><\/script></head><body><script>"+prelude+
+"try{const js=ts.transpile("+sourceJSON+",{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});const logger={log:(...a)=>send('log',a.join(' ')),error:(...a)=>send('error',a.join(' ')),warn:(...a)=>send('log',a.join(' '))};console=logger;const script=document.createElement('script');script.textContent=js;document.body.appendChild(script);send('log','[ASTRA] TypeScript compiled and executed.');}catch(e){send('error',e&&e.stack?e.stack:String(e));}send('done','');<\/script></body></html>";
 output.textContent="Compiling and running TypeScript locally…";return;
 }
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js\\"><\\/script></head><body><script>"+prelude+
-"(async()=>{try{const SQL=await initSqlJs({locateFile:file=>'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/'+file});const db=new SQL.Database();const results=db.exec("+sourceJSON+");if(!results.length){send('log','SQL statements executed successfully.');}for(const result of results){send('log',result.columns.join(' | '));for(const row of result.values)send('log',row.map(v=>v===null?'NULL':String(v)).join(' | '));}send('log','[ASTRA] SQLite execution completed.');db.close();}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\\/script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js\"><\/script></head><body><script>"+prelude+
+"(async()=>{try{const SQL=await initSqlJs({locateFile:file=>'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/'+file});const db=new SQL.Database();const results=db.exec("+sourceJSON+");if(!results.length){send('log','SQL statements executed successfully.');}for(const result of results){send('log',result.columns.join(' | '));for(const row of result.values)send('log',row.map(v=>v===null?'NULL':String(v)).join(' | '));}send('log','[ASTRA] SQLite execution completed.');db.close();}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\/script></body></html>";
 output.textContent="Starting SQLite WebAssembly runtime locally…";return;
 }
 if(lang==="javascript"){
