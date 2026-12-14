@@ -1300,7 +1300,7 @@ body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; 
 .astra-attachment-preview div { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
 .astra-attachment-preview strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .astra-attachment-preview span { color:#b5a9cf; font-size:11px; }
-.astra-attachment-preview button { width:30px; height:30px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:21px; }
+.astra-attachment-preview button { flex:0 0 30px; width:30px; height:30px; min-width:30px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:21px; }
 .astra-user-attachment { display:block; width:auto; max-width:min(100%,360px); max-height:300px; margin-top:10px; border:1px solid rgba(177,146,242,.28); border-radius:13px; object-fit:contain; }
 body[data-theme="light"] .astra-attach-button { background:#eee7fb; color:#6849a9; border-color:#d4c4ef; }
 body[data-theme="light"] .astra-attachment-preview { background:#f5f1fc; color:#29243c; border-color:#d9cdee; }
@@ -2529,13 +2529,62 @@ body[data-theme="light"] .sidebar-item-link:focus-visible {
 }
 
 /* ASTRA account storage quota and cleanup alerts */
-.astra-storage-quota{margin:12px 12px 8px;padding:12px;border:1px solid var(--border-color,rgba(128,128,128,.28));border-radius:12px;background:var(--panel-background,rgba(128,128,128,.06));font-size:12px}
-.astra-storage-quota[hidden]{display:none}
-.astra-storage-quota-heading{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:11px;letter-spacing:.08em}
-.astra-storage-quota-heading button{border:0;background:transparent;color:inherit;font-size:18px;cursor:pointer}
-.astra-storage-quota-track{height:6px;margin:10px 0 8px;border-radius:99px;background:rgba(128,128,128,.22);overflow:hidden}
-.astra-storage-quota-track span{display:block;width:0;height:100%;border-radius:inherit;background:#16a34a;transition:width .2s ease}
-.astra-storage-quota[data-alert="warning"] .astra-storage-quota-track span{background:#d97706}
-.astra-storage-quota[data-alert="critical"] .astra-storage-quota-track span,.astra-storage-quota[data-alert="full"] .astra-storage-quota-track span{background:#dc2626}
-.astra-storage-quota p{margin:0 0 8px;line-height:1.45;color:var(--muted-text,inherit)}
-.astra-storage-quota>a{font-size:10px;font-weight:700;letter-spacing:.07em;text-decoration:none}
+
+
+/* ASTRA Storage Bank local file browser */
+.astra-storage-bank-browser {
+  margin: 10px 12px 16px;
+  padding: 12px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+  color: var(--text-primary, inherit);
+  min-width: 0;
+}
+.astra-storage-bank-browser-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.astra-storage-bank-browser button {
+  border: 1px solid var(--border-color, rgba(255,255,255,.16));
+  border-radius: 7px;
+  padding: 6px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+#astraStorageBankQuota {
+  margin: 8px 0;
+  font-size: 10px;
+  line-height: 1.5;
+  opacity: .72;
+}
+#astraStorageBankFiles {
+  display: grid;
+  gap: 7px;
+  max-height: 230px;
+  overflow: auto;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.astra-storage-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-color, rgba(255,255,255,.08));
+}
+.astra-storage-file-row span {
+  min-width: 0;
+}
+.astra-storage-file-row button {
+  flex: 0 0 auto;
+}

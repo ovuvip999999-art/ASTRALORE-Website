@@ -1,0 +1,46 @@
+name: ASTRA Storage Bank validation
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/astra-local-storage-bank
+    paths:
+      - "backend/storage-bank/**"
+      - "astra-storage-bank.js"
+      - "astra.html"
+      - "astra-page.js"
+      - "astra-page.css"
+      - "android/**"
+      - ".github/workflows/astra-storage-bank.yml"
+  pull_request:
+    branches:
+      - feature/astra-cloud-dashboard
+    paths:
+      - "backend/storage-bank/**"
+      - "astra-storage-bank.js"
+      - "astra.html"
+      - "astra-page.js"
+      - "astra-page.css"
+      - "android/**"
+      - ".github/workflows/astra-storage-bank.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  storage-bank:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --check astra-storage-bank.js
+          node --check backend/storage-bank/core.mjs
+          node --check backend/storage-bank/core.test.mjs
+          node --check backend/storage-bank/browser-adapter.test.mjs
+      - name: Run Storage Bank core and browser adapter tests
+        run: node --test backend/storage-bank/core.test.mjs backend/storage-bank/browser-adapter.test.mjs

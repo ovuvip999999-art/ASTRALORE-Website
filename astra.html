@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=34.0">
+  <link rel="stylesheet" href="astra-page.css?v=35.1">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -63,17 +63,25 @@
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
         <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
       </a>
-      <section class="astra-storage-quota" id="astraStorageQuotaPanel" aria-live="polite" hidden>
-        <div class="astra-storage-quota-heading">
-          <strong id="astraStorageQuotaTitle">ASTRA STORAGE</strong>
-          <button type="button" id="astraStorageQuotaDismiss" aria-label="Dismiss storage notice">×</button>
+      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">ASTRA Storage Bank checks this device for your saved folder permission.</p>
+      <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #8065b5;border-radius:16px;padding:24px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b">
+        <h2 id="astraStorageBankSetupTitle" style="margin:0 0 10px;font-size:21px">Set up ASTRA Storage Bank</h2>
+        <p style="color:#c5bfd8;font-size:13px;line-height:1.65">Allow ASTRA to access one folder on this device. ASTRA will automatically create <strong>ASTRA Storage Bank</strong> and <strong>ASTRA Storage Bank Backup</strong> inside it. Your files stay on this device and are not uploaded.</p>
+        <p style="color:#a99bc7;font-size:11px;line-height:1.6">Chrome will ask you to choose the parent folder and approve read/write access. ASTRA will remember this permission when the browser allows it.</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">
+          <button class="memory-open-button" type="button" id="astraStorageBankSetupLater">NOT NOW</button>
+          <button class="memory-open-button" type="button" id="astraStorageBankSetup">ALLOW & CREATE FOLDERS</button>
         </div>
-        <div class="astra-storage-quota-track"><span id="astraStorageQuotaFill"></span></div>
-        <p id="astraStorageQuotaMessage">Checking your storage…</p>
-        <a href="/workspace/" target="_blank" rel="noopener noreferrer">MANAGE FILES ↗</a>
+      </dialog>
+      <section class="astra-storage-bank-browser" aria-label="ASTRA Storage Bank files">
+        <div class="astra-storage-bank-browser-head">
+          <strong>LOCAL FILES</strong>
+          <button type="button" id="astraStorageBankRefresh">REFRESH</button>
+        </div>
+        <p id="astraStorageBankQuota">Connect a folder to inspect local usage.</p>
+        <div id="astraStorageBankFiles" aria-live="polite">No folder connected.</div>
       </section>
-
-      <div class="sidebar-controls" aria-label="Appearance and account controls">
+<div class="sidebar-controls" aria-label="Appearance and account controls">
         <div class="sidebar-controls-label">PREFERENCES & ACCOUNT</div>
         <button class="memory-open-button sidebar-control-button" id="astraThemeToggle" type="button" aria-pressed="false" title="Switch theme">LIGHT MODE</button>
         <button class="install-app-button sidebar-control-button" id="installAstra" type="button" hidden>↓ INSTALL APP</button>
@@ -404,7 +412,8 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
-  <script src="astra-page.js?v=26.0"></script>
+  <script src="astra-storage-bank.js?v=1.8"></script>
+  <script src="astra-page.js?v=29.6"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>

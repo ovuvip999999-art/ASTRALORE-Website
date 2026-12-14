@@ -20,6 +20,11 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.ValueCallback
 import android.net.Uri
+import android.provider.DocumentsContract
+import android.util.Base64
+import org.json.JSONArray
+import java.io.InputStream
+import java.io.OutputStream
 import android.widget.FrameLayout
 import android.widget.ProgressBar
 import org.json.JSONObject
@@ -35,11 +40,20 @@ class MainActivity : Activity() {
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
     private var pendingFileChooser: ValueCallback<Array<Uri>>? = null
+    private var storageWriteStream: OutputStream? = null
+    private var storageWriteUri: Uri? = null
+    private var storageWriteBytes = 0L
+    private var storageReadStream: InputStream? = null
+    private var storageReadBytes = 0L
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
         private const val REQUEST_FILE_CHOOSER = 7103
         private const val REQUEST_DEVICE_AUTH = 7105
+        private const val REQUEST_STORAGE_TREE = 7107
+        private const val STORAGE_PREFS = "astra_storage_bank"
+        private const val STORAGE_TREE_URI = "tree_uri"
+        private const val STORAGE_MAX_FILE_BYTES = 70_000_000L
         private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
     }
 
@@ -78,11 +92,12 @@ class MainActivity : Activity() {
 
         // The WebView is restricted to the official ASTRALORE origin below.
         webView.addJavascriptInterface(NativeVoiceBridge(), "AstraNativeVoice")
+        webView.addJavascriptInterface(NativeStorageBridge(), "AstraNativeStorage")
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val uri = request?.url ?: return true
-                if (uri.scheme == "https" && (uri.host == "astralore-aeb.pages.dev" || uri.host?.endsWith(".astralore-aeb.pages.dev") == true)) return false
+                if (uri.scheme == "https" && uri.host == Uri.parse(ASTRA_ORIGIN).host) return false
                 if (uri.scheme == "https") startActivity(Intent(Intent.ACTION_VIEW, uri))
                 return true
             }
@@ -209,6 +224,354 @@ class MainActivity : Activity() {
             }
         }
     }
+
+
+    /**
+     * User-consented Android Storage Access Framework adapter.
+     * Access is limited to the directory explicitly selected in the system picker.
+     */
+    private inner class NativeStorageBridge {
+        @JavascriptInterface fun requestFolderAccess() {
+            runOnUiThread {
+                try {
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                            Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                            Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    startActivityForResult(intent, REQUEST_STORAGE_TREE)
+                } catch (_: Exception) {
+                    dispatchStorageEvent("access", false, "ANDROID FOLDER PICKER IS UNAVAILABLE")
+                }
+            }
+        }
+
+        @JavascriptInterface fun getState(): String {
+            val uri = storageBankRootUri()
+            val backupUri = storageBackupRootUri()
+            return JSONObject().apply {
+                put("available", uri != null)
+                put("backupAvailable", backupUri != null)
+                put("folderName", if (uri != null) "ASTRA Storage Bank" else "")
+                put("backupFolderName", if (backupUri != null) "ASTRA Storage Bank Backup" else "")
+                put("platform", "android-saf")
+            }.toString()
+        }
+
+        @JavascriptInterface fun beginWrite(relativePath: String, mimeType: String, backup: Boolean): Boolean {
+            return try {
+                if (storageWriteStream != null) return false
+                val safe = normalizeStoragePath(relativePath) ?: return false
+                val root = (if (backup) storageBackupRootUri() else storageBankRootUri()) ?: return false
+                val parts = safe.split("/")
+                var parent = DocumentsContract.buildDocumentUriUsingTree(
+                    root, DocumentsContract.getTreeDocumentId(root)
+                )
+                for (folder in parts.dropLast(1)) {
+                    parent = findOrCreateDocument(parent, folder, DocumentsContract.Document.MIME_TYPE_DIR)
+                        ?: return false
+                }
+                // Never overwrite or delete an existing user file implicitly.
+                if (findChildDocument(parent, parts.last()) != null) return false
+                val created = DocumentsContract.createDocument(
+                    contentResolver, parent,
+                    mimeType.takeIf { it.matches(Regex("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+")) }
+                        ?: "application/octet-stream",
+                    parts.last()
+                ) ?: return false
+                storageWriteUri = created
+                storageWriteStream = contentResolver.openOutputStream(created, "wt")
+                if (storageWriteStream == null) {
+                    closeStorageWrite(deletePartial = true)
+                    return false
+                }
+                storageWriteBytes = 0L
+                true
+            } catch (_: Exception) {
+                closeStorageWrite(deletePartial = true)
+                false
+            }
+        }
+
+        @JavascriptInterface fun writeChunk(base64Chunk: String): Boolean {
+            return try {
+                val stream = storageWriteStream ?: return false
+                val bytes = Base64.decode(base64Chunk, Base64.DEFAULT)
+                if (storageWriteBytes + bytes.size > STORAGE_MAX_FILE_BYTES) {
+                    closeStorageWrite(deletePartial = true)
+                    return false
+                }
+                stream.write(bytes)
+                storageWriteBytes += bytes.size
+                true
+            } catch (_: Exception) {
+                closeStorageWrite(deletePartial = true)
+                false
+            }
+        }
+
+        @JavascriptInterface fun finishWrite(): Boolean {
+            if (storageWriteStream == null) return false
+            return try {
+                storageWriteStream?.flush()
+                storageWriteStream?.close()
+                storageWriteStream = null
+                storageWriteUri = null
+                storageWriteBytes = 0L
+                true
+            } catch (_: Exception) {
+                closeStorageWrite(deletePartial = true)
+                false
+            }
+        }
+
+        @JavascriptInterface fun cancelWrite() {
+            closeStorageWrite(deletePartial = true)
+        }
+
+        @JavascriptInterface fun listFiles(): String {
+            val root = storageBankRootUri() ?: return "[]"
+            val results = JSONArray()
+            try {
+                val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
+                    root, DocumentsContract.getTreeDocumentId(root)
+                )
+                appendStorageChildren(rootDocument, "", results, 0, 1000)
+            } catch (_: Exception) { }
+            return results.toString()
+        }
+
+        @JavascriptInterface fun beginRead(relativePath: String, backup: Boolean): Boolean {
+            return try {
+                closeStorageRead()
+                val safe = normalizeStoragePath(relativePath) ?: return false
+                val root = (if (backup) storageBackupRootUri() else storageBankRootUri()) ?: return false
+                var parent = DocumentsContract.buildDocumentUriUsingTree(
+                    root, DocumentsContract.getTreeDocumentId(root)
+                )
+                val parts = safe.split("/")
+                for (part in parts) {
+                    parent = findChildDocument(parent, part) ?: return false
+                }
+                val info = queryDocumentInfo(parent)
+                val size = info.optLong("size", -1L)
+                if (size < 0L || size > STORAGE_MAX_FILE_BYTES) return false
+                storageReadStream = contentResolver.openInputStream(parent) ?: return false
+                storageReadBytes = 0L
+                true
+            } catch (_: Exception) {
+                closeStorageRead()
+                false
+            }
+        }
+
+        @JavascriptInterface fun readChunk(): String {
+            val stream = storageReadStream ?: return "__ASTRA_READ_ERROR__"
+            return try {
+                val buffer = ByteArray(96 * 1024)
+                val count = stream.read(buffer)
+                if (count < 0) {
+                    closeStorageRead()
+                    "__ASTRA_EOF__"
+                } else {
+                    storageReadBytes += count
+                    if (storageReadBytes > STORAGE_MAX_FILE_BYTES) {
+                        closeStorageRead()
+                        "__ASTRA_READ_ERROR__"
+                    } else Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)
+                }
+            } catch (_: Exception) {
+                closeStorageRead()
+                "__ASTRA_READ_ERROR__"
+            }
+        }
+
+        @JavascriptInterface fun cancelRead() {
+            closeStorageRead()
+        }
+
+        @JavascriptInterface fun revokeFolderAccess() {
+            runOnUiThread {
+                closeStorageWrite(deletePartial = true)
+                closeStorageRead()
+                val uri = savedStorageTreeUri()
+                if (uri != null) {
+                    try {
+                        contentResolver.releasePersistableUriPermission(
+                            uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                        )
+                    } catch (_: Exception) {}
+                }
+                getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE).edit().remove(STORAGE_TREE_URI).apply()
+                dispatchStorageEvent("access", false, "STORAGE FOLDER DISCONNECTED")
+            }
+        }
+    }
+
+    private fun savedStorageTreeUri(): Uri? {
+        val raw = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE).getString(STORAGE_TREE_URI, null)
+            ?: return null
+        return try { Uri.parse(raw) } catch (_: Exception) { null }
+    }
+
+    private fun storageBankRootUri(): Uri? = storageRootUri("ASTRA Storage Bank")
+
+    private fun storageBackupRootUri(): Uri? = storageRootUri("ASTRA Storage Bank Backup")
+
+    private fun storageRootUri(folderName: String): Uri? {
+        val selectedTree = savedStorageTreeUri() ?: return null
+        return try {
+            val selectedRoot = DocumentsContract.buildDocumentUriUsingTree(
+                selectedTree, DocumentsContract.getTreeDocumentId(selectedTree)
+            )
+            val existing = findChildDocument(selectedRoot, folderName)
+            if (existing != null) {
+                val mime = queryDocumentInfo(existing).optString("mimeType")
+                if (mime != DocumentsContract.Document.MIME_TYPE_DIR) return null
+                existing
+            } else {
+                DocumentsContract.createDocument(
+                    contentResolver, selectedRoot,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    folderName
+                )
+            }
+        } catch (_: Exception) { null }
+    }
+
+    private fun normalizeStoragePath(path: String): String? {
+        val clean = path.replace('\\', '/').trim('/')
+        if (clean.isBlank() || clean.length > 1024) return null
+        val parts = clean.split('/')
+        if (parts.any { it.isBlank() || it == "." || it == ".." || it.length > 180 ||
+                it.any { ch -> ch.code < 32 || ch in "\\:*?\"<>|" } }) return null
+        return parts.joinToString("/")
+    }
+
+    private fun findChildDocument(parent: Uri, name: String): Uri? {
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            parent, DocumentsContract.getDocumentId(parent)
+        )
+        contentResolver.query(
+            children,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+            "${DocumentsContract.Document.COLUMN_DISPLAY_NAME} = ?",
+            arrayOf(name),
+            null
+        )?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val id = cursor.getString(0)
+                return DocumentsContract.buildDocumentUriUsingTree(parent, id)
+            }
+        }
+        return null
+    }
+
+    private fun queryDocumentInfo(uri: Uri): JSONObject {
+        val info = JSONObject()
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ), null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    info.put("name", cursor.getString(0).orEmpty())
+                    info.put("size", if (cursor.isNull(1)) -1L else cursor.getLong(1))
+                    info.put("mimeType", cursor.getString(2).orEmpty())
+                }
+            }
+        } catch (_: Exception) {}
+        return info
+    }
+
+    private fun appendStorageChildren(
+        parent: Uri, prefix: String, results: JSONArray, depth: Int, remaining: Int
+    ) {
+        if (depth > 8 || results.length() >= remaining) return
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            parent, DocumentsContract.getDocumentId(parent)
+        )
+        contentResolver.query(
+            children,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+            ), null, null, null
+        )?.use { cursor ->
+            while (cursor.moveToNext() && results.length() < remaining) {
+                val id = cursor.getString(0)
+                val name = cursor.getString(1).orEmpty()
+                if (name.isBlank() || name == "." || name == "..") continue
+                val mime = cursor.getString(2).orEmpty()
+                val path = if (prefix.isEmpty()) name else "$prefix/$name"
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    appendStorageChildren(
+                        DocumentsContract.buildDocumentUriUsingTree(parent, id),
+                        path, results, depth + 1, remaining
+                    )
+                } else {
+                    results.put(JSONObject().apply {
+                        put("path", path)
+                        put("name", name)
+                        put("size", if (cursor.isNull(3)) -1L else cursor.getLong(3))
+                        put("mimeType", mime)
+                    })
+                }
+            }
+        }
+    }
+
+    private fun closeStorageRead() {
+        try { storageReadStream?.close() } catch (_: Exception) {}
+        storageReadStream = null
+        storageReadBytes = 0L
+    }
+
+    private fun findOrCreateDocument(parent: Uri, name: String, mimeType: String): Uri? {
+        return findChildDocument(parent, name)
+            ?: DocumentsContract.createDocument(contentResolver, parent, mimeType, name)
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DISPLAY_NAME), null, null, null)
+                ?.use { if (it.moveToFirst()) it.getString(0).orEmpty() else "" }.orEmpty()
+        } catch (_: Exception) { "" }
+    }
+
+    private fun closeStorageWrite(deletePartial: Boolean) {
+        try { storageWriteStream?.close() } catch (_: Exception) {}
+        storageWriteStream = null
+        val partial = storageWriteUri
+        storageWriteUri = null
+        storageWriteBytes = 0L
+        if (deletePartial && partial != null) {
+            try { DocumentsContract.deleteDocument(contentResolver, partial) } catch (_: Exception) {}
+        }
+    }
+
+    private fun dispatchStorageEvent(kind: String, connected: Boolean, message: String) {
+        if (!this::webView.isInitialized) return
+        val detail = JSONObject().apply {
+            put("connected", connected)
+            put("message", message)
+            put("state", JSONObject(NativeStorageBridge().getState()))
+        }
+        val safe = JSONObject.quote(detail.toString())
+        webView.post {
+            webView.evaluateJavascript(
+                "document.dispatchEvent(new CustomEvent('astra:storage-bank-' + ${JSONObject.quote(kind)},{detail:JSON.parse($safe)}));",
+                null
+            )
+        }
+    }
+
 
     private fun requestDeviceAuthentication() {
         val keyguard = getSystemService(KeyguardManager::class.java)
@@ -374,6 +737,22 @@ class MainActivity : Activity() {
     @Deprecated("Retained for Android file chooser compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == REQUEST_STORAGE_TREE) {
+            if (resultCode == RESULT_OK && data?.data != null) {
+                val uri = data.data!!
+                val flags = data.flags and (Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                try {
+                    contentResolver.takePersistableUriPermission(uri, flags)
+                    getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE).edit().putString(STORAGE_TREE_URI, uri.toString()).apply()
+                    dispatchStorageEvent("access", true, "ASTRA STORAGE BANK CONNECTED")
+                } catch (_: Exception) {
+                    dispatchStorageEvent("access", false, "ANDROID COULD NOT SAVE FOLDER PERMISSION")
+                }
+            } else {
+                dispatchStorageEvent("access", false, "FOLDER SELECTION CANCELLED")
+            }
+            return
+        }
         if (requestCode == REQUEST_DEVICE_AUTH) {
             dispatchDeviceAuthenticationResult(resultCode == RESULT_OK, if (resultCode == RESULT_OK) "DEVICE AUTHENTICATION SUCCESSFUL" else "DEVICE AUTHENTICATION CANCELLED")
             return
@@ -403,6 +782,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
+        closeStorageWrite(deletePartial = true)
+        closeStorageRead()
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = null
         textToSpeech?.stop()

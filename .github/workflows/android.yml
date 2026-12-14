@@ -5,17 +5,6 @@ on:
   push:
     branches:
       - feature/astra-creative-skills
-  pull_request:
-    branches:
-      - main
-    paths:
-      - "android/**"
-      - "astra.html"
-      - "astra-page.js"
-      - "astra-page.css"
-      - "astra-voice.js"
-      - "backend/worker.js"
-      - ".github/workflows/android.yml"
 
 permissions:
   contents: read
