@@ -4,6 +4,7 @@ on:
     branches: [feature/astra-live-workspace-mvp, feature/astra-workspace-2]
     paths:
       - "workspace/**"
+      - "cloud/**"
       - "astra.html"
       - "astra-page.js"
       - "astra-page.css"
@@ -41,6 +42,11 @@ jobs:
           grep -Fq 'class="sidebar-item sidebar-item-link"' astra.html
           grep -Fq '.sidebar-item-link' astra-page.css
           test -f workspace/index.html
+          grep -Fq 'id="astra-storage-bank-link"' workspace/index.html
+          grep -Fq 'used of 2 GB logical quota' cloud/index.html
+          grep -Fq 'local-storage-bank.js' cloud/index.html
+          ! grep -Fq 'id="astra-file-storage"' workspace/index.html
+          ! grep -Fq 'refreshNativeStorage' workspace/workspace-cloud.js
           grep -Fq 'Universal Code Analyzer' workspace/workspace.js
           grep -Fq 'data-code-action="analyze"' workspace/workspace.js
           grep -Fq 'Do not execute it' workspace/workspace.js
