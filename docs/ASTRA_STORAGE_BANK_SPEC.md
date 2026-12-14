@@ -16,12 +16,11 @@ Product direction: local-first storage; no Premium storage tier; no automatic pa
 
 ## 2. Backup contract
 
-- Preferred backup destination: a second device controlled by the same user, paired through an authenticated, user-approved process.
-- A 2 GB logical primary quota requires up to another 2 GB on the second device for a complete backup.
-- A second folder or partition on the same physical device may be offered as a convenience copy, but it must be labelled same-device copy, never independent backup or disaster recovery.
-- A file is marked backed up only after the second device stores the complete bytes and independently verifies the content hash.
-- If the backup device is offline, report backup pending. Never claim current two-device protection.
-- Device loss, reset, storage permission revocation, or unavailable devices must be communicated as risks. Local-only storage cannot promise remote availability when all user devices are offline or lost.
+- The initial backup destination is a separate user-owned folder named "ASTRA Storage Bank Backup" on the same device, created beside "ASTRA Storage Bank" inside the user-selected parent folder.
+- The backup may require up to another 2 GB of local capacity. The logical quota does not guarantee that the device has this physical space.
+- Every new save is copied to the backup folder and read back for SHA-256 verification. If the backup write or verification fails, retain the primary file and report "backup pending"; never claim that both copies are verified.
+- Label this feature "same-device backup". It is not independent disaster recovery and does not protect against device loss, theft, disk failure, ransomware, or filesystem corruption affecting both folders.
+- Never silently overwrite an existing backup file. A collision or stale backup must be surfaced for explicit resolution.
 
 ## 3. Architecture
 
