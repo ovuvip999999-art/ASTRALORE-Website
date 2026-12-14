@@ -128,7 +128,7 @@
       } else {
         const file = await handle.getFile();
         output.push({ path, name, size: file.size, mimeType: file.type || "application/octet-stream" });
-        if (output.length > MAX_INDEXED_FILES) throw new Error("Storage Bank contains too many files to safely index in one view.");
+        if (output.length >= MAX_INDEXED_FILES) throw new Error("Storage Bank contains too many files to safely index in one view.");
       }
     }
   }
@@ -138,7 +138,8 @@
       const state = readNativeState();
       if (!state || !state.available) throw new Error("Connect an ASTRA Storage Bank folder first.");
       const files = JSON.parse(native.listFiles() || "[]");
-      if (!Array.isArray(files) || files.length > MAX_INDEXED_FILES) throw new Error("Storage Bank index is unavailable or exceeds the safe listing limit.");
+      if (!Array.isArray(files) || files.length >= MAX_INDEXED_FILES) throw new Error("Storage Bank index is unavailable or reached the safe listing limit. Quota checks are paused.");
+      if (files.some(file => !Number.isSafeInteger(Number(file.size)) || Number(file.size) < 0)) throw new Error("Some files have unknown sizes. ASTRA paused uploads to avoid exceeding the quota.");
       return files;
     }
     if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
@@ -260,6 +261,8 @@
       native.revokeFolderAccess();
     } else {
       browserDirectory = null;
+      if (filesNode) filesNode.textContent = "No folder connected.";
+      if (quotaNode) quotaNode.textContent = "Connect a folder to inspect local usage.";
       setStatus("Storage Bank disconnected. Browser folder access is session-only.", false);
     }
   }
@@ -276,6 +279,8 @@
       refreshView();
     } else {
       setStatus(detail.message || "Storage Bank is not connected.", false);
+      if (filesNode) filesNode.textContent = "No folder connected.";
+      if (quotaNode) quotaNode.textContent = "Connect a folder to inspect local usage.";
     }
   });
 
