@@ -63,9 +63,16 @@
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
         <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
       </a>
-      <button class="memory-open-button sidebar-control-button" id="astraStorageBankConnect" type="button">▣ CONNECT STORAGE BANK</button>
-      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">Choose a folder on this device for local ASTRA files. Nothing is uploaded.</p>
-      <button class="memory-open-button sidebar-control-button" id="astraStorageBankDisconnect" type="button" hidden>DISCONNECT STORAGE BANK</button>
+      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">ASTRA Storage Bank checks this device for your saved folder permission.</p>
+      <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #8065b5;border-radius:16px;padding:24px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b">
+        <h2 id="astraStorageBankSetupTitle" style="margin:0 0 10px;font-size:21px">Set up ASTRA Storage Bank</h2>
+        <p style="color:#c5bfd8;font-size:13px;line-height:1.65">Allow ASTRA to access one folder on this device. ASTRA will automatically create <strong>ASTRA Storage Bank</strong> and <strong>ASTRA Storage Bank Backup</strong> inside it. Your files stay on this device and are not uploaded.</p>
+        <p style="color:#a99bc7;font-size:11px;line-height:1.6">Chrome will ask you to choose the parent folder and approve read/write access. ASTRA will remember this permission when the browser allows it.</p>
+        <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">
+          <button class="memory-open-button" type="button" id="astraStorageBankSetupLater">NOT NOW</button>
+          <button class="memory-open-button" type="button" id="astraStorageBankSetup">ALLOW & CREATE FOLDERS</button>
+        </div>
+      </dialog>
       <section class="astra-storage-bank-browser" aria-label="ASTRA Storage Bank files">
         <div class="astra-storage-bank-browser-head">
           <strong>LOCAL FILES</strong>
@@ -415,7 +422,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
-  <script src="astra-storage-bank.js?v=1.5"></script>
+  <script src="astra-storage-bank.js?v=1.6"></script>
   <script src="astra-page.js?v=29.2"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
