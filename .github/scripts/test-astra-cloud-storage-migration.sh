@@ -6,6 +6,7 @@ do $roles$
 begin
   if not exists(select 1 from pg_roles where rolname='anon') then create role anon nologin; end if;
   if not exists(select 1 from pg_roles where rolname='authenticated') then create role authenticated nologin; end if;
+  if not exists(select 1 from pg_roles where rolname='service_role') then create role service_role nologin bypassrls; end if;
 end
 $roles$;
 create schema auth;
@@ -47,10 +48,12 @@ create policy "ASTRA generated assets remain server private" on storage.objects
 \i backend/migrations/20261213_astra_cloud_storage_upload_verification.sql
 \i backend/migrations/20261213_astra_storage_rpc_private_schema_execution_fix.sql
 \i backend/migrations/20261213_astra_cloud_list_incomplete_uploads.sql
+\i backend/migrations/20261213_astra_durable_replica_ledger.sql
 
 do $$
 begin
   if to_regclass('private.astra_storage_files') is null then raise exception 'Cloud metadata table missing'; end if;
+  if to_regclass('private.astra_storage_file_replicas') is null then raise exception 'Durable replica ledger missing'; end if;
   if not exists(select 1 from storage.buckets where id='astra-storage-core' and public=false and file_size_limit=5242880) then
     raise exception 'Private 5 MiB chunk bucket missing';
   end if;
@@ -111,8 +114,7 @@ begin
     '11111111-1111-4111-8111-111111111111/88888888-8888-4888-8888-888888888888/0000','read'
   ) then raise exception 'Other account can read another owner chunk'; end if;
   if jsonb_array_length(private.astra_storage_list_files()) <> 0 then
-    raise exception 'Other account can see another owner file listing';
-  end if;
+    raise exception 'Other account can see another owner file listing'; end if;
 end
 $astra$;
 rollback;
