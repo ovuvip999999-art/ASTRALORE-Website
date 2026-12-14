@@ -45,7 +45,7 @@ async function signedRequest({ cfg, method, key, bytes, fetchImpl }) {
   const payloadHash = bytes ? await sha256(bytes) : EMPTY_SHA256;
   const canonicalHeaders = "host:" + host + "\n" +
     "x-amz-content-sha256:" + payloadHash + "\n" +
-    "x-amz-date:" + amzDate + "\n";
+    "x-amz-date:" + amzDate;
   const signedHeaders = "host;x-amz-content-sha256;x-amz-date";
   const canonicalRequest = [method, path, "", canonicalHeaders, signedHeaders, payloadHash].join("\n");
   const scope = date + "/auto/s3/aws4_request";
