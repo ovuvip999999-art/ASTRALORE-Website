@@ -246,7 +246,7 @@ class MainActivity : Activity() {
             val uri = savedStorageTreeUri()
             return JSONObject().apply {
                 put("available", uri != null)
-                put("folderName", uri?.let { queryDisplayName(it) } ?: "")
+                put("folderName", uri?.let { queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it))) } ?: "")
                 put("platform", "android-saf")
             }.toString()
         }
@@ -272,8 +272,12 @@ class MainActivity : Activity() {
                         ?: "application/octet-stream",
                     parts.last()
                 ) ?: return false
-                storageWriteStream = contentResolver.openOutputStream(created, "wt") ?: return false
                 storageWriteUri = created
+                storageWriteStream = contentResolver.openOutputStream(created, "wt")
+                if (storageWriteStream == null) {
+                    closeStorageWrite(deletePartial = true)
+                    return false
+                }
                 storageWriteBytes = 0L
                 true
             } catch (_: Exception) {
