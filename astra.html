@@ -66,6 +66,14 @@
       <button class="memory-open-button sidebar-control-button" id="astraStorageBankConnect" type="button">▣ CONNECT STORAGE BANK</button>
       <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">Choose a folder on this device for local ASTRA files. Nothing is uploaded.</p>
       <button class="memory-open-button sidebar-control-button" id="astraStorageBankDisconnect" type="button" hidden>DISCONNECT STORAGE BANK</button>
+      <section class="astra-storage-bank-browser" aria-label="ASTRA Storage Bank files">
+        <div class="astra-storage-bank-browser-head">
+          <strong>LOCAL FILES</strong>
+          <button type="button" id="astraStorageBankRefresh">REFRESH</button>
+        </div>
+        <p id="astraStorageBankQuota">Connect a folder to inspect local usage.</p>
+        <div id="astraStorageBankFiles" aria-live="polite">No folder connected.</div>
+      </section>
       <section class="astra-storage-quota" id="astraStorageQuotaPanel" aria-live="polite" hidden>
         <div class="astra-storage-quota-heading">
           <strong id="astraStorageQuotaTitle">ASTRA STORAGE</strong>
