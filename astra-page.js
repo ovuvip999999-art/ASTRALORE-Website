@@ -2303,6 +2303,19 @@ function renderAnswer(container, text) {
     }
   });
 
+  try {
+    const handoffKey = "astralore.workspace.code-handoff.v1";
+    const handoff = JSON.parse(localStorage.getItem(handoffKey) || "null");
+    if (handoff && typeof handoff.source === "string" && handoff.source.length <= 50000) {
+      localStorage.removeItem(handoffKey);
+      const language = String(handoff.language || "code").slice(0, 30);
+      input.value = "Please help me review, explain, and improve this " + language + " code. Point out bugs and suggest fixes.\\n\\n```" + language + "\\n" + handoff.source + "\\n```";
+      resizeComposer();
+      input.focus();
+      if (window.history?.replaceState) window.history.replaceState({}, "", window.location.pathname + window.location.search);
+    }
+  } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
+
   form.addEventListener("submit", event => {
     event.preventDefault();
     send(input.value);
