@@ -8,6 +8,8 @@ const COMPILED={
  rust:{language:"rust",entry:"main.rs",label:"Rust"}
 };
 let enginePromise=null,engine=null,active=false;
+let csharpCompilerPromise=null,csharpCompiler=null,csharpActive=false;
+const runtimeBaseUrl=(()=>{const current=document.currentScript&&document.currentScript.src;return new URL('.',current||window.location.href)})();
 function sizeOf(value){return new TextEncoder().encode(value).byteLength}
 function appendOutput(output,value){const next=String(value||"");output.textContent=(output.textContent+next).slice(0,MAX_OUTPUT_CHARS)+(output.textContent.length+next.length>MAX_OUTPUT_CHARS?"\n[ASTRA] Output truncated at 64 KB.":"")}
 function requireIsolated(){if(!window.crossOriginIsolated||typeof SharedArrayBuffer==="undefined")throw new Error("This browser session is not cross-origin isolated. ASTRA needs its Workspace COOP/COEP headers before local compilation can start.")}
@@ -76,6 +78,54 @@ async function runCompiled(language,source,output){
   output.textContent="ASTRA local compiler error: "+(error&&error.message?error.message:String(error))+"\nYour source was not sent to a remote compilation service.";
  }finally{active=false}
 }
+async function loadCSharpCompiler(output){
+ if(csharpCompiler)return csharpCompiler;
+ if(csharpCompilerPromise)return csharpCompilerPromise;
+ csharpCompilerPromise=(async()=>{
+  const moduleUrl=new URL("./compilers/csharp/src/browser.js",runtimeBaseUrl).href;
+  const baseUrl=new URL("./compilers/csharp/dist/",runtimeBaseUrl).href;
+  output.textContent="Loading ASTRA's bundled Roslyn C# compiler and .NET WebAssembly runtime…";
+  const module=await import(moduleUrl);
+  if(typeof module.createRoslyn!=="function")throw new Error("The bundled Roslyn compiler module is missing createRoslyn().");
+  const compiler=await module.createRoslyn({baseUrl,worker:true,startupTimeoutMs:300000,timeoutMs:30000,
+   onEvent:event=>{if(!event)return;if(event.type==="progress"&&event.message)output.textContent="[ASTRA C#] "+event.message}
+  });
+  csharpCompiler=compiler;return compiler;
+ })().catch(error=>{csharpCompilerPromise=null;throw error});
+ return csharpCompilerPromise;
+}
+function csharpDiagnostics(result){
+ const list=result&&Array.isArray(result.diagnostics)?result.diagnostics:[];
+ return list.map(item=>{const path=item.path||item.file||"Program.cs",line=item.startLine||item.line||1,column=item.startColumn||item.column||1;return path+":"+line+":"+column+" "+String(item.severity||"error").toUpperCase()+" "+(item.id?item.id+" ":"")+(item.message||"Compilation diagnostic")}).join("\n");
+}
+async function runCSharpRoslyn(source,output){
+ if(csharpActive){output.textContent="An ASTRA C# compiler job is already running.";return}
+ if(sizeOf(source)>MAX_SOURCE_BYTES){output.textContent="This C# source exceeds ASTRA's 256 KB per-run limit.";return}
+ csharpActive=true;
+ try{
+  const compiler=await loadCSharpCompiler(output);
+  output.textContent="Compiling C# with Microsoft Roslyn locally to real managed IL, then WebAssembly…";
+  const build=await compiler.compileToWasm(source,{outputKind:"console",optimization:"release",emitPdb:false,deterministic:true});
+  if(!build||!build.success||!build.artifact){
+   const diagnostics=csharpDiagnostics(build&&build.assembly||build),detail=build&&build.error&&build.error.message;
+   output.textContent="C# compilation did not produce a runnable WebAssembly artifact.\n"+(diagnostics||detail||"The compiler returned no executable artifact.")+
+    (build&&build.stage==="wasm"?"\nThe C# source compiled, but this program uses features not yet supported by ASTRA's browser-local WebAssembly backend.":"");
+   return;
+  }
+  output.textContent="Running the compiled C# WebAssembly program inside ASTRA's local compiler worker…";
+  const result=await compiler.run(build.artifact,{backend:"native-wasm",timeoutMs:30000,maxInstructions:10000000,args:[]});
+  const stdout=String(result&&result.stdout||""),stderr=String(result&&result.stderr||"");
+  output.textContent=stdout.slice(0,MAX_OUTPUT_CHARS);
+  if(stderr)appendOutput(output,(output.textContent?"\n":"")+stderr);
+  if(result&&!result.success&&result.error&&result.error.message)appendOutput(output,"\n[ASTRA C#] "+result.error.message);
+  if(!stdout&&!stderr&&(!result||result.success))output.textContent="[ASTRA] C# program completed with no output.";
+  appendOutput(output,"\n[ASTRA] Compiled with Microsoft Roslyn and executed locally using WebAssembly.");
+ }catch(error){
+  output.textContent="ASTRA C# compiler unavailable or failed: "+(error&&error.message?error.message:String(error))+
+   "\nThe source was not sent to a remote compiler. The Mini interpreter remains available as a separate fallback.";
+ }finally{csharpActive=false}
+}
+
 async function runBash(source,output){
  if(!window.crossOriginIsolated||typeof SharedArrayBuffer==="undefined"){output.textContent="Bash requires cross-origin isolation. This browser session does not currently expose the required COOP/COEP headers.";return}
  if(sizeOf(source)>MAX_SOURCE_BYTES){output.textContent="This code is larger than the 256 KB browser-run limit.";return}
@@ -301,19 +351,20 @@ async function runMini(language,source,frame,output){
  output.textContent="Running "+language+" in ASTRA's AST-based local Mini Interpreter…";
 }
 function run(language,source,frame,output){
- if(["csharp","java","kotlin","swift","dart","powershell"].includes(language)){runMini(language,source,frame,output);return true}
+ if(language==="csharp"){runCSharpRoslyn(source,output);return true}
+ if(["java","kotlin","swift","dart","powershell"].includes(language)){runMini(language,source,frame,output);return true}
  if(language==="shell"){runBash(source,output);return true}
  if(Object.prototype.hasOwnProperty.call(COMPILED,language)){runCompiled(language,source,output);return true}
  return false;
 }
-window.addEventListener("pagehide",()=>{try{if(engine)engine.dispose()}catch(error){}engine=null;enginePromise=null});
+window.addEventListener("pagehide",()=>{try{if(engine)engine.dispose()}catch(error){}try{if(csharpCompiler)csharpCompiler.dispose()}catch(error){}engine=null;enginePromise=null;csharpCompiler=null;csharpCompilerPromise=null});
 window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
  shell:{status:"browser-wasm",localSource:true,networkAccess:false},
  c:{status:"browser-wasm",localSource:true,networkAccess:false},
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
  go:{status:"browser-wasm",localSource:true,networkAccess:false},
  rust:{status:"browser-wasm",localSource:true,networkAccess:false},
- csharp:{status:"astra-interpreter-subset",localSource:true,networkAccess:false},
+ csharp:{status:"official-compiler-wasm",compiler:"Microsoft Roslyn 5.0",runtime:".NET 10 WebAssembly",localSource:true,networkAccess:false,fallback:"astra-interpreter-subset"},
  java:{status:"astra-mini-subset",localSource:true,networkAccess:false},
  kotlin:{status:"astra-mini-subset",localSource:true,networkAccess:false},
  swift:{status:"astra-mini-subset",localSource:true,networkAccess:false},
