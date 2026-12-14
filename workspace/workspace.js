@@ -61,7 +61,7 @@ frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"m
 "let lua;try{const {LuaFactory}=await import('https://esm.sh/wasmoon@1.16.0?bundle');"+
 "const factory=new LuaFactory('https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/glue.wasm');"+
 "lua=await factory.createEngine();lua.global.set('print',(...args)=>send('log',args.map(v=>String(v)).join('\\t')));"+
-"await lua.doString("+sourceJSON+");send('log','\\\n[ASTRA] Lua 5.4 execution completed.');"+
+"await lua.doString("+sourceJSON+");send('log','[ASTRA] Lua 5.4 execution completed.');"+
 "}catch(error){send('error',error&&error.stack?error.stack:String(error));}finally{try{if(lua&&lua.global)lua.global.close();}catch(closeError){send('error','Lua cleanup: '+closeError);}send('done','');}"+
 "<\/script></body></html>";
 output.textContent="Starting Lua 5.4 WebAssembly runtime locally…";return;
