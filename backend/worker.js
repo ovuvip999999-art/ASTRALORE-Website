@@ -719,7 +719,7 @@ export default {
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
-      if (env.ASTRA_STORAGE_PROVIDER === "supabase") {
+      if (env.ASTRA_STORAGE_PROVIDER === "supabase" || env.ASTRA_STORAGE_PROVIDER === "tigris-dual") {
         return handleSupabaseStorageRequest({ request, env, user, origin, authorization });
       }
       return handleStorageNodeRequest({ request, env, user, origin, authorization });

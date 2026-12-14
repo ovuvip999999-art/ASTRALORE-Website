@@ -1,5 +1,7 @@
 import { createStorageEngine } from "./core.mjs";
 import { createSupabaseStorageAdapters } from "./supabase-adapters.mjs";
+import { createTigrisObjectAdapter } from "./tigris-adapters.mjs";
+import { createMultiNodeObjectAdapter } from "./multi-node-adapters.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CHUNK_BYTES = 5 * 1024 * 1024;
@@ -63,7 +65,18 @@ async function accountStorageLimits({ env, authorization, userId, fetchImpl }) {
   };
 }
 function createEngine({ env, authorization, userId, fetchImpl }) {
-  const adapters = createSupabaseStorageAdapters({ env, authorization, ownerId: userId, fetchImpl });
+  const supabase = createSupabaseStorageAdapters({ env, authorization, ownerId: userId, fetchImpl });
+  let adapters = supabase;
+  if (env.ASTRA_STORAGE_PROVIDER === "tigris-dual") {
+    const tigris = createTigrisObjectAdapter({ env, fetchImpl });
+    const objects = createMultiNodeObjectAdapter({
+      nodes: [
+        { id: "supabase-primary", objects: supabase.objects },
+        { id: "tigris-secondary", objects: tigris }
+      ]
+    });
+    adapters = { metadata: supabase.metadata, objects };
+  }
   return {
     engine: createStorageEngine({
       ...adapters,
