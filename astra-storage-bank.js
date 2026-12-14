@@ -10,6 +10,7 @@
   const MAX_INDEXED_FILES = 1000;
   const CHUNK_BYTES = 128 * 1024;
   let browserDirectory = null;
+  let browserBackupDirectory = null;
   let saveQueue = Promise.resolve();
   const connectButton = document.getElementById("astraStorageBankConnect");
   const disconnectButton = document.getElementById("astraStorageBankDisconnect");
@@ -64,7 +65,8 @@
         if (requested !== "granted") throw new Error("Folder permission was not granted.");
       }
       browserDirectory = await selectedDirectory.getDirectoryHandle("ASTRA Storage Bank", { create: true });
-      setStatus("Connected to ASTRA Storage Bank inside “" + selectedDirectory.name + "”.", true);
+      browserBackupDirectory = await selectedDirectory.getDirectoryHandle("ASTRA Storage Bank Backup", { create: true });
+      setStatus("Primary and backup folders connected inside “" + selectedDirectory.name + "”. Both copies stay on this device.", true);
       await refreshView();
     } catch (error) {
       if (error && error.name === "AbortError") setStatus("Folder selection cancelled.", false);
@@ -72,17 +74,19 @@
     }
   }
 
-  async function getDirectoryForPath(path, create) {
+  async function getDirectoryForPath(path, create, rootDirectory = browserDirectory) {
     const parts = safePath(path).split("/");
-    let directory = browserDirectory;
+    let directory = rootDirectory;
     for (const part of parts.slice(0, -1)) {
       directory = await directory.getDirectoryHandle(part, { create });
     }
     return { directory, name: parts[parts.length - 1] };
   }
 
-  async function saveToBrowser(file, path) {
-    const target = await getDirectoryForPath(path, true);
+  async function saveToBrowser(file, path, backup = false) {
+    const rootDirectory = backup ? browserBackupDirectory : browserDirectory;
+    if (!rootDirectory) throw new Error(backup ? "Connect the local backup folder first." : "Connect the Storage Bank folder first.");
+    const target = await getDirectoryForPath(path, true, rootDirectory);
     try {
       await target.directory.getFileHandle(target.name, { create: false });
       throw new Error("A file with that name already exists. Rename it before saving; ASTRA will not overwrite it.");
@@ -105,8 +109,8 @@
     return { name: target.name, size: file.size, local: true };
   }
 
-  async function saveToAndroid(file, path) {
-    if (!native || !native.beginWrite(path, file.type || "application/octet-stream")) {
+  async function saveToAndroid(file, path, backup = false) {
+    if (!native || !native.beginWrite(path, file.type || "application/octet-stream", backup)) {
       throw new Error("Could not create the file. Check folder permission and choose a new filename.");
     }
     try {
@@ -157,10 +161,10 @@
     return bytes;
   }
 
-  async function readFile(relativePath) {
+  async function readFile(relativePath, backup = false) {
     const path = safePath(relativePath);
     if (native) {
-      if (!native.beginRead(path)) throw new Error("Could not open this file. It may be missing or unavailable.");
+      if (!native.beginRead(path, backup)) throw new Error("Could not open this file. It may be missing or unavailable.");
       const chunks = [];
       let total = 0;
       try {
@@ -179,8 +183,9 @@
       }
       return new Blob(chunks, { type: "application/octet-stream" });
     }
-    if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
-    const target = await getDirectoryForPath(path, false);
+    const rootDirectory = backup ? browserBackupDirectory : browserDirectory;
+    if (!rootDirectory) throw new Error(backup ? "Connect the local backup folder first." : "Connect an ASTRA Storage Bank folder first.");
+    const target = await getDirectoryForPath(path, false, rootDirectory);
     const handle = await target.directory.getFileHandle(target.name, { create: false });
     const file = await handle.getFile();
     if (file.size > MAX_FILE_BYTES) throw new Error("This file exceeds ASTRA’s safe recovery limit.");
@@ -240,6 +245,12 @@
     }
   }
 
+  async function sha256(blob) {
+    if (!window.crypto || !window.crypto.subtle) throw new Error("Secure SHA-256 verification is unavailable in this browser.");
+    const digest = await window.crypto.subtle.digest("SHA-256", await blob.arrayBuffer());
+    return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+  }
+
   async function saveFileUnlocked(file, relativePath) {
     if (!(file instanceof Blob)) throw new TypeError("saveFile expects a File or Blob.");
     if (file.size > MAX_FILE_BYTES) throw new Error("This file exceeds ASTRA’s 70 MB per-file limit.");
@@ -249,18 +260,41 @@
     if (existingFiles.some(item => item.path === path)) throw new Error("A file with that name already exists. Rename it before saving.");
     if (existingFiles.length >= MAX_INDEXED_FILES) throw new Error("Storage Bank file index limit reached. Export or organize files before adding more.");
     if (usedBytes + file.size > QUOTA_BYTES) throw new Error("The logical 2 GB ASTRA Storage Bank quota would be exceeded.");
+    let primaryResult;
+    const state = native ? readNativeState() : null;
     if (native) {
-      const state = readNativeState();
       if (!state || !state.available) throw new Error("Connect an ASTRA Storage Bank folder first.");
-      return saveToAndroid(file, path);
+      primaryResult = await saveToAndroid(file, path, false);
+    } else {
+      if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
+      primaryResult = await saveToBrowser(file, path, false);
     }
-    if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
-    return saveToBrowser(file, path);
+
+    let backupStatus = "pending";
+    let backupError = "";
+    try {
+      const backupAvailable = native ? !!(state && state.backupAvailable) : !!browserBackupDirectory;
+      if (!backupAvailable) throw new Error("Backup folder is not connected.");
+      const expectedHash = await sha256(file);
+      const primaryCopy = await readFile(path, false);
+      if (await sha256(primaryCopy) !== expectedHash) throw new Error("Primary copy failed SHA-256 verification.");
+      if (native) await saveToAndroid(primaryCopy, path, true);
+      else await saveToBrowser(primaryCopy, path, true);
+      const backupCopy = await readFile(path, true);
+      if (await sha256(backupCopy) !== expectedHash) throw new Error("Backup copy failed SHA-256 verification.");
+      backupStatus = "verified";
+    } catch (error) {
+      backupError = error && error.message ? error.message : "Backup verification failed.";
+    }
+    return { ...primaryResult, backupStatus, backupError };
   }
 
   function saveFile(file, relativePath) {
     const operation = saveQueue.then(async () => {
       const result = await saveFileUnlocked(file, relativePath);
+      setStatus(result.backupStatus === "verified"
+        ? "FILE SAVED · PRIMARY AND SAME-DEVICE BACKUP VERIFIED"
+        : "PRIMARY FILE SAVED · BACKUP PENDING: " + (result.backupError || "verification unavailable"), true);
       await refreshView();
       return result;
     });
@@ -273,6 +307,7 @@
       native.revokeFolderAccess();
     } else {
       browserDirectory = null;
+      browserBackupDirectory = null;
       if (filesNode) filesNode.textContent = "No folder connected.";
       if (quotaNode) quotaNode.textContent = "Connect a folder to inspect local usage.";
       setStatus("Storage Bank disconnected. Browser folder access is session-only.", false);
@@ -307,7 +342,7 @@
   window.ASTRAStorageBank = Object.freeze({
     connect,
     disconnect,
-    getState: () => native ? readNativeState() : { available: !!browserDirectory, platform: "file-system-access" },
+    getState: () => native ? readNativeState() : { available: !!browserDirectory, backupAvailable: !!browserBackupDirectory, platform: "file-system-access" },
     saveFile,
     listFiles,
     readFile,
