@@ -9,6 +9,7 @@ on:
       - "backend/storage-bank/**"
       - "astra-storage-bank.js"
       - "astra.html"
+      - "astra-page.js"
       - "android/**"
       - ".github/workflows/astra-storage-bank.yml"
   pull_request:
