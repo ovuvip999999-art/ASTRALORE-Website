@@ -22,6 +22,8 @@ import android.webkit.ValueCallback
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.util.Base64
+import org.json.JSONArray
+import java.io.InputStream
 import java.io.OutputStream
 import android.widget.FrameLayout
 import android.widget.ProgressBar
@@ -41,6 +43,8 @@ class MainActivity : Activity() {
     private var storageWriteStream: OutputStream? = null
     private var storageWriteUri: Uri? = null
     private var storageWriteBytes = 0L
+    private var storageReadStream: InputStream? = null
+    private var storageReadBytes = 0L
 
     companion object {
         private const val REQUEST_RECORD_AUDIO = 7101
@@ -322,6 +326,67 @@ class MainActivity : Activity() {
             closeStorageWrite(deletePartial = true)
         }
 
+        @JavascriptInterface fun listFiles(): String {
+            val root = savedStorageTreeUri() ?: return "[]"
+            val results = JSONArray()
+            try {
+                val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
+                    root, DocumentsContract.getTreeDocumentId(root)
+                )
+                appendStorageChildren(rootDocument, "", results, 0, 1000)
+            } catch (_: Exception) { }
+            return results.toString()
+        }
+
+        @JavascriptInterface fun beginRead(relativePath: String): Boolean {
+            return try {
+                closeStorageRead()
+                val safe = normalizeStoragePath(relativePath) ?: return false
+                var parent = DocumentsContract.buildDocumentUriUsingTree(
+                    savedStorageTreeUri() ?: return false,
+                    DocumentsContract.getTreeDocumentId(savedStorageTreeUri()!!)
+                )
+                val parts = safe.split("/")
+                for (part in parts) {
+                    parent = findChildDocument(parent, part) ?: return false
+                }
+                val info = queryDocumentInfo(parent)
+                val size = info.optLong("size", -1L)
+                if (size < 0L || size > STORAGE_MAX_FILE_BYTES) return false
+                storageReadStream = contentResolver.openInputStream(parent) ?: return false
+                storageReadBytes = 0L
+                true
+            } catch (_: Exception) {
+                closeStorageRead()
+                false
+            }
+        }
+
+        @JavascriptInterface fun readChunk(): String {
+            val stream = storageReadStream ?: return "__ASTRA_READ_ERROR__"
+            return try {
+                val buffer = ByteArray(96 * 1024)
+                val count = stream.read(buffer)
+                if (count < 0) {
+                    closeStorageRead()
+                    "__ASTRA_EOF__"
+                } else {
+                    storageReadBytes += count
+                    if (storageReadBytes > STORAGE_MAX_FILE_BYTES) {
+                        closeStorageRead()
+                        "__ASTRA_READ_ERROR__"
+                    } else Base64.encodeToString(buffer, 0, count, Base64.NO_WRAP)
+                }
+            } catch (_: Exception) {
+                closeStorageRead()
+                "__ASTRA_READ_ERROR__"
+            }
+        }
+
+        @JavascriptInterface fun cancelRead() {
+            closeStorageRead()
+        }
+
         @JavascriptInterface fun revokeFolderAccess() {
             runOnUiThread {
                 closeStorageWrite(deletePartial = true)
@@ -371,6 +436,72 @@ class MainActivity : Activity() {
             }
         }
         return null
+    }
+
+    private fun queryDocumentInfo(uri: Uri): JSONObject {
+        val info = JSONObject()
+        try {
+            contentResolver.query(
+                uri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                ), null, null, null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    info.put("name", cursor.getString(0).orEmpty())
+                    info.put("size", if (cursor.isNull(1)) -1L else cursor.getLong(1))
+                    info.put("mimeType", cursor.getString(2).orEmpty())
+                }
+            }
+        } catch (_: Exception) {}
+        return info
+    }
+
+    private fun appendStorageChildren(
+        parent: Uri, prefix: String, results: JSONArray, depth: Int, remaining: Int
+    ) {
+        if (depth > 8 || results.length() >= remaining) return
+        val children = DocumentsContract.buildChildDocumentsUriUsingTree(
+            parent, DocumentsContract.getDocumentId(parent)
+        )
+        contentResolver.query(
+            children,
+            arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE,
+                DocumentsContract.Document.COLUMN_SIZE
+            ), null, null, null
+        )?.use { cursor ->
+            while (cursor.moveToNext() && results.length() < remaining) {
+                val id = cursor.getString(0)
+                val name = cursor.getString(1).orEmpty()
+                if (name.isBlank() || name == "." || name == "..") continue
+                val mime = cursor.getString(2).orEmpty()
+                val path = if (prefix.isEmpty()) name else "$prefix/$name"
+                if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                    appendStorageChildren(
+                        DocumentsContract.buildDocumentUriUsingTree(parent, id),
+                        path, results, depth + 1, remaining
+                    )
+                } else {
+                    results.put(JSONObject().apply {
+                        put("path", path)
+                        put("name", name)
+                        put("size", if (cursor.isNull(3)) -1L else cursor.getLong(3))
+                        put("mimeType", mime)
+                    })
+                }
+            }
+        }
+    }
+
+    private fun closeStorageRead() {
+        try { storageReadStream?.close() } catch (_: Exception) {}
+        storageReadStream = null
+        storageReadBytes = 0L
     }
 
     private fun findOrCreateDocument(parent: Uri, name: String, mimeType: String): Uri? {
@@ -623,6 +754,7 @@ class MainActivity : Activity() {
         pendingFileChooser?.onReceiveValue(null)
         pendingFileChooser = null
         closeStorageWrite(deletePartial = true)
+        closeStorageRead()
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = null
         textToSpeech?.stop()
