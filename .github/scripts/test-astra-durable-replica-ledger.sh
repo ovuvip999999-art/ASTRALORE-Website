@@ -53,6 +53,7 @@ begin
 end
 $ledger$;
 
+select private.astra_storage_set_provider_enabled('b2-backup',false);
 select private.astra_storage_register_provider_node('r2-secondary','cloudflare-r2','cloudflare-account-a',10485760,0,'healthy');
 select private.astra_storage_set_provider_enabled('r2-secondary',true);
 do $independence$
