@@ -40,7 +40,7 @@ const select=$("#ext-lang");
 async function setMode(id){const item=CODE_LANGUAGES[id]||CODE_LANGUAGES.javascript;await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+item.file+"/"+item.file+".min.js");if(id==="html")for(const dep of ["xml","css","javascript"])await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+dep+"/"+dep+".min.js");if(window.extCodeMirror)window.extCodeMirror.setOption("mode",item.mode)}
 select.addEventListener("change",e=>setMode(e.target.value).catch(err=>{$("#ext-code-status").textContent=err.message+"; plain text editing remains available."}));
 await setMode(select.value);
-$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML, CSS, Lua 5.4, Ruby, R and Perl. Code stays in this browser.";
+$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML, CSS, Lua 5.4, PHP, Ruby, R and Perl. Code stays in this browser.";
 }catch(e){const node=$("#ext-code-status");if(node)node.textContent=e.message+"; plain text editing remains available."}})();
 }
 function runCodeEditor(action){
@@ -99,6 +99,15 @@ output.textContent="Running JavaScript in an isolated sandbox…";return;
 if(["html","css"].includes(lang)){
 frame.hidden=false;const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:\">";const html=lang==="html"?(source.match(/<html[\s>]/i)?source.replace(/<head([^>]*)>/i,"<head$1>"+policy):"<!doctype html><html><head>"+policy+"</head><body>"+source+"</body></html>"):"<!doctype html><html><head>"+policy+"<style>"+source.replace(/<\/style/gi,"<\\/style")+"</style></head><body><p>CSS preview</p></body></html>";
 frame.srcdoc=html;output.textContent=lang==="html"?"HTML preview loaded in isolated frame.":"CSS preview loaded in isolated frame.";return;
+}
+if(lang==="php"){
+const token="astra-php-"+Date.now()+"-"+Math.random().toString(36).slice(2),sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
+if(window.astraCodeMessageHandler)window.removeEventListener("message",window.astraCodeMessageHandler);
+const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);window.astraCodeMessageHandler=null;return}output.textContent+=(output.textContent?"\n":"")+e.data.text};
+window.astraCodeMessageHandler=handler;window.addEventListener("message",handler);frame.hidden=false;
+const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://esm.sh; connect-src https://esm.sh; worker-src blob:; style-src 'unsafe-inline'\">";
+frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"module\">const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');try{const [{PHP},{loadWebRuntime}]=await Promise.all([import('https://esm.sh/@php-wasm/universal@3.1.68?bundle'),import('https://esm.sh/@php-wasm/web@3.1.68?bundle')]);send('log','Loading PHP 8.5 WebAssembly runtime…');const php=new PHP(await loadWebRuntime('8.5'));const result=await php.runStream({code:"+sourceJSON+"});send('log',await result.stdoutText);const err=await result.stderrText;if(err)send('error',err);send('log','[ASTRA] PHP execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}</script></body></html>";
+output.textContent="Starting PHP WebAssembly runtime locally…";return;
 }
 if(["ruby","r","perl"].includes(lang)){
 const token="astra-"+lang+"-"+Date.now()+"-"+Math.random().toString(36).slice(2);
