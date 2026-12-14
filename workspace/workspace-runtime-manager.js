@@ -100,6 +100,10 @@ function astraInterpret(source,language){
  if(/^(public\s+)?(abstract\s+)?class\s+\w+.*\{$/.test(t)||/^(public\s+)?struct\s+\w+.*\{$/.test(t)||/^enum\s+\w+.*\{$/.test(t)||/^(?:(?:public|private|protected|static|final|override|internal)\s+)*(?:static\s+)?(?:void|fun)\s+main\s*\([^)]*\)\s*\{$/i.test(t)||/^(?:void\s+)?main\s*\(\s*\)\s*\{$/i.test(t)){wrappers++;continue}kept.push(line)}
  for(let n=0;n<wrappers;n++){for(let i=kept.length-1;i>=0;i--)if(kept[i].trim()==="}"){kept.splice(i,1);break}}
  let text=kept.join("\n");
+ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.print\b/g,"print").replace(/\bConsole\.WriteLine\b/g,"print").replace(/\bConsole\.Write\b/g,"print");
+ text=text.replace(/\bWrite-Output\b/gi,"print").replace(/\bWrite-Host\b/gi,"print").replace(/\bprintln\b/g,"print");
+ text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,(_,e)=>"$"+e)+'"');
+ text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,(_,e)=>"$"+e)+'"');
  if(language==="csharp")text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,"$"+ "$1")+'"');
  if(language==="kotlin"||language==="dart")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v+'"');
  if(language==="swift")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,"$"+ "$1")+'"');
@@ -141,25 +145,6 @@ async function runMini(language,source,frame,output){
  frame.srcdoc="<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; style-src 'none'; form-action 'none'; base-uri 'none'\"><script>"+code.replace(/<\/script/gi,"<\\/script")+"</script>";
  output.textContent="Running "+language+" in ASTRA's AST-based local Mini Interpreter…";
 }
-async function runMini(language,source,frame,output){
- if(sizeOf(source)>MAX_SOURCE_BYTES){output.textContent="Source exceeds ASTRA's 256 KB per-run limit.";return}
- let program;
- try{program=translateMini(language,source)}catch(error){output.textContent="ASTRA Mini Runtime: "+error.message;return}
- const token="astra-mini-"+Date.now()+"-"+Math.random().toString(36).slice(2);
- const handler=event=>{
-  if(event.source!==frame.contentWindow||event.data?.token!==token)return;
-  if(event.data.type==="done"){output.textContent=String(event.data.output||"[ASTRA] Program completed with no output.").slice(0,MAX_OUTPUT_CHARS);window.removeEventListener("message",handler)}
-  if(event.data.type==="error"){output.textContent="ASTRA Mini Runtime error: "+String(event.data.message||"Execution failed");window.removeEventListener("message",handler)}
- };
- if(window.astraMiniHandler)window.removeEventListener("message",window.astraMiniHandler);
- window.astraMiniHandler=handler;window.addEventListener("message",handler);
- frame.hidden=false;
- const code="(function(){const token="+JSON.stringify(token)+";let out='';const __out=(v)=>{out+=String(v===undefined?'':v)+'\\n';if(out.length>65536)out=out.slice(0,65536)};try{(function(){"+program+"})();parent.postMessage({token,type:'done',output:out},'*')}catch(e){parent.postMessage({token,type:'error',message:e&&e.message||String(e)},'*')}})();";
- const safeCode=code.replace(/<\/script/gi,"<\\/script");
- frame.srcdoc="<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; style-src 'none'; form-action 'none'; base-uri 'none'\"><script>"+safeCode+"</script>";
- output.textContent="Running "+language+" with ASTRA Mini Runtime (local starter subset)…";
-}
-
 function run(language,source,frame,output){
  if(["csharp","java","kotlin","swift","dart","powershell"].includes(language)){runMini(language,source,frame,output);return true}
  if(language==="shell"){runBash(source,output);return true}
