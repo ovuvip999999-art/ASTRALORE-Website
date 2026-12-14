@@ -1165,6 +1165,7 @@ function renderAnswer(container, text) {
   const attachmentName = document.getElementById("astraAttachmentName");
   const attachmentKind = document.getElementById("astraAttachmentKind");
   const removeAttachment = document.getElementById("astraRemoveAttachment");
+  const saveAttachmentToBankButton = document.getElementById("astraSaveAttachmentToBank");
   const MAX_FILE_BYTES = 500 * 1000 * 1000;
   const MAX_EXTRACTED_CHARS = 250000;
   let lastPdfDiagnostic = null;
@@ -1642,18 +1643,7 @@ function renderAnswer(container, text) {
     fileInput.addEventListener("change", async () => {
       const file = fileInput.files && fileInput.files[0];
       if (!file) return;
-      let accountFileLimit = 70_000_000;
-      if (window.ASTRASupabase) {
-        try {
-          const userResult = await window.ASTRASupabase.auth.getUser();
-          const userId = userResult.data?.user?.id;
-          if (userId) {
-            const planResult = await window.ASTRASupabase.from("astra_user_plans")
-              .select("plan").eq("user_id", userId).maybeSingle();
-            if (!planResult.error && planResult.data?.plan === "premium") accountFileLimit = 500_000_000;
-          }
-        } catch { /* Fail closed to the Free allowance; the Worker enforces the authoritative limit. */ }
-      }
+      const accountFileLimit = 70_000_000; // Storage Bank policy: one 70 MB maximum for every account.
       if (file.size > accountFileLimit || file.size > MAX_FILE_BYTES) {
         if (status) status.textContent = "FILE TOO LARGE · YOUR PLAN LIMIT IS " + Math.floor(accountFileLimit / 1_000_000) + " MB";
         clearAttachment();
@@ -1691,13 +1681,14 @@ function renderAnswer(container, text) {
           const preview = await createImagePreview(file);
           activeAttachment = {
             kind: "image", name: file.name, mimeType: preview.mimeType, originalMimeType: file.type,
-            dataUrl: preview.dataUrl, previewBytes: preview.previewBytes,
+            dataUrl: preview.dataUrl, previewBytes: preview.previewBytes, originalFile: file,
             ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {})
           };
           if (attachmentThumb) { attachmentThumb.src = activeAttachment.dataUrl; attachmentThumb.hidden = false; }
           if (attachmentName) attachmentName.textContent = file.name;
           if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
           if (attachmentPreview) attachmentPreview.hidden = false;
+          if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = false;
           if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
           return;
         }
@@ -1722,7 +1713,7 @@ function renderAnswer(container, text) {
         if (status) status.textContent = "READING DOCUMENT · PLEASE WAIT";
         const extracted = await extractDocument(file);
         if (!extracted.trim()) throw new Error("No readable text was found. Scanned PDFs and image-only documents need OCR, which is not available yet.");
-        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}), ...(lower.endsWith(".pdf") ? { originalFile: file } : {}) };
+        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, originalFile: file, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}) };
         currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
         if (lastPdfDiagnostic) {
           addMessage(
@@ -1736,6 +1727,7 @@ function renderAnswer(container, text) {
         if (attachmentName) attachmentName.textContent = file.name;
         if (attachmentKind) attachmentKind.textContent = "Text extracted · up to " + MAX_EXTRACTED_CHARS.toLocaleString() + " characters";
         if (attachmentPreview) attachmentPreview.hidden = false;
+        if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = false;
         if (status) status.textContent = "DOCUMENT READY · ASTRA CAN READ IT";
       } catch (error) {
         const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
@@ -1760,6 +1752,26 @@ function renderAnswer(container, text) {
         } else if (status) {
           status.textContent = message.slice(0, 120);
         }
+      }
+    });
+  }
+  if (saveAttachmentToBankButton) {
+    saveAttachmentToBankButton.addEventListener("click", async () => {
+      const file = activeAttachment?.originalFile;
+      if (!file || !window.ASTRAStorageBank) {
+        if (status) status.textContent = "LOCAL STORAGE BANK IS NOT AVAILABLE";
+        return;
+      }
+      saveAttachmentToBankButton.disabled = true;
+      try {
+        if (status) status.textContent = "SAVING ORIGINAL FILE TO THIS DEVICE · 0%";
+        await window.ASTRAStorageBank.saveFile(file, "files/" + file.name);
+        if (attachmentKind) attachmentKind.textContent += " · saved locally";
+        if (status) status.textContent = "SAVED TO THIS DEVICE · " + file.name;
+      } catch (error) {
+        if (status) status.textContent = String(error?.message || "LOCAL SAVE FAILED").slice(0, 140);
+      } finally {
+        saveAttachmentToBankButton.disabled = false;
       }
     });
   }
