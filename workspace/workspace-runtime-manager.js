@@ -108,7 +108,7 @@ function astraInterpret(source,language){
  if(language==="kotlin"||language==="dart")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v+'"');
  if(language==="swift")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,"$"+ "$1")+'"');
  if(language==="powershell")text=text.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null").replace(/(["'])(.*?)\1/g,(a,q,v)=>'"'+v.replace(/\$([A-Za-z_]\w*)/g,(_,name)=>"$"+name)+'"');
- const ts=[];let i=0;
+ let ts=[];let i=0;
  while(i<text.length){const c=text[i];if(/\s/.test(c)){if(c==="\n"||c===";")ts.push({t:";"});i++;continue}
  if(c==="/"&&text[i+1]==="/"){while(i<text.length&&text[i]!=="\n")i++;continue}
  if(c==="/"&&text[i+1]==="*"){i+=2;while(i<text.length&&!(text[i]==="*"&&text[i+1]==="/"))i++;i+=2;continue}
@@ -116,7 +116,7 @@ function astraInterpret(source,language){
  if(/[0-9]/.test(c)){let j=i+1;while(j<text.length&&/[0-9.]/.test(text[j]))j++;ts.push({t:"num",v:Number(text.slice(i,j))});i=j;continue}
  if(c==="$"&&/[A-Za-z_]/.test(text[i+1]||""))i++;
  if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while"].includes(word)?word:"id",v:word});i=j;continue}
- const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||"].includes(two)){ts.push({t:two});i+=2;continue}
+ const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||","++","--","+=","-="].includes(two)){ts.push({t:two});i+=2;continue}
  if("+-*/%(){}=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
  ts.push({t:"eof"});let p=0,steps=0,out="";
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
@@ -128,10 +128,24 @@ function astraInterpret(source,language){
  function block(){need("{");while(peek().t!=="}"&&peek().t!=="eof")stmt();need("}")}
  function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
  if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
- if(eat("while")){need("(");expr();need(")");skipBlock();throw Error("Loops are not supported in this Mini Runtime yet; use a full compiler for loops.")}
+ if(eat("while")){
+ need("(");const outer=ts;let close=p,depth=0;
+ for(;close<outer.length;close++){if(outer[close].t==="(")depth++;if(outer[close].t===")"){if(depth===0)break;depth--}}
+ if(close>=outer.length)throw Error("Unclosed while condition");
+ const condition=outer.slice(p,close).concat([{t:"eof"}]),bs=close+1;
+ if(outer[bs]?.t!=="{")throw Error("While body must use braces");
+ let be=bs+1,d=1;for(;be<outer.length&&d;be++){if(outer[be].t==="{")d++;if(outer[be].t==="}")d--}
+ if(d)throw Error("Unclosed while body");
+ const body=outer.slice(bs+1,be-1).concat([{t:"eof"}]);p=be;
+ let iterations=0;
+ while(true){ts=condition;p=0;const yes=expr();ts=outer;p=be;if(!yes)break;if(++iterations>1000)throw Error("Loop limit reached (1,000 iterations).");ts=body;p=0;while(peek().t!=="eof")stmt();ts=outer;p=be}
+ return
+ }
  if(["let","var","val","const","final"].includes(peek().v)){p++;const name=ts[p++];if(name.t!=="id")throw Error("Expected variable name");if(eat(":")){if(peek().t==="id")p++;if(eat("<")){while(peek().t!==">"&&peek().t!=="eof")p++;eat(">")}eat("?")}need("=");env[name.v]=expr();eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="id"&&["int","double","float","long","short","byte","bool","boolean","String","string","char","dynamic","num"].includes(peek().v)){p++;const name=ts[p++];need("=");env[name.v]=expr();eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="="){const name=ts[p++].v;p++;env[name]=expr();eat(";");return}
+ if(peek().t==="id"&&["++","--"].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);env[name]=Number(env[name])+(op==="++"?1:-1);eat(";");return}
+ if(peek().t==="id"&&["+=","-="].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);const value=expr();env[name]=op==="+="?Number(env[name])+Number(value):Number(env[name])-Number(value);eat(";");return}
  if(peek().t==="id"&&["print","println","__out","WriteLine","Write","Write-Output","Write-Host","echo"].includes(peek().v)){p++;eat(".");if(eat("(")){const v=expr();need(")");out+=String(v??"null")+"\n"}else out+=String(expr()??"null")+"\n";eat(";");return}
  throw Error("Unsupported statement near token "+p+". Supported: variables, arithmetic, output, and if/else.")}
  while(peek().t!=="eof")stmt();return out.slice(0,65536)
