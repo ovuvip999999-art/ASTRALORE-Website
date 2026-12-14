@@ -52,7 +52,7 @@ if(!source.trim()){output.textContent="Write some code before running.";return}
 if(lang==="lua"){
 const token="astra-lua-"+Date.now()+"-"+Math.random().toString(36).slice(2);
 const sourceJSON=JSON.stringify(source);
-const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\\n":"")+e.data.text};
+const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\n":"")+e.data.text};
 window.addEventListener("message",handler);
 frame.hidden=false;
 const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https://esm.sh 'wasm-unsafe-eval'; connect-src https://esm.sh https://cdn.jsdelivr.net; style-src 'unsafe-inline'\">";
@@ -60,10 +60,10 @@ frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"m
 "const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');"+
 "let lua;try{const {LuaFactory}=await import('https://esm.sh/wasmoon@1.16.0?bundle');"+
 "const factory=new LuaFactory('https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/glue.wasm');"+
-"lua=await factory.createEngine();lua.global.set('print',(...args)=>send('log',args.map(v=>String(v)).join('\\\\t')));"+
-"await lua.doString("+sourceJSON+");send('log','\\\\n[ASTRA] Lua 5.4 execution completed.');"+
+"lua=await factory.createEngine();lua.global.set('print',(...args)=>send('log',args.map(v=>String(v)).join('\\t')));"+
+"await lua.doString("+sourceJSON+");send('log','\\\n[ASTRA] Lua 5.4 execution completed.');"+
 "}catch(error){send('error',error&&error.stack?error.stack:String(error));}finally{try{if(lua&&lua.global)lua.global.close();}catch(closeError){send('error','Lua cleanup: '+closeError);}send('done','');}"+
-"<\\/script></body></html>";
+"<\/script></body></html>";
 output.textContent="Starting Lua 5.4 WebAssembly runtime locally…";return;
 }
 if(lang==="javascript"){
