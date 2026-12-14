@@ -390,6 +390,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun revokeFolderAccess() {
             runOnUiThread {
                 closeStorageWrite(deletePartial = true)
+                closeStorageRead()
                 val uri = savedStorageTreeUri()
                 if (uri != null) {
                     try {
