@@ -1,6 +1,5 @@
-/* ASTRA Cloud Dashboard: read-only view of the same-origin local Storage Bank.
-   Reuses the directory handle explicitly authorized in ASTRA Chat; never opens
-   a second folder picker and never uploads local files. */
+/* ASTRA Storage Bank dashboard: reuse the same-origin folder handle authorized in ASTRA Chat.
+   This page never opens a folder picker, never accesses ASTRA account storage, and never uploads files. */
 (() => {
   "use strict";
   const $ = id => document.getElementById(id);
@@ -97,19 +96,28 @@
     refresh.disabled = true;
     bank = null;
     try {
-      if (!window.indexedDB || !window.FileSystemDirectoryHandle) {
+      if (typeof indexedDB === "undefined") {
         throw new Error("This browser does not support remembered folder access. Use Chrome or Edge on the ASTRA website.");
       }
       const parent = await loadParentHandle();
-      if (!parent) {
-        throw new Error("No folder has been connected yet. Open ASTRA Chat on this same website and connect Storage Bank once.");
+      if (!parent || typeof parent.getDirectoryHandle !== "function") {
+        throw new Error("No saved folder connection was found. Open ASTRA Chat on this exact website and connect Storage Bank once.");
       }
-      const permission = await parent.queryPermission({ mode: "read" });
-      if (permission !== "granted") {
-        throw new Error("The browser needs permission renewed. Open ASTRA Chat on this same website and click reconnect; do not select a folder here.");
+
+      // When ASTRA Chat's read/write permission is still valid, ensure both named
+      // folders exist automatically. No picker or new permission prompt is shown.
+      const writePermission = await parent.queryPermission({ mode: "readwrite" });
+      if (writePermission === "granted") {
+        bank = await parent.getDirectoryHandle("ASTRA Storage Bank", { create: true });
+        await parent.getDirectoryHandle("ASTRA Storage Bank Backup", { create: true });
+      } else {
+        const readPermission = await parent.queryPermission({ mode: "read" });
+        if (readPermission !== "granted") {
+          throw new Error("The browser needs folder permission renewed. Open ASTRA Chat on this exact website and reconnect Storage Bank once; do not select a folder here.");
+        }
+        bank = await parent.getDirectoryHandle("ASTRA Storage Bank", { create: false });
+        status.textContent = "Folder restored in read-only mode. Reconnect from ASTRA Chat to renew write access and create/repair the backup folder.";
       }
-      bank = await parent.getDirectoryHandle("ASTRA Storage Bank", { create: false });
-      refresh.disabled = false;
       await render();
     } catch (error) {
       status.textContent = error.message || "Could not restore the saved Storage Bank connection.";
@@ -118,6 +126,8 @@
       remainingNode.textContent = "Usage unavailable";
       meter.style.width = "0%";
       percentNode.textContent = "—";
+    } finally {
+      refresh.disabled = false;
     }
   }
 
