@@ -40,7 +40,7 @@ const select=$("#ext-lang");
 async function setMode(id){const item=CODE_LANGUAGES[id]||CODE_LANGUAGES.javascript;await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+item.file+"/"+item.file+".min.js");if(id==="html")for(const dep of ["xml","css","javascript"])await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+dep+"/"+dep+".min.js");if(window.extCodeMirror)window.extCodeMirror.setOption("mode",item.mode)}
 select.addEventListener("change",e=>setMode(e.target.value).catch(err=>{$("#ext-code-status").textContent=err.message+"; plain text editing remains available."}));
 await setMode(select.value);
-$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML, CSS, Lua 5.4, PHP, Ruby, R, Perl, Bash, C, C++, Go and Rust. C#, Kotlin, Swift, Dart and PowerShell still need their compiler/runtime assets. First C/C++/Go/Rust run downloads compiler assets into browser cache; source remains local.";
+$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML, CSS, Lua 5.4, PHP, Ruby, R, Perl, Bash, C, C++, Go, Rust and Java. C#, Kotlin, Swift, Dart and PowerShell still need compatible compiler/runtime assets. First compiler use downloads assets into browser cache; source remains local.";
 }catch(e){const node=$("#ext-code-status");if(node)node.textContent=e.message+"; plain text editing remains available."}})();
 }
 function runCodeEditor(action){
