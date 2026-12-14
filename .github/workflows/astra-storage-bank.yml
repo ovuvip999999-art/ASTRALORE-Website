@@ -5,8 +5,12 @@ on:
   push:
     branches:
       - feature/astra-local-storage-bank
+      - feature/astra-workspace-2
     paths:
       - "backend/storage-bank/**"
+      - "cloud/**"
+      - "workspace/index.html"
+      - "workspace/workspace-cloud.js"
       - "astra-storage-bank.js"
       - "astra.html"
       - "astra-page.js"
@@ -16,6 +20,7 @@ on:
   pull_request:
     branches:
       - feature/astra-cloud-dashboard
+      - feature/astra-workspace-2
     paths:
       - "backend/storage-bank/**"
       - "astra-storage-bank.js"
