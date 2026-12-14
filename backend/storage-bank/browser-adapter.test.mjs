@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import vm from "node:vm";
 import { webcrypto } from "node:crypto";
-import { Blob } from "node:buffer";
+import { Blob, File } from "node:buffer";
 
 class MemoryFileHandle {
   constructor(name, parent, options = {}) { this.kind = "file"; this.name = name; this.parent = parent; this.bytes = new Uint8Array(); this.failWrite = !!options.failWrite; }
@@ -53,11 +53,16 @@ function makeHarness(options = {}) {
   const document = {
     getElementById: id => nodes.get(id) || null,
     createElement: tag => ({ tag, children: [], listeners: {}, addEventListener(type, fn) { this.listeners[type] = fn; }, append(...items) { this.children.push(...items); } }),
-    addEventListener() {}
+    addEventListener() {},
+    dispatched: [],
+    dispatchEvent(event) { this.dispatched.push(event); return true; }
   };
+  class TestCustomEvent {
+    constructor(type, init = {}) { this.type = type; this.detail = init.detail; }
+  }
   const selected = new MemoryDirectoryHandle("Selected Folder", options);
   const window = { crypto: webcrypto, showDirectoryPicker: async () => selected };
-  const context = { window, document, Blob, Uint8Array, Array, String, Number, Math, Error, TypeError, JSON, Promise, setTimeout, btoa, atob, console };
+  const context = { window, document, Blob, File, CustomEvent: TestCustomEvent, Uint8Array, Array, String, Number, Math, Error, TypeError, JSON, Promise, setTimeout, btoa, atob, console };
   return { context, nodes, selected };
 }
 async function loadAdapter(options = {}) {
@@ -110,4 +115,18 @@ test("web adapter enforces the logical quota before writing", async () => {
   const fakeExisting = { kind: "file", name: "large.bin", async getFile() { return { size: 1_999_999_999, type: "application/octet-stream" }; } };
   primary.children.set("large.bin", fakeExisting);
   await assert.rejects(() => api.saveFile(new Blob(["xx"]), "over-quota.bin"), /2 GB/);
+});
+
+test("web adapter sends a stored file to the ASTRA chat attachment flow", async () => {
+  const { api, nodes, context } = await loadAdapter();
+  await api.saveFile(new Blob(["reuse this note"]), "notes/biology.txt");
+  const row = nodes.get("astraStorageBankFiles").children[0];
+  const useButton = row.children.find(child => child.textContent === "USE IN CHAT");
+  assert.ok(useButton, "Storage Bank file row should expose USE IN CHAT");
+  await useButton.listeners.click();
+  const event = context.document.dispatched.find(item => item.type === "astra:storage-bank-use-file");
+  assert.ok(event, "Storage Bank should dispatch the chat handoff event");
+  assert.equal(event.detail.file.name, "biology.txt");
+  assert.equal(await event.detail.file.text(), "reuse this note");
+  assert.equal(event.detail.path, "notes/biology.txt");
 });
