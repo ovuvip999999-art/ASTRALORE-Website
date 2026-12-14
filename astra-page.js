@@ -961,7 +961,7 @@ function renderAnswer(container, text) {
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
-    if (attachment?.kind === "document" && attachment.originalFile && !attachment.nativeStorageLocal && !attachment.nativeStorageId &&
+    if (attachment?.kind === "document" && attachment.originalFile && !attachment.storageBankLocal && !attachment.nativeStorageId &&
         /\.pdf$/i.test(attachment.name) && window.ASTRASupabase && cloudConversation?.id) {
       try {
         const userResult = await window.ASTRASupabase.auth.getUser();
