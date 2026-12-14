@@ -264,8 +264,8 @@ class MainActivity : Activity() {
                     parent = findOrCreateDocument(parent, folder, DocumentsContract.Document.MIME_TYPE_DIR)
                         ?: return false
                 }
-                val existing = findChildDocument(parent, parts.last())
-                if (existing != null) DocumentsContract.deleteDocument(contentResolver, existing)
+                // Never overwrite or delete an existing user file implicitly.
+                if (findChildDocument(parent, parts.last()) != null) return false
                 val created = DocumentsContract.createDocument(
                     contentResolver, parent,
                     mimeType.takeIf { it.matches(Regex("[a-zA-Z0-9.+-]+/[a-zA-Z0-9.+-]+")) }
