@@ -40,7 +40,7 @@ const select=$("#ext-lang");
 async function setMode(id){const item=CODE_LANGUAGES[id]||CODE_LANGUAGES.javascript;await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+item.file+"/"+item.file+".min.js");if(id==="html")for(const dep of ["xml","css","javascript"])await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+dep+"/"+dep+".min.js");if(window.extCodeMirror)window.extCodeMirror.setOption("mode",item.mode)}
 select.addEventListener("change",e=>setMode(e.target.value).catch(err=>{$("#ext-code-status").textContent=err.message+"; plain text editing remains available."}));
 await setMode(select.value);
-$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Full browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML/CSS previews, Lua 5.4, PHP, Ruby, R, Perl, Bash, C, C++, Go and Rust. ASTRA Mini Runtime provides a limited local starter subset for C#, Java, Kotlin, Swift, Dart and PowerShell (basic variables and console output; not full compiler/language support).";
+$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Full browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML/CSS previews, Lua 5.4, PHP, Ruby, R, Perl, Bash, C, C++, Go and Rust. ASTRA Mini Runtime provides a limited local starter subset for C#, Java, Kotlin, Swift, Dart and PowerShell (variables, typed declarations, arithmetic, string interpolation, console output and if/else; not full compiler/language support).";
 }catch(e){const node=$("#ext-code-status");if(node)node.textContent=e.message+"; plain text editing remains available."}})();
 }
 function runCodeEditor(action){
