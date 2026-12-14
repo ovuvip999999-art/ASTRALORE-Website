@@ -1811,7 +1811,7 @@ function renderAnswer(container, text) {
   });
 
   async function resolveStorageBankFileReference(message) {
-    const candidates = String(message || "").match(/[A-Za-z0-9_./\\-]+\\.(?:pdf|docx|xlsx|xls|csv|txt|md|png|jpe?g|webp)\\b/gi) || [];
+    const candidates = String(message || "").match(/[A-Za-z0-9_./-]+\.(?:pdf|docx|xlsx|xls|csv|txt|md|png|jpe?g|webp)\b/gi) || [];
     if (!candidates.length) return { matched: false };
     const bank = window.ASTRAStorageBank;
     if (!bank || typeof bank.listFiles !== "function" || typeof bank.readFile !== "function") {
@@ -1823,7 +1823,7 @@ function renderAnswer(container, text) {
         return { matched: true, error: "I found a filename in your message, but ASTRA cannot currently access your Storage Bank. Reconnect the folder permission and try again." };
       }
       const files = await bank.listFiles();
-      const normalize = value => String(value || "").replace(/\\\\/g, "/").replace(/^\\/+|\\/+$/g, "").toLowerCase();
+      const normalize = value => String(value || "").split(String.fromCharCode(92)).join("/").split("/").filter(Boolean).join("/").toLowerCase();
       for (const candidate of candidates) {
         const wanted = normalize(candidate);
         const basename = wanted.split("/").pop();
