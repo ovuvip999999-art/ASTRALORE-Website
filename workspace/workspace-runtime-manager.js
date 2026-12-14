@@ -199,7 +199,7 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
    if(peek().t==="function")p++;
    if(peek().t!=="id")throw Error("Unsupported class member near token "+p);
    let member=ts[p++].v;if(member==="function")member=ts[p++].v;else if(peek().t==="id"&&ts[p+1]?.t==="(")member=ts[p++].v;
-   if(eat("(")){const params=[];while(peek().t!==")"&&peek().t!=="eof"){let last=null;while(peek().t!==","&&peek().t!==")"&&peek().t!=="eof"){const part=ts[p++];if(part.t==="id")last=part.v}if(last)params.push(last);if(!eat(","))break}need(")");if(peek().t===":"||peek().t==="->"){p++;while(peek().t!=="{"&&peek().t!=="eof")p++}const body=captureBody();spec.methods[member]={params,body};continue}
+   if(eat("(")){const params=[];while(peek().t!==")"&&peek().t!=="eof"){let first=null,last=null,hasColon=false;while(peek().t!==","&&peek().t!==")"&&peek().t!=="eof"){const part=ts[p++];if(part.t===":")hasColon=true;if(part.t==="id"){if(first===null)first=part.v;last=part.v}}const chosen=hasColon?first:last;if(chosen)params.push(chosen);if(!eat(","))break}need(")");if(peek().t===":"||peek().t==="->"){p++;while(peek().t!=="{"&&peek().t!=="eof")p++}const body=captureBody();spec.methods[member]={params,body};continue}
    if(peek().t==="id"&&ts[p+1]?.t==="="){const field=ts[p++].v;need("=");const value=expr();spec.fields.push([field,value]);eat(";");continue}
    if(eat("=")){const value=expr();spec.fields.push([member,value]);eat(";");continue}
    while(peek().t!==";"&&peek().t!=="}"&&peek().t!=="eof")p++;eat(";")
@@ -276,7 +276,7 @@ window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
  go:{status:"browser-wasm",localSource:true,networkAccess:false},
  rust:{status:"browser-wasm",localSource:true,networkAccess:false},
- csharp:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ csharp:{status:"astra-interpreter-subset",localSource:true,networkAccess:false},
  java:{status:"astra-mini-subset",localSource:true,networkAccess:false},
  kotlin:{status:"astra-mini-subset",localSource:true,networkAccess:false},
  swift:{status:"astra-mini-subset",localSource:true,networkAccess:false},
