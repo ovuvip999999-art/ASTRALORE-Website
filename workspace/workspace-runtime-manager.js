@@ -127,7 +127,60 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  ts.push({t:"eof"});let p=0,steps=0,out="";
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
  const str=v=>v.replace(/\$([A-Za-z_]\w*)/g,(_,k)=>env[k]===undefined?"":String(env[k])).replace(/\{([A-Za-z_]\w*)\}/g,(_,k)=>env[k]===undefined?"":String(env[k]));
- const primary=()=>{const x=ts[p++];if(x.t==="["){const values=[];while(peek().t!=="]"&&peek().t!=="eof"){values.push(expr());if(!eat(","))break}need("]");return values}if(x.t==="num")return x.v;if(x.t==="str")return str(x.v);if(x.t==="("){const v=expr();need(")");return v}if(x.t==="-"||x.t==="!"){const v=primary();return x.t==="-"?-Number(v):!v}if(x.t==="id"){if(x.v==="true"||x.v==="True")return true;if(x.v==="false"||x.v==="False")return false;if(x.v==="null"||x.v==="nil"||x.v==="None")return null;if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");const fn=functions[x.v];if(!fn)throw Error("Unknown function: "+x.v);if(args.length!==fn.params.length)throw Error("Function "+x.v+" expects "+fn.params.length+" argument(s), received "+args.length+".");if(fn.depth>=50)throw Error("Function call depth limit reached (50).");const saved=Object.assign(Object.create(null),env);for(const k of Object.keys(env))delete env[k];fn.params.forEach((name,i)=>env[name]=args[i]);const oldTs=ts,oldP=p;let result=null;fn.depth++;try{ts=fn.body;p=0;while(peek().t!=="eof")stmt()}catch(e){if(e&&e.astraReturn)result=e.value;else throw e}finally{for(const k of Object.keys(env))delete env[k];Object.assign(env,saved);ts=oldTs;p=oldP;fn.depth--}return result}if(!(x.v in env))throw Error("Undefined variable: "+x.v);return env[x.v]}throw Error("Expected expression near token "+(p-1))};
+ const callFunction=(name,args)=>{
+  if(name==="len"||name==="length")return args[0]?.length??0;
+  if(name==="range"){const n=Math.max(0,Math.min(1000,Number(args[0])||0));return Array.from({length:n},(_,i)=>i)}
+  if(name==="str"||name==="toString")return String(args[0]??"null");
+  if(name==="int"||name==="float"||name==="double"||name==="Number")return Number(args[0]);
+  if(name==="bool"||name==="Boolean")return !!args[0];
+  if(name==="abs")return Math.abs(Number(args[0]));
+  if(name==="min")return Math.min(...args.map(Number));
+  if(name==="max")return Math.max(...args.map(Number));
+  if(name==="sum")return (args[0]||[]).reduce((a,b)=>a+Number(b),0);
+  if(name==="Unknown")throw Error("Unknown function");
+  const fn=functions[name];if(!fn)throw Error("Unknown function: "+name);
+  if(args.length!==fn.params.length)throw Error("Function "+name+" expects "+fn.params.length+" argument(s), received "+args.length+".");
+  if(fn.depth>=50)throw Error("Function call depth limit reached (50).");
+  const saved=Object.assign(Object.create(null),env);for(const k of Object.keys(env))delete env[k];fn.params.forEach((key,i)=>env[key]=args[i]);
+  const oldTs=ts,oldP=p;let result=null;fn.depth++;try{ts=fn.body;p=0;while(peek().t!=="eof")stmt()}catch(e){if(e&&e.astraReturn)result=e.value;else throw e}finally{for(const k of Object.keys(env))delete env[k];Object.assign(env,saved);ts=oldTs;p=oldP;fn.depth--}return result
+ };
+ const primary=()=>{
+  let value;const x=ts[p++];
+  if(x.t==="["){value=[];while(peek().t!=="]"&&peek().t!=="eof"){value.push(expr());if(!eat(","))break}need("]")}
+  else if(x.t==="{"){value=Object.create(null);while(peek().t!=="}"&&peek().t!=="eof"){const key=ts[p++];if(key.t!=="id"&&key.t!=="str")throw Error("Object keys must be names or strings");need(":");value[key.v]=expr();if(!eat(","))break}need("}")}
+  else if(x.t==="num")value=x.v;
+  else if(x.t==="str")value=str(x.v);
+  else if(x.t==="("){value=expr();need(")")}
+  else if(x.t==="-"||x.t==="!"){const v=primary();return x.t==="-"?-Number(v):!v}
+  else if(x.t==="id"){
+   if(x.v==="true"||x.v==="True")value=true;
+   else if(x.v==="false"||x.v==="False")value=false;
+   else if(x.v==="null"||x.v==="nil"||x.v==="None")value=null;
+   else if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");value=callFunction(x.v,args)}
+   else {if(!(x.v in env))throw Error("Undefined variable: "+x.v);value=env[x.v]}
+  }else throw Error("Expected expression near token "+(p-1));
+  while(true){
+   if(eat("[")){const index=expr();need("]");if(value==null)throw Error("Cannot index null");value=value[index];continue}
+   if(eat(".")){const prop=ts[p++];if(prop.t!=="id")throw Error("Expected property name");if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");const receiver=value;
+    if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
+    else if(prop.v==="pop"){if(!Array.isArray(receiver))throw Error("pop requires a list");value=receiver.pop()}
+    else if(prop.v==="join"){value=Array.isArray(receiver)?receiver.join(args[0]??","):String(receiver)}
+    else if(prop.v==="contains"||prop.v==="includes"){value=Array.isArray(receiver)||typeof receiver==="string"?receiver.includes(args[0]):receiver!=null&&Object.prototype.hasOwnProperty.call(receiver,String(args[0]))}
+    else if(prop.v==="indexOf"){value=receiver==null?-1:receiver.indexOf(args[0])}
+    else if(prop.v==="toUpperCase"){value=String(receiver).toUpperCase()}
+    else if(prop.v==="toLowerCase"){value=String(receiver).toLowerCase()}
+    else if(prop.v==="trim"){value=String(receiver).trim()}
+    else if(prop.v==="split"){value=String(receiver).split(args[0]??"")}
+    else if(prop.v==="startsWith"){value=String(receiver).startsWith(String(args[0]??""))}
+    else if(prop.v==="endsWith"){value=String(receiver).endsWith(String(args[0]??""))}
+    else throw Error("Unsupported method: "+prop.v);
+   }else{if(value==null)throw Error("Cannot read property from null");value=prop.v==="length"||prop.v==="size"?(value.length??Object.keys(value).length):value[prop.v]}
+   continue
+  }
+   break
+  }
+  return value
+ }
  const prec={"||":1,"&&":2,"==":3,"!=":3,"<":4,">":4,"<=":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6};
  function expr(min=0){let a=primary();while((prec[peek().t]||0)>min){const op=ts[p++].t,b=expr(prec[op]);if(op==="+")a=typeof a==="string"||typeof b==="string"?String(a)+String(b):Number(a)+Number(b);else if(op==="-")a=Number(a)-Number(b);else if(op==="*")a=Number(a)*Number(b);else if(op==="/")a=Number(a)/Number(b);else if(op==="%")a=Number(a)%Number(b);else if(op==="==")a=a===b;else if(op==="!=")a=a!==b;else if(op==="<")a=a<b;else if(op===">")a=a>b;else if(op==="<=")a=a<=b;else if(op===">=")a=a>=b;else if(op==="&&")a=a&&b;else if(op==="||")a=a||b}return a}
  function skipBlock(){need("{");let d=1;while(d&&peek().t!=="eof"){const t=ts[p++].t;if(t==="{")d++;if(t==="}")d--}}
@@ -165,7 +218,9 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  }
  if(["let","var","val","const","final"].includes(peek().v)){p++;const name=ts[p++];if(name.t!=="id")throw Error("Expected variable name");if(eat(":")){if(peek().t==="id")p++;if(eat("<")){while(peek().t!==">"&&peek().t!=="eof")p++;eat(">")}eat("?")}need("=");env[name.v]=expr();eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="id"&&["int","double","float","long","short","byte","bool","boolean","String","string","char","dynamic","num"].includes(peek().v)){p++;const name=ts[p++];need("=");env[name.v]=expr();eat(";");return}
- if(peek().t==="id"&&ts[p+1]?.t==="="){const name=ts[p++].v;p++;env[name]=expr();eat(";");return}
+ if(peek().t==="id"&&ts[p+1]?.t==="["){const name=ts[p++].v;if(!(name in env))throw Error("Undefined variable: "+name);need("[");const index=expr();need("]");if(!eat("="))throw Error("Expected = for indexed assignment");const value=expr();if(env[name]==null)throw Error("Cannot assign through null");env[name][index]=value;eat(";");return}
+ if(peek().t==="id"&&ts[p+1]?.t==="."&&ts[p+3]?.t==="="){const name=ts[p++].v;p++;const prop=ts[p++].v;need("=");if(!(name in env)||env[name]==null)throw Error("Undefined object: "+name);env[name][prop]=expr();eat(";");return}
+  if(peek().t==="id"&&ts[p+1]?.t==="="){const name=ts[p++].v;p++;env[name]=expr();eat(";");return}
  if(peek().t==="id"&&["++","--"].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);env[name]=Number(env[name])+(op==="++"?1:-1);eat(";");return}
  if(peek().t==="id"&&["+=","-="].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);const value=expr();env[name]=op==="+="?Number(env[name])+Number(value):Number(env[name])-Number(value);eat(";");return}
  if(peek().t==="id"&&["print","println","__out","WriteLine","Write","Write-Output","Write-Host","echo"].includes(peek().v)){p++;eat(".");if(eat("(")){const v=expr();need(")");out+=String(v??"null")+"\n"}else out+=String(expr()??"null")+"\n";eat(";");return}
