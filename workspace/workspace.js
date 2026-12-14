@@ -77,16 +77,16 @@ frame.hidden=false;
 const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net; worker-src blob:; style-src 'unsafe-inline'\">";
 const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');";
 if(lang==="python"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js\"><\/script></head><body><script>"+prelude+
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script crossorigin=\"anonymous\" src=\"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js\"><\/script></head><body><script>"+prelude+
 "(async()=>{try{send('log','Loading Python 3 WebAssembly runtime…');const py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});py.setStdout({batched:s=>send('log',s)});py.setStderr({batched:s=>send('error',s)});await py.runPythonAsync("+sourceJSON+");send('log','[ASTRA] Python execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\/script></body></html>";
 output.textContent="Starting Python 3 locally in WebAssembly…";return;
 }
 if(lang==="typescript"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/typescript@5.8.3/lib/typescript.js\"><\/script></head><body><script>"+prelude+
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script crossorigin=\"anonymous\" src=\"https://cdn.jsdelivr.net/npm/typescript@5.8.3/lib/typescript.js\"><\/script></head><body><script>"+prelude+
 "try{const js=ts.transpile("+sourceJSON+",{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});const logger={log:(...a)=>send('log',a.join(' ')),error:(...a)=>send('error',a.join(' ')),warn:(...a)=>send('log',a.join(' '))};console=logger;const script=document.createElement('script');script.textContent=js;document.body.appendChild(script);send('log','[ASTRA] TypeScript compiled and executed.');}catch(e){send('error',e&&e.stack?e.stack:String(e));}send('done','');<\/script></body></html>";
 output.textContent="Compiling and running TypeScript locally…";return;
 }
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js\"><\/script></head><body><script>"+prelude+
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script crossorigin=\"anonymous\" src=\"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js\"><\/script></head><body><script>"+prelude+
 "(async()=>{try{const SQL=await initSqlJs({locateFile:file=>'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/'+file});const db=new SQL.Database();const results=db.exec("+sourceJSON+");if(!results.length){send('log','SQL statements executed successfully.');}for(const result of results){send('log',result.columns.join(' | '));for(const row of result.values)send('log',row.map(v=>v===null?'NULL':String(v)).join(' | '));}send('log','[ASTRA] SQLite execution completed.');db.close();}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\/script></body></html>";
 output.textContent="Starting SQLite WebAssembly runtime locally…";return;
 }
@@ -120,11 +120,11 @@ window.astraCodeMessageHandler=handler;window.addEventListener("message",handler
 const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; connect-src https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; worker-src blob:; style-src 'unsafe-inline'\">";
 const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');const oldLog=console.log.bind(console),oldError=console.error.bind(console);console.log=(...a)=>send('log',a.join(' '));console.error=(...a)=>send('error',a.join(' '));";
 if(lang==="ruby"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/ruby\">"+source.replace(/<\/script/gi,"<\\/script")+"\\n</script><script>send('log','[ASTRA] Ruby WebAssembly runtime loaded.');</script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script crossorigin=\"anonymous\" src=\"https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/ruby\">"+source.replace(/<\/script/gi,"<\\/script")+"\\n</script><script>send('log','[ASTRA] Ruby WebAssembly runtime loaded.');</script></body></html>";
 output.textContent="Starting CRuby WebAssembly runtime locally…";return;
 }
 if(lang==="perl"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://webperl.zero-g.net/webperl.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/perl\">"+source.replace(/<\/script/gi,"<\\/script")+"\\n</script><script>send('log','[ASTRA] Perl WebAssembly runtime loaded.');</script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script crossorigin=\"anonymous\" src=\"https://webperl.zero-g.net/webperl.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/perl\">"+source.replace(/<\/script/gi,"<\\/script")+"\\n</script><script>send('log','[ASTRA] Perl WebAssembly runtime loaded.');</script></body></html>";
 output.textContent="Starting Perl WebAssembly runtime locally…";return;
 }
 frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"module\">"+prelude+"try{const {WebR}=await import('https://webr.r-wasm.org/v0.4.2/webr.mjs');const webR=new WebR();await webR.init();await webR.evalRVoid("+sourceJSON+");send('log','[ASTRA] R WebAssembly execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}</script></body></html>";
