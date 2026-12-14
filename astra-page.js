@@ -1642,10 +1642,7 @@ function renderAnswer(container, text) {
     const bank = window.ASTRAStorageBank;
     if (!bank || typeof bank.saveFile !== "function") return false;
     const state = bank.getState();
-    if (!state || !state.available) {
-      if (attachmentKind) attachmentKind.textContent += " · connect Storage Bank to auto-save";
-      return false;
-    }
+    if (!state || !state.available) return "not-connected";
     try {
       const result = await bank.saveFile(file, "files/" + file.name);
       if (attachmentKind) {
@@ -1653,10 +1650,9 @@ function renderAnswer(container, text) {
           ? " · saved to device + backup"
           : " · saved locally; backup pending";
       }
-      return true;
+      return "saved";
     } catch (error) {
-      if (status) status.textContent = ("LOCAL AUTO-SAVE FAILED · " + String(error?.message || "Please check Storage Bank permission.")).slice(0, 180);
-      return false;
+      return "failed: " + String(error?.message || "Please check Storage Bank permission.");
     }
   }
 
@@ -1712,8 +1708,12 @@ function renderAnswer(container, text) {
           if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
           if (attachmentPreview) attachmentPreview.hidden = false;
           if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
-          await autoSaveAttachmentToBank(file);
-          if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
+          const localSave = await autoSaveAttachmentToBank(file);
+          if (status) status.textContent = localSave === "saved"
+            ? "IMAGE READY · ASTRA CAN ANALYSE IT · SAVED LOCALLY"
+            : localSave === "not-connected"
+              ? "IMAGE READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
+              : "IMAGE READY · LOCAL AUTO-SAVE FAILED: " + localSave.slice(7, 120);
           return;
         }
         if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
@@ -1752,8 +1752,12 @@ function renderAnswer(container, text) {
         if (attachmentKind) attachmentKind.textContent = "Text extracted · up to " + MAX_EXTRACTED_CHARS.toLocaleString() + " characters";
         if (attachmentPreview) attachmentPreview.hidden = false;
         if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
-        await autoSaveAttachmentToBank(file);
-        if (status) status.textContent = "DOCUMENT READY · ASTRA CAN READ IT";
+        const localSave = await autoSaveAttachmentToBank(file);
+        if (status) status.textContent = localSave === "saved"
+          ? "DOCUMENT READY · ASTRA CAN READ IT · SAVED LOCALLY"
+          : localSave === "not-connected"
+            ? "DOCUMENT READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
+            : "DOCUMENT READY · LOCAL AUTO-SAVE FAILED: " + localSave.slice(7, 120);
       } catch (error) {
         const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
         clearAttachment();
