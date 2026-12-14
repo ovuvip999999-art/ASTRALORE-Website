@@ -24,19 +24,19 @@ class MemoryFileHandle {
   }
 }
 class MemoryDirectoryHandle {
-  constructor(name, options = {}) { this.kind = "directory"; this.name = name; this.children = new Map(); this.options = options; }
+  constructor(name, options = {}) { this.kind = "directory"; this.name = name; this.children = new Map(); this.options = options; this.isBackup = !!options.isBackup || name === "ASTRA Storage Bank Backup"; }
   async queryPermission() { return "granted"; }
   async requestPermission() { return "granted"; }
   async getDirectoryHandle(name, { create = false } = {}) {
     let entry = this.children.get(name);
-    if (!entry && create) { entry = new MemoryDirectoryHandle(name, this.options); this.children.set(name, entry); }
+    if (!entry && create) { entry = new MemoryDirectoryHandle(name, { ...this.options, isBackup: this.isBackup }); this.children.set(name, entry); }
     if (!entry || entry.kind !== "directory") { const error = new Error("Not found"); error.name = "NotFoundError"; throw error; }
     return entry;
   }
   async getFileHandle(name, { create = false } = {}) {
     let entry = this.children.get(name);
     if (!entry && create) {
-      entry = new MemoryFileHandle(name, this, { failWrite: this.options.failBackupWrites && this.name === "ASTRA Storage Bank Backup" });
+      entry = new MemoryFileHandle(name, this, { failWrite: this.options.failBackupWrites && this.isBackup });
       this.children.set(name, entry);
     }
     if (!entry || entry.kind !== "file") { const error = new Error("Not found"); error.name = "NotFoundError"; throw error; }
@@ -99,7 +99,7 @@ test("web adapter refuses implicit overwrite and rejects files above the 70 MB l
   const { api } = await loadAdapter();
   await api.saveFile(new Blob(["first"]), "same.txt");
   await assert.rejects(() => api.saveFile(new Blob(["second"]), "same.txt"), /already exists/);
-  const oversized = { size: 70_000_001, name: "too-large.bin", type: "application/octet-stream", slice() { throw new Error("should not read oversized file"); } };
+  class OversizedBlob extends Blob { get size() { return 70_000_001; } slice() { throw new Error("should not read oversized file"); } }\n  const oversized = new OversizedBlob([]);
   await assert.rejects(() => api.saveFile(oversized, "too-large.bin"), /70 MB/);
 });
 
