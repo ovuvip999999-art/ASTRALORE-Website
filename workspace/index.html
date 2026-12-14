@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090d18">
   <title>ASTRA · Live Workspace</title>
-  <link rel="stylesheet" href="./workspace.css">
+  <link rel="stylesheet" href="./workspace.css?v=2.0">
 </head>
 <body>
   <div class="app-shell">
@@ -15,6 +15,7 @@
       <button class="nav-item" data-view="projects"><span>▦</span> Projects</button>
       <button class="nav-item" data-view="tasks"><span>☑</span> Tasks</button>
       <button class="nav-item" data-view="notes"><span>▤</span> Notes</button>
+      <button class="nav-item" data-view="tools"><span>⌘</span> Developer Tools</button>
       <a class="nav-item" href="../cloud/" style="text-decoration:none"><span>☁</span> ASTRA Cloud</a>
       <div class="sidebar-bottom">
         <div class="storage-status" id="cloud-status" role="status"><i></i><span>Local only · sign in to sync</span></div><div class="storage-status quota-status" id="cloud-quota" aria-live="polite">Workspace backup quota · separate from uploaded-file storage</div>
@@ -47,7 +48,7 @@
   <script src="../astra-config.js"></script>
   <script src="../astra-storage-client.js?v=1.2"></script>
   <script src="./workspace-core.js"></script>
-  <script src="./workspace.js"></script>
+  <script src="./workspace.js?v=2.0"></script>
   <script src="./workspace-cloud-store.js"></script>
   <script src="./workspace-cloud.js"></script>
 </body>
