@@ -85,3 +85,22 @@
 .pdf-frame{width:100%;height:600px;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.file-label{display:inline-flex;cursor:pointer;padding:10px 13px;border:1px solid var(--line);border-radius:10px}
 .CodeMirror{height:420px;border:1px solid var(--line);border-radius:12px;font-size:12px;line-height:1.6}
 @media(max-width:850px){.cron-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.file-pair,.timeline-item{grid-template-columns:1fr}.pdf-frame{height:420px}}
+
+/* ASTRA Storage Bank compact dashboard shortcut */
+.storage-bank-card{position:relative;display:grid;grid-template-columns:58px minmax(0,1fr) auto;align-items:center;gap:20px;margin:22px 0 18px;padding:22px 24px;border:1px solid #293b55;border-radius:18px;background:radial-gradient(ellipse at 0 0,#526d9a22,transparent 48%),linear-gradient(120deg,#121e31,#101827 72%);box-shadow:0 12px 32px #02081730;overflow:hidden}
+.storage-bank-card:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:linear-gradient(180deg,#8b9cff,#62d6d0)}
+.storage-bank-icon{display:grid;place-items:center;width:54px;height:54px;border:1px solid #657ba455;border-radius:15px;background:linear-gradient(145deg,#253957,#17253a);color:#9bb7ff}
+.storage-bank-icon svg{width:27px;height:27px}
+.storage-bank-copy{min-width:0}
+.storage-bank-copy .eyebrow{margin:0 0 7px;color:#8eadd8;font:9px 'DM Mono',monospace;letter-spacing:.15em}
+.storage-bank-copy h2{margin:0;color:var(--text);font-size:18px;line-height:1.25;font-weight:650}
+.storage-bank-copy p{max-width:650px;margin:7px 0 10px;color:var(--muted);font-size:11px;line-height:1.55}
+.storage-bank-meta{display:flex;align-items:center;gap:13px;flex-wrap:wrap;color:#9eacc2;font-size:10px}
+.storage-bank-meta>span:first-child{display:inline-flex;align-items:center;gap:6px}
+.storage-bank-meta i{width:6px;height:6px;border-radius:50%;background:#61d7bd;box-shadow:0 0 9px #61d7bd88}
+.storage-bank-quota{padding:4px 9px;border:1px solid #536b8c66;border-radius:999px;background:#1a2a40;color:#c3d5f2}
+.storage-bank-open{display:inline-flex;align-items:center;justify-content:center;gap:13px;min-height:42px;padding:0 15px;border:1px solid #7894d5;border-radius:11px;background:linear-gradient(110deg,#788ef2,#5fcacb);color:#0c1728;text-decoration:none;font-size:11px;font-weight:700;white-space:nowrap;transition:transform .18s ease,filter .18s ease}
+.storage-bank-open:hover{transform:translateY(-2px);filter:brightness(1.08)}
+.storage-bank-open:focus-visible{outline:2px solid #b6c8ff;outline-offset:3px}
+@media(max-width:720px){.storage-bank-card{grid-template-columns:46px minmax(0,1fr);gap:13px;padding:17px}.storage-bank-icon{width:44px;height:44px}.storage-bank-icon svg{width:23px;height:23px}.storage-bank-open{grid-column:2;justify-self:start;margin-top:2px}}
+@media(prefers-reduced-motion:reduce){.storage-bank-open{transition:none}.storage-bank-open:hover{transform:none}}
