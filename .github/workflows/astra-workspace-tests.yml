@@ -1,10 +1,11 @@
 name: ASTRA Workspace Tests
 on:
   push:
-    branches: [feature/astra-live-workspace-mvp]
+    branches: [feature/astra-live-workspace-mvp, feature/astra-workspace-2]
     paths:
       - "workspace/**"
       - "astra.html"
+      - "astra-page.js"
       - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/workflows/astra-workspace-tests.yml"
@@ -30,6 +31,7 @@ jobs:
         run: |
           node --check workspace/workspace-core.js
           node --check workspace/workspace.js
+          node --check astra-page.js
           node --check workspace/workspace-cloud-store.js
           node --check workspace/workspace-cloud.js
       - name: Check ASTRA sidebar integration
