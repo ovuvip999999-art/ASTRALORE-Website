@@ -13,6 +13,7 @@ on:
     paths:
       - "workspace/**"
       - "astra.html"
+      - "astra-page.js"
       - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/scripts/test-astra-workspace-migration.sh"
@@ -40,6 +41,11 @@ jobs:
           grep -Fq 'class="sidebar-item sidebar-item-link"' astra.html
           grep -Fq '.sidebar-item-link' astra-page.css
           test -f workspace/index.html
+          grep -Fq 'Universal Code Analyzer' workspace/workspace.js
+          grep -Fq 'data-code-action="analyze"' workspace/workspace.js
+          grep -Fq 'Do not execute it' workspace/workspace.js
+          grep -Fq 'handoff.autoSend && signedIn' astra-page.js
+          grep -Fq 'workspace.js?v=7.0' workspace/index.html
 
   postgres-migration:
     runs-on: ubuntu-latest
