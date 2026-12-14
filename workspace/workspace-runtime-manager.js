@@ -95,7 +95,7 @@ async function runBash(source,output){
 
 
 function astraInterpret(source,language){
- const env=Object.create(null),functions=Object.create(null),lines=String(source).replace(/\r/g,"").split("\n");let wrappers=0;const kept=[];
+ const env=Object.create(null),functions=Object.create(null),classes=Object.create(null),lines=String(source).replace(/\r/g,"").split("\n");let wrappers=0;const kept=[];
  for(const line of lines){const t=line.trim();if(!t||/^(\/\/|#)/.test(t)||/^(using|import)\s+/.test(t)||/^package\s+[\w.]+;?$/.test(t))continue;
  if(/^(public\s+)?(abstract\s+)?class\s+\w+.*\{$/.test(t)||/^(public\s+)?struct\s+\w+.*\{$/.test(t)||/^enum\s+\w+.*\{$/.test(t)||/^(?:(?:public|private|protected|static|final|override|internal)\s+)*(?:static\s+)?(?:void|fun)\s+main\s*\([^)]*\)\s*\{$/i.test(t)||/^(?:void\s+)?main\s*\(\s*\)\s*\{$/i.test(t)){wrappers++;continue}kept.push(line)}
  for(let n=0;n<wrappers;n++){for(let i=kept.length-1;i>=0;i--)if(kept[i].trim()==="}"){kept.splice(i,1);break}}
@@ -108,7 +108,7 @@ function astraInterpret(source,language){
 text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.print\b/g,"print").replace(/\bConsole\.WriteLine\b/g,"print").replace(/\bConsole\.Write\b/g,"print");
  text=text.replace(/\bWrite-Output\b/gi,"print").replace(/\bWrite-Host\b/gi,"print").replace(/\bprintln\b/g,"print");
   text=text.replace(/\b(?:listOf|arrayOf)\s*\(([^()]*)\)/g,"[$1]");
- text=text.replace(/@\(([^()]*)\)/g,"[$1]");
+ text=text.replace(/@\(([^()]*)\)/g,"[$1]").replace(/\bnew\s+/g,"");
  text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,(_,e)=>"$"+e)+'"');
  text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,(_,e)=>"$"+e)+'"');
  if(language==="csharp")text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,"$"+ "$1")+'"');
@@ -122,10 +122,10 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  if(c==='"'||c==="'"){const q=c;i++;let v="";while(i<text.length&&text[i]!==q){if(text[i]==="\\"&&i+1<text.length){const z=text[i+1];v+=z==="n"?"\n":z==="t"?"\t":z;i+=2}else v+=text[i++]}if(text[i]!==q)throw Error("Unclosed string");i++;ts.push({t:"str",v});continue}
  if(/[0-9]/.test(c)){let j=i+1;while(j<text.length&&/[0-9.]/.test(text[j]))j++;ts.push({t:"num",v:Number(text.slice(i,j))});i=j;continue}
  if(c==="$"&&/[A-Za-z_]/.test(text[i+1]||""))i++;
- if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while","for","in","foreach","function","return"].includes(word)?word:"id",v:word});i=j;continue}
+ if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while","for","in","foreach","function","return","class","try","catch","finally","throw"].includes(word)?word:"id",v:word});i=j;continue}
  const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||","++","--","+=","-="].includes(two)){ts.push({t:two});i+=2;continue}
  if("+-*/%(){}[]=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
- ts.push({t:"eof"});let p=0,steps=0,out="";
+ ts.push({t:"eof"});let p=0,steps=0,out="",callDepth=0;
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
  const str=v=>v.replace(/\$([A-Za-z_]\w*)/g,(_,k)=>env[k]===undefined?"":String(env[k])).replace(/\{([A-Za-z_]\w*)\}/g,(_,k)=>env[k]===undefined?"":String(env[k]));
  const callFunction=(name,args)=>{
@@ -157,13 +157,15 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
    if(x.v==="true"||x.v==="True")value=true;
    else if(x.v==="false"||x.v==="False")value=false;
    else if(x.v==="null"||x.v==="nil"||x.v==="None")value=null;
+   else if(classes[x.v]){const spec=classes[x.v],instance=Object.create(null);instance.__class=x.v;if(spec.parent&&classes[spec.parent]){for(const [k,v] of classes[spec.parent].fields)instance[k]=v}for(const [k,v] of spec.fields)instance[k]=v;const ctor=spec.methods[x.v]||spec.methods.constructor;if(ctor)invokeBody(ctor.body,ctor.params,args,instance);else if(args.length)throw Error("Class "+x.v+" has no constructor accepting arguments");value=instance}
    else if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");value=callFunction(x.v,args)}
    else {if(!(x.v in env))throw Error("Undefined variable: "+x.v);value=env[x.v]}
   }else throw Error("Expected expression near token "+(p-1));
   while(true){
    if(eat("[")){const index=expr();need("]");if(value==null)throw Error("Cannot index null");value=value[index];continue}
    if(eat(".")){const prop=ts[p++];if(prop.t!=="id")throw Error("Expected property name");if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");const receiver=value;
-    if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
+    if(receiver&&receiver.__class&&classes[receiver.__class]?.methods[prop.v]){const method=classes[receiver.__class].methods[prop.v];value=invokeBody(method.body,method.params,args,receiver)}
+    else if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
     else if(prop.v==="pop"){if(!Array.isArray(receiver))throw Error("pop requires a list");value=receiver.pop()}
     else if(prop.v==="join"){value=Array.isArray(receiver)?receiver.join(args[0]??","):String(receiver)}
     else if(prop.v==="sum"){if(!Array.isArray(receiver))throw Error("sum requires a list");value=receiver.reduce((a,b)=>a+Number(b),0)}
@@ -188,8 +190,24 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  function expr(min=0){let a=primary();while((prec[peek().t]||0)>min){const op=ts[p++].t,b=expr(prec[op]);if(op==="+")a=typeof a==="string"||typeof b==="string"?String(a)+String(b):Number(a)+Number(b);else if(op==="-")a=Number(a)-Number(b);else if(op==="*")a=Number(a)*Number(b);else if(op==="/")a=Number(a)/Number(b);else if(op==="%")a=Number(a)%Number(b);else if(op==="==")a=a===b;else if(op==="!=")a=a!==b;else if(op==="<")a=a<b;else if(op===">")a=a>b;else if(op==="<=")a=a<=b;else if(op===">=")a=a>=b;else if(op==="&&")a=a&&b;else if(op==="||")a=a||b}return a}
  function skipBlock(){need("{");let d=1;while(d&&peek().t!=="eof"){const t=ts[p++].t;if(t==="{")d++;if(t==="}")d--}}
  function block(){need("{");while(peek().t!=="}"&&peek().t!=="eof")stmt();need("}")}
- function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(eat("function")){const name=ts[p++];if(name.t!=="id")throw Error("Expected function name");need("(");const params=[];while(peek().t!==")"&&peek().t!=="eof"){const param=ts[p++];if(param.t!=="id")throw Error("Expected function parameter");params.push(param.v);if(!eat(","))break}need(")");if(peek().t!=="{")throw Error("Function body must use braces");const begin=p+1;let finish=begin,depth=1;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed function body");functions[name.v]={params,body:ts.slice(begin,finish-1).concat([{t:"eof"}]),depth:0};p=finish;return}if(eat("return")){const value=peek().t===";"||peek().t==="}"||peek().t==="eof"?null:expr();eat(";");throw {astraReturn:true,value}}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
- if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
+ function captureBody(){if(peek().t!=="{")throw Error("Expected a braced body");const begin=++p;let depth=1,finish=begin;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed body");const body=ts.slice(begin,finish-1).concat([{t:"eof"}]);p=finish;return body}
+ function invokeBody(body,params,args,thisObject){if(args.length!==params.length)throw Error("Expected "+params.length+" argument(s), received "+args.length);if(callDepth>=50)throw Error("Function call depth limit reached (50).");const saved=Object.assign(Object.create(null),env);for(const k of Object.keys(env))delete env[k];params.forEach((key,i)=>env[key]=args[i]);if(thisObject)env.this=thisObject;const oldTs=ts,oldP=p;let result=null;callDepth++;try{ts=body;p=0;while(peek().t!=="eof")stmt()}catch(e){if(e&&e.astraReturn)result=e.value;else throw e}finally{for(const k of Object.keys(env))delete env[k];Object.assign(env,saved);ts=oldTs;p=oldP;callDepth--}return result}
+ function parseClass(){need("class");const name=ts[p++];if(name.t!=="id")throw Error("Expected class name");let parent=null;if(peek().t==="id"&&peek().v==="extends"){p++;const par=ts[p++];parent=par.v}need("{");const spec={parent,fields:[],methods:Object.create(null)};
+  while(peek().t!=="}"&&peek().t!=="eof"){while(eat(";")){}if(peek().t==="}")break;
+   while(peek().t==="id"&&["public","private","protected","static","final","override","internal","open","var","val"].includes(peek().v))p++;
+   if(peek().t!=="id")throw Error("Unsupported class member near token "+p);
+   let member=ts[p++].v;
+   if(eat("(")){const params=[];while(peek().t!==")"&&peek().t!=="eof"){let last=null;while(peek().t!==","&&peek().t!==")"&&peek().t!=="eof"){const part=ts[p++];if(part.t==="id")last=part.v}if(last)params.push(last);if(!eat(","))break}need(")");if(peek().t===":"||peek().t==="->"){p++;while(peek().t!=="{"&&peek().t!=="eof")p++}const body=captureBody();spec.methods[member]={params,body};continue}
+   if(peek().t==="id"&&ts[p+1]?.t==="="){p++;const field=ts[p++].v;need("=");const value=expr();spec.fields.push([field,value]);eat(";");continue}
+   if(eat("=")){const value=expr();spec.fields.push([member,value]);eat(";");continue}
+   while(peek().t!==";"&&peek().t!=="}"&&peek().t!=="eof")p++;eat(";")
+  }
+  need("}");classes[name.v]=spec;
+ }
+ function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(peek().t==="class"){parseClass();return}if(eat("function")){const name=ts[p++];if(name.t!=="id")throw Error("Expected function name");need("(");const params=[];while(peek().t!==")"&&peek().t!=="eof"){const param=ts[p++];if(param.t!=="id")throw Error("Expected function parameter");params.push(param.v);if(!eat(","))break}need(")");if(peek().t!=="{")throw Error("Function body must use braces");const begin=p+1;let finish=begin,depth=1;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed function body");functions[name.v]={params,body:ts.slice(begin,finish-1).concat([{t:"eof"}]),depth:0};p=finish;return}if(eat("return")){const value=peek().t===";"||peek().t==="}"||peek().t==="eof"?null:expr();eat(";");throw {astraReturn:true,value}}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
+ if(eat("throw")){const value=expr();throw new Error(String(value))}
+ if(eat("try")){let failure=null;try{block()}catch(error){failure=error}if(eat("catch")){let catchName="error";if(eat("(")){const n=ts[p++];if(n.t==="id")catchName=n.v;need(")")}if(failure){const prior=env[catchName];env[catchName]=failure.message||String(failure);try{block()}finally{if(prior===undefined)delete env[catchName];else env[catchName]=prior}}else skipBlock()}if(eat("finally"))block();if(failure&&!ts.slice(0,p).some(t=>t.t==="catch"))throw failure;return}
+  if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
  if(eat("for")||eat("foreach")){
  need("(");
  if(peek().t==="id"&&ts[p+1]?.t==="id"&&ts[p+2]?.t==="in")p++;
