@@ -157,14 +157,14 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
    if(x.v==="true"||x.v==="True")value=true;
    else if(x.v==="false"||x.v==="False")value=false;
    else if(x.v==="null"||x.v==="nil"||x.v==="None")value=null;
-   else if(classes[x.v]){const args=[];if(eat("(")){while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")")}const spec=classes[x.v],instance=Object.create(null);instance.__class=x.v;if(spec.parent&&classes[spec.parent]){for(const [k,v] of classes[spec.parent].fields)instance[k]=v}for(const [k,v] of spec.fields)instance[k]=v;const ctor=spec.methods[x.v]||spec.methods.constructor;if(ctor)invokeBody(ctor.body,ctor.params,args,instance);else if(args.length)throw Error("Class "+x.v+" has no constructor accepting arguments");value=instance}
+   else if(classes[x.v]){const args=[];if(eat("(")){while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")")}const spec=classes[x.v],instance=Object.create(null);instance.__class=x.v;if(spec.parent&&classes[spec.parent]){for(const [k,v] of classes[spec.parent].fields)instance[k]=v}for(const [k,v] of spec.fields)instance[k]=v;const ctor=resolveMethod(x.v,x.v)||resolveMethod(x.v,"constructor");if(ctor)invokeBody(ctor.body,ctor.params,args,instance);else if(args.length)throw Error("Class "+x.v+" has no constructor accepting arguments");value=instance}
    else if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");value=callFunction(x.v,args)}
    else {if(!(x.v in env))throw Error("Undefined variable: "+x.v);value=env[x.v]}
   }else throw Error("Expected expression near token "+(p-1));
   while(true){
    if(eat("[")){const index=expr();need("]");if(value==null)throw Error("Cannot index null");value=value[index];continue}
    if(eat(".")){const prop=ts[p++];if(prop.t!=="id")throw Error("Expected property name");if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");const receiver=value;
-    if(receiver&&receiver.__class&&classes[receiver.__class]?.methods[prop.v]){const method=classes[receiver.__class].methods[prop.v];value=invokeBody(method.body,method.params,args,receiver)}
+    if(receiver&&receiver.__class&&resolveMethod(receiver.__class,prop.v)){const method=resolveMethod(receiver.__class,prop.v);value=invokeBody(method.body,method.params,args,receiver)}
     else if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
     else if(prop.v==="pop"){if(!Array.isArray(receiver))throw Error("pop requires a list");value=receiver.pop()}
     else if(prop.v==="join"){value=Array.isArray(receiver)?receiver.join(args[0]??","):String(receiver)}
@@ -191,6 +191,7 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  function skipBlock(){need("{");let d=1;while(d&&peek().t!=="eof"){const t=ts[p++].t;if(t==="{")d++;if(t==="}")d--}}
  function block(){need("{");while(peek().t!=="}"&&peek().t!=="eof")stmt();need("}")}
  function captureBody(){if(peek().t!=="{")throw Error("Expected a braced body");const begin=++p;let depth=1,finish=begin;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed body");const body=ts.slice(begin,finish-1).concat([{t:"eof"}]);p=finish;return body}
+ function resolveMethod(className,methodName){let current=classes[className],guard=0;while(current&&guard++<20){if(current.methods[methodName])return current.methods[methodName];current=current.parent?classes[current.parent]:null}return null}
  function invokeBody(body,params,args,thisObject){if(args.length!==params.length)throw Error("Expected "+params.length+" argument(s), received "+args.length);if(callDepth>=50)throw Error("Function call depth limit reached (50).");const saved=Object.assign(Object.create(null),env);for(const k of Object.keys(env))delete env[k];params.forEach((key,i)=>env[key]=args[i]);if(thisObject)env.this=thisObject;const oldTs=ts,oldP=p;let result=null;callDepth++;try{ts=body;p=0;while(peek().t!=="eof")stmt()}catch(e){if(e&&e.astraReturn)result=e.value;else throw e}finally{for(const k of Object.keys(env))delete env[k];Object.assign(env,saved);ts=oldTs;p=oldP;callDepth--}return result}
  function parseClass(){need("class");const name=ts[p++];if(name.t!=="id")throw Error("Expected class name");let parent=null;if(peek().t==="id"&&peek().v==="extends"){p++;const par=ts[p++];parent=par.v}need("{");const spec={parent,fields:[],methods:Object.create(null)};
   while(peek().t!=="}"&&peek().t!=="eof"){while(eat(";")){}if(peek().t==="}")break;
