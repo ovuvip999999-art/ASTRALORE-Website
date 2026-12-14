@@ -24,89 +24,6 @@ function formatFileBytes(value) {
   if (bytes >= 1_000) return Math.round(bytes / 1_000) + " KB";
   return bytes + " B";
 }
-async function refreshNativeStorage() {
-  const panel = $("astra-file-storage");
-  if (!panel) return;
-  if (!user || !client || !window.ASTRAStorage || !window.ASTRA_API_URL) {
-    panel.hidden = true;
-    return;
-  }
-  const messageNode = $("astra-file-storage-message");
-  const fill = $("astra-file-storage-fill");
-  const list = $("astra-file-storage-list");
-  try {
-    const { data, error } = await client.auth.getSession();
-    if (error) throw error;
-    const token = data?.session?.access_token;
-    if (!token) { panel.hidden = true; return; }
-    const options = { apiUrl: window.ASTRA_API_URL, accessToken: token };
-    const [usage, listing] = await Promise.all([
-      window.ASTRAStorage.getUsage(options),
-      window.ASTRAStorage.listFiles(options)
-    ]);
-    const quota = usage.quota;
-    if (!quota || !Number.isFinite(quota.limitBytes) || !Array.isArray(listing.files)) {
-      throw new Error("Storage usage response is incomplete.");
-    }
-    const percent = Math.min(100, Math.max(0, quota.utilization * 100));
-    panel.dataset.alert = quota.alert || "healthy";
-    panel.hidden = false;
-    if (fill) fill.style.width = percent.toFixed(1) + "%";
-    const plan = $("astra-file-storage-plan");
-    if (plan) plan.textContent = (listing.plan === "premium" ? "PREMIUM" : "FREE") + " · " + Math.floor(percent) + "% USED";
-    if (messageNode) {
-      const used = formatFileBytes(quota.usedBytes), limit = formatFileBytes(quota.limitBytes);
-      if (quota.alert === "full") messageNode.textContent = "Storage is full · " + used + " of " + limit + ". Delete files you no longer need to make room for new uploads.";
-      else if (quota.alert === "critical") messageNode.textContent = "Storage is almost full · " + used + " of " + limit + ". Review the files below and remove anything you no longer need.";
-      else if (quota.alert === "warning") messageNode.textContent = "Storage is getting full · " + used + " of " + limit + ". Consider cleaning up files you no longer need.";
-      else messageNode.textContent = used + " of " + limit + " used. Your files are private to your ASTRA account.";
-      if (usage.global?.uploadAvailable === false) messageNode.textContent += " Shared ASTRA capacity is currently full; new uploads are paused.";
-    }
-    list.replaceChildren();
-    if (!listing.files.length) {
-      const empty = document.createElement("div");
-      empty.className = "storage-file-empty";
-      empty.textContent = "No uploaded files in ASTRA Cloud yet.";
-      list.appendChild(empty);
-    } else {
-      listing.files.forEach(file => {
-        const row = document.createElement("div");
-        row.className = "storage-file-row";
-        const copy = document.createElement("div");
-        copy.className = "storage-file-copy";
-        const name = document.createElement("strong");
-        name.textContent = file.fileName || "Untitled file";
-        const meta = document.createElement("small");
-        meta.textContent = formatFileBytes(file.sizeBytes) + " · " + (file.status === "complete" ? "STORED" : "UPLOAD IN PROGRESS");
-        copy.append(name, meta);
-        const remove = document.createElement("button");
-        remove.type = "button";
-        remove.textContent = "DELETE";
-        remove.setAttribute("aria-label", "Delete " + (file.fileName || "stored file"));
-        remove.addEventListener("click", async () => {
-          if (!confirm("Permanently delete " + (file.fileName || "this file") + " from ASTRA Cloud? This cannot be undone.")) return;
-          remove.disabled = true;
-          remove.textContent = "DELETING…";
-          try {
-            await window.ASTRAStorage.remove(file.uploadId, options);
-            await refreshNativeStorage();
-          } catch (error) {
-            remove.disabled = false;
-            remove.textContent = "RETRY";
-            if (messageNode) messageNode.textContent = error.message || "File could not be deleted.";
-          }
-        });
-        row.append(copy, remove);
-        list.appendChild(row);
-      });
-    }
-  } catch (error) {
-    panel.hidden = false;
-    panel.dataset.alert = "warning";
-    if (messageNode) messageNode.textContent = "ASTRA file storage status unavailable · " + (error.message || "Please retry.");
-    if (list) list.replaceChildren();
-  }
-}
 function setStatus(text, error = false) {
   if (status) {
     status.querySelector("span").textContent = text;
@@ -174,7 +91,6 @@ async function updateAccount(session) {
   signUp.hidden = !!user;
   if (user) email.value = user.email || "";
   await refreshCloudStatus();
-  await refreshNativeStorage();
 }
 async function withBusy(task) {
   if (busy) return;
@@ -302,7 +218,7 @@ if (!config?.createClient || !url || !key || !window.AstraWorkspaceCloudStore) {
     signIn.hidden = !!user;
     signUp.hidden = !!user;
     if (user) email.value = user.email || "";
-    setTimeout(() => { void refreshCloudStatus(); void refreshNativeStorage(); }, 0);
+    setTimeout(() => { void refreshCloudStatus(); }, 0);
   });
   client.auth.getSession().then(({ data, error }) => {
     if (error) throw error;
