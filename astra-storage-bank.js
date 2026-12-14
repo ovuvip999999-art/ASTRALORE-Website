@@ -213,6 +213,23 @@
         row.className = "astra-storage-file-row";
         const label = document.createElement("span");
         label.textContent = file.path + " · " + ((Number(file.size) || 0) / 1_000_000).toFixed(2) + " MB";
+        const useInChat = document.createElement("button");
+        useInChat.type = "button";
+        useInChat.textContent = "USE IN CHAT";
+        useInChat.addEventListener("click", async () => {
+          useInChat.disabled = true;
+          try {
+            const blob = await readFile(file.path);
+            const fileName = file.name || file.path.split("/").pop();
+            const chatFile = new File([blob], fileName, { type: file.mimeType || blob.type || "application/octet-stream" });
+            document.dispatchEvent(new CustomEvent("astra:storage-bank-use-file", { detail: { file: chatFile, path: file.path } }));
+            setStatus("FILE READY FOR ASTRA · " + fileName, true);
+          } catch (error) {
+            setStatus(error.message || "Could not load this file into chat.", true);
+          } finally {
+            useInChat.disabled = false;
+          }
+        });
         const open = document.createElement("button");
         open.type = "button";
         open.textContent = "RECOVER";
@@ -236,7 +253,7 @@
             open.disabled = false;
           }
         });
-        row.append(label, open);
+        row.append(label, useInChat, open);
         filesNode.appendChild(row);
       }
     } catch (error) {
