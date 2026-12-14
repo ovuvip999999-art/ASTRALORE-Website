@@ -1138,7 +1138,7 @@ function renderAnswer(container, text) {
     }
   }
   async function getNativeUploadSession(file, ownerId) {
-    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\n");
+    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\\n");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
     const key = "astra-upload:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
     try {
