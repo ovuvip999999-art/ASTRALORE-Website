@@ -1638,6 +1638,28 @@ function renderAnswer(container, text) {
     throw new Error("Supported files: PDF, DOCX, XLSX, XLS, CSV, TXT and MD.");
   }
 
+  async function autoSaveAttachmentToBank(file) {
+    const bank = window.ASTRAStorageBank;
+    if (!bank || typeof bank.saveFile !== "function") return false;
+    const state = bank.getState();
+    if (!state || !state.available) {
+      if (attachmentKind) attachmentKind.textContent += " · connect Storage Bank to auto-save";
+      return false;
+    }
+    try {
+      const result = await bank.saveFile(file, "files/" + file.name);
+      if (attachmentKind) {
+        attachmentKind.textContent += result.backupStatus === "verified"
+          ? " · saved to device + backup"
+          : " · saved locally; backup pending";
+      }
+      return true;
+    } catch (error) {
+      if (status) status.textContent = ("LOCAL AUTO-SAVE FAILED · " + String(error?.message || "Please check Storage Bank permission.")).slice(0, 180);
+      return false;
+    }
+  }
+
   if (attachButton && fileInput) {
     attachButton.addEventListener("click", () => fileInput.click());
     fileInput.addEventListener("change", async () => {
@@ -1689,7 +1711,8 @@ function renderAnswer(container, text) {
           if (attachmentName) attachmentName.textContent = file.name;
           if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
           if (attachmentPreview) attachmentPreview.hidden = false;
-          if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = false;
+          if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
+          await autoSaveAttachmentToBank(file);
           if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
           return;
         }
@@ -1728,7 +1751,8 @@ function renderAnswer(container, text) {
         if (attachmentName) attachmentName.textContent = file.name;
         if (attachmentKind) attachmentKind.textContent = "Text extracted · up to " + MAX_EXTRACTED_CHARS.toLocaleString() + " characters";
         if (attachmentPreview) attachmentPreview.hidden = false;
-        if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = false;
+        if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
+        await autoSaveAttachmentToBank(file);
         if (status) status.textContent = "DOCUMENT READY · ASTRA CAN READ IT";
       } catch (error) {
         const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
