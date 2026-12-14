@@ -25,3 +25,25 @@
 .storage-file-row button:disabled{opacity:.5;cursor:wait}
 .storage-file-empty{padding:18px;border:1px dashed var(--line);border-radius:12px;color:var(--muted);font-size:12px;text-align:center}
 @media(max-width:580px){.storage-manager{padding:15px}.storage-file-row{align-items:flex-start}.storage-manager-head{align-items:flex-start;flex-direction:column}}
+
+/* ASTRA Workspace 2.0 · Developer Studio */
+.tools-intro{padding:24px 26px;border:1px solid #344364;border-radius:var(--radius);background:linear-gradient(115deg,#1a2944,#121c30 70%,#132b3b);margin-bottom:16px}
+.tools-intro h2{font-size:24px;margin:8px 0}.tools-intro p{font-size:12px;color:#aebbd1;margin:0;line-height:1.6}
+.tool-layout{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:14px;align-items:start}
+.tool-nav,.tool-workbench{border:1px solid var(--line);border-radius:var(--radius);background:linear-gradient(145deg,#121c2e,#0f1726);padding:13px;min-width:0}
+.tool-nav{display:grid;gap:7px}.tool-tab{display:flex;gap:11px;align-items:center;text-align:left;background:transparent;border:1px solid transparent;border-radius:12px;padding:12px;color:#aebbd1}
+.tool-tab>span:first-child{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:10px;background:#202d47;color:var(--cyan);font:12px 'DM Mono',monospace}
+.tool-tab strong,.tool-tab small{display:block}.tool-tab strong{font-size:11px;color:var(--text)}.tool-tab small{font-size:10px;color:var(--muted);line-height:1.5;margin-top:3px}
+.tool-tab:hover,.tool-tab.active{background:#1a2741;border-color:#2a3a5a}
+.tool-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin:4px 2px 20px}.tool-heading h2{font-size:18px;margin:0 0 5px}.tool-heading p{font-size:11px;color:var(--muted);margin:0;line-height:1.5}
+.local-tag{font:9px 'DM Mono',monospace;letter-spacing:.12em;color:var(--green);border:1px solid #315c51;border-radius:20px;padding:6px 9px}
+.tool-label{display:block;font:9px 'DM Mono',monospace;letter-spacing:.13em;color:var(--cyan);margin:14px 0 8px}
+.tool-editor{display:block;width:100%;min-height:210px;resize:vertical;background:#0a1220;border:1px solid #293852;border-radius:12px;color:#e5edff;padding:13px;font:12px/1.65 'DM Mono',monospace;outline:none;tab-size:2}
+.tool-editor:focus{border-color:#7d91ed}.tool-editor::placeholder{color:#68768d}.result-editor{min-height:120px}
+.tool-actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}.tool-actions .subtle-btn{border-color:var(--line);font-size:11px}
+.tool-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:40px;background:#0a1220;border:1px solid var(--line);border-radius:11px;padding:12px;color:#dce6f8;font:11px/1.65 'DM Mono',monospace}
+.tool-output.is-success{border-color:#315c51;color:#9be1c5}.tool-split{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.tool-split>div{min-width:0}
+.markdown-preview{min-height:210px;max-height:520px;overflow:auto;padding:14px;border:1px solid var(--line);border-radius:12px;background:#0a1220;color:#dce6f8;font-size:12px;line-height:1.7;overflow-wrap:anywhere}
+.markdown-preview h1,.markdown-preview h2,.markdown-preview h3{letter-spacing:-.03em;margin:12px 0 7px}.markdown-preview h1{font-size:20px}.markdown-preview h2{font-size:16px}.markdown-preview h3{font-size:14px}.markdown-preview p{margin:6px 0}.markdown-preview code{font:11px 'DM Mono',monospace;background:#1c2940;padding:2px 5px;border-radius:5px}.markdown-preview blockquote{border-left:2px solid var(--cyan);padding-left:10px;color:var(--muted)}.md-list{padding-left:10px}.md-gap{height:8px}.diff-output{max-height:420px;overflow:auto}
+@media(max-width:900px){.tool-layout{grid-template-columns:1fr}.tool-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.tool-tab{min-width:0}}
+@media(max-width:580px){.tool-nav{grid-template-columns:1fr}.tool-split{grid-template-columns:1fr}.tools-intro{padding:20px}.tool-editor{min-height:170px}}
