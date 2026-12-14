@@ -433,11 +433,11 @@ class MainActivity : Activity() {
     }
 
     private fun normalizeStoragePath(path: String): String? {
-        val clean = path.replace('\\\\', '/').trim('/')
+        val clean = path.replace('\\', '/').trim('/')
         if (clean.isBlank() || clean.length > 1024) return null
         val parts = clean.split('/')
         if (parts.any { it.isBlank() || it == "." || it == ".." || it.length > 180 ||
-                it.any { ch -> ch.code < 32 || ch in "\\\\:*?\"<>|" } }) return null
+                it.any { ch -> ch.code < 32 || ch in "\\:*?\"<>|" } }) return null
         return parts.joinToString("/")
     }
 
