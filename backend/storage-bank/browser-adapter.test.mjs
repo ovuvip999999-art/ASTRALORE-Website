@@ -99,16 +99,15 @@ test("web adapter refuses implicit overwrite and rejects files above the 70 MB l
   const { api } = await loadAdapter();
   await api.saveFile(new Blob(["first"]), "same.txt");
   await assert.rejects(() => api.saveFile(new Blob(["second"]), "same.txt"), /already exists/);
-  class OversizedBlob extends Blob { get size() { return 70_000_001; } slice() { throw new Error("should not read oversized file"); } }\n  const oversized = new OversizedBlob([]);
+  class OversizedBlob extends Blob { get size() { return 70_000_001; } slice() { throw new Error("should not read oversized file"); } }
+  const oversized = new OversizedBlob([]);
   await assert.rejects(() => api.saveFile(oversized, "too-large.bin"), /70 MB/);
 });
 
 test("web adapter enforces the logical quota before writing", async () => {
-  const { api } = await loadAdapter();
-  const fakeExisting = { path: "large.bin", size: 1_999_999_999 };
-  // Replace listFiles with a deterministic near-limit listing for this boundary test.
-  const original = api.listFiles;
-  api.listFiles = async () => [fakeExisting];
+  const { api, selected } = await loadAdapter();
+  const primary = selected.children.get("ASTRA Storage Bank");
+  const fakeExisting = { kind: "file", name: "large.bin", async getFile() { return { size: 1_999_999_999, type: "application/octet-stream" }; } };
+  primary.children.set("large.bin", fakeExisting);
   await assert.rejects(() => api.saveFile(new Blob(["xx"]), "over-quota.bin"), /2 GB/);
-  api.listFiles = original;
 });
