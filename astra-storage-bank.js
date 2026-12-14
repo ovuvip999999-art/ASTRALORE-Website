@@ -76,7 +76,7 @@
       if (!parent) return false;
       const permission = await parent.queryPermission({ mode: "readwrite" });
       if (permission !== "granted") {
-        setStatus("Storage Bank folder remembered. Return to ASTRA Chat and click reconnect to renew browser permission.", false);
+        setStatus("Storage Bank folder remembered. Browser permission needs approval again.", false);
         return false;
       }
       await attachBrowserDirectories(parent, false);
@@ -87,12 +87,13 @@
       browserParentDirectory = null;
       browserDirectory = null;
       browserBackupDirectory = null;
-      setStatus("Saved folder access could not be restored. Reconnect Storage Bank from ASTRA Chat.", false);
+      setStatus("Saved folder access could not be restored. Approve access to set up Storage Bank again.", false);
       return false;
     }
   }
   let saveQueue = Promise.resolve();
-  const connectButton = document.getElementById("astraStorageBankConnect");
+  const setupDialog = document.getElementById("astraStorageBankSetupDialog");
+  const connectButton = document.getElementById("astraStorageBankSetup");
   const disconnectButton = document.getElementById("astraStorageBankDisconnect");
   const statusNode = document.getElementById("astraStorageBankStatus");
   const filesNode = document.getElementById("astraStorageBankFiles");
@@ -102,8 +103,8 @@
 
   function setStatus(message, connected) {
     if (statusNode) statusNode.textContent = message;
-    if (connectButton) connectButton.textContent = connected ? "STORAGE BANK CONNECTED" : "▣ CONNECT STORAGE BANK";
     if (disconnectButton) disconnectButton.hidden = !connected;
+    if (connected && setupDialog && setupDialog.open) setupDialog.close();
   }
 
   function readNativeState() {
@@ -418,7 +419,12 @@
     }
   }
 
+  function showSetupDialog() {
+    if (setupDialog && !setupDialog.open) setupDialog.showModal();
+  }
   if (connectButton) connectButton.addEventListener("click", connect);
+  const setupLaterButton = document.getElementById("astraStorageBankSetupLater");
+  if (setupLaterButton && setupDialog) setupLaterButton.addEventListener("click", () => setupDialog.close());
   if (refreshButton) refreshButton.addEventListener("click", refreshView);
   if (disconnectButton) disconnectButton.addEventListener("click", disconnect);
 
@@ -445,14 +451,18 @@
       void restoreBrowserConnection().then(restored => {
         if (!restored && !browserParentDirectory) {
           loadParentHandle().then(parent => {
-            if (parent && statusNode) setStatus("Storage Bank folder remembered. Return to ASTRA Chat and click reconnect if browser permission needs renewal.", false);
-            else setStatus("Connect Storage Bank once in ASTRA Chat. The Dashboard will then reuse the same folder on this website.", false);
-          }).catch(() => setStatus("Connect Storage Bank once in ASTRA Chat. The Dashboard will then reuse the same folder on this website.", false));
+            if (parent && statusNode) setStatus("Storage Bank folder remembered. Approve access again to reconnect.", false);
+            else setStatus("ASTRA needs permission to create its local Storage Bank folders. Your files stay on this device.", false);
+            showSetupDialog();
+          }).catch(() => { setStatus("ASTRA needs permission to create its local Storage Bank folders. Your files stay on this device.", false); showSetupDialog(); });
         }
       });
     } else {
       setStatus("This browser cannot remember local folder access. Use a supported Chromium browser on HTTPS.", false);
     }
+  } else {
+    setStatus("Allow ASTRA to create its local Storage Bank folders on this device.", false);
+    showSetupDialog();
   }
 
   window.ASTRAStorageBank = Object.freeze({
