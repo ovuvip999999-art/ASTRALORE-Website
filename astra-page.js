@@ -1138,7 +1138,7 @@ function renderAnswer(container, text) {
     }
   }
   async function getNativeUploadSession(file, ownerId) {
-    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\\n");
+    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\n");
     const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
     const key = "astra-upload:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
     try {
@@ -2309,11 +2309,14 @@ function renderAnswer(container, text) {
     if (handoff && typeof handoff.source === "string" && handoff.source.length <= 50000) {
       localStorage.removeItem(handoffKey);
       const language = String(handoff.language || "code").slice(0, 30);
-      input.value = typeof handoff.prompt === "string" ? handoff.prompt : "Please review this " + language + " code and explain errors and fixes.\\n\\n```" + language + "\\n" + handoff.source + "\\n```";
+      input.value = typeof handoff.prompt === "string" ? handoff.prompt : "Please review this " + language + " code and explain errors and fixes.\n\n```" + language + "\n" + handoff.source + "\n```";
       resizeComposer();
       if (window.history?.replaceState) window.history.replaceState({}, "", window.location.pathname + window.location.search);
-      if (handoff.autoSend) { const analysisPrompt = input.value; input.value = ""; send(analysisPrompt); }
-      else input.focus();
+      if (handoff.autoSend && signedIn) { const analysisPrompt = input.value; input.value = ""; send(analysisPrompt); }
+      else {
+        input.focus();
+        if (handoff.autoSend && !signedIn && status) status.textContent = "SIGN IN TO ASTRA, THEN PRESS SEND TO ANALYZE YOUR CODE";
+      }
     }
   } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
 
