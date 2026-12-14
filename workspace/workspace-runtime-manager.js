@@ -196,16 +196,16 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
   while(peek().t!=="}"&&peek().t!=="eof"){while(eat(";")){}if(peek().t==="}")break;
    while(peek().t==="id"&&["public","private","protected","static","final","override","internal","open","var","val"].includes(peek().v))p++;
    if(peek().t!=="id")throw Error("Unsupported class member near token "+p);
-   let member=ts[p++].v;
+   let member=ts[p++].v;if(member==="function")member=ts[p++].v;else if(peek().t==="id"&&ts[p+1]?.t==="(")member=ts[p++].v;
    if(eat("(")){const params=[];while(peek().t!==")"&&peek().t!=="eof"){let last=null;while(peek().t!==","&&peek().t!==")"&&peek().t!=="eof"){const part=ts[p++];if(part.t==="id")last=part.v}if(last)params.push(last);if(!eat(","))break}need(")");if(peek().t===":"||peek().t==="->"){p++;while(peek().t!=="{"&&peek().t!=="eof")p++}const body=captureBody();spec.methods[member]={params,body};continue}
-   if(peek().t==="id"&&ts[p+1]?.t==="="){p++;const field=ts[p++].v;need("=");const value=expr();spec.fields.push([field,value]);eat(";");continue}
+   if(peek().t==="id"&&ts[p+1]?.t==="="){const field=ts[p++].v;need("=");const value=expr();spec.fields.push([field,value]);eat(";");continue}
    if(eat("=")){const value=expr();spec.fields.push([member,value]);eat(";");continue}
    while(peek().t!==";"&&peek().t!=="}"&&peek().t!=="eof")p++;eat(";")
   }
   need("}");classes[name.v]=spec;
  }
  function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(peek().t==="class"){parseClass();return}if(eat("function")){const name=ts[p++];if(name.t!=="id")throw Error("Expected function name");need("(");const params=[];while(peek().t!==")"&&peek().t!=="eof"){const param=ts[p++];if(param.t!=="id")throw Error("Expected function parameter");params.push(param.v);if(!eat(","))break}need(")");if(peek().t!=="{")throw Error("Function body must use braces");const begin=p+1;let finish=begin,depth=1;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed function body");functions[name.v]={params,body:ts.slice(begin,finish-1).concat([{t:"eof"}]),depth:0};p=finish;return}if(eat("return")){const value=peek().t===";"||peek().t==="}"||peek().t==="eof"?null:expr();eat(";");throw {astraReturn:true,value}}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
- if(eat("throw")){const value=expr();throw new Error(String(value))}
+ if(eat("throw")){const value=expr();eat(";");throw new Error(String(value))}
  if(eat("try")){let failure=null;try{block()}catch(error){failure=error}if(eat("catch")){let catchName="error";if(eat("(")){const n=ts[p++];if(n.t==="id")catchName=n.v;need(")")}if(failure){const prior=env[catchName];env[catchName]=failure.message||String(failure);try{block()}finally{if(prior===undefined)delete env[catchName];else env[catchName]=prior}}else skipBlock()}if(eat("finally"))block();if(failure&&!ts.slice(0,p).some(t=>t.t==="catch"))throw failure;return}
   if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
  if(eat("for")||eat("foreach")){
