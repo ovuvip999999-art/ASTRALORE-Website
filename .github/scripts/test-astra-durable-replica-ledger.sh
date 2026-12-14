@@ -10,6 +10,13 @@ insert into private.astra_storage_files(
  'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
  'replica-ledger-test.bin','application/octet-stream',1048576,5242880,1
 ) on conflict(upload_id) do nothing;
+insert into private.astra_storage_files(
+ upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count
+) values (
+ 'cccccccc-cccc-4ccc-8ccc-ccccccccccc1',
+ 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',
+ 'same-provider-test.bin','application/octet-stream',1048576,5242880,1
+) on conflict(upload_id) do nothing;
 
 set role service_role;
 select private.astra_storage_register_provider_node('r2-primary','cloudflare-r2','cloudflare-account-a',10485760,0,'healthy');
