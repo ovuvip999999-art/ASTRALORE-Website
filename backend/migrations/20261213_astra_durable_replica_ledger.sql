@@ -95,6 +95,14 @@ begin
   end if;
   perform pg_advisory_xact_lock(hashtextextended('astra-two-copy-capacity',0));
 
+  if not exists (
+    select 1 from private.astra_storage_files
+    where upload_id=p_upload_id and owner_id=p_owner_id
+      and size_bytes=p_size_bytes and status='uploading'
+  ) then
+    return jsonb_build_object('reserved',false,'reason','UPLOAD_NOT_FOUND_OR_SIZE_MISMATCH');
+  end if;
+
   select count(*),array_agg(node_id order by node_id)
     into v_existing_count,v_nodes
     from private.astra_storage_file_replicas
