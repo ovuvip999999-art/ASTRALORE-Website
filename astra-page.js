@@ -145,56 +145,6 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
-  const storageQuotaPanel = document.getElementById("astraStorageQuotaPanel");
-  const storageQuotaTitle = document.getElementById("astraStorageQuotaTitle");
-  const storageQuotaMessage = document.getElementById("astraStorageQuotaMessage");
-  const storageQuotaFill = document.getElementById("astraStorageQuotaFill");
-  const storageQuotaDismiss = document.getElementById("astraStorageQuotaDismiss");
-
-  function formatStorageBytes(value) {
-    const bytes = Math.max(0, Number(value) || 0);
-    if (bytes >= 1_000_000_000) return (bytes / 1_000_000_000).toFixed(2).replace(/[.]00$/, "") + " GB";
-    if (bytes >= 1_000_000) return (bytes / 1_000_000).toFixed(1).replace(/[.]0$/, "") + " MB";
-    if (bytes >= 1_000) return (bytes / 1_000).toFixed(0) + " KB";
-    return bytes + " B";
-  }
-
-  async function refreshStorageQuota() {
-    if (!storageQuotaPanel || !signedIn || !API_URL || !window.ASTRAStorage || !window.ASTRASupabase) {
-      if (storageQuotaPanel && !signedIn) storageQuotaPanel.hidden = true;
-      return;
-    }
-    try {
-      const session = await window.ASTRASupabase.auth.getSession();
-      const token = session.data?.session?.access_token;
-      if (!token) { storageQuotaPanel.hidden = true; return; }
-      const usage = await window.ASTRAStorage.getUsage({ apiUrl: API_URL, accessToken: token });
-      const quota = usage.quota;
-      if (!quota || !Number.isFinite(quota.limitBytes) || quota.limitBytes < 1) throw new Error("Storage quota data is unavailable.");
-      const percent = Math.min(100, Math.max(0, quota.utilization * 100));
-      const alertState = quota.alert || "healthy";
-      storageQuotaPanel.dataset.alert = alertState;
-      storageQuotaPanel.hidden = false;
-      if (storageQuotaFill) storageQuotaFill.style.width = percent.toFixed(1) + "%";
-      if (storageQuotaTitle) storageQuotaTitle.textContent = "ASTRA STORAGE · " + Math.floor(percent) + "%";
-      if (storageQuotaMessage) {
-        const used = formatStorageBytes(quota.usedBytes);
-        const limit = formatStorageBytes(quota.limitBytes);
-        if (alertState === "full") storageQuotaMessage.textContent = "Storage is full (" + used + " of " + limit + "). Delete files you no longer need to upload more.";
-        else if (alertState === "critical") storageQuotaMessage.textContent = "Storage is almost full (" + used + " of " + limit + "). Review and delete files you no longer need.";
-        else if (alertState === "warning") storageQuotaMessage.textContent = "Storage is getting full (" + used + " of " + limit + "). Consider cleaning up unused files.";
-        else storageQuotaMessage.textContent = used + " used of " + limit + ".";
-        if (usage.global?.uploadAvailable === false && alertState !== "full") {
-          storageQuotaMessage.textContent += " ASTRA's shared storage is currently full; new uploads are paused.";
-        }
-      }
-    } catch (error) {
-      storageQuotaPanel.hidden = true;
-      if (status && signedIn) status.textContent = "STORAGE USAGE CHECK UNAVAILABLE · " + String(error?.message || "RETRY LATER").slice(0, 90);
-    }
-  }
-  if (storageQuotaDismiss) storageQuotaDismiss.addEventListener("click", () => { storageQuotaPanel.hidden = true; });
-
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
     if (cloudInitPromise) return cloudInitPromise;
@@ -213,7 +163,6 @@
         });
         if (welcome) welcome.hidden = history.length > 0;
         await refreshCloudArchive();
-        await refreshStorageQuota();
         if (status) status.textContent = "CLOUD SYNC · " + (user.email || "SIGNED IN");
       } catch (error) {
         cloudReady = false;
@@ -1685,8 +1634,7 @@ function renderAnswer(container, text) {
                   onProgress: progress => { if (status) status.textContent = "ASTRA IMAGE STORAGE · " + progress.percent + "%"; }
                 });
                 if (uploadSession.key) localStorage.removeItem(uploadSession.key);
-                refreshStorageQuota();
-              } catch (storageError) {
+               } catch (storageError) {
                 if (file.size > 10 * 1024 * 1024) throw storageError;
                 if (status) status.textContent = "NATIVE STORAGE OFFLINE · PREPARING AI PREVIEW";
               }
@@ -2574,7 +2522,6 @@ function renderAnswer(container, text) {
     }
   });
 
-  window.addEventListener("focus", () => { if (signedIn) refreshStorageQuota(); });
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
@@ -2588,7 +2535,6 @@ function renderAnswer(container, text) {
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
-      if (storageQuotaPanel) storageQuotaPanel.hidden = true;
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
