@@ -121,6 +121,7 @@ window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
  c:{status:"browser-wasm",localSource:true,networkAccess:false},
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
  go:{status:"browser-wasm",localSource:true,networkAccess:false},
- rust:{status:"browser-wasm",localSource:true,networkAccess:false}
+ rust:{status:"browser-wasm",localSource:true,networkAccess:false},
+ powershell:{status:"browser-subset",localSource:true,networkAccess:false,engine:"PSWasm"}
 })});
 })();
