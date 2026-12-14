@@ -2,9 +2,7 @@
 set -euo pipefail
 : "${ASTRA_TEST_DATABASE_URL:?ASTRA_TEST_DATABASE_URL is required}"
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-insert into auth.users(id) values
- ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1')
-on conflict do nothing;
+insert into auth.users(id) values ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1') on conflict do nothing;
 insert into private.astra_storage_files(
  upload_id,owner_id,file_name,mime_type,size_bytes,chunk_bytes,chunk_count
 ) values (
@@ -33,22 +31,21 @@ begin
    raise exception 'Could not mark both provider replicas verified';
  end if;
  if not private.astra_storage_two_replicas_verified('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',v_manifest) then
-   raise exception 'Ledger incorrectly rejected a verified two-copy manifest';
+   raise exception 'Ledger rejected matching two-copy manifests';
  end if;
  if private.astra_storage_two_replicas_verified('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1',repeat('b',64)) then
    raise exception 'Ledger accepted mismatched replica manifests';
  end if;
  if not private.astra_storage_confirm_replica_deleted('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','r2-primary')
     or not private.astra_storage_confirm_replica_deleted('bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbb1','b2-backup') then
-   raise exception 'Provider deletion confirmation did not release reserved capacity';
+   raise exception 'Deletion confirmation did not release reserved capacity';
  end if;
  if (select sum(reserved_bytes) from private.astra_storage_provider_nodes)<>0 then
-   raise exception 'Replica deletion did not release both reservations';
+   raise exception 'Deletion did not release both reservations';
  end if;
 end
 $ledger$;
 
--- A single provider/failure domain must never be accepted as two independent copies.
 select private.astra_storage_register_provider_node('r2-secondary','cloudflare-r2','cloudflare-account-a',10485760,0,'healthy');
 select private.astra_storage_set_provider_enabled('r2-secondary',true);
 do $independence$
@@ -59,7 +56,7 @@ begin
    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaa1',1048576
  );
  if coalesce((v->>'reserved')::boolean,false) then
-   raise exception 'Two nodes from one provider/failure domain were accepted';
+   raise exception 'Same-provider nodes were accepted as independent copies';
  end if;
 end
 $independence$;
