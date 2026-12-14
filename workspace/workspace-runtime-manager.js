@@ -123,7 +123,7 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  if(/[0-9]/.test(c)){let j=i+1;while(j<text.length&&/[0-9.]/.test(text[j]))j++;ts.push({t:"num",v:Number(text.slice(i,j))});i=j;continue}
  if(c==="$"&&/[A-Za-z_]/.test(text[i+1]||""))i++;
  if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while","for","in","foreach","function","return","class","try","catch","finally","throw"].includes(word)?word:"id",v:word});i=j;continue}
- const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||","++","--","+=","-="].includes(two)){ts.push({t:two});i+=2;continue}
+ const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||","++","--","+=","-=","->"].includes(two)){ts.push({t:two});i+=2;continue}
  if("+-*/%(){}[]=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
  ts.push({t:"eof"});let p=0,steps=0,out="",callDepth=0;
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
@@ -206,9 +206,10 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
   }
   need("}");classes[name.v]=spec;
  }
+ function executeBodyTokens(body){const oldTs=ts,oldP=p;try{ts=body;p=0;while(peek().t!=="eof")stmt()}finally{ts=oldTs;p=oldP}}
  function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(peek().t==="class"){parseClass();return}if(eat("function")){const name=ts[p++];if(name.t!=="id")throw Error("Expected function name");need("(");const params=[];while(peek().t!==")"&&peek().t!=="eof"){const param=ts[p++];if(param.t!=="id")throw Error("Expected function parameter");params.push(param.v);if(!eat(","))break}need(")");if(peek().t!=="{")throw Error("Function body must use braces");const begin=p+1;let finish=begin,depth=1;for(;finish<ts.length&&depth;finish++){if(ts[finish].t==="{")depth++;if(ts[finish].t==="}")depth--}if(depth)throw Error("Unclosed function body");functions[name.v]={params,body:ts.slice(begin,finish-1).concat([{t:"eof"}]),depth:0};p=finish;return}if(eat("return")){const value=peek().t===";"||peek().t==="}"||peek().t==="eof"?null:expr();eat(";");throw {astraReturn:true,value}}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
  if(eat("throw")){const value=expr();eat(";");throw new Error(String(value))}
- if(eat("try")){let failure=null;try{block()}catch(error){failure=error}while(eat(";")){}if(eat("catch")){let catchName="error";if(eat("(")){const n=ts[p++];if(n.t==="id")catchName=n.v;need(")")}if(failure){const prior=env[catchName];env[catchName]=failure.message||String(failure);try{block()}finally{if(prior===undefined)delete env[catchName];else env[catchName]=prior}failure=null}else skipBlock()}while(eat(";")){}if(eat("finally"))block();if(failure)throw failure;return}
+ if(eat("try")){const tryBody=captureBody();while(eat(";")){}let catchBody=null,catchName="error",finallyBody=null;if(eat("catch")){if(eat("(")){const n=ts[p++];if(n.t==="id")catchName=n.v;need(")")}catchBody=captureBody()}while(eat(";")){}if(eat("finally"))finallyBody=captureBody();let failure=null;try{executeBodyTokens(tryBody)}catch(error){failure=error;if(catchBody){const prior=env[catchName];env[catchName]=error&&error.message||String(error);try{executeBodyTokens(catchBody)}finally{if(prior===undefined)delete env[catchName];else env[catchName]=prior}failure=null}}finally{if(finallyBody)executeBodyTokens(finallyBody)}if(failure)throw failure;return}
   if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
  if(eat("for")||eat("foreach")){
  need("(");
