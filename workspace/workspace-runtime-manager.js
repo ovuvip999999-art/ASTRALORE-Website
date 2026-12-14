@@ -227,8 +227,8 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
   if(peek().t==="id"&&ts[p+1]?.t==="="){const name=ts[p++].v;p++;env[name]=expr();eat(";");return}
  if(peek().t==="id"&&["++","--"].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);env[name]=Number(env[name])+(op==="++"?1:-1);eat(";");return}
  if(peek().t==="id"&&["+=","-="].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);const value=expr();env[name]=op==="+="?Number(env[name])+Number(value):Number(env[name])-Number(value);eat(";");return}
- if(peek().t==="id"&&(ts[p+1]?.t==="("||ts[p+1]?.t===".")){expr();eat(";");return}
  if(peek().t==="id"&&["print","println","__out","WriteLine","Write","Write-Output","Write-Host","echo"].includes(peek().v)){p++;eat(".");if(eat("(")){const v=expr();need(")");out+=String(v??"null")+"\n"}else out+=String(expr()??"null")+"\n";eat(";");return}
+ if(peek().t==="id"&&(ts[p+1]?.t==="("||ts[p+1]?.t===".")){expr();eat(";");return}
  throw Error("Unsupported statement near token "+p+". Supported: variables, arithmetic, output, and if/else.")}
  while(peek().t!=="eof")stmt();return out.slice(0,65536)
 }
