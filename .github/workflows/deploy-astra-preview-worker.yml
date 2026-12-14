@@ -3,12 +3,16 @@ name: Deploy ASTRA Preview Worker
 on:
   push:
     branches:
-      - feature/astra-creative-skills
+      - feature-astra-creative-skills
+      - feature/astra-cloud-dashboard
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
       - "backend/*.js"
       - "backend/*.mjs"
+      - "backend/storage-engine/**"
+      - "backend/migrations/**"
+      - "astra-config.js"
       - ".github/workflows/deploy-astra-preview-worker.yml"
   workflow_dispatch:
 

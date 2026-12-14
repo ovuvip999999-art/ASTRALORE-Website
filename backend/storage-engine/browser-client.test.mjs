@@ -108,3 +108,16 @@ test("browser client retrieves private stored-file metadata", async () => {
   assert.equal(observed.authorization, "Bearer account-token");
   assert.equal(result.files[0].fileName, "private.txt");
 });
+
+test("browser client can safely retry finalization for a fully uploaded session", async () => {
+  let observed;
+  const storage = loadClient(async (input, init = {}) => {
+    observed = { path: new URL(input).pathname, method: init.method || "GET", authorization: init.headers?.Authorization };
+    return Response.json({ uploadId, status: "complete", manifestSha256: "b".repeat(64) });
+  });
+  const result = await storage.finalize(uploadId, { apiUrl: "https://worker.test", accessToken: "account-token" });
+  assert.equal(observed.path, "/storage/uploads/" + uploadId + "/complete");
+  assert.equal(observed.method, "POST");
+  assert.equal(observed.authorization, "Bearer account-token");
+  assert.equal(result.status, "complete");
+});

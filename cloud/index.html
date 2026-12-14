@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="Manage your private ASTRA Cloud files and storage.">
+  <title>ASTRA Cloud · Your files</title>
+  <link rel="stylesheet" href="./cloud.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="ASTRA Cloud home"><span class="mark">A</span><span>ASTRA <small>CLOUD STORAGE</small></span></a>
+      <div class="nav-label">YOUR CLOUD</div>
+      <a class="nav active" href="#files">▤ <span>My files</span></a>
+      <a class="nav" href="#usage">◴ <span>Storage usage</span></a>
+      <div class="side-note"><span class="secure-dot"></span> Private account storage</div>
+      <div class="account">
+        <div class="avatar">A</div><div class="account-copy"><strong id="account-label">Not signed in</strong><small id="account-sub">Connect your ASTRA account</small></div>
+        <button id="signout" class="icon-btn" title="Sign out" hidden>↪</button>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">ASTRALORE · PERSONAL CLOUD</div><h1>Your files, in one place.</h1><p>Securely manage files stored in your ASTRA account.</p></div>
+        <button id="signin-open" class="outline-btn">Sign in</button>
+      </header>
+      <section id="auth-gate" class="panel auth-gate">
+        <div class="auth-symbol">◈</div><h2>Sign in to access ASTRA Cloud</h2>
+        <p>Your files and storage usage are private to your ASTRA account.</p>
+        <button id="gate-signin" class="primary-btn">Continue to sign in</button>
+      </section>
+      <div id="cloud-content" hidden>
+        <section id="usage" class="usage-grid">
+          <article class="panel usage-panel">
+            <div class="panel-head"><div><div class="eyebrow">STORAGE OVERVIEW</div><h2>Account storage</h2></div><span id="plan-chip" class="plan-chip">CHECKING</span></div>
+            <div class="usage-numbers"><strong id="used-value">—</strong><span id="limit-value">of —</span></div>
+            <div class="meter"><span id="meter-fill"></span></div>
+            <div class="usage-foot"><span id="remaining-value">Checking available space…</span><strong id="percent-value">—</strong></div>
+            <p id="usage-alert" class="alert" role="status" aria-live="polite">Loading storage details…</p>
+          </article>
+          <article class="panel allowance-panel">
+            <div class="eyebrow">YOUR PLAN</div><h2 id="allowance-title">Free storage</h2>
+            <div class="allowance-row"><span>Account allowance</span><strong id="allowance-total">1 GB</strong></div>
+            <div class="allowance-row"><span>Maximum file size</span><strong id="file-limit">70 MB</strong></div>
+            <p>Limits are enforced by ASTRA's authenticated storage service. Your plan determines the available allowance.</p>
+          </article>
+        </section>
+        <section id="files" class="panel files-panel">
+          <div class="files-head"><div><div class="eyebrow">YOUR PRIVATE FILES</div><h2>File manager</h2><p>Upload, download, or remove files from your account.</p></div>
+            <label class="primary-btn upload-btn" for="file-input">＋ Upload files</label><input id="file-input" type="file" multiple hidden>
+          </div>
+          <div id="upload-status" class="upload-status" role="status" aria-live="polite">Choose files to upload to ASTRA Cloud.</div>
+          <div id="upload-progress" class="upload-progress" hidden><span id="progress-fill"></span></div>
+          <div class="table-head"><span>NAME</span><span>SIZE</span><span>STATUS</span><span>ACTIONS</span></div>
+          <div id="file-list" class="file-list"><div class="empty">Sign in to load your files.</div></div>
+        </section>
+        <p class="privacy-note">Your file list is account-scoped. ASTRA does not automatically delete your files; you control when to remove them.</p>
+      </div>
+      <footer>ASTRA CLOUD <span>·</span> PRIVATE FILE STORAGE</footer>
+    </main>
+  </div>
+  <dialog id="auth-dialog">
+    <form id="auth-form">
+      <div class="dialog-head"><div><div class="eyebrow">ASTRALORE ACCOUNT</div><h2 id="auth-title">Sign in</h2></div><button type="button" id="auth-close" class="icon-btn" aria-label="Close">×</button></div>
+      <label class="field">Email<input id="email" type="email" autocomplete="username" required></label>
+      <label class="field">Password<input id="password" type="password" autocomplete="current-password" minlength="8" required></label>
+      <button id="auth-submit" class="primary-btn wide" type="submit">Sign in</button>
+      <button id="mode-toggle" class="text-btn" type="button">Need an account? Create one</button>
+      <p id="auth-message" role="status" aria-live="polite"></p>
+    </form>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="../astra-config.js"></script>
+  <script src="../astra-storage-client.js?v=1.3"></script>
+  <script src="./cloud.js?v=1.1"></script>
+</body>
+</html>
