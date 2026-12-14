@@ -5,7 +5,8 @@ const COMPILED={
  c:{language:"c",entry:"main.c",label:"C / Clang"},
  cpp:{language:"cpp",entry:"main.cpp",label:"C++ / Clang"},
  go:{language:"go",entry:"main.go",label:"Go"},
- rust:{language:"rust",entry:"main.rs",label:"Rust"}
+ rust:{language:"rust",entry:"main.rs",label:"Rust"},
+ java:{language:"java",entry:"Main.java",label:"Java"}
 };
 let enginePromise=null,engine=null,active=false;
 function sizeOf(value){return new TextEncoder().encode(value).byteLength}
@@ -16,18 +17,20 @@ async function loadCompiler(){
  if(engine)return engine;
  if(enginePromise)return enginePromise;
  enginePromise=(async()=>{
-  const [browser,clang,go,rust]=await Promise.all([
+  const [browser,clang,go,rust,java]=await Promise.all([
    import("https://cdn.jsdelivr.net/npm/@wasm-oj/browser@0.2.6/+esm"),
    import("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-clang@0.2.0/+esm"),
    import("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-go@0.2.0/+esm"),
-   import("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-rust@0.2.0/+esm")
+   import("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-rust@0.2.0/+esm"),
+   import("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-java@0.2.0/+esm")
   ]);
-  if(typeof browser.createBrowserEngine!=="function"||typeof clang.browserSource!=="function"||typeof go.browserSource!=="function"||typeof rust.browserSource!=="function")throw new Error("The browser compiler packages loaded without their expected APIs.");
+  if(typeof browser.createBrowserEngine!=="function"||typeof clang.browserSource!=="function"||typeof go.browserSource!=="function"||typeof rust.browserSource!=="function"||typeof java.browserSource!=="function")throw new Error("The browser compiler packages loaded without their expected APIs.");
   const instance=await browser.createBrowserEngine({
    toolchains:[
     clang.browserSource("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-clang@0.2.0/assets/"),
     go.browserSource("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-go@0.2.0/assets/"),
-    rust.browserSource("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-rust@0.2.0/assets/")
+    rust.browserSource("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-rust@0.2.0/assets/"),
+    java.browserSource("https://cdn.jsdelivr.net/npm/@wasm-oj/toolchain-java@0.2.0/assets/")
    ],
    artifactCache:true
   });
@@ -103,6 +106,7 @@ window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
  c:{status:"browser-wasm",localSource:true,networkAccess:false},
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
  go:{status:"browser-wasm",localSource:true,networkAccess:false},
- rust:{status:"browser-wasm",localSource:true,networkAccess:false}
+ rust:{status:"browser-wasm",localSource:true,networkAccess:false},
+ java:{status:"browser-wasm",localSource:true,networkAccess:false}
 })});
 })();
