@@ -10,6 +10,7 @@ on:
       - "astra-storage-bank.js"
       - "astra.html"
       - "astra-page.js"
+      - "astra-page.css"
       - "android/**"
       - ".github/workflows/astra-storage-bank.yml"
   pull_request:
