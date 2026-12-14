@@ -98,15 +98,15 @@ function translateMini(language,source){
  let s=String(source).replace(/\r/g,"");
  if(language==="powershell"){
   s=s.replace(/^\s*#.*$/gm,"");
-  s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\\`/g,"`")+"`");
+  s=s.replace(/\x22([^\x22]*)\x22/g,(_,body)=>"`"+body.replace(/\$([A-Za-z_]\w*)/g,"${$1}")+"`");
   s=s.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null");
   s=s.replace(/\$([A-Za-z_]\w*)/g,"$1");
   s=s.replace(/^\s*(?:Write-Output|Write-Host|echo)\s+(.+?)\s*;?\s*$/gmi,"__out($1);");
   s=s.replace(/^\s*\$([A-Za-z_]\w*)\s*=\s*(.+?)\s*;?\s*$/gm,"let $1 = $2;");
  }else{
-  if(language==="csharp")s=s.replace(/\$"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\{([^}]+)\}/g,"${$1}")+"`");
-  if(language==="kotlin"||language==="dart")s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\$([A-Za-z_]\\w*)/g,"${$1}")+"`");
-  if(language==="swift")s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\\\\\(([^)]+)\\\\\)/g,"${$1}")+"`");
+  if(language==="csharp")s=s.replace(/\$\x22([^\x22]*)\x22/g,(_,body)=>"`"+body.replace(/\{([^}]+)\}/g,"${$1}")+"`");
+  if(language==="kotlin"||language==="dart")s=s.replace(/\x22([^\x22]*)\x22/g,(_,body)=>"`"+body.replace(/\$([A-Za-z_]\w*)/g,"${$1}")+"`");
+  if(language==="swift")s=s.replace(/\x22([^\x22]*)\x22/g,(_,body)=>"`"+body.replace(/\\\(([^)]+)\)/g,"${$1}")+"`");
   s=s.replace(/^\s*(?:using|import)\s+[^;]+;?\s*$/gm,"");
   s=s.replace(/^\s*package\s+[\w.]+\s*;?\s*$/gm,"");
   s=s.replace(/^\s*(?:public\s+)?(?:class|struct|enum)\s+\w+[^{]*\{\s*$/gm,"");
