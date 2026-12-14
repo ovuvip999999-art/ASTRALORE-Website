@@ -51,7 +51,7 @@ output.textContent="";frame.hidden=true;frame.removeAttribute("srcdoc");
 if(!source.trim()){output.textContent="Write some code before running.";return}
 if(lang==="lua"){
 const token="astra-lua-"+Date.now()+"-"+Math.random().toString(36).slice(2);
-const sourceJSON=JSON.stringify(source);
+const sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
 const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\n":"")+e.data.text};
 window.addEventListener("message",handler);
 frame.hidden=false;
