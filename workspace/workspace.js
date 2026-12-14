@@ -114,17 +114,17 @@ const token="astra-"+lang+"-"+Date.now()+"-"+Math.random().toString(36).slice(2)
 const sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
 const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\\n":"")+e.data.text};
 window.addEventListener("message",handler);frame.hidden=false;
-const policy="<meta http-equiv=\\"Content-Security-Policy\\" content=\\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; connect-src https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; worker-src blob:; style-src 'unsafe-inline'\\">";
+const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; connect-src https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; worker-src blob:; style-src 'unsafe-inline'\">";
 const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');const oldLog=console.log.bind(console),oldError=console.error.bind(console);console.log=(...a)=>send('log',a.join(' '));console.error=(...a)=>send('error',a.join(' '));";
 if(lang==="ruby"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js\\"><\\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\\"text/ruby\\">"+source.replace(/<\\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Ruby WebAssembly execution finished.');send('done','');</script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/ruby\">"+source.replace(/<\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Ruby WebAssembly execution finished.');send('done','');</script></body></html>";
 output.textContent="Starting CRuby WebAssembly runtime locally…";return;
 }
 if(lang==="perl"){
-frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://webperl.zero-g.net/webperl.js\\"><\\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\\"text/perl\\">"+source.replace(/<\\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Perl WebAssembly execution submitted.');send('done','');</script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\"https://webperl.zero-g.net/webperl.js\"><\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\"text/perl\">"+source.replace(/<\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Perl WebAssembly execution submitted.');send('done','');</script></body></html>";
 output.textContent="Starting Perl WebAssembly runtime locally…";return;
 }
-frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\\"module\\">"+prelude+"try{const {WebR}=await import('https://webr.r-wasm.org/v0.4.2/webr.mjs');const webR=new WebR();await webR.init();await webR.evalRVoid("+sourceJSON+");send('log','[ASTRA] R WebAssembly execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}</script></body></html>";
+frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"module\">"+prelude+"try{const {WebR}=await import('https://webr.r-wasm.org/v0.4.2/webr.mjs');const webR=new WebR();await webR.init();await webR.evalRVoid("+sourceJSON+");send('log','[ASTRA] R WebAssembly execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}</script></body></html>";
 output.textContent="Starting R WebAssembly runtime locally…";return;
 }
 const runnable=null;
