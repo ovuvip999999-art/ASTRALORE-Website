@@ -72,3 +72,16 @@
 @media(max-width:1050px){.tools-hub-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.tools-hub-hero{align-items:flex-start;padding:22px;flex-direction:column}.tools-hub-count{display:flex;align-items:center;gap:10px;padding:10px 13px}.tools-hub-count strong{font-size:20px}.tools-hub-grid{grid-template-columns:1fr}.tool-card{min-height:145px}}
 @media(prefers-reduced-motion:reduce){.tool-card,.tool-card:before{animation:none!important;transition:none!important}.tool-card:hover{transform:none}}
+
+/* ASTRA Workspace 3.1 tool panels */
+.tool-label{display:block;margin:14px 0 7px;color:var(--muted);font:10px 'DM Mono',monospace;letter-spacing:.1em}
+.tool-input{width:100%;padding:11px 12px;margin:6px 0;background:#101827;color:var(--text);border:1px solid var(--line);border-radius:10px}
+.tool-editor{width:100%;min-height:150px;padding:13px;background:#0c1422;color:#dce6f7;border:1px solid var(--line);border-radius:12px;font:12px/1.65 'DM Mono',monospace;resize:vertical}
+.color-preview{height:100px;border:1px solid var(--line);border-radius:13px;margin:12px 0}
+.cron-fields,.file-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.cron-fields{grid-template-columns:repeat(5,minmax(0,1fr))}
+.rich-document{min-height:280px;padding:20px;border:1px solid var(--line);border-radius:12px;background:#fff;color:#172033;line-height:1.65;outline:none}
+.table-scroll{overflow:auto;margin-top:14px}.csv-table{border-collapse:collapse;width:100%;font-size:11px}.csv-table th,.csv-table td{padding:9px 11px;border:1px solid var(--line);text-align:left}
+.timeline-list{border-left:1px solid #53648a;margin:16px 0 16px 9px;padding-left:18px}.timeline-item{display:grid;grid-template-columns:120px 1fr;gap:12px;padding:12px 0}.timeline-item time,.timeline-item small{color:var(--muted);font-size:10px}.timeline-item strong,.timeline-item small{display:block}
+.pdf-frame{width:100%;height:600px;margin-top:14px;border:1px solid var(--line);border-radius:12px;background:#fff}.file-label{display:inline-flex;cursor:pointer;padding:10px 13px;border:1px solid var(--line);border-radius:10px}
+.CodeMirror{height:420px;border:1px solid var(--line);border-radius:12px;font-size:12px;line-height:1.6}
+@media(max-width:850px){.cron-fields{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.file-pair,.timeline-item{grid-template-columns:1fr}.pdf-frame{height:420px}}
