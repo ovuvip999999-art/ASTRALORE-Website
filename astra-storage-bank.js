@@ -10,6 +10,7 @@
   const MAX_INDEXED_FILES = 1000;
   const CHUNK_BYTES = 128 * 1024;
   let browserDirectory = null;
+  let saveQueue = Promise.resolve();
   const connectButton = document.getElementById("astraStorageBankConnect");
   const disconnectButton = document.getElementById("astraStorageBankDisconnect");
   const statusNode = document.getElementById("astraStorageBankStatus");
@@ -238,7 +239,7 @@
     }
   }
 
-  async function saveFile(file, relativePath) {
+  async function saveFileUnlocked(file, relativePath) {
     if (!(file instanceof Blob)) throw new TypeError("saveFile expects a File or Blob.");
     if (file.size > MAX_FILE_BYTES) throw new Error("This file exceeds ASTRA’s 70 MB per-file limit.");
     const path = safePath(relativePath || file.name || "upload.bin");
@@ -254,6 +255,16 @@
     }
     if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
     return saveToBrowser(file, path);
+  }
+
+  function saveFile(file, relativePath) {
+    const operation = saveQueue.then(async () => {
+      const result = await saveFileUnlocked(file, relativePath);
+      await refreshView();
+      return result;
+    });
+    saveQueue = operation.catch(() => {});
+    return operation;
   }
 
   function disconnect() {
