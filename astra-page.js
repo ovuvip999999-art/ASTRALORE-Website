@@ -1810,7 +1810,82 @@ function renderAnswer(container, text) {
     if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
   });
 
+  async function resolveStorageBankFileReference(message) {
+    const candidates = String(message || "").match(/[A-Za-z0-9_./\\-]+\\.(?:pdf|docx|xlsx|xls|csv|txt|md|png|jpe?g|webp)\\b/gi) || [];
+    if (!candidates.length) return { matched: false };
+    const bank = window.ASTRAStorageBank;
+    if (!bank || typeof bank.listFiles !== "function" || typeof bank.readFile !== "function") {
+      return { matched: true, error: "I found a filename in your message, but ASTRA Storage Bank is not connected on this website. Reconnect it in ASTRA Chat and try again." };
+    }
+    try {
+      const state = typeof bank.getState === "function" ? bank.getState() : null;
+      if (!state || !state.available) {
+        return { matched: true, error: "I found a filename in your message, but ASTRA cannot currently access your Storage Bank. Reconnect the folder permission and try again." };
+      }
+      const files = await bank.listFiles();
+      const normalize = value => String(value || "").replace(/\\\\/g, "/").replace(/^\\/+|\\/+$/g, "").toLowerCase();
+      for (const candidate of candidates) {
+        const wanted = normalize(candidate);
+        const basename = wanted.split("/").pop();
+        const matches = files.filter(item => {
+          const path = normalize(item.path || item.name);
+          return path === wanted || (!wanted.includes("/") && path.split("/").pop() === basename);
+        });
+        if (matches.length > 1) {
+          return { matched: true, error: "I found more than one file named “" + basename + "”. Please reference its full Storage Bank path, such as \`files/" + basename + "\`." };
+        }
+        if (!matches.length) continue;
+        const entry = matches[0];
+        const blob = await bank.readFile(entry.path || entry.name);
+        const fileName = entry.name || String(entry.path || candidate).split("/").pop();
+        const mimeType = entry.mimeType || blob.type || "application/octet-stream";
+        const file = new File([blob], fileName, { type: mimeType });
+        Object.defineProperty(file, "astraStorageBankLocal", { value: true });
+        if (file.size > 70_000_000) {
+          return { matched: true, error: "“" + fileName + "” exceeds ASTRA’s 70 MB per-file processing limit." };
+        }
+        if (["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          const preview = await createImagePreview(file);
+          activeAttachment = {
+            kind: "image", name: file.name, mimeType: preview.mimeType,
+            originalMimeType: file.type, dataUrl: preview.dataUrl,
+            previewBytes: preview.previewBytes, originalFile: file, storageBankLocal: true
+          };
+          if (attachmentThumb) { attachmentThumb.src = preview.dataUrl; attachmentThumb.hidden = false; }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "Loaded from ASTRA Storage Bank · ready for analysis";
+        } else {
+          const extracted = await extractDocument(file);
+          if (!extracted.trim()) {
+            return { matched: true, error: "ASTRA found “" + fileName + "”, but could not extract readable text from it. Scanned PDFs may need OCR." };
+          }
+          activeAttachment = {
+            kind: "document", name: file.name, mimeType: file.type || "application/octet-stream",
+            text: extracted, originalFile: file, storageBankLocal: true
+          };
+          currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
+          if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "Loaded from ASTRA Storage Bank · " + extracted.length.toLocaleString() + " characters extracted";
+        }
+        if (attachmentPreview) attachmentPreview.hidden = false;
+        return { matched: true, attachment: activeAttachment };
+      }
+      return { matched: true, error: "I couldn't find “" + candidates[0] + "” in your connected ASTRA Storage Bank. Check the filename or use the full path shown in the Storage Bank dashboard." };
+    } catch (error) {
+      return { matched: true, error: "ASTRA found a Storage Bank file reference but couldn't read the file: " + String(error?.message || "Check folder permission.") };
+    }
+  }
+
   async function send(text) {
+    if (!activeAttachment) {
+      const fileReference = await resolveStorageBankFileReference(text);
+      if (fileReference.matched && fileReference.error) {
+        if (status) status.textContent = fileReference.error.slice(0, 180);
+        addMessage(fileReference.error, "bot");
+        return;
+      }
+    }
     const message = text.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
 
     if (!signedIn) {
