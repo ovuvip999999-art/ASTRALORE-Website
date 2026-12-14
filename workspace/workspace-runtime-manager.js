@@ -98,11 +98,15 @@ function translateMini(language,source){
  let s=String(source).replace(/\r/g,"");
  if(language==="powershell"){
   s=s.replace(/^\s*#.*$/gm,"");
+  s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\\`/g,"`")+"`");
   s=s.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null");
   s=s.replace(/\$([A-Za-z_]\w*)/g,"$1");
   s=s.replace(/^\s*(?:Write-Output|Write-Host|echo)\s+(.+?)\s*;?\s*$/gmi,"__out($1);");
   s=s.replace(/^\s*\$([A-Za-z_]\w*)\s*=\s*(.+?)\s*;?\s*$/gm,"let $1 = $2;");
  }else{
+  if(language==="csharp")s=s.replace(/\$"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\{([^}]+)\}/g,"${$1}")+"`");
+  if(language==="kotlin"||language==="dart")s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\$([A-Za-z_]\\w*)/g,"${$1}")+"`");
+  if(language==="swift")s=s.replace(/"([^"\\n]*)"/g,(_,body)=>"`"+body.replace(/\\\\\(([^)]+)\\\\\)/g,"${$1}")+"`");
   s=s.replace(/^\s*(?:using|import)\s+[^;]+;?\s*$/gm,"");
   s=s.replace(/^\s*package\s+[\w.]+\s*;?\s*$/gm,"");
   s=s.replace(/^\s*(?:public\s+)?(?:class|struct|enum)\s+\w+[^{]*\{\s*$/gm,"");
@@ -119,7 +123,7 @@ function translateMini(language,source){
   s=s.replace(/(["'])(.*?)\1/g,(all,q,body)=>q+body.replace(/\$([A-Za-z_]\w*)/g,"' + ($1) + '")+q);
  }
  s=s.replace(/^\s*\/\/.*$/gm,"").trim();
- if(/\b(?:while|for|foreach|do|function|class|eval|import|require|fetch|XMLHttpRequest|WebSocket|Worker|document|localStorage|parent|top|window|globalThis)\b/i.test(s))
+ if(/\b(?:while|for|foreach|do|function|class|eval|import|require|fetch|XMLHttpRequest|WebSocket|Worker|document|localStorage|parent|top|window|globalThis|this|self|navigator|location|postMessage|setTimeout|setInterval|process|constructor|prototype)\b/i.test(s))
   throw new Error("ASTRA Mini Runtime blocks loops, function declarations and browser/network APIs in this starter runtime.");
  if(!s)throw new Error("No executable statements found.");
  return s;
