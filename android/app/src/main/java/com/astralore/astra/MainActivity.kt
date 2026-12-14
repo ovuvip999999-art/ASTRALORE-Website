@@ -342,9 +342,9 @@ class MainActivity : Activity() {
             return try {
                 closeStorageRead()
                 val safe = normalizeStoragePath(relativePath) ?: return false
+                val root = savedStorageTreeUri() ?: return false
                 var parent = DocumentsContract.buildDocumentUriUsingTree(
-                    savedStorageTreeUri() ?: return false,
-                    DocumentsContract.getTreeDocumentId(savedStorageTreeUri()!!)
+                    root, DocumentsContract.getTreeDocumentId(root)
                 )
                 val parts = safe.split("/")
                 for (part in parts) {
