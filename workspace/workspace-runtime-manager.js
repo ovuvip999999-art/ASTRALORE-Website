@@ -135,6 +135,13 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
   if(name==="int"||name==="float"||name==="double"||name==="Number")return Number(args[0]);
   if(name==="bool"||name==="Boolean")return !!args[0];
   if(name==="abs")return Math.abs(Number(args[0]));
+  if(name==="sqrt")return Math.sqrt(Number(args[0]));
+  if(name==="pow")return Math.pow(Number(args[0]),Number(args[1]));
+  if(name==="round")return Math.round(Number(args[0]));
+  if(name==="floor")return Math.floor(Number(args[0]));
+  if(name==="ceil")return Math.ceil(Number(args[0]));
+  if(name==="parseInt")return Number.parseInt(args[0],args[1]||10);
+  if(name==="parseFloat")return Number.parseFloat(args[0]);
   if(name==="min")return Math.min(...args.map(Number));
   if(name==="max")return Math.max(...args.map(Number));
   if(name==="sum")return (args[0]||[]).reduce((a,b)=>a+Number(b),0);
@@ -168,6 +175,10 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
     else if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
     else if(prop.v==="pop"){if(!Array.isArray(receiver))throw Error("pop requires a list");value=receiver.pop()}
     else if(prop.v==="join"){value=Array.isArray(receiver)?receiver.join(args[0]??","):String(receiver)}
+    else if(prop.v==="reverse"){if(!Array.isArray(receiver))throw Error("reverse requires a list");receiver.reverse();value=receiver}
+    else if(prop.v==="sort"){if(!Array.isArray(receiver))throw Error("sort requires a list");receiver.sort((a,b)=>typeof a==="number"&&typeof b==="number"?a-b:String(a).localeCompare(String(b)));value=receiver}
+    else if(prop.v==="slice"){value=receiver==null?[]:receiver.slice(Number(args[0])||0,args.length>1?Number(args[1]):undefined)}
+    else if(prop.v==="concat"){value=Array.isArray(receiver)?receiver.concat(...args):String(receiver)+args.map(String).join("")}
     else if(prop.v==="sum"){if(!Array.isArray(receiver))throw Error("sum requires a list");value=receiver.reduce((a,b)=>a+Number(b),0)}
     else if(prop.v==="average"){if(!Array.isArray(receiver)||!receiver.length)throw Error("average requires a non-empty list");value=receiver.reduce((a,b)=>a+Number(b),0)/receiver.length}
     else if(prop.v==="contains"||prop.v==="includes"){value=Array.isArray(receiver)||typeof receiver==="string"?receiver.includes(args[0]):receiver!=null&&Object.prototype.hasOwnProperty.call(receiver,String(args[0]))}
@@ -176,6 +187,9 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
     else if(prop.v==="toLowerCase"){value=String(receiver).toLowerCase()}
     else if(prop.v==="trim"){value=String(receiver).trim()}
     else if(prop.v==="split"){value=String(receiver).split(args[0]??"")}
+    else if(prop.v==="replace"){value=String(receiver).split(String(args[0]??"")).join(String(args[1]??""))}
+    else if(prop.v==="substring"){value=String(receiver).substring(Number(args[0])||0,args.length>1?Number(args[1]):undefined)}
+    else if(prop.v==="charAt"){value=String(receiver).charAt(Number(args[0])||0)}
     else if(prop.v==="startsWith"){value=String(receiver).startsWith(String(args[0]??""))}
     else if(prop.v==="endsWith"){value=String(receiver).endsWith(String(args[0]??""))}
     else throw Error("Unsupported method: "+prop.v);
