@@ -106,14 +106,14 @@ async function runCSharpRoslyn(source,output){
   const compiler=await loadCSharpCompiler(output);
   output.textContent="Compiling C# with Microsoft Roslyn locally to real managed IL, then WebAssembly…";
   const build=await compiler.compileToWasm(source,{outputKind:"console",optimization:"release",emitPdb:false,deterministic:true});
-  if(!build||!build.success||!build.artifact){
+  if(!build||!build.success||build.format!=="wasm"){
    const diagnostics=csharpDiagnostics(build&&build.assembly||build),detail=build&&build.error&&build.error.message;
    output.textContent="C# compilation did not produce a runnable WebAssembly artifact.\n"+(diagnostics||detail||"The compiler returned no executable artifact.")+
     (build&&build.stage==="wasm"?"\nThe C# source compiled, but this program uses features not yet supported by ASTRA's browser-local WebAssembly backend.":"");
    return;
   }
   output.textContent="Running the compiled C# WebAssembly program inside ASTRA's local compiler worker…";
-  const result=await compiler.run(build.artifact,{backend:"native-wasm",timeoutMs:30000,maxInstructions:10000000,args:[]});
+  const result=await compiler.run(build,{backend:"native-wasm",timeoutMs:30000,maxInstructions:10000000,args:[]});
   const stdout=String(result&&result.stdout||""),stderr=String(result&&result.stderr||"");
   output.textContent=stdout.slice(0,MAX_OUTPUT_CHARS);
   if(stderr)appendOutput(output,(output.textContent?"\n":"")+stderr);
