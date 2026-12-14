@@ -420,7 +420,8 @@
   }
 
   function showSetupDialog() {
-    if (setupDialog && !setupDialog.open) setupDialog.showModal();
+    // Keep setup non-modal so first-run guidance never freezes the app.
+    if (setupDialog && !setupDialog.open) setupDialog.show();
   }
   if (connectButton) connectButton.addEventListener("click", connect);
   const setupLaterButton = document.getElementById("astraStorageBankSetupLater");
