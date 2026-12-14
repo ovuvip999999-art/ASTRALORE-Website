@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#090d18">
   <title>ASTRA · Live Workspace</title>
-  <link rel="stylesheet" href="./workspace.css?v=3.1">
+  <link rel="stylesheet" href="./workspace.css?v=3.2">
 </head>
 <body>
   <div class="app-shell">
@@ -33,11 +33,15 @@
         <div class="top-actions"><label class="search"><span>⌕</span><input id="global-search" type="search" placeholder="Search projects, tasks, notes…" aria-label="Search workspace"></label><button id="quick-add" class="primary-btn">＋ Quick add</button></div>
       </header>
       <section id="view-root" aria-live="polite"></section>
-      <section class="panel" id="astra-storage-bank-link" aria-labelledby="astra-storage-bank-title">
-        <div class="eyebrow">DEVICE-LOCAL FILE STORAGE</div>
-        <h2 id="astra-storage-bank-title">ASTRA Storage Bank</h2>
-        <p class="muted">Manage your locally saved files and view the 2 GB logical quota in the Storage Bank dashboard. Primary and backup folders are maintained separately.</p>
-        <a class="primary-btn" href="../cloud/">Open ASTRA Storage Bank ↗</a>
+      <section class="storage-bank-card" id="astra-storage-bank-link" aria-labelledby="astra-storage-bank-title">
+        <div class="storage-bank-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M4 7.2C4 5.43 7.58 4 12 4s8 1.43 8 3.2v9.6c0 1.77-3.58 3.2-8 3.2s-8-1.43-8-3.2V7.2Z" stroke="currentColor" stroke-width="1.6"/><path d="M4 7.2c0 1.77 3.58 3.2 8 3.2s8-1.43 8-3.2M4 12c0 1.77 3.58 3.2 8 3.2s8-1.43 8-3.2" stroke="currentColor" stroke-width="1.6"/></svg></div>
+        <div class="storage-bank-copy">
+          <div class="eyebrow">YOUR FILES · DEVICE STORAGE</div>
+          <h2 id="astra-storage-bank-title">ASTRA Storage Bank</h2>
+          <p>Keep your saved files organised in one place. Manage your primary and backup folders from the Storage Bank.</p>
+          <div class="storage-bank-meta"><span><i></i> Local-first storage</span><span class="storage-bank-quota">2 GB logical quota</span></div>
+        </div>
+        <a class="storage-bank-open" href="../cloud/"><span>Open Storage Bank</span><span aria-hidden="true">↗</span></a>
       </section>
       <footer>ASTRA LIVE WORKSPACE <span>·</span> Local backup is always available; cloud sync requires an enabled account database.</footer>
     </main>
