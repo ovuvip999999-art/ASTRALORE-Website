@@ -50,16 +50,16 @@
         <section id="local-bank" class="panel files-panel local-bank-panel">
           <div class="files-head">
             <div><div class="eyebrow">ON THIS DEVICE · LOCAL STORAGE BANK</div><h2>ASTRA Storage Bank</h2><p>Files saved automatically from ASTRA Chat to your device.</p></div>
-            <div class="local-bank-actions"><button id="local-bank-connect" class="primary-btn" type="button">Connect device folder</button><button id="local-bank-refresh" class="outline-btn" type="button" disabled>Refresh</button></div>
+            <div class="local-bank-actions"><button id="local-bank-refresh" class="outline-btn" type="button">Refresh</button></div>
           </div>
           <div class="local-bank-meter">
             <div class="usage-numbers"><strong id="local-bank-used">—</strong><span>used of 2 GB logical quota</span></div>
             <div class="meter"><span id="local-bank-meter-fill"></span></div>
             <div class="usage-foot"><span id="local-bank-remaining">Connect the folder to calculate remaining storage.</span><strong id="local-bank-percent">—</strong></div>
           </div>
-          <p id="local-bank-status" class="upload-status" role="status" aria-live="polite">Folder access is separate for this dashboard. Choose the same parent folder you selected in ASTRA Chat.</p>
+          <p id="local-bank-status" class="upload-status" role="status" aria-live="polite">Checking the folder already connected in ASTRA Chat on this website…</p>
           <div class="table-head local-bank-table-head"><span>FILE</span><span>SIZE</span><span>LOCATION</span></div>
-          <div id="local-bank-files" class="file-list"><div class="empty">Connect your device folder to view locally saved files.</div></div>
+          <div id="local-bank-files" class="file-list"><div class="empty">Loading your locally saved files…</div></div>
           <p class="privacy-note">Local device storage is separate from ASTRA Cloud account storage. The 2 GB figure is a logical target, not guaranteed free disk space. The backup folder is on the same device and is not counted twice.</p>
         </section>
         <section id="files" class="panel files-panel">
@@ -89,7 +89,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="../astra-config.js"></script>
   <script src="../astra-storage-client.js?v=1.3"></script>
-  <script src="./local-storage-bank.js?v=1.0"></script>
+  <script src="./local-storage-bank.js?v=2.0"></script>
   <script src="./cloud.js?v=1.1"></script>
 </body>
 </html>
