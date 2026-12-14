@@ -6,7 +6,6 @@ on:
     branches:
       - feature/astra-workspace-2
     paths:
-      - workspace/workspace-runtime-manager.js
       - workspace/compilers/csharp/**
       - .github/workflows/astra-csharp-compiler.yml
 
