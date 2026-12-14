@@ -63,6 +63,9 @@
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
         <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
       </a>
+      <button class="memory-open-button sidebar-control-button" id="astraStorageBankConnect" type="button">▣ CONNECT STORAGE BANK</button>
+      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">Choose a folder on this device for local ASTRA files. Nothing is uploaded.</p>
+      <button class="memory-open-button sidebar-control-button" id="astraStorageBankDisconnect" type="button" hidden>DISCONNECT STORAGE BANK</button>
       <section class="astra-storage-quota" id="astraStorageQuotaPanel" aria-live="polite" hidden>
         <div class="astra-storage-quota-heading">
           <strong id="astraStorageQuotaTitle">ASTRA STORAGE</strong>
@@ -404,6 +407,7 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-voice.js?v=11.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
+  <script src="astra-storage-bank.js?v=1.0"></script>
   <script src="astra-page.js?v=26.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
