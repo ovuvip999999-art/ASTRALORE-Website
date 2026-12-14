@@ -358,7 +358,8 @@ function run(language,source,frame,output){
  return false;
 }
 window.addEventListener("pagehide",()=>{try{if(engine)engine.dispose()}catch(error){}try{if(csharpCompiler)csharpCompiler.dispose()}catch(error){}engine=null;enginePromise=null;csharpCompiler=null;csharpCompilerPromise=null});
-window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
+function runMiniFallback(language,source,frame,output){if(!["csharp","java","kotlin","swift","dart","powershell"].includes(language))return false;runMini(language,source,frame,output);return true}
+window.AstraWorkspaceRuntimes=Object.freeze({run,runMiniFallback,capabilities:Object.freeze({
  shell:{status:"browser-wasm",localSource:true,networkAccess:false},
  c:{status:"browser-wasm",localSource:true,networkAccess:false},
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
