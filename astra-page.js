@@ -1878,6 +1878,13 @@ function renderAnswer(container, text) {
   }
 
   async function send(text) {
+    if (!signedIn) {
+      const accountDialog = document.getElementById("astraAccountDialog");
+      if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+      if (status) status.textContent = "SIGN IN REQUIRED";
+      return;
+    }
+    if (busy) return;
     if (!activeAttachment) {
       const fileReference = await resolveStorageBankFileReference(text);
       if (fileReference.matched && fileReference.error) {
@@ -1887,14 +1894,7 @@ function renderAnswer(container, text) {
       }
     }
     const message = text.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
-
-    if (!signedIn) {
-      const accountDialog = document.getElementById("astraAccountDialog");
-      if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
-      if (status) status.textContent = "SIGN IN REQUIRED";
-      return;
-    }
-    if ((!message && !activeAttachment) || busy) return;
+    if (!message && !activeAttachment) return;
 
     // Do not send a document request until the authenticated cloud conversation is ready.
     // The auth-ready event and cloud archive initialization are asynchronous.
