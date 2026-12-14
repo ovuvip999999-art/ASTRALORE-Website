@@ -1755,6 +1755,27 @@ function renderAnswer(container, text) {
       }
     });
   }
+  document.addEventListener("astra:storage-bank-use-file", event => {
+    const storedFile = event.detail?.file;
+    if (!(storedFile instanceof Blob) || !fileInput) {
+      if (status) status.textContent = "COULD NOT LOAD THIS STORAGE BANK FILE INTO CHAT";
+      return;
+    }
+    if (typeof DataTransfer !== "function") {
+      if (status) status.textContent = "THIS BROWSER CANNOT PASS A STORED FILE INTO THE CHAT ATTACHMENT PICKER";
+      return;
+    }
+    try {
+      const transfer = new DataTransfer();
+      transfer.items.add(storedFile);
+      fileInput.files = transfer.files;
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+      if (status) status.textContent = "LOADING LOCAL FILE FOR ASTRA · " + storedFile.name;
+    } catch (error) {
+      if (status) status.textContent = String(error?.message || "COULD NOT LOAD LOCAL FILE").slice(0, 140);
+    }
+  });
+
   if (saveAttachmentToBankButton) {
     saveAttachmentToBankButton.addEventListener("click", async () => {
       const file = activeAttachment?.originalFile;
