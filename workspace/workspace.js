@@ -40,7 +40,7 @@ const select=$("#ext-lang");
 async function setMode(id){const item=CODE_LANGUAGES[id]||CODE_LANGUAGES.javascript;await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+item.file+"/"+item.file+".min.js");if(id==="html")for(const dep of ["xml","css","javascript"])await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+dep+"/"+dep+".min.js");if(window.extCodeMirror)window.extCodeMirror.setOption("mode",item.mode)}
 select.addEventListener("change",e=>setMode(e.target.value).catch(err=>{$("#ext-code-status").textContent=err.message+"; plain text editing remains available."}));
 await setMode(select.value);
-$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local Run: JavaScript, TypeScript, Python, SQL, HTML, CSS and Lua 5.4. Code stays in this browser.";
+$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local runtimes: JavaScript, TypeScript, Python, SQL, HTML, CSS, Lua 5.4, Ruby, R and Perl. Code stays in this browser.";
 }catch(e){const node=$("#ext-code-status");if(node)node.textContent=e.message+"; plain text editing remains available."}})();
 }
 function runCodeEditor(action){
@@ -99,6 +99,24 @@ output.textContent="Running JavaScript in an isolated sandbox…";return;
 if(["html","css"].includes(lang)){
 frame.hidden=false;const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:\">";const html=lang==="html"?(source.match(/<html[\s>]/i)?source.replace(/<head([^>]*)>/i,"<head$1>"+policy):"<!doctype html><html><head>"+policy+"</head><body>"+source+"</body></html>"):"<!doctype html><html><head>"+policy+"<style>"+source.replace(/<\/style/gi,"<\\/style")+"</style></head><body><p>CSS preview</p></body></html>";
 frame.srcdoc=html;output.textContent=lang==="html"?"HTML preview loaded in isolated frame.":"CSS preview loaded in isolated frame.";return;
+}
+if(["ruby","r","perl"].includes(lang)){
+const token="astra-"+lang+"-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+const sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
+const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\\n":"")+e.data.text};
+window.addEventListener("message",handler);frame.hidden=false;
+const policy="<meta http-equiv=\\"Content-Security-Policy\\" content=\\"default-src 'none'; script-src 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; connect-src https://cdn.jsdelivr.net https://webperl.zero-g.net https://webr.r-wasm.org; worker-src blob:; style-src 'unsafe-inline'\\">";
+const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');const oldLog=console.log.bind(console),oldError=console.error.bind(console);console.log=(...a)=>send('log',a.join(' '));console.error=(...a)=>send('error',a.join(' '));";
+if(lang==="ruby"){
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/@ruby/4.0-wasm-wasi@2.10.1/dist/browser.script.iife.js\\"><\\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\\"text/ruby\\">"+source.replace(/<\\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Ruby WebAssembly execution finished.');send('done','');</script></body></html>";
+output.textContent="Starting CRuby WebAssembly runtime locally…";return;
+}
+if(lang==="perl"){
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://webperl.zero-g.net/webperl.js\\"><\\/script></head><body><script>"+prelude+"window.addEventListener('error',e=>send('error',e.message));</script><script type=\\"text/perl\\">"+source.replace(/<\\/script/gi,"<\\\\/script")+"\\n</script><script>send('log','[ASTRA] Perl WebAssembly execution submitted.');send('done','');</script></body></html>";
+output.textContent="Starting Perl WebAssembly runtime locally…";return;
+}
+frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\\"module\\">"+prelude+"try{const {WebR}=await import('https://webr.r-wasm.org/v0.4.2/webr.mjs');const webR=new WebR();await webR.init();await webR.evalRVoid("+sourceJSON+");send('log','[ASTRA] R WebAssembly execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}</script></body></html>";
+output.textContent="Starting R WebAssembly runtime locally…";return;
 }
 const runnable=null;
 output.textContent=(runnable||"This language")+" code can be edited, highlighted and downloaded. A browser-local runtime/compiler for this language is not installed yet, so Run is unavailable. ASTRA does not send your code to a third-party compiler.";
