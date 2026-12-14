@@ -1,0 +1,6 @@
+ASTRA browser-local C# compiler bundle
+Bridge: RoslynWeb (MIT), pinned source commit c19ad8ee486e59061514697f8b63755cb6f1d300
+Compiler: Microsoft Roslyn 5.0 from .NET SDK 10.0.100
+Runtime: .NET 10 WebAssembly
+Compilation and execution: browser-local Web Worker / WebAssembly
+User source upload: none
