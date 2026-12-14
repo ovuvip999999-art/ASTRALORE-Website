@@ -131,6 +131,7 @@ function astraInterpret(source,language){
  if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
  if(eat("for")||eat("foreach")){
  need("(");
+ if(peek().t==="id"&&ts[p+1]?.t==="id"&&ts[p+2]?.t==="in")p++;
  if(peek().t==="id"&&ts[p+1]?.t==="in"){
   const name=ts[p++].v;need("in");const values=expr();need(")");if(!Array.isArray(values))throw Error("For-in loops require an array/list literal in this ASTRA Mini Interpreter.");if(peek().t!=="{")throw Error("For-in loop body must use braces");const outer=ts,bs=p;let be=bs+1,d=1;for(;be<outer.length&&d;be++){if(outer[be].t==="{")d++;if(outer[be].t==="}")d--}if(d)throw Error("Unclosed for-in loop body");const body=outer.slice(bs+1,be-1).concat([{t:"eof"}]);p=be;if(values.length>1000)throw Error("Loop limit reached (1,000 iterations).");for(const value of values){env[name]=value;ts=body;p=0;while(peek().t!=="eof")stmt()}ts=outer;p=be;return
  }
