@@ -40,7 +40,7 @@ const select=$("#ext-lang");
 async function setMode(id){const item=CODE_LANGUAGES[id]||CODE_LANGUAGES.javascript;await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+item.file+"/"+item.file+".min.js");if(id==="html")for(const dep of ["xml","css","javascript"])await add("https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/"+dep+"/"+dep+".min.js");if(window.extCodeMirror)window.extCodeMirror.setOption("mode",item.mode)}
 select.addEventListener("change",e=>setMode(e.target.value).catch(err=>{$("#ext-code-status").textContent=err.message+"; plain text editing remains available."}));
 await setMode(select.value);
-$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Lua 5.4 runs locally in WebAssembly; code stays in this browser.";
+$("#ext-code-status").textContent="Syntax highlighting enabled for 30 language and data formats. Browser-local Run: JavaScript, TypeScript, Python, SQL, HTML, CSS and Lua 5.4. Code stays in this browser.";
 }catch(e){const node=$("#ext-code-status");if(node)node.textContent=e.message+"; plain text editing remains available."}})();
 }
 function runCodeEditor(action){
@@ -66,6 +66,28 @@ frame.srcdoc="<!doctype html><html><head>"+policy+"</head><body><script type=\"m
 "<\/script></body></html>";
 output.textContent="Starting Lua 5.4 WebAssembly runtime locally…";return;
 }
+if(["python","typescript","sql"].includes(lang)){
+const token="astra-"+lang+"-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+const sourceJSON=JSON.stringify(source).replace(/</g,"\\u003c");
+const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done"){window.removeEventListener("message",handler);return}output.textContent+=(output.textContent?"\\n":"")+e.data.text};
+window.addEventListener("message",handler);
+frame.hidden=false;
+const policy="<meta http-equiv=\\"Content-Security-Policy\\" content=\\"default-src 'none'; script-src 'unsafe-inline' https://cdn.jsdelivr.net 'wasm-unsafe-eval'; connect-src https://cdn.jsdelivr.net; worker-src blob:; style-src 'unsafe-inline'\\">";
+const prelude="const token="+JSON.stringify(token)+";const send=(type,text)=>parent.postMessage({token,type,text:String(text)},'*');";
+if(lang==="python"){
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js\\"><\\/script></head><body><script>"+prelude+
+"(async()=>{try{send('log','Loading Python 3 WebAssembly runtime…');const py=await loadPyodide({indexURL:'https://cdn.jsdelivr.net/pyodide/v0.27.7/full/'});py.setStdout({batched:s=>send('log',s)});py.setStderr({batched:s=>send('error',s)});await py.runPythonAsync("+sourceJSON+");send('log','[ASTRA] Python execution completed.');}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\\/script></body></html>";
+output.textContent="Starting Python 3 locally in WebAssembly…";return;
+}
+if(lang==="typescript"){
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/typescript@5.8.3/lib/typescript.js\\"><\\/script></head><body><script>"+prelude+
+"try{const js=ts.transpile("+sourceJSON+",{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.None});const logger={log:(...a)=>send('log',a.join(' ')),error:(...a)=>send('error',a.join(' ')),warn:(...a)=>send('log',a.join(' '))};console=logger;const script=document.createElement('script');script.textContent=js;document.body.appendChild(script);send('log','[ASTRA] TypeScript compiled and executed.');}catch(e){send('error',e&&e.stack?e.stack:String(e));}send('done','');<\\/script></body></html>";
+output.textContent="Compiling and running TypeScript locally…";return;
+}
+frame.srcdoc="<!doctype html><html><head>"+policy+"<script src=\\"https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/sql-wasm.js\\"><\\/script></head><body><script>"+prelude+
+"(async()=>{try{const SQL=await initSqlJs({locateFile:file=>'https://cdn.jsdelivr.net/npm/sql.js@1.13.0/dist/'+file});const db=new SQL.Database();const results=db.exec("+sourceJSON+");if(!results.length){send('log','SQL statements executed successfully.');}for(const result of results){send('log',result.columns.join(' | '));for(const row of result.values)send('log',row.map(v=>v===null?'NULL':String(v)).join(' | '));}send('log','[ASTRA] SQLite execution completed.');db.close();}catch(e){send('error',e&&e.message?e.message:String(e));}finally{send('done','');}})();<\\/script></body></html>";
+output.textContent="Starting SQLite WebAssembly runtime locally…";return;
+}
 if(lang==="javascript"){
 const token="astra-run-"+Date.now()+"-"+Math.random().toString(36).slice(2);
 const handler=e=>{if(e.source!==frame.contentWindow||e.data?.token!==token)return;if(e.data.type==="done")window.removeEventListener("message",handler);else output.textContent+=(output.textContent?"\n":"")+e.data.text};
@@ -78,8 +100,8 @@ if(["html","css"].includes(lang)){
 frame.hidden=false;const policy="<meta http-equiv=\"Content-Security-Policy\" content=\"default-src \'none\'; script-src \'unsafe-inline\'; style-src \'unsafe-inline\'; img-src data: blob:\">";const html=lang==="html"?(source.match(/<html[\s>]/i)?source.replace(/<head([^>]*)>/i,"<head$1>"+policy):"<!doctype html><html><head>"+policy+"</head><body>"+source+"</body></html>"):"<!doctype html><html><head>"+policy+"<style>"+source.replace(/<\/style/gi,"<\\/style")+"</style></head><body><p>CSS preview</p></body></html>";
 frame.srcdoc=html;output.textContent=lang==="html"?"HTML preview loaded in isolated frame.":"CSS preview loaded in isolated frame.";return;
 }
-const runnable=lang==="python"?"Python":lang==="sql"?"SQL":null;
-output.textContent=(runnable||"This language")+" code can be edited, highlighted and downloaded. A local "+(runnable||"language-specific")+" runtime/compiler is not installed in this browser yet, so Run is not available for it. ASTRA does not send your code to a third-party compiler.";
+const runnable=null;
+output.textContent=(runnable||"This language")+" code can be edited, highlighted and downloaded. A browser-local runtime/compiler for this language is not installed yet, so Run is unavailable. ASTRA does not send your code to a third-party compiler.";
 }
 
 
