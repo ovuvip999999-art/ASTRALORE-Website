@@ -1165,7 +1165,6 @@ function renderAnswer(container, text) {
   const attachmentName = document.getElementById("astraAttachmentName");
   const attachmentKind = document.getElementById("astraAttachmentKind");
   const removeAttachment = document.getElementById("astraRemoveAttachment");
-  const saveAttachmentToBankButton = document.getElementById("astraSaveAttachmentToBank");
   const MAX_FILE_BYTES = 500 * 1000 * 1000;
   const MAX_EXTRACTED_CHARS = 250000;
   let lastPdfDiagnostic = null;
@@ -1640,7 +1639,8 @@ function renderAnswer(container, text) {
 
   async function autoSaveAttachmentToBank(file) {
     const bank = window.ASTRAStorageBank;
-    if (!bank || typeof bank.saveFile !== "function") return false;
+    if (file?.astraStorageBankLocal) return "already-stored";
+    if (!bank || typeof bank.saveFile !== "function") return "not-connected";
     const state = bank.getState();
     if (!state || !state.available) return "not-connected";
     try {
@@ -1707,13 +1707,12 @@ function renderAnswer(container, text) {
           if (attachmentName) attachmentName.textContent = file.name;
           if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
           if (attachmentPreview) attachmentPreview.hidden = false;
-          if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
           const localSave = await autoSaveAttachmentToBank(file);
-          if (status) status.textContent = localSave === "saved"
+          if (status) status.textContent = localSave === "saved" || localSave === "already-stored"
             ? "IMAGE READY · ASTRA CAN ANALYSE IT · SAVED LOCALLY"
             : localSave === "not-connected"
               ? "IMAGE READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
-              : "IMAGE READY · LOCAL AUTO-SAVE FAILED: " + localSave.slice(7, 120);
+              : "IMAGE READY · LOCAL AUTO-SAVE FAILED: " + String(localSave).slice(7, 120);
           return;
         }
         if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
@@ -1751,13 +1750,12 @@ function renderAnswer(container, text) {
         if (attachmentName) attachmentName.textContent = file.name;
         if (attachmentKind) attachmentKind.textContent = "Text extracted · up to " + MAX_EXTRACTED_CHARS.toLocaleString() + " characters";
         if (attachmentPreview) attachmentPreview.hidden = false;
-        if (saveAttachmentToBankButton) saveAttachmentToBankButton.hidden = true;
         const localSave = await autoSaveAttachmentToBank(file);
-        if (status) status.textContent = localSave === "saved"
+        if (status) status.textContent = localSave === "saved" || localSave === "already-stored"
           ? "DOCUMENT READY · ASTRA CAN READ IT · SAVED LOCALLY"
           : localSave === "not-connected"
             ? "DOCUMENT READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
-            : "DOCUMENT READY · LOCAL AUTO-SAVE FAILED: " + localSave.slice(7, 120);
+            : "DOCUMENT READY · LOCAL AUTO-SAVE FAILED: " + String(localSave).slice(7, 120);
       } catch (error) {
         const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
         clearAttachment();
@@ -1806,26 +1804,6 @@ function renderAnswer(container, text) {
     }
   });
 
-  if (saveAttachmentToBankButton) {
-    saveAttachmentToBankButton.addEventListener("click", async () => {
-      const file = activeAttachment?.originalFile;
-      if (!file || !window.ASTRAStorageBank) {
-        if (status) status.textContent = "LOCAL STORAGE BANK IS NOT AVAILABLE";
-        return;
-      }
-      saveAttachmentToBankButton.disabled = true;
-      try {
-        if (status) status.textContent = "SAVING ORIGINAL FILE TO THIS DEVICE · 0%";
-        await window.ASTRAStorageBank.saveFile(file, "files/" + file.name);
-        if (attachmentKind) attachmentKind.textContent += " · saved locally";
-        if (status) status.textContent = "SAVED TO THIS DEVICE · " + file.name;
-      } catch (error) {
-        if (status) status.textContent = String(error?.message || "LOCAL SAVE FAILED").slice(0, 140);
-      } finally {
-        saveAttachmentToBankButton.disabled = false;
-      }
-    });
-  }
   if (removeAttachment) removeAttachment.addEventListener("click", () => {
     const abandonedUploadId = activeAttachment?.nativeStorageId || null;
     clearAttachment();
