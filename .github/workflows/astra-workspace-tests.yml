@@ -45,7 +45,7 @@ jobs:
           grep -Fq 'data-code-action="analyze"' workspace/workspace.js
           grep -Fq 'Do not execute it' workspace/workspace.js
           grep -Fq 'handoff.autoSend && signedIn' astra-page.js
-          grep -Fq 'workspace.js?v=7.0' workspace/index.html
+          grep -Fq 'workspace.js?v=8.0' workspace/index.html
 
   postgres-migration:
     runs-on: ubuntu-latest
