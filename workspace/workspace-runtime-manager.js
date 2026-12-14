@@ -102,6 +102,7 @@ function astraInterpret(source,language){
  let text=kept.join("\n");
  text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.print\b/g,"print").replace(/\bConsole\.WriteLine\b/g,"print").replace(/\bConsole\.Write\b/g,"print");
  text=text.replace(/\bWrite-Output\b/gi,"print").replace(/\bWrite-Host\b/gi,"print").replace(/\bprintln\b/g,"print");
+  text=text.replace(/\b(?:listOf|arrayOf)\s*\(([^()]*)\)/g,"[$1]");
  text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,(_,e)=>"$"+e)+'"');
  text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,(_,e)=>"$"+e)+'"');
  if(language==="csharp")text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,"$"+ "$1")+'"');
@@ -115,21 +116,27 @@ function astraInterpret(source,language){
  if(c==='"'||c==="'"){const q=c;i++;let v="";while(i<text.length&&text[i]!==q){if(text[i]==="\\"&&i+1<text.length){const z=text[i+1];v+=z==="n"?"\n":z==="t"?"\t":z;i+=2}else v+=text[i++]}if(text[i]!==q)throw Error("Unclosed string");i++;ts.push({t:"str",v});continue}
  if(/[0-9]/.test(c)){let j=i+1;while(j<text.length&&/[0-9.]/.test(text[j]))j++;ts.push({t:"num",v:Number(text.slice(i,j))});i=j;continue}
  if(c==="$"&&/[A-Za-z_]/.test(text[i+1]||""))i++;
- if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while","for"].includes(word)?word:"id",v:word});i=j;continue}
+ if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;const word=text.slice(i,j);ts.push({t:["if","else","while","for","in","foreach"].includes(word)?word:"id",v:word});i=j;continue}
  const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||","++","--","+=","-="].includes(two)){ts.push({t:two});i+=2;continue}
- if("+-*/%(){}=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
+ if("+-*/%(){}[]=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
  ts.push({t:"eof"});let p=0,steps=0,out="";
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
  const str=v=>v.replace(/\$([A-Za-z_]\w*)/g,(_,k)=>env[k]===undefined?"":String(env[k])).replace(/\{([A-Za-z_]\w*)\}/g,(_,k)=>env[k]===undefined?"":String(env[k]));
- const primary=()=>{const x=ts[p++];if(x.t==="num")return x.v;if(x.t==="str")return str(x.v);if(x.t==="("){const v=expr();need(")");return v}if(x.t==="-"||x.t==="!"){const v=primary();return x.t==="-"?-Number(v):!v}if(x.t==="id"){if(x.v==="true"||x.v==="True")return true;if(x.v==="false"||x.v==="False")return false;if(x.v==="null"||x.v==="nil"||x.v==="None")return null;if(!(x.v in env))throw Error("Undefined variable: "+x.v);return env[x.v]}throw Error("Expected expression near token "+(p-1))};
+ const primary=()=>{const x=ts[p++];if(x.t==="["){const values=[];while(peek().t!=="]"&&peek().t!=="eof"){values.push(expr());if(!eat(","))break}need("]");return values}if(x.t==="num")return x.v;if(x.t==="str")return str(x.v);if(x.t==="("){const v=expr();need(")");return v}if(x.t==="-"||x.t==="!"){const v=primary();return x.t==="-"?-Number(v):!v}if(x.t==="id"){if(x.v==="true"||x.v==="True")return true;if(x.v==="false"||x.v==="False")return false;if(x.v==="null"||x.v==="nil"||x.v==="None")return null;if(!(x.v in env))throw Error("Undefined variable: "+x.v);return env[x.v]}throw Error("Expected expression near token "+(p-1))};
  const prec={"||":1,"&&":2,"==":3,"!=":3,"<":4,">":4,"<=":4,">=":4,"+":5,"-":5,"*":6,"/":6,"%":6};
  function expr(min=0){let a=primary();while((prec[peek().t]||0)>min){const op=ts[p++].t,b=expr(prec[op]);if(op==="+")a=typeof a==="string"||typeof b==="string"?String(a)+String(b):Number(a)+Number(b);else if(op==="-")a=Number(a)-Number(b);else if(op==="*")a=Number(a)*Number(b);else if(op==="/")a=Number(a)/Number(b);else if(op==="%")a=Number(a)%Number(b);else if(op==="==")a=a===b;else if(op==="!=")a=a!==b;else if(op==="<")a=a<b;else if(op===">")a=a>b;else if(op==="<=")a=a<=b;else if(op===">=")a=a>=b;else if(op==="&&")a=a&&b;else if(op==="||")a=a||b}return a}
  function skipBlock(){need("{");let d=1;while(d&&peek().t!=="eof"){const t=ts[p++].t;if(t==="{")d++;if(t==="}")d--}}
  function block(){need("{");while(peek().t!=="}"&&peek().t!=="eof")stmt();need("}")}
  function stmt(){if(++steps>10000)throw Error("Execution limit reached (10,000 statements).");while(eat(";")){}if(eat("{")){p--;block();return}if(peek().t==="eof"||peek().t==="}")return;
  if(eat("if")){need("(");const cond=expr();need(")");if(cond)block();else skipBlock();if(eat("else")){if(cond)skipBlock();else if(peek().t==="if")stmt();else block()}return}
- if(eat("for")){
- need("(");stmt();const outer=ts;let sep=p;while(sep<outer.length&&outer[sep].t!==";")sep++;if(sep>=outer.length)throw Error("For loop is missing its condition separator");
+ if(eat("for")||eat("foreach")){
+ need("(");
+ if(peek().t==="id"&&ts[p+1]?.t==="in"){
+  const name=ts[p++].v;need("in");const values=expr();need(")");if(!Array.isArray(values))throw Error("For-in loops require an array/list literal in this ASTRA Mini Interpreter.");if(peek().t!=="{")throw Error("For-in loop body must use braces");const outer=ts,bs=p;let be=bs+1,d=1;for(;be<outer.length&&d;be++){if(outer[be].t==="{")d++;if(outer[be].t==="}")d--}if(d)throw Error("Unclosed for-in loop body");const body=outer.slice(bs+1,be-1).concat([{t:"eof"}]);p=be;if(values.length>1000)throw Error("Loop limit reached (1,000 iterations).");for(const value of values){env[name]=value;ts=body;p=0;while(peek().t!=="eof")stmt()}ts=outer;p=be;return
+ }
+ if(peek().t==="id"&&["var","val","let","const"].includes(peek().v))p++;
+ else if(peek().t==="id"&&ts[p+1]?.t==="id"&&["int","String","string","double","dynamic","num"].includes(peek().v))p++;
+ stmt();const outer=ts;let sep=p;while(sep<outer.length&&outer[sep].t!==";")sep++;if(sep>=outer.length)throw Error("For loop is missing its condition separator");
  const condition=outer.slice(p,sep).concat([{t:"eof"}]);let close=sep+1;while(close<outer.length&&outer[close].t!==")")close++;if(close>=outer.length)throw Error("For loop header is not closed");
  const increment=outer.slice(sep+1,close).concat([{t:"eof"}]),bs=close+1;if(outer[bs]?.t!=="{")throw Error("For loop body must use braces");
  let be=bs+1,d=1;for(;be<outer.length&&d;be++){if(outer[be].t==="{")d++;if(outer[be].t==="}")d--}if(d)throw Error("Unclosed for loop body");
