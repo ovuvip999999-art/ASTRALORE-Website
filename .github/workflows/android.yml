@@ -8,11 +8,13 @@ on:
   pull_request:
     branches:
       - main
+      - feature/astra-cloud-dashboard
     paths:
       - "android/**"
       - "astra.html"
       - "astra-page.js"
       - "astra-page.css"
+      - "astra-storage-bank.js"
       - "astra-voice.js"
       - "backend/worker.js"
       - ".github/workflows/android.yml"
