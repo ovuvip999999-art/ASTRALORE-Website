@@ -140,6 +140,18 @@ text=text.replace(/\bself\./g,"this.").replace(/\bSystem\.out\.println\b/g,"prin
   if(name==="round")return Math.round(Number(args[0]));
   if(name==="floor")return Math.floor(Number(args[0]));
   if(name==="ceil")return Math.ceil(Number(args[0]));
+  if(name==="log")return Math.log(Number(args[0]));
+  if(name==="exp")return Math.exp(Number(args[0]));
+  if(name==="sin")return Math.sin(Number(args[0]));
+  if(name==="cos")return Math.cos(Number(args[0]));
+  if(name==="tan")return Math.tan(Number(args[0]));
+  if(name==="clamp")return Math.min(Number(args[2]),Math.max(Number(args[1]),Number(args[0])));
+  if(name==="isArray")return Array.isArray(args[0]);
+  if(name==="isString")return typeof args[0]==="string";
+  if(name==="isNumber")return typeof args[0]==="number"&&!Number.isNaN(args[0]);
+  if(name==="isBoolean")return typeof args[0]==="boolean";
+  if(name==="isNull")return args[0]===null||args[0]===undefined;
+  if(name==="typeOf")return args[0]===null?"null":Array.isArray(args[0])?"array":typeof args[0];
   if(name==="parseInt")return Number.parseInt(args[0],args[1]||10);
   if(name==="parseFloat")return Number.parseFloat(args[0]);
   if(name==="min")return Math.min(...args.map(Number));
@@ -161,10 +173,12 @@ text=text.replace(/\bself\./g,"this.").replace(/\bSystem\.out\.println\b/g,"prin
   else if(x.t==="("){value=expr();need(")")}
   else if(x.t==="-"||x.t==="!"){const v=primary();return x.t==="-"?-Number(v):!v}
   else if(x.t==="id"){
-   if(x.v==="true"||x.v==="True")value=true;
+   if(x.v==="PI")value=Math.PI;
+   else if(x.v==="E")value=Math.E;
+   else if(x.v==="true"||x.v==="True")value=true;
    else if(x.v==="false"||x.v==="False")value=false;
    else if(x.v==="null"||x.v==="nil"||x.v==="None")value=null;
-   else if(classes[x.v]){const args=[];if(eat("(")){while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")")}const spec=classes[x.v],instance=Object.create(null);instance.__class=x.v;if(spec.parent&&classes[spec.parent]){for(const [k,v] of classes[spec.parent].fields)instance[k]=v}for(const [k,v] of spec.fields)instance[k]=v;const ctor=resolveMethod(x.v,x.v)||resolveMethod(x.v,"constructor")||resolveMethod(x.v,"init");if(ctor)invokeBody(ctor.body,ctor.params,args,instance);else if(spec.primaryParams.length){if(args.length!==spec.primaryParams.length)throw Error("Class "+x.v+" expects "+spec.primaryParams.length+" constructor argument(s)");spec.primaryParams.forEach((key,i)=>instance[key]=args[i])}else if(args.length)throw Error("Class "+x.v+" has no constructor accepting arguments");value=instance}
+   else if(classes[x.v]){const args=[];if(eat("(")){while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")")}const spec=classes[x.v],instance=Object.create(null);instance.__class=x.v;{const chain=[];let current=spec,guard=0;while(current&&guard++<20){chain.unshift(current);current=current.parent?classes[current.parent]:null}for(const item of chain)for(const [k,v] of item.fields)instance[k]=v}const ctor=resolveMethod(x.v,x.v)||resolveMethod(x.v,"constructor")||resolveMethod(x.v,"init")||(spec.parent&&resolveMethod(x.v,spec.parent));if(ctor)invokeBody(ctor.body,ctor.params,args,instance);else if(spec.primaryParams.length){if(args.length!==spec.primaryParams.length)throw Error("Class "+x.v+" expects "+spec.primaryParams.length+" constructor argument(s)");spec.primaryParams.forEach((key,i)=>instance[key]=args[i])}else if(args.length)throw Error("Class "+x.v+" has no constructor accepting arguments");value=instance}
    else if(eat("(")){const args=[];while(peek().t!==")"&&peek().t!=="eof"){args.push(expr());if(!eat(","))break}need(")");value=callFunction(x.v,args)}
    else {if(!(x.v in env))throw Error("Undefined variable: "+x.v);value=env[x.v]}
   }else throw Error("Expected expression near token "+(p-1));
@@ -180,6 +194,14 @@ text=text.replace(/\bself\./g,"this.").replace(/\bSystem\.out\.println\b/g,"prin
     else if(prop.v==="slice"){value=receiver==null?[]:receiver.slice(Number(args[0])||0,args.length>1?Number(args[1]):undefined)}
     else if(prop.v==="concat"){value=Array.isArray(receiver)?receiver.concat(...args):String(receiver)+args.map(String).join("")}
     else if(prop.v==="sum"){if(!Array.isArray(receiver))throw Error("sum requires a list");value=receiver.reduce((a,b)=>a+Number(b),0)}
+    else if(prop.v==="keys"){if(receiver==null||typeof receiver!=="object")throw Error("keys requires an object");value=Object.keys(receiver).filter(k=>k!=="__class")}
+    else if(prop.v==="values"){if(receiver==null||typeof receiver!=="object")throw Error("values requires an object");value=Object.keys(receiver).filter(k=>k!=="__class").map(k=>receiver[k])}
+    else if(prop.v==="entries"){if(receiver==null||typeof receiver!=="object")throw Error("entries requires an object");value=Object.keys(receiver).filter(k=>k!=="__class").map(k=>[k,receiver[k]])}
+    else if(prop.v==="get"){if(receiver==null||typeof receiver!=="object")throw Error("get requires an object");value=Object.prototype.hasOwnProperty.call(receiver,String(args[0]))?receiver[String(args[0])]:(args.length>1?args[1]:null)}
+    else if(prop.v==="set"){if(receiver==null||typeof receiver!=="object")throw Error("set requires an object");receiver[String(args[0])]=args[1];value=receiver}
+    else if(prop.v==="remove"){if(receiver==null||typeof receiver!=="object")throw Error("remove requires an object");value=Object.prototype.hasOwnProperty.call(receiver,String(args[0]));delete receiver[String(args[0])]}
+    else if(prop.v==="clear"){if(receiver==null||typeof receiver!=="object")throw Error("clear requires an object");for(const key of Object.keys(receiver))if(key!=="__class")delete receiver[key];value=receiver}
+    else if(prop.v==="hasKey"){value=receiver!=null&&typeof receiver==="object"&&Object.prototype.hasOwnProperty.call(receiver,String(args[0]))}
     else if(prop.v==="average"){if(!Array.isArray(receiver)||!receiver.length)throw Error("average requires a non-empty list");value=receiver.reduce((a,b)=>a+Number(b),0)/receiver.length}
     else if(prop.v==="contains"||prop.v==="includes"){value=Array.isArray(receiver)||typeof receiver==="string"?receiver.includes(args[0]):receiver!=null&&Object.prototype.hasOwnProperty.call(receiver,String(args[0]))}
     else if(prop.v==="indexOf"){value=receiver==null?-1:receiver.indexOf(args[0])}
