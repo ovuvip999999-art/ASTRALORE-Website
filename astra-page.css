@@ -1300,7 +1300,7 @@ body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; 
 .astra-attachment-preview div { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
 .astra-attachment-preview strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
 .astra-attachment-preview span { color:#b5a9cf; font-size:11px; }
-.astra-attachment-preview button { width:30px; height:30px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:21px; }
+.astra-attachment-preview button { flex:0 0 30px; width:30px; height:30px; min-width:30px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:21px; }
 .astra-user-attachment { display:block; width:auto; max-width:min(100%,360px); max-height:300px; margin-top:10px; border:1px solid rgba(177,146,242,.28); border-radius:13px; object-fit:contain; }
 body[data-theme="light"] .astra-attach-button { background:#eee7fb; color:#6849a9; border-color:#d4c4ef; }
 body[data-theme="light"] .astra-attachment-preview { background:#f5f1fc; color:#29243c; border-color:#d9cdee; }
