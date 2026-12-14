@@ -57,13 +57,14 @@
       return;
     }
     try {
-      browserDirectory = await window.showDirectoryPicker({ mode: "readwrite", id: "astra-storage-bank" });
-      const permission = await browserDirectory.queryPermission({ mode: "readwrite" });
+      const selectedDirectory = await window.showDirectoryPicker({ mode: "readwrite", id: "astra-storage-bank" });
+      const permission = await selectedDirectory.queryPermission({ mode: "readwrite" });
       if (permission !== "granted") {
-        const requested = await browserDirectory.requestPermission({ mode: "readwrite" });
+        const requested = await selectedDirectory.requestPermission({ mode: "readwrite" });
         if (requested !== "granted") throw new Error("Folder permission was not granted.");
       }
-      setStatus("Connected to “" + browserDirectory.name + "”. Folder access may need to be selected again after reopening the browser.", true);
+      browserDirectory = await selectedDirectory.getDirectoryHandle("ASTRA Storage Bank", { create: true });
+      setStatus("Connected to ASTRA Storage Bank inside “" + selectedDirectory.name + "”.", true);
       await refreshView();
     } catch (error) {
       if (error && error.name === "AbortError") setStatus("Folder selection cancelled.", false);
