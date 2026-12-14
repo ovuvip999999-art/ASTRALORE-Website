@@ -1,0 +1,93 @@
+name: Build ASTRA browser-local C# compiler
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - feature/astra-workspace-2
+    paths:
+      - workspace/workspace-runtime-manager.js
+      - workspace/compilers/csharp/**
+      - .github/workflows/astra-csharp-compiler.yml
+
+permissions:
+  contents: write
+
+jobs:
+  build-csharp-compiler:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out ASTRA
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Check out pinned RoslynWeb bridge source
+        uses: actions/checkout@v4
+        with:
+          repository: wieslawsoltes/RoslynWeb
+          ref: c19ad8ee486e59061514697f8b63755cb6f1d300
+          path: .compiler-build/roslynweb
+
+      - name: Set up .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.100
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Build genuine Roslyn and .NET browser runtime
+        working-directory: .compiler-build/roslynweb
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: bash scripts/build-managed.sh
+
+      - name: Validate managed compiler and WebAssembly runtime
+        working-directory: .compiler-build/roslynweb
+        env:
+          DOTNET_CLI_TELEMETRY_OPTOUT: 1
+        run: |
+          dotnet run --project managed/SelfTest/SelfTest.csproj -c Release -p:UseSharedCompilation=false
+          node managed/runtime-build-tests.mjs
+
+      - name: Bundle the pinned compiler into ASTRA
+        shell: bash
+        run: |
+          set -euo pipefail
+          source_dir="$GITHUB_WORKSPACE/.compiler-build/roslynweb"
+          target_dir="$GITHUB_WORKSPACE/workspace/compilers/csharp"
+          mkdir -p "$target_dir/dist"
+          rm -rf "$target_dir/src" "$target_dir/vendor" "$target_dir/dist"
+          mkdir -p "$target_dir/dist"
+          cp -a "$source_dir/src" "$target_dir/src"
+          cp -a "$source_dir/vendor" "$target_dir/vendor"
+          cp -a "$source_dir/dist/." "$target_dir/dist/"
+          cp "$source_dir/package.json" "$target_dir/package.json"
+          cp "$source_dir/LICENSE" "$target_dir/LICENSE"
+          cp "$source_dir/THIRD-PARTY-NOTICES.md" "$target_dir/THIRD-PARTY-NOTICES.md"
+          cat > "$target_dir/BUILD-INFO.txt" <<'EOF'
+          ASTRA browser-local C# compiler bundle
+          Bridge: RoslynWeb (MIT), pinned source commit c19ad8ee486e59061514697f8b63755cb6f1d300
+          Compiler: Microsoft Roslyn 5.0 from .NET SDK 10.0.100
+          Runtime: .NET 10 WebAssembly
+          Compilation and execution: browser-local Web Worker / WebAssembly
+          User source upload: none
+          EOF
+
+      - name: Commit generated browser compiler assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add workspace/compilers/csharp
+          if git diff --cached --quiet; then
+            echo "Compiler bundle is already current."
+            exit 0
+          fi
+          git commit -m "Add browser-local Roslyn C# compiler bundle [skip ci]"
+          git push origin "HEAD:${GITHUB_REF_NAME}"
