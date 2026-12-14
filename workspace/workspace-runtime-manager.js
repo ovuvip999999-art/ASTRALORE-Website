@@ -93,24 +93,58 @@ async function runBash(source,output){
  finally{try{if(sandbox)await sandbox.close()}catch(error){}try{if(wasmer)await wasmer.close()}catch(error){}}
 }
 
-async function runPowerShell(source,frame,output){
- if(sizeOf(source)>MAX_SOURCE_BYTES){output.textContent="This source exceeds ASTRA's 256 KB per-run limit.";return}
- const safe=String(source).split("</script").join("<"+String.fromCharCode(92)+"/script");
- const token="astra-pwsh-"+Date.now()+"-"+Math.random().toString(36).slice(2);
- const listener=event=>{
+
+function translateMini(language,source){
+ let s=String(source).replace(/\r/g,"");
+ if(language==="powershell"){
+  s=s.replace(/^\s*#.*$/gm,"");
+  s=s.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null");
+  s=s.replace(/\$([A-Za-z_]\w*)/g,"$1");
+  s=s.replace(/^\s*(?:Write-Output|Write-Host|echo)\s+(.+?)\s*;?\s*$/gmi,"__out($1);");
+  s=s.replace(/^\s*\$([A-Za-z_]\w*)\s*=\s*(.+?)\s*;?\s*$/gm,"let $1 = $2;");
+ }else{
+  s=s.replace(/^\s*(?:using|import)\s+[^;]+;?\s*$/gm,"");
+  s=s.replace(/^\s*package\s+[\w.]+\s*;?\s*$/gm,"");
+  s=s.replace(/^\s*(?:public\s+)?(?:class|struct|enum)\s+\w+[^{]*\{\s*$/gm,"");
+  s=s.replace(/^\s*(?:(?:public|private|protected|static|final|override|internal)\s+)*(?:static\s+)?(?:void|fun)\s+main\s*\([^)]*\)\s*\{\s*$/gmi,"");
+  s=s.replace(/^\s*}\s*$/gm,"");
+  s=s.replace(/\bSystem\.out\.println\s*\(/g,"__out(").replace(/\bSystem\.out\.print\s*\(/g,"__out(");
+  s=s.replace(/\bConsole\.WriteLine\s*\(/g,"__out(").replace(/\bConsole\.Write\s*\(/g,"__out(");
+  s=s.replace(/\bprintln\s*\(/g,"__out(").replace(/\bprint\s*\(/g,"__out(");
+  s=s.replace(/\b(?:var|val|let|final|const|int|double|float|long|short|byte|bool|boolean|String|string|char|dynamic|num)\s+([A-Za-z_]\w*)\s*(?::\s*[A-Za-z_][\w<>?]*)?\s*=/g,"let $1 =");
+  s=s.replace(/\b(?:public|private|protected|static)\s+/g,"");
+  s=s.replace(/;\s*$/gm,";");
+ }
+ if(language==="powershell"){
+  s=s.replace(/(["'])(.*?)\1/g,(all,q,body)=>q+body.replace(/\$([A-Za-z_]\w*)/g,"' + ($1) + '")+q);
+ }
+ s=s.replace(/^\s*\/\/.*$/gm,"").trim();
+ if(/\b(?:while|for|foreach|do|function|class|eval|import|require|fetch|XMLHttpRequest|WebSocket|Worker|document|localStorage|parent|top|window|globalThis)\b/i.test(s))
+  throw new Error("ASTRA Mini Runtime blocks loops, function declarations and browser/network APIs in this starter runtime.");
+ if(!s)throw new Error("No executable statements found.");
+ return s;
+}
+async function runMini(language,source,frame,output){
+ if(sizeOf(source)>MAX_SOURCE_BYTES){output.textContent="Source exceeds ASTRA's 256 KB per-run limit.";return}
+ let program;
+ try{program=translateMini(language,source)}catch(error){output.textContent="ASTRA Mini Runtime: "+error.message;return}
+ const token="astra-mini-"+Date.now()+"-"+Math.random().toString(36).slice(2);
+ const handler=event=>{
   if(event.source!==frame.contentWindow||event.data?.token!==token)return;
-  if(event.data.type==="output")output.textContent=String(event.data.text).slice(0,MAX_OUTPUT_CHARS);
-  if(event.data.type==="error")output.textContent="PowerShell runtime error: "+String(event.data.text);
+  if(event.data.type==="done"){output.textContent=String(event.data.output||"[ASTRA] Program completed with no output.").slice(0,MAX_OUTPUT_CHARS);window.removeEventListener("message",handler)}
+  if(event.data.type==="error"){output.textContent="ASTRA Mini Runtime error: "+String(event.data.message||"Execution failed");window.removeEventListener("message",handler)}
  };
- if(window.astraPowerShellListener)window.removeEventListener("message",window.astraPowerShellListener);
- window.astraPowerShellListener=listener;window.addEventListener("message",listener);
+ if(window.astraMiniHandler)window.removeEventListener("message",window.astraMiniHandler);
+ window.astraMiniHandler=handler;window.addEventListener("message",handler);
  frame.hidden=false;
- frame.srcdoc="<!doctype html><html><head><meta charset='utf-8'><meta name='referrer' content='no-referrer'></head><body><pre id='result'>Starting browser PowerShell runtime…</pre><script>const token="+JSON.stringify(token)+";const report=()=>parent.postMessage({token,type:'output',text:document.body.innerText},'*');new MutationObserver(report).observe(document.body,{childList:true,subtree:true,characterData:true});window.addEventListener('error',e=>parent.postMessage({token,type:'error',text:e.message},'*'));</script><script type='pwsh'>"+safe+"</script><script type='module' src='https://ayanmullick.github.io/PSWasm/app.js'></script></body></html>";
- output.textContent="Starting PSWasm browser runtime. It supports a browser-safe PowerShell subset; scripts stay in this tab.";
+ const code="(function(){const token="+JSON.stringify(token)+";let out='';const __out=(v)=>{out+=String(v===undefined?'':v)+'\\n';if(out.length>65536)out=out.slice(0,65536)};try{(function(){"+program+"})();parent.postMessage({token,type:'done',output:out},'*')}catch(e){parent.postMessage({token,type:'error',message:e&&e.message||String(e)},'*')}})();";
+ const safeCode=code.replace(/<\/script/gi,"<\\/script");
+ frame.srcdoc="<!doctype html><meta charset='utf-8'><meta http-equiv='Content-Security-Policy' content=\"default-src 'none'; script-src 'unsafe-inline'; connect-src 'none'; img-src 'none'; style-src 'none'; form-action 'none'; base-uri 'none'\"><script>"+safeCode+"</script>";
+ output.textContent="Running "+language+" with ASTRA Mini Runtime (local starter subset)…";
 }
 
 function run(language,source,frame,output){
- if(language==="powershell"){runPowerShell(source,frame,output);return true}
+ if(["csharp","java","kotlin","swift","dart","powershell"].includes(language)){runMini(language,source,frame,output);return true}
  if(language==="shell"){runBash(source,output);return true}
  if(Object.prototype.hasOwnProperty.call(COMPILED,language)){runCompiled(language,source,output);return true}
  return false;
@@ -122,6 +156,11 @@ window.AstraWorkspaceRuntimes=Object.freeze({run,capabilities:Object.freeze({
  cpp:{status:"browser-wasm",localSource:true,networkAccess:false},
  go:{status:"browser-wasm",localSource:true,networkAccess:false},
  rust:{status:"browser-wasm",localSource:true,networkAccess:false},
- powershell:{status:"browser-subset",localSource:true,networkAccess:false,engine:"PSWasm"}
+ csharp:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ java:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ kotlin:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ swift:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ dart:{status:"astra-mini-subset",localSource:true,networkAccess:false},
+ powershell:{status:"astra-mini-subset",localSource:true,networkAccess:false}
 })});
 })();
