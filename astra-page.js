@@ -1829,7 +1829,9 @@ function renderAnswer(container, text) {
         const basename = wanted.split("/").pop();
         const matches = files.filter(item => {
           const path = normalize(item.path || item.name);
-          return path === wanted || (!wanted.includes("/") && path.split("/").pop() === basename);
+          // A dashboard/index path may include a Storage Bank root prefix.
+          // Explicit paths should match either exactly or as a complete trailing path.
+          return path === wanted || (wanted.includes("/") && path.endsWith("/" + wanted)) || (!wanted.includes("/") && path.split("/").pop() === basename);
         });
         if (matches.length > 1) {
           return { matched: true, error: "I found more than one file named “" + basename + "”. Please reference its full Storage Bank path, such as \`files/" + basename + "\`." };
