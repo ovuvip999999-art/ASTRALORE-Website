@@ -11,6 +11,86 @@
   const CHUNK_BYTES = 128 * 1024;
   let browserDirectory = null;
   let browserBackupDirectory = null;
+  let browserParentDirectory = null;
+  const HANDLE_DB = "astra-storage-bank";
+  const HANDLE_STORE = "handles";
+  const HANDLE_KEY = "parent";
+
+  function openHandleDb() {
+    return new Promise((resolve, reject) => {
+      const request = indexedDB.open(HANDLE_DB, 1);
+      request.onupgradeneeded = () => {
+        if (!request.result.objectStoreNames.contains(HANDLE_STORE)) request.result.createObjectStore(HANDLE_STORE);
+      };
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error || new Error("Could not open Storage Bank permission store."));
+    });
+  }
+
+  async function storeParentHandle(handle) {
+    const db = await openHandleDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(HANDLE_STORE, "readwrite");
+        tx.objectStore(HANDLE_STORE).put(handle, HANDLE_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Could not remember the selected folder."));
+        tx.onabort = () => reject(tx.error || new Error("Could not remember the selected folder."));
+      });
+    } finally { db.close(); }
+  }
+
+  async function loadParentHandle() {
+    const db = await openHandleDb();
+    try {
+      return await new Promise((resolve, reject) => {
+        const request = db.transaction(HANDLE_STORE, "readonly").objectStore(HANDLE_STORE).get(HANDLE_KEY);
+        request.onsuccess = () => resolve(request.result || null);
+        request.onerror = () => reject(request.error || new Error("Could not restore the selected folder."));
+      });
+    } finally { db.close(); }
+  }
+
+  async function clearParentHandle() {
+    const db = await openHandleDb();
+    try {
+      await new Promise((resolve, reject) => {
+        const tx = db.transaction(HANDLE_STORE, "readwrite");
+        tx.objectStore(HANDLE_STORE).delete(HANDLE_KEY);
+        tx.oncomplete = resolve;
+        tx.onerror = () => reject(tx.error || new Error("Could not clear saved folder access."));
+      });
+    } finally { db.close(); }
+  }
+
+  async function attachBrowserDirectories(parent, create) {
+    browserParentDirectory = parent;
+    browserDirectory = await parent.getDirectoryHandle("ASTRA Storage Bank", { create });
+    browserBackupDirectory = await parent.getDirectoryHandle("ASTRA Storage Bank Backup", { create });
+  }
+
+  async function restoreBrowserConnection() {
+    if (native || !window.indexedDB || !window.FileSystemDirectoryHandle) return false;
+    try {
+      const parent = await loadParentHandle();
+      if (!parent) return false;
+      const permission = await parent.queryPermission({ mode: "readwrite" });
+      if (permission !== "granted") {
+        setStatus("Storage Bank folder remembered. Return to ASTRA Chat and click reconnect to renew browser permission.", false);
+        return false;
+      }
+      await attachBrowserDirectories(parent, false);
+      setStatus("Storage Bank automatically reconnected. Primary and backup folders are on this device.", true);
+      await refreshView();
+      return true;
+    } catch (error) {
+      browserParentDirectory = null;
+      browserDirectory = null;
+      browserBackupDirectory = null;
+      setStatus("Saved folder access could not be restored. Reconnect Storage Bank from ASTRA Chat.", false);
+      return false;
+    }
+  }
   let saveQueue = Promise.resolve();
   const connectButton = document.getElementById("astraStorageBankConnect");
   const disconnectButton = document.getElementById("astraStorageBankDisconnect");
@@ -58,15 +138,20 @@
       return;
     }
     try {
-      const selectedDirectory = await window.showDirectoryPicker({ mode: "readwrite", id: "astra-storage-bank" });
-      const permission = await selectedDirectory.queryPermission({ mode: "readwrite" });
-      if (permission !== "granted") {
-        const requested = await selectedDirectory.requestPermission({ mode: "readwrite" });
-        if (requested !== "granted") throw new Error("Folder permission was not granted.");
+      let selectedDirectory = await loadParentHandle().catch(() => null);
+      if (selectedDirectory) {
+        let permission = await selectedDirectory.queryPermission({ mode: "readwrite" });
+        if (permission !== "granted") permission = await selectedDirectory.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") selectedDirectory = null;
       }
-      browserDirectory = await selectedDirectory.getDirectoryHandle("ASTRA Storage Bank", { create: true });
-      browserBackupDirectory = await selectedDirectory.getDirectoryHandle("ASTRA Storage Bank Backup", { create: true });
-      setStatus("Primary and backup folders connected inside “" + selectedDirectory.name + "”. Both copies stay on this device.", true);
+      if (!selectedDirectory) {
+        selectedDirectory = await window.showDirectoryPicker({ mode: "readwrite", id: "astra-storage-bank" });
+        const permission = await selectedDirectory.requestPermission({ mode: "readwrite" });
+        if (permission !== "granted") throw new Error("Folder permission was not granted.");
+      }
+      await attachBrowserDirectories(selectedDirectory, true);
+      await storeParentHandle(selectedDirectory);
+      setStatus("Primary and backup folders connected inside “" + selectedDirectory.name + "”. ASTRA will reuse this folder on the same website when browser permission remains available.", true);
       await refreshView();
     } catch (error) {
       if (error && error.name === "AbortError") setStatus("Folder selection cancelled.", false);
@@ -325,9 +410,11 @@
     } else {
       browserDirectory = null;
       browserBackupDirectory = null;
+      browserParentDirectory = null;
+      void clearParentHandle().catch(() => {});
       if (filesNode) filesNode.textContent = "No folder connected.";
       if (quotaNode) quotaNode.textContent = "Connect a folder to inspect local usage.";
-      setStatus("Storage Bank disconnected. Browser folder access is session-only.", false);
+      setStatus("Storage Bank disconnected. Saved folder reference cleared; your files and folders were not deleted.", false);
     }
   }
 
@@ -353,7 +440,19 @@
     setStatus("Connected to “" + (initial.folderName || "selected folder") + "”. Files saved here stay on this device.", true);
     refreshView();
   } else if (!native) {
-    setStatus("Choose a folder on this device for local ASTRA files. Nothing is uploaded.", false);
+    if (window.indexedDB && window.FileSystemDirectoryHandle) {
+      setStatus("Checking for your previously connected Storage Bank…", false);
+      void restoreBrowserConnection().then(restored => {
+        if (!restored && !browserParentDirectory) {
+          loadParentHandle().then(parent => {
+            if (parent && statusNode) setStatus("Storage Bank folder remembered. Return to ASTRA Chat and click reconnect if browser permission needs renewal.", false);
+            else setStatus("Connect Storage Bank once in ASTRA Chat. The Dashboard will then reuse the same folder on this website.", false);
+          }).catch(() => setStatus("Connect Storage Bank once in ASTRA Chat. The Dashboard will then reuse the same folder on this website.", false));
+        }
+      });
+    } else {
+      setStatus("This browser cannot remember local folder access. Use a supported Chromium browser on HTTPS.", false);
+    }
   }
 
   window.ASTRAStorageBank = Object.freeze({
