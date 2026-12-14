@@ -961,7 +961,7 @@ function renderAnswer(container, text) {
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
-    if (attachment?.kind === "document" && attachment.originalFile && !attachment.nativeStorageId &&
+    if (attachment?.kind === "document" && attachment.originalFile && !attachment.nativeStorageLocal && !attachment.nativeStorageId &&
         /\.pdf$/i.test(attachment.name) && window.ASTRASupabase && cloudConversation?.id) {
       try {
         const userResult = await window.ASTRASupabase.auth.getUser();
@@ -1655,7 +1655,7 @@ function renderAnswer(container, text) {
       let uploadSession = null;
       try {
         if (isImage) {
-          if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+          if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
             const session = await window.ASTRASupabase.auth.getSession();
             const token = session.data?.session?.access_token;
             if (token) {
@@ -1674,7 +1674,7 @@ function renderAnswer(container, text) {
               }
             }
           }
-          if (file.size > 10 * 1024 * 1024 && !nativeStorage) {
+          if (file.size > 10 * 1024 * 1024 && !nativeStorage && !file.astraStorageBankLocal) {
             throw new Error("Large images require ASTRA native storage. The storage node is not connected yet.");
           }
           if (status) status.textContent = "PREPARING IMAGE PREVIEW · ORIGINAL REMAINS UNCHANGED";
@@ -1682,7 +1682,8 @@ function renderAnswer(container, text) {
           activeAttachment = {
             kind: "image", name: file.name, mimeType: preview.mimeType, originalMimeType: file.type,
             dataUrl: preview.dataUrl, previewBytes: preview.previewBytes, originalFile: file,
-            ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {})
+            ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}),
+            ...(file.astraStorageBankLocal ? { storageBankLocal: true } : {})
           };
           if (attachmentThumb) { attachmentThumb.src = activeAttachment.dataUrl; attachmentThumb.hidden = false; }
           if (attachmentName) attachmentName.textContent = file.name;
@@ -1692,7 +1693,7 @@ function renderAnswer(container, text) {
           if (status) status.textContent = "IMAGE READY · ASTRA CAN ANALYSE IT";
           return;
         }
-        if (window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+        if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
           const session = await window.ASTRASupabase.auth.getSession();
           const token = session.data?.session?.access_token;
           if (token) {
@@ -1709,11 +1710,11 @@ function renderAnswer(container, text) {
             }
           }
         }
-        if (file.size > 10 * 1024 * 1024 && !nativeStorage) throw new Error("Large files require ASTRA native storage. The storage node is not connected yet.");
+        if (file.size > 10 * 1024 * 1024 && !nativeStorage && !file.astraStorageBankLocal) throw new Error("Large files require ASTRA native storage. The storage node is not connected yet.");
         if (status) status.textContent = "READING DOCUMENT · PLEASE WAIT";
         const extracted = await extractDocument(file);
         if (!extracted.trim()) throw new Error("No readable text was found. Scanned PDFs and image-only documents need OCR, which is not available yet.");
-        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, originalFile: file, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}) };
+        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, originalFile: file, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}), ...(file.astraStorageBankLocal ? { storageBankLocal: true } : {}) };
         currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
         if (lastPdfDiagnostic) {
           addMessage(
@@ -1766,6 +1767,7 @@ function renderAnswer(container, text) {
       return;
     }
     try {
+      Object.defineProperty(storedFile, "astraStorageBankLocal", { value: true });
       const transfer = new DataTransfer();
       transfer.items.add(storedFile);
       fileInput.files = transfer.files;
