@@ -108,6 +108,7 @@ function astraInterpret(source,language){
 text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.print\b/g,"print").replace(/\bConsole\.WriteLine\b/g,"print").replace(/\bConsole\.Write\b/g,"print");
  text=text.replace(/\bWrite-Output\b/gi,"print").replace(/\bWrite-Host\b/gi,"print").replace(/\bprintln\b/g,"print");
   text=text.replace(/\b(?:listOf|arrayOf)\s*\(([^()]*)\)/g,"[$1]");
+ text=text.replace(/@\(([^()]*)\)/g,"[$1]");
  text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,(_,e)=>"$"+e)+'"');
  text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,(_,e)=>"$"+e)+'"');
  if(language==="csharp")text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,"$"+ "$1")+'"');
@@ -165,6 +166,8 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
     if(prop.v==="push"||prop.v==="add"||prop.v==="append"){if(!Array.isArray(receiver))throw Error(prop.v+" requires a list");receiver.push(...args);value=receiver.length}
     else if(prop.v==="pop"){if(!Array.isArray(receiver))throw Error("pop requires a list");value=receiver.pop()}
     else if(prop.v==="join"){value=Array.isArray(receiver)?receiver.join(args[0]??","):String(receiver)}
+    else if(prop.v==="sum"){if(!Array.isArray(receiver))throw Error("sum requires a list");value=receiver.reduce((a,b)=>a+Number(b),0)}
+    else if(prop.v==="average"){if(!Array.isArray(receiver)||!receiver.length)throw Error("average requires a non-empty list");value=receiver.reduce((a,b)=>a+Number(b),0)/receiver.length}
     else if(prop.v==="contains"||prop.v==="includes"){value=Array.isArray(receiver)||typeof receiver==="string"?receiver.includes(args[0]):receiver!=null&&Object.prototype.hasOwnProperty.call(receiver,String(args[0]))}
     else if(prop.v==="indexOf"){value=receiver==null?-1:receiver.indexOf(args[0])}
     else if(prop.v==="toUpperCase"){value=String(receiver).toUpperCase()}
@@ -218,11 +221,13 @@ text=text.replace(/\bSystem\.out\.println\b/g,"print").replace(/\bSystem\.out\.p
  }
  if(["let","var","val","const","final"].includes(peek().v)){p++;const name=ts[p++];if(name.t!=="id")throw Error("Expected variable name");if(eat(":")){if(peek().t==="id")p++;if(eat("<")){while(peek().t!==">"&&peek().t!=="eof")p++;eat(">")}eat("?")}need("=");env[name.v]=expr();eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="id"&&["int","double","float","long","short","byte","bool","boolean","String","string","char","dynamic","num"].includes(peek().v)){p++;const name=ts[p++];need("=");env[name.v]=expr();eat(";");return}
+ if(peek().t==="id"&&["int","double","float","long","short","byte","String"].includes(peek().v)&&ts[p+1]?.t==="["&&ts[p+2]?.t==="]"&&ts[p+3]?.t==="id"){p+=3;const name=ts[p++];need("=");env[name.v]=expr();eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="["){const name=ts[p++].v;if(!(name in env))throw Error("Undefined variable: "+name);need("[");const index=expr();need("]");if(!eat("="))throw Error("Expected = for indexed assignment");const value=expr();if(env[name]==null)throw Error("Cannot assign through null");env[name][index]=value;eat(";");return}
  if(peek().t==="id"&&ts[p+1]?.t==="."&&ts[p+3]?.t==="="){const name=ts[p++].v;p++;const prop=ts[p++].v;need("=");if(!(name in env)||env[name]==null)throw Error("Undefined object: "+name);env[name][prop]=expr();eat(";");return}
   if(peek().t==="id"&&ts[p+1]?.t==="="){const name=ts[p++].v;p++;env[name]=expr();eat(";");return}
  if(peek().t==="id"&&["++","--"].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);env[name]=Number(env[name])+(op==="++"?1:-1);eat(";");return}
  if(peek().t==="id"&&["+=","-="].includes(ts[p+1]?.t)){const name=ts[p++].v,op=ts[p++].t;if(!(name in env))throw Error("Undefined variable: "+name);const value=expr();env[name]=op==="+="?Number(env[name])+Number(value):Number(env[name])-Number(value);eat(";");return}
+ if(peek().t==="id"&&(ts[p+1]?.t==="("||ts[p+1]?.t===".")){expr();eat(";");return}
  if(peek().t==="id"&&["print","println","__out","WriteLine","Write","Write-Output","Write-Host","echo"].includes(peek().v)){p++;eat(".");if(eat("(")){const v=expr();need(")");out+=String(v??"null")+"\n"}else out+=String(expr()??"null")+"\n";eat(";");return}
  throw Error("Unsupported statement near token "+p+". Supported: variables, arithmetic, output, and if/else.")}
  while(peek().t!=="eof")stmt();return out.slice(0,65536)
