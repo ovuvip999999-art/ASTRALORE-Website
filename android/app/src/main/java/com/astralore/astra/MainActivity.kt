@@ -247,10 +247,10 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun getState(): String {
-            val uri = savedStorageTreeUri()
+            val uri = storageBankRootUri()
             return JSONObject().apply {
                 put("available", uri != null)
-                put("folderName", uri?.let { queryDisplayName(DocumentsContract.buildDocumentUriUsingTree(it, DocumentsContract.getTreeDocumentId(it))) } ?: "")
+                put("folderName", if (uri != null) "ASTRA Storage Bank" else "")
                 put("platform", "android-saf")
             }.toString()
         }
@@ -259,7 +259,7 @@ class MainActivity : Activity() {
             return try {
                 if (storageWriteStream != null) return false
                 val safe = normalizeStoragePath(relativePath) ?: return false
-                val root = savedStorageTreeUri() ?: return false
+                val root = storageBankRootUri() ?: return false
                 val parts = safe.split("/")
                 var parent = DocumentsContract.buildDocumentUriUsingTree(
                     root, DocumentsContract.getTreeDocumentId(root)
@@ -327,7 +327,7 @@ class MainActivity : Activity() {
         }
 
         @JavascriptInterface fun listFiles(): String {
-            val root = savedStorageTreeUri() ?: return "[]"
+            val root = storageBankRootUri() ?: return "[]"
             val results = JSONArray()
             try {
                 val rootDocument = DocumentsContract.buildDocumentUriUsingTree(
@@ -342,7 +342,7 @@ class MainActivity : Activity() {
             return try {
                 closeStorageRead()
                 val safe = normalizeStoragePath(relativePath) ?: return false
-                val root = savedStorageTreeUri() ?: return false
+                val root = storageBankRootUri() ?: return false
                 var parent = DocumentsContract.buildDocumentUriUsingTree(
                     root, DocumentsContract.getTreeDocumentId(root)
                 )
@@ -409,6 +409,27 @@ class MainActivity : Activity() {
         val raw = getSharedPreferences(STORAGE_PREFS, MODE_PRIVATE).getString(STORAGE_TREE_URI, null)
             ?: return null
         return try { Uri.parse(raw) } catch (_: Exception) { null }
+    }
+
+    private fun storageBankRootUri(): Uri? {
+        val selectedTree = savedStorageTreeUri() ?: return null
+        return try {
+            val selectedRoot = DocumentsContract.buildDocumentUriUsingTree(
+                selectedTree, DocumentsContract.getTreeDocumentId(selectedTree)
+            )
+            val existing = findChildDocument(selectedRoot, "ASTRA Storage Bank")
+            if (existing != null) {
+                val mime = queryDocumentInfo(existing).optString("mimeType")
+                if (mime != DocumentsContract.Document.MIME_TYPE_DIR) return null
+                existing
+            } else {
+                DocumentsContract.createDocument(
+                    contentResolver, selectedRoot,
+                    DocumentsContract.Document.MIME_TYPE_DIR,
+                    "ASTRA Storage Bank"
+                )
+            }
+        } catch (_: Exception) { null }
     }
 
     private fun normalizeStoragePath(path: String): String? {
