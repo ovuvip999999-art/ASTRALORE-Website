@@ -234,6 +234,17 @@
       if (files.some(file => !Number.isSafeInteger(Number(file.size)) || Number(file.size) < 0)) throw new Error("Some files have unknown sizes. ASTRA paused uploads to avoid exceeding the quota.");
       return files;
     }
+    // Re-read the persisted parent handle before each chat lookup. The dashboard
+    // independently restores this handle, so relying only on the in-memory handle
+    // captured during page startup can leave Chat indexing an older directory view.
+    if (window.indexedDB && window.FileSystemDirectoryHandle) {
+      const savedParent = await loadParentHandle();
+      if (savedParent) {
+        let permission = await savedParent.queryPermission({ mode: "readwrite" });
+        if (permission !== "granted") permission = await savedParent.queryPermission({ mode: "read" });
+        if (permission === "granted") await attachBrowserDirectories(savedParent, false);
+      }
+    }
     if (!browserDirectory) throw new Error("Connect an ASTRA Storage Bank folder first.");
     const files = [];
     await listBrowserFiles(browserDirectory, "", files);
