@@ -248,18 +248,21 @@ class MainActivity : Activity() {
 
         @JavascriptInterface fun getState(): String {
             val uri = storageBankRootUri()
+            val backupUri = storageBackupRootUri()
             return JSONObject().apply {
                 put("available", uri != null)
+                put("backupAvailable", backupUri != null)
                 put("folderName", if (uri != null) "ASTRA Storage Bank" else "")
+                put("backupFolderName", if (backupUri != null) "ASTRA Storage Bank Backup" else "")
                 put("platform", "android-saf")
             }.toString()
         }
 
-        @JavascriptInterface fun beginWrite(relativePath: String, mimeType: String): Boolean {
+        @JavascriptInterface fun beginWrite(relativePath: String, mimeType: String, backup: Boolean): Boolean {
             return try {
                 if (storageWriteStream != null) return false
                 val safe = normalizeStoragePath(relativePath) ?: return false
-                val root = storageBankRootUri() ?: return false
+                val root = (if (backup) storageBackupRootUri() else storageBankRootUri()) ?: return false
                 val parts = safe.split("/")
                 var parent = DocumentsContract.buildDocumentUriUsingTree(
                     root, DocumentsContract.getTreeDocumentId(root)
@@ -338,11 +341,11 @@ class MainActivity : Activity() {
             return results.toString()
         }
 
-        @JavascriptInterface fun beginRead(relativePath: String): Boolean {
+        @JavascriptInterface fun beginRead(relativePath: String, backup: Boolean): Boolean {
             return try {
                 closeStorageRead()
                 val safe = normalizeStoragePath(relativePath) ?: return false
-                val root = storageBankRootUri() ?: return false
+                val root = (if (backup) storageBackupRootUri() else storageBankRootUri()) ?: return false
                 var parent = DocumentsContract.buildDocumentUriUsingTree(
                     root, DocumentsContract.getTreeDocumentId(root)
                 )
@@ -411,13 +414,17 @@ class MainActivity : Activity() {
         return try { Uri.parse(raw) } catch (_: Exception) { null }
     }
 
-    private fun storageBankRootUri(): Uri? {
+    private fun storageBankRootUri(): Uri? = storageRootUri("ASTRA Storage Bank")
+
+    private fun storageBackupRootUri(): Uri? = storageRootUri("ASTRA Storage Bank Backup")
+
+    private fun storageRootUri(folderName: String): Uri? {
         val selectedTree = savedStorageTreeUri() ?: return null
         return try {
             val selectedRoot = DocumentsContract.buildDocumentUriUsingTree(
                 selectedTree, DocumentsContract.getTreeDocumentId(selectedTree)
             )
-            val existing = findChildDocument(selectedRoot, "ASTRA Storage Bank")
+            val existing = findChildDocument(selectedRoot, folderName)
             if (existing != null) {
                 val mime = queryDocumentInfo(existing).optString("mimeType")
                 if (mime != DocumentsContract.Document.MIME_TYPE_DIR) return null
@@ -426,7 +433,7 @@ class MainActivity : Activity() {
                 DocumentsContract.createDocument(
                     contentResolver, selectedRoot,
                     DocumentsContract.Document.MIME_TYPE_DIR,
-                    "ASTRA Storage Bank"
+                    folderName
                 )
             }
         } catch (_: Exception) { null }
