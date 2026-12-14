@@ -107,7 +107,7 @@ function astraInterpret(source,language){
  if(language==="csharp")text=text.replace(/\$"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\{([^}]+)\}/g,"$"+ "$1")+'"');
  if(language==="kotlin"||language==="dart")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v+'"');
  if(language==="swift")text=text.replace(/"([^"\n]*)"/g,(_,v)=>'"'+v.replace(/\\\(([^)]+)\)/g,"$"+ "$1")+'"');
- if(language==="powershell")text=text.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null").replace(/(["'])(.*?)\1/g,(a,q,v)=>'"'+v.replace(/\$([A-Za-z_]\w*)/g,"$"+ "$1")+'"');
+ if(language==="powershell")text=text.replace(/\$true\b/gi,"true").replace(/\$false\b/gi,"false").replace(/\$null\b/gi,"null").replace(/(["'])(.*?)\1/g,(a,q,v)=>'"'+v.replace(/\$([A-Za-z_]\w*)/g,(_,name)=>"$"+name)+'"');
  const ts=[];let i=0;
  while(i<text.length){const c=text[i];if(/\s/.test(c)){if(c==="\n"||c===";")ts.push({t:";"});i++;continue}
  if(c==="/"&&text[i+1]==="/"){while(i<text.length&&text[i]!=="\n")i++;continue}
@@ -117,7 +117,7 @@ function astraInterpret(source,language){
  if(c==="$"&&/[A-Za-z_]/.test(text[i+1]||""))i++;
  if(/[A-Za-z_]/.test(text[i])){let j=i+1;while(j<text.length&&/[A-Za-z0-9_]/.test(text[j]))j++;ts.push({t:"id",v:text.slice(i,j)});i=j;continue}
  const two=text.slice(i,i+2);if(["==","!=","<=",">=","&&","||"].includes(two)){ts.push({t:two});i+=2;continue}
- if("+-*/%(){}=<>!,.:".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
+ if("+-*/%(){}=<>!,.:;".includes(c)){ts.push({t:c});i++;continue}throw Error("Unsupported character "+c)}
  ts.push({t:"eof"});let p=0,steps=0,out="";
  const peek=()=>ts[p],eat=t=>peek().t===t?(p++,true):false,need=t=>{if(!eat(t))throw Error("Expected "+t+" near token "+p)};
  const str=v=>v.replace(/\$([A-Za-z_]\w*)/g,(_,k)=>env[k]===undefined?"":String(env[k])).replace(/\{([A-Za-z_]\w*)\}/g,(_,k)=>env[k]===undefined?"":String(env[k]));
