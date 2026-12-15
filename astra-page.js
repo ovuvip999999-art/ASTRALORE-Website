@@ -3,6 +3,9 @@
 (() => {
   const form = document.getElementById("astraForm");
   const input = document.getElementById("astraInput");
+  const charCount = document.getElementById("astraCharCount");
+  const MAX_USER_MESSAGE_CHARS = 80000;
+  if (input) input.maxLength = MAX_USER_MESSAGE_CHARS;
   const chat = document.getElementById("astraChat");
   const welcome = document.getElementById("astraWelcome");
   const suggestions = document.getElementById("astraSuggestions");
@@ -1865,7 +1868,12 @@ function renderAnswer(container, text) {
         return;
       }
     }
-    const message = text.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
+    const rawMessage = typeof text === "string" ? text : "";
+    if (rawMessage.length > MAX_USER_MESSAGE_CHARS) {
+      if (status) status.textContent = "MESSAGE TOO LONG · LIMIT IS 80,000 CHARACTERS";
+      return;
+    }
+    const message = rawMessage.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
     if (!message && !activeAttachment) return;
 
     // Do not send a document request until the authenticated cloud conversation is ready.
@@ -2322,6 +2330,11 @@ function renderAnswer(container, text) {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight, 168) + "px";
     input.style.overflowY = input.scrollHeight > 168 ? "auto" : "hidden";
+    if (charCount) {
+      const count = input.value.length;
+      charCount.textContent = count.toLocaleString() + " / 80,000 CHARACTERS";
+      charCount.setAttribute("aria-label", count.toLocaleString() + " of 80,000 characters");
+    }
   }
 
   input.addEventListener("input", resizeComposer);
