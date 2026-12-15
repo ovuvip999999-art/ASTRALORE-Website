@@ -970,6 +970,7 @@ function renderAnswer(container, text) {
       let pending = "";
       let streamedReply = "";
       let streamError = null;
+      let streamCompleted = false;
       while (true) {
         const { value, done } = await reader.read();
         if (done) break;
@@ -990,6 +991,7 @@ function renderAnswer(container, text) {
               if (typeof onToken === "function") onToken(streamedReply);
             } else if (event.type === "done" && event.metadata && typeof event.metadata === "object") {
               data = { ...event.metadata, reply: streamedReply };
+              streamCompleted = true;
             } else if (event.type === "error") {
               streamError = event.error || "ASTRA's response was interrupted.";
             }
@@ -1005,14 +1007,20 @@ function renderAnswer(container, text) {
           try {
             const event = JSON.parse(payload);
             if (event.type === "activity" && Array.isArray(event.items) && typeof onActivity === "function") onActivity(event.items);
-            if (event.type === "done" && event.metadata) data = { ...event.metadata, reply: streamedReply };
+            if (event.type === "done" && event.metadata) {
+              data = { ...event.metadata, reply: streamedReply };
+              streamCompleted = true;
+            }
             if (event.type === "error") streamError = event.error || "ASTRA's response was interrupted.";
           } catch {}
         }
       }
-      if (streamError) throw new Error(streamError);
-      if (!streamedReply.trim()) throw new Error("ASTRA returned an empty streamed response.");
-      data.reply = streamedReply;
+      if (!streamedReply.trim()) throw new Error(streamError || "ASTRA returned an empty streamed response.");
+      if (streamError || !streamCompleted) {
+        data = { ...data, reply: streamedReply, complete: false, continuationAvailable: true, interrupted: true, streamError };
+      } else {
+        data.reply = streamedReply;
+      }
     } else {
       data = await response.json().catch(() => ({}));
     }
