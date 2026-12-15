@@ -1128,9 +1128,12 @@ export default {
 
     if (!env.AI) return json({ error: "ASTRA's free AI service is not enabled on this Worker yet." }, 503, origin);
 
+    const messageReferencesDocument = /\\b(?:file|document|attachment|uploaded|spreadsheet|pdf|docx|csv|txt|markdown|worksheet|code in|this code|that code)\\b/i.test(message);
+    const browserHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const explicitFollowUpFromBrowser = isFollowUpMessage(message, browserHistory);
     let documentSource = "NO_DOCUMENT";
     let documentPersistenceStatus = validConversationId ? "NOT_FOUND" : "NO_CONVERSATION_ID";
-    if (validConversationId && !standaloneGreeting) {
+    if (validConversationId && !standaloneGreeting && (document || messageReferencesDocument || explicitFollowUpFromBrowser)) {
       try {
         const documentStore = createDocumentStore({
           baseUrl: env.SUPABASE_URL,
@@ -1156,7 +1159,7 @@ export default {
     // The selected cloud conversation in Supabase is the source of truth.
     // Do not rely only on browser-provided history: it can be stale or empty
     // after switching between saved conversations or restoring a session.
-    let conversationHistory = standaloneGreeting ? [] : (Array.isArray(body.history) ? body.history.slice(-12) : []);
+    let conversationHistory = standaloneGreeting ? [] : browserHistory;
     if (validConversationId && !standaloneGreeting) {
       const savedHistory = await loadActiveConversationHistory(
         env, authorization, authenticatedUser.id, conversationId, message
@@ -1164,6 +1167,9 @@ export default {
       if (savedHistory.length) conversationHistory = savedHistory;
     }
     const followUpUsesCurrentHistory = isFollowUpMessage(message, conversationHistory);
+    // Keep the active conversation only for explicit follow-ups. A new, self-contained
+    // question must not inherit an old attachment analysis or unrelated transcript.
+    if (!standaloneGreeting && !followUpUsesCurrentHistory) conversationHistory = [];
     archiveRows = standaloneGreeting || followUpUsesCurrentHistory
       ? []
       : await searchPriorMessages(env, authorization, authenticatedUser.id, message);
