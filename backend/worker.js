@@ -1398,13 +1398,14 @@ export default {
             try {
               emit({ type: "activity", items: toolActivity });
               const maxReplyChars = 80000;
-              const maxPasses = 8;
+              const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+              const maxPasses = longResponseRequested ? 8 : 1;
               const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
               let complete = false;
               let limitReached = false;
-              const baseMessages = messages.map((item, index) => index === 0
+              const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
                 ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
-                : item);
+                : item) : messages;
               const appendVisible = text => {
                 if (!text || reply.length >= maxReplyChars) return;
                 const safe = text.slice(0, maxReplyChars - reply.length);
@@ -1466,7 +1467,11 @@ export default {
                   try { await reader.cancel("ASTRA response character ceiling reached"); } catch {}
                 }
                 const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
-                if (markerMatch) {
+                if (!longResponseRequested) {
+                  appendVisible(markerTail);
+                  markerTail = "";
+                  complete = true;
+                } else if (markerMatch) {
                   appendVisible(markerTail.slice(0, markerMatch.index));
                   complete = !limitReached;
                 } else {
@@ -1547,12 +1552,13 @@ export default {
       }
       const maxReplyChars = 80000;
       const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
-      const baseMessages = messages.map((item, index) => index === 0
+      const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+      const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
         ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + "." }
-        : item);
+        : item) : messages;
       let reply = "";
       let complete = false;
-      for (let pass = 0; pass < 8 && !complete && reply.length < maxReplyChars; pass += 1) {
+      for (let pass = 0; pass < (longResponseRequested ? 8 : 1) && !complete && reply.length < maxReplyChars; pass += 1) {
         const passMessages = pass === 0 ? baseMessages : [
           ...baseMessages,
           { role: "assistant", content: reply },
@@ -1567,7 +1573,10 @@ export default {
         const passReply = extractReply(result);
         if (!passReply) break;
         const markerIndex = passReply.lastIndexOf(marker);
-        if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
+        if (!longResponseRequested) {
+          reply += passReply;
+          complete = true;
+        } else if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
           reply += passReply.slice(0, markerIndex);
           complete = true;
         } else reply += passReply;
