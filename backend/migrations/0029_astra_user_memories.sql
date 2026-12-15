@@ -16,6 +16,34 @@ create unique index if not exists astra_user_memories_user_text_unique
 create index if not exists astra_user_memories_user_updated_idx
   on public.astra_user_memories (user_id, updated_at desc);
 
+-- Enforce the per-account cap atomically, including concurrent chat requests.
+create or replace function public.astra_enforce_user_memory_limit()
+returns trigger
+language plpgsql
+set search_path = pg_catalog
+as $
+declare
+  memory_count integer;
+begin
+  perform pg_advisory_xact_lock(hashtextextended(new.user_id::text, 0));
+  select count(*) into memory_count
+    from public.astra_user_memories
+    where user_id = new.user_id;
+  if memory_count >= 40 then
+    raise exception 'ASTRA account memory limit reached'
+      using errcode = 'check_violation';
+  end if;
+  return new;
+end;
+$;
+
+revoke all on function public.astra_enforce_user_memory_limit() from public, anon, authenticated;
+
+drop trigger if exists astra_user_memories_limit on public.astra_user_memories;
+create trigger astra_user_memories_limit
+  before insert on public.astra_user_memories
+  for each row execute function public.astra_enforce_user_memory_limit();
+
 alter table public.astra_user_memories enable row level security;
 
 -- New public-schema tables are not automatically exposed on recent Supabase projects.
