@@ -121,15 +121,21 @@
     if (!cleaned.length) return listMemories();
 
     const { data: existingRows, error: readError } = await client.from("astra_user_memories")
-      .select("text").eq("user_id", user.id).limit(MAX_MEMORIES);
+      .select("text").eq("user_id", user.id)
+      .order("updated_at", { ascending: false }).limit(MAX_MEMORIES);
     if (readError) throw readError;
     const existing = new Set((existingRows || []).map(row => String(row.text).toLowerCase()));
+    let memoryCount = existing.size;
 
     for (const text of cleaned) {
       if (existing.has(text.toLowerCase())) continue;
+      // Enforce the same 40-item cap advertised by listMemories; never grow
+      // the account table without bound as new chats produce memory candidates.
+      if (memoryCount >= MAX_MEMORIES) break;
       const { error } = await client.from("astra_user_memories").insert({ user_id: user.id, text });
       // A concurrent duplicate insert is harmless; all other failures must be surfaced.
       if (error && error.code !== "23505") throw error;
+      if (!error) memoryCount++;
       existing.add(text.toLowerCase());
     }
     return listMemories();
