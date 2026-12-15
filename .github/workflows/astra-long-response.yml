@@ -1,0 +1,53 @@
+name: ASTRA long-response validation
+
+on:
+  push:
+    branches:
+      - feature/astra-core-ai-memory
+    paths:
+      - "backend/worker.js"
+      - "astra-page.js"
+      - ".github/workflows/astra-long-response.yml"
+  pull_request:
+    branches:
+      - feature/astra-workspace-2
+    paths:
+      - "backend/worker.js"
+      - "astra-page.js"
+      - ".github/workflows/astra-long-response.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          node --check backend/worker.js
+          node --check astra-page.js
+      - name: Verify long-response safeguards
+        run: |
+          node --input-type=module <<'NODE'
+          import fs from "node:fs";
+          import assert from "node:assert/strict";
+
+          const worker = fs.readFileSync("backend/worker.js", "utf8");
+          const page = fs.readFileSync("astra-page.js", "utf8");
+
+          assert.match(worker, /maxReplyChars = 80000/);
+          assert.match(worker, /max_completion_tokens: 4096/);
+          assert.match(worker, /maxPasses = 8/);
+          assert.match(worker, /continuationAvailable: !complete/);
+          assert.match(worker, /const budget = 120000/);
+          assert.doesNotMatch(worker, /content\.slice\(0, 1600\)/);
+          assert.doesNotMatch(worker, /max_tokens: document \? 2200 : 1200/);
+          assert.match(page, /RESPONSE INCOMPLETE/);
+
+          console.log("Long-response safeguards verified.");
+          NODE
