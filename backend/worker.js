@@ -753,7 +753,7 @@ export default {
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
-    const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\\s]*$/i.test(message);
+    const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
     const image = body.image && typeof body.image === "object" ? body.image : null;
     let document = body.document && typeof body.document === "object" ? body.document : null;
     if (standaloneGreeting) document = null;
