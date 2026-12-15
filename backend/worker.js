@@ -750,7 +750,9 @@ export default {
       return json({ error: "Invalid request." }, 400, origin);
     }
 
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+    const rawMessage = typeof body.message === "string" ? body.message : "";
+    if (rawMessage.length > 80000) return json({ error: "Your message exceeds ASTRA’s 80,000-character limit." }, 413, origin);
+    const message = rawMessage.trim();
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
