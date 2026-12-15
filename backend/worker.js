@@ -1399,7 +1399,7 @@ export default {
               let complete = false;
               let limitReached = false;
               const baseMessages = messages.map((item, index) => index === 0
-                ? { ...item, content: item.content + "\n\nLONG RESPONSE: Finish the complete answer and then append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
+                ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
                 : item);
               const appendVisible = text => {
                 if (!text || reply.length >= maxReplyChars) return;
@@ -1544,7 +1544,7 @@ export default {
       const maxReplyChars = 80000;
       const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
       const baseMessages = messages.map((item, index) => index === 0
-        ? { ...item, content: item.content + "\n\nLONG RESPONSE: Finish the complete answer and append this exact marker on its own final line: " + marker + "." }
+        ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + "." }
         : item);
       let reply = "";
       let complete = false;
