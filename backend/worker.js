@@ -1386,11 +1386,9 @@ export default {
         streamOwnsInferenceLease = true;
         let activeModelReader = null;
         const encoder = new TextEncoder();
-        const decoder = new TextDecoder();
         const streamBody = new ReadableStream({
           start(controller) {
             const pump = async () => {
-            let pending = "";
             let reply = "";
             const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
             try {
@@ -1460,6 +1458,9 @@ export default {
                 }
                 passPending += passDecoder.decode();
                 if (passPending.trim()) processFrame(passPending);
+                if (limitReached) {
+                  try { await reader.cancel("ASTRA response character ceiling reached"); } catch {}
+                }
                 const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
                 if (markerMatch) {
                   appendVisible(markerTail.slice(0, markerMatch.index));
@@ -1571,9 +1572,8 @@ export default {
       reply = reply.trimEnd();
       if (!reply) {
         console.log("ASTRA AI returned an unrecognised or empty result", {
-          keys: Object.keys(result ?? {}),
-          responseType: typeof result?.response,
-          choicesIsArray: Array.isArray(result?.choices)
+          responseLength: reply.length,
+          continuationComplete: complete
         });
         return json({ error: "ASTRA received an empty response. Please try again." }, 502, origin);
       }
