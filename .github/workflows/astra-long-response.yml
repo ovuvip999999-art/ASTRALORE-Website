@@ -42,7 +42,7 @@ jobs:
 
           assert.match(worker, /maxReplyChars = 80000/);
           assert.match(worker, /max_tokens: 4096/);
-          assert.match(worker, /maxPasses = 8/);
+          assert.match(worker, /const longResponseRequested =/);\n          assert.match(worker, /const maxPasses = longResponseRequested \\? 8 : 1;/);
           assert.match(worker, /continuationAvailable: !complete/);
           assert.match(worker, /const budget = 120000/);
           assert.doesNotMatch(worker, /content\.slice\(0, 1600\)/);
