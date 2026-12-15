@@ -6,6 +6,7 @@ on:
       - feature-astra-creative-skills
       - feature/astra-cloud-dashboard
       - feature/astra-workspace-2
+      - feature/astra-core-ai-memory
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"

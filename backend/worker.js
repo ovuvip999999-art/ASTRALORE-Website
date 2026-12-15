@@ -750,9 +750,15 @@ export default {
       return json({ error: "Invalid request." }, 400, origin);
     }
 
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+    const rawMessage = typeof body.message === "string" ? body.message : "";
+    if (rawMessage.length > 80000) return json({ error: "Your message exceeds ASTRA’s 80,000-character limit." }, 413, origin);
+    const message = rawMessage.trim();
+    // A standalone greeting starts a fresh conversational intent: do not revive
+    // an old attachment or unrelated history just because the conversation has one.
+    const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
     const image = body.image && typeof body.image === "object" ? body.image : null;
     let document = body.document && typeof body.document === "object" ? body.document : null;
+    if (standaloneGreeting) document = null;
     const documentAction = body.documentAction && typeof body.documentAction === "object" ? body.documentAction : null;
     const documentToSave = documentAction?.operation === "save" ? documentAction.document : null;
     const creativeAction = body.creativeAction && typeof body.creativeAction === "object" ? body.creativeAction : null;
@@ -1124,9 +1130,12 @@ export default {
 
     if (!env.AI) return json({ error: "ASTRA's free AI service is not enabled on this Worker yet." }, 503, origin);
 
+    const messageReferencesDocument = /\\b(?:file|document|attachment|uploaded|spreadsheet|pdf|docx|csv|txt|markdown|worksheet|code in|this code|that code)\\b/i.test(message);
+    const browserHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
+    const explicitFollowUpFromBrowser = isFollowUpMessage(message, browserHistory);
     let documentSource = "NO_DOCUMENT";
     let documentPersistenceStatus = validConversationId ? "NOT_FOUND" : "NO_CONVERSATION_ID";
-    if (validConversationId) {
+    if (validConversationId && !standaloneGreeting && (document || messageReferencesDocument || explicitFollowUpFromBrowser)) {
       try {
         const documentStore = createDocumentStore({
           baseUrl: env.SUPABASE_URL,
@@ -1152,15 +1161,18 @@ export default {
     // The selected cloud conversation in Supabase is the source of truth.
     // Do not rely only on browser-provided history: it can be stale or empty
     // after switching between saved conversations or restoring a session.
-    let conversationHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
-    if (validConversationId) {
+    let conversationHistory = standaloneGreeting ? [] : browserHistory;
+    if (validConversationId && !standaloneGreeting) {
       const savedHistory = await loadActiveConversationHistory(
         env, authorization, authenticatedUser.id, conversationId, message
       );
       if (savedHistory.length) conversationHistory = savedHistory;
     }
     const followUpUsesCurrentHistory = isFollowUpMessage(message, conversationHistory);
-    archiveRows = followUpUsesCurrentHistory
+    // Keep the active conversation only for explicit follow-ups. A new, self-contained
+    // question must not inherit an old attachment analysis or unrelated transcript.
+    if (!standaloneGreeting && !followUpUsesCurrentHistory) conversationHistory = [];
+    archiveRows = standaloneGreeting || followUpUsesCurrentHistory
       ? []
       : await searchPriorMessages(env, authorization, authenticatedUser.id, message);
     const skillLoad = await loadEnabledSkills(env, authorization, authenticatedUser.id);
@@ -1340,9 +1352,19 @@ export default {
       : userText;
     const messages = [
       { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext + toolCatalogContext },
-      ...history
-        .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-        .map(item => ({ role: item.role, content: item.content.slice(0, 1600) })),
+      ...(() => {
+        const budget = 120000;
+        let remaining = budget;
+        const selected = [];
+        for (let index = history.length - 1; index >= 0 && remaining > 0; index -= 1) {
+          const item = history[index];
+          if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string") continue;
+          const content = item.content.slice(-remaining);
+          selected.unshift({ role: item.role, content });
+          remaining -= content.length;
+        }
+        return selected;
+      })(),
       { role: "user", content: userContent }
     ];
 
@@ -1373,64 +1395,95 @@ export default {
 
     try {
       if (body.stream === true) {
-        const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-          messages,
-          max_tokens: document ? 2200 : 1200,
-          temperature: document ? 0.25 : 0.6,
-          stream: true,
-          chat_template_kwargs: { enable_thinking: false }
-        });
         streamOwnsInferenceLease = true;
         let activeModelReader = null;
         const encoder = new TextEncoder();
-        const decoder = new TextDecoder();
         const streamBody = new ReadableStream({
           start(controller) {
             const pump = async () => {
-            let pending = "";
             let reply = "";
             const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
             try {
               emit({ type: "activity", items: toolActivity });
-              const reader = modelStream.getReader();
-              activeModelReader = reader;
-              while (true) {
-                const { value, done } = await reader.read();
-                if (done) break;
-                pending += decoder.decode(value, { stream: true });
-                const frames = pending.split(/\r?\n\r?\n/);
-                pending = frames.pop() || "";
-                for (const frame of frames) {
+              const maxReplyChars = 80000;
+              const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+              const maxPasses = longResponseRequested ? 8 : 1;
+              const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+              let complete = false;
+              let limitReached = false;
+              const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
+                ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
+                : item) : messages;
+              const appendVisible = text => {
+                if (!text || reply.length >= maxReplyChars) return;
+                const safe = text.slice(0, maxReplyChars - reply.length);
+                reply += safe;
+                if (safe) emit({ type: "token", text: safe });
+                if (reply.length >= maxReplyChars) limitReached = true;
+              };
+              for (let pass = 0; pass < maxPasses && !complete && !limitReached; pass += 1) {
+                const passMessages = pass === 0 ? baseMessages : [
+                  ...baseMessages,
+                  { role: "assistant", content: reply },
+                  { role: "user", content: "Continue exactly where you stopped. Do not repeat any existing text. Finish the response and append this exact marker on its own final line: " + marker }
+                ];
+                const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                  messages: passMessages,
+                  max_tokens: 4096,
+                  temperature: document ? 0.25 : 0.6,
+                  stream: true,
+                  chat_template_kwargs: { enable_thinking: false }
+                });
+                const reader = modelStream.getReader();
+                activeModelReader = reader;
+                let markerTail = "";
+                const markerTailLength = marker.length + 8;
+                const acceptToken = token => {
+                  const combined = markerTail + token;
+                  if (combined.length > markerTailLength) {
+                    const safeLength = combined.length - markerTailLength;
+                    appendVisible(combined.slice(0, safeLength));
+                    markerTail = combined.slice(safeLength);
+                  } else markerTail = combined;
+                };
+                const processFrame = frame => {
                   for (const line of frame.split(/\r?\n/)) {
                     if (!line.startsWith("data:")) continue;
                     const payload = line.slice(5).trim();
                     if (!payload || payload === "[DONE]") continue;
-                    let part;
-                    try { part = JSON.parse(payload); } catch { continue; }
-                    const token = typeof part.response === "string"
-                      ? part.response
-                      : typeof part.choices?.[0]?.delta?.content === "string"
-                        ? part.choices[0].delta.content
-                        : "";
-                    if (token) {
-                      reply += token;
-                      emit({ type: "token", text: token });
-                    }
+                    try {
+                      const part = JSON.parse(payload);
+                      const token = typeof part.response === "string" ? part.response :
+                        typeof part.choices?.[0]?.delta?.content === "string" ? part.choices[0].delta.content : "";
+                      if (token) acceptToken(token);
+                    } catch {}
                   }
+                };
+                let passPending = "";
+                const passDecoder = new TextDecoder();
+                while (!limitReached) {
+                  const { value, done } = await reader.read();
+                  if (done) break;
+                  passPending += passDecoder.decode(value, { stream: true });
+                  const frames = passPending.split(/\r?\n\r?\n/);
+                  passPending = frames.pop() || "";
+                  for (const frame of frames) processFrame(frame);
                 }
-              }
-              pending += decoder.decode();
-              if (pending.trim()) {
-                for (const line of pending.split(/\r?\n/)) {
-                  if (!line.startsWith("data:")) continue;
-                  const payload = line.slice(5).trim();
-                  if (!payload || payload === "[DONE]") continue;
-                  try {
-                    const part = JSON.parse(payload);
-                    const token = typeof part.response === "string" ? part.response :
-                      typeof part.choices?.[0]?.delta?.content === "string" ? part.choices[0].delta.content : "";
-                    if (token) { reply += token; emit({ type: "token", text: token }); }
-                  } catch {}
+                passPending += passDecoder.decode();
+                if (passPending.trim()) processFrame(passPending);
+                if (limitReached) {
+                  try { await reader.cancel("ASTRA response character ceiling reached"); } catch {}
+                }
+                const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
+                if (!longResponseRequested) {
+                  appendVisible(markerTail);
+                  markerTail = "";
+                  complete = true;
+                } else if (markerMatch) {
+                  appendVisible(markerTail.slice(0, markerMatch.index));
+                  complete = !limitReached;
+                } else {
+                  appendVisible(markerTail);
                 }
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
@@ -1460,6 +1513,9 @@ export default {
               }
               emit({ type: "done", metadata: {
                 activity: toolActivity,
+                complete,
+                continuationAvailable: !complete,
+                responseLimitReached: limitReached,
                 memoryUpdates,
                 cloudMemoryUsed: archiveRows.length > 0,
                 documentContextAvailable: Boolean(document),
@@ -1502,19 +1558,43 @@ export default {
           }
         });
       }
-      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-        messages,
-        max_tokens: document ? 2200 : 1200,
-        temperature: document ? 0.25 : 0.6,
-        chat_template_kwargs: { enable_thinking: false }
-      });
-
-      const reply = extractReply(result);
+      const maxReplyChars = 80000;
+      const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+      const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+      const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
+        ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + "." }
+        : item) : messages;
+      let reply = "";
+      let complete = false;
+      for (let pass = 0; pass < (longResponseRequested ? 8 : 1) && !complete && reply.length < maxReplyChars; pass += 1) {
+        const passMessages = pass === 0 ? baseMessages : [
+          ...baseMessages,
+          { role: "assistant", content: reply },
+          { role: "user", content: "Continue exactly where you stopped without repeating text. Finish the answer and append this exact marker on its own final line: " + marker }
+        ];
+        const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+          messages: passMessages,
+          max_tokens: 4096,
+          temperature: document ? 0.25 : 0.6,
+          chat_template_kwargs: { enable_thinking: false }
+        });
+        const passReply = extractReply(result);
+        if (!passReply) break;
+        const markerIndex = passReply.lastIndexOf(marker);
+        if (!longResponseRequested) {
+          reply += passReply;
+          complete = true;
+        } else if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
+          reply += passReply.slice(0, markerIndex);
+          complete = true;
+        } else reply += passReply;
+        if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);
+      }
+      reply = reply.trimEnd();
       if (!reply) {
         console.log("ASTRA AI returned an unrecognised or empty result", {
-          keys: Object.keys(result ?? {}),
-          responseType: typeof result?.response,
-          choicesIsArray: Array.isArray(result?.choices)
+          responseLength: reply.length,
+          continuationComplete: complete
         });
         return json({ error: "ASTRA received an empty response. Please try again." }, 502, origin);
       }
@@ -1557,6 +1637,9 @@ export default {
 
       return json({
         reply,
+        complete,
+        continuationAvailable: !complete,
+        responseLimitReached: reply.length >= maxReplyChars,
         activity: toolActivity,
         memoryUpdates,
         cloudMemoryUsed: archiveRows.length > 0,
