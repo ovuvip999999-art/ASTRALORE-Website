@@ -1340,9 +1340,19 @@ export default {
       : userText;
     const messages = [
       { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext + toolCatalogContext },
-      ...history
-        .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-        .map(item => ({ role: item.role, content: item.content.slice(0, 1600) })),
+      ...(() => {
+        const budget = 120000;
+        let remaining = budget;
+        const selected = [];
+        for (let index = history.length - 1; index >= 0 && remaining > 0; index -= 1) {
+          const item = history[index];
+          if (!item || !["user", "assistant"].includes(item.role) || typeof item.content !== "string") continue;
+          const content = item.content.slice(-remaining);
+          selected.unshift({ role: item.role, content });
+          remaining -= content.length;
+        }
+        return selected;
+      })(),
       { role: "user", content: userContent }
     ];
 
@@ -1373,13 +1383,6 @@ export default {
 
     try {
       if (body.stream === true) {
-        const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-          messages,
-          max_tokens: document ? 2200 : 1200,
-          temperature: document ? 0.25 : 0.6,
-          stream: true,
-          chat_template_kwargs: { enable_thinking: false }
-        });
         streamOwnsInferenceLease = true;
         let activeModelReader = null;
         const encoder = new TextEncoder();
@@ -1392,9 +1395,80 @@ export default {
             const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
             try {
               emit({ type: "activity", items: toolActivity });
-              const reader = modelStream.getReader();
-              activeModelReader = reader;
-              while (true) {
+              const maxReplyChars = 80000;
+              const maxPasses = 8;
+              const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+              let complete = false;
+              let limitReached = false;
+              const baseMessages = messages.map((item, index) => index === 0
+                ? { ...item, content: item.content + "\n\nLONG RESPONSE: Finish the complete answer and then append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
+                : item);
+              const appendVisible = text => {
+                if (!text || reply.length >= maxReplyChars) return;
+                const safe = text.slice(0, maxReplyChars - reply.length);
+                reply += safe;
+                if (safe) emit({ type: "token", text: safe });
+                if (reply.length >= maxReplyChars) limitReached = true;
+              };
+              for (let pass = 0; pass < maxPasses && !complete && !limitReached; pass += 1) {
+                const passMessages = pass === 0 ? baseMessages : [
+                  ...baseMessages,
+                  { role: "assistant", content: reply },
+                  { role: "user", content: "Continue exactly where you stopped. Do not repeat any existing text. Finish the response and append this exact marker on its own final line: " + marker }
+                ];
+                const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                  messages: passMessages,
+                  max_completion_tokens: 4096,
+                  temperature: document ? 0.25 : 0.6,
+                  stream: true,
+                  chat_template_kwargs: { enable_thinking: false }
+                });
+                const reader = modelStream.getReader();
+                activeModelReader = reader;
+                let markerTail = "";
+                const markerTailLength = marker.length + 8;
+                const acceptToken = token => {
+                  const combined = markerTail + token;
+                  if (combined.length > markerTailLength) {
+                    const safeLength = combined.length - markerTailLength;
+                    appendVisible(combined.slice(0, safeLength));
+                    markerTail = combined.slice(safeLength);
+                  } else markerTail = combined;
+                };
+                const processFrame = frame => {
+                  for (const line of frame.split(/\r?\n/)) {
+                    if (!line.startsWith("data:")) continue;
+                    const payload = line.slice(5).trim();
+                    if (!payload || payload === "[DONE]") continue;
+                    try {
+                      const part = JSON.parse(payload);
+                      const token = typeof part.response === "string" ? part.response :
+                        typeof part.choices?.[0]?.delta?.content === "string" ? part.choices[0].delta.content : "";
+                      if (token) acceptToken(token);
+                    } catch {}
+                  }
+                };
+                let passPending = "";
+                const passDecoder = new TextDecoder();
+                while (!limitReached) {
+                  const { value, done } = await reader.read();
+                  if (done) break;
+                  passPending += passDecoder.decode(value, { stream: true });
+                  const frames = passPending.split(/\r?\n\r?\n/);
+                  passPending = frames.pop() || "";
+                  for (const frame of frames) processFrame(frame);
+                }
+                passPending += passDecoder.decode();
+                if (passPending.trim()) processFrame(passPending);
+                const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
+                if (markerMatch) {
+                  appendVisible(markerTail.slice(0, markerMatch.index));
+                  complete = true;
+                } else {
+                  appendVisible(markerTail);
+                }
+              }
+              if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
                 const { value, done } = await reader.read();
                 if (done) break;
                 pending += decoder.decode(value, { stream: true });
@@ -1460,6 +1534,9 @@ export default {
               }
               emit({ type: "done", metadata: {
                 activity: toolActivity,
+                complete,
+                continuationAvailable: !complete,
+                responseLimitReached: limitReached,
                 memoryUpdates,
                 cloudMemoryUsed: archiveRows.length > 0,
                 documentContextAvailable: Boolean(document),
@@ -1502,14 +1579,35 @@ export default {
           }
         });
       }
-      const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-        messages,
-        max_tokens: document ? 2200 : 1200,
-        temperature: document ? 0.25 : 0.6,
-        chat_template_kwargs: { enable_thinking: false }
-      });
-
-      const reply = extractReply(result);
+      const maxReplyChars = 80000;
+      const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+      const baseMessages = messages.map((item, index) => index === 0
+        ? { ...item, content: item.content + "\n\nLONG RESPONSE: Finish the complete answer and append this exact marker on its own final line: " + marker + "." }
+        : item);
+      let reply = "";
+      let complete = false;
+      for (let pass = 0; pass < 8 && !complete && reply.length < maxReplyChars; pass += 1) {
+        const passMessages = pass === 0 ? baseMessages : [
+          ...baseMessages,
+          { role: "assistant", content: reply },
+          { role: "user", content: "Continue exactly where you stopped without repeating text. Finish the answer and append this exact marker on its own final line: " + marker }
+        ];
+        const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+          messages: passMessages,
+          max_completion_tokens: 4096,
+          temperature: document ? 0.25 : 0.6,
+          chat_template_kwargs: { enable_thinking: false }
+        });
+        const passReply = extractReply(result);
+        if (!passReply) break;
+        const markerIndex = passReply.lastIndexOf(marker);
+        if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
+          reply += passReply.slice(0, markerIndex);
+          complete = true;
+        } else reply += passReply;
+        if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);
+      }
+      reply = reply.trimEnd();
       if (!reply) {
         console.log("ASTRA AI returned an unrecognised or empty result", {
           keys: Object.keys(result ?? {}),
@@ -1557,6 +1655,9 @@ export default {
 
       return json({
         reply,
+        complete,
+        continuationAvailable: !complete,
+        responseLimitReached: reply.length >= maxReplyChars,
         activity: toolActivity,
         memoryUpdates,
         cloudMemoryUsed: archiveRows.length > 0,
