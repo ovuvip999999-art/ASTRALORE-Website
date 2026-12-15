@@ -493,20 +493,27 @@ button, a {
   box-shadow: 0 0 30px #8a65e533;
 }
 
-.astra-composer input {
+.astra-composer input,
+.astra-composer textarea {
   min-width: 0;
   flex: 1;
-  height: 55px;
-  padding: 0 17px;
+  min-height: 55px;
+  max-height: 168px;
+  padding: 15px 17px;
   border: 0;
   outline: none;
   background: transparent;
   color: white;
+  font: inherit;
   font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
   cursor: text;
 }
 
-.astra-composer input::placeholder {
+.astra-composer input::placeholder,
+.astra-composer textarea::placeholder {
   color: #89829e;
 }
 
@@ -528,7 +535,8 @@ button, a {
 }
 
 .astra-composer button:disabled,
-.astra-composer input:disabled {
+.astra-composer input:disabled,
+.astra-composer textarea:disabled {
   opacity: .5;
   cursor: wait;
 }
