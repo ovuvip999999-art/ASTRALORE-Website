@@ -1463,48 +1463,9 @@ export default {
                 const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
                 if (markerMatch) {
                   appendVisible(markerTail.slice(0, markerMatch.index));
-                  complete = true;
+                  complete = !limitReached;
                 } else {
                   appendVisible(markerTail);
-                }
-              }
-              if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
-                const { value, done } = await reader.read();
-                if (done) break;
-                pending += decoder.decode(value, { stream: true });
-                const frames = pending.split(/\r?\n\r?\n/);
-                pending = frames.pop() || "";
-                for (const frame of frames) {
-                  for (const line of frame.split(/\r?\n/)) {
-                    if (!line.startsWith("data:")) continue;
-                    const payload = line.slice(5).trim();
-                    if (!payload || payload === "[DONE]") continue;
-                    let part;
-                    try { part = JSON.parse(payload); } catch { continue; }
-                    const token = typeof part.response === "string"
-                      ? part.response
-                      : typeof part.choices?.[0]?.delta?.content === "string"
-                        ? part.choices[0].delta.content
-                        : "";
-                    if (token) {
-                      reply += token;
-                      emit({ type: "token", text: token });
-                    }
-                  }
-                }
-              }
-              pending += decoder.decode();
-              if (pending.trim()) {
-                for (const line of pending.split(/\r?\n/)) {
-                  if (!line.startsWith("data:")) continue;
-                  const payload = line.slice(5).trim();
-                  if (!payload || payload === "[DONE]") continue;
-                  try {
-                    const part = JSON.parse(payload);
-                    const token = typeof part.response === "string" ? part.response :
-                      typeof part.choices?.[0]?.delta?.content === "string" ? part.choices[0].delta.content : "";
-                    if (token) { reply += token; emit({ type: "token", text: token }); }
-                  } catch {}
                 }
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
