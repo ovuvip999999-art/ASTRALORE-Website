@@ -1416,7 +1416,7 @@ export default {
                 ];
                 const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
                   messages: passMessages,
-                  max_completion_tokens: 4096,
+                  max_tokens: 4096,
                   temperature: document ? 0.25 : 0.6,
                   stream: true,
                   chat_template_kwargs: { enable_thinking: false }
@@ -1556,7 +1556,7 @@ export default {
         ];
         const result = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
           messages: passMessages,
-          max_completion_tokens: 4096,
+          max_tokens: 4096,
           temperature: document ? 0.25 : 0.6,
           chat_template_kwargs: { enable_thinking: false }
         });
