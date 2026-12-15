@@ -208,11 +208,11 @@
 
   <dialog class="astra-memory-dialog" id="astraMemoryDialog" aria-labelledby="astraMemoryTitle">
     <form method="dialog" class="memory-dialog-head">
-      <div><span class="memory-dialog-kicker">YOUR DEVICE · PRIVATE TO THIS BROWSER</span><h2 id="astraMemoryTitle">ASTRA MEMORY</h2></div>
+      <div><span class="memory-dialog-kicker">PRIVATE · ACCOUNT OR DEVICE</span><h2 id="astraMemoryTitle">ASTRA MEMORY</h2></div>
       <button class="memory-dialog-close" aria-label="Close memory">×</button>
     </form>
-    <p class="memory-privacy-note">ASTRA automatically saves useful, non-sensitive details from your conversations—such as ongoing projects, preferences and goals. Memories stay on this device. Review or remove anything below. Your recent chat history is kept on this device until you start a new chat or clear browser data. Do not share passwords or highly sensitive information in chat.</p>
-    <div class="memory-auto-status">✦ AUTOMATIC MEMORY IS ON · DEVICE ONLY</div>
+    <p class="memory-privacy-note">ASTRA automatically saves useful, non-sensitive details from your conversations—such as ongoing projects, preferences and goals. When signed in, memories are stored in your account and sync across devices; when signed out, they stay on this device. Review or remove anything below. Do not share passwords or highly sensitive information in chat.</p>
+    <div class="memory-auto-status">✦ AUTOMATIC MEMORY · ACCOUNT SYNC WHEN SIGNED IN</div>
     <p id="astraMemoryNotice" class="memory-notice" aria-live="polite"></p>
     <div id="astraMemoryList" class="astra-memory-list"></div>
     <button type="button" id="astraClearMemories" class="memory-clear-button">DELETE ALL MEMORIES</button>
@@ -404,7 +404,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="astra-config.js"></script>
   <script src="astra-cloud-auth.js"></script>
-  <script src="astra-cloud-store.js"></script>
+  <script src="astra-cloud-store.js?v=2.0"></script>
   <script src="astra-skills.js"></script>
   <script src="astra-creative-studio.js"></script>
   <script src="astra-memory.js"></script>
@@ -413,7 +413,7 @@
   <script src="astra-voice.js?v=11.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=29.7"></script>
+  <script src="astra-page.js?v=29.8"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
