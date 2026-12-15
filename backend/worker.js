@@ -751,8 +751,12 @@ export default {
     }
 
     const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+    // A standalone greeting starts a fresh conversational intent: do not revive
+    // an old attachment or unrelated history just because the conversation has one.
+    const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\\s]*$/i.test(message);
     const image = body.image && typeof body.image === "object" ? body.image : null;
     let document = body.document && typeof body.document === "object" ? body.document : null;
+    if (standaloneGreeting) document = null;
     const documentAction = body.documentAction && typeof body.documentAction === "object" ? body.documentAction : null;
     const documentToSave = documentAction?.operation === "save" ? documentAction.document : null;
     const creativeAction = body.creativeAction && typeof body.creativeAction === "object" ? body.creativeAction : null;
@@ -1126,7 +1130,7 @@ export default {
 
     let documentSource = "NO_DOCUMENT";
     let documentPersistenceStatus = validConversationId ? "NOT_FOUND" : "NO_CONVERSATION_ID";
-    if (validConversationId) {
+    if (validConversationId && !standaloneGreeting) {
       try {
         const documentStore = createDocumentStore({
           baseUrl: env.SUPABASE_URL,
@@ -1152,15 +1156,15 @@ export default {
     // The selected cloud conversation in Supabase is the source of truth.
     // Do not rely only on browser-provided history: it can be stale or empty
     // after switching between saved conversations or restoring a session.
-    let conversationHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
-    if (validConversationId) {
+    let conversationHistory = standaloneGreeting ? [] : (Array.isArray(body.history) ? body.history.slice(-12) : []);
+    if (validConversationId && !standaloneGreeting) {
       const savedHistory = await loadActiveConversationHistory(
         env, authorization, authenticatedUser.id, conversationId, message
       );
       if (savedHistory.length) conversationHistory = savedHistory;
     }
     const followUpUsesCurrentHistory = isFollowUpMessage(message, conversationHistory);
-    archiveRows = followUpUsesCurrentHistory
+    archiveRows = standaloneGreeting || followUpUsesCurrentHistory
       ? []
       : await searchPriorMessages(env, authorization, authenticatedUser.id, message);
     const skillLoad = await loadEnabledSkills(env, authorization, authenticatedUser.id);
