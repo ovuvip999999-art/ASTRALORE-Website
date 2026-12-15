@@ -3,7 +3,6 @@ name: Build ASTRA Android APK
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
     paths:
       - "android/**"
       - ".github/workflows/build-astra-android.yml"
@@ -20,10 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out ASTRA feature source
+      - name: Check out pull request source
         uses: actions/checkout@v4
-        with:
-          ref: feature/astra-creative-skills
 
       - name: Set up Java
         uses: actions/setup-java@v4
