@@ -2025,6 +2025,12 @@ function renderAnswer(container, text) {
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
       let reply = typeof data.reply === "string" ? data.reply : "";
+      if (data.complete === false) {
+        const reason = data.responseLimitReached
+          ? "ASTRA reached its 80,000-character response ceiling."
+          : "ASTRA could not finish all continuation rounds.";
+        reply += "\n\n⚠️ RESPONSE INCOMPLETE — " + reason + " The text above is preserved; ask ASTRA to continue from the last point.";
+      }
       let completedQueueAsset = null;
       let queueEnvelope = data.queueJob || null;
       if (data.queueRequest) {
