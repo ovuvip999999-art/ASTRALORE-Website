@@ -41,7 +41,7 @@ jobs:
           const page = fs.readFileSync("astra-page.js", "utf8");
 
           assert.match(worker, /maxReplyChars = 80000/);
-          assert.match(worker, /max_completion_tokens: 4096/);
+          assert.match(worker, /max_tokens: 4096/);
           assert.match(worker, /maxPasses = 8/);
           assert.match(worker, /continuationAvailable: !complete/);
           assert.match(worker, /const budget = 120000/);
