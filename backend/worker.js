@@ -777,7 +777,7 @@ function createExternalToolHandlers(env, userId) {
       accessToken => searchMicrosoftMail({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
     microsoftCalendarEvents: (input, signal) => run("microsoft", "Calendars.Read",
       accessToken => listMicrosoftCalendarEvents({ accessToken, maxResults: input.maxResults, signal }), signal),
-    oneDriveSearch: (input, signal) => run("microsoft", "Files.Read.All",
+    oneDriveSearch: (input, signal) => run("microsoft", "Files.Read",
       accessToken => searchOneDriveFiles({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
     notionSearch: (input, signal) => run("notion", "workspace.read",
       accessToken => searchNotionPages({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
