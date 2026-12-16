@@ -245,20 +245,15 @@
   }
 
   function appendInline(parent, text) {
-    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`/g;
+    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|\*(.+?)\*|`([^`]+)`/g;
     const source = String(text);
     let lastIndex = 0;
     let match;
-
     while ((match = pattern.exec(source)) !== null) {
-      parent.appendChild(
-        document.createTextNode(source.slice(lastIndex, match.index))
-      );
-
+      parent.appendChild(document.createTextNode(source.slice(lastIndex, match.index)));
       if (match[1] && match[2]) {
         try {
           const url = new URL(match[2]);
-
           if (url.protocol === "https:" || url.protocol === "http:") {
             const link = document.createElement("a");
             link.href = url.href;
@@ -266,225 +261,199 @@
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             parent.appendChild(link);
-          } else {
-            parent.appendChild(document.createTextNode(match[0]));
-          }
-        } catch {
-          parent.appendChild(document.createTextNode(match[0]));
-        }
+          } else parent.appendChild(document.createTextNode(match[0]));
+        } catch { parent.appendChild(document.createTextNode(match[0])); }
       } else if (match[3]) {
         const strong = document.createElement("strong");
         strong.textContent = match[3];
         parent.appendChild(strong);
       } else if (match[4]) {
-        const italic = document.createElement("em");
-        italic.textContent = match[4];
-        parent.appendChild(italic);
+        const deleted = document.createElement("del");
+        deleted.textContent = match[4];
+        parent.appendChild(deleted);
       } else if (match[5]) {
+        const italic = document.createElement("em");
+        italic.textContent = match[5];
+        parent.appendChild(italic);
+      } else if (match[6]) {
         const code = document.createElement("code");
-        code.textContent = match[5];
+        code.textContent = match[6];
         parent.appendChild(code);
       }
-
       lastIndex = pattern.lastIndex;
     }
-
-    parent.appendChild(
-      document.createTextNode(source.slice(lastIndex))
-    );
+    parent.appendChild(document.createTextNode(source.slice(lastIndex)));
   }
 
- 
-function renderAnswer(container, text) {
-  const lines = String(text)
-    .replace(/\r\n?/g, "\n")
-    .split("\n");
-
-  let list = null;
+  function renderAnswer(container, text) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  let listStack = [];
   let table = null;
+  let quote = null;
   let codeLines = null;
   let codeLanguage = "";
+  let fenceMarker = "";
 
-  function resetBlocks() {
-    list = null;
-    table = null;
-  }
-
-  function getFence(line) {
-    const normalized = line.trim().replace(/\\+(?=`)/g, "");
-    const match = normalized.match(/^(`{3,}|~~~)\s*([a-zA-Z0-9_+#.-]*)\s*$/);
-
-    return match
-      ? { marker: match[1], language: match[2] || "" }
-      : null;
-  }
+  const resetLists = () => { listStack = []; };
+  const closeQuote = () => { quote = null; };
+  const getFence = line => {
+    const match = line.trim().match(/^(`{3,}|~{3,})\s*([a-zA-Z0-9_+#.-]*)\s*$/);
+    return match ? { marker: match[1][0], length: match[1].length, language: match[2] || "" } : null;
+  };
+  const splitTableRow = line => {
+    let value = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    const cells = [];
+    let cell = "", escaped = false;
+    for (const char of value) {
+      if (char === "|" && !escaped) { cells.push(cell.trim()); cell = ""; }
+      else { cell += char; escaped = char === "\\" && !escaped; if (char !== "\\") escaped = false; }
+    }
+    cells.push(cell.trim());
+    return cells;
+  };
+  const isTableDivider = line => splitTableRow(line).length > 1 &&
+    splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
-    const wrapper = document.createElement("div");
+    const wrapper = document.createElement("section");
     wrapper.className = "astra-code-block";
-
     const toolbar = document.createElement("div");
     toolbar.className = "astra-code-toolbar";
-
     const label = document.createElement("span");
     label.className = "astra-code-language";
     label.textContent = codeLanguage || "CODE";
-
     const copyButton = document.createElement("button");
     copyButton.type = "button";
     copyButton.className = "astra-copy-code";
-    copyButton.textContent = "Copy code";
-
+    copyButton.textContent = "Copy";
     const pre = document.createElement("pre");
     const code = document.createElement("code");
-
-    code.className = codeLanguage
-      ? "language-" + codeLanguage.toLowerCase().replace(/[^a-z0-9_-]/g, "")
-      : "";
-
+    code.className = codeLanguage ? "language-" + codeLanguage.toLowerCase().replace(/[^a-z0-9_-]/g, "") : "";
     const cleanCode = codeLines.join("\n")
-  .replace(/\\+(?=<\/?[A-Za-z!])/g, "")
-  .replace(/\\+(?=<!DOCTYPE)/gi, "")
-  .replace(/\\+(?=```)/g, "")
-  .replace(/&lt;/gi, "<")
-  .replace(/&gt;/gi, ">")
-  .replace(/&#x20;/gi, " ")
-  .replace(/&#39;/gi, "'")
-  .replace(/&quot;/gi, '"');
-
+      .replace(/\\+(?=<\/?[A-Za-z!])/g, "")
+      .replace(/\\+(?=<!DOCTYPE)/gi, "")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+      .replace(/&#x20;/gi, " ").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"');
     code.textContent = cleanCode;
-
     copyButton.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(cleanCode);
-        copyButton.textContent = "Copied!";
-      } catch {
-        copyButton.textContent = "Copy unavailable";
-      }
+        copyButton.textContent = "Copied";
+      } catch { copyButton.textContent = "Copy unavailable"; }
+      window.setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = "Copy"; }, 1800);
     });
-
-    toolbar.appendChild(label);
-    toolbar.appendChild(copyButton);
+    toolbar.append(label, copyButton);
     pre.appendChild(code);
-    wrapper.appendChild(toolbar);
-    wrapper.appendChild(pre);
+    wrapper.append(toolbar, pre);
     container.appendChild(wrapper);
-
     codeLines = null;
     codeLanguage = "";
+    fenceMarker = "";
   }
 
-  lines.forEach(line => {
+  function appendTableRow(cells, header = false) {
+    if (!table) {
+      table = document.createElement("div");
+      table.className = "astra-table-wrap";
+      const tableElement = document.createElement("table");
+      table.appendChild(tableElement);
+      container.appendChild(table);
+    }
+    const tableElement = table.querySelector("table");
+    const row = document.createElement("tr");
+    cells.forEach(value => {
+      const cell = document.createElement(header ? "th" : "td");
+      appendInline(cell, value.replace(/\\\|/g, "|"));
+      row.appendChild(cell);
+    });
+    (header ? (tableElement.createTHead() || tableElement.tHead) : (tableElement.tBodies[0] || tableElement.createTBody())).appendChild(row);
+  }
+
+  lines.forEach((line, index) => {
     const trimmed = line.trim();
     const fence = getFence(line);
-
-    // Code fence detection
-    if (fence) {
-      resetBlocks();
-
-      if (codeLines === null) {
-        codeLines = [];
-        codeLanguage = fence.language;
-      } else {
-        finishCodeBlock();
-      }
-
-      return;
-    }
-
-    // Preserve every line inside code blocks
     if (codeLines !== null) {
-      codeLines.push(line);
+      if (fence && fence.marker === fenceMarker && fence.length >= 3) finishCodeBlock();
+      else codeLines.push(line);
       return;
     }
-
-    if (!trimmed) {
-      resetBlocks();
+    if (fence) {
+      resetLists(); table = null; closeQuote();
+      codeLines = []; codeLanguage = fence.language; fenceMarker = fence.marker;
       return;
     }
+    if (!trimmed) { resetLists(); table = null; closeQuote(); return; }
+    const cleanLine = trimmed.replace(/\\+(?=`|<|>)/g, "").replace(/^\\#/g, "#");
 
-    // Clean escaped Markdown outside code blocks
-    const cleanLine = trimmed
-      .replace(/\\+(?=`|<|>)/g, "")
-      .replace(/^\\#/g, "#");
+    if (index + 1 < lines.length && cleanLine.includes("|") && isTableDivider(lines[index + 1])) {
+      resetLists(); closeQuote(); table = null;
+      appendTableRow(splitTableRow(cleanLine), true);
+      return;
+    }
+    if (table && cleanLine.includes("|") && !isTableDivider(cleanLine)) {
+      appendTableRow(splitTableRow(cleanLine));
+      return;
+    }
+    table = null;
 
     const heading = cleanLine.match(/^(#{1,6})\s+(.+)$/);
-
     if (heading) {
-      resetBlocks();
-
-      const h = document.createElement("h" + Math.min(6, heading[1].length));
+      resetLists(); closeQuote();
+      const level = Math.min(6, heading[1].length);
+      const h = document.createElement("h" + level);
+      h.className = "astra-answer-heading astra-answer-heading-" + level;
       appendInline(h, heading[2]);
       container.appendChild(h);
       return;
     }
 
-    if (cleanLine.includes("|")) {
-      const cells = cleanLine
-        .replace(/^\|/, "")
-        .replace(/\|$/, "")
-        .split("|")
-        .map(cell => cell.trim());
-
-      if (cells.length && cells.every(cell => /^:?-{3,}:?$/.test(cell))) {
-        return;
-      }
-
-      if (cells.length > 1) {
-        if (!table) {
-          table = document.createElement("table");
-          container.appendChild(table);
-        }
-
-        const row = document.createElement("tr");
-
-        cells.forEach(cell => {
-          const element = document.createElement("td");
-          appendInline(element, cell);
-          row.appendChild(element);
-        });
-
-        table.appendChild(row);
-        list = null;
-        return;
-      }
+    const quoteLine = cleanLine.match(/^>\s?(.*)$/);
+    if (quoteLine) {
+      resetLists();
+      if (!quote) { quote = document.createElement("blockquote"); quote.className = "astra-answer-quote"; container.appendChild(quote); }
+      const p = document.createElement("p"); appendInline(p, quoteLine[1]); quote.appendChild(p);
+      return;
     }
+    closeQuote();
 
-    table = null;
-
-    const bullet = cleanLine.match(/^[-*]\s+(.+)$/);
-    const numbered = cleanLine.match(/^\d+[.)]\s+(.+)$/);
-
-    if (bullet || numbered) {
-      const type = bullet ? "ul" : "ol";
-
-      if (!list || list.tagName.toLowerCase() !== type) {
-        list = document.createElement(type);
-        container.appendChild(list);
+    const bullet = cleanLine.match(/^([-*+] )(.+)$/);
+    const numbered = cleanLine.match(/^(\s*)(\d+)[.)]\s+(.+)$/);
+    const task = cleanLine.match(/^[-*+]\s+\[([ xX])\]\s+(.+)$/);
+    if (bullet || numbered || task) {
+      const indent = Math.min(6, Math.floor((line.match(/^\s*/) || [""])[0].length / 2));
+      const type = numbered ? "ol" : "ul";
+      while (listStack.length > indent + 1) listStack.pop();
+      if (!listStack[indent] || listStack[indent].type !== type) {
+        listStack.length = indent;
+        const listElement = document.createElement(type);
+        if (numbered && Number(numbered[2]) !== 1) listElement.start = Number(numbered[2]);
+        if (indent > 0 && listStack[indent - 1]?.lastItem) listStack[indent - 1].lastItem.appendChild(listElement);
+        else container.appendChild(listElement);
+        listStack[indent] = { type, element: listElement, lastItem: null };
       }
-
       const item = document.createElement("li");
-      appendInline(item, (bullet || numbered)[1]);
-      list.appendChild(item);
+      if (task) {
+        item.className = "astra-task-item";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox"; checkbox.disabled = true; checkbox.checked = task[1].toLowerCase() === "x";
+        checkbox.setAttribute("aria-label", checkbox.checked ? "Completed task" : "Incomplete task");
+        item.append(checkbox, document.createTextNode(" "));
+        appendInline(item, task[2]);
+      } else appendInline(item, numbered ? numbered[3] : (bullet || [])[2]);
+      listStack[indent].element.appendChild(item);
+      listStack[indent].lastItem = item;
       return;
     }
+    resetLists();
 
-    list = null;
-
-    if (/^([-*_])\1{2,}$/.test(cleanLine)) {
-      container.appendChild(document.createElement("hr"));
-      return;
-    }
-
+    if (/^([-*_])\1{2,}$/.test(cleanLine)) { closeQuote(); container.appendChild(document.createElement("hr")); return; }
     const paragraph = document.createElement("p");
+    paragraph.className = "astra-answer-paragraph";
     appendInline(paragraph, cleanLine);
     container.appendChild(paragraph);
   });
 
-  // Handle code blocks without a closing fence
-  if (codeLines !== null) {
-    finishCodeBlock();
-  }
+  if (codeLines !== null) finishCodeBlock();
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(container, {
@@ -497,9 +466,7 @@ function renderAnswer(container, text) {
         throwOnError: false,
         ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
       });
-    } catch (error) {
-      console.warn("ASTRA math rendering unavailable", error);
-    }
+    } catch (error) { console.warn("ASTRA math rendering unavailable", error); }
   }
 }
 
