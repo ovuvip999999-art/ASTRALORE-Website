@@ -1284,8 +1284,9 @@ export default {
     const initialToolIntents = createDeterministicToolPlan({ searchRequested: false, query: message }).steps;
     const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
     const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
+    const mapsRequested = initialToolIntents.some(step => step.tool === "google_maps_search");
     const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
-    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch));
+    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested && !mapsRequested) || explicitWebSearch));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message
