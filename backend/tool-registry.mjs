@@ -251,6 +251,40 @@ export function createAstraToolRegistry({ search, google = null, github = null }
     }
   });
 
+
+  registry.register({
+    id: "google_drive_search", name: "Google Drive file search",
+    description: "Searches the signed-in user's Google Drive file names and returns at most 8 metadata records and links. It does not download or edit files.",
+    permissions: ["files.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 120).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 8) : 5;
+      return query.length >= 2 ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.driveSearch !== "function") return { status: "not_connected", message: "Connect Google and grant the Google Drive read-only permission first." };
+      return google.driveSearch(input, context.signal);
+    }
+  });
+  registry.register({
+    id: "google_contacts_search", name: "Google Contacts search",
+    description: "Searches the signed-in user's Google Contacts and returns at most 8 matching names, email addresses, and organizations. Read-only; only runs when explicitly requested.",
+    permissions: ["account.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 120).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 8) : 5;
+      return query.length >= 2 ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.contactsSearch !== "function") return { status: "not_connected", message: "Connect Google and grant the Google Contacts read-only permission first." };
+      return google.contactsSearch(input, context.signal);
+    }
+  });
+
   registry.register({
     id: "github_repo_search",
     name: "GitHub repository search",
