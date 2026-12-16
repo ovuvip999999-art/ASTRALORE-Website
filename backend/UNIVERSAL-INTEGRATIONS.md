@@ -17,15 +17,19 @@ The catalog is descriptive, not an authorization grant. Every action must still 
 
 | Provider | Authentication | Current capabilities | Status |
 |---|---|---|---|
-| Google | OAuth 2.0 | Gmail search, Calendar event listing | Available when configured |
+| Google | OAuth 2.0 | Gmail search, Calendar, Drive metadata and Contacts search | Available when configured |
 | Google Maps | Public links | Maps search and directions links | Available |
 | GitHub | Public API | Public repository search/details | Public only |
-| Microsoft 365 | OAuth 2.0 | Outlook, Calendar, OneDrive, Teams | Planned |
-| Notion | OAuth 2.0 | Workspace access | Planned |
-| Slack | OAuth 2.0 | Workspace access | Planned |
+| Microsoft 365 | OAuth 2.0 | Outlook mail search, Calendar events, OneDrive file search | Available when configured |
+| Notion | OAuth 2.0 | Read-only workspace page search | Available when configured |
+| Slack | OAuth 2.0 | Read-only user-authorized message search | Available when configured |
 | OpenAI | User-owned API key | Model API, not private ChatGPT conversations | Planned |
 | Google AI | User-owned API key | Gemini API, separate from Google account OAuth | Planned |
 | Anthropic | User-owned API key | Claude API, not consumer-account data | Planned |
+
+## Provider setup required
+
+Microsoft, Notion and Slack now have server-side OAuth start/callback/status/disconnect routes, encrypted token storage, and bounded read-only API adapters. They become connectable only after their OAuth applications and Worker secrets are configured. Register these exact callback paths on the provider side: `/oauth/microsoft/callback`, `/oauth/notion/callback`, and `/oauth/slack/callback`. Apply `backend/migrations/20261217_astra_multi_provider_oauth.sql` to the development database before first connection. Their tools are disabled by default until each user enables the tool and grants its declared permission. Teams and third-party AI APIs remain planned.
 
 ## Security boundaries
 
