@@ -304,9 +304,8 @@
     const terms = ["NADPH", "NADP", "ATP", "ADP", "H2O", "CO2", "O2", "H+"];
     for (const term of terms) {
       const escaped = term === "H+" ? "H\\+" : term;
-      label = label.replace(new RegExp("([A-Za-z])(" + escaped + ")(?=[A-Za-z0-9]|$)", "gi"), "$1 $2");
-      label = label.replace(new RegExp("(^|[^A-Za-z])(" + escaped + ")([A-Za-z])", "gi"), "$1$2 $3");
-      label = label.replace(new RegExp("(" + escaped + ")(?=[A-Za-z])", "gi"), "$1 ");
+      label = label.replace(new RegExp("([a-z])(" + escaped + ")", "gi"), "$1 $2");
+      label = label.replace(new RegExp("(^|[^A-Za-z])(" + escaped + ")(?=[A-Za-z])", "gi"), "$1$2 ");
     }
 
     const phrases = [
