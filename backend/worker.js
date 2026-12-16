@@ -11,7 +11,7 @@ import { listIntegrationCatalog } from "./integration-catalog.mjs";
 import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
-import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
+import { searchGoogleMail, listGoogleCalendarEvents, searchGoogleDriveFiles, searchGoogleContacts } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
