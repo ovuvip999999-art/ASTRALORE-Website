@@ -3150,3 +3150,46 @@ body[data-theme="light"] .astra-message-content .astra-answer-card-label { color
   .astra-message-content .astra-answer-card-header { padding: 10px 12px 8px; }
   .astra-message-content .astra-answer-card-body { padding: 10px 12px 1px; }
 }
+
+
+/* Premium answer presentation: responsive tables and softly illuminated cards. */
+.astra-message-content .astra-context-card {
+  position:relative; isolation:isolate;
+  border:1px solid rgba(164,132,255,.34);
+  box-shadow:0 0 0 1px rgba(145,111,255,.07),0 0 18px rgba(132,91,255,.16),inset 0 0 22px rgba(132,91,255,.045);
+  transition:box-shadow .22s ease,border-color .22s ease;
+}
+.astra-message-content .astra-context-card::after {
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  box-shadow:0 0 24px rgba(147,112,255,.13);opacity:.7;z-index:-1;
+}
+.astra-message-content .astra-context-card:hover {
+  border-color:rgba(180,153,255,.58);
+  box-shadow:0 0 0 1px rgba(145,111,255,.12),0 0 26px rgba(132,91,255,.23),inset 0 0 24px rgba(132,91,255,.06);
+}
+.astra-message-content .astra-diagram-card {
+  border-color:rgba(153,124,255,.38);
+  box-shadow:0 0 24px rgba(126,92,255,.16),inset 0 0 30px rgba(126,92,255,.055);
+}
+.astra-message-content .astra-diagram-graph {display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 4px;}
+.astra-message-content .astra-diagram-graph.is-horizontal {flex-direction:row;align-items:stretch;overflow-x:auto;}
+.astra-message-content .astra-diagram-layer {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;min-width:0;}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {flex:1 0 150px;flex-direction:column;justify-content:center;}
+.astra-message-content .astra-diagram-layer-connector {align-self:center;color:#bca6ff;font-size:21px;line-height:1.1;text-shadow:0 0 12px rgba(157,125,255,.65);}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector {display:flex;align-items:center;}
+.astra-message-content .astra-diagram-node {width:auto;min-width:min(180px,100%);max-width:100%;margin:0;padding:11px 15px;overflow-wrap:anywhere;text-align:center;box-shadow:0 0 13px rgba(135,105,255,.12),inset 0 0 12px rgba(135,105,255,.055);}
+.astra-message-content .astra-diagram-relations {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px;margin-top:8px;}
+.astra-message-content .astra-diagram-relations-title {grid-column:1/-1;color:#aaa0c4;font-size:10px;letter-spacing:.12em;font-weight:700;}
+.astra-message-content .astra-diagram-relation {min-width:0;padding:7px 10px;border:1px solid rgba(160,135,220,.2);border-radius:9px;background:rgba(135,105,255,.055);font-size:12px;overflow-wrap:anywhere;}
+.astra-message-content .astra-table-wrap {max-width:100%;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;border-radius:12px;}
+.astra-message-content .astra-table-wrap table {width:100%;min-width:0;table-layout:auto;border-collapse:separate;border-spacing:0;}
+.astra-message-content .astra-table-wrap th,.astra-message-content .astra-table-wrap td {white-space:normal;overflow-wrap:anywhere;word-break:normal;min-width:92px;max-width:360px;vertical-align:top;line-height:1.55;}
+.astra-message-content .astra-table-wrap th:first-child,.astra-message-content .astra-table-wrap td:first-child {min-width:110px;}
+body[data-theme="light"] .astra-message-content .astra-context-card {border-color:rgba(111,78,184,.28);box-shadow:0 0 17px rgba(115,83,190,.11),inset 0 0 18px rgba(115,83,190,.035);}
+@media(max-width:560px) {
+ .astra-message-content .astra-table-wrap th,.astra-message-content .astra-table-wrap td {min-width:82px;max-width:220px;padding:8px 9px;font-size:11px;}
+ .astra-message-content .astra-diagram-graph.is-horizontal {flex-direction:column;overflow-x:visible;}
+ .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {flex-direction:row;flex-wrap:wrap;}
+ .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector {transform:rotate(90deg);}
+}
+@media(prefers-reduced-motion:reduce) {.astra-message-content .astra-context-card {transition:none;}}
