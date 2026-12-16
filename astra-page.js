@@ -286,13 +286,41 @@
   }
 
   function normalizeFlowchartLabel(value) {
-    return String(value || "")
-      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    let label = String(value || "")
+      .replace(/<br\\s*\\/?\\s*>/gi, " ")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
       .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+      .replace(/([A-Za-z])([0-9])/g, "$1 $2")
+      .replace(/([0-9])([A-Za-z])/g, "$1 $2")
       .replace(/[_]+/g, " ")
-      .replace(/\s*[-–—]\s*/g, " ")
-      .replace(/\s+/g, " ")
+      .replace(/\\s*[-–—]\\s*/g, " ")
+      .replace(/\\s+/g, " ")
       .trim();
+
+    // Keep common biology abbreviations intact while separating them from
+    // adjacent words (e.g. "ATPandNADPHproduced").
+    const terms = ["NADPH", "NADP", "ATP", "ADP", "H2O", "CO2", "O2", "H+"];
+    for (const term of terms) {
+      const escaped = term.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&");
+      label = label.replace(new RegExp("([A-Za-z])(" + escaped + ")(?=[A-Za-z0-9]|$)", "gi"), "$1 $2");
+      label = label.replace(new RegExp("(^|[^A-Za-z])(" + escaped + ")([A-Za-z])", "gi"), "$1$2 $3");
+    }
+
+    // Repair frequent scientific labels emitted without spaces by the model.
+    const phrases = [
+      [/sunlight\\s*energy/gi, "Sunlight Energy"],
+      [/water\\s*H\\s*2\\s*O/gi, "Water (H₂O)"],
+      [/carbon\\s*dioxide\\s*CO\\s*2/gi, "Carbon Dioxide (CO₂)"],
+      [/chlorophyll\\s*in\\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/oxygen\\s*O\\s*2\\s*released/gi, "Oxygen (O₂) released"],
+      [/ATP\\s*and\\s*NADPH\\s*produced/gi, "ATP and NADPH produced"]
+    ];
+    for (const [pattern, phrase] of phrases) label = label.replace(pattern, phrase);
+    return label;
   }
 
   function renderMermaidDiagram(container, source) {
