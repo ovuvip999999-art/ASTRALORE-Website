@@ -3097,6 +3097,11 @@ body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
   background:#a78bea18; text-align:center; font-size:.9em; font-weight:650;
 }
 .astra-message-content .astra-diagram-arrow { color:#c5b2f1; font-size:20px; line-height:1; }
+.astra-message-content .astra-diagram-loop-note {
+  display:inline-flex; align-items:center; gap:7px; margin-top:10px;
+  padding:6px 10px; border:1px solid #a78bea55; border-radius:999px;
+  color:#cdbaf4; background:#a78bea12; font-size:11px; font-weight:650;
+}
 .astra-message-content .astra-diagram-source { margin-top:12px; color:#aaa2bb; font-size:11px; }
 .astra-message-content .astra-diagram-source summary { cursor:pointer; }
 .astra-message-content .astra-diagram-source pre {
