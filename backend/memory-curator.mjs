@@ -6,7 +6,7 @@ const MAX_MEMORY_CANDIDATES = 3;
 const SENSITIVE_MEMORY_PATTERNS = [
   /\b(?:health|medical|diagnos(?:is|ed)|medication|medicine|symptom|therapy|therapist|mental health|disability|pregnan(?:t|cy)|weight|blood pressure|blood sugar)\b/i,
   /\b(?:suicid|self[- ]?harm|abuse|trauma|sexual|sex life|sexual orientation)\b/i,
-  /\b(?:home address|street address|exact location|live at|reside at|phone number|mobile number|email address|password|passcode|api key|secret key|access token)\b/i,
+  /\b(?:home address|street address|exact location|lives? at|resides? at|phone number|mobile number|email address|password|passcode|api key|secret key|access token)\b/i,
   /\b(?:bank account|credit card|debit card|salary|income|financial account|government id|passport|aadhaar|social security)\b/i,
   /\b(?:school name|class section|date of birth|birthday|age is|i am \d{1,2})\b/i
 ];
