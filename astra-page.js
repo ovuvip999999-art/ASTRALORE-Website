@@ -144,6 +144,7 @@
   let cloudReady = false;
   let cloudInitPromise = null;
   let busy = false;
+  let activeRequestController = null;
   let queuedVoiceTranscript = "";
   let activeAttachment = null;
   let currentDocument = null;
@@ -906,7 +907,7 @@ function renderAnswer(container, text) {
     }
   }
 
-  async function askAstra(question, attachment = null, onToken = null, onActivity = null) {
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -948,12 +949,14 @@ function renderAnswer(container, text) {
     }
     const response = await fetch(API_URL, {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         ...(accessToken ? { "Authorization": "Bearer " + accessToken } : {})
       },
       body: JSON.stringify({
         message: question,
+        responseLanguage: window.ASTRAVoice?.getResponseLanguage?.() || "hinglish",
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
         history: history.slice(-13, -1).map(item => ({
@@ -1887,13 +1890,15 @@ function renderAnswer(container, text) {
     }
 
     busy = true;
+    activeRequestController = new AbortController();
     input.disabled = true;
 
     const sendButton = form.querySelector("button[type='submit']");
     if (sendButton) {
-      sendButton.disabled = true;
-      sendButton.textContent = "…";
-      sendButton.setAttribute("aria-label", "ASTRA is responding");
+      sendButton.disabled = false;
+      sendButton.textContent = "■";
+      sendButton.setAttribute("aria-label", "Stop ASTRA response");
+      sendButton.title = "Stop response";
     }
     input.placeholder = "ASTRA is thinking…";
     if (status) status.textContent = "ASTRA IS THINKING";
@@ -2036,7 +2041,7 @@ function renderAnswer(container, text) {
         typingContent.textContent = partial;
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      }, showActivity);
+      }, showActivity, activeRequestController.signal);
       const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
@@ -2181,6 +2186,11 @@ function renderAnswer(container, text) {
         }
       }
     } catch (error) {
+      if (error?.name === "AbortError") {
+        typing.remove();
+        if (status) status.textContent = "RESPONSE STOPPED";
+        return;
+      }
       const errorLogId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now());
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
@@ -2196,12 +2206,14 @@ function renderAnswer(container, text) {
       }
     } finally {
       busy = false;
+      activeRequestController = null;
       input.disabled = false;
 
       if (sendButton) {
         sendButton.disabled = false;
         sendButton.textContent = "↑";
         sendButton.setAttribute("aria-label", "Send message");
+        sendButton.title = "Send message";
       }
       input.placeholder = "Message ASTRA...";
       resizeComposer();
@@ -2362,8 +2374,16 @@ function renderAnswer(container, text) {
     }
   } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
 
+  document.addEventListener("astra:interrupt", () => {
+    if (busy && activeRequestController) activeRequestController.abort();
+  });
+
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (busy) {
+      activeRequestController?.abort();
+      return;
+    }
     send(input.value);
   });
 
@@ -2702,23 +2722,26 @@ function renderAnswer(container, text) {
     }
   });
 
-  // Persistent light/dark appearance preference.
-  const themeToggle = document.getElementById("astraThemeToggle");
+  // Persistent three-way appearance preference.
+  const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    const selected = theme === "light" ? "light" : "dark";
+    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
     document.body.dataset.theme = selected;
-    if (themeToggle) {
-      themeToggle.textContent = selected === "dark" ? "LIGHT MODE" : "DARK MODE";
-      themeToggle.setAttribute("aria-pressed", selected === "light" ? "true" : "false");
+    themeOptions.forEach(option => {
+      const active = option.dataset.themeChoice === selected;
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+      option.classList.toggle("is-active", active);
+    });
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
     }
     try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
   }
   let initialTheme = "dark";
   try { initialTheme = localStorage.getItem("astralore.astra.theme") || "dark"; } catch {}
   applyTheme(initialTheme);
-  if (themeToggle) themeToggle.addEventListener("click", () => {
-    applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
-  });
+  themeOptions.forEach(option => option.addEventListener("click", () => applyTheme(option.dataset.themeChoice)));
 
   // Account-scoped memory for signed-in users; device-only memory for signed-out sessions.
   const memoryButton = document.getElementById("astraMemoryButton");

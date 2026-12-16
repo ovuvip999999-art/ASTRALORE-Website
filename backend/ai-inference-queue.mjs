@@ -1,6 +1,6 @@
 const LEASE_SECONDS = 180;
 const POLL_INTERVAL_MS = 350;
-const MAX_WAIT_MS = 12000;
+const MAX_WAIT_MS = 30000;
 
 function validConfig(env) {
   return typeof env?.SUPABASE_URL === "string" &&

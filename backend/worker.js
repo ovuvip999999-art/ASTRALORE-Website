@@ -761,6 +761,13 @@ export default {
     const rawMessage = typeof body.message === "string" ? body.message : "";
     if (rawMessage.length > 80000) return json({ error: "Your message exceeds ASTRA’s 80,000-character limit." }, 413, origin);
     const message = rawMessage.trim();
+    const responseLanguage = ["hindi", "english", "hinglish"].includes(body.responseLanguage)
+      ? body.responseLanguage : "hinglish";
+    const responseLanguageInstruction = responseLanguage === "hindi"
+      ? "\n\nRESPONSE LANGUAGE: Reply entirely in natural Hindi (Devanagari script). Keep proper nouns, code, URLs and standard technical terms unchanged when needed. Do not switch to English paragraphs."
+      : responseLanguage === "english"
+        ? "\n\nRESPONSE LANGUAGE: Reply entirely in clear, natural English. Do not switch to Hindi or Hinglish. Keep code, URLs and proper nouns unchanged."
+        : "\n\nRESPONSE LANGUAGE: Reply in natural Indian Hinglish: conversational Hindi-English code-mixing, primarily Roman-script Hindi with familiar English words and technical terms. Do not produce a fully Hindi or fully English answer unless the user explicitly asks for a translation or a quoted passage requires it.";
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
@@ -1359,7 +1366,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + memoryContext + skillInstructionContext + toolCatalogContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
       ...(() => {
         const budget = 120000;
         let remaining = budget;

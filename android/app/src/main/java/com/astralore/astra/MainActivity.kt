@@ -36,6 +36,7 @@ class MainActivity : Activity() {
     private var speechRecognizer: SpeechRecognizer? = null
     private var textToSpeech: TextToSpeech? = null
     private var ttsReady = false
+    private var preferredRecognitionLanguage = "hi-IN"
     private var pendingMicStart = false
     private var recognitionActive = false
     private var lastVoiceLevelDispatchMs = 0L
@@ -205,6 +206,16 @@ class MainActivity : Activity() {
         @JavascriptInterface fun stopSpeaking() { runOnUiThread { textToSpeech?.stop() } }
         @JavascriptInterface fun setVoiceStyle(style: String) {
             runOnUiThread { applyVoiceStyle(style) }
+        }
+        @JavascriptInterface fun setResponseLanguage(language: String) {
+            runOnUiThread {
+                preferredRecognitionLanguage = if (language.equals("english", ignoreCase = true)) "en-IN" else "hi-IN"
+                val locale = if (preferredRecognitionLanguage == "en-IN") Locale("en", "IN") else Locale("hi", "IN")
+                val result = textToSpeech?.setLanguage(locale) ?: TextToSpeech.LANG_NOT_SUPPORTED
+                if (result < TextToSpeech.LANG_AVAILABLE) {
+                    dispatchVoiceStatus("SELECTED SPEECH LANGUAGE IS NOT INSTALLED ON THIS DEVICE")
+                }
+            }
         }
         @JavascriptInterface fun previewVoice(style: String) {
             runOnUiThread {
@@ -674,7 +685,7 @@ class MainActivity : Activity() {
             }
             val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, preferredRecognitionLanguage)
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             }
