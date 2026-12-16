@@ -21,3 +21,34 @@ test("Calendar returns only a safe event projection",async()=>{
  assert.equal("description" in result.events[0],false);assert.equal("attendees" in result.events[0],false);
  assert.equal(url.searchParams.get("singleEvents"),"true");assert.equal(url.searchParams.get("orderBy"),"startTime");
 });
+test("Google Drive search returns bounded file metadata only", async () => {
+  const { searchGoogleDriveFiles } = await import("./google-api.mjs");
+  let requestUrl;
+  const result = await searchGoogleDriveFiles({ accessToken: "access-token-long-enough", query: "biology notes", maxResults: 4,
+    fetchImpl: async url => { requestUrl = new URL(String(url)); return new Response(JSON.stringify({ files: [{
+      id: "file-1", name: "Biology notes", mimeType: "application/pdf", modifiedTime: "2026-12-01T10:00:00Z",
+      webViewLink: "https://drive.google.com/file/d/file-1/view", description: "private", owners: [{ emailAddress: "private@example.test" }]
+    }] }), { status: 200 }); }
+  });
+  assert.equal(requestUrl.origin, "https://www.googleapis.com");
+  assert.equal(requestUrl.pathname, "/drive/v3/files");
+  assert.match(requestUrl.searchParams.get("q"), /name contains/);
+  assert.equal(result.files[0].name, "Biology notes");
+  assert.equal("description" in result.files[0], false);
+  assert.equal("owners" in result.files[0], false);
+});
+test("Google Contacts search returns a limited contact projection", async () => {
+  const { searchGoogleContacts } = await import("./google-api.mjs");
+  let requestUrl;
+  const result = await searchGoogleContacts({ accessToken: "access-token-long-enough", query: "teacher", maxResults: 3,
+    fetchImpl: async url => { requestUrl = new URL(String(url)); return new Response(JSON.stringify({ results: [{ person: {
+      names: [{ displayName: "Biology Teacher" }], emailAddresses: [{ value: "teacher@example.test" }],
+      organizations: [{ name: "School" }], phoneNumbers: [{ value: "+10000000000" }]
+    } }] }), { status: 200 }); }
+  });
+  assert.equal(requestUrl.origin, "https://people.googleapis.com");
+  assert.equal(requestUrl.searchParams.get("readMask"), "names,emailAddresses,organizations");
+  assert.equal(result.contacts[0].name, "Biology Teacher");
+  assert.equal(result.contacts[0].email, "teacher@example.test");
+  assert.equal("phoneNumbers" in result.contacts[0], false);
+});
