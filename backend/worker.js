@@ -7,6 +7,7 @@ import { buildImageQueueAction, isImageIntentCandidate, parseCreativeIntent } fr
 import { nextUtcDailyResetAt } from "./creative-availability.mjs";
 import { formatWebContext, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs";
+import { listIntegrationCatalog } from "./integration-catalog.mjs";
 import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
@@ -694,6 +695,26 @@ export default {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
     }
+    if (requestUrl.pathname === "/integrations") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) {
+        return json({ error: "Sign in to view ASTRA integrations." }, 401, origin);
+      }
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      return json({
+        integrations: listIntegrationCatalog(),
+        policy: {
+          catalogOnlyEntriesAreNotConnected: true,
+          writeActionsRequireSeparateConfirmation: true,
+          credentialsAreNeverReturned: true
+        }
+      }, 200, origin);
+    }
+
     if (new URL(request.url).pathname === "/plugins") {
       if (request.method !== "GET" && request.method !== "POST") {
         return json({ error: "Method not allowed." }, 405, origin);
