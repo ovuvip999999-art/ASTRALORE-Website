@@ -115,6 +115,8 @@ export async function createModelAssistedToolPlan({
     text_analyze: { text: "The exact user-provided text to analyze." },
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
     calendar_events: { maxResults: 5 },
+    google_drive_search: { query: "A file name explicitly mentioned by the user.", maxResults: 5 },
+    google_contacts_search: { query: "A contact name explicitly mentioned by the user.", maxResults: 5 },
     google_maps_search: { query: "A place or destination explicitly named by the user.", mode: "search or directions" },
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
     github_repo_details: { owner: "Repository owner", repo: "Repository name" }
