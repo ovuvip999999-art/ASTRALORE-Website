@@ -285,6 +285,16 @@
     parent.appendChild(document.createTextNode(source.slice(lastIndex)));
   }
 
+  function normalizeFlowchartLabel(value) {
+    return String(value || "")
+      .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+      .replace(/[_]+/g, " ")
+      .replace(/\s*[-–—]\s*/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
   function renderMermaidDiagram(container, source) {
     const lines = String(source || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
@@ -335,7 +345,7 @@
         const node = document.createElement("div");
         node.className = "astra-diagram-node";
         node.dataset.nodeId = id;
-        node.textContent = nodes.get(id);
+        node.textContent = normalizeFlowchartLabel(nodes.get(id));
         lane.appendChild(node);
       });
       graph.appendChild(lane);
