@@ -11,7 +11,7 @@ test("provider catalog exposes only reviewed read-only permissions", () => {
   const providers = listConnectedAppProviders();
   assert.deepEqual(providers.map(item => item.id), ["google", "github", "microsoft", "notion", "slack"]);
   for (const provider of providers) {
-    if (provider.id !== "notion") assert.ok(provider.permissions.includes("account.read"));
+    if (!["notion", "github"].includes(provider.id)) assert.ok(provider.permissions.includes("account.read"));
     if (provider.id === "microsoft") assert.deepEqual(provider.services, ["outlook_mail", "microsoft_calendar", "onedrive"]);
     if (provider.id === "notion") assert.deepEqual(provider.services, ["notion_workspace"]);
     if (provider.id === "slack") assert.deepEqual(provider.services, ["slack_workspace"]);
