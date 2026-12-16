@@ -3518,12 +3518,13 @@
       if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
       if (googleAccount) googleAccount.textContent = data.connected
         ? (data.account?.email || "Google account connected")
-        : "Gmail and Calendar · Read-only access only";
+        : "Google account services · Read-only access only";
       if (googleScopes) googleScopes.textContent = data.connected
         ? "APPROVED SCOPES · " + (data.account?.scopes || []).join(" · ")
         : "No Google account is connected.";
       if (googleConnect) {
-        googleConnect.hidden = data.connected === true;
+        googleConnect.hidden = false;
+        googleConnect.textContent = data.connected ? "UPDATE GOOGLE PERMISSIONS" : "CONNECT GOOGLE";
         googleConnect.disabled = false;
       }
       if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
