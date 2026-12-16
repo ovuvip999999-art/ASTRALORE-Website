@@ -115,6 +115,7 @@ export async function createModelAssistedToolPlan({
     text_analyze: { text: "The exact user-provided text to analyze." },
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
     calendar_events: { maxResults: 5 },
+    google_maps_search: { query: "A place or destination explicitly named by the user.", mode: "search or directions" },
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
     github_repo_details: { owner: "Repository owner", repo: "Repository name" }
   };
@@ -231,6 +232,20 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
     steps.push({ tool: "text_analyze", input: { text } });
   }
 
+function extractGoogleMapsIntent(query) {
+  const text = String(query || "").trim();
+  if (!text) return null;
+  const directions = /\\b(?:directions?\\s+to|navigate\\s+to|route\\s+to)\\b/i.test(text);
+  let match = text.match(/(?:google\\s+maps|maps)\\s+(?:for|of|to|near)\\s+(.+)$/i);
+  if (!match) match = text.match(/(?:directions?\\s+to|navigate\\s+to|route\\s+to)\\s+(.+)$/i);
+  if (!match) match = text.match(/(?:find|show|search)\\s+(.+?)\\s+(?:on|in)\\s+google\\s+maps\\b/i);
+  if (!match) return null;
+  const place = match[1].replace(/[?!.]+$/, "").trim().slice(0, 240);
+  return place.length >= 2 ? { query: place, mode: directions ? "directions" : "search" } : null;
+}
+
+  const mapsIntent = extractGoogleMapsIntent(trimmed);
+  if (mapsIntent) steps.push({ tool: "google_maps_search", input: mapsIntent });
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
