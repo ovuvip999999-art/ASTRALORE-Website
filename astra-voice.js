@@ -286,9 +286,13 @@
     showVoiceStage("speaking");
     setButton("ASTRA IS SPEAKING", true);
     setStatus("ASTRA IS CONNECTING");
-    // Give the user an audible greeting first; the native TTS completion event
-    // starts the first listening turn automatically.
-    speak("Hello! ASTRA is here. What would you like to talk about?");
+    // Give the user an audible greeting in the selected language first.
+    const greeting = responseLanguage === "hindi"
+      ? "नमस्ते! मैं ASTRA हूँ। आप किस बारे में बात करना चाहेंगे?"
+      : responseLanguage === "english"
+        ? "Hello! ASTRA is here. What would you like to talk about?"
+        : "Hey! Main ASTRA hoon. Aaj kis baare mein baat karein?";
+    speak(greeting);
   }
 
   function speak(text) {
