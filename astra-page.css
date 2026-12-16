@@ -3053,3 +3053,54 @@ body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
   .astra-message-content .astra-table-wrap td { padding: 9px 10px; }
   .astra-message-content .astra-code-block pre { font-size: 11px; }
 }
+
+/* ASTRA Answer Engine 2.1 — inline citations and safe flowchart cards */
+.astra-message-content .astra-inline-citation {
+  display:inline-block; margin:0 1px; padding:0 4px; border:1px solid #a78bea55;
+  border-radius:5px; color:#d6c4ff; background:#a78bea18; font-size:.78em;
+  font-weight:750; line-height:1.55; text-decoration:none; vertical-align:baseline;
+}
+.astra-message-content .astra-inline-citation:hover { background:#a78bea30; text-decoration:underline; }
+.astra-message-content .astra-research-sources {
+  margin:22px 0 4px; padding:13px 15px; border:1px solid #ffffff20;
+  border-radius:11px; background:#ffffff06;
+}
+.astra-message-content .astra-research-sources > strong,
+.astra-message-content .astra-diagram-heading {
+  display:block; margin-bottom:9px; color:#b9a7e5;
+  font:750 10px 'DM Mono',monospace; letter-spacing:.12em;
+}
+.astra-message-content .astra-research-sources ol { margin:0; padding-left:22px; }
+.astra-message-content .astra-research-sources li { margin:6px 0; padding-left:3px; }
+.astra-message-content .astra-research-sources a { color:inherit; text-decoration:underline; text-decoration-color:#a78bea77; text-underline-offset:3px; }
+.astra-message-content .astra-research-sources small { display:block; margin-top:2px; color:#9691a5; font-size:10px; }
+.astra-message-content .astra-diagram-card {
+  margin:17px 0 20px; padding:14px; border:1px solid #ffffff20;
+  border-radius:12px; background:linear-gradient(145deg,#171425,#10111a);
+  box-shadow:0 8px 24px #0002;
+}
+.astra-message-content .astra-diagram-edge {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
+  margin:10px auto; max-width:520px;
+}
+.astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:row; }
+.astra-message-content .astra-diagram-node {
+  display:flex; align-items:center; justify-content:center; min-height:40px;
+  width:min(100%,420px); padding:9px 13px; box-sizing:border-box;
+  border:1px solid #a78bea66; border-radius:9px; color:#f0eafa;
+  background:#a78bea18; text-align:center; font-size:.9em; font-weight:650;
+}
+.astra-message-content .astra-diagram-arrow { color:#c5b2f1; font-size:20px; line-height:1; }
+.astra-message-content .astra-diagram-source { margin-top:12px; color:#aaa2bb; font-size:11px; }
+.astra-message-content .astra-diagram-source summary { cursor:pointer; }
+.astra-message-content .astra-diagram-source pre {
+  max-width:100%; overflow:auto; padding:10px; border-radius:7px;
+  background:#090a13; color:#e8e3f4; font:11px/1.5 'DM Mono',monospace;
+}
+body[data-theme="light"] .astra-message-content .astra-diagram-card { background:linear-gradient(145deg,#faf8ff,#f1eff8); border-color:#d8d0e8; }
+body[data-theme="light"] .astra-message-content .astra-diagram-node { color:#33294b; background:#8d70c515; border-color:#b9a6dc; }
+body[data-theme="light"] .astra-message-content .astra-diagram-arrow { color:#7354a9; }
+@media(max-width:560px) {
+  .astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:column; }
+  .astra-message-content .astra-diagram-node { width:100%; }
+}
