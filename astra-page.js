@@ -3411,6 +3411,26 @@
     })[status] || "STATUS UNKNOWN";
   }
 
+  async function manageProviderConnection(provider, button) {
+    button.disabled = true;
+    try {
+      if (provider.connection?.connected) {
+        await googleOAuthRequest("/oauth/" + provider.id + "/disconnect", "POST");
+        if (connectedAppsStatus) connectedAppsStatus.textContent = provider.name.toUpperCase() + " DISCONNECTED";
+        await refreshIntegrationCatalog();
+        return;
+      }
+      const data = await googleOAuthRequest("/oauth/" + provider.id + "/start", "POST");
+      const authorizationUrl = new URL(data.authorizationUrl || "");
+      const expectedOrigins = { microsoft: "https://login.microsoftonline.com", notion: "https://api.notion.com", slack: "https://slack.com" };
+      if (authorizationUrl.origin !== expectedOrigins[provider.id]) throw new Error("ASTRA returned an invalid provider authorization URL.");
+      window.location.assign(authorizationUrl.toString());
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "PROVIDER CONNECTION FAILED";
+      button.disabled = false;
+    }
+  }
+
   function renderIntegrationCatalog() {
     if (!integrationsList) return;
     const query = String(integrationsSearch?.value || "").trim().toLowerCase();
@@ -3422,9 +3442,7 @@
     if (googleCard) googleCard.hidden = !showGoogle;
     const providers = integrationCatalog.filter(provider => provider.id !== "google")
       .filter(provider => category === "all" || provider.category === category)
-      .filter(provider => !query || [provider.name, provider.summary, provider.category,
-        ...(provider.services || []).map(service => service.name)]
-        .join(" ").toLowerCase().includes(query));
+      .filter(provider => !query || [provider.name, provider.summary, provider.category, ...(provider.services || []).map(service => service.name)].join(" ").toLowerCase().includes(query));
     integrationsList.replaceChildren();
     if (!providers.length && !showGoogle) {
       const empty = document.createElement("p");
@@ -3441,7 +3459,7 @@
       const name = document.createElement("h3");
       name.textContent = provider.name;
       const status = document.createElement("span");
-      status.textContent = integrationStatusLabel(provider.status);
+      status.textContent = provider.connection?.connected ? "CONNECTED" : integrationStatusLabel(provider.status);
       status.dataset.integrationStatus = provider.status;
       heading.append(name, status);
       const summary = document.createElement("p");
@@ -3463,14 +3481,24 @@
       });
       const note = document.createElement("p");
       note.className = "astra-integration-note";
-      note.textContent = provider.status === "planned"
-        ? "Not connectable yet. ASTRA will show a connection action only after the provider adapter is implemented."
-        : provider.id === "google_maps"
-          ? "Uses official Maps links. No account connection or API key is required."
-          : provider.id === "github"
-            ? "Public repositories only. Private GitHub account access is not enabled."
-            : "This capability is available; account access is not implied.";
+      if (provider.id === "google_maps") note.textContent = "Uses official Maps links. No account connection or API key is required.";
+      else if (provider.id === "github") note.textContent = "Public repositories only. Private GitHub account access is not enabled.";
+      else if (["microsoft", "notion", "slack"].includes(provider.id)) {
+        note.textContent = provider.configured ? (provider.connection?.connected ? "Connected account: " + (provider.connection.account?.label || provider.name) + ". Read-only tools remain subject to plugin permissions." : "OAuth is configured. Connect your account to authorize read-only access.") : "Provider OAuth credentials and callback URL must be configured by the ASTRA operator before account connection can start.";
+      } else note.textContent = provider.status === "planned" ? "Not connectable yet. This provider adapter is not implemented." : "This capability is available; account access is not implied.";
       card.append(heading, summary, categoryLabel, services, note);
+      if (["microsoft", "notion", "slack"].includes(provider.id)) {
+        const actions = document.createElement("div");
+        actions.className = "astra-auth-actions";
+        const connect = document.createElement("button");
+        connect.type = "button";
+        connect.className = "astra-integration-connect";
+        connect.textContent = provider.connection?.connected ? "DISCONNECT" : provider.configured ? "CONNECT" : "SETUP REQUIRED";
+        connect.disabled = !provider.configured;
+        connect.addEventListener("click", () => manageProviderConnection(provider, connect));
+        actions.appendChild(connect);
+        card.appendChild(actions);
+      }
       integrationsList.appendChild(card);
     });
   }
@@ -3481,6 +3509,10 @@
     try {
       const data = await googleOAuthRequest("/integrations");
       integrationCatalog = Array.isArray(data.integrations) ? data.integrations : [];
+      await Promise.all(integrationCatalog.filter(provider => ["microsoft", "notion", "slack"].includes(provider.id)).map(async provider => {
+        try { provider.connection = await googleOAuthRequest("/oauth/" + provider.id + "/status"); }
+        catch { provider.connection = { connected: false, configured: provider.configured === true }; }
+      }));
       renderIntegrationCatalog();
     } catch (error) {
       integrationsList.textContent = error.message || "INTEGRATIONS COULD NOT BE LOADED.";
