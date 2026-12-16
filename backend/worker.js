@@ -787,8 +787,16 @@ export default {
       proactiveSuggestions: rawPersonality.proactiveSuggestions !== false,
       gifReplies: rawPersonality.gifReplies === true
     };
+    const personalityPresetGuidance = {
+      balanced: "Use a natural, balanced assistant voice.",
+      friendly: "Sound approachable, warm, and conversational without overfamiliarity.",
+      professional: "Use a polished, composed, professional voice.",
+      witty: "Use light, clever humour when appropriate; never force jokes.",
+      teacher: "Teach patiently, explain concepts step by step, and check that explanations are clear.",
+      concise: "Lead with the answer and remove unnecessary padding."
+    }[personality.preset];
     const personalityInstruction = "\\n\\nPERSONAL RESPONSE STYLE (user-adjustable): " +
-      "Preset: " + personality.preset + ". Energy/intensity: " + personality.intensity + "/5. " +
+      "Preset: " + personality.preset + " (" + personalityPresetGuidance + "). Energy/intensity: " + personality.intensity + "/5. " +
       "Friendliness: " + personality.friendliness + "/5. Humour: " + personality.humour + "/5. " +
       "Formality: " + personality.formality + "/5. Answer detail: " + personality.detail + "/5. " +
       (personality.emojis ? "Emojis are allowed sparingly when they add meaning. " : "Do not add emojis or decorative emoticons. ") +
