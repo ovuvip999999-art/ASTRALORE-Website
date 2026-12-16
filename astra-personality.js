@@ -9,7 +9,7 @@
     const v=value && typeof value==="object"?value:{};
     return {preset:PRESETS.has(v.preset)?v.preset:"balanced",intensity:numeric(v.intensity,3,1,5),friendliness:numeric(v.friendliness,3,1,5),humour:numeric(v.humour,2,1,5),formality:numeric(v.formality,2,1,5),detail:numeric(v.detail,3,1,5),emojis:v.emojis===true,proactiveSuggestions:v.proactiveSuggestions!==false,reactionMode:["off","smart","requested","mixed"].includes(v.reactionMode)?v.reactionMode:"smart",gifReplies:v.gifReplies!==false,stickerReplies:v.stickerReplies!==false,emojiReplies:v.emojiReplies!==false,reactionIntensity:numeric(v.reactionIntensity,3,1,5),reactionFrequency:numeric(v.reactionFrequency,2,1,5),speechRate:numeric(v.speechRate,0.97,0.8,1.2),speechPitch:numeric(v.speechPitch,0.94,0.8,1.2)};
   }
-  function read(){try{return normalize(JSON.parse(localStorage.getItem(KEY)||"{}"));}catch{return normalize(DEFAULTS);}}
+  function read(){try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(!saved||typeof saved!=="object")return normalize(DEFAULTS);if(!("reactionMode" in saved))return normalize({...DEFAULTS,...saved,reactionMode:DEFAULTS.reactionMode,gifReplies:DEFAULTS.gifReplies,stickerReplies:DEFAULTS.stickerReplies,emojiReplies:DEFAULTS.emojiReplies,reactionIntensity:DEFAULTS.reactionIntensity,reactionFrequency:DEFAULTS.reactionFrequency});return normalize(saved);}catch{return normalize(DEFAULTS);}}
   let settings=read();
   const dialog=document.getElementById("astraPersonalityDialog");
   const openButton=document.getElementById("astraPersonalityButton");
