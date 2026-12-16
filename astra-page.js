@@ -93,7 +93,7 @@
         const row = document.createElement("section");
         row.className = "astra-log-item";
         const label = document.createElement("strong");
-        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details"};
+        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details",google_maps_search:"Google Maps"};
         label.textContent = (names[item.tool] || item.tool || "Tool") + " · " + (item.status || "unknown");
         row.appendChild(label);
         if (item.query) { const query=document.createElement("small"); query.textContent="Query: "+item.query; row.appendChild(query); }
@@ -2300,7 +2300,8 @@
           gmail_search: "Gmail",
           calendar_events: "Google Calendar",
           github_repo_search: "GitHub Repository Search",
-          github_repo_details: "GitHub Repository Details"
+          github_repo_details: "GitHub Repository Details",
+          google_maps_search: "Google Maps"
         };
         const label = document.createElement("span");
         label.textContent = (toolNames[item.tool] || "Connected tool") + " · " + (item.status === "completed" ? "completed" : "unavailable");
