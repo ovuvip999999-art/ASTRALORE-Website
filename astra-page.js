@@ -405,7 +405,7 @@
       lane.className = "astra-diagram-layer";
       lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
       const layerIds = [...nodes.keys()].filter(id => layer.get(id) === index);
-      const reactantPattern = /^(sunlight(?:\\s+energy)?|water(?:\\s*\\(?(?:H₂O|H2O)\\)?)?|carbon\\s*dioxide(?:\\s*\\(?(?:CO₂|CO2)\\)?)?)$/i;
+      const reactantPattern = /^(sunlight(?:\s+energy)?|water(?:\s*\(?(?:H₂O|H2O)\)?)?|carbon\s*dioxide(?:\s*\(?(?:CO₂|CO2)\)?)?)$/i;
       const isReactantLayer = layerIds.length >= 2 && layerIds.every(id => reactantPattern.test(normalizeFlowchartLabel(nodes.get(id))));
       const reactantGroup = isReactantLayer ? document.createElement("div") : lane;
       if (isReactantLayer) {
