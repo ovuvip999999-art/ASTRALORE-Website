@@ -20,8 +20,9 @@ name = "astralore-astra-api-preview"
 [env.preview.ai]
 binding = "AI"
 
-# Public Supabase project URL and publishable key are required to verify preview user sessions.
-# No service-role key or production-only secrets are exposed to this preview Worker.
+# This is the canonical dev Supabase project for preview authentication.
+# Only feature/astra-core-ai-memory is allowed to deploy the shared preview Worker.
+# Keep preview isolated: no production service-role key is configured here.
 [env.preview.vars]
 ASTRA_STORAGE_PROVIDER = "supabase"
 SUPABASE_URL = "https://xkxcicsigqabogehftyf.supabase.co"
