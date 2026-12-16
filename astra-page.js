@@ -2722,23 +2722,26 @@ function renderAnswer(container, text) {
     }
   });
 
-  // Persistent light/dark appearance preference.
-  const themeToggle = document.getElementById("astraThemeToggle");
+  // Persistent three-way appearance preference.
+  const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    const selected = theme === "light" ? "light" : "dark";
+    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
     document.body.dataset.theme = selected;
-    if (themeToggle) {
-      themeToggle.textContent = selected === "dark" ? "LIGHT MODE" : "DARK MODE";
-      themeToggle.setAttribute("aria-pressed", selected === "light" ? "true" : "false");
+    themeOptions.forEach(option => {
+      const active = option.dataset.themeChoice === selected;
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+      option.classList.toggle("is-active", active);
+    });
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
     }
     try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
   }
   let initialTheme = "dark";
   try { initialTheme = localStorage.getItem("astralore.astra.theme") || "dark"; } catch {}
   applyTheme(initialTheme);
-  if (themeToggle) themeToggle.addEventListener("click", () => {
-    applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
-  });
+  themeOptions.forEach(option => option.addEventListener("click", () => applyTheme(option.dataset.themeChoice)));
 
   // Account-scoped memory for signed-in users; device-only memory for signed-out sessions.
   const memoryButton = document.getElementById("astraMemoryButton");
