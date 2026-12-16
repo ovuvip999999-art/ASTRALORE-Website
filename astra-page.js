@@ -957,6 +957,7 @@ function renderAnswer(container, text) {
       body: JSON.stringify({
         message: question,
         responseLanguage: window.ASTRAVoice?.getResponseLanguage?.() || "hinglish",
+        personality: window.ASTRAPersonality?.getSettings?.() || null,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
         history: history.slice(-13, -1).map(item => ({
