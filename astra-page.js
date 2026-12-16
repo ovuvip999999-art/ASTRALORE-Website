@@ -381,7 +381,7 @@
     if (feedbackEdges.length) {
       const loopNote = document.createElement("div");
       loopNote.className = "astra-diagram-loop-note";
-      loopNote.textContent = "↺ Recycling / feedback loop included";
+      loopNote.textContent = "↺ Feedback: " + feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " → " + normalizeFlowchartLabel(nodes.get(to))).join(" · ");
       loopNote.setAttribute("aria-label", feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " returns to " + normalizeFlowchartLabel(nodes.get(to))).join("; "));
       wrapper.appendChild(loopNote);
     }
