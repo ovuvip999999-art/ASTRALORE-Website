@@ -3263,3 +3263,30 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
     min-width: 0;
   }
 }
+
+
+/* Photosynthesis reactants are shown as an explicit combined input. */
+.astra-message-content .astra-diagram-reactant-group {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+.astra-message-content .astra-diagram-plus {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  color:#fff;
+  background:linear-gradient(135deg,#8c6cf0,#5e49bd);
+  box-shadow:0 0 16px rgba(145,112,255,.42);
+  font-size:22px;
+  font-weight:850;
+  line-height:1;
+}
