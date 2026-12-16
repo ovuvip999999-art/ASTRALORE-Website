@@ -305,8 +305,9 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
       },
       async handler(input, context) {
         if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
-        if (typeof definition.handler !== "function") return { status: "not_connected", message: "Connect the provider and grant its read-only permission in ASTRA Connected Apps." };
-        return definition.handler(input, context.signal);
+        const result = await definition.handler(input, context.signal);
+        if (!result) return { status: "not_connected", message: "Connect the provider and grant its read-only permission in ASTRA Connected Apps." };
+        return result;
       }
     });
   }
