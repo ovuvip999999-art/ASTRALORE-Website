@@ -65,6 +65,6 @@ test("renews and releases only through authenticated owner RPCs", async () => {
 test("documents bounded queue capacity", () => {
   assert.deepEqual(ASTRA_AI_INFERENCE_QUEUE, {
     concurrentSlots: 4, maximumWaiting: 40, maximumQueuedPerAccount: 3,
-    leaseSeconds: 180, maximumWaitMs: 12000, pollIntervalMs: 350
+    leaseSeconds: 180, maximumWaitMs: 30000, pollIntervalMs: 750
   });
 });
