@@ -300,3 +300,10 @@ test("deterministic planner routes explicit Google Maps searches and directions"
     query: "Explain how Google Maps works"
   }), { steps: [] });
 });
+test("deterministic planner routes explicit Google Drive and Contacts reads", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find files in Google Drive named biology notes" }),
+    { steps: [{ tool: "google_drive_search", input: { query: "biology notes", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search my Google contacts for teacher" }),
+    { steps: [{ tool: "google_contacts_search", input: { query: "teacher", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "How does Google Drive work?" }), { steps: [] });
+});
