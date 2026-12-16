@@ -134,7 +134,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
-export function createAstraToolRegistry({ search, google = null, github = null }) {
+export function createAstraToolRegistry({ search, google = null, github = null, external = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
   registry.register({
@@ -284,6 +284,32 @@ export function createAstraToolRegistry({ search, google = null, github = null }
       return google.contactsSearch(input, context.signal);
     }
   });
+
+
+  const externalToolDefinitions = [
+    { id: "outlook_mail_search", name: "Outlook mail search", permission: "account.read", description: "Searches the signed-in user's Outlook mail and returns a small safe message preview.", handler: (input, signal) => external?.outlookMailSearch?.(input, signal) },
+    { id: "microsoft_calendar_events", name: "Microsoft Calendar events", permission: "account.read", description: "Lists a bounded date range of events from the signed-in Microsoft Calendar.", handler: (input, signal) => external?.microsoftCalendarEvents?.(input, signal) },
+    { id: "onedrive_search", name: "OneDrive file search", permission: "files.read", description: "Searches the signed-in user's OneDrive and returns file metadata and links only.", handler: (input, signal) => external?.oneDriveSearch?.(input, signal) },
+    { id: "notion_search", name: "Notion workspace search", permission: "files.read", description: "Searches pages in the signed-in Notion workspace; it does not edit pages.", handler: (input, signal) => external?.notionSearch?.(input, signal) },
+    { id: "slack_search", name: "Slack message search", permission: "account.read", description: "Searches messages in the signed-in Slack workspace using the user-approved search scope.", handler: (input, signal) => external?.slackSearch?.(input, signal) }
+  ];
+  for (const definition of externalToolDefinitions) {
+    registry.register({
+      id: definition.id, name: definition.name, description: definition.description,
+      permissions: [definition.permission], sideEffect: false, enabled: false,
+      validateInput(input) {
+        if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+        const query = safeText(input.query, 120).trim();
+        const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 8) : 5;
+        return query.length >= 2 ? { query, maxResults } : null;
+      },
+      async handler(input, context) {
+        if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+        if (typeof definition.handler !== "function") return { status: "not_connected", message: "Connect the provider and grant its read-only permission in ASTRA Connected Apps." };
+        return definition.handler(input, context.signal);
+      }
+    });
+  }
 
   registry.register({
     id: "github_repo_search",
