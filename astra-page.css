@@ -3104,3 +3104,49 @@ body[data-theme="light"] .astra-message-content .astra-diagram-arrow { color:#73
   .astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:column; }
   .astra-message-content .astra-diagram-node { width:100%; }
 }
+
+
+/* ASTRA Answer Engine 2.2 — contextual answer cards */
+.astra-message-content .astra-answer-card {
+  margin: 16px 0 19px;
+  overflow: hidden;
+  border: 1px solid #a78bea45;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #a78bea12, #ffffff04);
+}
+.astra-message-content .astra-answer-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px 11px;
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid #a78bea25;
+}
+.astra-message-content .astra-answer-card-label {
+  color: #b9a7e5;
+  font: 750 9px 'DM Mono', monospace;
+  letter-spacing: .13em;
+}
+.astra-message-content .astra-answer-card-header strong {
+  color: #f0eafa;
+  font-size: .96em;
+  font-weight: 720;
+}
+.astra-message-content .astra-answer-card-body { padding: 12px 14px 2px; }
+.astra-message-content .astra-answer-card-body > :first-child { margin-top: 0; }
+.astra-message-content .astra-answer-card-body > :last-child { margin-bottom: 10px; }
+.astra-message-content .astra-answer-card-definition { border-left: 3px solid #9b7ae8; }
+.astra-message-content .astra-answer-card-key { border-left: 3px solid #65b8a4; }
+.astra-message-content .astra-answer-card-example { border-left: 3px solid #77a8df; }
+.astra-message-content .astra-answer-card-steps { border-left: 3px solid #a78bea; }
+.astra-message-content .astra-answer-card-comparison { border-left: 3px solid #d0a76e; }
+.astra-message-content .astra-answer-card-warning { border-left: 3px solid #d38b76; }
+body[data-theme="light"] .astra-message-content .astra-answer-card { background: #f8f6fc; border-color: #ded5ed; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-header { border-color: #e8e0f2; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-header strong { color: #33294b; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-label { color: #7354a9; }
+@media(max-width:560px) {
+  .astra-message-content .astra-answer-card { margin: 13px 0 16px; border-radius: 10px; }
+  .astra-message-content .astra-answer-card-header { padding: 10px 12px 8px; }
+  .astra-message-content .astra-answer-card-body { padding: 10px 12px 1px; }
+}
