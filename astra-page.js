@@ -287,7 +287,7 @@
 
   function normalizeFlowchartLabel(value) {
     let label = String(value || "")
-      .replace(/<br\\s*\\/?\\s*>/gi, " ")
+      .replace(/<br\s*\/?\s*>/gi, " ")
       .replace(/&nbsp;|&#160;/gi, " ")
       .replace(/&amp;/gi, "&")
       .replace(/&quot;/gi, '"')
@@ -297,8 +297,8 @@
       .replace(/([A-Za-z])([0-9])/g, "$1 $2")
       .replace(/([0-9])([A-Za-z])/g, "$1 $2")
       .replace(/[_]+/g, " ")
-      .replace(/\\s*[-–—]\\s*/g, " ")
-      .replace(/\\s+/g, " ")
+      .replace(/\s*[-–—]\s*/g, " ")
+      .replace(/\s+/g, " ")
       .trim();
 
     // Split common biology terms even when the model emits one glued token,
@@ -319,23 +319,23 @@
 
     // Restore standard chemical notation after tokenization.
     label = label
-      .replace(/\\bH\\s*2\\s*O\\b/gi, "H₂O")
-      .replace(/\\bCO\\s*2\\b/gi, "CO₂")
-      .replace(/\\bO\\s*2\\b/gi, "O₂")
-      .replace(/\\bNAD\\s*P\\s*H\\b/gi, "NADPH")
-      .replace(/\\bNAD\\s*P\\b/gi, "NADP")
-      .replace(/\\bA\\s*T\\s*P\\b/gi, "ATP")
-      .replace(/\\bA\\s*D\\s*P\\b/gi, "ADP");
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\bNAD\s*P\s*H\b/gi, "NADPH")
+      .replace(/\bNAD\s*P\b/gi, "NADP")
+      .replace(/\bA\s*T\s*P\b/gi, "ATP")
+      .replace(/\bA\s*D\s*P\b/gi, "ADP");
 
     const phrases = [
-      [/sunlight\\s*energy/gi, "Sunlight"],
-      [/water\\s*H₂O/gi, "Water (H₂O)"],
-      [/carbon\\s*dioxide\\s*CO₂/gi, "Carbon Dioxide (CO₂)"],
-      [/chlorophyll\\s*in\\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
-      [/oxygen\\s*O₂\\s*released/gi, "Oxygen (O₂) released"]
+      [/sunlight\s*energy/gi, "Sunlight"],
+      [/water\s*H₂O/gi, "Water (H₂O)"],
+      [/carbon\s*dioxide\s*CO₂/gi, "Carbon Dioxide (CO₂)"],
+      [/chlorophyll\s*in\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/oxygen\s*O₂\s*released/gi, "Oxygen (O₂) released"]
     ];
     for (const [pattern, phrase] of phrases) label = label.replace(pattern, phrase);
-    return label.replace(/\\s+/g, " ").trim();
+    return label.replace(/\s+/g, " ").trim();
   }
 
   function renderMermaidDiagram(container, source) {
