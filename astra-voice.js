@@ -71,7 +71,7 @@
   }));
   if (window.speechSynthesis) {
     refreshBuntyVoiceChoices();
-    window.speechSynthesis.addEventListener("voiceschanged", refreshBuntyVoiceChoices);
+    window.speechSynthesis.addEventListener?.("voiceschanged", refreshBuntyVoiceChoices);
   }
   function getBuntyVoice(text) {
     if (!window.speechSynthesis) return null;
