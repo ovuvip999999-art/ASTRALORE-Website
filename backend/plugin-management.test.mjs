@@ -11,12 +11,17 @@ test("catalog exposes trusted registered plugins, including disabled ones", () =
   const registry = makeRegistry();
   registry.setEnabled("calculator", false);
   const catalog = registry.describe({ includeDisabled: true });
-  assert.equal(catalog.length, 10);
+  assert.equal(catalog.length, 15);
   assert.equal(catalog.find(tool => tool.id === "calculator").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "gmail_search").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "calendar_events").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "google_drive_search").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "google_contacts_search").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "slack_search").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "notion_search").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "onedrive_search").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "microsoft_calendar_events").enabled, false);
+  assert.equal(catalog.find(tool => tool.id === "outlook_mail_search").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "github_repo_search").enabled, false);
   assert.equal(catalog.find(tool => tool.id === "github_repo_details").enabled, false);
   assert.equal(registry.describe().some(tool => tool.id === "calculator"), false);
