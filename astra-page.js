@@ -348,19 +348,6 @@
       }
     }
     wrapper.appendChild(graph);
-    const relations = document.createElement("div");
-    relations.className = "astra-diagram-relations";
-    const title = document.createElement("div");
-    title.className = "astra-diagram-relations-title";
-    title.textContent = "CONNECTIONS";
-    relations.appendChild(title);
-    edges.forEach(([from, to]) => {
-      const relation = document.createElement("div");
-      relation.className = "astra-diagram-relation";
-      relation.textContent = nodes.get(from) + " → " + nodes.get(to);
-      relations.appendChild(relation);
-    });
-    wrapper.appendChild(relations);
     const details = document.createElement("details");
     details.className = "astra-diagram-source";
     const summary = document.createElement("summary");
