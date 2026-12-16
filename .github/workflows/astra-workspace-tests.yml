@@ -51,6 +51,9 @@ jobs:
           grep -Fq 'data-code-action="analyze"' workspace/workspace.js
           grep -Fq 'Do not execute it' workspace/workspace.js
           grep -Fq 'fetch(window.ASTRA_API_URL' workspace/workspace.js
+          grep -Fq 'workspaceCodeAnalysis:true' workspace/workspace.js
+          grep -Fq 'body.workspaceCodeAnalysis === true' backend/worker.js
+          grep -Fq 'isWorkspaceCodeAnalysis ? 52000 : 800' backend/worker.js
           grep -Fq 'output.textContent=data.reply' workspace/workspace.js
           grep -Fq 'workspace.js?v=9.0' workspace/index.html
 
