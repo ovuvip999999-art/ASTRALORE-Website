@@ -2934,3 +2934,21 @@ body[data-theme="black"] .astra-app ::selection {
   color: #fff;
   background: #59616b;
 }
+
+
+/* ASTRA Adjustable Personality controls */
+.astra-personality-dialog { width:min(620px,calc(100% - 28px)); }
+.astra-personality-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.astra-personality-field { display:grid; gap:8px; color:var(--text-primary,#eee); font:700 10px 'DM Mono',monospace; letter-spacing:.06em; }
+.astra-personality-field output { justify-self:end; color:var(--text-muted,#aaa); font:11px 'DM Mono',monospace; }
+.astra-personality-field select { width:100%; box-sizing:border-box; border:1px solid var(--border-color,#ffffff22); border-radius:9px; padding:10px; color:inherit; background:var(--surface-color,#17191d); font:12px 'Manrope',sans-serif; }
+.astra-personality-field input[type="range"] { width:100%; accent-color:#9aa0a8; }
+.astra-personality-wide { grid-column:1/-1; }
+.astra-personality-toggle { display:flex; align-items:center; gap:9px; min-height:38px; padding:8px 10px; border:1px solid var(--border-color,#ffffff18); border-radius:9px; color:var(--text-primary,#ddd); font:11px 'Manrope',sans-serif; }
+.astra-personality-toggle input { accent-color:#9aa0a8; width:16px; height:16px; }
+.astra-personality-note { grid-column:1/-1; margin:0; color:var(--text-muted,#999); font-size:10px; line-height:1.55; }
+body[data-theme="black"] .astra-personality-field select { background:#101317; border-color:#30343a; color:#f0f1f2; }
+body[data-theme="black"] .astra-personality-toggle { background:#101317; border-color:#30343a; color:#e5e7e9; }
+body[data-theme="light"] .astra-personality-field select { background:#fff; color:#27242e; border-color:#d9d5e0; }
+body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#34303d; border-color:#ddd8e5; }
+@media(max-width:520px) { .astra-personality-grid { grid-template-columns:1fr; } .astra-personality-wide { grid-column:auto; } }
