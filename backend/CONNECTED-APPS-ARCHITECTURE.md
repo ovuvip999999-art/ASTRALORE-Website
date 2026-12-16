@@ -2,7 +2,8 @@
 
 ## Delivered foundation
 
-- `connected-apps.mjs` defines a server-owned provider catalog for Google (Gmail/Calendar) and GitHub.
+- `connected-apps.mjs` defines the allowlist for persisted user-account connection metadata.
+- `integration-catalog.mjs` is the broader server-owned provider/service catalog exposed through the authenticated `GET /integrations` endpoint. It distinguishes implemented, configured, public-only, and planned capabilities.
 - Provider permissions are allowlisted and read-only. User input cannot add providers or elevate scopes.
 - Connection metadata is normalized and listing output is explicitly projected; token-like or unexpected database fields are never returned.
 - `astra_user_connections` stores per-user connection metadata with Row Level Security and ownership policies.
@@ -10,7 +11,10 @@
 
 ## Current status and boundaries
 
-- Providers are catalog entries only (`catalog_only`). No OAuth flow is enabled and no provider account is represented as connected by this release.
+- Google OAuth authorization-code + PKCE, signed one-time state, encrypted token storage, refresh, disconnect, and read-only Gmail/Calendar handlers exist in the Worker code. They still require valid preview OAuth configuration and user consent.
+- GitHub public repository research is implemented without claiming private-account access.
+- Google Maps search and directions links are implemented without account access or a paid Maps API key.
+- Microsoft, Notion, Slack, Google Drive/Contacts, and third-party AI API providers are cataloged as planned only.
 - Actual OAuth requires registered provider applications, client IDs/secrets, exact redirect URIs, PKCE/state transaction storage, token exchange, encrypted credential storage, refresh/revocation handling, and provider-specific consent UX.
 - Do not accept provider access tokens from browser input or store plaintext credentials in Supabase.
 - Do not expose write scopes or side-effecting connected-app actions until action-specific confirmation and audit records exist.
