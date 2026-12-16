@@ -307,3 +307,16 @@ test("deterministic planner routes explicit Google Drive and Contacts reads", ()
     { steps: [{ tool: "google_contacts_search", input: { query: "teacher", maxResults: 5 } }] });
   assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "How does Google Drive work?" }), { steps: [] });
 });
+test("deterministic planner routes explicit Microsoft, Notion and Slack reads only", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search Outlook for biology notes" }),
+    { steps: [{ tool: "outlook_mail_search", input: { query: "biology notes", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find files in OneDrive named chemistry" }),
+    { steps: [{ tool: "onedrive_search", input: { query: "chemistry", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search Notion for revision notes" }),
+    { steps: [{ tool: "notion_search", input: { query: "revision notes", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search Slack for project updates" }),
+    { steps: [{ tool: "slack_search", input: { query: "project updates", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Show my Microsoft calendar events" }),
+    { steps: [{ tool: "microsoft_calendar_events", input: { query: "upcoming events", maxResults: 5 } }] });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Explain how Slack works" }), { steps: [] });
+});
