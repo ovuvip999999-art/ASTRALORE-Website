@@ -2952,3 +2952,15 @@ body[data-theme="black"] .astra-personality-toggle { background:#101317; border-
 body[data-theme="light"] .astra-personality-field select { background:#fff; color:#27242e; border-color:#d9d5e0; }
 body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#34303d; border-color:#ddd8e5; }
 @media(max-width:520px) { .astra-personality-grid { grid-template-columns:1fr; } .astra-personality-wide { grid-column:auto; } }
+
+/* ASTRA expressive reaction settings and in-chat reaction chips */
+.astra-personality-section-title { grid-column:1/-1; padding-top:9px; border-top:1px solid var(--border-color,#ffffff22); color:var(--text-muted,#aaa); font:700 10px "DM Mono",monospace; letter-spacing:.12em; }
+.astra-reaction-strip { display:flex; align-items:center; gap:9px; margin:10px 0 4px 2px; width:max-content; max-width:100%; animation:astra-reaction-in .24s ease-out both; }
+.astra-reaction-sticker { display:flex; align-items:center; gap:8px; padding:7px 12px 7px 8px; border:1px solid #9aa4b733; border-radius:14px; background:linear-gradient(135deg,#222831,#171c23); color:#edf1f5; box-shadow:0 5px 18px #0002; }
+.astra-reaction-sticker-glyph { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#ffffff12; font-size:23px; line-height:1; }
+.astra-reaction-sticker-label { font:700 9px "DM Mono",monospace; letter-spacing:.09em; color:#c3cbd4; }
+.astra-reaction-emoji { font-size:23px; line-height:1; filter:drop-shadow(0 2px 5px #0002); }
+@keyframes astra-reaction-in { from { opacity:0; transform:translateY(5px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+body[data-theme="light"] .astra-reaction-sticker { background:linear-gradient(135deg,#fff,#f1f3f7); border-color:#cbd1db; color:#252b33; }
+body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
+@media(prefers-reduced-motion:reduce) { .astra-reaction-strip { animation:none; } }
