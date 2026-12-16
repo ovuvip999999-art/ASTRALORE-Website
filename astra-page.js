@@ -3415,13 +3415,18 @@
     if (!integrationsList) return;
     const query = String(integrationsSearch?.value || "").trim().toLowerCase();
     const category = String(integrationsCategory?.value || "all");
+    const googleCard = document.getElementById("astraGoogleIntegrationCard");
+    const googleProvider = integrationCatalog.find(provider => provider.id === "google");
+    const googleText = [googleProvider?.name, googleProvider?.summary, ...(googleProvider?.services || []).map(service => service.name)].join(" ").toLowerCase();
+    const showGoogle = (category === "all" || category === "productivity") && (!query || googleText.includes(query));
+    if (googleCard) googleCard.hidden = !showGoogle;
     const providers = integrationCatalog.filter(provider => provider.id !== "google")
       .filter(provider => category === "all" || provider.category === category)
       .filter(provider => !query || [provider.name, provider.summary, provider.category,
         ...(provider.services || []).map(service => service.name)]
         .join(" ").toLowerCase().includes(query));
     integrationsList.replaceChildren();
-    if (!providers.length) {
+    if (!providers.length && !showGoogle) {
       const empty = document.createElement("p");
       empty.className = "memory-notice";
       empty.textContent = "No integrations match this search.";
