@@ -904,7 +904,12 @@ export default {
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
       return json({
-        integrations: listIntegrationCatalog(),
+        integrations: listIntegrationCatalog().map(provider => ({
+          ...provider,
+          configured: provider.id === "google"
+            ? Boolean(env.GOOGLE_OAUTH_CLIENT_ID && env.GOOGLE_OAUTH_CLIENT_SECRET && env.GOOGLE_OAUTH_REDIRECT_URI)
+            : isProviderOAuthConfigured(env, provider.id)
+        })),
         policy: {
           catalogOnlyEntriesAreNotConnected: true,
           writeActionsRequireSeparateConfirmation: true,
