@@ -343,14 +343,15 @@
     const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
     if (!header) return false;
     const nodes = new Map(), edges = [];
-    const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
+    // Support labeled Mermaid arrows such as A -->|mitosis| B.
+    const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*(?:\|([^|]*)\|\s*)?([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
     for (const line of lines.slice(1)) {
       const match = line.match(edgePattern);
       if (!match) continue;
-      const from = match[1], to = match[5];
+      const from = match[1], to = match[6], edgeLabel = String(match[5] || "").trim();
       if (!nodes.has(from)) nodes.set(from, match[2] || match[3] || match[4] || from);
-      if (!nodes.has(to)) nodes.set(to, match[6] || match[7] || match[8] || to);
-      if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to]);
+      if (!nodes.has(to)) nodes.set(to, match[7] || match[8] || match[9] || to);
+      if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to, edgeLabel]);
     }
     if (!edges.length || nodes.size > 36) return false;
     // Keep the main progression acyclic for layout, but preserve legitimate
@@ -405,28 +406,56 @@
       lane.className = "astra-diagram-layer";
       lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
       const layerIds = [...nodes.keys()].filter(id => layer.get(id) === index);
-      const reactantPattern = /^(sunlight(?:\s+energy)?|water(?:\s*\(?(?:H₂O|H2O)\)?)?|carbon\s*dioxide(?:\s*\(?(?:CO₂|CO2)\)?)?)$/i;
-      const isReactantLayer = layerIds.length >= 2 && layerIds.every(id => reactantPattern.test(normalizeFlowchartLabel(nodes.get(id))));
-      const reactantGroup = isReactantLayer ? document.createElement("div") : lane;
-      if (isReactantLayer) {
-        reactantGroup.className = "astra-diagram-reactant-group";
-        reactantGroup.setAttribute("aria-label", "Reactants combined");
-      }
-      layerIds.forEach((id, itemIndex) => {
-        if (isReactantLayer && itemIndex > 0) {
-          const plus = document.createElement("span");
-          plus.className = "astra-diagram-plus";
-          plus.textContent = "+";
-          plus.setAttribute("aria-hidden", "true");
-          reactantGroup.appendChild(plus);
+      // Plus operators are semantic and topic-agnostic: ASTRA marks combined
+      // inputs with + edges that converge on the same downstream node.
+      const plusGroups = new Map();
+      for (const [from, to, label] of edges) {
+        if (label === "+" && layer.get(from) === index) {
+          if (!plusGroups.has(to)) plusGroups.set(to, new Set());
+          plusGroups.get(to).add(from);
         }
+      }
+      const plusSources = [...plusGroups.values()].find(group => group.size >= 2);
+      const renderNode = (parent, id) => {
         const node = document.createElement("div");
         node.className = "astra-diagram-node";
         node.dataset.nodeId = id;
         node.textContent = normalizeFlowchartLabel(nodes.get(id));
-        reactantGroup.appendChild(node);
-      });
-      if (isReactantLayer) lane.appendChild(reactantGroup);
+        parent.appendChild(node);
+      };
+      if (plusSources) {
+        const group = document.createElement("div");
+        group.className = "astra-diagram-reactant-group";
+        group.setAttribute("aria-label", "Inputs combined");
+        let added = 0;
+        for (const id of layerIds) {
+          if (!plusSources.has(id)) continue;
+          if (added++ > 0) {
+            const plus = document.createElement("span");
+            plus.className = "astra-diagram-plus";
+            plus.textContent = "+";
+            plus.setAttribute("aria-label", "plus");
+            group.appendChild(plus);
+          }
+          renderNode(group, id);
+        }
+        lane.appendChild(group);
+        layerIds.filter(id => !plusSources.has(id)).forEach(id => renderNode(lane, id));
+      } else {
+        layerIds.forEach(id => renderNode(lane, id));
+      }
+      const labels = [...new Set(edges.filter(([from, to, label]) => label && label !== "+" && layer.get(from) === index && layer.get(to) === index + 1).map(edge => edge[2]))];
+      if (labels.length) {
+        const labelRow = document.createElement("div");
+        labelRow.className = "astra-diagram-edge-labels";
+        labels.forEach(value => {
+          const chip = document.createElement("span");
+          chip.className = "astra-diagram-edge-label";
+          chip.textContent = normalizeFlowchartLabel(value);
+          labelRow.appendChild(chip);
+        });
+        lane.appendChild(labelRow);
+      }
       graph.appendChild(lane);
       if (index < maxLayer) {
         const arrow = document.createElement("div");
