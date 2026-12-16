@@ -11,10 +11,11 @@
 
 ## Current status and boundaries
 
-- Google OAuth authorization-code + PKCE, signed one-time state, encrypted token storage, refresh, disconnect, and read-only Gmail/Calendar handlers exist in the Worker code. They still require valid preview OAuth configuration and user consent.
+- Google OAuth authorization-code + PKCE, signed one-time state, encrypted token storage, refresh, disconnect, and read-only Gmail, Calendar, Drive metadata, and Contacts search handlers exist in the Worker code. They still require valid preview OAuth configuration and user consent.
 - GitHub public repository research is implemented without claiming private-account access.
 - Google Maps search and directions links are implemented without account access or a paid Maps API key.
-- Microsoft, Notion, Slack, Google Drive/Contacts, and third-party AI API providers are cataloged as planned only.
+- Google Drive file-name search and Google Contacts search are implemented read-only; their separate scopes must be granted during Google OAuth consent. Existing Google users must reconnect to approve the added scopes.
+- Microsoft, Notion, Slack, and third-party AI API providers remain cataloged as planned only until their provider apps, secrets, redirect URIs, and OAuth flows are configured.
 - Actual OAuth requires registered provider applications, client IDs/secrets, exact redirect URIs, PKCE/state transaction storage, token exchange, encrypted credential storage, refresh/revocation handling, and provider-specific consent UX.
 - Do not accept provider access tokens from browser input or store plaintext credentials in Supabase.
 - Do not expose write scopes or side-effecting connected-app actions until action-specific confirmation and audit records exist.
