@@ -729,7 +729,7 @@ async function disconnectProvider(request, env, origin, providerId) {
     return json({ error: "Could not disconnect this provider." }, 503, origin);
   }
 }
-async function getProviderAccessToken(env, userId, providerId, requiredScope) {
+async function getProviderAccessToken(env, userId, providerId, requiredScope, { forceRefresh = false } = {}) {
   const query = new URLSearchParams({ select: "id,encrypted_token_payload,token_scopes,token_expires_at,status",
     user_id: "eq." + userId, provider_id: "eq." + providerId, status: "eq.active", limit: "1" });
   const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
@@ -741,7 +741,7 @@ async function getProviderAccessToken(env, userId, providerId, requiredScope) {
   try { tokens = JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload, env.ASTRA_OAUTH_ENCRYPTION_KEY)); }
   catch { const error = new Error("Stored provider credentials could not be decrypted."); error.code = "PROVIDER_RECONNECT_REQUIRED"; throw error; }
   const expiry = Date.parse(row.token_expires_at || "");
-  if (typeof tokens.access_token === "string" && Number.isFinite(expiry) && expiry > Date.now() + 60000) return tokens.access_token;
+  if (!forceRefresh && typeof tokens.access_token === "string" && Number.isFinite(expiry) && expiry > Date.now() + 60000) return tokens.access_token;
   if (!tokens.refresh_token) { const error = new Error("Provider authorization must be renewed."); error.code = "PROVIDER_RECONNECT_REQUIRED"; throw error; }
   const refreshed = await refreshProviderAccessToken({ env, providerId, refreshToken: tokens.refresh_token });
   const next = { ...tokens, ...refreshed };
@@ -762,7 +762,12 @@ function createExternalToolHandlers(env, userId) {
   const run = async (providerId, scope, operation, signal) => {
     try {
       const accessToken = await getProviderAccessToken(env, userId, providerId, scope);
-      return await operation(accessToken);
+      try { return await operation(accessToken); }
+      catch (error) {
+        if (error?.code !== "PROVIDER_UNAUTHORIZED") throw error;
+        const renewedToken = await getProviderAccessToken(env, userId, providerId, scope, { forceRefresh: true });
+        return operation(renewedToken);
+      }
     } catch (error) {
       if (signal?.aborted) throw error;
       if (error?.code === "PROVIDER_NOT_CONNECTED") return { status: "not_connected", message: providerId + " is not connected. Ask the user to connect it in ASTRA Connected Apps." };
