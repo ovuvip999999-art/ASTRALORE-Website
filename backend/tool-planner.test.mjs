@@ -280,3 +280,23 @@ test("deterministic planner routes explicit GitHub repository inspection", () =>
     { tool: "github_repo_details", input: { owner: "open-science", repo: "astro-tools" } }
   ] });
 });
+
+
+test("deterministic planner routes explicit Google Maps searches and directions", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find AIIMS Rishikesh on Google Maps"
+  }), { steps: [
+    { tool: "google_maps_search", input: { query: "AIIMS Rishikesh", mode: "search" } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Give me directions to India Gate"
+  }), { steps: [
+    { tool: "google_maps_search", input: { query: "India Gate", mode: "directions" } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Explain how Google Maps works"
+  }), { steps: [] });
+});
