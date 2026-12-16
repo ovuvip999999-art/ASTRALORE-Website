@@ -2839,3 +2839,98 @@ body[data-theme="black"] textarea::placeholder { color:#7c848e; }
 body[data-theme="black"] .astra-storage-bank-browser-head,
 body[data-theme="black"] .astra-storage-bank-browser,
 body[data-theme="black"] .astra-storage-bank-browser section { color:#dce0e5; border-color:#30363d; background-color:#101317; }
+
+
+/* Premium Dark Mode: remove inherited violet accents and use a neutral graphite palette. */
+body[data-theme="black"] {
+  accent-color: #c5cbd3;
+  scrollbar-color: #555e68 #0b0e11;
+}
+body[data-theme="black"] .astra-app a,
+body[data-theme="black"] .astra-app a:visited,
+body[data-theme="black"] .astra-app .topbar h1 span,
+body[data-theme="black"] .astra-app .welcome-kicker,
+body[data-theme="black"] .astra-app .welcome-screen h2 span,
+body[data-theme="black"] .astra-app .suggestion-grid button span,
+body[data-theme="black"] .astra-app .suggestion-grid button b,
+body[data-theme="black"] .astra-app .astra-message-label,
+body[data-theme="black"] .astra-app .astra-message-content a,
+body[data-theme="black"] .astra-app .astra-message-content code,
+body[data-theme="black"] .astra-app .topbar-kicker,
+body[data-theme="black"] .astra-app .logo-muted {
+  color: #c2c8d0;
+}
+body[data-theme="black"] .astra-app button:not(.danger-action),
+body[data-theme="black"] .astra-app .memory-open-button,
+body[data-theme="black"] .astra-app .install-app-button,
+body[data-theme="black"] .astra-app .astra-auth-actions button,
+body[data-theme="black"] .astra-app .memory-add-form button,
+body[data-theme="black"] .astra-app .memory-clear-button,
+body[data-theme="black"] .astra-app .astra-plugin-save,
+body[data-theme="black"] .astra-app .astra-theme-option {
+  color: #dce1e7;
+  border-color: #3a414a;
+  background-color: #171b20;
+  background-image: none;
+  box-shadow: none;
+}
+body[data-theme="black"] .astra-app button:not(.danger-action):hover,
+body[data-theme="black"] .astra-app .memory-open-button:hover,
+body[data-theme="black"] .astra-app .install-app-button:hover,
+body[data-theme="black"] .astra-app .astra-auth-actions button:hover,
+body[data-theme="black"] .astra-app .memory-add-form button:hover,
+body[data-theme="black"] .astra-app .memory-clear-button:hover,
+body[data-theme="black"] .astra-app .astra-plugin-save:hover,
+body[data-theme="black"] .astra-app .astra-theme-option:hover {
+  color: #fff;
+  border-color: #69727d;
+  background-color: #252b32;
+}
+body[data-theme="black"] .astra-app .astra-composer button {
+  color: #fff;
+  border: 1px solid #626b76;
+  background: linear-gradient(135deg, #555e68, #30363e);
+}
+body[data-theme="black"] .astra-app .astra-theme-option.is-active {
+  color: #fff;
+  border-color: #747e89;
+  background: linear-gradient(180deg, #3a424b, #20252b);
+}
+body[data-theme="black"] .astra-app input,
+body[data-theme="black"] .astra-app textarea,
+body[data-theme="black"] .astra-app select,
+body[data-theme="black"] .astra-app .archive-search,
+body[data-theme="black"] .astra-app .astra-auth-form input,
+body[data-theme="black"] .astra-app .memory-add-form input {
+  color: #edf0f3;
+  border-color: #353c45;
+  background-color: #0c0f12;
+  accent-color: #c5cbd3;
+}
+body[data-theme="black"] .astra-app input:focus,
+body[data-theme="black"] .astra-app textarea:focus,
+body[data-theme="black"] .astra-app select:focus,
+body[data-theme="black"] .astra-app .archive-search:focus,
+body[data-theme="black"] .astra-app .astra-auth-form input:focus,
+body[data-theme="black"] .astra-app .memory-add-form input:focus {
+  border-color: #7a838e;
+  outline-color: #7a838e;
+  box-shadow: 0 0 0 2px #ffffff0c;
+}
+body[data-theme="black"] .astra-app .connection-status i {
+  background: #aeb6c0;
+  box-shadow: none;
+}
+body[data-theme="black"] .astra-app .sidebar-item span,
+body[data-theme="black"] .astra-app .astra-logo > span:first-child {
+  color: #d4dae1;
+}
+body[data-theme="black"] .astra-app .astra-message-content tr:first-child td,
+body[data-theme="black"] .astra-app .astra-message-content th {
+  color: #f0f2f4;
+  background: #20252b;
+}
+body[data-theme="black"] .astra-app ::selection {
+  color: #fff;
+  background: #59616b;
+}
