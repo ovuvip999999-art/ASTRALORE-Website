@@ -12,6 +12,10 @@ test("provider catalog exposes only reviewed read-only permissions", () => {
   assert.deepEqual(providers.map(item => item.id), ["google", "github"]);
   for (const provider of providers) {
     assert.ok(provider.permissions.includes("account.read"));
+    if (provider.id === "google") {
+      assert.ok(provider.permissions.includes("files.read"));
+      assert.deepEqual(provider.services, ["gmail", "google_calendar", "google_drive", "google_contacts"]);
+    }
     assert.ok(!provider.permissions.some(permission => permission.endsWith(".write")));
     assert.equal(provider.status, "catalog_only");
   }
