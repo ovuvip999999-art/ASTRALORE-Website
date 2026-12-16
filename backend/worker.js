@@ -786,9 +786,9 @@ export default {
       emojis: rawPersonality.emojis === true,
       proactiveSuggestions: rawPersonality.proactiveSuggestions !== false,
       reactionMode: ["off", "smart", "requested", "mixed"].includes(rawPersonality.reactionMode) ? rawPersonality.reactionMode : "smart",
-      gifReplies: rawPersonality.gifReplies !== false,
-      stickerReplies: rawPersonality.stickerReplies !== false,
-      emojiReplies: rawPersonality.emojiReplies !== false,
+      gifReplies: rawPersonality.gifReplies === true,
+      stickerReplies: rawPersonality.stickerReplies === true,
+      emojiReplies: rawPersonality.emojiReplies === true,
       reactionIntensity: clampPersonality(rawPersonality.reactionIntensity, 3),
       reactionFrequency: clampPersonality(rawPersonality.reactionFrequency, 2)
     };
