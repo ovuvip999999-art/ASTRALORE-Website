@@ -1399,19 +1399,21 @@ export default {
       });
     }
     let streamOwnsInferenceLease = false;
-    const inferenceHeartbeat = setInterval(() => {
-      renewAstraAiInferenceSlot({
-        env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
-      }).then(renewed => {
-        if (!renewed) console.error("ASTRA inference lease renewal was not confirmed");
-      }).catch(() => console.error("ASTRA inference lease renewal failed"));
-    }, 25000);
+    let inferenceHeartbeat = null;
 
     try {
       if (body.stream === true) {
-        streamOwnsInferenceLease = true;
         let activeModelReader = null;
-            let streamCancelled = false;
+        let streamCancelled = false;
+        let lastLeaseRenewalAt = Date.now();
+        const renewStreamLeaseIfNeeded = async () => {
+          if (Date.now() - lastLeaseRenewalAt < 25000) return;
+          const renewed = await renewAstraAiInferenceSlot({
+            env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+          });
+          if (!renewed) throw new Error("ASTRA inference lease renewal was not confirmed.");
+          lastLeaseRenewalAt = Date.now();
+        }
         const encoder = new TextEncoder();
         const streamBody = new ReadableStream({
           start(controller) {
@@ -1486,6 +1488,7 @@ export default {
                     35000,
                     "ASTRA's AI stream stopped sending data for 35 seconds."
                   );
+                  await renewStreamLeaseIfNeeded();
                   if (done) break;
                   passPending += passDecoder.decode(value, { stream: true });
                   const frames = passPending.split(/\r?\n\r?\n/);
@@ -1563,7 +1566,7 @@ export default {
               try { emit({ type: "error", error: "ASTRA's AI response timed out or was interrupted. Please retry." }); } catch {}
               try { controller.close(); } catch {}
             } finally {
-              clearInterval(inferenceHeartbeat);
+              if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
               await releaseAstraAiInferenceSlot({
                 env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
               }).catch(() => false);
@@ -1576,7 +1579,7 @@ export default {
             try { activeModelReader?.cancel(reason); } catch {}
           }
         });
-        return new Response(streamBody, {
+        const streamResponse = new Response(streamBody, {
           status: 200,
           headers: {
             "Content-Type": "text/event-stream; charset=utf-8",
@@ -1588,7 +1591,16 @@ export default {
             "Vary": "Origin"
           }
         });
+        streamOwnsInferenceLease = true;
+        return streamResponse;
       }
+      inferenceHeartbeat = setInterval(() => {
+        renewAstraAiInferenceSlot({
+          env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+        }).then(renewed => {
+          if (!renewed) console.error("ASTRA inference lease renewal was not confirmed");
+        }).catch(() => console.error("ASTRA inference lease renewal failed"));
+      }, 25000);
       const maxReplyChars = 80000;
       const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
       const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
@@ -1692,7 +1704,7 @@ export default {
       return json({ error: "ASTRA's free AI service is busy or its daily free allowance may be used up. Please try again later." }, 503, origin);
     } finally {
       if (!streamOwnsInferenceLease) {
-        clearInterval(inferenceHeartbeat);
+        if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
         await releaseAstraAiInferenceSlot({
           env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
         }).catch(() => false);
