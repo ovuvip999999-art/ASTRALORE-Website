@@ -21,7 +21,7 @@ create or replace function public.astra_enforce_user_memory_limit()
 returns trigger
 language plpgsql
 set search_path = pg_catalog
-as $
+as $$
 declare
   memory_count integer;
 begin
@@ -35,8 +35,7 @@ begin
   end if;
   return new;
 end;
-$;
-
+$$;
 revoke all on function public.astra_enforce_user_memory_limit() from public, anon, authenticated;
 
 drop trigger if exists astra_user_memories_limit on public.astra_user_memories;
