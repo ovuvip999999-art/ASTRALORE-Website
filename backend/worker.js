@@ -12,6 +12,8 @@ import { applyPluginPreferences, normalizePluginPreference } from "./plugin-mana
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents, searchGoogleDriveFiles, searchGoogleContacts } from "./google-api.mjs";
+import { buildProviderAuthorizationUrl, exchangeProviderAuthorizationCode, isProviderOAuthConfigured, refreshProviderAccessToken } from "./provider-oauth.mjs";
+import { searchMicrosoftMail, listMicrosoftCalendarEvents, searchOneDriveFiles, searchNotionPages, searchSlackMessages } from "./external-apps.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
@@ -381,22 +383,29 @@ async function loadEnabledSkills(env, authorization, userId) {
 
 
 const OAUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function oauthConfig(env) {
+function oauthStorageConfig(env) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || typeof key !== "string" || key.length < 32 ||
-      !env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET ||
-      !env.GOOGLE_OAUTH_REDIRECT_URI || !env.ASTRA_OAUTH_STATE_SECRET ||
-      !env.ASTRA_OAUTH_ENCRYPTION_KEY) throw new Error("Google OAuth secrets are not configured.");
+      !env.ASTRA_OAUTH_STATE_SECRET || !env.ASTRA_OAUTH_ENCRYPTION_KEY) {
+    throw new Error("Private OAuth storage is not configured.");
+  }
   const returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL || ""));
   if (returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("OAuth return URL is not approved.");
   return { baseUrl, key, returnUrl };
+}
+function oauthConfig(env) {
+  const storage = oauthStorageConfig(env);
+  if (!env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET || !env.GOOGLE_OAUTH_REDIRECT_URI) {
+    throw new Error("Google OAuth secrets are not configured.");
+  }
+  return storage;
 }
 function oauthHeaders(key, extra = {}) {
   return { apikey: key, Authorization: "Bearer " + key, Accept: "application/json", ...extra };
 }
 async function oauthDb(env, path, init = {}) {
-  const { baseUrl, key } = oauthConfig(env);
+  const { baseUrl, key } = oauthStorageConfig(env);
   const response = await fetch(baseUrl + "/rest/v1/" + path, { ...init, headers: oauthHeaders(key, init.headers || {}) });
   if (!response.ok) throw new Error("Private OAuth storage request failed (" + response.status + ").");
   if (response.status === 204) return [];
@@ -610,6 +619,142 @@ function createGoogleToolHandlers(env, userId) {
     contactsSearch: (input, signal) => run("https://www.googleapis.com/auth/contacts.readonly",
       accessToken => searchGoogleContacts({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal)
   };
+}
+
+
+function providerOAuthReturn(env, providerId, result) {
+  const { returnUrl } = oauthStorageConfig(env);
+  returnUrl.searchParams.set(providerId, result);
+  return new Response(null, { status: 302, headers: { Location: returnUrl.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+async function startProviderOAuth(request, env, origin, providerId) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in before connecting this provider." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    oauthStorageConfig(env);
+    if (!OAUTH_UUID.test(user.id) || !isProviderOAuthConfigured(env, providerId)) throw new Error("Provider OAuth is not configured.");
+    const pkce = await createPkcePair();
+    const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
+    const expiresAt = Date.now() + 300000;
+    const state = await signOAuthState({ userId: user.id, providerId, nonce, expiresAt }, env.ASTRA_OAUTH_STATE_SECRET);
+    await oauthDb(env, "astra_oauth_transactions", {
+      method: "POST", headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
+      body: JSON.stringify({ nonce_hash: await oauthHash(nonce), user_id: user.id, provider_id: providerId,
+        encrypted_pkce_verifier: await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY),
+        expires_at: new Date(expiresAt).toISOString() })
+    });
+    const authorizationUrl = buildProviderAuthorizationUrl({ env, providerId, state, codeChallenge: pkce.challenge });
+    return json({ authorizationUrl }, 200, origin);
+  } catch (error) {
+    console.error("Provider OAuth start failed", providerId, String(error?.message || error).slice(0, 120));
+    return json({ error: "This provider is not configured yet. Its OAuth credentials and callback URL must be added first." }, 503, origin);
+  }
+}
+async function handleProviderOAuthCallback(request, env, providerId) {
+  const url = new URL(request.url);
+  if (url.searchParams.has("error")) return providerOAuthReturn(env, providerId, "cancelled");
+  const code = url.searchParams.get("code") || "", state = url.searchParams.get("state") || "";
+  if (!code || code.length > 4096 || !state) return providerOAuthReturn(env, providerId, "error");
+  try {
+    oauthStorageConfig(env);
+    const signed = await verifyOAuthState(state, env.ASTRA_OAUTH_STATE_SECRET);
+    if (!signed || signed.providerId !== providerId || !OAUTH_UUID.test(signed.userId) ||
+        !/^[a-f0-9]{64}$/i.test(signed.nonce)) return providerOAuthReturn(env, providerId, "error");
+    const hash = await oauthHash(signed.nonce);
+    const filter = new URLSearchParams({ select: "nonce_hash,user_id,encrypted_pkce_verifier",
+      nonce_hash: "eq." + hash, user_id: "eq." + signed.userId, provider_id: "eq." + providerId,
+      consumed_at: "is.null", expires_at: "gt." + new Date().toISOString(), limit: "1" });
+    const rows = await oauthDb(env, "astra_oauth_transactions?" + filter);
+    const transaction = Array.isArray(rows) ? rows[0] : null;
+    if (!transaction) return providerOAuthReturn(env, providerId, "expired");
+    const claimed = await oauthDb(env, "astra_oauth_transactions?nonce_hash=eq." + hash +
+      "&user_id=eq." + encodeURIComponent(signed.userId) + "&provider_id=eq." + providerId +
+      "&consumed_at=is.null&expires_at=gt." + encodeURIComponent(new Date().toISOString()), {
+        method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ consumed_at: new Date().toISOString() })
+      });
+    if (!Array.isArray(claimed) || claimed.length !== 1) return providerOAuthReturn(env, providerId, "expired");
+    const verifier = await decryptOAuthSecret(transaction.encrypted_pkce_verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    const tokens = await exchangeProviderAuthorizationCode({ env, providerId, code, verifier });
+    const encrypted = await encryptOAuthSecret(JSON.stringify(tokens), env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    await oauthDb(env, "astra_oauth_token_vault?on_conflict=user_id,provider_id,external_account_id", {
+      method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
+      body: JSON.stringify({ user_id: signed.userId, provider_id: providerId,
+        external_account_id: tokens.external_account_id, account_label: tokens.account_label,
+        encrypted_token_payload: encrypted, token_scopes: tokens.scope.split(/[ ,]+/).filter(Boolean),
+        token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+        status: "active", updated_at: new Date().toISOString() })
+    });
+    return providerOAuthReturn(env, providerId, "connected");
+  } catch (error) {
+    console.error("Provider OAuth callback failed", providerId, String(error?.message || error).slice(0, 140));
+    try { return providerOAuthReturn(env, providerId, "error"); } catch { return new Response("Provider connection could not be completed.", { status: 400 }); }
+  }
+}
+async function providerOAuthStatus(request, env, origin, providerId) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in to view connected apps." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    const query = new URLSearchParams({ select: "account_label,token_scopes,token_expires_at,updated_at,status",
+      user_id: "eq." + user.id, provider_id: "eq." + providerId, status: "eq.active", limit: "1" });
+    const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    return json({ configured: isProviderOAuthConfigured(env, providerId), connected: !!row,
+      account: row ? { label: row.account_label || providerId,
+        scopes: Array.isArray(row.token_scopes) ? row.token_scopes.filter(s => typeof s === "string").slice(0, 12) : [],
+        expiresAt: row.token_expires_at || null, updatedAt: row.updated_at || null } : null }, 200, origin);
+  } catch (error) {
+    console.error("Provider OAuth status failed", providerId, String(error?.message || error).slice(0, 120));
+    return json({ error: "Could not load connected-account status." }, 503, origin);
+  }
+}
+async function disconnectProvider(request, env, origin, providerId) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in to disconnect this provider." }, 401, origin);
+  let user;
+  try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  try {
+    await oauthDb(env, "astra_oauth_token_vault?user_id=eq." + encodeURIComponent(user.id) +
+      "&provider_id=eq." + providerId, { method: "DELETE", headers: { Prefer: "return=minimal" } });
+    return json({ disconnected: true, provider: providerId }, 200, origin);
+  } catch (error) {
+    console.error("Provider disconnect failed", providerId, String(error?.message || error).slice(0, 120));
+    return json({ error: "Could not disconnect this provider." }, 503, origin);
+  }
+}
+async function getProviderAccessToken(env, userId, providerId, requiredScope) {
+  const query = new URLSearchParams({ select: "id,encrypted_token_payload,token_scopes,token_expires_at,status",
+    user_id: "eq." + userId, provider_id: "eq." + providerId, status: "eq.active", limit: "1" });
+  const rows = await oauthDb(env, "astra_oauth_token_vault?" + query);
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row) { const error = new Error(providerId + " is not connected."); error.code = "PROVIDER_NOT_CONNECTED"; throw error; }
+  const scopes = Array.isArray(row.token_scopes) ? row.token_scopes : [];
+  if (requiredScope && !scopes.includes(requiredScope)) { const error = new Error("Required read-only provider scope is missing."); error.code = "PROVIDER_SCOPE_MISSING"; throw error; }
+  let tokens;
+  try { tokens = JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload, env.ASTRA_OAUTH_ENCRYPTION_KEY)); }
+  catch { const error = new Error("Stored provider credentials could not be decrypted."); error.code = "PROVIDER_RECONNECT_REQUIRED"; throw error; }
+  const expiry = Date.parse(row.token_expires_at || "");
+  if (typeof tokens.access_token === "string" && Number.isFinite(expiry) && expiry > Date.now() + 60000) return tokens.access_token;
+  if (!tokens.refresh_token) { const error = new Error("Provider authorization must be renewed."); error.code = "PROVIDER_RECONNECT_REQUIRED"; throw error; }
+  const refreshed = await refreshProviderAccessToken({ env, providerId, refreshToken: tokens.refresh_token });
+  const next = { ...tokens, ...refreshed };
+  const encrypted = await encryptOAuthSecret(JSON.stringify(next), env.ASTRA_OAUTH_ENCRYPTION_KEY);
+  const updated = await oauthDb(env, "astra_oauth_token_vault?id=eq." + encodeURIComponent(row.id) +
+    "&user_id=eq." + encodeURIComponent(userId) + "&status=eq.active", {
+      method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+      body: JSON.stringify({ encrypted_token_payload: encrypted,
+        token_scopes: (refreshed.scope || scopes.join(" ")).split(/[ ,]+/).filter(Boolean),
+        token_expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(), updated_at: new Date().toISOString() })
+    });
+  if (!Array.isArray(updated) || updated.length !== 1) throw new Error("Provider credentials could not be refreshed securely.");
+  return refreshed.access_token;
 }
 
 async function reserveCreativeUsage(env, authorization, userId, kind) {
