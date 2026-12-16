@@ -27,6 +27,13 @@ on:
       - "backend/google-api.test.mjs"
       - "backend/google-oauth.mjs"
       - "backend/google-oauth.test.mjs"
+      - "backend/provider-oauth.mjs"
+      - "backend/provider-oauth.test.mjs"
+      - "backend/external-apps.mjs"
+      - "backend/external-apps.test.mjs"
+      - "backend/connected-apps.mjs"
+      - "backend/connected-apps.test.mjs"
+      - "backend/migrations/20261217_astra_multi_provider_oauth.sql"
       - "astra-page.js"
       - "astra.html"
       - "astra-page.css"
@@ -51,10 +58,12 @@ jobs:
           node --check backend/tool-planner.mjs
           node --check backend/google-api.mjs
           node --check backend/google-oauth.mjs
+          node --check backend/provider-oauth.mjs
+          node --check backend/external-apps.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/integration-catalog.test.mjs backend/connected-apps.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/google-api.test.mjs backend/google-oauth.test.mjs
+          node --test backend/integration-catalog.test.mjs backend/connected-apps.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/google-api.test.mjs backend/google-oauth.test.mjs backend/provider-oauth.test.mjs backend/external-apps.test.mjs
       - name: Check patch whitespace
         run: git diff --check
