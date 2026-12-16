@@ -785,7 +785,12 @@ export default {
       detail: clampPersonality(rawPersonality.detail, 3),
       emojis: rawPersonality.emojis === true,
       proactiveSuggestions: rawPersonality.proactiveSuggestions !== false,
-      gifReplies: rawPersonality.gifReplies === true
+      reactionMode: ["off", "smart", "requested", "mixed"].includes(rawPersonality.reactionMode) ? rawPersonality.reactionMode : "smart",
+      gifReplies: rawPersonality.gifReplies !== false,
+      stickerReplies: rawPersonality.stickerReplies !== false,
+      emojiReplies: rawPersonality.emojiReplies !== false,
+      reactionIntensity: clampPersonality(rawPersonality.reactionIntensity, 3),
+      reactionFrequency: clampPersonality(rawPersonality.reactionFrequency, 2)
     };
     const personalityPresetGuidance = {
       balanced: "Use a natural, balanced assistant voice.",
@@ -802,7 +807,11 @@ export default {
       (personality.emojis ? "Emojis are allowed sparingly when they add meaning. " : "Do not add emojis or decorative emoticons. ") +
       (personality.proactiveSuggestions ? "Offer a concise useful next step only when it genuinely helps. " : "Do not add unsolicited follow-up offers. ") +
       "Apply these preferences naturally without sacrificing accuracy, clarity, safety, age-appropriate behaviour, or the user's requested format. Never force humour into serious, sensitive, or high-stakes topics. " +
-      (personality.gifReplies ? "The user has opted in to GIFs, but only use a relevant GIF if a configured, approved GIF provider supplies a real safe result; never fabricate a URL or markdown image. " : "GIFs, stickers, reaction images, and decorative image attachments are disabled. Do not send any alongside the text reply.");
+      "Visual reaction mode: " + personality.reactionMode + ". Reaction intensity: " + personality.reactionIntensity + "/5. Reaction frequency: " + personality.reactionFrequency + "/5. " +
+      (personality.emojiReplies ? "Emoji reactions are allowed when contextually useful. " : "Do not add visual emoji reactions. ") +
+      (personality.stickerReplies ? "Original ASTRA sticker-style reactions are allowed when the client has a safe local sticker asset. " : "Do not add sticker reactions. ") +
+      (personality.gifReplies ? "The user has enabled GIF reactions, but no verified GIF catalogue is currently configured; do not fetch public search results, embed third-party media, or invent URLs. " : "GIF reactions are disabled. ") +
+      (personality.reactionMode === "off" ? "Do not produce any visual reaction. " : "Never attach a visual reaction to every message; use the requested frequency and avoid serious, sensitive, or high-stakes topics.");
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
