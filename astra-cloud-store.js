@@ -148,6 +148,18 @@
     if (error) throw error;
   }
 
+  async function updateMemory(id, value) {
+    const user = await requireUser();
+    const text = String(value || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_MEMORY_TEXT);
+    if (!text) throw new Error("Memory cannot be empty.");
+    const { data, error } = await client.from("astra_user_memories")
+      .update({ text, updated_at: new Date().toISOString() })
+      .eq("id", id).eq("user_id", user.id)
+      .select("id,text,created_at,updated_at").single();
+    if (error) throw error;
+    return data;
+  }
+
   async function clearMemories() {
     const user = await requireUser();
     const { error } = await client.from("astra_user_memories").delete().eq("user_id", user.id);
