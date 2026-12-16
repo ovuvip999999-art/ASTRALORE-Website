@@ -136,6 +136,14 @@ function json(data, status, origin) {
   });
 }
 
+function withTimeout(promise, timeoutMs, message) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), timeoutMs);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 function extractReply(result) {
   if (typeof result?.response === "string") return result.response.trim();
   if (typeof result?.output_text === "string") return result.output_text.trim();
@@ -1427,13 +1435,17 @@ export default {
                   { role: "assistant", content: reply },
                   { role: "user", content: "Continue exactly where you stopped. Do not repeat any existing text. Finish the response and append this exact marker on its own final line: " + marker }
                 ];
-                const modelStream = await env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-                  messages: passMessages,
-                  max_tokens: 4096,
-                  temperature: document ? 0.25 : 0.6,
-                  stream: true,
-                  chat_template_kwargs: { enable_thinking: false }
-                });
+                const modelStream = await withTimeout(
+                  env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                    messages: passMessages,
+                    max_tokens: 4096,
+                    temperature: document ? 0.25 : 0.6,
+                    stream: true,
+                    chat_template_kwargs: { enable_thinking: false }
+                  }),
+                  35000,
+                  "ASTRA's AI model did not start streaming within 35 seconds."
+                );
                 const reader = modelStream.getReader();
                 activeModelReader = reader;
                 let markerTail = "";
@@ -1462,7 +1474,11 @@ export default {
                 let passPending = "";
                 const passDecoder = new TextDecoder();
                 while (!limitReached) {
-                  const { value, done } = await reader.read();
+                  const { value, done } = await withTimeout(
+                    reader.read(),
+                    35000,
+                    "ASTRA's AI stream stopped sending data for 35 seconds."
+                  );
                   if (done) break;
                   passPending += passDecoder.decode(value, { stream: true });
                   const frames = passPending.split(/\r?\n\r?\n/);
@@ -1530,7 +1546,9 @@ export default {
               }});
               controller.close();
             } catch (error) {
-              try { emit({ type: "error", error: "ASTRA's free AI service was interrupted. Please try again." }); } catch {}
+              console.error("ASTRA streamed model generation failed", String(error?.message || error).slice(0, 180));
+              try { await activeModelReader?.cancel(error); } catch {}
+              try { emit({ type: "error", error: "ASTRA's AI response timed out or was interrupted. Please retry." }); } catch {}
               try { controller.close(); } catch {}
             } finally {
               clearInterval(inferenceHeartbeat);
