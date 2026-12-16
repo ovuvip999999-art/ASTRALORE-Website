@@ -122,7 +122,7 @@ test("registers and executes local calculator and text analysis tools", async ()
     search: async () => ({ status: "available", results: [] })
   });
   const tools = registry.describe().map(tool => tool.id);
-  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze"]);
+  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze", "google_maps_search"]);
   const calculation = await registry.execute("calculator", { expression: "(2 + 3) * 4" });
   assert.equal(calculation.ok, true);
   assert.equal(calculation.output.result, 20);
