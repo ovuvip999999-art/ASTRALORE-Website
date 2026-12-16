@@ -210,7 +210,7 @@ test("Google Drive and Contacts tools require their separate read permissions", 
 test("Microsoft, Notion and Slack tools are permission-gated and read-only", async () => {
   const external = {
     outlookMailSearch: async input => ({ query: input.query }),
-    microsoftCalendarEvents: async () => ({ events: [] }),
+    microsoftCalendarEvents: async input => ({ query: input.query, events: [] }),
     oneDriveSearch: async input => ({ query: input.query }),
     notionSearch: async input => ({ query: input.query }),
     slackSearch: async input => ({ query: input.query })
