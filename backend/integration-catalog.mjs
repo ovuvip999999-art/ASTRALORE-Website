@@ -9,8 +9,8 @@ const PROVIDERS = Object.freeze([
     services: [
       { id: "gmail", name: "Gmail", status: "implemented_read_only", capabilities: ["search_messages"], permissions: ["account.read"] },
       { id: "google_calendar", name: "Google Calendar", status: "implemented_read_only", capabilities: ["list_events"], permissions: ["account.read"] },
-      { id: "google_drive", name: "Google Drive", status: "planned", capabilities: [], permissions: ["files.read"] },
-      { id: "google_contacts", name: "Google Contacts", status: "planned", capabilities: [], permissions: ["account.read"] }
+      { id: "google_drive", name: "Google Drive", status: "implemented_read_only", capabilities: ["search_file_metadata"], permissions: ["files.read"] },
+      { id: "google_contacts", name: "Google Contacts", status: "implemented_read_only", capabilities: ["search_contacts"], permissions: ["account.read"] }
     ]
   },
   {
