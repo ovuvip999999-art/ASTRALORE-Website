@@ -2956,6 +2956,7 @@ body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#343
 /* ASTRA expressive reaction settings and in-chat reaction chips */
 .astra-personality-section-title { grid-column:1/-1; padding-top:9px; border-top:1px solid var(--border-color,#ffffff22); color:var(--text-muted,#aaa); font:700 10px "DM Mono",monospace; letter-spacing:.12em; }
 .astra-reaction-strip { display:flex; align-items:center; gap:9px; margin:10px 0 4px 2px; width:max-content; max-width:100%; animation:astra-reaction-in .24s ease-out both; }
+.astra-reaction-gif { display:block; width:min(180px,45vw); max-height:120px; object-fit:contain; border:1px solid #9aa4b733; border-radius:12px; background:#171c23; box-shadow:0 5px 18px #0002; }
 .astra-reaction-sticker { display:flex; align-items:center; gap:8px; padding:7px 12px 7px 8px; border:1px solid #9aa4b733; border-radius:14px; background:linear-gradient(135deg,#222831,#171c23); color:#edf1f5; box-shadow:0 5px 18px #0002; }
 .astra-reaction-sticker-glyph { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#ffffff12; font-size:23px; line-height:1; }
 .astra-reaction-sticker-label { font:700 9px "DM Mono",monospace; letter-spacing:.09em; color:#c3cbd4; }
