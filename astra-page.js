@@ -2778,12 +2778,17 @@ function renderAnswer(container, text) {
         row.className = "astra-memory-item";
         const content = document.createElement("span");
         content.textContent = item.text;
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.setAttribute("aria-label", "Edit saved memory");
+        edit.dataset.memoryEdit = item.id;
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "Remove";
         remove.setAttribute("aria-label", "Remove saved memory");
         remove.dataset.memoryRemove = item.id;
-        row.append(content, remove);
+        row.append(content, edit, remove);
         memoryList.appendChild(row);
       });
     } catch (error) {
@@ -2805,6 +2810,30 @@ function renderAnswer(container, text) {
 
   if (memoryList) {
     memoryList.addEventListener("click", async event => {
+      const editButton = event.target.closest("[data-memory-edit]");
+      if (editButton) {
+        const row = editButton.closest(".astra-memory-item");
+        const currentText = row?.querySelector("span")?.textContent || "";
+        const updatedText = window.prompt("Edit this saved memory:", currentText);
+        if (updatedText === null) return;
+        editButton.disabled = true;
+        try {
+          if (signedIn) {
+            if (!cloudReady || !window.ASTRACloud) throw new Error("Account memory is unavailable.");
+            await window.ASTRACloud.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          } else if (window.ASTRAMemory) {
+            window.ASTRAMemory.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          }
+          await renderMemories();
+          if (memoryNotice) memoryNotice.textContent = signedIn
+            ? "Account memory updated."
+            : "Device memory updated.";
+        } catch (error) {
+          editButton.disabled = false;
+          if (memoryNotice) memoryNotice.textContent = "Could not edit memory. " + (error.message || "");
+        }
+        return;
+      }
       const button = event.target.closest("[data-memory-remove]");
       if (!button) return;
       button.disabled = true;
