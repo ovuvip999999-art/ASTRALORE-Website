@@ -30,6 +30,14 @@ test("Maps and public GitHub capabilities do not claim account OAuth", () => {
   assert.equal(getIntegrationProvider("github").status, "available_public");
 });
 
+test("Microsoft 365, Notion and Slack expose implemented read-only adapters", () => {
+  for (const id of ["microsoft", "notion", "slack"]) {
+    const provider = getIntegrationProvider(id);
+    assert.equal(provider.status, "available_when_configured");
+    assert.ok(provider.services.some(service => service.status === "implemented_read_only"));
+  }
+});
+
 test("AI provider catalog clearly separates API access from consumer account data", () => {
   for (const id of ["openai", "google_ai", "anthropic"]) {
     const provider = getIntegrationProvider(id);
