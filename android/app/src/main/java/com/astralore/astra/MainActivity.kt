@@ -217,6 +217,14 @@ class MainActivity : Activity() {
                 }
             }
         }
+        @JavascriptInterface fun setSpeechParameters(rate: Float, pitch: Float) {
+            runOnUiThread {
+                val safeRate = rate.coerceIn(0.8f, 1.2f)
+                val safePitch = pitch.coerceIn(0.8f, 1.2f)
+                textToSpeech?.setSpeechRate(safeRate)
+                textToSpeech?.setPitch(safePitch)
+            }
+        }
         @JavascriptInterface fun previewVoice(style: String) {
             runOnUiThread {
                 applyVoiceStyle(style)
