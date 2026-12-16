@@ -122,7 +122,7 @@ test("registers and executes local calculator and text analysis tools", async ()
     search: async () => ({ status: "available", results: [] })
   });
   const tools = registry.describe().map(tool => tool.id);
-  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze", "google_maps_search"]);
+  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze", "google_maps_search", "google_drive_search", "google_contacts_search"]);
   const calculation = await registry.execute("calculator", { expression: "(2 + 3) * 4" });
   assert.equal(calculation.ok, true);
   assert.equal(calculation.output.result, 20);
@@ -193,4 +193,17 @@ test("Google Maps tool creates safe search and directions URLs without account a
   assert.equal(directionsUrl.pathname, "/maps/dir/");
   assert.equal(directionsUrl.searchParams.get("destination"), "AIIMS Rishikesh");
   assert.equal(registry.validate("google_maps_search", { query: "x" }).ok, false);
+});
+test("Google Drive and Contacts tools require their separate read permissions", async () => {
+  const registry = createAstraToolRegistry({ search: async () => ({ status: "available", results: [] }),
+    google: { driveSearch: async input => ({ files: [{ name: input.query }] }), contactsSearch: async input => ({ contacts: [{ name: input.query }] }) }
+  });
+  for (const [id, permission] of [["google_drive_search", "files.read"], ["google_contacts_search", "account.read"]]) {
+    const tool = registry.describe({ includeDisabled: true }).find(item => item.id === id);
+    assert.equal(tool.enabled, false); assert.deepEqual(tool.permissions, [permission]);
+    assert.equal((await registry.execute(id, { query: "teacher" }, { permissions: [permission] })).ok, false);
+    registry.setEnabled(id, true);
+    assert.equal((await registry.execute(id, { query: "teacher" })).ok, false);
+    assert.equal((await registry.execute(id, { query: "teacher" }, { permissions: [permission] })).ok, true);
+  }
 });
