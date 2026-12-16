@@ -222,6 +222,36 @@ export function createAstraToolRegistry({ search, google = null, github = null }
   });
 
   registry.register({
+    id: "google_maps_search",
+    name: "Google Maps search",
+    description: "Creates a Google Maps search or directions link for a place the user explicitly names. Does not access account data or require a Maps API key.",
+    permissions: [],
+    sideEffect: false,
+    enabled: true,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 240).trim();
+      const mode = input.mode === "directions" ? "directions" : "search";
+      return query.length >= 2 ? { query, mode } : null;
+    },
+    async handler(input) {
+      const url = new URL(input.mode === "directions"
+        ? "https://www.google.com/maps/dir/"
+        : "https://www.google.com/maps/search/");
+      url.search = new URLSearchParams(input.mode === "directions"
+        ? { api: "1", destination: input.query }
+        : { api: "1", query: input.query }).toString();
+      return {
+        provider: "Google Maps",
+        action: input.mode,
+        query: input.query,
+        url: url.toString(),
+        accountConnectionRequired: false
+      };
+    }
+  });
+
+  registry.register({
     id: "github_repo_search",
     name: "GitHub repository search",
     description: "Searches public GitHub repository names and descriptions and returns a small metadata-only shortlist. Read-only; no account connection or code execution.",
