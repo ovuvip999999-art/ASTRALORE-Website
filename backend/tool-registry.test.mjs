@@ -207,3 +207,29 @@ test("Google Drive and Contacts tools require their separate read permissions", 
     assert.equal((await registry.execute(id, { query: "teacher" }, { permissions: [permission] })).ok, true);
   }
 });
+test("Microsoft, Notion and Slack tools are permission-gated and read-only", async () => {
+  const external = {
+    outlookMailSearch: async input => ({ query: input.query }),
+    microsoftCalendarEvents: async () => ({ events: [] }),
+    oneDriveSearch: async input => ({ query: input.query }),
+    notionSearch: async input => ({ query: input.query }),
+    slackSearch: async input => ({ query: input.query })
+  };
+  const registry = createAstraToolRegistry({ search: async () => ({ results: [] }), external });
+  const catalog = registry.describe({ includeDisabled: true });
+  const expected = [
+    ["outlook_mail_search", "account.read"], ["microsoft_calendar_events", "account.read"],
+    ["onedrive_search", "files.read"], ["notion_search", "files.read"], ["slack_search", "account.read"]
+  ];
+  for (const [id, permission] of expected) {
+    const tool = catalog.find(item => item.id === id);
+    assert.equal(tool.enabled, false);
+    assert.equal(tool.sideEffect, false);
+    assert.deepEqual(tool.permissions, [permission]);
+    registry.setEnabled(id, true);
+    assert.equal((await registry.execute(id, { query: "study" })).ok, false);
+    const result = await registry.execute(id, { query: "study" }, { permissions: [permission] });
+    assert.equal(result.ok, true);
+    assert.equal(result.output.query, "study");
+  }
+});
