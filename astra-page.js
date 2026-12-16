@@ -520,12 +520,12 @@
         body.className = "astra-answer-card-body";
         card.append(header, body);
         container.appendChild(card);
-        renderAnswer(body, callout.lines.join("\\n"));
+        renderAnswer(body, callout.lines.join("\n"));
         callout = null;
       } else callout.lines.push(line);
       return;
     }
-    const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\\s+(.+))?$/i);
+    const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\s+(.+))?$/i);
     if (cardStart) {
       resetLists(); table = null; closeQuote();
       callout = { type: cardStart[1].toLowerCase(), title: (cardStart[2] || "").trim(), lines: [] };
