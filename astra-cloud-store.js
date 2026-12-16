@@ -100,6 +100,10 @@
   }
   const MAX_MEMORIES = 40;
   const MAX_MEMORY_TEXT = 240;
+  function memoryDedupeKey(value) {
+    return String(value || "").normalize("NFKC").toLocaleLowerCase()
+      .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  }
 
   async function listMemories() {
     const user = await requireUser();
@@ -115,20 +119,28 @@
   async function addMemories(items) {
     const user = await requireUser();
     if (!Array.isArray(items)) return listMemories();
-    const cleaned = [...new Set(items.slice(0, 3).map(value =>
-      String(value || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_MEMORY_TEXT)
-    ).filter(Boolean))];
+    const cleaned = [];
+    const candidateKeys = new Set();
+    for (const value of items.slice(0, 12)) {
+      const text = String(value || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_MEMORY_TEXT);
+      const key = memoryDedupeKey(text);
+      if (!text || !key || candidateKeys.has(key)) continue;
+      candidateKeys.add(key);
+      cleaned.push(text);
+      if (cleaned.length >= 3) break;
+    }
     if (!cleaned.length) return listMemories();
 
     const { data: existingRows, error: readError } = await client.from("astra_user_memories")
       .select("text").eq("user_id", user.id)
       .order("updated_at", { ascending: false }).limit(MAX_MEMORIES);
     if (readError) throw readError;
-    const existing = new Set((existingRows || []).map(row => String(row.text).toLowerCase()));
+    const existing = new Set((existingRows || []).map(row => memoryDedupeKey(row.text)));
     let memoryCount = existing.size;
 
     for (const text of cleaned) {
-      if (existing.has(text.toLowerCase())) continue;
+      const key = memoryDedupeKey(text);
+      if (existing.has(key)) continue;
       // Enforce the same 40-item cap advertised by listMemories; never grow
       // the account table without bound as new chats produce memory candidates.
       if (memoryCount >= MAX_MEMORIES) break;
@@ -136,7 +148,7 @@
       // A concurrent duplicate insert is harmless; all other failures must be surfaced.
       if (error && error.code !== "23505") throw error;
       if (!error) memoryCount++;
-      existing.add(text.toLowerCase());
+      existing.add(key);
     }
     return listMemories();
   }
