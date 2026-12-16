@@ -814,6 +814,10 @@ export default {
     if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
+    const providerCallback = requestUrl.pathname.match(/^\\/oauth\\/(microsoft|notion|slack)\\/callback$/);
+    if (request.method === "GET" && providerCallback) {
+      return handleProviderOAuthCallback(request, env, providerCallback[1]);
+    }
     const origin = request.headers.get("Origin") || "";
     if (!isAllowedOrigin(origin)) {
       return new Response("Origin not allowed", { status: 403 });
@@ -843,6 +847,22 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+    const providerRoute = requestUrl.pathname.match(/^\\/oauth\\/(microsoft|notion|slack)\\/(start|status|disconnect)$/);
+    if (providerRoute) {
+      const [, providerId, action] = providerRoute;
+      if (action === "start") {
+        if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+        return startProviderOAuth(request, env, origin, providerId);
+      }
+      if (action === "status") {
+        if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+        return providerOAuthStatus(request, env, origin, providerId);
+      }
+      if (action === "disconnect") {
+        if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+        return disconnectProvider(request, env, origin, providerId);
+      }
     }
     if (requestUrl.pathname === "/integrations") {
       if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
