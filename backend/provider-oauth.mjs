@@ -89,8 +89,9 @@ export async function exchangeProviderAuthorizationCode({ env, providerId, code,
     scope = ["workspace.read"];
     expiresIn = 315360000;
   } else {
-    const form = new URLSearchParams({ client_id: c.clientId, client_secret: c.clientSecret, code, redirect_uri: c.redirectUri, grant_type: "authorization_code" });
+    const form = new URLSearchParams({ client_id: c.clientId, client_secret: c.clientSecret, code, redirect_uri: c.redirectUri });
     if (providerId === "microsoft") {
+      form.set("grant_type", "authorization_code");
       form.set("scope", c.provider.scopes.join(" "));
       form.set("code_verifier", required(verifier, "PKCE verifier"));
     }
