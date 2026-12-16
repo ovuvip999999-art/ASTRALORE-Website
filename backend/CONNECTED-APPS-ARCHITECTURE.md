@@ -15,12 +15,14 @@
 - GitHub public repository research is implemented without claiming private-account access.
 - Google Maps search and directions links are implemented without account access or a paid Maps API key.
 - Google Drive file-name search and Google Contacts search are implemented read-only; their separate scopes must be granted during Google OAuth consent. Existing Google users must reconnect to approve the added scopes.
-- Microsoft, Notion, Slack, and third-party AI API providers remain cataloged as planned only until their provider apps, secrets, redirect URIs, and OAuth flows are configured.
-- Actual OAuth requires registered provider applications, client IDs/secrets, exact redirect URIs, PKCE/state transaction storage, token exchange, encrypted credential storage, refresh/revocation handling, and provider-specific consent UX.
+- Microsoft 365, Notion, and Slack now have provider-specific authorization-code flows, signed provider-bound state, one-time transactions, encrypted token storage, status/disconnect routes, and read-only API adapters. Their provider OAuth apps, secrets and exact callback URLs must still be configured in the preview Worker before users can connect.
+- Microsoft 365 exposes Outlook mail search, Calendar event listing, and OneDrive metadata search. Notion exposes workspace page search. Slack exposes user-authorized message search. These tools remain disabled until the user enables them and grants their declared read permission.
+- Provider applications must be registered with their exact callback URLs: `/oauth/microsoft/callback`, `/oauth/notion/callback`, and `/oauth/slack/callback`. Required Worker secrets are `<PROVIDER>_OAUTH_CLIENT_ID`, `<PROVIDER>_OAUTH_CLIENT_SECRET`, `<PROVIDER>_OAUTH_REDIRECT_URI`, plus the existing ASTRA OAuth state/encryption and Supabase service-role configuration.
+- Microsoft delegated scopes are read-only (`User.Read`, `Mail.Read`, `Calendars.Read`, `Files.Read`, offline access). Notion uses workspace OAuth. Slack uses user scopes for search and profile lookup. No write actions are registered.
 - Do not accept provider access tokens from browser input or store plaintext credentials in Supabase.
 - Do not expose write scopes or side-effecting connected-app actions until action-specific confirmation and audit records exist.
 - Existing ASTRA plugin preferences remain separate from connected-account metadata.
 
-## Next implementation gate
+## Remaining configuration gate
 
-Implement one provider end-to-end only after its OAuth application credentials and redirect domain are configured. Use authorization code + PKCE, one-time state bound to the signed-in ASTRA user, server-side token exchange, encrypted token storage using a dedicated secret, strict scopes, and disconnect/revoke behavior. Until then, the catalog must remain visibly unavailable for connection.
+Live connections require the owner to create the provider applications and add their client IDs, secrets, and exact callback URLs to the preview Worker. The code deliberately shows `SETUP REQUIRED` and does not pretend a provider is connected until those values exist. Apply migration `20261217_astra_multi_provider_oauth.sql` to the development Supabase project before attempting a live connection. Never apply it to production as part of this PR.
