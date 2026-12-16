@@ -89,6 +89,16 @@
     write(data);
     return added;
   }
+  function updateMemory(id, raw) {
+    const clean = String(raw || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_TEXT);
+    if (!clean) throw new Error("Memory cannot be empty.");
+    const data = read();
+    const item = data.memories.find(x => x.id === id);
+    if (!item) throw new Error("Memory was not found.");
+    item.text = clean;
+    item.updatedAt = new Date().toISOString();
+    return write(data);
+  }
   function removeMemory(id) {
     const data = read(); data.memories = data.memories.filter(x => x.id !== id); return write(data);
   }
@@ -162,7 +172,7 @@
   function clearHistory() { return saveCurrentMessages([]); }
 
   window.ASTRAMemory = Object.freeze({
-    getMemories, addMemories, removeMemory, clearMemories,
+    getMemories, addMemories, updateMemory, removeMemory, clearMemories,
     getHistory, saveHistory, clearHistory,
     ensureConversation, getConversations, getCurrentConversationId,
     getCurrentMessages, saveCurrentMessages, createConversation,
