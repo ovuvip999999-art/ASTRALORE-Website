@@ -3202,3 +3202,45 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector {transform:rotate(90deg);}
 }
 @media(prefers-reduced-motion:reduce) {.astra-message-content .astra-context-card {transition:none;}}
+
+
+/* Flowchart label legibility: preserve real word spacing and give labels room. */
+.astra-message-content .astra-diagram-node {
+  box-sizing: border-box;
+  min-width: min(210px, 100%);
+  max-width: min(340px, 100%);
+  min-height: 48px;
+  padding: 12px 20px;
+  white-space: normal;
+  word-spacing: .12em;
+  letter-spacing: .01em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  text-wrap: pretty;
+  flex: 0 1 auto;
+}
+.astra-message-content .astra-diagram-layer {
+  gap: 12px;
+  padding-inline: 6px;
+}
+.astra-message-content .astra-diagram-graph {
+  gap: 10px;
+  padding: 14px 8px;
+}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {
+  min-width: 190px;
+}
+@media (max-width: 560px) {
+  .astra-message-content .astra-diagram-node {
+    min-width: min(190px, 100%);
+    max-width: 100%;
+    padding: 11px 16px;
+    word-spacing: .1em;
+  }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {
+    min-width: 0;
+  }
+}
