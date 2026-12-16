@@ -235,10 +235,10 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
 function extractGoogleMapsIntent(query) {
   const text = String(query || "").trim();
   if (!text) return null;
-  const directions = /\\b(?:directions?\\s+to|navigate\\s+to|route\\s+to)\\b/i.test(text);
-  let match = text.match(/(?:google\\s+maps|maps)\\s+(?:for|of|to|near)\\s+(.+)$/i);
-  if (!match) match = text.match(/(?:directions?\\s+to|navigate\\s+to|route\\s+to)\\s+(.+)$/i);
-  if (!match) match = text.match(/(?:find|show|search)\\s+(.+?)\\s+(?:on|in)\\s+google\\s+maps\\b/i);
+  const directions = /\b(?:directions?\s+to|navigate\s+to|route\s+to)\b/i.test(text);
+  let match = text.match(/(?:google\s+maps|maps)\s+(?:for|of|to|near)\s+(.+)$/i);
+  if (!match) match = text.match(/(?:directions?\s+to|navigate\s+to|route\s+to)\s+(.+)$/i);
+  if (!match) match = text.match(/(?:find|show|search)\s+(.+?)\s+(?:on|in)\s+google\s+maps\b/i);
   if (!match) return null;
   const place = match[1].replace(/[?!.]+$/, "").trim().slice(0, 240);
   return place.length >= 2 ? { query: place, mode: directions ? "directions" : "search" } : null;
