@@ -412,6 +412,8 @@
   let codeLines = null;
   let codeLanguage = "";
   let fenceMarker = "";
+  let callout = null;
+  const calloutLabels = { definition: "DEFINITION", key: "KEY TAKEAWAY", example: "EXAMPLE", steps: "STEP-BY-STEP", comparison: "COMPARISON", note: "NOTE", warning: "IMPORTANT", answer: "QUICK ANSWER" };
 
   const resetLists = () => { listStack = []; };
   const closeQuote = () => { quote = null; };
@@ -502,6 +504,33 @@
       else codeLines.push(line);
       return;
     }
+    if (callout) {
+      if (trimmed === ":::") {
+        const card = document.createElement("section");
+        card.className = "astra-answer-card astra-answer-card-" + callout.type;
+        const header = document.createElement("div");
+        header.className = "astra-answer-card-header";
+        const label = document.createElement("span");
+        label.className = "astra-answer-card-label";
+        label.textContent = calloutLabels[callout.type] || "NOTE";
+        const title = document.createElement("strong");
+        title.textContent = callout.title || calloutLabels[callout.type] || "NOTE";
+        header.append(label, title);
+        const body = document.createElement("div");
+        body.className = "astra-answer-card-body";
+        card.append(header, body);
+        container.appendChild(card);
+        renderAnswer(body, callout.lines.join("\\n"));
+        callout = null;
+      } else callout.lines.push(line);
+      return;
+    }
+    const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\\s+(.+))?$/i);
+    if (cardStart) {
+      resetLists(); table = null; closeQuote();
+      callout = { type: cardStart[1].toLowerCase(), title: (cardStart[2] || "").trim(), lines: [] };
+      return;
+    }
     if (fence) {
       resetLists(); table = null; closeQuote();
       codeLines = []; codeLanguage = fence.language; fenceMarker = fence.marker;
@@ -580,6 +609,12 @@
   });
 
   if (codeLines !== null) finishCodeBlock();
+  if (callout) {
+    const fallback = document.createElement("p");
+    fallback.className = "astra-answer-paragraph";
+    appendInline(fallback, "::: " + callout.type + (callout.title ? " " + callout.title : "") + " " + callout.lines.join(" "));
+    container.appendChild(fallback);
+  }
   appendResearchCitations(container, researchSources);
   if (typeof window.renderMathInElement === "function") {
     try {
