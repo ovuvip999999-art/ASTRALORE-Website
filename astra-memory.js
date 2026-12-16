@@ -80,9 +80,9 @@
     for (const raw of items.slice(0, 3)) {
       const clean = String(raw || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_TEXT);
       if (!clean) continue;
-      const key = clean.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+      const key = clean.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
       const existing = data.memories.findIndex(item =>
-        item.text.toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim() === key);
+        item.text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() === key);
       if (existing >= 0) { data.memories[existing].updatedAt = new Date().toISOString(); continue; }
       data.memories.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: clean, createdAt: new Date().toISOString() });
       added++;
