@@ -5,6 +5,7 @@ on:
     branches:
       - feature-astra-creative-skills
       - feature/astra-cloud-dashboard
+      - feature/astra-workspace-2
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"

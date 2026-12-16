@@ -2303,6 +2303,23 @@ function renderAnswer(container, text) {
     }
   });
 
+  try {
+    const handoffKey = "astralore.workspace.code-handoff.v1";
+    const handoff = JSON.parse(localStorage.getItem(handoffKey) || "null");
+    if (handoff && typeof handoff.source === "string" && handoff.source.length <= 50000) {
+      localStorage.removeItem(handoffKey);
+      const language = String(handoff.language || "code").slice(0, 30);
+      input.value = typeof handoff.prompt === "string" ? handoff.prompt : "Please review this " + language + " code and explain errors and fixes.\n\n```" + language + "\n" + handoff.source + "\n```";
+      resizeComposer();
+      if (window.history?.replaceState) window.history.replaceState({}, "", window.location.pathname + window.location.search);
+      if (handoff.autoSend && signedIn) { const analysisPrompt = input.value; input.value = ""; send(analysisPrompt); }
+      else {
+        input.focus();
+        if (handoff.autoSend && !signedIn && status) status.textContent = "SIGN IN TO ASTRA, THEN PRESS SEND TO ANALYZE YOUR CODE";
+      }
+    }
+  } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
+
   form.addEventListener("submit", event => {
     event.preventDefault();
     send(input.value);

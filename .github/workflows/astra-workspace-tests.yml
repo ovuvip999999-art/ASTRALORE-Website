@@ -1,10 +1,12 @@
 name: ASTRA Workspace Tests
 on:
   push:
-    branches: [feature/astra-live-workspace-mvp]
+    branches: [feature/astra-live-workspace-mvp, feature/astra-workspace-2]
     paths:
       - "workspace/**"
+      - "cloud/**"
       - "astra.html"
+      - "astra-page.js"
       - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/workflows/astra-workspace-tests.yml"
@@ -12,6 +14,7 @@ on:
     paths:
       - "workspace/**"
       - "astra.html"
+      - "astra-page.js"
       - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
       - ".github/scripts/test-astra-workspace-migration.sh"
@@ -30,6 +33,7 @@ jobs:
         run: |
           node --check workspace/workspace-core.js
           node --check workspace/workspace.js
+          node --check astra-page.js
           node --check workspace/workspace-cloud-store.js
           node --check workspace/workspace-cloud.js
       - name: Check ASTRA sidebar integration
@@ -38,6 +42,20 @@ jobs:
           grep -Fq 'class="sidebar-item sidebar-item-link"' astra.html
           grep -Fq '.sidebar-item-link' astra-page.css
           test -f workspace/index.html
+          grep -Fq 'id="astra-storage-bank-link"' workspace/index.html
+          grep -Fq 'used of 2 GB logical quota' cloud/index.html
+          grep -Fq 'local-storage-bank.js' cloud/index.html
+          ! grep -Fq 'id="astra-file-storage"' workspace/index.html
+          ! grep -Fq 'refreshNativeStorage' workspace/workspace-cloud.js
+          grep -Fq 'Universal Code Analyzer' workspace/workspace.js
+          grep -Fq 'data-code-action="analyze"' workspace/workspace.js
+          grep -Fq 'Do not execute it' workspace/workspace.js
+          grep -Fq 'fetch(window.ASTRA_API_URL' workspace/workspace.js
+          grep -Fq 'workspaceCodeAnalysis:true' workspace/workspace.js
+          grep -Fq 'body.workspaceCodeAnalysis === true' backend/worker.js
+          grep -Fq 'isWorkspaceCodeAnalysis ? 52000 : 800' backend/worker.js
+          grep -Fq 'output.textContent=data.reply' workspace/workspace.js
+          grep -Fq 'workspace.js?v=10.0' workspace/index.html
 
   postgres-migration:
     runs-on: ubuntu-latest

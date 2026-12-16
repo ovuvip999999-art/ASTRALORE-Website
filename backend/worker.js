@@ -31,7 +31,9 @@ const ALLOWED_ORIGINS = new Set([
   "https://feature-astra-ai-pwa-app.astralore-website.pages.dev",
   "https://feature-astra-ai-pwa-app.astralore-aeb.pages.dev",
   "http://localhost:5500",
-  "http://127.0.0.1:5500"
+  "http://127.0.0.1:5500",
+  "http://localhost:5502",
+  "http://127.0.0.1:5502"
 ]);
 
 function isAllowedOrigin(origin) {
@@ -40,7 +42,7 @@ function isAllowedOrigin(origin) {
     const parsed = new URL(origin);
     return parsed.protocol === "https:" &&
       parsed.origin === origin &&
-      (/^[a-f0-9]{8}\.astralore-aeb\.pages\.dev$/i.test(parsed.hostname) ||
+      (/^[a-z0-9-]+\.astralore-aeb\.pages\.dev$/i.test(parsed.hostname) ||
        /^[a-z0-9-]+\.astralore-website\.pages\.dev$/i.test(parsed.hostname));
   } catch {
     return false;
@@ -748,7 +750,9 @@ export default {
       return json({ error: "Invalid request." }, 400, origin);
     }
 
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+    const isWorkspaceCodeAnalysis = body.workspaceCodeAnalysis === true;
+    const messageLimit = isWorkspaceCodeAnalysis ? 52000 : 800;
+    const message = typeof body.message === "string" ? body.message.trim().slice(0, messageLimit) : "";
     const image = body.image && typeof body.image === "object" ? body.image : null;
     let document = body.document && typeof body.document === "object" ? body.document : null;
     const documentAction = body.documentAction && typeof body.documentAction === "object" ? body.documentAction : null;
