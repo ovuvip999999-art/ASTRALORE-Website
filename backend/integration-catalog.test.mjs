@@ -20,7 +20,8 @@ test("implemented Google services are distinguished from planned services", () =
   assert.equal(google.status, "available_when_configured");
   assert.equal(google.services.find(service => service.id === "gmail").status, "implemented_read_only");
   assert.equal(google.services.find(service => service.id === "google_calendar").status, "implemented_read_only");
-  assert.equal(google.services.find(service => service.id === "google_drive").status, "planned");
+  assert.equal(google.services.find(service => service.id === "google_drive").status, "implemented_read_only");
+  assert.equal(google.services.find(service => service.id === "google_contacts").status, "implemented_read_only");
 });
 
 test("Maps and public GitHub capabilities do not claim account OAuth", () => {
