@@ -417,30 +417,41 @@ async function startGoogleOAuth(request, env, origin) {
   let user;
   try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
   if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  let oauthStage = "configuration";
   try {
     oauthConfig(env);
+    oauthStage = "account_validation";
     if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
+    oauthStage = "pkce_generation";
     const pkce = await createPkcePair();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
     const expiresAt = Date.now() + 300000;
+    oauthStage = "state_signing";
     const state = await signOAuthState({ userId: user.id, nonce, expiresAt }, env.ASTRA_OAUTH_STATE_SECRET);
+    oauthStage = "pkce_encryption";
+    const encryptedVerifier = await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    oauthStage = "transaction_insert";
     await oauthDb(env, "astra_oauth_transactions", {
       method: "POST",
       headers: { "Content-Type": "application/json", Prefer: "return=minimal" },
       body: JSON.stringify({
         nonce_hash: await oauthHash(nonce), user_id: user.id, provider_id: "google",
-        encrypted_pkce_verifier: await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY),
+        encrypted_pkce_verifier: encryptedVerifier,
         expires_at: new Date(expiresAt).toISOString()
       })
     });
+    oauthStage = "authorization_url";
     const authorizationUrl = buildGoogleAuthorizationUrl({
       clientId: env.GOOGLE_OAUTH_CLIENT_ID, redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI,
       state, codeChallenge: pkce.challenge
     });
     return json({ authorizationUrl }, 200, origin);
   } catch (error) {
-    console.error("Google OAuth start failed", String(error?.message || error).slice(0, 120));
-    return json({ error: "Google connection is not configured yet." }, 503, origin);
+    console.error("Google OAuth start failed at stage", oauthStage);
+    return json({
+      error: "Google connection is not configured yet.",
+      code: "GOOGLE_OAUTH_" + oauthStage.toUpperCase()
+    }, 503, origin);
   }
 }
 async function googleOAuthStatus(request, env, origin) {
