@@ -757,6 +757,35 @@ async function getProviderAccessToken(env, userId, providerId, requiredScope) {
   return refreshed.access_token;
 }
 
+
+function createExternalToolHandlers(env, userId) {
+  const run = async (providerId, scope, operation, signal) => {
+    try {
+      const accessToken = await getProviderAccessToken(env, userId, providerId, scope);
+      return await operation(accessToken);
+    } catch (error) {
+      if (signal?.aborted) throw error;
+      if (error?.code === "PROVIDER_NOT_CONNECTED") return { status: "not_connected", message: providerId + " is not connected. Ask the user to connect it in ASTRA Connected Apps." };
+      if (error?.code === "PROVIDER_RECONNECT_REQUIRED") return { status: "reconnect_required", message: providerId + " authorization needs renewal. Ask the user to reconnect it in ASTRA Connected Apps." };
+      if (error?.code === "PROVIDER_SCOPE_MISSING") return { status: "permission_missing", message: "The required read-only permission was not granted for " + providerId + "." };
+      console.error("ASTRA external provider read failed", providerId, String(error?.code || error?.message || error).slice(0, 100));
+      return { status: "unavailable", message: providerId + " could not complete this read-only request. Do not claim that any private data was retrieved." };
+    }
+  };
+  return {
+    outlookMailSearch: (input, signal) => run("microsoft", "Mail.Read",
+      accessToken => searchMicrosoftMail({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
+    microsoftCalendarEvents: (input, signal) => run("microsoft", "Calendars.Read",
+      accessToken => listMicrosoftCalendarEvents({ accessToken, maxResults: input.maxResults, signal }), signal),
+    oneDriveSearch: (input, signal) => run("microsoft", "Files.Read.All",
+      accessToken => searchOneDriveFiles({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
+    notionSearch: (input, signal) => run("notion", "workspace.read",
+      accessToken => searchNotionPages({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
+    slackSearch: (input, signal) => run("slack", "search:read",
+      accessToken => searchSlackMessages({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal)
+  };
+}
+
 async function reserveCreativeUsage(env, authorization, userId, kind) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Creative usage limits are not configured.");
@@ -1451,7 +1480,8 @@ export default {
       github: {
         searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
         repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
-      }
+      },
+      external: createExternalToolHandlers(env, authenticatedUser.id)
     });
     let savedPluginPreferences = [];
     let pluginSettingsAvailable = true;
