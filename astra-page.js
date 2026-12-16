@@ -842,8 +842,7 @@ function renderAnswer(container, text) {
       if (reaction && (prefs.stickerReplies || prefs.emojiReplies)) {
         const strip = document.createElement("div");
         strip.className = "astra-reaction-strip";
-        strip.style.transform = "scale(" + (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3) + ")";
-        strip.style.transformOrigin = "left center";
+        strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
         strip.setAttribute("aria-label","ASTRA visual reaction");
         if (prefs.stickerReplies && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed")) {
           const sticker = document.createElement("div");
