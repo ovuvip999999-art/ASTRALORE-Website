@@ -284,7 +284,7 @@ function extractGoogleMapsIntent(query) {
   }
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
-  if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
+  if (requestsCalendarEvents(trimmed) && !/\\b(?:microsoft|outlook)\\s+calendar\\b/i.test(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
