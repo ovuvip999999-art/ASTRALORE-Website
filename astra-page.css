@@ -2596,3 +2596,47 @@ body[data-theme="light"] .sidebar-item-link:focus-visible {
 .astra-storage-file-row button {
   flex: 0 0 auto;
 }
+
+
+.astra-bunty-voice-settings {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  width:min( min(86vw, 360px), 100%);
+  margin:16px auto 0;
+  padding:13px 15px;
+  border:1px solid rgba(190,170,255,.22);
+  border-radius:14px;
+  background:rgba(17,14,34,.72);
+  text-align:left;
+}
+.astra-bunty-voice-settings strong {
+  color:#d9cafa;
+  font:700 10px 'DM Mono',monospace;
+  letter-spacing:1.5px;
+  text-align:center;
+}
+.astra-bunty-voice-settings label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  color:#c9c1df;
+  font:11px 'Manrope',sans-serif;
+}
+.astra-bunty-voice-settings select {
+  width:62%;
+  min-width:0;
+  padding:8px;
+  border:1px solid rgba(190,170,255,.28);
+  border-radius:8px;
+  color:#f3efff;
+  background:#211b38;
+  font:11px 'Manrope',sans-serif;
+}
+.astra-bunty-voice-settings small {
+  color:#9187ad;
+  font:9px 'DM Mono',monospace;
+  text-align:center;
+  line-height:1.5;
+}
