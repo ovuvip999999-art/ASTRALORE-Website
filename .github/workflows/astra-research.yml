@@ -24,6 +24,8 @@ on:
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
       - "astra-page.js"
+      - "astra.html"
+      - "astra-page.css"
       - "backend/ASTRA-MULTI-PROVIDER-RESEARCH.md"
       - ".github/workflows/astra-research.yml"
 
