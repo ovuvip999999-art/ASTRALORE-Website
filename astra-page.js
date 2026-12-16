@@ -2381,7 +2381,12 @@
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
-        typingContent.textContent = partial;
+        // Render each incoming stream update through the same safe Markdown
+        // renderer used for completed answers. This keeps headings, lists,
+        // tables, quotes, math, and code blocks formatted while ASTRA types.
+        // The final answer is rendered once more with its citations/metadata.
+        typingContent.replaceChildren();
+        renderAnswer(typingContent, partial);
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
       }, showActivity, activeRequestController.signal);
