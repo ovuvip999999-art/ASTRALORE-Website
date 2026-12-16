@@ -287,7 +287,7 @@
 
   function normalizeFlowchartLabel(value) {
     let label = String(value || "")
-      .replace(/<br\s*\/?\s*>/gi, " ")
+      .replace(/<br\\s*\\/?\\s*>/gi, " ")
       .replace(/&nbsp;|&#160;/gi, " ")
       .replace(/&amp;/gi, "&")
       .replace(/&quot;/gi, '"')
@@ -297,28 +297,45 @@
       .replace(/([A-Za-z])([0-9])/g, "$1 $2")
       .replace(/([0-9])([A-Za-z])/g, "$1 $2")
       .replace(/[_]+/g, " ")
-      .replace(/\s*[-–—]\s*/g, " ")
-      .replace(/\s+/g, " ")
+      .replace(/\\s*[-–—]\\s*/g, " ")
+      .replace(/\\s+/g, " ")
       .trim();
 
-    const terms = ["NADPH", "NADP", "ATP", "ADP", "H2O", "CO2", "O2", "H+"];
-    for (const term of terms) {
-      const escaped = term === "H+" ? "H\\+" : term;
-      label = label.replace(new RegExp("([a-z])(" + escaped + ")", "gi"), "$1 $2");
-      label = label.replace(new RegExp("(^|[^A-Za-z])(" + escaped + ")(?=[A-Za-z])", "gi"), "$1$2 ");
-    }
+    // Split common biology terms even when the model emits one glued token,
+    // e.g. "SunlightWaterCO2" or "ChlorophyllinThylakoids".
+    const vocabulary = [
+      "photosynthesis", "sunlight", "light", "energy", "water", "carbon", "dioxide",
+      "chlorophyll", "thylakoids", "stroma", "glucose", "oxygen", "released",
+      "produced", "absorbed", "used", "lightdependent", "reaction", "reactions",
+      "calvin", "cycle", "atp", "nadph", "nadp", "adp", "phosphate", "molecules",
+      "plant", "leaf", "green", "pigment", "converted", "chemical", "stored"
+    ].sort((a, b) => b.length - a.length);
+    const vocabularyPattern = new RegExp("(" + vocabulary.join("|") + ")", "gi");
+    label = label.replace(/^[A-Za-z0-9]+$/, token => {
+      const parts = token.match(vocabularyPattern);
+      if (!parts || parts.join("").toLowerCase() !== token.toLowerCase()) return token;
+      return parts.join(" ");
+    });
+
+    // Restore standard chemical notation after tokenization.
+    label = label
+      .replace(/\\bH\\s*2\\s*O\\b/gi, "H₂O")
+      .replace(/\\bCO\\s*2\\b/gi, "CO₂")
+      .replace(/\\bO\\s*2\\b/gi, "O₂")
+      .replace(/\\bNAD\\s*P\\s*H\\b/gi, "NADPH")
+      .replace(/\\bNAD\\s*P\\b/gi, "NADP")
+      .replace(/\\bA\\s*T\\s*P\\b/gi, "ATP")
+      .replace(/\\bA\\s*D\\s*P\\b/gi, "ADP");
 
     const phrases = [
-      [/sunlight\s*energy/gi, "Sunlight Energy"],
-      [/water\s*H\s*2\s*O/gi, "Water (H₂O)"],
-      [/carbon\s*dioxide\s*CO\s*2/gi, "Carbon Dioxide (CO₂)"],
-      [/chlorophyll\s*in\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
-      [/chlorophyllin\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
-      [/oxygen\s*O\s*2\s*released/gi, "Oxygen (O₂) released"],
-      [/ATP\s*and\s*NADPH\s*produced/gi, "ATP and NADPH produced"]
+      [/sunlight\\s*energy/gi, "Sunlight"],
+      [/water\\s*H₂O/gi, "Water (H₂O)"],
+      [/carbon\\s*dioxide\\s*CO₂/gi, "Carbon Dioxide (CO₂)"],
+      [/chlorophyll\\s*in\\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/oxygen\\s*O₂\\s*released/gi, "Oxygen (O₂) released"]
     ];
     for (const [pattern, phrase] of phrases) label = label.replace(pattern, phrase);
-    return label;
+    return label.replace(/\\s+/g, " ").trim();
   }
 
   function renderMermaidDiagram(container, source) {
@@ -387,13 +404,29 @@
       const lane = document.createElement("div");
       lane.className = "astra-diagram-layer";
       lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
-      [...nodes.keys()].filter(id => layer.get(id) === index).forEach(id => {
+      const layerIds = [...nodes.keys()].filter(id => layer.get(id) === index);
+      const reactantPattern = /^(sunlight(?:\\s+energy)?|water(?:\\s*\\(?(?:H₂O|H2O)\\)?)?|carbon\\s*dioxide(?:\\s*\\(?(?:CO₂|CO2)\\)?)?)$/i;
+      const isReactantLayer = layerIds.length >= 2 && layerIds.every(id => reactantPattern.test(normalizeFlowchartLabel(nodes.get(id))));
+      const reactantGroup = isReactantLayer ? document.createElement("div") : lane;
+      if (isReactantLayer) {
+        reactantGroup.className = "astra-diagram-reactant-group";
+        reactantGroup.setAttribute("aria-label", "Reactants combined");
+      }
+      layerIds.forEach((id, itemIndex) => {
+        if (isReactantLayer && itemIndex > 0) {
+          const plus = document.createElement("span");
+          plus.className = "astra-diagram-plus";
+          plus.textContent = "+";
+          plus.setAttribute("aria-hidden", "true");
+          reactantGroup.appendChild(plus);
+        }
         const node = document.createElement("div");
         node.className = "astra-diagram-node";
         node.dataset.nodeId = id;
         node.textContent = normalizeFlowchartLabel(nodes.get(id));
-        lane.appendChild(node);
+        reactantGroup.appendChild(node);
       });
+      if (isReactantLayer) lane.appendChild(reactantGroup);
       graph.appendChild(lane);
       if (index < maxLayer) {
         const arrow = document.createElement("div");
