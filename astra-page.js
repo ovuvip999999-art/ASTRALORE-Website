@@ -839,11 +839,21 @@ function renderAnswer(container, text) {
         ];
         reaction = categories.find(item=>item.test.test(combined)) || null;
       }
-      if (reaction && (prefs.stickerReplies || prefs.emojiReplies)) {
+      if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
         const strip = document.createElement("div");
         strip.className = "astra-reaction-strip";
         strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
         strip.setAttribute("aria-label","ASTRA visual reaction");
+        if (prefs.gifReplies === true) {
+          const gif = document.createElement("img");
+          gif.className = "astra-reaction-gif";
+          gif.alt = "ASTRA reaction animation";
+          gif.loading = "lazy";
+          gif.decoding = "async";
+          gif.referrerPolicy = "no-referrer";
+          gif.src = new URL("assets/reaction-library/reaction_" + ((reactionHash % 30) + 1) + ".gif", document.baseURI).href;
+          strip.appendChild(gif);
+        }
         if (prefs.stickerReplies && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed")) {
           const sticker = document.createElement("div");
           sticker.className = "astra-reaction-sticker";
