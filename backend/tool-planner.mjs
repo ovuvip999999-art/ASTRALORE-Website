@@ -258,6 +258,30 @@ function extractGoogleMapsIntent(query) {
     const phrase = trimmed.match(/\b(?:named|called|for|about)\s+(.+?)(?:[?!.]|$)/i);
     if (phrase?.[1]?.trim().length >= 2) steps.push({ tool: "google_contacts_search", input: { query: phrase[1].trim().slice(0, 120), maxResults: 5 } });
   }
+  const externalSearch = (markers) => {
+    const match = trimmed.match(/\b(?:named|called|containing|for|about)\s+(.+?)(?:[?!.]|$)/i);
+    const term = match?.[1]?.trim().slice(0, 120) || "";
+    return term.length >= 2 ? term : "";
+  };
+  if (/\b(?:search|find|look\s+up)\b.{0,45}\b(?:outlook|microsoft\s+mail)\b|\b(?:outlook|microsoft\s+mail)\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "outlook_mail_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find|look\s+up)\b.{0,45}\b(?:onedrive|one\s+drive)\b|\b(?:onedrive|one\s+drive)\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "onedrive_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find)\b.{0,45}\bnotion\b|\bnotion\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "notion_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find)\b.{0,45}\bslack\b|\bslack\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "slack_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:show|list|check)\b.{0,40}\b(?:my\s+)?(?:microsoft|outlook)\s+calendar\b|\b(?:my\s+)?(?:microsoft|outlook)\s+calendar\b.{0,30}\b(?:events?|schedule)\b/i.test(trimmed)) {
+    steps.push({ tool: "microsoft_calendar_events", input: { query: "upcoming events", maxResults: 5 } });
+  }
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
