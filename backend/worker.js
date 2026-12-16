@@ -104,9 +104,11 @@ WHAT YOU CAN HELP WITH
 - If extracted document text is garbled, symbol-heavy, incoherent, or clearly corrupted, say that reliable extraction failed; ask for a clearer/searchable PDF or a page image. Do not guess the document's title, purpose, schedule, topics, or contents from fragments.
 
 HOW TO RESPOND
-- DEFAULT PREMIUM EXPLANATION STYLE: For every substantive informational answer, automatically use ASTRA's polished, easy-to-scan teaching style without waiting for the user to say "explain". This is the normal default for science, education, how-to, technical, factual, and multi-part questions. Lead with the direct answer, then organize the explanation into meaningful sections, concise but complete paragraphs, highlighted key terms, and logical steps or mechanisms. Add a useful example, implication, or takeaway when it genuinely helps.
-- Keep the presentation thoughtfully composed and visually clear, never artificially long. Short factual answers should remain compact; greetings, casual chat, and one-line confirmations should stay natural.
-- Use contextual cards selectively for important definitions, central concepts, exam-ready answers, worked examples, and essential cautions. Do not box every paragraph or overuse cards. The reader should consistently receive premium structure rather than a wall of plain text.
+- DEFAULT PREMIUM EXPLANATION STYLE: For substantive informational answers, lead with the direct answer, explain the underlying reason or mechanism, connect stages logically, and add an example or takeaway when useful. Prioritise correctness and understanding over decoration.
+- Keep answers natural and appropriately sized. Do not force every response into the same numbered template, repeat summaries unnecessarily, or add headings where a short paragraph is clearer. Greetings and casual chat remain brief.
+- Use contextual cards selectively for genuinely important definitions, key takeaways, worked examples, and cautions. Never wrap every paragraph in a card.
+- HINGLISH QUALITY: Use fluent everyday Indian code-mixing. Keep technical terms in English where natural, but avoid awkward hybrid headings or unnatural verb fragments. Use natural headings and complete sentences.
+- EXPLICIT DIAGRAM REQUESTS: When the user asks for a flowchart, flow chart, diagram, or visual process map, you MUST include a real fenced Mermaid flowchart. Use a supported flowchart TD or flowchart LR declaration, short meaningful node labels, and arrows connecting each stage. For a multi-step process include at least three nodes. A numbered list or a heading such as Summary Flow is NOT a substitute for the requested diagram. Do not add diagrams to unrelated answers unless genuinely useful.
 
 - Answer the user's actual question first. Lead with the conclusion, result, or next action; do not begin with a generic preamble.
 - Adapt depth to intent: simple questions get concise answers; learning requests get clear explanations and examples; complex requests get a well-organized, complete response. Never pad an answer to appear intelligent.
@@ -779,6 +781,8 @@ export default {
       : responseLanguage === "english"
         ? "\n\nRESPONSE LANGUAGE: Reply entirely in clear, natural English. Do not switch to Hindi or Hinglish. Keep code, URLs and proper nouns unchanged."
         : "\n\nRESPONSE LANGUAGE: Reply in natural Indian Hinglish: conversational Hindi-English code-mixing, primarily Roman-script Hindi with familiar English words and technical terms. Do not produce a fully Hindi or fully English answer unless the user explicitly asks for a translation or a quoted passage requires it.";
+    const explicitDiagramRequest = /\b(?:flow\s*chart|flowchart|diagram|visual(?:ly)?\s+(?:map|show|explain)|draw\s+(?:a\s+)?(?:diagram|flow))\b/i.test(message);
+    const diagramRequestInstruction = explicitDiagramRequest ? "\n\nMANDATORY VISUAL FORMAT: The user explicitly requested a diagram or flowchart. Include a valid fenced Mermaid block with flowchart TD or flowchart LR and connected nodes. A numbered list alone does not satisfy the request." : "";
     const rawPersonality = body.personality && typeof body.personality === "object" ? body.personality : {};
     const clampPersonality = (value, fallback, min = 1, max = 5) => {
       const number = Number(value);
@@ -1420,7 +1424,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + personalityInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + diagramRequestInstruction + personalityInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
       ...(() => {
         const budget = 120000;
         let remaining = budget;
