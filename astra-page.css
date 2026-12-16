@@ -2960,7 +2960,7 @@ body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#343
 .astra-reaction-sticker-glyph { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#ffffff12; font-size:23px; line-height:1; }
 .astra-reaction-sticker-label { font:700 9px "DM Mono",monospace; letter-spacing:.09em; color:#c3cbd4; }
 .astra-reaction-emoji { font-size:23px; line-height:1; filter:drop-shadow(0 2px 5px #0002); }
-@keyframes astra-reaction-in { from { opacity:0; transform:translateY(5px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+@keyframes astra-reaction-in { from { opacity:0; transform:translateY(5px) scale(calc(var(--astra-reaction-scale,1) * .97)); } to { opacity:1; transform:translateY(0) scale(var(--astra-reaction-scale,1)); } }
 body[data-theme="light"] .astra-reaction-sticker { background:linear-gradient(135deg,#fff,#f1f3f7); border-color:#cbd1db; color:#252b33; }
 body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
 @media(prefers-reduced-motion:reduce) { .astra-reaction-strip { animation:none; } }
