@@ -795,7 +795,7 @@ export default {
       teacher: "Teach patiently, explain concepts step by step, and check that explanations are clear.",
       concise: "Lead with the answer and remove unnecessary padding."
     }[personality.preset];
-    const personalityInstruction = "\\n\\nPERSONAL RESPONSE STYLE (user-adjustable): " +
+    const personalityInstruction = "\n\nPERSONAL RESPONSE STYLE (user-adjustable): " +
       "Preset: " + personality.preset + " (" + personalityPresetGuidance + "). Energy/intensity: " + personality.intensity + "/5. " +
       "Friendliness: " + personality.friendliness + "/5. Humour: " + personality.humour + "/5. " +
       "Formality: " + personality.formality + "/5. Answer detail: " + personality.detail + "/5. " +
