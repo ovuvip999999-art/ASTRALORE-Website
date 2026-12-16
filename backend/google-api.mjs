@@ -42,3 +42,67 @@ export async function listGoogleCalendarEvents({accessToken,maxResults=5,fetchIm
   location:safeString(e.location,180),status:["confirmed","tentative","cancelled"].includes(e.status)?e.status:"unknown"
  }))};
 }
+
+
+const DRIVE_API = "https://www.googleapis.com/drive/v3/files";
+const PEOPLE_API = "https://people.googleapis.com/v1/people:searchContacts";
+
+export async function searchGoogleDriveFiles({ accessToken, query, maxResults = 5, fetchImpl = fetch, signal }) {
+  if (typeof accessToken !== "string" || accessToken.length < 10) throw Error("Google access token is unavailable.");
+  const term = safeString(query, 120);
+  if (term.length < 2) throw Error("A Google Drive file search needs at least two characters.");
+  const count = boundedCount(maxResults);
+  const escaped = term.replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+  const url = new URL(DRIVE_API);
+  url.search = new URLSearchParams({
+    q: "trashed = false and name contains '" + escaped + "'",
+    pageSize: String(count),
+    orderBy: "modifiedTime desc",
+    fields: "files(id,name,mimeType,modifiedTime,webViewLink)"
+  }).toString();
+  const data = await apiJson(await fetchImpl(url, {
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" }, signal
+  }), "Google Drive");
+  return {
+    service: "google_drive",
+    query: term,
+    files: (Array.isArray(data.files) ? data.files : []).slice(0, count).map(file => ({
+      id: safeString(file.id, 160),
+      name: safeString(file.name, 180),
+      mimeType: safeString(file.mimeType, 120),
+      modifiedTime: safeString(file.modifiedTime, 60),
+      url: safeString(file.webViewLink, 500)
+    })).filter(file => file.id && file.name)
+  };
+}
+
+export async function searchGoogleContacts({ accessToken, query, maxResults = 5, fetchImpl = fetch, signal }) {
+  if (typeof accessToken !== "string" || accessToken.length < 10) throw Error("Google access token is unavailable.");
+  const term = safeString(query, 120);
+  if (term.length < 2) throw Error("A Google Contacts search needs at least two characters.");
+  const count = boundedCount(maxResults);
+  const url = new URL(PEOPLE_API);
+  url.search = new URLSearchParams({
+    query: term,
+    readMask: "names,emailAddresses,organizations",
+    pageSize: String(count)
+  }).toString();
+  const data = await apiJson(await fetchImpl(url, {
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" }, signal
+  }), "Google Contacts");
+  return {
+    service: "google_contacts",
+    query: term,
+    contacts: (Array.isArray(data.results) ? data.results : []).slice(0, count).map(result => {
+      const person = result?.person || {};
+      const name = Array.isArray(person.names) ? person.names.find(item => item?.displayName)?.displayName : "";
+      const email = Array.isArray(person.emailAddresses) ? person.emailAddresses.find(item => item?.value)?.value : "";
+      const organization = Array.isArray(person.organizations) ? person.organizations.find(item => item?.name)?.name : "";
+      return {
+        name: safeString(name, 160),
+        email: safeString(email, 180),
+        organization: safeString(organization, 160)
+      };
+    }).filter(contact => contact.name || contact.email)
+  };
+}
