@@ -285,7 +285,126 @@
     parent.appendChild(document.createTextNode(source.slice(lastIndex)));
   }
 
-  function renderAnswer(container, text) {
+  function renderMermaidDiagram(container, source) {
+    const lines = String(source || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
+    if (!header) return false;
+    const nodes = new Map();
+    const edges = [];
+    const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
+    for (const line of lines.slice(1)) {
+      const match = line.match(edgePattern);
+      if (!match) continue;
+      const leftLabel = match[2] || match[3] || match[4] || match[1];
+      const rightLabel = match[6] || match[7] || match[8] || match[5];
+      if (!nodes.has(match[1])) nodes.set(match[1], leftLabel);
+      if (!nodes.has(match[5])) nodes.set(match[5], rightLabel);
+      edges.push([match[1], match[5]]);
+    }
+    if (!edges.length) return false;
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-diagram-card";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", "Flowchart explanation");
+    const heading = document.createElement("div");
+    heading.className = "astra-diagram-heading";
+    heading.textContent = "VISUAL EXPLANATION · FLOWCHART";
+    wrapper.appendChild(heading);
+    edges.forEach(([from, to]) => {
+      const row = document.createElement("div");
+      row.className = "astra-diagram-edge" + (/^(LR|RL)$/i.test(header[1]) ? " is-horizontal" : "");
+      const first = document.createElement("div");
+      first.className = "astra-diagram-node";
+      first.textContent = nodes.get(from) || from;
+      const arrow = document.createElement("span");
+      arrow.className = "astra-diagram-arrow";
+      arrow.setAttribute("aria-hidden", "true");
+      arrow.textContent = /^(LR|RL)$/i.test(header[1]) ? "→" : "↓";
+      const second = document.createElement("div");
+      second.className = "astra-diagram-node";
+      second.textContent = nodes.get(to) || to;
+      if (/^RL$/i.test(header[1])) row.append(second, arrow, first);
+      else row.append(first, arrow, second);
+      wrapper.appendChild(row);
+    });
+    const details = document.createElement("details");
+    details.className = "astra-diagram-source";
+    const summary = document.createElement("summary");
+    summary.textContent = "View diagram source";
+    const pre = document.createElement("pre");
+    pre.textContent = source;
+    details.append(summary, pre);
+    wrapper.appendChild(details);
+    container.appendChild(wrapper);
+    return true;
+  }
+
+  function appendResearchCitations(container, sources) {
+    const validSources = (Array.isArray(sources) ? sources : []).slice(0, 6).map(source => {
+      try {
+        const url = new URL(String(source?.url || ""));
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+        return { url: url.href, title: String(source.title || "Source").slice(0, 180), provider: String(source.provider || "").slice(0, 40) };
+      } catch { return null; }
+    }).filter(Boolean);
+    if (!validSources.length) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest("a,pre,code,button,.astra-research-sources,.astra-diagram-card")) continue;
+      if (/\[\d{1,2}\]/.test(node.nodeValue || "")) textNodes.push(node);
+    }
+    textNodes.forEach(node => {
+      const sourceText = node.nodeValue;
+      const pattern = /\[(\d{1,2})\]/g;
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = pattern.exec(sourceText))) {
+        const index = Number(match[1]) - 1;
+        if (!validSources[index]) continue;
+        fragment.appendChild(document.createTextNode(sourceText.slice(last, match.index)));
+        const link = document.createElement("a");
+        link.className = "astra-inline-citation";
+        link.href = validSources[index].url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "[" + match[1] + "]";
+        link.setAttribute("aria-label", "Open source " + match[1] + ": " + validSources[index].title);
+        fragment.appendChild(link);
+        last = pattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(sourceText.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+    });
+    const panel = document.createElement("section");
+    panel.className = "astra-research-sources";
+    const heading = document.createElement("strong");
+    heading.textContent = "SOURCES";
+    panel.appendChild(heading);
+    const list = document.createElement("ol");
+    validSources.forEach(source => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title;
+      item.appendChild(link);
+      if (source.provider) {
+        const provider = document.createElement("small");
+        provider.textContent = source.provider;
+        item.appendChild(provider);
+      }
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+    container.appendChild(panel);
+  }
+
+  function renderAnswer(container, text, researchSources = []) {
   const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
   let listStack = [];
   let table = null;
@@ -315,6 +434,12 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
+    if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
     const wrapper = document.createElement("section");
     wrapper.className = "astra-code-block";
     const toolbar = document.createElement("div");
@@ -455,6 +580,7 @@
   });
 
   if (codeLines !== null) finishCodeBlock();
+  appendResearchCitations(container, researchSources);
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(container, {
@@ -630,7 +756,7 @@
     if (characterIndex) container.classList.add("astra-message-typing-animated");
   }
 
-  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false) {
+  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false, researchSources = []) {
     if (who === "bot") text = stripImageJobMarker(text);
     const bubble = document.createElement("div");
     bubble.className = "astra-message astra-message-" + who;
@@ -647,7 +773,7 @@
     content.className = "astra-message-content";
 
     if (who === "bot") {
-      renderAnswer(content, text);
+      renderAnswer(content, text, researchSources);
       if (animate) animateAnswerText(content);
       if (availability?.state === "offline") {
         const resetAt = Date.parse(availability.dailyQuotaResetAt || "");
@@ -2164,7 +2290,11 @@
       }
 
       typing.remove();
-      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
+      const researchSources = (Array.isArray(data.activity) ? data.activity : [])
+        .filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources))
+        .flatMap(item => item.sources)
+        .slice(0, 6);
+      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true, researchSources);
       const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
       answerBubble.dataset.astraLogId = logId;
       saveAstraLog({
