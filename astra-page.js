@@ -3494,7 +3494,7 @@
         connect.type = "button";
         connect.className = "astra-integration-connect";
         connect.textContent = provider.connection?.connected ? "DISCONNECT" : provider.configured ? "CONNECT" : "SETUP REQUIRED";
-        connect.disabled = !provider.configured;
+        connect.disabled = !provider.configured && !provider.connection?.connected;
         connect.addEventListener("click", () => manageProviderConnection(provider, connect));
         actions.appendChild(connect);
         card.appendChild(actions);
