@@ -236,7 +236,7 @@
       <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="emojiReplies"> Allow emoji reactions</label>
       <label class="astra-personality-field">EXPRESSION INTENSITY <output data-personality-output="reactionIntensity">3</output><input type="range" min="1" max="5" step="1" value="3" data-personality-field="reactionIntensity"></label>
       <label class="astra-personality-field">REACTION FREQUENCY <output data-personality-output="reactionFrequency">2</output><input type="range" min="1" max="5" step="1" value="2" data-personality-field="reactionFrequency"></label>
-      <p class="astra-personality-note astra-personality-wide">Smart reactions are selective and never added to serious or sensitive replies. GIFs are enabled in your preferences, but actual GIF attachments will wait for a vetted, licence-checked source. ASTRA will not fetch unmoderated public GIF search results or invent media URLs.</p>
+      <p class="astra-personality-note astra-personality-wide">Smart reactions are selective and suppressed for serious or sensitive replies. GIF reactions use ASTRA’s own 30-file development library; no external GIF provider or paid API is used.</p>
       <label class="astra-personality-field">SPEECH SPEED <output data-personality-output="speechRate">0.97×</output><input type="range" min="0.8" max="1.2" step="0.05" value="0.97" data-personality-field="speechRate"></label>
       <label class="astra-personality-field">VOICE PITCH <output data-personality-output="speechPitch">0.94</output><input type="range" min="0.8" max="1.2" step="0.05" value="0.94" data-personality-field="speechPitch"></label>
     </div>
@@ -451,7 +451,7 @@
   <script src="astra-voice.js?v=12.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=31.0"></script>
+  <script src="astra-page.js?v=32.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
