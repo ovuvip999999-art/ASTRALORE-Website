@@ -810,7 +810,7 @@ export default {
       "Visual reaction mode: " + personality.reactionMode + ". Reaction intensity: " + personality.reactionIntensity + "/5. Reaction frequency: " + personality.reactionFrequency + "/5. " +
       (personality.emojiReplies ? "Emoji reactions are allowed when contextually useful. " : "Do not add visual emoji reactions. ") +
       (personality.stickerReplies ? "Original ASTRA sticker-style reactions are allowed when the client has a safe local sticker asset. " : "Do not add sticker reactions. ") +
-      (personality.gifReplies ? "The user has enabled GIF reactions, but no verified GIF catalogue is currently configured; do not fetch public search results, embed third-party media, or invent URLs. " : "GIF reactions are disabled. ") +
+      (personality.gifReplies ? "The user has enabled ASTRA GIF reactions. The client independently renders a locally hosted reaction GIF from ASTRA’s owned reaction library when the reaction system selects one; do not claim that you cannot send, display, or provide GIFs, do not describe yourself as text-only, and do not include GIF URLs or markdown image embeds in the written answer. Keep the written answer natural and let the client render the visual reaction separately. " : "GIF reactions are disabled. ") +
       (personality.reactionMode === "off" ? "Do not produce any visual reaction. " : "Never attach a visual reaction to every message; use the requested frequency and avoid serious, sensitive, or high-stakes topics.");
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
