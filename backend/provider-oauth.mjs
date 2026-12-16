@@ -114,7 +114,7 @@ export async function exchangeProviderAuthorizationCode({ env, providerId, code,
       accountId = user.id;
       accountLabel = String(user.mail || user.userPrincipalName || user.displayName || "Microsoft account");
     }
-    expiresIn = Number.isFinite(data.expires_in) ? Math.min(Math.max(data.expires_in, 60), 86400) : 3600;
+    expiresIn = Number.isFinite(data.expires_in) ? Math.min(Math.max(data.expires_in, 60), 86400) : (providerId === "slack" ? 315360000 : 3600);
   }
   if (typeof accessToken !== "string" || accessToken.length < 10 || !accountId || accountId.length > 180) {
     throw new Error("Provider returned an incomplete account identity.");
