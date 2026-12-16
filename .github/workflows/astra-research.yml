@@ -23,6 +23,10 @@ on:
       - "backend/plugin-management.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
+      - "backend/google-api.mjs"
+      - "backend/google-api.test.mjs"
+      - "backend/google-oauth.mjs"
+      - "backend/google-oauth.test.mjs"
       - "astra-page.js"
       - "astra.html"
       - "astra-page.css"
@@ -44,10 +48,13 @@ jobs:
           node --check backend/github-public.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
+          node --check backend/tool-planner.mjs
+          node --check backend/google-api.mjs
+          node --check backend/google-oauth.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/integration-catalog.test.mjs backend/connected-apps.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/integration-catalog.test.mjs backend/connected-apps.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/google-api.test.mjs backend/google-oauth.test.mjs
       - name: Check patch whitespace
         run: git diff --check
