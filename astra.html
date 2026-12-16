@@ -349,6 +349,24 @@
       <button class="memory-dialog-close" aria-label="Close connected apps">×</button>
     </form>
     <p class="memory-privacy-note">Connect Google to let ASTRA access approved read-only Gmail and Calendar data in future tools. ASTRA never receives your Google password. You can disconnect at any time.</p>
+    <div class="astra-integrations-toolbar">
+      <label class="sr-only" for="astraIntegrationsSearch">Search integrations</label>
+      <input id="astraIntegrationsSearch" type="search" placeholder="Search apps and services…">
+      <label class="sr-only" for="astraIntegrationsCategory">Filter integrations by category</label>
+      <select id="astraIntegrationsCategory">
+        <option value="all">ALL CATEGORIES</option>
+        <option value="productivity">PRODUCTIVITY</option>
+        <option value="navigation">NAVIGATION</option>
+        <option value="development">DEVELOPMENT</option>
+        <option value="communication">COMMUNICATION</option>
+        <option value="ai">AI PROVIDERS</option>
+      </select>
+    </div>
+    <div id="astraIntegrationsList" class="astra-integrations-list" aria-live="polite">
+      Sign in to load the integration catalog.
+    </div>
+    <p class="memory-privacy-note">Catalog status is not a connection. Planned services cannot be connected yet. Google account access remains separate and requires your explicit OAuth approval.</p>
+
     <section class="astra-plugin-card">
       <div class="astra-plugin-heading"><h3>Google</h3><span id="astraGoogleConnectionState">NOT CONNECTED</span></div>
       <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail and Calendar · Read-only access only</p>
@@ -451,7 +469,7 @@
   <script src="astra-voice.js?v=12.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=52.0"></script>
+  <script src="astra-page.js?v=53.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
