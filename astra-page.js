@@ -306,6 +306,7 @@
       const escaped = term === "H+" ? "H\\+" : term;
       label = label.replace(new RegExp("([A-Za-z])(" + escaped + ")(?=[A-Za-z0-9]|$)", "gi"), "$1 $2");
       label = label.replace(new RegExp("(^|[^A-Za-z])(" + escaped + ")([A-Za-z])", "gi"), "$1$2 $3");
+      label = label.replace(new RegExp("(" + escaped + ")(?=[A-Za-z])", "gi"), "$1 ");
     }
 
     const phrases = [
@@ -313,6 +314,7 @@
       [/water\s*H\s*2\s*O/gi, "Water (H₂O)"],
       [/carbon\s*dioxide\s*CO\s*2/gi, "Carbon Dioxide (CO₂)"],
       [/chlorophyll\s*in\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/chlorophyllin\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
       [/oxygen\s*O\s*2\s*released/gi, "Oxygen (O₂) released"],
       [/ATP\s*and\s*NADPH\s*produced/gi, "ATP and NADPH produced"]
     ];
