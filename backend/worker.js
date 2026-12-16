@@ -769,6 +769,32 @@ export default {
       : responseLanguage === "english"
         ? "\n\nRESPONSE LANGUAGE: Reply entirely in clear, natural English. Do not switch to Hindi or Hinglish. Keep code, URLs and proper nouns unchanged."
         : "\n\nRESPONSE LANGUAGE: Reply in natural Indian Hinglish: conversational Hindi-English code-mixing, primarily Roman-script Hindi with familiar English words and technical terms. Do not produce a fully Hindi or fully English answer unless the user explicitly asks for a translation or a quoted passage requires it.";
+    const rawPersonality = body.personality && typeof body.personality === "object" ? body.personality : {};
+    const clampPersonality = (value, fallback, min = 1, max = 5) => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+    };
+    const personalityPreset = ["balanced", "friendly", "professional", "witty", "teacher", "concise"].includes(rawPersonality.preset)
+      ? rawPersonality.preset : "balanced";
+    const personality = {
+      preset: personalityPreset,
+      intensity: clampPersonality(rawPersonality.intensity, 3),
+      friendliness: clampPersonality(rawPersonality.friendliness, 3),
+      humour: clampPersonality(rawPersonality.humour, 2),
+      formality: clampPersonality(rawPersonality.formality, 2),
+      detail: clampPersonality(rawPersonality.detail, 3),
+      emojis: rawPersonality.emojis === true,
+      proactiveSuggestions: rawPersonality.proactiveSuggestions !== false,
+      gifReplies: rawPersonality.gifReplies === true
+    };
+    const personalityInstruction = "\\n\\nPERSONAL RESPONSE STYLE (user-adjustable): " +
+      "Preset: " + personality.preset + ". Energy/intensity: " + personality.intensity + "/5. " +
+      "Friendliness: " + personality.friendliness + "/5. Humour: " + personality.humour + "/5. " +
+      "Formality: " + personality.formality + "/5. Answer detail: " + personality.detail + "/5. " +
+      (personality.emojis ? "Emojis are allowed sparingly when they add meaning. " : "Do not add emojis or decorative emoticons. ") +
+      (personality.proactiveSuggestions ? "Offer a concise useful next step only when it genuinely helps. " : "Do not add unsolicited follow-up offers. ") +
+      "Apply these preferences naturally without sacrificing accuracy, clarity, safety, age-appropriate behaviour, or the user's requested format. Never force humour into serious, sensitive, or high-stakes topics. " +
+      (personality.gifReplies ? "The user has opted in to GIFs, but only use a relevant GIF if a configured, approved GIF provider supplies a real safe result; never fabricate a URL or markdown image. " : "GIFs, stickers, reaction images, and decorative image attachments are disabled. Do not send any alongside the text reply.");
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
@@ -1367,7 +1393,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + personalityInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
       ...(() => {
         const budget = 120000;
         let remaining = budget;
