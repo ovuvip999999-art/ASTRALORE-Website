@@ -245,20 +245,15 @@
   }
 
   function appendInline(parent, text) {
-    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|\*(.+?)\*|`([^`]+)`/g;
+    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|\*(.+?)\*|`([^`]+)`/g;
     const source = String(text);
     let lastIndex = 0;
     let match;
-
     while ((match = pattern.exec(source)) !== null) {
-      parent.appendChild(
-        document.createTextNode(source.slice(lastIndex, match.index))
-      );
-
+      parent.appendChild(document.createTextNode(source.slice(lastIndex, match.index)));
       if (match[1] && match[2]) {
         try {
           const url = new URL(match[2]);
-
           if (url.protocol === "https:" || url.protocol === "http:") {
             const link = document.createElement("a");
             link.href = url.href;
@@ -266,225 +261,507 @@
             link.target = "_blank";
             link.rel = "noopener noreferrer";
             parent.appendChild(link);
-          } else {
-            parent.appendChild(document.createTextNode(match[0]));
-          }
-        } catch {
-          parent.appendChild(document.createTextNode(match[0]));
-        }
+          } else parent.appendChild(document.createTextNode(match[0]));
+        } catch { parent.appendChild(document.createTextNode(match[0])); }
       } else if (match[3]) {
         const strong = document.createElement("strong");
         strong.textContent = match[3];
         parent.appendChild(strong);
       } else if (match[4]) {
-        const italic = document.createElement("em");
-        italic.textContent = match[4];
-        parent.appendChild(italic);
+        const deleted = document.createElement("del");
+        deleted.textContent = match[4];
+        parent.appendChild(deleted);
       } else if (match[5]) {
+        const italic = document.createElement("em");
+        italic.textContent = match[5];
+        parent.appendChild(italic);
+      } else if (match[6]) {
         const code = document.createElement("code");
-        code.textContent = match[5];
+        code.textContent = match[6];
         parent.appendChild(code);
       }
-
       lastIndex = pattern.lastIndex;
     }
-
-    parent.appendChild(
-      document.createTextNode(source.slice(lastIndex))
-    );
+    parent.appendChild(document.createTextNode(source.slice(lastIndex)));
   }
 
- 
-function renderAnswer(container, text) {
-  const lines = String(text)
-    .replace(/\r\n?/g, "\n")
-    .split("\n");
+  function normalizeFlowchartLabel(value) {
+    let label = String(value || "")
+      .replace(/<br\s*\/?\s*>/gi, " ")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+      .replace(/([A-Za-z])([0-9])/g, "$1 $2")
+      .replace(/([0-9])([A-Za-z])/g, "$1 $2")
+      .replace(/[_]+/g, " ")
+      .replace(/\s*[-–—]\s*/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
 
-  let list = null;
+    // Split common biology terms even when the model emits one glued token,
+    // e.g. "SunlightWaterCO2" or "ChlorophyllinThylakoids".
+    const vocabulary = [
+      "photosynthesis", "sunlight", "light", "energy", "water", "carbon", "dioxide",
+      "chlorophyll", "thylakoids", "stroma", "glucose", "oxygen", "released",
+      "produced", "absorbed", "used", "lightdependent", "reaction", "reactions",
+      "calvin", "cycle", "atp", "nadph", "nadp", "adp", "co2", "h2o", "o2", "phosphate", "molecules",
+      "plant", "leaf", "green", "pigment", "converted", "chemical", "stored"
+    ].sort((a, b) => b.length - a.length);
+    const vocabularyPattern = new RegExp("(" + vocabulary.join("|") + ")", "gi");
+    label = label.replace(/^[A-Za-z0-9]+$/, token => {
+      const parts = token.match(vocabularyPattern);
+      if (!parts || parts.join("").toLowerCase() !== token.toLowerCase()) return token;
+      return parts.join(" ");
+    });
+
+    // Restore standard chemical notation after tokenization.
+    label = label
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\bNAD\s*P\s*H\b/gi, "NADPH")
+      .replace(/\bNAD\s*P\b/gi, "NADP")
+      .replace(/\bA\s*T\s*P\b/gi, "ATP")
+      .replace(/\bA\s*D\s*P\b/gi, "ADP");
+
+    const phrases = [
+      [/sunlight\s*energy/gi, "Sunlight"],
+      [/water\s*H₂O/gi, "Water (H₂O)"],
+      [/carbon\s*dioxide\s*CO₂/gi, "Carbon Dioxide (CO₂)"],
+      [/chlorophyll\s*in\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/oxygen\s*O₂\s*released/gi, "Oxygen (O₂) released"]
+    ];
+    for (const [pattern, phrase] of phrases) label = label.replace(pattern, phrase);
+    return label.replace(/\s+/g, " ").trim();
+  }
+
+  function renderMermaidDiagram(container, source) {
+    const lines = String(source || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
+    if (!header) return false;
+    const nodes = new Map(), edges = [];
+    // Support labeled Mermaid arrows such as A -->|mitosis| B.
+    const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*(?:\|([^|]*)\|\s*)?([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
+    for (const line of lines.slice(1)) {
+      const match = line.match(edgePattern);
+      if (!match) continue;
+      const from = match[1], to = match[6], edgeLabel = String(match[5] || "").trim();
+      if (!nodes.has(from)) nodes.set(from, match[2] || match[3] || match[4] || from);
+      if (!nodes.has(to)) nodes.set(to, match[7] || match[8] || match[9] || to);
+      if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to, edgeLabel]);
+    }
+    if (!edges.length || nodes.size > 36) return false;
+    // Keep the main progression acyclic for layout, but preserve legitimate
+    // feedback/recycling edges as an explicit loop note instead of rejecting
+    // the entire Mermaid diagram.
+    const layoutEdges = [];
+    const reaches = (start, target) => {
+      const pending = [start], seen = new Set();
+      while (pending.length) {
+        const current = pending.pop();
+        if (current === target) return true;
+        if (seen.has(current)) continue;
+        seen.add(current);
+        for (const [from, to] of layoutEdges) if (from === current) pending.push(to);
+      }
+      return false;
+    };
+    const feedbackEdges = [];
+    for (const edge of edges) {
+      if (edge[0] === edge[1] || reaches(edge[1], edge[0])) feedbackEdges.push(edge);
+      else layoutEdges.push(edge);
+    }
+    const indegree = new Map([...nodes.keys()].map(id => [id, 0]));
+    const outgoing = new Map([...nodes.keys()].map(id => [id, []]));
+    for (const [from, to] of layoutEdges) { outgoing.get(from).push(to); indegree.set(to, indegree.get(to) + 1); }
+    const queue = [...nodes.keys()].filter(id => indegree.get(id) === 0);
+    const layer = new Map(queue.map(id => [id, 0]));
+    let visited = 0;
+    while (queue.length) {
+      const id = queue.shift(); visited += 1;
+      for (const next of outgoing.get(id)) {
+        layer.set(next, Math.max(layer.get(next) || 0, (layer.get(id) || 0) + 1));
+        indegree.set(next, indegree.get(next) - 1);
+        if (indegree.get(next) === 0) queue.push(next);
+      }
+    }
+    if (visited !== nodes.size) return false;
+    const horizontal = /^(LR|RL)$/i.test(header[1]);
+    const maxLayer = Math.max(...layer.values());
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-diagram-card";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", "Connected flowchart");
+    const heading = document.createElement("div");
+    heading.className = "astra-diagram-heading";
+    heading.textContent = "VISUAL EXPLANATION · FLOWCHART";
+    wrapper.appendChild(heading);
+    const graph = document.createElement("div");
+    graph.className = "astra-diagram-graph" + (horizontal ? " is-horizontal" : "");
+    for (let index = 0; index <= maxLayer; index += 1) {
+      const lane = document.createElement("div");
+      lane.className = "astra-diagram-layer";
+      lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
+      const layerIds = [...nodes.keys()].filter(id => layer.get(id) === index);
+      // Plus operators are semantic and topic-agnostic: ASTRA marks combined
+      // inputs with + edges that converge on the same downstream node.
+      const plusGroups = new Map();
+      for (const [from, to, label] of edges) {
+        if (label === "+" && layer.get(from) === index) {
+          if (!plusGroups.has(to)) plusGroups.set(to, new Set());
+          plusGroups.get(to).add(from);
+        }
+      }
+      const plusSources = [...plusGroups.values()].find(group => group.size >= 2);
+      const renderNode = (parent, id) => {
+        const node = document.createElement("div");
+        node.className = "astra-diagram-node";
+        node.dataset.nodeId = id;
+        node.textContent = normalizeFlowchartLabel(nodes.get(id));
+        parent.appendChild(node);
+      };
+      if (plusSources) {
+        const group = document.createElement("div");
+        group.className = "astra-diagram-reactant-group";
+        group.setAttribute("aria-label", "Inputs combined");
+        let added = 0;
+        for (const id of layerIds) {
+          if (!plusSources.has(id)) continue;
+          if (added++ > 0) {
+            const plus = document.createElement("span");
+            plus.className = "astra-diagram-plus";
+            plus.textContent = "+";
+            plus.setAttribute("aria-label", "plus");
+            group.appendChild(plus);
+          }
+          renderNode(group, id);
+        }
+        lane.appendChild(group);
+        layerIds.filter(id => !plusSources.has(id)).forEach(id => renderNode(lane, id));
+      } else {
+        layerIds.forEach(id => renderNode(lane, id));
+      }
+      const labels = [...new Set(edges.filter(([from, to, label]) => label && label !== "+" && layer.get(from) === index && layer.get(to) === index + 1).map(edge => edge[2]))];
+      if (labels.length) {
+        const labelRow = document.createElement("div");
+        labelRow.className = "astra-diagram-edge-labels";
+        labels.forEach(value => {
+          const chip = document.createElement("span");
+          chip.className = "astra-diagram-edge-label";
+          chip.textContent = normalizeFlowchartLabel(value);
+          labelRow.appendChild(chip);
+        });
+        lane.appendChild(labelRow);
+      }
+      graph.appendChild(lane);
+      if (index < maxLayer) {
+        const arrow = document.createElement("div");
+        arrow.className = "astra-diagram-layer-connector";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = horizontal ? "→" : "↓";
+        graph.appendChild(arrow);
+      }
+    }
+    wrapper.appendChild(graph);
+    if (feedbackEdges.length) {
+      const loopNote = document.createElement("div");
+      loopNote.className = "astra-diagram-loop-note";
+      loopNote.textContent = "↺ Feedback: " + feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " → " + normalizeFlowchartLabel(nodes.get(to))).join(" · ");
+      loopNote.setAttribute("aria-label", feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " returns to " + normalizeFlowchartLabel(nodes.get(to))).join("; "));
+      wrapper.appendChild(loopNote);
+    }
+    const details = document.createElement("details");
+    details.className = "astra-diagram-source";
+    const summary = document.createElement("summary");
+    summary.textContent = "View diagram source";
+    const pre = document.createElement("pre");
+    pre.textContent = source;
+    details.append(summary, pre);
+    wrapper.appendChild(details);
+    container.appendChild(wrapper);
+    return true;
+  }
+
+  function appendResearchCitations(container, sources) {
+    const validSources = (Array.isArray(sources) ? sources : []).slice(0, 6).map(source => {
+      try {
+        const url = new URL(String(source?.url || ""));
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+        return { url: url.href, title: String(source.title || "Source").slice(0, 180), provider: String(source.provider || "").slice(0, 40) };
+      } catch { return null; }
+    }).filter(Boolean);
+    if (!validSources.length) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest("a,pre,code,button,.astra-research-sources,.astra-diagram-card")) continue;
+      if (/\[\d{1,2}\]/.test(node.nodeValue || "")) textNodes.push(node);
+    }
+    textNodes.forEach(node => {
+      const sourceText = node.nodeValue;
+      const pattern = /\[(\d{1,2})\]/g;
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = pattern.exec(sourceText))) {
+        const index = Number(match[1]) - 1;
+        if (!validSources[index]) continue;
+        fragment.appendChild(document.createTextNode(sourceText.slice(last, match.index)));
+        const link = document.createElement("a");
+        link.className = "astra-inline-citation";
+        link.href = validSources[index].url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "[" + match[1] + "]";
+        link.setAttribute("aria-label", "Open source " + match[1] + ": " + validSources[index].title);
+        fragment.appendChild(link);
+        last = pattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(sourceText.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+    });
+    const panel = document.createElement("section");
+    panel.className = "astra-research-sources";
+    const heading = document.createElement("strong");
+    heading.textContent = "SOURCES";
+    panel.appendChild(heading);
+    const list = document.createElement("ol");
+    validSources.forEach(source => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title;
+      item.appendChild(link);
+      if (source.provider) {
+        const provider = document.createElement("small");
+        provider.textContent = source.provider;
+        item.appendChild(provider);
+      }
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+    container.appendChild(panel);
+  }
+
+  function renderAnswer(container, text, researchSources = []) {
+  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  let listStack = [];
   let table = null;
+  let quote = null;
   let codeLines = null;
   let codeLanguage = "";
+  let fenceMarker = "";
+  let callout = null;
+  const calloutLabels = { definition: "DEFINITION", key: "KEY TAKEAWAY", example: "EXAMPLE", steps: "STEP-BY-STEP", comparison: "COMPARISON", note: "NOTE", warning: "IMPORTANT", answer: "QUICK ANSWER" };
 
-  function resetBlocks() {
-    list = null;
-    table = null;
-  }
-
-  function getFence(line) {
-    const normalized = line.trim().replace(/\\+(?=`)/g, "");
-    const match = normalized.match(/^(`{3,}|~~~)\s*([a-zA-Z0-9_+#.-]*)\s*$/);
-
-    return match
-      ? { marker: match[1], language: match[2] || "" }
-      : null;
-  }
+  const resetLists = () => { listStack = []; };
+  const closeQuote = () => { quote = null; };
+  const getFence = line => {
+    const match = line.trim().match(/^(`{3,}|~{3,})\s*([a-zA-Z0-9_+#.-]*)\s*$/);
+    return match ? { marker: match[1][0], length: match[1].length, language: match[2] || "" } : null;
+  };
+  const splitTableRow = line => {
+    let value = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    const cells = [];
+    let cell = "", escaped = false;
+    for (const char of value) {
+      if (char === "|" && !escaped) { cells.push(cell.trim()); cell = ""; }
+      else { cell += char; escaped = char === "\\" && !escaped; if (char !== "\\") escaped = false; }
+    }
+    cells.push(cell.trim());
+    return cells;
+  };
+  const isTableDivider = line => splitTableRow(line).length > 1 &&
+    splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
-    const wrapper = document.createElement("div");
+    if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
+    const wrapper = document.createElement("section");
     wrapper.className = "astra-code-block";
-
     const toolbar = document.createElement("div");
     toolbar.className = "astra-code-toolbar";
-
     const label = document.createElement("span");
     label.className = "astra-code-language";
     label.textContent = codeLanguage || "CODE";
-
     const copyButton = document.createElement("button");
     copyButton.type = "button";
     copyButton.className = "astra-copy-code";
-    copyButton.textContent = "Copy code";
-
+    copyButton.textContent = "Copy";
     const pre = document.createElement("pre");
     const code = document.createElement("code");
-
-    code.className = codeLanguage
-      ? "language-" + codeLanguage.toLowerCase().replace(/[^a-z0-9_-]/g, "")
-      : "";
-
+    code.className = codeLanguage ? "language-" + codeLanguage.toLowerCase().replace(/[^a-z0-9_-]/g, "") : "";
     const cleanCode = codeLines.join("\n")
-  .replace(/\\+(?=<\/?[A-Za-z!])/g, "")
-  .replace(/\\+(?=<!DOCTYPE)/gi, "")
-  .replace(/\\+(?=```)/g, "")
-  .replace(/&lt;/gi, "<")
-  .replace(/&gt;/gi, ">")
-  .replace(/&#x20;/gi, " ")
-  .replace(/&#39;/gi, "'")
-  .replace(/&quot;/gi, '"');
-
+      .replace(/\\+(?=<\/?[A-Za-z!])/g, "")
+      .replace(/\\+(?=<!DOCTYPE)/gi, "")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+      .replace(/&#x20;/gi, " ").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"');
     code.textContent = cleanCode;
-
     copyButton.addEventListener("click", async () => {
       try {
         await navigator.clipboard.writeText(cleanCode);
-        copyButton.textContent = "Copied!";
-      } catch {
-        copyButton.textContent = "Copy unavailable";
-      }
+        copyButton.textContent = "Copied";
+      } catch { copyButton.textContent = "Copy unavailable"; }
+      window.setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = "Copy"; }, 1800);
     });
-
-    toolbar.appendChild(label);
-    toolbar.appendChild(copyButton);
+    toolbar.append(label, copyButton);
     pre.appendChild(code);
-    wrapper.appendChild(toolbar);
-    wrapper.appendChild(pre);
+    wrapper.append(toolbar, pre);
     container.appendChild(wrapper);
-
     codeLines = null;
     codeLanguage = "";
+    fenceMarker = "";
   }
 
-  lines.forEach(line => {
+  function appendTableRow(cells, header = false) {
+    if (!table) {
+      table = document.createElement("div");
+      table.className = "astra-table-wrap";
+      const tableElement = document.createElement("table");
+      table.appendChild(tableElement);
+      container.appendChild(table);
+    }
+    const tableElement = table.querySelector("table");
+    const row = document.createElement("tr");
+    cells.forEach(value => {
+      const cell = document.createElement(header ? "th" : "td");
+      appendInline(cell, value.replace(/\\\|/g, "|"));
+      row.appendChild(cell);
+    });
+    (header ? (tableElement.createTHead() || tableElement.tHead) : (tableElement.tBodies[0] || tableElement.createTBody())).appendChild(row);
+  }
+
+  lines.forEach((line, index) => {
     const trimmed = line.trim();
     const fence = getFence(line);
-
-    // Code fence detection
-    if (fence) {
-      resetBlocks();
-
-      if (codeLines === null) {
-        codeLines = [];
-        codeLanguage = fence.language;
-      } else {
-        finishCodeBlock();
-      }
-
-      return;
-    }
-
-    // Preserve every line inside code blocks
     if (codeLines !== null) {
-      codeLines.push(line);
+      if (fence && fence.marker === fenceMarker && fence.length >= 3) finishCodeBlock();
+      else codeLines.push(line);
       return;
     }
-
-    if (!trimmed) {
-      resetBlocks();
+    if (callout) {
+      if (trimmed === ":::") {
+        const card = document.createElement("section");
+        card.className = "astra-answer-card astra-answer-card-" + callout.type;
+        const header = document.createElement("div");
+        header.className = "astra-answer-card-header";
+        const label = document.createElement("span");
+        label.className = "astra-answer-card-label";
+        label.textContent = calloutLabels[callout.type] || "NOTE";
+        const title = document.createElement("strong");
+        title.textContent = callout.title || calloutLabels[callout.type] || "NOTE";
+        header.append(label, title);
+        const body = document.createElement("div");
+        body.className = "astra-answer-card-body";
+        card.append(header, body);
+        container.appendChild(card);
+        renderAnswer(body, callout.lines.join("\n"));
+        callout = null;
+      } else callout.lines.push(line);
       return;
     }
+    const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\s+(.+))?$/i);
+    if (cardStart) {
+      resetLists(); table = null; closeQuote();
+      callout = { type: cardStart[1].toLowerCase(), title: (cardStart[2] || "").trim(), lines: [] };
+      return;
+    }
+    if (fence) {
+      resetLists(); table = null; closeQuote();
+      codeLines = []; codeLanguage = fence.language; fenceMarker = fence.marker;
+      return;
+    }
+    if (!trimmed) { resetLists(); table = null; closeQuote(); return; }
+    const cleanLine = trimmed.replace(/\\+(?=`|<|>)/g, "").replace(/^\\#/g, "#");
 
-    // Clean escaped Markdown outside code blocks
-    const cleanLine = trimmed
-      .replace(/\\+(?=`|<|>)/g, "")
-      .replace(/^\\#/g, "#");
+    if (index + 1 < lines.length && cleanLine.includes("|") && isTableDivider(lines[index + 1])) {
+      resetLists(); closeQuote(); table = null;
+      appendTableRow(splitTableRow(cleanLine), true);
+      return;
+    }
+    if (table && isTableDivider(cleanLine)) return;
+    if (table && cleanLine.includes("|") && !isTableDivider(cleanLine)) {
+      appendTableRow(splitTableRow(cleanLine));
+      return;
+    }
+    table = null;
 
     const heading = cleanLine.match(/^(#{1,6})\s+(.+)$/);
-
     if (heading) {
-      resetBlocks();
-
-      const h = document.createElement("h" + Math.min(6, heading[1].length));
+      resetLists(); closeQuote();
+      const level = Math.min(6, heading[1].length);
+      const h = document.createElement("h" + level);
+      h.className = "astra-answer-heading astra-answer-heading-" + level;
       appendInline(h, heading[2]);
       container.appendChild(h);
       return;
     }
 
-    if (cleanLine.includes("|")) {
-      const cells = cleanLine
-        .replace(/^\|/, "")
-        .replace(/\|$/, "")
-        .split("|")
-        .map(cell => cell.trim());
-
-      if (cells.length && cells.every(cell => /^:?-{3,}:?$/.test(cell))) {
-        return;
-      }
-
-      if (cells.length > 1) {
-        if (!table) {
-          table = document.createElement("table");
-          container.appendChild(table);
-        }
-
-        const row = document.createElement("tr");
-
-        cells.forEach(cell => {
-          const element = document.createElement("td");
-          appendInline(element, cell);
-          row.appendChild(element);
-        });
-
-        table.appendChild(row);
-        list = null;
-        return;
-      }
+    const quoteLine = cleanLine.match(/^>\s?(.*)$/);
+    if (quoteLine) {
+      resetLists();
+      if (!quote) { quote = document.createElement("blockquote"); quote.className = "astra-answer-quote"; container.appendChild(quote); }
+      const p = document.createElement("p"); appendInline(p, quoteLine[1]); quote.appendChild(p);
+      return;
     }
+    closeQuote();
 
-    table = null;
-
-    const bullet = cleanLine.match(/^[-*]\s+(.+)$/);
-    const numbered = cleanLine.match(/^\d+[.)]\s+(.+)$/);
-
-    if (bullet || numbered) {
-      const type = bullet ? "ul" : "ol";
-
-      if (!list || list.tagName.toLowerCase() !== type) {
-        list = document.createElement(type);
-        container.appendChild(list);
+    const bullet = cleanLine.match(/^([-*+] )(.+)$/);
+    const numbered = cleanLine.match(/^(\s*)(\d+)[.)]\s+(.+)$/);
+    const task = cleanLine.match(/^[-*+]\s+\[([ xX])\]\s+(.+)$/);
+    if (bullet || numbered || task) {
+      const indent = Math.min(6, Math.floor((line.match(/^\s*/) || [""])[0].length / 2));
+      const type = numbered ? "ol" : "ul";
+      while (listStack.length > indent + 1) listStack.pop();
+      if (!listStack[indent] || listStack[indent].type !== type) {
+        listStack.length = indent;
+        const listElement = document.createElement(type);
+        if (numbered && Number(numbered[2]) !== 1) listElement.start = Number(numbered[2]);
+        if (indent > 0 && listStack[indent - 1]?.lastItem) listStack[indent - 1].lastItem.appendChild(listElement);
+        else container.appendChild(listElement);
+        listStack[indent] = { type, element: listElement, lastItem: null };
       }
-
       const item = document.createElement("li");
-      appendInline(item, (bullet || numbered)[1]);
-      list.appendChild(item);
+      if (task) {
+        item.className = "astra-task-item";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox"; checkbox.disabled = true; checkbox.checked = task[1].toLowerCase() === "x";
+        checkbox.setAttribute("aria-label", checkbox.checked ? "Completed task" : "Incomplete task");
+        item.append(checkbox, document.createTextNode(" "));
+        appendInline(item, task[2]);
+      } else appendInline(item, numbered ? numbered[3] : (bullet || [])[2]);
+      listStack[indent].element.appendChild(item);
+      listStack[indent].lastItem = item;
       return;
     }
+    resetLists();
 
-    list = null;
-
-    if (/^([-*_])\1{2,}$/.test(cleanLine)) {
-      container.appendChild(document.createElement("hr"));
-      return;
-    }
-
+    if (/^([-*_])\1{2,}$/.test(cleanLine)) { closeQuote(); container.appendChild(document.createElement("hr")); return; }
     const paragraph = document.createElement("p");
+    paragraph.className = "astra-answer-paragraph";
     appendInline(paragraph, cleanLine);
     container.appendChild(paragraph);
   });
 
-  // Handle code blocks without a closing fence
-  if (codeLines !== null) {
-    finishCodeBlock();
+  if (codeLines !== null) finishCodeBlock();
+  if (callout) {
+    const fallback = document.createElement("p");
+    fallback.className = "astra-answer-paragraph";
+    appendInline(fallback, "::: " + callout.type + (callout.title ? " " + callout.title : "") + " " + callout.lines.join(" "));
+    container.appendChild(fallback);
   }
+  appendResearchCitations(container, researchSources);
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(container, {
@@ -497,9 +774,7 @@ function renderAnswer(container, text) {
         throwOnError: false,
         ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
       });
-    } catch (error) {
-      console.warn("ASTRA math rendering unavailable", error);
-    }
+    } catch (error) { console.warn("ASTRA math rendering unavailable", error); }
   }
 }
 
@@ -662,7 +937,7 @@ function renderAnswer(container, text) {
     if (characterIndex) container.classList.add("astra-message-typing-animated");
   }
 
-  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false) {
+  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false, researchSources = []) {
     if (who === "bot") text = stripImageJobMarker(text);
     const bubble = document.createElement("div");
     bubble.className = "astra-message astra-message-" + who;
@@ -679,7 +954,7 @@ function renderAnswer(container, text) {
     content.className = "astra-message-content";
 
     if (who === "bot") {
-      renderAnswer(content, text);
+      renderAnswer(content, text, researchSources);
       if (animate) animateAnswerText(content);
       if (availability?.state === "offline") {
         const resetAt = Date.parse(availability.dailyQuotaResetAt || "");
@@ -2106,7 +2381,12 @@ function renderAnswer(container, text) {
       const data = await askAstra(message, attachmentForSend, partial => {
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
-        typingContent.textContent = partial;
+        // Render each incoming stream update through the same safe Markdown
+        // renderer used for completed answers. This keeps headings, lists,
+        // tables, quotes, math, and code blocks formatted while ASTRA types.
+        // The final answer is rendered once more with its citations/metadata.
+        typingContent.replaceChildren();
+        renderAnswer(typingContent, partial);
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
       }, showActivity, activeRequestController.signal);
@@ -2196,7 +2476,11 @@ function renderAnswer(container, text) {
       }
 
       typing.remove();
-      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true);
+      const researchSources = (Array.isArray(data.activity) ? data.activity : [])
+        .filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources))
+        .flatMap(item => item.sources)
+        .slice(0, 6);
+      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true, researchSources);
       const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
       answerBubble.dataset.astraLogId = logId;
       saveAstraLog({
