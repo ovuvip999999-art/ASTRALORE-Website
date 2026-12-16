@@ -41,12 +41,12 @@ const PROVIDERS = Object.freeze([
     name: "Microsoft",
     category: "productivity",
     auth: "oauth2",
-    status: "planned",
-    summary: "Future Microsoft 365 integrations.",
+    status: "available_when_configured",
+    summary: "Read-only Outlook, Calendar and OneDrive adapters. Requires Microsoft OAuth app configuration.",
     services: [
-      { id: "outlook_mail", name: "Outlook", status: "planned", capabilities: [], permissions: ["account.read"] },
-      { id: "microsoft_calendar", name: "Outlook Calendar", status: "planned", capabilities: [], permissions: ["account.read"] },
-      { id: "onedrive", name: "OneDrive", status: "planned", capabilities: [], permissions: ["files.read"] },
+      { id: "outlook_mail", name: "Outlook", status: "implemented_read_only", capabilities: ["search_messages"], permissions: ["account.read"] },
+      { id: "microsoft_calendar", name: "Outlook Calendar", status: "implemented_read_only", capabilities: ["list_events"], permissions: ["account.read"] },
+      { id: "onedrive", name: "OneDrive", status: "implemented_read_only", capabilities: ["search_file_metadata"], permissions: ["files.read"] },
       { id: "teams", name: "Microsoft Teams", status: "planned", capabilities: [], permissions: ["account.read"] }
     ]
   },
@@ -55,18 +55,18 @@ const PROVIDERS = Object.freeze([
     name: "Notion",
     category: "productivity",
     auth: "oauth2",
-    status: "planned",
-    summary: "Workspace search and page access after user authorization.",
-    services: [{ id: "notion_workspace", name: "Notion workspace", status: "planned", capabilities: [], permissions: ["files.read"] }]
+    status: "available_when_configured",
+    summary: "Read-only Notion workspace search after user authorization.",
+    services: [{ id: "notion_workspace", name: "Notion workspace", status: "implemented_read_only", capabilities: ["search_pages"], permissions: ["files.read"] }]
   },
   {
     id: "slack",
     name: "Slack",
     category: "communication",
     auth: "oauth2",
-    status: "planned",
-    summary: "Workspace search and message access after user authorization.",
-    services: [{ id: "slack_workspace", name: "Slack workspace", status: "planned", capabilities: [], permissions: ["account.read"] }]
+    status: "available_when_configured",
+    summary: "Read-only Slack message search after user authorization.",
+    services: [{ id: "slack_workspace", name: "Slack workspace", status: "implemented_read_only", capabilities: ["search_messages"], permissions: ["account.read"] }]
   },
   {
     id: "openai",
