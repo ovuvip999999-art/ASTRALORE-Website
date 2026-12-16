@@ -872,7 +872,19 @@ function renderAnswer(container, text) {
           emoji.textContent = reaction.glyph;
           strip.appendChild(emoji);
         }
-        if (strip.childNodes.length) content.appendChild(strip);
+        if (strip.childNodes.length) {
+          // Reaction markers are internal cues, not user-facing response text.
+          // Remove only bold standalone reaction labels when a visual reaction
+          // is actually rendered; preserve ordinary prose mentioning these words.
+          const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
+          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          for (const node of [...content.childNodes]) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+            }
+          }
+          content.appendChild(strip);
+        }
       }
       const actions = document.createElement("div");
       actions.className = "astra-message-actions astra-assistant-actions";
