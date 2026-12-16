@@ -115,6 +115,9 @@ export async function createModelAssistedToolPlan({
     text_analyze: { text: "The exact user-provided text to analyze." },
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
     calendar_events: { maxResults: 5 },
+    google_drive_search: { query: "A file name explicitly mentioned by the user.", maxResults: 5 },
+    google_contacts_search: { query: "A contact name explicitly mentioned by the user.", maxResults: 5 },
+    google_maps_search: { query: "A place or destination explicitly named by the user.", mode: "search or directions" },
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
     github_repo_details: { owner: "Repository owner", repo: "Repository name" }
   };
@@ -231,9 +234,57 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
     steps.push({ tool: "text_analyze", input: { text } });
   }
 
+function extractGoogleMapsIntent(query) {
+  const text = String(query || "").trim();
+  if (!text) return null;
+  const directions = /\b(?:directions?\s+to|navigate\s+to|route\s+to)\b/i.test(text);
+  let match = text.match(/(?:google\s+maps|maps)\s+(?:for|of|to|near)\s+(.+)$/i);
+  if (!match) match = text.match(/(?:directions?\s+to|navigate\s+to|route\s+to)\s+(.+)$/i);
+  if (!match) match = text.match(/(?:find|show|search)\s+(.+?)\s+(?:on|in)\s+google\s+maps\b/i);
+  if (!match) return null;
+  const place = match[1].replace(/[?!.]+$/, "").trim().slice(0, 240);
+  return place.length >= 2 ? { query: place, mode: directions ? "directions" : "search" } : null;
+}
+
+  const mapsIntent = extractGoogleMapsIntent(trimmed);
+  if (mapsIntent) steps.push({ tool: "google_maps_search", input: mapsIntent });
+  const driveMatch = trimmed.match(/\b(?:search|find|show|list)\b.{0,35}\b(?:files?|documents?)\b.{0,35}\b(?:google\s+drive|drive)\b|\b(?:google\s+drive|drive)\b.{0,35}\b(?:files?|documents?)\b/i);
+  if (driveMatch) {
+    const phrase = trimmed.match(/\b(?:named|called|containing|for|about)\s+(.+?)(?:[?!.]|$)/i);
+    if (phrase?.[1]?.trim().length >= 2) steps.push({ tool: "google_drive_search", input: { query: phrase[1].trim().slice(0, 120), maxResults: 5 } });
+  }
+  const contactsMatch = trimmed.match(/\b(?:search|find|look\s+up|show)\b.{0,35}\b(?:my\s+)?(?:google\s+)?contacts?\b|\b(?:my\s+)?(?:google\s+)?contacts?\b.{0,35}\b(?:search|find|look\s+up)\b/i);
+  if (contactsMatch) {
+    const phrase = trimmed.match(/\b(?:named|called|for|about)\s+(.+?)(?:[?!.]|$)/i);
+    if (phrase?.[1]?.trim().length >= 2) steps.push({ tool: "google_contacts_search", input: { query: phrase[1].trim().slice(0, 120), maxResults: 5 } });
+  }
+  const externalSearch = (markers) => {
+    const match = trimmed.match(/\b(?:named|called|containing|for|about)\s+(.+?)(?:[?!.]|$)/i);
+    const term = match?.[1]?.trim().slice(0, 120) || "";
+    return term.length >= 2 ? term : "";
+  };
+  if (/\b(?:search|find|look\s+up)\b.{0,45}\b(?:outlook|microsoft\s+mail)\b|\b(?:outlook|microsoft\s+mail)\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "outlook_mail_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find|look\s+up)\b.{0,45}\b(?:onedrive|one\s+drive)\b|\b(?:onedrive|one\s+drive)\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "onedrive_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find)\b.{0,45}\bnotion\b|\bnotion\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "notion_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:search|find)\b.{0,45}\bslack\b|\bslack\b.{0,35}\b(?:search|find)\b/i.test(trimmed)) {
+    const term = externalSearch();
+    if (term) steps.push({ tool: "slack_search", input: { query: term, maxResults: 5 } });
+  }
+  if (/\b(?:show|list|check)\b.{0,40}\b(?:my\s+)?(?:microsoft|outlook)\s+calendar\b|\b(?:my\s+)?(?:microsoft|outlook)\s+calendar\b.{0,30}\b(?:events?|schedule)\b/i.test(trimmed)) {
+    steps.push({ tool: "microsoft_calendar_events", input: { query: "upcoming events", maxResults: 5 } });
+  }
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
-  if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
+  if (requestsCalendarEvents(trimmed) && !/\b(?:microsoft|outlook)\s+calendar\b/i.test(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });

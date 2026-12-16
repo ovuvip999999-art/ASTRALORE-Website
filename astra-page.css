@@ -3295,3 +3295,20 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
 .astra-message-content .astra-diagram-edge-labels { display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;width:100%;margin-top:2px; }
 .astra-message-content .astra-diagram-edge-label { display:inline-flex;align-items:center;justify-content:center;padding:3px 10px;border:1px solid rgba(167,139,250,.42);border-radius:999px;background:rgba(139,92,246,.12);color:inherit;font-size:12px;font-weight:650;line-height:1.35;text-align:center; }
 .astra-message-content .astra-diagram-reactant-group { flex-wrap:wrap; }
+
+/* Universal integrations catalog */
+#astraConnectedAppsDialog .astra-integrations-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.55fr);gap:9px;margin:16px 0 12px}
+#astraConnectedAppsDialog .astra-integrations-toolbar input,
+#astraConnectedAppsDialog .astra-integrations-toolbar select{min-width:0;width:100%;padding:11px 12px;border:1px solid var(--border,rgba(160,140,210,.28));border-radius:9px;background:var(--surface,rgba(20,18,38,.8));color:var(--text,#eee);font:12px 'Manrope',sans-serif}
+.astra-integrations-list{display:grid;gap:10px;max-height:min(42vh,430px);overflow:auto;padding:1px 3px 4px 1px}
+.astra-integration-card{margin:0}
+.astra-integration-card .astra-plugin-heading>span{font:500 9px/1.4 'DM Mono',monospace;letter-spacing:.06em;text-align:right}
+.astra-integration-card [data-integration-status="available"],
+.astra-integration-card [data-integration-status="implemented"]{color:#70d6a1}
+.astra-integration-card [data-integration-status="planned"]{color:var(--muted,#aaa)}
+.astra-integration-category{display:inline-block;margin:2px 0 8px;color:var(--muted,#aaa);font:9px 'DM Mono',monospace;letter-spacing:.1em}
+.astra-integration-services{display:grid;gap:5px;margin:0;padding:0;list-style:none}
+.astra-integration-services li{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(160,140,210,.12);font-size:11px}
+.astra-integration-services li small{color:var(--muted,#aaa);font:9px 'DM Mono',monospace;text-align:right}
+.astra-integration-note{margin:8px 0 0;color:var(--muted,#aaa);font-size:10px;line-height:1.5}
+@media(max-width:560px){#astraConnectedAppsDialog .astra-integrations-toolbar{grid-template-columns:1fr}.astra-integrations-list{max-height:38vh}}

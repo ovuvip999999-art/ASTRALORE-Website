@@ -93,7 +93,7 @@
         const row = document.createElement("section");
         row.className = "astra-log-item";
         const label = document.createElement("strong");
-        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details"};
+        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details",google_maps_search:"Google Maps"};
         label.textContent = (names[item.tool] || item.tool || "Tool") + " · " + (item.status || "unknown");
         row.appendChild(label);
         if (item.query) { const query=document.createElement("small"); query.textContent="Query: "+item.query; row.appendChild(query); }
@@ -2300,7 +2300,8 @@
           gmail_search: "Gmail",
           calendar_events: "Google Calendar",
           github_repo_search: "GitHub Repository Search",
-          github_repo_details: "GitHub Repository Details"
+          github_repo_details: "GitHub Repository Details",
+          google_maps_search: "Google Maps"
         };
         const label = document.createElement("span");
         label.textContent = (toolNames[item.tool] || "Connected tool") + " · " + (item.status === "completed" ? "completed" : "unavailable");
@@ -3394,6 +3395,130 @@
   const googleConnect = document.getElementById("astraGoogleConnect");
   const googleDisconnect = document.getElementById("astraGoogleDisconnect");
   const connectedAppsRefresh = document.getElementById("astraConnectedAppsRefresh");
+  const integrationsList = document.getElementById("astraIntegrationsList");
+  const integrationsSearch = document.getElementById("astraIntegrationsSearch");
+  const integrationsCategory = document.getElementById("astraIntegrationsCategory");
+  let integrationCatalog = [];
+
+  function integrationStatusLabel(status) {
+    return ({
+      available: "AVAILABLE",
+      available_public: "PUBLIC ACCESS",
+      available_when_configured: "AVAILABLE WHEN CONFIGURED",
+      planned: "PLANNED",
+      implemented: "IMPLEMENTED",
+      implemented_read_only: "READ-ONLY"
+    })[status] || "STATUS UNKNOWN";
+  }
+
+  async function manageProviderConnection(provider, button) {
+    button.disabled = true;
+    try {
+      if (provider.connection?.connected) {
+        await googleOAuthRequest("/oauth/" + provider.id + "/disconnect", "POST");
+        if (connectedAppsStatus) connectedAppsStatus.textContent = provider.name.toUpperCase() + " DISCONNECTED";
+        await refreshIntegrationCatalog();
+        return;
+      }
+      const data = await googleOAuthRequest("/oauth/" + provider.id + "/start", "POST");
+      const authorizationUrl = new URL(data.authorizationUrl || "");
+      const expectedOrigins = { microsoft: "https://login.microsoftonline.com", notion: "https://api.notion.com", slack: "https://slack.com" };
+      if (authorizationUrl.origin !== expectedOrigins[provider.id]) throw new Error("ASTRA returned an invalid provider authorization URL.");
+      window.location.assign(authorizationUrl.toString());
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "PROVIDER CONNECTION FAILED";
+      button.disabled = false;
+    }
+  }
+
+  function renderIntegrationCatalog() {
+    if (!integrationsList) return;
+    const query = String(integrationsSearch?.value || "").trim().toLowerCase();
+    const category = String(integrationsCategory?.value || "all");
+    const googleCard = document.getElementById("astraGoogleIntegrationCard");
+    const googleProvider = integrationCatalog.find(provider => provider.id === "google");
+    const googleText = [googleProvider?.name, googleProvider?.summary, ...(googleProvider?.services || []).map(service => service.name)].join(" ").toLowerCase();
+    const showGoogle = (category === "all" || category === "productivity") && (!query || googleText.includes(query));
+    if (googleCard) googleCard.hidden = !showGoogle;
+    const providers = integrationCatalog.filter(provider => provider.id !== "google")
+      .filter(provider => category === "all" || provider.category === category)
+      .filter(provider => !query || [provider.name, provider.summary, provider.category, ...(provider.services || []).map(service => service.name)].join(" ").toLowerCase().includes(query));
+    integrationsList.replaceChildren();
+    if (!providers.length && !showGoogle) {
+      const empty = document.createElement("p");
+      empty.className = "memory-notice";
+      empty.textContent = "No integrations match this search.";
+      integrationsList.appendChild(empty);
+      return;
+    }
+    providers.forEach(provider => {
+      const card = document.createElement("section");
+      card.className = "astra-plugin-card astra-integration-card";
+      const heading = document.createElement("div");
+      heading.className = "astra-plugin-heading";
+      const name = document.createElement("h3");
+      name.textContent = provider.name;
+      const status = document.createElement("span");
+      status.textContent = provider.connection?.connected ? "CONNECTED" : integrationStatusLabel(provider.status);
+      status.dataset.integrationStatus = provider.status;
+      heading.append(name, status);
+      const summary = document.createElement("p");
+      summary.className = "astra-plugin-description";
+      summary.textContent = provider.summary || "Integration details are not available.";
+      const categoryLabel = document.createElement("small");
+      categoryLabel.className = "astra-integration-category";
+      categoryLabel.textContent = String(provider.category || "other").replaceAll("_", " ").toUpperCase();
+      const services = document.createElement("ul");
+      services.className = "astra-integration-services";
+      (Array.isArray(provider.services) ? provider.services : []).forEach(service => {
+        const item = document.createElement("li");
+        const serviceName = document.createElement("span");
+        serviceName.textContent = service.name || "Service";
+        const serviceStatus = document.createElement("small");
+        serviceStatus.textContent = integrationStatusLabel(service.status);
+        item.append(serviceName, serviceStatus);
+        services.appendChild(item);
+      });
+      const note = document.createElement("p");
+      note.className = "astra-integration-note";
+      if (provider.id === "google_maps") note.textContent = "Uses official Maps links. No account connection or API key is required.";
+      else if (provider.id === "github") note.textContent = "Public repositories only. Private GitHub account access is not enabled.";
+      else if (["microsoft", "notion", "slack"].includes(provider.id)) {
+        note.textContent = provider.configured ? (provider.connection?.connected ? "Connected account: " + (provider.connection.account?.label || provider.name) + ". Read-only tools remain subject to plugin permissions." : "OAuth is configured. Connect your account to authorize read-only access.") : "Provider OAuth credentials and callback URL must be configured by the ASTRA operator before account connection can start.";
+      } else note.textContent = provider.status === "planned" ? "Not connectable yet. This provider adapter is not implemented." : "This capability is available; account access is not implied.";
+      card.append(heading, summary, categoryLabel, services, note);
+      if (["microsoft", "notion", "slack"].includes(provider.id)) {
+        const actions = document.createElement("div");
+        actions.className = "astra-auth-actions";
+        const connect = document.createElement("button");
+        connect.type = "button";
+        connect.className = "astra-integration-connect";
+        connect.textContent = provider.connection?.connected ? "DISCONNECT" : provider.configured ? "CONNECT" : "SETUP REQUIRED";
+        connect.disabled = !provider.configured && !provider.connection?.connected;
+        connect.addEventListener("click", () => manageProviderConnection(provider, connect));
+        actions.appendChild(connect);
+        card.appendChild(actions);
+      }
+      integrationsList.appendChild(card);
+    });
+  }
+
+  async function refreshIntegrationCatalog() {
+    if (!integrationsList) return;
+    integrationsList.textContent = "LOADING INTEGRATIONS…";
+    try {
+      const data = await googleOAuthRequest("/integrations");
+      integrationCatalog = Array.isArray(data.integrations) ? data.integrations : [];
+      await Promise.all(integrationCatalog.filter(provider => ["microsoft", "notion", "slack"].includes(provider.id)).map(async provider => {
+        try { provider.connection = await googleOAuthRequest("/oauth/" + provider.id + "/status"); }
+        catch { provider.connection = { connected: false, configured: provider.configured === true }; }
+      }));
+      renderIntegrationCatalog();
+    } catch (error) {
+      integrationsList.textContent = error.message || "INTEGRATIONS COULD NOT BE LOADED.";
+    }
+  }
+
 
   async function googleOAuthRequest(path, method = "GET") {
     if (!API_URL) throw new Error("ASTRA's Worker URL is not configured.");
@@ -3425,12 +3550,13 @@
       if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
       if (googleAccount) googleAccount.textContent = data.connected
         ? (data.account?.email || "Google account connected")
-        : "Gmail and Calendar · Read-only access only";
+        : "Google account services · Read-only access only";
       if (googleScopes) googleScopes.textContent = data.connected
         ? "APPROVED SCOPES · " + (data.account?.scopes || []).join(" · ")
         : "No Google account is connected.";
       if (googleConnect) {
-        googleConnect.hidden = data.connected === true;
+        googleConnect.hidden = false;
+        googleConnect.textContent = data.connected ? "UPDATE GOOGLE PERMISSIONS" : "CONNECT GOOGLE";
         googleConnect.disabled = false;
       }
       if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
@@ -3456,9 +3582,15 @@
       if (typeof connectedAppsDialog.showModal === "function") connectedAppsDialog.showModal();
       else connectedAppsDialog.setAttribute("open", "");
       refreshGoogleConnection();
+      refreshIntegrationCatalog();
     });
   }
-  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
+  if (integrationsSearch) integrationsSearch.addEventListener("input", renderIntegrationCatalog);
+  if (integrationsCategory) integrationsCategory.addEventListener("change", renderIntegrationCatalog);
+  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", () => {
+    refreshGoogleConnection();
+    refreshIntegrationCatalog();
+  });
   if (googleConnect) googleConnect.addEventListener("click", async () => {
     googleConnect.disabled = true;
     if (connectedAppsStatus) connectedAppsStatus.textContent = "STARTING SECURE GOOGLE SIGN-IN…";

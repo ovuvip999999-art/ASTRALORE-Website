@@ -9,9 +9,16 @@ import {
 
 test("provider catalog exposes only reviewed read-only permissions", () => {
   const providers = listConnectedAppProviders();
-  assert.deepEqual(providers.map(item => item.id), ["google", "github"]);
+  assert.deepEqual(providers.map(item => item.id), ["google", "github", "microsoft", "notion", "slack"]);
   for (const provider of providers) {
-    assert.ok(provider.permissions.includes("account.read"));
+    if (!["notion", "github"].includes(provider.id)) assert.ok(provider.permissions.includes("account.read"));
+    if (provider.id === "microsoft") assert.deepEqual(provider.services, ["outlook_mail", "microsoft_calendar", "onedrive"]);
+    if (provider.id === "notion") assert.deepEqual(provider.services, ["notion_workspace"]);
+    if (provider.id === "slack") assert.deepEqual(provider.services, ["slack_workspace"]);
+    if (provider.id === "google") {
+      assert.ok(provider.permissions.includes("files.read"));
+      assert.deepEqual(provider.services, ["gmail", "google_calendar", "google_drive", "google_contacts"]);
+    }
     assert.ok(!provider.permissions.some(permission => permission.endsWith(".write")));
     assert.equal(provider.status, "catalog_only");
   }
@@ -54,13 +61,13 @@ test("malformed and oversized connection metadata is rejected", () => {
 test("connection listing strips token-like and unexpected fields", () => {
   const rows = sanitizeConnectionRows([{
     id: "conn-1", provider_id: "github", account_label: "Garvit",
-    granted_permissions: ["account.read", "account.write"],
+    granted_permissions: ["network.read", "account.write"],
     status: "connected", connected_at: "2026-12-03T00:00:00Z",
     access_token: "must-never-escape", refresh_token: "must-never-escape"
   }]);
   assert.deepEqual(rows, [{
     id: "conn-1", provider_id: "github", provider_name: "GitHub",
-    account_label: "Garvit", granted_permissions: ["account.read"],
+    account_label: "Garvit", granted_permissions: ["network.read"],
     status: "connected", connected_at: "2026-12-03T00:00:00Z", revoked_at: null
   }]);
   assert.deepEqual(sanitizeConnectionRows("not-an-array"), []);

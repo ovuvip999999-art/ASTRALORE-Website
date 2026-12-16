@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=51.0">
+  <link rel="stylesheet" href="astra-page.css?v=52.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -348,11 +348,30 @@
       <div><span class="memory-dialog-kicker">ASTRALORE V2 · PRIVATE ACCOUNT CONNECTIONS</span><h2 id="astraConnectedAppsTitle">CONNECTED APPS</h2></div>
       <button class="memory-dialog-close" aria-label="Close connected apps">×</button>
     </form>
-    <p class="memory-privacy-note">Connect Google to let ASTRA access approved read-only Gmail and Calendar data in future tools. ASTRA never receives your Google password. You can disconnect at any time.</p>
-    <section class="astra-plugin-card">
+    <p class="memory-privacy-note">Connect supported accounts to let ASTRA use approved read-only tools for Gmail, Calendar, Drive, Outlook, OneDrive, Notion and Slack. ASTRA never receives your account password. You can disconnect an account at any time.</p>
+    <div class="astra-integrations-toolbar">
+      <label class="sr-only" for="astraIntegrationsSearch">Search integrations</label>
+      <input id="astraIntegrationsSearch" type="search" placeholder="Search apps and services…">
+      <label class="sr-only" for="astraIntegrationsCategory">Filter integrations by category</label>
+      <select id="astraIntegrationsCategory">
+        <option value="all">ALL CATEGORIES</option>
+        <option value="productivity">PRODUCTIVITY</option>
+        <option value="navigation">NAVIGATION</option>
+        <option value="development">DEVELOPMENT</option>
+        <option value="communication">COMMUNICATION</option>
+        <option value="ai">AI PROVIDERS</option>
+      </select>
+    </div>
+    <div id="astraIntegrationsList" class="astra-integrations-list" aria-live="polite">
+      Sign in to load the integration catalog.
+    </div>
+    <p class="memory-privacy-note">Catalog status is not a connection. Each account requires explicit OAuth approval. Microsoft, Notion and Slack connection buttons become available only after their provider credentials and callback URLs are configured on the Worker.</p>
+
+    <section class="astra-plugin-card" id="astraGoogleIntegrationCard">
       <div class="astra-plugin-heading"><h3>Google</h3><span id="astraGoogleConnectionState">NOT CONNECTED</span></div>
-      <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail and Calendar · Read-only access only</p>
+      <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail, Calendar, Drive and Contacts · Read-only access only</p>
       <p id="astraGoogleScopes" class="memory-notice"></p>
+      <p class="memory-privacy-note">Drive and Contacts use additional read-only permissions. If Google was connected earlier, reconnect and review the updated consent screen before using them.</p>
       <div class="astra-auth-actions">
         <button type="button" id="astraGoogleConnect">CONNECT GOOGLE</button>
         <button type="button" id="astraGoogleDisconnect" hidden>DISCONNECT</button>
@@ -451,7 +470,7 @@
   <script src="astra-voice.js?v=12.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=52.0"></script>
+  <script src="astra-page.js?v=56.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>

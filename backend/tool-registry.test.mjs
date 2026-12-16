@@ -122,7 +122,7 @@ test("registers and executes local calculator and text analysis tools", async ()
     search: async () => ({ status: "available", results: [] })
   });
   const tools = registry.describe().map(tool => tool.id);
-  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze"]);
+  assert.deepEqual(tools, ["web_search", "calculator", "text_analyze", "google_maps_search"]);
   const calculation = await registry.execute("calculator", { expression: "(2 + 3) * 4" });
   assert.equal(calculation.ok, true);
   assert.equal(calculation.output.result, 20);
@@ -173,4 +173,63 @@ test("public GitHub tools are disabled by default, require network.read, and exp
   assert.equal(details.ok, true);
   assert.equal(details.output.repository.fullName, "open-science/astro-tools");
   assert.equal(registry.validate("github_repo_details", { owner: "../evil", repo: "repo" }).ok, false);
+});
+
+
+test("Google Maps tool creates safe search and directions URLs without account access", async () => {
+  const registry = createAstraToolRegistry({ search: async () => ({ results: [] }) });
+  const search = await registry.execute("google_maps_search", { query: "AIIMS Rishikesh" });
+  assert.equal(search.ok, true);
+  const searchUrl = new URL(search.output.url);
+  assert.equal(searchUrl.origin, "https://www.google.com");
+  assert.equal(searchUrl.pathname, "/maps/search/");
+  assert.equal(searchUrl.searchParams.get("query"), "AIIMS Rishikesh");
+  assert.equal(search.output.accountConnectionRequired, false);
+
+  const directions = await registry.execute("google_maps_search", {
+    query: "AIIMS Rishikesh", mode: "directions"
+  });
+  const directionsUrl = new URL(directions.output.url);
+  assert.equal(directionsUrl.pathname, "/maps/dir/");
+  assert.equal(directionsUrl.searchParams.get("destination"), "AIIMS Rishikesh");
+  assert.equal(registry.validate("google_maps_search", { query: "x" }).ok, false);
+});
+test("Google Drive and Contacts tools require their separate read permissions", async () => {
+  const registry = createAstraToolRegistry({ search: async () => ({ status: "available", results: [] }),
+    google: { driveSearch: async input => ({ files: [{ name: input.query }] }), contactsSearch: async input => ({ contacts: [{ name: input.query }] }) }
+  });
+  for (const [id, permission] of [["google_drive_search", "files.read"], ["google_contacts_search", "account.read"]]) {
+    const tool = registry.describe({ includeDisabled: true }).find(item => item.id === id);
+    assert.equal(tool.enabled, false); assert.deepEqual(tool.permissions, [permission]);
+    assert.equal((await registry.execute(id, { query: "teacher" }, { permissions: [permission] })).ok, false);
+    registry.setEnabled(id, true);
+    assert.equal((await registry.execute(id, { query: "teacher" })).ok, false);
+    assert.equal((await registry.execute(id, { query: "teacher" }, { permissions: [permission] })).ok, true);
+  }
+});
+test("Microsoft, Notion and Slack tools are permission-gated and read-only", async () => {
+  const external = {
+    outlookMailSearch: async input => ({ query: input.query }),
+    microsoftCalendarEvents: async input => ({ query: input.query, events: [] }),
+    oneDriveSearch: async input => ({ query: input.query }),
+    notionSearch: async input => ({ query: input.query }),
+    slackSearch: async input => ({ query: input.query })
+  };
+  const registry = createAstraToolRegistry({ search: async () => ({ results: [] }), external });
+  const catalog = registry.describe({ includeDisabled: true });
+  const expected = [
+    ["outlook_mail_search", "account.read"], ["microsoft_calendar_events", "account.read"],
+    ["onedrive_search", "files.read"], ["notion_search", "files.read"], ["slack_search", "account.read"]
+  ];
+  for (const [id, permission] of expected) {
+    const tool = catalog.find(item => item.id === id);
+    assert.equal(tool.enabled, false);
+    assert.equal(tool.sideEffect, false);
+    assert.deepEqual(tool.permissions, [permission]);
+    registry.setEnabled(id, true);
+    assert.equal((await registry.execute(id, { query: "study" })).ok, false);
+    const result = await registry.execute(id, { query: "study" }, { permissions: [permission] });
+    assert.equal(result.ok, true);
+    assert.equal(result.output.query, "study");
+  }
 });
