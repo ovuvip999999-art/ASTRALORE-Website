@@ -169,6 +169,6 @@
   window.ASTRACloud = Object.freeze({
     requireUser, listConversations, createConversation, loadMessages,
     appendMessages, searchMessages, renameConversation, deleteMessagesFromSequence, deleteConversation,
-    listMemories, addMemories, removeMemory, clearMemories
+    listMemories, addMemories, updateMemory, removeMemory, clearMemories
   });
 })();
