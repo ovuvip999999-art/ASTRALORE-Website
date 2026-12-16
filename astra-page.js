@@ -307,7 +307,7 @@
       "photosynthesis", "sunlight", "light", "energy", "water", "carbon", "dioxide",
       "chlorophyll", "thylakoids", "stroma", "glucose", "oxygen", "released",
       "produced", "absorbed", "used", "lightdependent", "reaction", "reactions",
-      "calvin", "cycle", "atp", "nadph", "nadp", "adp", "phosphate", "molecules",
+      "calvin", "cycle", "atp", "nadph", "nadp", "adp", "co2", "h2o", "o2", "phosphate", "molecules",
       "plant", "leaf", "green", "pigment", "converted", "chemical", "stored"
     ].sort((a, b) => b.length - a.length);
     const vocabularyPattern = new RegExp("(" + vocabulary.join("|") + ")", "gi");
