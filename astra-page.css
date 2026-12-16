@@ -2965,3 +2965,91 @@ body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#343
 body[data-theme="light"] .astra-reaction-sticker { background:linear-gradient(135deg,#fff,#f1f3f7); border-color:#cbd1db; color:#252b33; }
 body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
 @media(prefers-reduced-motion:reduce) { .astra-reaction-strip { animation:none; } }
+
+/* ASTRA Answer Engine 2.0 — readable, responsive rich answers */
+.astra-message-content {
+  font-size: 15px;
+  line-height: 1.78;
+  color: #e9e5f2;
+}
+.astra-message-content .astra-answer-heading {
+  margin: 25px 0 10px;
+  color: #f4edff;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.astra-message-content .astra-answer-heading:first-child { margin-top: 0; }
+.astra-message-content h1.astra-answer-heading { font-size: 1.55rem; }
+.astra-message-content h2.astra-answer-heading { font-size: 1.35rem; }
+.astra-message-content h3.astra-answer-heading,
+.astra-message-content h4.astra-answer-heading { font-size: 1.12rem; }
+.astra-message-content .astra-answer-paragraph { margin: 0 0 14px; }
+.astra-message-content ul,
+.astra-message-content ol { padding-left: 1.55rem; margin: 9px 0 17px; }
+.astra-message-content li { padding-left: 3px; margin: 5px 0; }
+.astra-message-content li::marker { color: #b69bfa; }
+.astra-message-content .astra-task-item { list-style: none; margin-left: -1.3rem; }
+.astra-message-content .astra-task-item input { accent-color: #9b7ae8; vertical-align: middle; }
+.astra-message-content .astra-table-wrap {
+  max-width: 100%; overflow-x: auto; margin: 17px 0 20px;
+  border: 1px solid #ffffff20; border-radius: 10px;
+  background: #100f1d; scrollbar-width: thin;
+}
+.astra-message-content .astra-table-wrap table {
+  display: table; width: 100%; min-width: max-content; margin: 0;
+  border-collapse: separate; border-spacing: 0; font-size: .91em;
+}
+.astra-message-content .astra-table-wrap th,
+.astra-message-content .astra-table-wrap td {
+  padding: 11px 14px; border: 0; border-right: 1px solid #ffffff17;
+  border-bottom: 1px solid #ffffff17; text-align: left; vertical-align: top;
+}
+.astra-message-content .astra-table-wrap th {
+  color: #f2eaff; background: #8062c52b; font-weight: 750;
+}
+.astra-message-content .astra-table-wrap tr:last-child td { border-bottom: 0; }
+.astra-message-content .astra-table-wrap th:last-child,
+.astra-message-content .astra-table-wrap td:last-child { border-right: 0; }
+.astra-message-content .astra-answer-quote {
+  margin: 14px 0 18px; padding: 12px 16px;
+  border-left: 3px solid #a78bea; border-radius: 0 9px 9px 0;
+  background: #a78bea12; color: #dcd2f0;
+}
+.astra-message-content .astra-answer-quote p { margin: 0 0 7px; }
+.astra-message-content .astra-answer-quote p:last-child { margin-bottom: 0; }
+.astra-message-content .astra-code-block {
+  overflow: hidden; margin: 16px 0 19px;
+  border: 1px solid #ffffff20; border-radius: 11px;
+  background: #090a13; box-shadow: 0 8px 24px #0003;
+}
+.astra-message-content .astra-code-toolbar {
+  min-height: 39px; padding: 7px 11px; display: flex;
+  align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid #ffffff17; background: #ffffff08;
+}
+.astra-message-content .astra-code-language {
+  color: #b9a7e5; font: 10px 'DM Mono', monospace; text-transform: uppercase;
+}
+.astra-message-content .astra-copy-code {
+  padding: 5px 9px; border: 1px solid #ffffff20; border-radius: 6px;
+  background: #ffffff0b; color: #ded5f3; font-size: 11px; cursor: pointer;
+}
+.astra-message-content .astra-code-block pre {
+  max-width: 100%; margin: 0; padding: 15px; overflow-x: auto;
+  color: #e8e3f4; font: 13px/1.65 'DM Mono', monospace;
+  tab-size: 2; white-space: pre;
+}
+.astra-message-content .astra-code-block code {
+  padding: 0; background: transparent; color: inherit; font: inherit;
+}
+.astra-message-content del { opacity: .75; }
+.astra-message-content hr { border: 0; border-top: 1px solid #ffffff20; margin: 20px 0; }
+.astra-message-content .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
+@media (max-width: 560px) {
+  .astra-message-content { font-size: 14px; line-height: 1.72; }
+  .astra-message-content .astra-table-wrap table { font-size: 12px; }
+  .astra-message-content .astra-table-wrap th,
+  .astra-message-content .astra-table-wrap td { padding: 9px 10px; }
+  .astra-message-content .astra-code-block pre { font-size: 11px; }
+}
