@@ -2,9 +2,9 @@ const PROVIDERS = Object.freeze([
   Object.freeze({
     id: "google",
     name: "Google",
-    description: "Google account connection for approved read-only services such as Gmail and Calendar.",
-    services: Object.freeze(["gmail", "google_calendar"]),
-    permissions: Object.freeze(["account.read", "network.read"]),
+    description: "Google account connection for approved read-only Gmail, Calendar, Drive metadata, and Contacts search.",
+    services: Object.freeze(["gmail", "google_calendar", "google_drive", "google_contacts"]),
+    permissions: Object.freeze(["account.read", "network.read", "files.read"]),
     status: "catalog_only"
   }),
   Object.freeze({
