@@ -310,9 +310,29 @@
       if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to]);
     }
     if (!edges.length || nodes.size > 36) return false;
+    // Keep the main progression acyclic for layout, but preserve legitimate
+    // feedback/recycling edges as an explicit loop note instead of rejecting
+    // the entire Mermaid diagram.
+    const layoutEdges = [];
+    const reaches = (start, target) => {
+      const pending = [start], seen = new Set();
+      while (pending.length) {
+        const current = pending.pop();
+        if (current === target) return true;
+        if (seen.has(current)) continue;
+        seen.add(current);
+        for (const [from, to] of layoutEdges) if (from === current) pending.push(to);
+      }
+      return false;
+    };
+    const feedbackEdges = [];
+    for (const edge of edges) {
+      if (edge[0] === edge[1] || reaches(edge[1], edge[0])) feedbackEdges.push(edge);
+      else layoutEdges.push(edge);
+    }
     const indegree = new Map([...nodes.keys()].map(id => [id, 0]));
     const outgoing = new Map([...nodes.keys()].map(id => [id, []]));
-    for (const [from, to] of edges) { outgoing.get(from).push(to); indegree.set(to, indegree.get(to) + 1); }
+    for (const [from, to] of layoutEdges) { outgoing.get(from).push(to); indegree.set(to, indegree.get(to) + 1); }
     const queue = [...nodes.keys()].filter(id => indegree.get(id) === 0);
     const layer = new Map(queue.map(id => [id, 0]));
     let visited = 0;
@@ -358,6 +378,13 @@
       }
     }
     wrapper.appendChild(graph);
+    if (feedbackEdges.length) {
+      const loopNote = document.createElement("div");
+      loopNote.className = "astra-diagram-loop-note";
+      loopNote.textContent = "↺ Recycling / feedback loop included";
+      loopNote.setAttribute("aria-label", feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " returns to " + normalizeFlowchartLabel(nodes.get(to))).join("; "));
+      wrapper.appendChild(loopNote);
+    }
     const details = document.createElement("details");
     details.className = "astra-diagram-source";
     const summary = document.createElement("summary");
