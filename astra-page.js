@@ -289,44 +289,78 @@
     const lines = String(source || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
     const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
     if (!header) return false;
-    const nodes = new Map();
-    const edges = [];
+    const nodes = new Map(), edges = [];
     const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
     for (const line of lines.slice(1)) {
       const match = line.match(edgePattern);
       if (!match) continue;
-      const leftLabel = match[2] || match[3] || match[4] || match[1];
-      const rightLabel = match[6] || match[7] || match[8] || match[5];
-      if (!nodes.has(match[1])) nodes.set(match[1], leftLabel);
-      if (!nodes.has(match[5])) nodes.set(match[5], rightLabel);
-      edges.push([match[1], match[5]]);
+      const from = match[1], to = match[5];
+      if (!nodes.has(from)) nodes.set(from, match[2] || match[3] || match[4] || from);
+      if (!nodes.has(to)) nodes.set(to, match[6] || match[7] || match[8] || to);
+      if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to]);
     }
-    if (!edges.length) return false;
+    if (!edges.length || nodes.size > 36) return false;
+    const indegree = new Map([...nodes.keys()].map(id => [id, 0]));
+    const outgoing = new Map([...nodes.keys()].map(id => [id, []]));
+    for (const [from, to] of edges) { outgoing.get(from).push(to); indegree.set(to, indegree.get(to) + 1); }
+    const queue = [...nodes.keys()].filter(id => indegree.get(id) === 0);
+    const layer = new Map(queue.map(id => [id, 0]));
+    let visited = 0;
+    while (queue.length) {
+      const id = queue.shift(); visited += 1;
+      for (const next of outgoing.get(id)) {
+        layer.set(next, Math.max(layer.get(next) || 0, (layer.get(id) || 0) + 1));
+        indegree.set(next, indegree.get(next) - 1);
+        if (indegree.get(next) === 0) queue.push(next);
+      }
+    }
+    if (visited !== nodes.size) return false;
+    const horizontal = /^(LR|RL)$/i.test(header[1]);
+    const maxLayer = Math.max(...layer.values());
     const wrapper = document.createElement("section");
     wrapper.className = "astra-diagram-card";
     wrapper.setAttribute("role", "group");
-    wrapper.setAttribute("aria-label", "Flowchart explanation");
+    wrapper.setAttribute("aria-label", "Connected flowchart");
     const heading = document.createElement("div");
     heading.className = "astra-diagram-heading";
     heading.textContent = "VISUAL EXPLANATION · FLOWCHART";
     wrapper.appendChild(heading);
+    const graph = document.createElement("div");
+    graph.className = "astra-diagram-graph" + (horizontal ? " is-horizontal" : "");
+    for (let index = 0; index <= maxLayer; index += 1) {
+      const lane = document.createElement("div");
+      lane.className = "astra-diagram-layer";
+      lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
+      [...nodes.keys()].filter(id => layer.get(id) === index).forEach(id => {
+        const node = document.createElement("div");
+        node.className = "astra-diagram-node";
+        node.dataset.nodeId = id;
+        node.textContent = nodes.get(id);
+        lane.appendChild(node);
+      });
+      graph.appendChild(lane);
+      if (index < maxLayer) {
+        const arrow = document.createElement("div");
+        arrow.className = "astra-diagram-layer-connector";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = horizontal ? "→" : "↓";
+        graph.appendChild(arrow);
+      }
+    }
+    wrapper.appendChild(graph);
+    const relations = document.createElement("div");
+    relations.className = "astra-diagram-relations";
+    const title = document.createElement("div");
+    title.className = "astra-diagram-relations-title";
+    title.textContent = "CONNECTIONS";
+    relations.appendChild(title);
     edges.forEach(([from, to]) => {
-      const row = document.createElement("div");
-      row.className = "astra-diagram-edge" + (/^(LR|RL)$/i.test(header[1]) ? " is-horizontal" : "");
-      const first = document.createElement("div");
-      first.className = "astra-diagram-node";
-      first.textContent = nodes.get(from) || from;
-      const arrow = document.createElement("span");
-      arrow.className = "astra-diagram-arrow";
-      arrow.setAttribute("aria-hidden", "true");
-      arrow.textContent = /^(LR|RL)$/i.test(header[1]) ? "→" : "↓";
-      const second = document.createElement("div");
-      second.className = "astra-diagram-node";
-      second.textContent = nodes.get(to) || to;
-      if (/^RL$/i.test(header[1])) row.append(second, arrow, first);
-      else row.append(first, arrow, second);
-      wrapper.appendChild(row);
+      const relation = document.createElement("div");
+      relation.className = "astra-diagram-relation";
+      relation.textContent = nodes.get(from) + " → " + nodes.get(to);
+      relations.appendChild(relation);
     });
+    wrapper.appendChild(relations);
     const details = document.createElement("details");
     details.className = "astra-diagram-source";
     const summary = document.createElement("summary");
