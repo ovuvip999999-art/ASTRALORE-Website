@@ -848,7 +848,7 @@ export default {
     if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
-    const providerCallback = requestUrl.pathname.match(/^\\/oauth\\/(microsoft|notion|slack)\\/callback$/);
+    const providerCallback = requestUrl.pathname.match(/^\/oauth\/(microsoft|notion|slack)\/callback$/);
     if (request.method === "GET" && providerCallback) {
       return handleProviderOAuthCallback(request, env, providerCallback[1]);
     }
@@ -882,7 +882,7 @@ export default {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
     }
-    const providerRoute = requestUrl.pathname.match(/^\\/oauth\\/(microsoft|notion|slack)\\/(start|status|disconnect)$/);
+    const providerRoute = requestUrl.pathname.match(/^\/oauth\/(microsoft|notion|slack)\/(start|status|disconnect)$/);
     if (providerRoute) {
       const [, providerId, action] = providerRoute;
       if (action === "start") {
