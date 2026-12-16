@@ -3079,6 +3079,12 @@ body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
   border-radius:12px; background:linear-gradient(145deg,#171425,#10111a);
   box-shadow:0 8px 24px #0002;
 }
+.astra-message-content .astra-diagram-graph { display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:8px 0;overflow-x:auto; }
+.astra-message-content .astra-diagram-graph.is-horizontal { flex-direction:row;align-items:stretch;justify-content:center; }
+.astra-message-content .astra-diagram-layer { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;min-width:0; }
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer { flex:1 1 0;min-width:130px;width:auto; }
+.astra-message-content .astra-diagram-layer-connector { display:flex;align-items:center;justify-content:center;flex:none;min-height:20px;color:#c5b2f1;font-size:22px;font-weight:800;line-height:1;text-shadow:0 0 12px #a78bea88; }
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector { align-self:center;padding:0 3px; }
 .astra-message-content .astra-diagram-edge {
   display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
   margin:10px auto; max-width:520px;
@@ -3101,6 +3107,9 @@ body[data-theme="light"] .astra-message-content .astra-diagram-card { background
 body[data-theme="light"] .astra-message-content .astra-diagram-node { color:#33294b; background:#8d70c515; border-color:#b9a6dc; }
 body[data-theme="light"] .astra-message-content .astra-diagram-arrow { color:#7354a9; }
 @media(max-width:560px) {
+  .astra-message-content .astra-diagram-graph.is-horizontal { flex-direction:column; }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer { width:100%; }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector { transform:rotate(90deg); }
   .astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:column; }
   .astra-message-content .astra-diagram-node { width:100%; }
 }
@@ -3153,15 +3162,15 @@ body[data-theme="light"] .astra-message-content .astra-answer-card-label { color
 
 
 /* Premium answer presentation: responsive tables and softly illuminated cards. */
-.astra-message-content .astra-context-card {
+.astra-message-content .astra-answer-card {
   position:relative; isolation:isolate;
-  border:1px solid rgba(164,132,255,.34);
-  box-shadow:0 0 0 1px rgba(145,111,255,.07),0 0 18px rgba(132,91,255,.16),inset 0 0 22px rgba(132,91,255,.045);
+  border:1px solid rgba(164,132,255,.72);
+  box-shadow:0 0 0 1px rgba(145,111,255,.07),0 0 24px rgba(132,91,255,.34),inset 0 0 22px rgba(132,91,255,.045);
   transition:box-shadow .22s ease,border-color .22s ease;
 }
-.astra-message-content .astra-context-card::after {
+.astra-message-content .astra-answer-card::after {
   content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
-  box-shadow:0 0 24px rgba(147,112,255,.13);opacity:.7;z-index:-1;
+  box-shadow:0 0 32px rgba(147,112,255,.28);opacity:.9;z-index:-1;
 }
 .astra-message-content .astra-context-card:hover {
   border-color:rgba(180,153,255,.58);
