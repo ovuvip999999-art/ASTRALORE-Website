@@ -52,7 +52,7 @@
   })();
   const buntySettings = document.createElement("div");
   buntySettings.className = "astra-bunty-voice-settings";
-  buntySettings.innerHTML = "<strong>BUNTY-INSPIRED VOICE</strong><label>Hindi voice <select id='astraHindiVoice'><option value=''>Automatic Hindi voice</option></select></label><label>English voice <select id='astraEnglishVoice'><option value=''>Automatic English voice</option></select></label><small>Hindi + Indian English · youthful · medium-low · expressive</small>";
+  buntySettings.innerHTML = "<label>Hindi voice <select id='astraHindiVoice'><option value=''>Automatic Hindi voice</option></select></label><label>English voice <select id='astraEnglishVoice'><option value=''>Automatic English voice</option></select></label><small>Hindi + Indian English · youthful · medium-low · expressive</small>";
   voiceStage.querySelector(".astra-voice-stage-content").insertBefore(buntySettings, voiceStage.querySelector(".astra-voice-stage-hint"));
   function refreshBuntyVoiceChoices() {
     if (!window.speechSynthesis) return;
