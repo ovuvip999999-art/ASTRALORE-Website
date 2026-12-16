@@ -823,9 +823,10 @@ function renderAnswer(container, text) {
       const answerText = String(text || "");
       const previousUserText = String(history?.[history.length - 1]?.content || "");
       const seriousContext = /\b(?:medical|diagnos|symptom|medicine|medication|suicid|self[- ]?harm|abuse|trauma|death|grief|emergency|legal|lawsuit|financial|debt|accident|injur|violence)\b/i.test(answerText + " " + previousUserText);
-      const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
-      const reactionHash = Array.from(answerText.slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
-      const frequencyGate = reactionHash % 5 < Math.max(1,Math.min(5,Number(prefs.reactionFrequency)||2));
+      const explicitGifRequest = /\b(?:send|show|display|give|share)\b.{0,35}\b(?:a\s+)?gif\b|\bgif\s+(?:please|plz)\b/i.test(previousUserText);
+      const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (explicitGifRequest || prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
+      const reactionHash = Array.from((answerText + " " + previousUserText).slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
+      const frequencyGate = explicitGifRequest || reactionHash % 5 < Math.max(1,Math.min(5,Number(prefs.reactionFrequency)||2));
       let reaction = null;
       if (reactionAllowed && frequencyGate) {
         const combined = answerText + " " + previousUserText;
@@ -837,7 +838,7 @@ function renderAnswer(container, text) {
           { test:/\b(fun|funny|joke|playful|laugh)\b/i, glyph:"😄", label:"GOOD VIBES" },
           { test:/\b(understand|exactly|correct|yes|right|that.s it)\b/i, glyph:"✨", label:"GOT IT" }
         ];
-        reaction = categories.find(item=>item.test.test(combined)) || null;
+        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : null);
       }
       if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
         const strip = document.createElement("div");
