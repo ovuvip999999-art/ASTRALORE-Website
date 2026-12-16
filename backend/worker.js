@@ -769,6 +769,49 @@ export default {
       : responseLanguage === "english"
         ? "\n\nRESPONSE LANGUAGE: Reply entirely in clear, natural English. Do not switch to Hindi or Hinglish. Keep code, URLs and proper nouns unchanged."
         : "\n\nRESPONSE LANGUAGE: Reply in natural Indian Hinglish: conversational Hindi-English code-mixing, primarily Roman-script Hindi with familiar English words and technical terms. Do not produce a fully Hindi or fully English answer unless the user explicitly asks for a translation or a quoted passage requires it.";
+    const rawPersonality = body.personality && typeof body.personality === "object" ? body.personality : {};
+    const clampPersonality = (value, fallback, min = 1, max = 5) => {
+      const number = Number(value);
+      return Number.isFinite(number) ? Math.max(min, Math.min(max, number)) : fallback;
+    };
+    const personalityPreset = ["balanced", "friendly", "professional", "witty", "teacher", "concise"].includes(rawPersonality.preset)
+      ? rawPersonality.preset : "balanced";
+    const personality = {
+      preset: personalityPreset,
+      intensity: clampPersonality(rawPersonality.intensity, 3),
+      friendliness: clampPersonality(rawPersonality.friendliness, 3),
+      humour: clampPersonality(rawPersonality.humour, 2),
+      formality: clampPersonality(rawPersonality.formality, 2),
+      detail: clampPersonality(rawPersonality.detail, 3),
+      emojis: rawPersonality.emojis === true,
+      proactiveSuggestions: rawPersonality.proactiveSuggestions !== false,
+      reactionMode: ["off", "smart", "requested", "mixed"].includes(rawPersonality.reactionMode) ? rawPersonality.reactionMode : "smart",
+      gifReplies: rawPersonality.gifReplies === true,
+      stickerReplies: rawPersonality.stickerReplies === true,
+      emojiReplies: rawPersonality.emojiReplies === true,
+      reactionIntensity: clampPersonality(rawPersonality.reactionIntensity, 3),
+      reactionFrequency: clampPersonality(rawPersonality.reactionFrequency, 2)
+    };
+    const personalityPresetGuidance = {
+      balanced: "Use a natural, balanced assistant voice.",
+      friendly: "Sound approachable, warm, and conversational without overfamiliarity.",
+      professional: "Use a polished, composed, professional voice.",
+      witty: "Use light, clever humour when appropriate; never force jokes.",
+      teacher: "Teach patiently, explain concepts step by step, and check that explanations are clear.",
+      concise: "Lead with the answer and remove unnecessary padding."
+    }[personality.preset];
+    const personalityInstruction = "\n\nPERSONAL RESPONSE STYLE (user-adjustable): " +
+      "Preset: " + personality.preset + " (" + personalityPresetGuidance + "). Energy/intensity: " + personality.intensity + "/5. " +
+      "Friendliness: " + personality.friendliness + "/5. Humour: " + personality.humour + "/5. " +
+      "Formality: " + personality.formality + "/5. Answer detail: " + personality.detail + "/5. " +
+      (personality.emojis ? "Emojis are allowed sparingly when they add meaning. " : "Do not add emojis or decorative emoticons. ") +
+      (personality.proactiveSuggestions ? "Offer a concise useful next step only when it genuinely helps. " : "Do not add unsolicited follow-up offers. ") +
+      "Apply these preferences naturally without sacrificing accuracy, clarity, safety, age-appropriate behaviour, or the user's requested format. Never force humour into serious, sensitive, or high-stakes topics. " +
+      "Visual reaction mode: " + personality.reactionMode + ". Reaction intensity: " + personality.reactionIntensity + "/5. Reaction frequency: " + personality.reactionFrequency + "/5. " +
+      (personality.emojiReplies ? "Emoji reactions are allowed when contextually useful. " : "Do not add visual emoji reactions. ") +
+      (personality.stickerReplies ? "Original ASTRA sticker-style reactions are allowed when the client has a safe local sticker asset. " : "Do not add sticker reactions. ") +
+      (personality.gifReplies ? "The user has enabled ASTRA GIF reactions. The client independently renders a locally hosted reaction GIF from ASTRA’s owned reaction library when the reaction system selects one; do not claim that you cannot send, display, or provide GIFs, do not describe yourself as text-only, and do not include GIF URLs or markdown image embeds in the written answer. Keep the written answer natural and let the client render the visual reaction separately. " : "GIF reactions are disabled. ") +
+      (personality.reactionMode === "off" ? "Do not produce any visual reaction. " : "Never attach a visual reaction to every message; use the requested frequency and avoid serious, sensitive, or high-stakes topics.");
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
@@ -1367,7 +1410,7 @@ export default {
         ]
       : userText;
     const messages = [
-      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
+      { role: "system", content: ASTRA_INSTRUCTIONS + responseLanguageInstruction + personalityInstruction + memoryContext + skillInstructionContext + toolCatalogContext },
       ...(() => {
         const budget = 120000;
         let remaining = budget;

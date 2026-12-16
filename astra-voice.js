@@ -311,6 +311,10 @@
     if (nativeAvailable) {
       setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");
+      const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
+      if (typeof window.AstraNativeVoice.setSpeechParameters === "function") {
+        window.AstraNativeVoice.setSpeechParameters(speechPreferences.speechRate ?? 0.97, speechPreferences.speechPitch ?? 0.94);
+      }
       if (typeof window.AstraNativeVoice.setVoiceStyle === "function") {
         window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
       }
@@ -324,10 +328,11 @@
     }
     stopSpeaking();
     const utterance = new SpeechSynthesisUtterance(spoken.slice(0, 12000));
+    const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
     utterance.lang = responseLocale();
     utterance.voice = getBuntyVoice();
-    utterance.rate = 0.97;
-    utterance.pitch = 0.94;
+    utterance.rate = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechRate) || 0.97));
+    utterance.pitch = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechPitch) || 0.94));
     utterance.onstart = () => {
       setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");

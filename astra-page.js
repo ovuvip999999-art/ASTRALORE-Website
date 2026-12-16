@@ -819,6 +819,73 @@ function renderAnswer(container, text) {
 
     bubble.appendChild(content);
     if (who === "bot") {
+      const prefs = window.ASTRAPersonality?.getSettings?.() || {};
+      const answerText = String(text || "");
+      const previousUserText = String(history?.[history.length - 1]?.content || "");
+      const seriousContext = /\b(?:medical|diagnos|symptom|medicine|medication|suicid|self[- ]?harm|abuse|trauma|death|grief|emergency|legal|lawsuit|financial|debt|accident|injur|violence)\b/i.test(answerText + " " + previousUserText);
+      const explicitGifRequest = /\b(?:send|show|display|give|share)\b.{0,35}\b(?:a\s+)?gif\b|\bgif\s+(?:please|plz)\b/i.test(previousUserText);
+      const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (explicitGifRequest || prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
+      const reactionHash = Array.from((answerText + " " + previousUserText).slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
+      const frequencyGate = explicitGifRequest || reactionHash % 5 < Math.max(1,Math.min(5,Number(prefs.reactionFrequency)||2));
+      let reaction = null;
+      if (reactionAllowed && frequencyGate) {
+        const combined = answerText + " " + previousUserText;
+        const categories = [
+          { test:/\b(thank you|thanks|appreciate|glad|great|awesome|excellent|well done|congratulat|you did it)\b/i, glyph:"🎉", label:"CELEBRATION" },
+          { test:/\b(curious|interesting|wonder|how does|why does|explore|discover|mystery)\b/i, glyph:"🔎", label:"CURIOUS" },
+          { test:/\b(idea|creative|imagine|design|build|create|brainstorm)\b/i, glyph:"💡", label:"IDEA SPARK" },
+          { test:/\b(hello|hi there|welcome|good morning|good evening)\b/i, glyph:"👋", label:"HELLO" },
+          { test:/\b(fun|funny|joke|playful|laugh)\b/i, glyph:"😄", label:"GOOD VIBES" },
+          { test:/\b(understand|exactly|correct|yes|right|that.s it)\b/i, glyph:"✨", label:"GOT IT" }
+        ];
+        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : null);
+      }
+      if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
+        const strip = document.createElement("div");
+        strip.className = "astra-reaction-strip";
+        strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
+        strip.setAttribute("aria-label","ASTRA visual reaction");
+        if (prefs.gifReplies === true) {
+          const gif = document.createElement("img");
+          gif.className = "astra-reaction-gif";
+          gif.alt = "ASTRA reaction animation";
+          gif.loading = "lazy";
+          gif.decoding = "async";
+          gif.referrerPolicy = "no-referrer";
+          gif.src = new URL("assets/reaction-library/reaction_" + ((reactionHash % 30) + 1) + ".gif", document.baseURI).href;
+          strip.appendChild(gif);
+        }
+        if (prefs.stickerReplies && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed")) {
+          const sticker = document.createElement("div");
+          sticker.className = "astra-reaction-sticker";
+          const glyph = document.createElement("span");
+          glyph.className = "astra-reaction-sticker-glyph";
+          glyph.textContent = reaction.glyph;
+          const label = document.createElement("span");
+          label.className = "astra-reaction-sticker-label";
+          label.textContent = reaction.label;
+          sticker.append(glyph,label);
+          strip.appendChild(sticker);
+        } else if (prefs.emojiReplies) {
+          const emoji = document.createElement("span");
+          emoji.className = "astra-reaction-emoji";
+          emoji.textContent = reaction.glyph;
+          strip.appendChild(emoji);
+        }
+        if (strip.childNodes.length) {
+          // Reaction markers are internal cues, not user-facing response text.
+          // Remove only bold standalone reaction labels when a visual reaction
+          // is actually rendered; preserve ordinary prose mentioning these words.
+          const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
+          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          for (const node of [...content.childNodes]) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+            }
+          }
+          content.appendChild(strip);
+        }
+      }
       const actions = document.createElement("div");
       actions.className = "astra-message-actions astra-assistant-actions";
 
@@ -957,6 +1024,7 @@ function renderAnswer(container, text) {
       body: JSON.stringify({
         message: question,
         responseLanguage: window.ASTRAVoice?.getResponseLanguage?.() || "hinglish",
+        personality: window.ASTRAPersonality?.getSettings?.() || null,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
         history: history.slice(-13, -1).map(item => ({

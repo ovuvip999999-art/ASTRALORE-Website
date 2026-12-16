@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=35.1">
+  <link rel="stylesheet" href="astra-page.css?v=35.3">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -94,6 +94,7 @@
         <button class="memory-open-button sidebar-control-button" id="astraPluginsButton" type="button">⚙ PLUGINS</button>
         <button class="memory-open-button sidebar-control-button" id="astraConnectedAppsButton" type="button">↗ CONNECTED APPS</button>
         <button class="memory-open-button sidebar-control-button" id="astraMemoryButton" type="button">✦ MEMORY</button>
+        <button class="memory-open-button sidebar-control-button" id="astraPersonalityButton" type="button">✧ ADJUST ASTRA</button>
       </div>
 
       <div class="sidebar-bottom">
@@ -211,6 +212,37 @@
     </main>
   </div>
 
+  <dialog class="astra-memory-dialog astra-personality-dialog" id="astraPersonalityDialog" aria-labelledby="astraPersonalityTitle">
+    <form method="dialog" class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">YOUR ASTRA · PERSONAL RESPONSE CONTROLS</span><h2 id="astraPersonalityTitle">ADJUST ASTRA</h2></div>
+      <button class="memory-dialog-close" aria-label="Close personality settings">×</button>
+    </form>
+    <p class="memory-privacy-note">Shape how ASTRA writes and speaks. Changes save automatically on this device and are applied to new replies. Safety, accuracy and respectful behaviour always take priority.</p>
+    <div class="astra-personality-grid">
+      <label class="astra-personality-field astra-personality-wide">PERSONALITY PRESET
+        <select data-personality-field="preset"><option value="balanced">Balanced</option><option value="friendly">Friendly & conversational</option><option value="professional">Professional</option><option value="witty">Witty & playful</option><option value="teacher">Patient teacher</option><option value="concise">Direct & concise</option></select>
+      </label>
+      <label class="astra-personality-field">ENERGY / INTENSITY <output data-personality-output="intensity">3</output><input type="range" min="1" max="5" step="1" value="3" data-personality-field="intensity"></label>
+      <label class="astra-personality-field">FRIENDLINESS <output data-personality-output="friendliness">3</output><input type="range" min="1" max="5" step="1" value="3" data-personality-field="friendliness"></label>
+      <label class="astra-personality-field">HUMOUR <output data-personality-output="humour">2</output><input type="range" min="1" max="5" step="1" value="2" data-personality-field="humour"></label>
+      <label class="astra-personality-field">FORMALITY <output data-personality-output="formality">2</output><input type="range" min="1" max="5" step="1" value="2" data-personality-field="formality"></label>
+      <label class="astra-personality-field astra-personality-wide">ANSWER DETAIL <output data-personality-output="detail">3</output><input type="range" min="1" max="5" step="1" value="3" data-personality-field="detail"></label>
+      <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="emojis"> Use emojis in written replies</label>
+      <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="proactiveSuggestions" checked> Offer useful next steps</label>
+      <div class="astra-personality-section-title astra-personality-wide">EXPRESSIONS & REACTIONS</div>
+      <label class="astra-personality-field astra-personality-wide">REACTION MODE<select data-personality-field="reactionMode"><option value="off">Off · no visual reactions</option><option value="smart">Smart · context-aware</option><option value="requested">Only when I ask</option><option value="mixed">Mix all enabled types</option></select></label>
+      <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="gifReplies"> Allow GIF reactions</label>
+      <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="stickerReplies"> Allow ASTRA stickers</label>
+      <label class="astra-personality-toggle"><input type="checkbox" data-personality-field="emojiReplies"> Allow emoji reactions</label>
+      <label class="astra-personality-field">EXPRESSION INTENSITY <output data-personality-output="reactionIntensity">3</output><input type="range" min="1" max="5" step="1" value="3" data-personality-field="reactionIntensity"></label>
+      <label class="astra-personality-field">REACTION FREQUENCY <output data-personality-output="reactionFrequency">2</output><input type="range" min="1" max="5" step="1" value="2" data-personality-field="reactionFrequency"></label>
+      <p class="astra-personality-note astra-personality-wide">Smart reactions are selective and suppressed for serious or sensitive replies. GIF reactions use ASTRA’s own 30-file development library; no external GIF provider or paid API is used.</p>
+      <label class="astra-personality-field">SPEECH SPEED <output data-personality-output="speechRate">0.97×</output><input type="range" min="0.8" max="1.2" step="0.05" value="0.97" data-personality-field="speechRate"></label>
+      <label class="astra-personality-field">VOICE PITCH <output data-personality-output="speechPitch">0.94</output><input type="range" min="0.8" max="1.2" step="0.05" value="0.94" data-personality-field="speechPitch"></label>
+    </div>
+    <p id="astraPersonalityStatus" class="memory-notice" aria-live="polite">Your preferences are saved automatically.</p>
+    <button type="button" class="memory-clear-button" id="astraPersonalityReset">RESET TO DEFAULTS</button>
+  </dialog>
   <dialog class="astra-memory-dialog" id="astraMemoryDialog" aria-labelledby="astraMemoryTitle">
     <form method="dialog" class="memory-dialog-head">
       <div><span class="memory-dialog-kicker">PRIVATE · ACCOUNT OR DEVICE</span><h2 id="astraMemoryTitle">ASTRA MEMORY</h2></div>
@@ -415,10 +447,11 @@
   <script src="astra-memory.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
-  <script src="astra-voice.js?v=11.0"></script>
+  <script src="astra-personality.js?v=2.0"></script>
+  <script src="astra-voice.js?v=12.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=29.9"></script>
+  <script src="astra-page.js?v=32.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>
