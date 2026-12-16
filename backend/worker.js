@@ -750,7 +750,9 @@ export default {
       return json({ error: "Invalid request." }, 400, origin);
     }
 
-    const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+    const isWorkspaceCodeAnalysis = body.workspaceCodeAnalysis === true;
+    const messageLimit = isWorkspaceCodeAnalysis ? 52000 : 800;
+    const message = typeof body.message === "string" ? body.message.trim().slice(0, messageLimit) : "";
     const image = body.image && typeof body.image === "object" ? body.image : null;
     let document = body.document && typeof body.document === "object" ? body.document : null;
     const documentAction = body.documentAction && typeof body.documentAction === "object" ? body.documentAction : null;
