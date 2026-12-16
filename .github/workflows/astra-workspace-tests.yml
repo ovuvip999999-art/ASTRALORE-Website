@@ -55,7 +55,7 @@ jobs:
           grep -Fq 'body.workspaceCodeAnalysis === true' backend/worker.js
           grep -Fq 'isWorkspaceCodeAnalysis ? 52000 : 800' backend/worker.js
           grep -Fq 'output.textContent=data.reply' workspace/workspace.js
-          grep -Fq 'workspace.js?v=9.0' workspace/index.html
+          grep -Fq 'workspace.js?v=10.0' workspace/index.html
 
   postgres-migration:
     runs-on: ubuntu-latest
