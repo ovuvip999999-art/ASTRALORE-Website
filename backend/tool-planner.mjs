@@ -250,12 +250,12 @@ function extractGoogleMapsIntent(query) {
   if (mapsIntent) steps.push({ tool: "google_maps_search", input: mapsIntent });
   const driveMatch = trimmed.match(/\b(?:search|find|show|list)\b.{0,35}\b(?:files?|documents?)\b.{0,35}\b(?:google\s+drive|drive)\b|\b(?:google\s+drive|drive)\b.{0,35}\b(?:files?|documents?)\b/i);
   if (driveMatch) {
-    const phrase = trimmed.match(/\\b(?:named|called|containing|for|about)\\s+(.+?)(?:[?!.]|$)/i);
+    const phrase = trimmed.match(/\b(?:named|called|containing|for|about)\s+(.+?)(?:[?!.]|$)/i);
     if (phrase?.[1]?.trim().length >= 2) steps.push({ tool: "google_drive_search", input: { query: phrase[1].trim().slice(0, 120), maxResults: 5 } });
   }
   const contactsMatch = trimmed.match(/\b(?:search|find|look\s+up|show)\b.{0,35}\b(?:my\s+)?(?:google\s+)?contacts?\b|\b(?:my\s+)?(?:google\s+)?contacts?\b.{0,35}\b(?:search|find|look\s+up)\b/i);
   if (contactsMatch) {
-    const phrase = trimmed.match(/\\b(?:named|called|for|about)\\s+(.+?)(?:[?!.]|$)/i);
+    const phrase = trimmed.match(/\b(?:named|called|for|about)\s+(.+?)(?:[?!.]|$)/i);
     if (phrase?.[1]?.trim().length >= 2) steps.push({ tool: "google_contacts_search", input: { query: phrase[1].trim().slice(0, 120), maxResults: 5 } });
   }
   const gmailQuery = extractGmailSearch(trimmed);
