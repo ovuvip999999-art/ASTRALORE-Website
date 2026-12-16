@@ -7,6 +7,10 @@ on:
   pull_request:
     types: [opened, synchronize, reopened]
     paths:
+      - "backend/integration-catalog.mjs"
+      - "backend/integration-catalog.test.mjs"
+      - "backend/UNIVERSAL-INTEGRATIONS.md"
+      - "backend/CONNECTED-APPS-ARCHITECTURE.md"
       - "backend/github-public.mjs"
       - "backend/github-public.test.mjs"
       - "backend/web-search.mjs"
@@ -34,6 +38,7 @@ jobs:
           node-version: 22
       - name: Check research and Worker syntax
         run: |
+          node --check backend/integration-catalog.mjs
           node --check backend/github-public.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
@@ -41,6 +46,6 @@ jobs:
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/integration-catalog.test.mjs backend/connected-apps.test.mjs backend/github-public.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
       - name: Check patch whitespace
         run: git diff --check
