@@ -390,6 +390,7 @@
       appendTableRow(splitTableRow(cleanLine), true);
       return;
     }
+    if (table && isTableDivider(cleanLine)) return;
     if (table && cleanLine.includes("|") && !isTableDivider(cleanLine)) {
       appendTableRow(splitTableRow(cleanLine));
       return;
