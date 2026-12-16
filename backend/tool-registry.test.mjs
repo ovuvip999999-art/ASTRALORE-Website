@@ -174,3 +174,23 @@ test("public GitHub tools are disabled by default, require network.read, and exp
   assert.equal(details.output.repository.fullName, "open-science/astro-tools");
   assert.equal(registry.validate("github_repo_details", { owner: "../evil", repo: "repo" }).ok, false);
 });
+
+
+test("Google Maps tool creates safe search and directions URLs without account access", async () => {
+  const registry = createAstraToolRegistry({ search: async () => ({ results: [] }) });
+  const search = await registry.execute("google_maps_search", { query: "AIIMS Rishikesh" });
+  assert.equal(search.ok, true);
+  const searchUrl = new URL(search.output.url);
+  assert.equal(searchUrl.origin, "https://www.google.com");
+  assert.equal(searchUrl.pathname, "/maps/search/");
+  assert.equal(searchUrl.searchParams.get("query"), "AIIMS Rishikesh");
+  assert.equal(search.output.accountConnectionRequired, false);
+
+  const directions = await registry.execute("google_maps_search", {
+    query: "AIIMS Rishikesh", mode: "directions"
+  });
+  const directionsUrl = new URL(directions.output.url);
+  assert.equal(directionsUrl.pathname, "/maps/dir/");
+  assert.equal(directionsUrl.searchParams.get("destination"), "AIIMS Rishikesh");
+  assert.equal(registry.validate("google_maps_search", { query: "x" }).ok, false);
+});
