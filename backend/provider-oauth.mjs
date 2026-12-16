@@ -87,7 +87,7 @@ export async function exchangeProviderAuthorizationCode({ env, providerId, code,
     accountId = String(data.workspace_id || "");
     accountLabel = String(data.workspace_name || data.owner?.user?.name || "Notion workspace");
     scope = ["workspace.read"];
-    expiresIn = Number.MAX_SAFE_INTEGER / 1000;
+    expiresIn = 315360000;
   } else {
     const form = new URLSearchParams({ client_id: c.clientId, client_secret: c.clientSecret, code, redirect_uri: c.redirectUri, grant_type: "authorization_code" });
     if (providerId === "microsoft") {
