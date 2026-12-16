@@ -3395,6 +3395,93 @@
   const googleConnect = document.getElementById("astraGoogleConnect");
   const googleDisconnect = document.getElementById("astraGoogleDisconnect");
   const connectedAppsRefresh = document.getElementById("astraConnectedAppsRefresh");
+  const integrationsList = document.getElementById("astraIntegrationsList");
+  const integrationsSearch = document.getElementById("astraIntegrationsSearch");
+  const integrationsCategory = document.getElementById("astraIntegrationsCategory");
+  let integrationCatalog = [];
+
+  function integrationStatusLabel(status) {
+    return ({
+      available: "AVAILABLE",
+      available_public: "PUBLIC ACCESS",
+      available_when_configured: "AVAILABLE WHEN CONFIGURED",
+      planned: "PLANNED",
+      implemented: "IMPLEMENTED",
+      implemented_read_only: "READ-ONLY"
+    })[status] || "STATUS UNKNOWN";
+  }
+
+  function renderIntegrationCatalog() {
+    if (!integrationsList) return;
+    const query = String(integrationsSearch?.value || "").trim().toLowerCase();
+    const category = String(integrationsCategory?.value || "all");
+    const providers = integrationCatalog.filter(provider => provider.id !== "google")
+      .filter(provider => category === "all" || provider.category === category)
+      .filter(provider => !query || [provider.name, provider.summary, provider.category,
+        ...(provider.services || []).map(service => service.name)]
+        .join(" ").toLowerCase().includes(query));
+    integrationsList.replaceChildren();
+    if (!providers.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-notice";
+      empty.textContent = "No integrations match this search.";
+      integrationsList.appendChild(empty);
+      return;
+    }
+    providers.forEach(provider => {
+      const card = document.createElement("section");
+      card.className = "astra-plugin-card astra-integration-card";
+      const heading = document.createElement("div");
+      heading.className = "astra-plugin-heading";
+      const name = document.createElement("h3");
+      name.textContent = provider.name;
+      const status = document.createElement("span");
+      status.textContent = integrationStatusLabel(provider.status);
+      status.dataset.integrationStatus = provider.status;
+      heading.append(name, status);
+      const summary = document.createElement("p");
+      summary.className = "astra-plugin-description";
+      summary.textContent = provider.summary || "Integration details are not available.";
+      const categoryLabel = document.createElement("small");
+      categoryLabel.className = "astra-integration-category";
+      categoryLabel.textContent = String(provider.category || "other").replaceAll("_", " ").toUpperCase();
+      const services = document.createElement("ul");
+      services.className = "astra-integration-services";
+      (Array.isArray(provider.services) ? provider.services : []).forEach(service => {
+        const item = document.createElement("li");
+        const serviceName = document.createElement("span");
+        serviceName.textContent = service.name || "Service";
+        const serviceStatus = document.createElement("small");
+        serviceStatus.textContent = integrationStatusLabel(service.status);
+        item.append(serviceName, serviceStatus);
+        services.appendChild(item);
+      });
+      const note = document.createElement("p");
+      note.className = "astra-integration-note";
+      note.textContent = provider.status === "planned"
+        ? "Not connectable yet. ASTRA will show a connection action only after the provider adapter is implemented."
+        : provider.id === "google_maps"
+          ? "Uses official Maps links. No account connection or API key is required."
+          : provider.id === "github"
+            ? "Public repositories only. Private GitHub account access is not enabled."
+            : "This capability is available; account access is not implied.";
+      card.append(heading, summary, categoryLabel, services, note);
+      integrationsList.appendChild(card);
+    });
+  }
+
+  async function refreshIntegrationCatalog() {
+    if (!integrationsList) return;
+    integrationsList.textContent = "LOADING INTEGRATIONS…";
+    try {
+      const data = await googleOAuthRequest("/integrations");
+      integrationCatalog = Array.isArray(data.integrations) ? data.integrations : [];
+      renderIntegrationCatalog();
+    } catch (error) {
+      integrationsList.textContent = error.message || "INTEGRATIONS COULD NOT BE LOADED.";
+    }
+  }
+
 
   async function googleOAuthRequest(path, method = "GET") {
     if (!API_URL) throw new Error("ASTRA's Worker URL is not configured.");
@@ -3457,9 +3544,15 @@
       if (typeof connectedAppsDialog.showModal === "function") connectedAppsDialog.showModal();
       else connectedAppsDialog.setAttribute("open", "");
       refreshGoogleConnection();
+      refreshIntegrationCatalog();
     });
   }
-  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
+  if (integrationsSearch) integrationsSearch.addEventListener("input", renderIntegrationCatalog);
+  if (integrationsCategory) integrationsCategory.addEventListener("change", renderIntegrationCatalog);
+  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", () => {
+    refreshGoogleConnection();
+    refreshIntegrationCatalog();
+  });
   if (googleConnect) googleConnect.addEventListener("click", async () => {
     googleConnect.disabled = true;
     if (connectedAppsStatus) connectedAppsStatus.textContent = "STARTING SECURE GOOGLE SIGN-IN…";
