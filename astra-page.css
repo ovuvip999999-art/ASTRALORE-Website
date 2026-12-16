@@ -3204,6 +3204,20 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
 @media(prefers-reduced-motion:reduce) {.astra-message-content .astra-context-card {transition:none;}}
 
 
+/* Flowchart labels: visible spacing, readable wrapping, and compact nodes. */
+.astra-message-content .astra-diagram-node {
+  white-space: normal;
+  word-spacing: .18em;
+  letter-spacing: .015em;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: manual;
+  text-align: center;
+}
+.astra-message-content .astra-diagram-layer { gap: 12px; }
+.astra-message-content .astra-diagram-graph { gap: 9px; }
+
 /* Flowchart label legibility: preserve real word spacing and give labels room. */
 .astra-message-content .astra-diagram-node {
   box-sizing: border-box;
