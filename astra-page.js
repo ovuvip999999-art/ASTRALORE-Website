@@ -3083,19 +3083,31 @@ function renderAnswer(container, text) {
     }
   });
 
-  const googleCallbackStatus = new URLSearchParams(window.location.search).get("google");
+  const googleCallbackParams = new URLSearchParams(window.location.search);
+  const googleCallbackStatus = googleCallbackParams.get("google");
+  const googleCallbackDiagnostic = googleCallbackParams.get("google_error");
   if (googleCallbackStatus && connectedAppsStatus) {
     const messages = {
-      connected: "GOOGLE CONNECTION SUCCESSFUL · OPEN CONNECTED APPS TO REVIEW",
+      connected: "GOOGLE CONNECTION SUCCESSFUL · VERIFYING SAVED ACCOUNT…",
       cancelled: "GOOGLE SIGN-IN WAS CANCELLED",
       expired: "GOOGLE SIGN-IN EXPIRED · PLEASE TRY AGAIN",
-      error: "GOOGLE CONNECTION FAILED · CHECK OAUTH CONFIGURATION"
+      error: "GOOGLE CONNECTION FAILED"
     };
+    const safeDiagnostic = /^GOOGLE_CALLBACK_[A-Z_]{3,80}$/.test(googleCallbackDiagnostic || "")
+      ? googleCallbackDiagnostic.replace(/^GOOGLE_CALLBACK_/, "").replaceAll("_", " ")
+      : "";
     connectedAppsStatus.textContent = messages[googleCallbackStatus] || "GOOGLE CONNECTION RETURNED";
-    if (googleCallbackStatus === "connected" && window.history?.replaceState) {
-      const cleanUrl = new URL(window.location.href);
-      cleanUrl.searchParams.delete("google");
-      window.history.replaceState({}, "", cleanUrl.toString());
+    if (googleCallbackStatus === "error" && safeDiagnostic) {
+      connectedAppsStatus.textContent += " · " + safeDiagnostic;
+    }
+    if (googleCallbackStatus === "connected") {
+      refreshGoogleConnection();
+      if (window.history?.replaceState) {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete("google");
+        cleanUrl.searchParams.delete("google_error");
+        window.history.replaceState({}, "", cleanUrl.toString());
+      }
     }
   }
 
