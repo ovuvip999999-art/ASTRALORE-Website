@@ -174,3 +174,27 @@ test("public GitHub tools are disabled by default, require network.read, and exp
   assert.equal(details.output.repository.fullName, "open-science/astro-tools");
   assert.equal(registry.validate("github_repo_details", { owner: "../evil", repo: "repo" }).ok, false);
 });
+
+
+test("public npm and GitLab tools are disabled by default and require network.read", async () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] }),
+    developer: {
+      searchNpmPackages: async input => ({ status: "available", packages: [{ name: input.query }] }),
+      searchGitlabProjects: async input => ({ status: "available", projects: [{ name: input.query }] })
+    }
+  });
+  const catalog = registry.describe({ includeDisabled: true });
+  for (const id of ["npm_package_search", "gitlab_project_search"]) {
+    const tool = catalog.find(item => item.id === id);
+    assert.equal(tool.enabled, false);
+    assert.deepEqual(tool.permissions, ["network.read"]);
+    assert.equal(tool.sideEffect, false);
+    assert.equal((await registry.execute(id, { query: "sample" }, { permissions: ["network.read"] })).ok, false);
+    registry.setEnabled(id, true);
+    const denied = await registry.execute(id, { query: "sample" });
+    assert.equal(denied.ok, false);
+    const allowed = await registry.execute(id, { query: "sample" }, { permissions: ["network.read"] });
+    assert.equal(allowed.ok, true);
+  }
+});

@@ -21,7 +21,7 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 |---|---|---|
 | `web_search` | Live web research | Network read |
 | `calculator` | Bounded arithmetic locally | No external permission |
-| `text_analyze` | Character, word, sentence and paragraph counts | No external permission |\n| `github_repo_search` | Search public repository names and descriptions | Network read (off by default) |\n| `github_repo_details` | Inspect one public repository metadata record | Network read (off by default) |
+| `text_analyze` | Character, word, sentence and paragraph counts | No external permission |\n| `github_repo_search` | Search public repository names and descriptions | Network read (off by default) |\n| `github_repo_details` | Inspect one public repository metadata record | Network read (off by default) |\n| `npm_package_search` | Search public npm package metadata | Network read (off by default) |\n| `gitlab_project_search` | Search public GitLab project metadata | Network read (off by default) |
 
 ## Security boundaries
 
@@ -83,7 +83,7 @@ No production deployment or merge is authorized by this architecture work.
 - Results are projected to an allowlist and treated as untrusted reference data. Rate limits and unavailable responses are reported honestly.
 - This is a read-only public research plugin, not a GitHub account connection or general code-hosting agent.
 
-## Automatic tool selection and expanded roadmap
+## Public package and GitLab search checkpoint\n\n- `npm_package_search` queries the public npm registry for bounded package metadata; it does not install packages or execute code.\n- `gitlab_project_search` queries GitLab public project metadata and filters out non-public records and non-GitLab URLs.\n- Both tools are read-only, disabled by default, require the user's `network.read` grant, use fixed HTTPS provider hosts, and apply restricted-query screening.\n- Deterministic routing recognizes explicit npm package and GitLab public-project discovery requests.\n\n## Automatic tool selection and expanded roadmap
 
 - Automatic selection should infer the appropriate registered capability from the user's task, not require the user to name a plugin. The first incremental improvement recognizes open-source repository, library, package, and developer-tool discovery requests and routes them to the public GitHub research tool.
 - Private account tools such as Gmail and Calendar remain opt-in: ASTRA may select them only when the user clearly asks it to access that account data, and only when the plugin is enabled and its declared permission is granted.

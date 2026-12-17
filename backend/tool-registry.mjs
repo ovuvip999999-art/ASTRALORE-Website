@@ -134,7 +134,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
-export function createAstraToolRegistry({ search, google = null, github = null }) {
+export function createAstraToolRegistry({ search, google = null, github = null, developer = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
   registry.register({
@@ -265,6 +265,39 @@ export function createAstraToolRegistry({ search, google = null, github = null }
       return github.repositoryDetails(input, context.signal);
     }
   });
+  registry.register({
+    id: "npm_package_search", name: "npm package search",
+    description: "Searches public npm package metadata including name, version, description and keywords. Read-only; no package installation or code execution.",
+    permissions: ["network.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 160).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
+      return query.length >= 2 ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof developer?.searchNpmPackages !== "function") return { status: "unavailable", message: "npm package search is not configured." };
+      return developer.searchNpmPackages(input, context.signal);
+    }
+  });
+  registry.register({
+    id: "gitlab_project_search", name: "GitLab public project search",
+    description: "Searches public GitLab project metadata. Read-only; no private projects, repository cloning, or code execution.",
+    permissions: ["network.read"], sideEffect: false, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const query = safeText(input.query, 160).trim();
+      const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
+      return query.length >= 2 ? { query, maxResults } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof developer?.searchGitlabProjects !== "function") return { status: "unavailable", message: "GitLab public project search is not configured." };
+      return developer.searchGitlabProjects(input, context.signal);
+    }
+  });
+
   return registry;
 }
 
