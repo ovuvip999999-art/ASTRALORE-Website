@@ -551,8 +551,27 @@
   }
 
   function renderAnswer(container, text, researchSources = []) {
+  function normalizeAnswerSource(value) {
+    let source = String(value ?? "");
+    source = source
+      .replace(/&#x20;|&#160;|&nbsp;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/&lt;/gi, "<")
+      .replace(/&gt;/gi, ">")
+      .replace(/\\([*_~])/g, "$1")
+      .replace(/\\{4,}/g, "\\\\");
+    source = source
+      .replace(/(\\*\\*[^*\\n]+\\*\\*)(?=[A-Z0-9])/g, "$1 ")
+      .replace(/(\\*[^*\\n]+\\*)(?=[A-Z])/g, "$1 ")
+      .replace(/([.!?])(?=[A-Z][a-z])/g, "$1 ");
+    return source;
+  }
+
   container.replaceChildren();
-  const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
+  const normalizedSource = normalizeAnswerSource(text);
+  const lines = normalizedSource.replace(/\\r\\n?/g, "\\n").split("\\n");
   let listStack = [];
   let table = null;
   let quote = null;
