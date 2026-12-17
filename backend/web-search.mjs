@@ -38,7 +38,7 @@ function isWithinFreshnessWindow(item, window) {
 function classifySource(domain) {
   const host = String(domain || "").toLowerCase().replace(/^www\./, "");
   const primary = /(^|\.)(gov|gov\.uk|europa\.eu|who\.int|un\.org|nature\.com|science\.org|cell\.com|arxiv\.org|acm\.org|ieee\.org)$/.test(host) ||
-    /(^|\.)(openai\.com|anthropic\.com|deepmind\.google|googleblog\.com|google\.com|nvidia\.com|microsoft\.com|meta\.com|apple\.com|amazon\.com|aws\.amazon\.com|huggingface\.co|cohere\.com|mistral\.ai|x\.ai)$/.test(host);
+    /(^|\.)(openai\.com|anthropic\.com|deepmind\.google|blog\.google|googleblog\.com|google\.com|nvidia\.com|microsoft\.com|meta\.com|apple\.com|amazon\.com|aws\.amazon\.com|huggingface\.co|cohere\.com|mistral\.ai|x\.ai)$/.test(host);
   const established = /(^|\.)(reuters\.com|apnews\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|nytimes\.com|theverge\.com|techcrunch\.com|cnbc\.com|theguardian\.com|economist\.com|wired\.com)$/.test(host);
   return primary ? "primary" : established ? "established_reporting" : "other";
 }
