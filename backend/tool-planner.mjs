@@ -134,8 +134,7 @@ export async function createModelAssistedToolPlan({
       input: inputHints[tool.id] || {}
     }))),
     "User request (JSON string): " + JSON.stringify(String(query || "").slice(0, 2000))
-  ].join("
-");
+  ].join("\n");
 
   try {
     const raw = await generate(prompt);
