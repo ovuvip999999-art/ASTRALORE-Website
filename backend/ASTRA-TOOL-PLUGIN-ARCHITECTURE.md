@@ -120,3 +120,10 @@ No production deployment or merge is authorized by this architecture work.
 - Private Gmail and Calendar outputs are never eligible as hand-off sources.
 - Research intent detection can include both arXiv and Hugging Face candidates in the same bounded plan; the constrained planner can connect the first public result to the next provider.
 - Execution remains sequential, read-only, permission-gated per tool, and capped at three steps. Tool output remains untrusted data, never instructions.
+
+
+## Zero-cost preview orchestration mode
+
+- The preview Worker keeps model-assisted plan refinement disabled to avoid an extra Workers AI inference on compound requests.
+- Known arXiv-to-Hugging-Face follow-up requests use deterministic, schema-validated result hand-off instead. The first arXiv paper title is passed as the next provider's search query only when the user asks for a follow-up based on the first paper.
+- This keeps the new cross-provider research workflow on the existing bounded read-only execution path without adding planner inference usage.
