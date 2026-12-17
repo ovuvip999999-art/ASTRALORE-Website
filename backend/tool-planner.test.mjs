@@ -443,3 +443,26 @@ test("model-assisted planner permits only earlier-step scalar result references"
   });
   assert.equal(typeof planned.steps[1].input.query, "object");
 });
+
+
+test("deterministically chains arXiv paper titles into Hugging Face follow-up searches", () => {
+  const plan = createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find arXiv papers about protein folding and then find Hugging Face models based on the first paper"
+  });
+  assert.deepEqual(plan.steps, [
+    { tool: "arxiv_paper_search", input: { query: "protein folding", maxResults: 5 } },
+    { tool: "huggingface_model_search", input: {
+      query: { $result: { step: 0, path: ["papers", 0, "title"] } },
+      maxResults: 5
+    } }
+  ]);
+});
+
+test("does not chain research providers unless the user asks for a follow-up based on the first paper", () => {
+  const plan = createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find arXiv papers about protein folding and Hugging Face models for protein folding"
+  });
+  assert.equal(typeof plan.steps[1].input.query, "string");
+});
