@@ -40,7 +40,7 @@ ASTRA uses one server-side registry for capabilities instead of hard-coding each
 - Additional reviewed tools for document operations, coding workflows, and approved connected services.
 - Action-specific approval records and approval UI for future side-effecting plugins.
 - Third-party plugin installation. The current manager intentionally exposes only built-in tools registered in trusted server code.
-- Multi-step plans that transform one tool's output into the next tool's input.
+- Broader provider-specific transformation templates and richer provenance-aware result mapping.
 
 ## Next stages
 
@@ -110,3 +110,13 @@ No production deployment or merge is authorized by this architecture work.
 6. **Approval and reliability layer** — introduce action-specific approvals before write operations; test auth expiry, rate limits, timeouts, partial failures, retries, audit logs, and connector isolation.
 
 **Operating constraints:** preserve the zero-spend requirement, prefer free/open-source and local execution, keep secrets server-side, use preview/dev environments only until separately authorized, and never touch production as part of this roadmap.
+
+
+## Safe multi-tool result hand-off
+
+- Plans may reference a scalar field from an earlier successful public-tool result using a structured `$result` reference: `{"$result":{"step":0,"path":["papers",0,"title"]}}`.
+- References must point strictly backward, use short bounded paths, and resolve to a string, number, or boolean. Missing, oversized, object/array, unsafe-key, or failed-step references stop the plan.
+- Every resolved input is validated again by the destination tool's registry validator before execution.
+- Private Gmail and Calendar outputs are never eligible as hand-off sources.
+- Research intent detection can include both arXiv and Hugging Face candidates in the same bounded plan; the constrained planner can connect the first public result to the next provider.
+- Execution remains sequential, read-only, permission-gated per tool, and capped at three steps. Tool output remains untrusted data, never instructions.
