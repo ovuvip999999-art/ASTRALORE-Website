@@ -134,7 +134,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
 
 import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
-export function createAstraToolRegistry({ search, google = null, github = null, developer = null }) {
+export function createAstraToolRegistry({ search, google = null, github = null, developer = null, research = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
   const registry = createToolRegistry({ timeoutMs: 9000 });
   registry.register({
@@ -297,6 +297,28 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
       return developer.searchGitlabProjects(input, context.signal);
     }
   });
+
+  const researchTools = [
+    ["arxiv_paper_search", "arXiv paper search", "Searches academic papers and abstracts from the public arXiv API." , "searchArxivPapers"],
+    ["huggingface_model_search", "Hugging Face model search", "Searches public Hugging Face model cards and metadata; does not download or run models.", "searchHuggingFaceModels"],
+    ["huggingface_dataset_search", "Hugging Face dataset search", "Searches public Hugging Face dataset cards and metadata; does not download datasets.", "searchHuggingFaceDatasets"]
+  ];
+  for (const [id, name, description, handlerName] of researchTools) {
+    registry.register({
+      id, name, description, permissions: ["network.read"], sideEffect: false, enabled: false,
+      validateInput(input) {
+        if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+        const query = safeText(input.query, 160).trim();
+        const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
+        return query.length >= 2 ? { query, maxResults } : null;
+      },
+      async handler(input, context) {
+        if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+        if (typeof research?.[handlerName] !== "function") return { status: "unavailable", message: name + " is not configured." };
+        return research[handlerName](input, context.signal);
+      }
+    });
+  }
 
   return registry;
 }

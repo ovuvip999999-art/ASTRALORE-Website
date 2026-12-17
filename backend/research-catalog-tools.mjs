@@ -1,0 +1,133 @@
+const MAX_RESULTS = 5;
+const BLOCKED_QUERY = /\b(?:weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper\s*spray|mace|brass\s*knuckles|explosive|bomb|poison|toxin|meth|cocaine|fentanyl|marijuana|cannabis|\bthc\b|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports\s*betting|betting\s*sites?|online\s*casinos?|malware|ransomware|credential\s*theft|keylogger)\b/i;
+
+function clean(value, max = 300) {
+  return typeof value === "string"
+    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
+    : "";
+}
+function count(value) {
+  return Number.isInteger(value) ? Math.min(Math.max(value, 1), MAX_RESULTS) : MAX_RESULTS;
+}
+function blocked(query) {
+  return BLOCKED_QUERY.test(query) ? {
+    status: "blocked", reason: "restricted_query",
+    message: "ASTRA cannot search for this category of content."
+  } : null;
+}
+async function getJson(url, fetchImpl, signal, provider) {
+  const response = await fetchImpl(url, {
+    method: "GET",
+    headers: { Accept: "application/json", "User-Agent": "ASTRALORE-ASTRA" },
+    signal
+  });
+  if (response.status === 429 || response.status === 403) {
+    const error = new Error(provider + " rate limit reached.");
+    error.code = "RATE_LIMITED";
+    throw error;
+  }
+  if (!response.ok) throw new Error(provider + " request failed.");
+  return response.json();
+}
+function decodeXml(value) {
+  return clean(value
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16))));
+}
+function xmlTag(source, tag) {
+  const match = source.match(new RegExp("<" + tag + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + tag + ">", "i"));
+  return match ? decodeXml(match[1]) : "";
+}
+
+export async function searchArxivPapers({ query, maxResults = 5, fetchImpl = fetch, signal }) {
+  const q = clean(query, 160);
+  if (q.length < 2) throw new Error("Enter at least two characters to search arXiv papers.");
+  const denied = blocked(q);
+  if (denied) return denied;
+  const url = new URL("https://export.arxiv.org/api/query");
+  url.search = new URLSearchParams({
+    search_query: "all:" + q,
+    start: "0",
+    max_results: String(count(maxResults)),
+    sortBy: "relevance",
+    sortOrder: "descending"
+  }).toString();
+  try {
+    const response = await fetchImpl(url, {
+      method: "GET", headers: { Accept: "application/atom+xml", "User-Agent": "ASTRALORE-ASTRA" }, signal
+    });
+    if (response.status === 429 || response.status === 403) {
+      const error = new Error("arXiv rate limit reached."); error.code = "RATE_LIMITED"; throw error;
+    }
+    if (!response.ok) throw new Error("arXiv request failed.");
+    const xml = await response.text();
+    const papers = [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/gi)].slice(0, count(maxResults)).map(([, entry]) => {
+      const rawId = xmlTag(entry, "id");
+      const id = rawId.match(/arxiv\.org\/abs\/([^?#]+)/i)?.[1] || "";
+      const authors = [...entry.matchAll(/<author>[\s\S]*?<name>([\s\S]*?)<\/name>[\s\S]*?<\/author>/gi)]
+        .slice(0, 5).map(([, name]) => decodeXml(name));
+      return {
+        id: clean(id, 80),
+        title: xmlTag(entry, "title"),
+        summary: xmlTag(entry, "summary").slice(0, 900),
+        authors,
+        published: clean(xmlTag(entry, "published"), 40),
+        url: id ? "https://arxiv.org/abs/" + encodeURIComponent(id) : null
+      };
+    }).filter(item => item.id && item.title && item.url);
+    return { status: "available", query: q, papers };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      status: error?.code === "RATE_LIMITED" ? "rate_limited" : "unavailable",
+      message: error?.code === "RATE_LIMITED" ? "arXiv's API rate limit was reached. Try again later." : "arXiv paper search is temporarily unavailable."
+    };
+  }
+}
+
+async function searchHuggingFace({ query, maxResults, fetchImpl, signal, kind }) {
+  const q = clean(query, 160);
+  if (q.length < 2) throw new Error("Enter at least two characters to search Hugging Face.");
+  const denied = blocked(q);
+  if (denied) return denied;
+  const url = new URL("https://huggingface.co/api/" + kind);
+  url.search = new URLSearchParams({
+    search: q, limit: String(count(maxResults)),
+    sort: "downloads", direction: "-1"
+  }).toString();
+  try {
+    const data = await getJson(url, fetchImpl, signal, "Hugging Face");
+    const items = Array.isArray(data) ? data.slice(0, count(maxResults)).map(item => {
+      const id = clean(item.id || item.modelId, 180);
+      return {
+        id,
+        author: clean(item.author, 100) || (id.includes("/") ? id.split("/")[0] : ""),
+        pipelineTag: clean(item.pipeline_tag, 80) || null,
+        description: clean(item.cardData?.summary || item.description, 360),
+        downloads: Number.isSafeInteger(item.downloads) ? Math.max(0, item.downloads) : null,
+        likes: Number.isSafeInteger(item.likes) ? Math.max(0, item.likes) : null,
+        lastModified: clean(item.lastModified, 40) || null,
+        tags: Array.isArray(item.tags) ? item.tags.slice(0, 8).map(tag => clean(tag, 50)).filter(Boolean) : [],
+        url: id && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(id)
+          ? "https://huggingface.co/" + id.split("/").map(encodeURIComponent).join("/") : null
+      };
+    }).filter(item => item.id && item.url) : [];
+    return { status: "available", query: q, [kind]: items };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      status: error?.code === "RATE_LIMITED" ? "rate_limited" : "unavailable",
+      message: error?.code === "RATE_LIMITED" ? "Hugging Face's API rate limit was reached. Try again later." : "Hugging Face search is temporarily unavailable."
+    };
+  }
+}
+
+export function searchHuggingFaceModels(options) {
+  return searchHuggingFace({ ...options, kind: "models" });
+}
+export function searchHuggingFaceDatasets(options) {
+  return searchHuggingFace({ ...options, kind: "datasets" });
+}

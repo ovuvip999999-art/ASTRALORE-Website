@@ -315,3 +315,16 @@ test("automatically routes explicit npm and public GitLab discovery to the match
     steps: [{ tool: "gitlab_project_search", input: { query: "astronomy education", maxResults: 5 } }]
   });
 });
+
+
+test("automatically routes arXiv papers and Hugging Face model or dataset discovery", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find arXiv papers about protein structure prediction" }), {
+    steps: [{ tool: "arxiv_paper_search", input: { query: "protein structure prediction", maxResults: 5 } }]
+  });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find Hugging Face models for image classification" }), {
+    steps: [{ tool: "huggingface_model_search", input: { query: "image classification", maxResults: 5 } }]
+  });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search Hugging Face datasets for medical imaging" }), {
+    steps: [{ tool: "huggingface_dataset_search", input: { query: "medical imaging", maxResults: 5 } }]
+  });
+});
