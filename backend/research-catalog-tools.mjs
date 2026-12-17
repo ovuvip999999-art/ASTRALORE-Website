@@ -16,18 +16,64 @@ function blocked(query) {
   } : null;
 }
 async function getJson(url, fetchImpl, signal, provider) {
-  const response = await fetchImpl(url, {
-    method: "GET",
-    headers: { Accept: "application/json", "User-Agent": "ASTRALORE-ASTRA" },
-    signal
-  });
-  if (response.status === 429 || response.status === 403) {
-    const error = new Error(provider + " rate limit reached.");
-    error.code = "RATE_LIMITED";
+  let response;
+  try {
+    response = await fetchImpl(url, {
+      method: "GET",
+      headers: { Accept: "application/json", "User-Agent": "ASTRALORE-ASTRA" },
+      signal
+    });
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    const error = new Error(provider + " network request failed.");
+    error.code = "NETWORK_ERROR";
     throw error;
   }
-  if (!response.ok) throw new Error(provider + " request failed.");
-  return response.json();
+  if (response.status === 429) {
+    const error = new Error(provider + " rate limit reached.");
+    error.code = "RATE_LIMITED";
+    error.httpStatus = response.status;
+    throw error;
+  }
+  if (response.status === 403) {
+    const error = new Error(provider + " denied the request.");
+    error.code = "FORBIDDEN";
+    error.httpStatus = response.status;
+    throw error;
+  }
+  if ([408, 425, 500, 502, 503, 504].includes(response.status)) {
+    const error = new Error(provider + " temporary server error.");
+    error.code = "TEMPORARY";
+    error.httpStatus = response.status;
+    throw error;
+  }
+  if (!response.ok) {
+    const error = new Error(provider + " request failed.");
+    error.code = "HTTP_ERROR";
+    error.httpStatus = response.status;
+    throw error;
+  }
+  try {
+    return await response.json();
+  } catch (cause) {
+    if (signal?.aborted) throw cause;
+    const error = new Error(provider + " returned an invalid response.");
+    error.code = "INVALID_RESPONSE";
+    throw error;
+  }
+}
+
+async function getJsonWithRetry(url, fetchImpl, signal, provider) {
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      return await getJson(url, fetchImpl, signal, provider);
+    } catch (error) {
+      const retryable = error?.code === "NETWORK_ERROR" || error?.code === "TEMPORARY";
+      if (attempt > 0 || !retryable || signal?.aborted) throw error;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+  }
+  throw new Error(provider + " request failed.");
 }
 function decodeXml(value) {
   return clean(value
@@ -99,7 +145,7 @@ async function searchHuggingFace({ query, maxResults, fetchImpl, signal, kind })
     sort: "downloads", direction: "-1"
   }).toString();
   try {
-    const data = await getJson(url, fetchImpl, signal, "Hugging Face");
+    const data = await getJsonWithRetry(url, fetchImpl, signal, "Hugging Face");
     const items = Array.isArray(data) ? data.slice(0, count(maxResults)).map(item => {
       const id = clean(item.id || item.modelId, 180);
       return {
@@ -118,9 +164,27 @@ async function searchHuggingFace({ query, maxResults, fetchImpl, signal, kind })
     return { status: "available", query: q, [kind]: items };
   } catch (error) {
     if (signal?.aborted) throw error;
+    const code = error?.code || "UNKNOWN";
+    const messages = {
+      RATE_LIMITED: "Hugging Face's API rate limit was reached. Try again later.",
+      FORBIDDEN: "Hugging Face denied this public API request.",
+      TEMPORARY: "Hugging Face is temporarily returning a server error.",
+      NETWORK_ERROR: "ASTRA could not connect to the Hugging Face API.",
+      HTTP_ERROR: "Hugging Face returned an unsuccessful API response.",
+      INVALID_RESPONSE: "Hugging Face returned data ASTRA could not read."
+    };
     return {
-      status: error?.code === "RATE_LIMITED" ? "rate_limited" : "unavailable",
-      message: error?.code === "RATE_LIMITED" ? "Hugging Face's API rate limit was reached. Try again later." : "Hugging Face search is temporarily unavailable."
+      status: code === "RATE_LIMITED" ? "rate_limited" : "unavailable",
+      reason: ({
+        RATE_LIMITED: "rate_limited",
+        FORBIDDEN: "access_denied",
+        TEMPORARY: "provider_temporary",
+        NETWORK_ERROR: "network_error",
+        HTTP_ERROR: "http_error",
+        INVALID_RESPONSE: "invalid_response"
+      })[code] || "unknown_provider_error",
+      ...(Number.isInteger(error?.httpStatus) ? { httpStatus: error.httpStatus } : {}),
+      message: messages[code] || "Hugging Face search failed for an unknown reason."
     };
   }
 }
