@@ -664,7 +664,7 @@ function createGoogleToolHandlers(env, userId) {
       if (error?.code === "GOOGLE_NOT_CONNECTED") return { status: "not_connected", message: "Google is not connected. Ask the user to connect Google in Connected Apps." };
       if (error?.code === "GOOGLE_RECONNECT_REQUIRED") return { status: "reconnect_required", message: "Google authorization needs renewal. Ask the user to reconnect Google in Connected Apps." };
       if (error?.code === "GOOGLE_SCOPE_MISSING") return { status: "permission_missing", message: "The required read-only Google permission was not granted. Ask the user to review Connected Apps permissions." };
-      const diagnosticCode = typeof error?.code === "string" && /^GOOGLE_API_(?:HTTP_\\d{3}|UNAUTHORIZED)$/.test(error.code)
+      const diagnosticCode = typeof error?.code === "string" && /^GOOGLE_API_(?:HTTP_[0-9]{3}|UNAUTHORIZED)$/.test(error.code)
         ? error.code : "GOOGLE_API_ERROR";
       const reason = typeof error?.reason === "string" ? error.reason : "unknown";
       console.error("ASTRA Google read tool failed", diagnosticCode, reason);
