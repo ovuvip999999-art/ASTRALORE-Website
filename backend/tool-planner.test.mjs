@@ -437,7 +437,7 @@ test("model-assisted planner permits only earlier-step scalar result references"
       assert.match(prompt, /earlier public tool result/);
       return JSON.stringify({ steps: [
         { tool: "web_search", input: { query: "research topic" } },
-        { tool: "web_search", input: { query: { $result: { step: 0, path: ["results", 0, "title"] } } } }
+        { tool: "npm_package_search", input: { query: { $result: { step: 0, path: ["results", 0, "title"] } } } }
       ] });
     }
   });
