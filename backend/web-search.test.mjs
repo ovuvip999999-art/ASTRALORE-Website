@@ -182,3 +182,18 @@ test("returns no fresh stories rather than passing through undated or stale resu
   assert.equal(result.results.length, 0);
   assert.equal(result.researchSummary, undefined);
 });
+
+
+test("does not apply news-date filtering to the physics term electric current", async () => {
+  let tavilyBody;
+  const result = await searchWeb("What is electric current?", async (url, options) => {
+    tavilyBody = JSON.parse(options.body);
+    return jsonResponse({ results: [
+      { title: "Physics explanation", url: "https://example.org/electric-current", content: "Electric current is the rate of flow of charge." }
+    ] });
+  });
+  assert.equal(tavilyBody.topic, "general");
+  assert.equal(result.status, "available");
+  assert.equal(result.results.length, 1);
+  assert.equal(result.freshness, null);
+});
