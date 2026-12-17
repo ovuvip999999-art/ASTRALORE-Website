@@ -1469,6 +1469,12 @@ export default {
         tool: result.tool,
         status: result.ok && searchAvailable ? "completed" : "unavailable",
         reason: typeof output.reason === "string" ? output.reason : (typeof output.status === "string" && output.status !== "available" ? output.status : null),
+        providerMessage: typeof output.message === "string" ? output.message.slice(0, 220) : null,
+        providerDiagnostic: output.diagnostic && typeof output.diagnostic === "object" ? {
+          name: typeof output.diagnostic.name === "string" ? output.diagnostic.name.slice(0, 48) : null,
+          code: typeof output.diagnostic.code === "string" ? output.diagnostic.code.slice(0, 48) : null,
+          message: typeof output.diagnostic.message === "string" ? output.diagnostic.message.slice(0, 160) : null
+        } : null,
         providers: result.tool === "web_search" && output.providers && typeof output.providers === "object" ? output.providers : null,
         freshness: result.tool === "web_search" && output.freshness && typeof output.freshness === "object" ? output.freshness : null,
         searchSuggestionsHtml: result.tool === "web_search" && typeof output.searchSuggestionsHtml === "string" ? output.searchSuggestionsHtml.slice(0, 5000) : "",
