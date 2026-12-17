@@ -419,9 +419,15 @@ test("planner can select multiple distinct research providers for one request", 
 
 test("model-assisted planner permits only earlier-step scalar result references", async () => {
   const { registry } = registryWithTools();
+  registry.register({
+    id: "npm_package_search", name: "npm", description: "Package search",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? input : null,
+    handler: async () => ({ packages: [] })
+  });
   const fallback = { steps: [
     { tool: "web_search", input: { query: "research topic" } },
-    { tool: "web_search", input: { query: "follow-up topic" } }
+    { tool: "npm_package_search", input: { query: "follow-up topic" } }
   ] };
   const planned = await createModelAssistedToolPlan({
     query: "Research this and refine the second search from the first result",
