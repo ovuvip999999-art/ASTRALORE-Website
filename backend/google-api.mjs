@@ -43,7 +43,7 @@ export async function searchGoogleMail({ accessToken, query, maxResults = 5, fet
   const listUrl = new URL(GMAIL_API + "/messages");
   listUrl.search = new URLSearchParams({ q, maxResults: String(count) }).toString();
   const list = await apiJson(await fetchImpl(listUrl, {
-    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json }, signal
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json }, signal: signal
   }), "Gmail");
   const messages = Array.isArray(list.messages) ? list.messages.slice(0, count) : [];
   const results = [];
@@ -55,7 +55,7 @@ export async function searchGoogleMail({ accessToken, query, maxResults = 5, fet
       ["metadataHeaders", "Subject"], ["metadataHeaders", "Date"]
     ]).toString();
     const detail = await apiJson(await fetchImpl(detailUrl, {
-      headers: { Authorization: "Bearer " + accessToken, Accept: "application/json }, signal
+      headers: { Authorization: "Bearer " + accessToken, Accept: "application/json }, signal: signal
     }), "Gmail");
     const headers = Array.isArray(detail.payload?.headers) ? detail.payload.headers : [];
     const header = name => safeString(
@@ -91,7 +91,7 @@ export async function listGoogleCalendarEvents({ accessToken, maxResults = 5, fe
     singleEvents: "true", orderBy: "startTime"
   }).toString();
   const data = await apiJson(await fetchImpl(url, {
-    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" }, signal
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json" }, signal: signal
   }), "Calendar");
   const events = Array.isArray(data.items) ? data.items.slice(0, count) : [];
   return {
