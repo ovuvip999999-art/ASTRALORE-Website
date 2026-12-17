@@ -383,12 +383,40 @@ const OAUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-
 function oauthConfig(env) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!baseUrl || typeof key !== "string" || key.length < 32 ||
-      !env.GOOGLE_OAUTH_CLIENT_ID || !env.GOOGLE_OAUTH_CLIENT_SECRET ||
-      !env.GOOGLE_OAUTH_REDIRECT_URI || !env.ASTRA_OAUTH_STATE_SECRET ||
-      !env.ASTRA_OAUTH_ENCRYPTION_KEY) throw new Error("Google OAuth secrets are not configured.");
-  const returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL || ""));
-  if (returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("OAuth return URL is not approved.");
+  const required = [
+    ["SUPABASE_URL", baseUrl],
+    ["SUPABASE_SERVICE_ROLE_KEY", typeof key === "string" && key.length >= 32],
+    ["GOOGLE_OAUTH_CLIENT_ID", env.GOOGLE_OAUTH_CLIENT_ID],
+    ["GOOGLE_OAUTH_CLIENT_SECRET", env.GOOGLE_OAUTH_CLIENT_SECRET],
+    ["GOOGLE_OAUTH_REDIRECT_URI", env.GOOGLE_OAUTH_REDIRECT_URI],
+    ["ASTRA_OAUTH_STATE_SECRET", env.ASTRA_OAUTH_STATE_SECRET],
+    ["ASTRA_OAUTH_ENCRYPTION_KEY", env.ASTRA_OAUTH_ENCRYPTION_KEY],
+    ["ASTRA_OAUTH_RETURN_URL", env.ASTRA_OAUTH_RETURN_URL]
+  ];
+  const missing = required.filter(([, value]) => !value).map(([name]) => name);
+  if (missing.length) {
+    const error = new Error("OAuth configuration binding is missing or invalid.");
+    error.code = "GOOGLE_OAUTH_CONFIG_MISSING_" + missing.join("_");
+    throw error;
+  }
+  let returnUrl;
+  try {
+    returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL));
+  } catch {
+    const error = new Error("OAuth return URL is invalid.");
+    error.code = "GOOGLE_OAUTH_RETURN_URL_INVALID";
+    throw error;
+  }
+  if (returnUrl.protocol !== "https:") {
+    const error = new Error("OAuth return URL must use HTTPS.");
+    error.code = "GOOGLE_OAUTH_RETURN_URL_NOT_HTTPS";
+    throw error;
+  }
+  if (!isAllowedOrigin(returnUrl.origin)) {
+    const error = new Error("OAuth return URL origin is not approved.");
+    error.code = "GOOGLE_OAUTH_RETURN_URL_ORIGIN_NOT_ALLOWED";
+    throw error;
+  }
   return { baseUrl, key, returnUrl };
 }
 function oauthHeaders(key, extra = {}) {
@@ -447,10 +475,13 @@ async function startGoogleOAuth(request, env, origin) {
     });
     return json({ authorizationUrl }, 200, origin);
   } catch (error) {
-    console.error("Google OAuth start failed at stage", oauthStage);
+    const diagnosticCode = oauthStage === "configuration" && typeof error?.code === "string"
+      ? error.code
+      : "GOOGLE_OAUTH_" + oauthStage.toUpperCase();
+    console.error("Google OAuth start failed at stage", oauthStage, diagnosticCode);
     return json({
       error: "Google connection is not configured yet.",
-      code: "GOOGLE_OAUTH_" + oauthStage.toUpperCase()
+      code: diagnosticCode
     }, 503, origin);
   }
 }
