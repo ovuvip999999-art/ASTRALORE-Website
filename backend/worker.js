@@ -13,6 +13,7 @@ import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryp
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tools.mjs";
+import { searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
@@ -1352,6 +1353,11 @@ export default {
       github: {
         searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
         repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
+      },
+      research: {
+        searchArxivPapers: (input, signal) => searchArxivPapers({ ...input, signal }),
+        searchHuggingFaceModels: (input, signal) => searchHuggingFaceModels({ ...input, signal }),
+        searchHuggingFaceDatasets: (input, signal) => searchHuggingFaceDatasets({ ...input, signal })
       }
     });
     let savedPluginPreferences = [];
@@ -1466,10 +1472,13 @@ export default {
         providers: result.tool === "web_search" && output.providers && typeof output.providers === "object" ? output.providers : null,
         freshness: result.tool === "web_search" && output.freshness && typeof output.freshness === "object" ? output.freshness : null,
         searchSuggestionsHtml: result.tool === "web_search" && typeof output.searchSuggestionsHtml === "string" ? output.searchSuggestionsHtml.slice(0, 5000) : "",
-        query: ["web_search", "github_repo_search", "npm_package_search", "gitlab_project_search"].includes(result.tool) ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
+        query: ["web_search", "github_repo_search", "npm_package_search", "gitlab_project_search", "arxiv_paper_search", "huggingface_model_search", "huggingface_dataset_search"].includes(result.tool) ? String(plannedStep?.input?.query || "").slice(0, 800) : null,
         resultCount: result.tool === "web_search" && Array.isArray(output.results) ? output.results.length :
           result.tool === "npm_package_search" && Array.isArray(output.packages) ? output.packages.length :
-          result.tool === "gitlab_project_search" && Array.isArray(output.projects) ? output.projects.length : null,
+          result.tool === "gitlab_project_search" && Array.isArray(output.projects) ? output.projects.length :
+          result.tool === "arxiv_paper_search" && Array.isArray(output.papers) ? output.papers.length :
+          result.tool === "huggingface_model_search" && Array.isArray(output.models) ? output.models.length :
+          result.tool === "huggingface_dataset_search" && Array.isArray(output.datasets) ? output.datasets.length : null,
         sources: result.tool === "web_search" && Array.isArray(output.results)
           ? output.results.slice(0, 6).map(item => ({
               title: String(item.title || "").slice(0, 180),
