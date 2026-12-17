@@ -17,7 +17,7 @@ const MAX_RESULTS = 8;
 function getFreshnessWindow(query, now = new Date()) {
   const text = String(query || "");
   const explicit = text.match(/\b(?:last|past)\s+(\d{1,2})\s+days?\b/i);
-  const freshnessIntent = /\b(latest|today|current|this week|this month|recent|breaking|news|developments?)\b/i.test(text);
+  const freshnessIntent = /\b(latest|today|tonight|this week|this month|recent|recently|breaking|news|developments?|current events|current news|current affairs|what happened)\b|\b(current|currently)\b.{0,40}\b(time|price|news|version|status|president|prime minister|leader|exchange rate|forecast)\b/i.test(text);
   if (!explicit && !freshnessIntent) return null;
   const days = explicit
     ? Math.max(1, Math.min(30, Number(explicit[1]) || 7))
