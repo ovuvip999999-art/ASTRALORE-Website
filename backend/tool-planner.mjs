@@ -134,7 +134,8 @@ export async function createModelAssistedToolPlan({
       input: inputHints[tool.id] || {}
     }))),
     "User request (JSON string): " + JSON.stringify(String(query || "").slice(0, 2000))
-  ].join("\n");
+  ].join("
+");
 
   try {
     const raw = await generate(prompt);
@@ -244,7 +245,9 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
-  const developerSearch = extractDeveloperSearch(trimmed);\n  if (developerSearch?.query) steps.push({ tool: developerSearch.tool, input: { query: developerSearch.query, maxResults: 5 } });\n  const githubRepository = extractGithubRepositoryDetails(trimmed);
+  const developerSearch = extractDeveloperSearch(trimmed);
+  if (developerSearch?.query) steps.push({ tool: developerSearch.tool, input: { query: developerSearch.query, maxResults: 5 } });
+  const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
   else if (githubSearch) steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
