@@ -372,7 +372,7 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   const arxivStepIndex = steps.findIndex(step => step.tool === "arxiv_paper_search");
   const modelStepIndex = steps.findIndex(step => step.tool === "huggingface_model_search");
   const datasetStepIndex = steps.findIndex(step => step.tool === "huggingface_dataset_search");
-  const followResearchResult = /\\b(?:then|using\\s+(?:the\\s+)?first\\s+paper|based\\s+on\\s+(?:the\\s+)?first\\s+paper|matching\\s+(?:the\\s+)?first\\s+paper)\\b/i.test(trimmed);
+  const followResearchResult = /\b(?:then|using\s+(?:the\s+)?first\s+paper|based\s+on\s+(?:the\s+)?first\s+paper|matching\s+(?:the\s+)?first\s+paper)\b/i.test(trimmed);
   if (arxivStepIndex >= 0 && followResearchResult) {
     const targetStepIndex = modelStepIndex >= 0 ? modelStepIndex : datasetStepIndex;
     if (targetStepIndex > arxivStepIndex) {
