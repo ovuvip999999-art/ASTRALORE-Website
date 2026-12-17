@@ -583,8 +583,9 @@
       .replace(/\*([.!?])\*/g, "$1");
     source = source
       .replace(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)(?=[A-Za-z0-9])/g, "$1 ")
+      .replace(/([A-Z]{2,})([a-z]{2,})\b/g, "$1 $2")
       .replace(/([A-Za-z0-9])(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g, "$1 $2")
-      .replace(/([.!?])(?=[A-Z][a-z]|\*)/g, "$1 ");
+      .replace(/([.!?,;:])(?=[A-Z][a-z]|\*)/g, "$1 ");
     return source;
   }
   container.replaceChildren();
