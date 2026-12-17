@@ -82,3 +82,21 @@ No production deployment or merge is authorized by this architecture work.
 - No GitHub OAuth credentials, repository write permissions, private repository access, code downloads, cloning, or code execution are used.
 - Results are projected to an allowlist and treated as untrusted reference data. Rate limits and unavailable responses are reported honestly.
 - This is a read-only public research plugin, not a GitHub account connection or general code-hosting agent.
+
+## Automatic tool selection and expanded roadmap
+
+- Automatic selection should infer the appropriate registered capability from the user's task, not require the user to name a plugin. The first incremental improvement recognizes open-source repository, library, package, and developer-tool discovery requests and routes them to the public GitHub research tool.
+- Private account tools such as Gmail and Calendar remain opt-in: ASTRA may select them only when the user clearly asks it to access that account data, and only when the plugin is enabled and its declared permission is granted.
+- Public network tools remain subject to their per-tool `network.read` grant. An unavailable or disabled plugin must never be silently bypassed with another connector.
+- Automatic plans remain read-only, bounded to three steps, validated against the trusted registry, and fail closed. Tool output is data, never executable instructions.
+
+### Plugin roadmap
+
+1. **Automatic plugin selection** — expand intent coverage across every registered tool; add regression tests for correct selection, no-selection cases, permission denial, and private-data boundaries.
+2. **Multi-step orchestration** — improve plans that combine independent tools, then add carefully bounded data hand-off between steps with schema validation and provenance.
+3. **Developer ecosystem** — prioritize free/read-only integrations for GitHub, GitLab, documentation, package registries, arXiv, and model/dataset discovery. Add code execution only in a separately isolated sandbox with strict resource and network limits.
+4. **Universal connected apps** — evaluate Notion, Slack, Microsoft services, and Google Drive; each provider requires its own OAuth scopes, token handling, per-user consent, and explicit permission controls.
+5. **AI/model development tools** — add safe model-card, dataset metadata, benchmark, and evaluation integrations before any model training or deployment capability.
+6. **Approval and reliability layer** — introduce action-specific approvals before write operations; test auth expiry, rate limits, timeouts, partial failures, retries, audit logs, and connector isolation.
+
+**Operating constraints:** preserve the zero-spend requirement, prefer free/open-source and local execution, keep secrets server-side, use preview/dev environments only until separately authorized, and never touch production as part of this roadmap.
