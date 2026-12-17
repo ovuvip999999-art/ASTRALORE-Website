@@ -118,7 +118,10 @@ export async function createModelAssistedToolPlan({
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
     github_repo_details: { owner: "Repository owner", repo: "Repository name" },
     npm_package_search: { query: "A concise npm package search query.", maxResults: 5 },
-    gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 }
+    gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 },
+    arxiv_paper_search: { query: "A concise academic research topic.", maxResults: 5 },
+    huggingface_model_search: { query: "A concise AI model task or topic.", maxResults: 5 },
+    huggingface_dataset_search: { query: "A concise dataset task or topic.", maxResults: 5 }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
@@ -204,6 +207,30 @@ function extractDeveloperSearch(query) {
   return null;
 }
 
+function extractResearchCatalogSearch(query) {
+  const patterns = [
+    { tool: "arxiv_paper_search", patterns: [
+      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:arxiv|academic|research)\\s+papers?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
+      /\\b(?:papers?|studies)\\s+(?:on|about|for)\\s+(.+?)[?!.]*$/i
+    ] },
+    { tool: "huggingface_model_search", patterns: [
+      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:hugging\\s*face|hf)\\s+models?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
+      /\\b(?:pretrained|pre-trained)\\s+models?\\s+(?:for|on|about)\\s+(.+?)[?!.]*$/i
+    ] },
+    { tool: "huggingface_dataset_search", patterns: [
+      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:hugging\\s*face|hf)\\s+datasets?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
+      /\\b(?:datasets?)\\s+(?:on|from)\\s+hugging\\s*face\\s+(?:for|about|on)\\s+(.+?)[?!.]*$/i
+    ] }
+  ];
+  for (const group of patterns) {
+    for (const pattern of group.patterns) {
+      const match = query.match(pattern);
+      if (match) return { tool: group.tool, query: match[1].trim().slice(0, 160) };
+    }
+  }
+  return null;
+}
+
 function extractGithubRepositoryDetails(query) {
   const patterns = [
     /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
@@ -246,6 +273,8 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const developerSearch = extractDeveloperSearch(trimmed);
   if (developerSearch?.query) steps.push({ tool: developerSearch.tool, input: { query: developerSearch.query, maxResults: 5 } });
+  const researchSearch = extractResearchCatalogSearch(trimmed);
+  if (researchSearch?.query) steps.push({ tool: researchSearch.tool, input: { query: researchSearch.query, maxResults: 5 } });
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
