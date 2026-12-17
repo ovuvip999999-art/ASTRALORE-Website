@@ -3393,3 +3393,12 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
   .astra-message-content { line-height: 1.68; }
   .astra-message-content .astra-answer-heading { text-wrap: pretty; }
 }
+
+
+/* Compact, content-led takeaway cards. */
+.astra-message-content .astra-answer-card { margin: 12px 0 15px; }
+.astra-message-content .astra-answer-card-header { min-height: 0; padding: 9px 13px; }
+.astra-message-content .astra-answer-card-body { padding: 10px 13px 1px; }
+.astra-message-content .astra-answer-card-body > :last-child { margin-bottom: 8px; }
+.astra-message-content .astra-answer-card-body:empty { display: none; }
+.astra-message-content .astra-answer-card:has(.astra-answer-card-body:empty) .astra-answer-card-header { border-bottom: 0; }
