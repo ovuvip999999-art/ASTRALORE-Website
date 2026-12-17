@@ -1320,7 +1320,7 @@ export default {
     // non-fatal so ordinary chat continues to work without live search.
     const toolRegistry = createAstraToolRegistry({
       search: (query, fetchImpl, signal) => {
-        const freshnessQuery = /\b(latest|today|current|this week|this month|recent|breaking|news|developments?)\b/i.test(query)
+        const freshnessQuery = /\b(latest|today|tonight|this week|this month|recent|recently|breaking|news|developments?|current events|current news|current affairs|what happened)\b|\b(current|currently)\b.{0,40}\b(time|price|news|version|status|president|prime minister|leader|exchange rate|forecast)\b/i.test(query)
           ? query + " (prioritize sources published in the last 7 days; current date " +
             new Date().toISOString().slice(0, 10) + ")"
           : query;
