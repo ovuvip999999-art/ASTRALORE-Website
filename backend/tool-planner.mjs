@@ -195,9 +195,9 @@ function extractGithubRepositorySearch(query) {
   return null;
 }
 function extractDeveloperSearch(query) {
-  const npm = query.match(/\\b(?:find|search|recommend|show|discover)\\b.{0,45}\\b(?:npm\\s+packages?|packages?\\s+on\\s+npm)\\b(?:\\s+(?:for|about|related\\s+to))?\\s+(.+?)[?!.]*$/i);
+  const npm = query.match(/\b(?:find|search|recommend|show|discover)\b.{0,45}\b(?:npm\s+packages?|packages?\s+on\s+npm)\b(?:\s+(?:for|about|related\s+to))?\s+(.+?)[?!.]*$/i);
   if (npm) return { tool: "npm_package_search", query: npm[1].trim().slice(0, 160) };
-  const gitlab = query.match(/\\b(?:find|search|recommend|show|discover)\\b.{0,45}\\b(?:public\\s+)?gitlab\\s+projects?\\b(?:\\s+(?:for|about|related\\s+to))?\\s+(.+?)[?!.]*$/i);
+  const gitlab = query.match(/\b(?:find|search|recommend|show|discover)\b.{0,45}\b(?:public\s+)?gitlab\s+projects?\b(?:\s+(?:for|about|related\s+to))?\s+(.+?)[?!.]*$/i);
   if (gitlab) return { tool: "gitlab_project_search", query: gitlab[1].trim().slice(0, 160) };
   return null;
 }
