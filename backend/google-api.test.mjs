@@ -21,3 +21,38 @@ test("Calendar returns only a safe event projection",async()=>{
  assert.equal("description" in result.events[0],false);assert.equal("attendees" in result.events[0],false);
  assert.equal(url.searchParams.get("singleEvents"),"true");assert.equal(url.searchParams.get("orderBy"),"startTime");
 });
+
+test("Google API failures preserve only safe diagnostic codes", async () => {
+  await assert.rejects(
+    () => searchGoogleMail({
+      accessToken: "access-token-long-enough", query: "recent",
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: { code: 403, errors: [{ reason: "accessNotConfigured" }] }
+      }), { status: 403 })
+    }),
+    error => error.code === "GOOGLE_API_HTTP_403" &&
+      error.httpStatus === 403 && error.reason === "accessNotConfigured"
+  );
+});
+
+test("unknown Google API reasons are not exposed", async () => {
+  await assert.rejects(
+    () => listGoogleCalendarEvents({
+      accessToken: "access-token-long-enough",
+      fetchImpl: async () => new Response(JSON.stringify({
+        error: { errors: [{ reason: "privateInternalReason" }] }
+      }), { status: 403 })
+    }),
+    error => error.code === "GOOGLE_API_HTTP_403" && error.reason === "unknown"
+  );
+});
+
+test("Google API 401 remains refreshable", async () => {
+  await assert.rejects(
+    () => listGoogleCalendarEvents({
+      accessToken: "access-token-long-enough",
+      fetchImpl: async () => new Response("{}", { status: 401 })
+    }),
+    error => error.code === "GOOGLE_API_UNAUTHORIZED"
+  );
+});
