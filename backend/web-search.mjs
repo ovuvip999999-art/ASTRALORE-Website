@@ -81,6 +81,7 @@ function normalizeResult(item, provider) {
     content,
     provider,
     domain: url.hostname.toLowerCase().replace(/^www\./, ""),
+    sourceClass: classifySource(url.hostname),
     publishedDate: typeof item?.publishedDate === "string" ? item.publishedDate.slice(0, 40)
       : typeof item?.published_date === "string" ? item.published_date.slice(0, 40) : null
   };
@@ -233,7 +234,7 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
   const providers = { google_search: google.status, tavily: tavily.status };
   const searchSuggestionsHtml = typeof google.searchSuggestionsHtml === "string" ? google.searchSuggestionsHtml : "";
   const researchSummary = typeof google.researchSummary === "string" ? google.researchSummary.slice(0, 5000) : "";
-  if (results.length) return { status: "available", reason: null, providers, researchSummary, searchSuggestionsHtml, results };
+  if (results.length) return { status: "available", reason: null, providers, researchSummary: freshness ? "" : researchSummary, searchSuggestionsHtml: freshness ? "" : searchSuggestionsHtml, freshness: freshness ? { days: freshness.days, enforced: true } : null, results };
 
   const failures = [google, tavily].filter(item => item.status === "unavailable");
   const reason = failures.some(item => item.reason === "rate_limited") ? "rate_limited"
@@ -242,9 +243,10 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
         : failures.length ? "provider_error" : "no_valid_results";
   return {
     status: failures.length ? "unavailable" : "empty",
-    reason,
+    reason: freshness && !failures.length ? "no_fresh_dated_results" : reason,
     providers,
-    searchSuggestionsHtml,
+    freshness: freshness ? { days: freshness.days, enforced: true } : null,
+    searchSuggestionsHtml: "",
     results: []
   };
 }
