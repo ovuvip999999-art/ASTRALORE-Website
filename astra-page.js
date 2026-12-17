@@ -562,9 +562,7 @@
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
-    // Model output can arrive with HTML entities encoded more than once
-    // (for example, &amp;#x20;). Decode bounded layers so spacing entities
-    // never leak into the visible answer as literal text.
+    // Model output can arrive with HTML entities encoded more than once.
     for (let pass = 0; pass < 3; pass += 1) {
       const previous = source;
       source = source
@@ -578,14 +576,17 @@
     }
     source = source
       .replace(/\\([*_~])/g, "$1")
-      .replace(/\\{4,}/g, "\\\\");
+      .replace(/\\{4,}/g, "\\\\")
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\*([.!?])\*/g, "$1");
     source = source
-      .replace(/(\*\*[^*\n]+\*\*)(?=[A-Z0-9])/g, "$1 ")
-      .replace(/(\*[^*\n]+\*)(?=[A-Z])/g, "$1 ")
-      .replace(/([.!?])(?=[A-Z][a-z])/g, "$1 ");
+      .replace(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)(?=[A-Za-z0-9])/g, "$1 ")
+      .replace(/([A-Za-z0-9])(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g, "$1 $2")
+      .replace(/([.!?])(?=[A-Z][a-z]|\*)/g, "$1 ");
     return source;
   }
-
   container.replaceChildren();
   const normalizedSource = normalizeAnswerSource(text)
     .replace(/\$\$([\s\S]*?)\$\$/g, (_, latex) => "$$" + latex.replace(/\s*\n\s*/g, " ").trim() + "$$")
