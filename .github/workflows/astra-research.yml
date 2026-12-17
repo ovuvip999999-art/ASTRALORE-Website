@@ -11,6 +11,8 @@ on:
       - "backend/github-public.test.mjs"
       - "backend/public-developer-tools.mjs"
       - "backend/public-developer-tools.test.mjs"
+      - "backend/research-catalog-tools.mjs"
+      - "backend/research-catalog-tools.test.mjs"
       - "backend/web-search.mjs"
       - "backend/web-search.test.mjs"
       - "backend/tool-registry.mjs"
@@ -38,12 +40,13 @@ jobs:
         run: |
           node --check backend/github-public.mjs
           node --check backend/public-developer-tools.mjs
+          node --check backend/research-catalog-tools.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
       - name: Check patch whitespace
         run: git diff --check
