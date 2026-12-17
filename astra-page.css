@@ -3322,3 +3322,39 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
 .astra-message-content iframe { max-width:100%; }
 .astra-reaction-strip { flex-wrap:wrap; min-width:0; }
 @media (max-width:640px) { .astra-message { max-width:96%; padding:16px; } }
+
+
+/* ASTRA research sources: native disclosure with an icon-only expand affordance. */
+.astra-message-content .astra-research-sources {
+  display:block; margin:16px 0 2px; padding-top:10px;
+  border-top:1px solid rgba(167,139,250,.22); color:inherit;
+}
+.astra-message-content .astra-research-sources-toggle {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; padding:3px 2px; color:#b9a7e5;
+  font:750 10px 'DM Mono',monospace; letter-spacing:.12em;
+  cursor:pointer; list-style:none; user-select:none;
+}
+.astra-message-content .astra-research-sources-toggle::-webkit-details-marker { display:none; }
+.astra-message-content .astra-sources-chevron {
+  flex:0 0 8px; width:8px; height:8px; margin-right:4px;
+  border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor;
+  transform:rotate(45deg) translateY(-2px); transition:transform .18s ease;
+}
+.astra-message-content .astra-research-sources[open] .astra-sources-chevron {
+  transform:rotate(225deg) translate(-1px,-1px);
+}
+.astra-message-content .astra-research-sources-list {
+  margin:9px 0 0; padding:0 0 0 23px; display:grid; gap:8px;
+}
+.astra-message-content .astra-research-sources-list li { padding-left:3px; overflow-wrap:anywhere; }
+.astra-message-content .astra-research-sources-list a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+.astra-message-content .astra-research-sources-list small {
+  display:block; margin-top:2px; opacity:.62; font-size:10px;
+}
+.astra-message-content .astra-math-display { max-width:100%; overflow-x:auto; overflow-y:hidden; }
+.astra-message-content .astra-math-inline { display:inline; }
+body[data-theme="light"] .astra-message-content .astra-research-sources-toggle { color:#7354a9; }
+@media(prefers-reduced-motion:reduce) {
+  .astra-message-content .astra-sources-chevron { transition:none; }
+}

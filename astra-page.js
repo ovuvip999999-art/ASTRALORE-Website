@@ -525,12 +525,21 @@
         node.parentNode?.replaceChild(fragment, node);
       }
     });
-    const panel = document.createElement("section");
+    const panel = document.createElement("details");
     panel.className = "astra-research-sources";
-    const heading = document.createElement("strong");
-    heading.textContent = "SOURCES";
+    panel.open = false;
+    const heading = document.createElement("summary");
+    heading.className = "astra-research-sources-toggle";
+    heading.setAttribute("aria-label", "Expand or collapse sources");
+    const title = document.createElement("span");
+    title.textContent = "SOURCES (" + validSources.length + ")";
+    const icon = document.createElement("span");
+    icon.className = "astra-sources-chevron";
+    icon.setAttribute("aria-hidden", "true");
+    heading.append(title, icon);
     panel.appendChild(heading);
     const list = document.createElement("ol");
+    list.className = "astra-research-sources-list";
     validSources.forEach(source => {
       const item = document.createElement("li");
       const link = document.createElement("a");
@@ -553,9 +562,7 @@
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
-    // Model output can arrive with HTML entities encoded more than once
-    // (for example, &amp;#x20;). Decode bounded layers so spacing entities
-    // never leak into the visible answer as literal text.
+    // Model output can arrive with HTML entities encoded more than once.
     for (let pass = 0; pass < 3; pass += 1) {
       const previous = source;
       source = source
@@ -569,16 +576,22 @@
     }
     source = source
       .replace(/\\([*_~])/g, "$1")
-      .replace(/\\{4,}/g, "\\\\");
+      .replace(/\\{4,}/g, "\\\\")
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\*([.!?])\*/g, "$1");
     source = source
-      .replace(/(\*\*[^*\n]+\*\*)(?=[A-Z0-9])/g, "$1 ")
-      .replace(/(\*[^*\n]+\*)(?=[A-Z])/g, "$1 ")
-      .replace(/([.!?])(?=[A-Z][a-z])/g, "$1 ");
+      .replace(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)(?=[A-Za-z0-9])/g, "$1 ")
+      .replace(/([A-Z]{2,})([a-z]{2,})\b/g, "$1 $2")
+      .replace(/([A-Za-z0-9])(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g, "$1 $2")
+      .replace(/([.!?,;:])(?=[A-Z][a-z]|\*)/g, "$1 ");
     return source;
   }
-
   container.replaceChildren();
-  const normalizedSource = normalizeAnswerSource(text);
+  const normalizedSource = normalizeAnswerSource(text)
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, latex) => "$$" + latex.replace(/\s*\n\s*/g, " ").trim() + "$$")
+    .replace(/^\s*(?:Raw\s+)?(?:LaTeX|Math)\s+block\s*:\s*$/gim, "");
   const lines = normalizedSource.replace(/\r\n?/g, "\n").split("\n");
   let listStack = [];
   let table = null;
@@ -790,6 +803,7 @@
     container.appendChild(fallback);
   }
   appendResearchCitations(container, researchSources);
+  let autoRendered = false;
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(container, {
@@ -802,7 +816,39 @@
         throwOnError: false,
         ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
       });
-    } catch (error) { console.warn("ASTRA math rendering unavailable", error); }
+      autoRendered = true;
+    } catch (error) { console.warn("ASTRA auto math rendering failed", error); }
+  }
+  if (!autoRendered && window.katex?.renderToString) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const candidates = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.parentElement?.closest("pre,code,script,style,textarea,.katex")) candidates.push(node);
+    }
+    const mathPattern = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+)\$/g;
+    candidates.forEach(node => {
+      const value = node.nodeValue || "";
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = mathPattern.exec(value))) {
+        fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+        const tex = match[1] ?? match[2] ?? match[3] ?? match[4];
+        const displayMode = match[1] !== undefined || match[2] !== undefined;
+        const rendered = document.createElement(displayMode ? "div" : "span");
+        rendered.className = displayMode ? "astra-math-display" : "astra-math-inline";
+        try {
+          rendered.innerHTML = window.katex.renderToString(tex.trim(), { displayMode, throwOnError: false });
+        } catch { rendered.textContent = match[0]; }
+        fragment.appendChild(rendered);
+        last = mathPattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(value.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+      mathPattern.lastIndex = 0;
+    });
   }
 }
 
