@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { formatWebContext, isRestrictedWebSearchQuery, searchWeb, shouldSearchWeb } from "./web-search.mjs";
 
+const recentDate = () => new Date().toISOString();
+
 function jsonResponse(value, status = 200) {
   return new Response(JSON.stringify(value), { status, headers: { "Content-Type": "application/json" } });
 }
@@ -43,8 +45,8 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
         content: { parts: [{ text: "NASA reports the latest mission update. Independent researchers confirm the timeline." }] },
         groundingMetadata: {
           groundingChunks: [
-            { web: { title: "NASA source", uri: "https://nasa.gov/news/1?utm_source=x" } },
-            { web: { title: "Science source", uri: "https://science.example/article" } }
+            { web: { title: "NASA source", uri: "https://nasa.gov/news/1?utm_source=x", publishedDate: recentDate() } },
+            { web: { title: "Science source", uri: "https://science.example/article", publishedDate: recentDate() } }
           ],
           searchEntryPoint: { renderedContent: "<div>Google Search suggestions</div>" },
           groundingSupports: [
@@ -56,8 +58,8 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
     }
     assert.equal(options.headers["X-Tavily-Access-Mode"], "keyless");
     return jsonResponse({ results: [
-      { title: "Duplicate NASA", url: "https://www.nasa.gov/news/1#top", content: "Duplicate extract." },
-      { title: "Other source", url: "https://other.example/report", content: "Other provider excerpt." }
+      { title: "Duplicate NASA", url: "https://www.nasa.gov/news/1#top", content: "Duplicate extract.", published_date: recentDate() },
+      { title: "Other source", url: "https://other.example/report", content: "Other provider excerpt.", published_date: recentDate() }
     ] });
   };
   const result = await searchWeb("latest science news", fetchImpl, null, { GOOGLE_GEMINI_API_KEY: "server-secret" });
@@ -67,7 +69,9 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
   assert.equal(result.results.length, 3);
   assert.deepEqual(result.results.map(item => item.provider), ["Google Search", "Google Search", "Tavily"]);
   assert.equal(result.results[0].url, "https://nasa.gov/news/1");
-  assert.equal(result.searchSuggestionsHtml, "<div>Google Search suggestions</div>");
+  assert.equal(result.results[0].sourceClass, "primary");
+  assert.deepEqual(result.freshness, { days: 7, enforced: true });
+  assert.equal(result.searchSuggestionsHtml, ""); // unfiltered Google synthesis/suggestions are not exposed for freshness-gated news.
   assert.match(formatWebContext(result.results), /multiple independent domains/);
   assert.match(formatWebContext(result.results), /Provider: Google Search/);
   assert.match(formatWebContext(result.results, "Google's grounded research synthesis."), /grounded research synthesis/);
@@ -80,7 +84,7 @@ test("uses Tavily keyless mode when Google grounding credentials are absent", as
     assert.equal(String(url), "https://api.tavily.com/search");
     assert.equal(options.headers["X-Tavily-Access-Mode"], "keyless");
     return jsonResponse({ results: [
-      { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt." }
+      { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt.", published_date: recentDate() }
     ] });
   });
   assert.equal(calls, 1);
@@ -94,15 +98,15 @@ test("keeps independent domains and caps repeated results from one domain", asyn
     if (String(url).includes("generativelanguage.googleapis.com")) return jsonResponse({ candidates: [{
       content: { parts: [{ text: "Several reports were found." }] },
       groundingMetadata: { groundingChunks: [
-        { web: { title: "A1", uri: "https://same.example/1" } },
-        { web: { title: "A2", uri: "https://same.example/2" } },
-        { web: { title: "A3", uri: "https://same.example/3" } }
+        { web: { title: "A1", uri: "https://same.example/1", publishedDate: recentDate() } },
+        { web: { title: "A2", uri: "https://same.example/2", publishedDate: recentDate() } },
+        { web: { title: "A3", uri: "https://same.example/3", publishedDate: recentDate() } }
       ] }
     }] });
     return jsonResponse({ results: [
-      { title: "A1 duplicate", url: "https://same.example/1?utm_campaign=x", content: "duplicate" },
-      { title: "B1", url: "https://other.example/1", content: "four" },
-      { title: "C1", url: "https://third.example/1", content: "five" }
+      { title: "A1 duplicate", url: "https://same.example/1?utm_campaign=x", content: "duplicate", published_date: recentDate() },
+      { title: "B1", url: "https://other.example/1", content: "four", published_date: recentDate() },
+      { title: "C1", url: "https://third.example/1", content: "five", published_date: recentDate() }
     ] });
   }, null, { GOOGLE_GEMINI_API_KEY: "k" });
   assert.equal(result.results.length, 4);
@@ -114,7 +118,7 @@ test("falls back to Tavily when Google grounding is rate limited", async () => {
   const result = await searchWeb("latest science news", async url => {
     if (String(url).includes("generativelanguage.googleapis.com")) return new Response("quota details", { status: 429 });
     return jsonResponse({ results: [
-      { title: "Working result", url: "https://example.org/news", content: "Safe excerpt." }
+      { title: "Working result", url: "https://example.org/news", content: "Safe excerpt.", published_date: recentDate() }
     ] });
   }, null, { GOOGLE_GEMINI_API_KEY: "k" });
   assert.equal(result.status, "available");
@@ -132,15 +136,64 @@ test("reports provider failures and empty results separately without leaking err
 
   const empty = await searchWeb("latest science news", async () => jsonResponse({ results: [] }));
   assert.equal(empty.status, "empty");
-  assert.equal(empty.reason, "no_valid_results");
+  assert.equal(empty.reason, "no_fresh_dated_results");
 });
 
 test("rejects unsafe URL schemes and incomplete result entries", async () => {
   const result = await searchWeb("latest science news", async () => jsonResponse({ results: [
-    { title: "Safe", url: "https://example.com/article", content: "Useful excerpt" },
+    { title: "Safe", url: "https://example.com/article", content: "Useful excerpt", published_date: recentDate() },
     { title: "Unsafe", url: "javascript:alert(1)", content: "Never accepted" },
     { title: "Missing content", url: "https://example.com/empty", content: "" }
   ] }));
   assert.equal(result.results.length, 1);
   assert.equal(result.results[0].url, "https://example.com/article");
+});
+
+
+test("filters current-news results to dated items inside the requested window", async () => {
+  let tavilyBody;
+  const oldDate = new Date(Date.now() - 12 * 86400000).toISOString();
+  const result = await searchWeb("AI developments from the last 7 days", async (url, options) => {
+    if (String(url).includes("generativelanguage.googleapis.com")) return new Response("not configured", { status: 404 });
+    tavilyBody = JSON.parse(options.body);
+    return jsonResponse({ results: [
+      { title: "Recent story", url: "https://nasa.gov/recent", content: "Published this week.", published_date: recentDate() },
+      { title: "Old story", url: "https://example.org/old", content: "Published twelve days ago.", published_date: oldDate },
+      { title: "Undated story", url: "https://example.net/undated", content: "No publication date." }
+    ] });
+  });
+  assert.equal(tavilyBody.topic, "news");
+  assert.equal(tavilyBody.days, 7);
+  assert.equal(tavilyBody.include_published_date, true);
+  assert.equal(tavilyBody.filter_by_published_date, true);
+  assert.deepEqual(result.results.map(item => item.title), ["Recent story"]);
+  assert.equal(result.results[0].sourceClass, "primary");
+  assert.equal(result.researchSummary, "");
+  assert.deepEqual(result.freshness, { days: 7, enforced: true });
+});
+
+test("returns no fresh stories rather than passing through undated or stale results", async () => {
+  const result = await searchWeb("latest AI news", async () => jsonResponse({ results: [
+    { title: "Old", url: "https://example.org/old", content: "Old report.", published_date: "2026-01-01" },
+    { title: "Unknown date", url: "https://example.net/unknown", content: "No date." }
+  ] }));
+  assert.equal(result.status, "empty");
+  assert.equal(result.reason, "no_fresh_dated_results");
+  assert.equal(result.results.length, 0);
+  assert.equal(result.researchSummary, undefined);
+});
+
+
+test("does not apply news-date filtering to the physics term electric current", async () => {
+  let tavilyBody;
+  const result = await searchWeb("What is electric current?", async (url, options) => {
+    tavilyBody = JSON.parse(options.body);
+    return jsonResponse({ results: [
+      { title: "Physics explanation", url: "https://example.org/electric-current", content: "Electric current is the rate of flow of charge." }
+    ] });
+  });
+  assert.equal(tavilyBody.topic, "general");
+  assert.equal(result.status, "available");
+  assert.equal(result.results.length, 1);
+  assert.equal(result.freshness, null);
 });
