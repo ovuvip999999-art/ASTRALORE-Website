@@ -298,7 +298,7 @@ function extractDeveloperSearch(query) {
 function extractResearchCatalogSearch(query) {
   const patterns = [
     { tool: "arxiv_paper_search", patterns: [
-      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:arxiv|academic|research)\s+papers?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)(?=\s+and\s+(?:(?:find|search|show|recommend|discover)\s+)?(?:hugging\s*face|hf)\s+(?:models?|datasets?)\b|[?!.]*$)/i,
+      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:arxiv|academic|research)\s+papers?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)(?=\s+(?:and|then)\s+(?:(?:find|search|show|recommend|discover)\s+)?(?:hugging\s*face|hf)\s+(?:models?|datasets?)\b|[?!.]*$)/i,
       /\b(?:papers?|studies)\s+(?:on|about|for)\s+(.+?)[?!.]*$/i
     ] },
     { tool: "huggingface_model_search", patterns: [
@@ -368,6 +368,18 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   const researchSearches = extractResearchCatalogSearch(trimmed);
   for (const researchSearch of researchSearches) {
     if (researchSearch.query) steps.push({ tool: researchSearch.tool, input: { query: researchSearch.query, maxResults: 5 } });
+  }
+  const arxivStepIndex = steps.findIndex(step => step.tool === "arxiv_paper_search");
+  const modelStepIndex = steps.findIndex(step => step.tool === "huggingface_model_search");
+  const datasetStepIndex = steps.findIndex(step => step.tool === "huggingface_dataset_search");
+  const followResearchResult = /\\b(?:then|using\\s+(?:the\\s+)?first\\s+paper|based\\s+on\\s+(?:the\\s+)?first\\s+paper|matching\\s+(?:the\\s+)?first\\s+paper)\\b/i.test(trimmed);
+  if (arxivStepIndex >= 0 && followResearchResult) {
+    const targetStepIndex = modelStepIndex >= 0 ? modelStepIndex : datasetStepIndex;
+    if (targetStepIndex > arxivStepIndex) {
+      steps[targetStepIndex].input.query = {
+        $result: { step: arxivStepIndex, path: ["papers", 0, "title"] }
+      };
+    }
   }
   const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
