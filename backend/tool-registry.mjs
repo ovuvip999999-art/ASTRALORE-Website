@@ -136,7 +136,8 @@ import { analyzeText, calculateExpression } from "./local-tools.mjs";
 
 export function createAstraToolRegistry({ search, google = null, github = null, developer = null, research = null }) {
   if (typeof search !== "function") throw new TypeError("A web-search handler is required.");
-  const registry = createToolRegistry({ timeoutMs: 9000 });
+  // Public research providers can respond more slowly than local tools; allow a bounded 20-second window.
+  const registry = createToolRegistry({ timeoutMs: 20000 });
   registry.register({
     id: "web_search",
     name: "Web search",
