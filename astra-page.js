@@ -553,13 +553,21 @@
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
+    // Model output can arrive with HTML entities encoded more than once
+    // (for example, &amp;#x20;). Decode bounded layers so spacing entities
+    // never leak into the visible answer as literal text.
+    for (let pass = 0; pass < 3; pass += 1) {
+      const previous = source;
+      source = source
+        .replace(/&amp;/gi, "&")
+        .replace(/&#x20;|&#32;|&#160;|&nbsp;/gi, " ")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">");
+      if (source === previous) break;
+    }
     source = source
-      .replace(/&#x20;|&#160;|&nbsp;/gi, " ")
-      .replace(/&amp;/gi, "&")
-      .replace(/&quot;/gi, '"')
-      .replace(/&#39;|&apos;/gi, "'")
-      .replace(/&lt;/gi, "<")
-      .replace(/&gt;/gi, ">")
       .replace(/\\([*_~])/g, "$1")
       .replace(/\\{4,}/g, "\\\\");
     source = source
@@ -1052,7 +1060,11 @@
             .replace(/^#{1,6}\s*/gm, "")
             .replace(/\*\*(.*?)\*\*/g, "$1")
             .replace(/\*(.*?)\*/g, "$1")
-            .replace(/\[(.*?)\]\((.*?)\)/g, "$1 ($2)");
+            .replace(/\[(.*?)\]\((.*?)\)/g, "$1 ($2)")
+            .replace(/(?:&amp;)?#x20;|&#32;|&#160;|&nbsp;/gi, " ")
+            .replace(/&amp;/gi, "&")
+            .replace(/&quot;/gi, '"' )
+            .replace(/&#39;|&apos;/gi, "'");
           const paragraphs = plainText.split("\n");
           let y = 16;
           pdf.setFontSize(15);
