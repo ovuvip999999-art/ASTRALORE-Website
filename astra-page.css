@@ -3402,3 +3402,11 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 .astra-message-content .astra-answer-card-body > :last-child { margin-bottom: 8px; }
 .astra-message-content .astra-answer-card-body:empty { display: none; }
 .astra-message-content .astra-answer-card:has(.astra-answer-card-body:empty) .astra-answer-card-header { border-bottom: 0; }
+
+
+/* ASTRA expressive reactions: visible, lively built-in sticker treatment */
+.astra-reaction-sticker-glyph { animation: astra-sticker-pop 1.8s ease-in-out infinite; transform-origin:center; }
+.astra-reaction-sticker { animation: astra-sticker-float 2.8s ease-in-out infinite; }
+@keyframes astra-sticker-pop { 0%,100% { transform:scale(1) rotate(0); } 50% { transform:scale(1.12) rotate(-5deg); } }
+@keyframes astra-sticker-float { 0%,100% { translate:0 0; } 50% { translate:0 -2px; } }
+@media(prefers-reduced-motion:reduce) { .astra-reaction-sticker-glyph,.astra-reaction-sticker { animation:none; } }

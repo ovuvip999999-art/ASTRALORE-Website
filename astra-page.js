@@ -1191,9 +1191,9 @@
       const explicitGifRequest = /\b(?:send|show|display|give|share)\b.{0,35}\b(?:a\s+)?gif\b|\bgif\s+(?:please|plz)\b/i.test(previousUserText);
       const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (explicitGifRequest || prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
       const reactionHash = Array.from((answerText + " " + previousUserText).slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
-      const frequencyGate = explicitGifRequest || reactionHash % 5 < Math.max(1,Math.min(5,Number(prefs.reactionFrequency)||2));
+      // Smart reactions should not disappear randomly. Frequency is a preference for less frequent styles, not a hard suppression gate.
       let reaction = null;
-      if (reactionAllowed && frequencyGate) {
+      if (reactionAllowed) {
         const combined = answerText + " " + previousUserText;
         const categories = [
           { test:/\b(thank you|thanks|appreciate|glad|great|awesome|excellent|well done|congratulat|you did it)\b/i, glyph:"🎉", label:"CELEBRATION" },
@@ -1203,16 +1203,15 @@
           { test:/\b(fun|funny|joke|playful|laugh)\b/i, glyph:"😄", label:"GOOD VIBES" },
           { test:/\b(understand|exactly|correct|yes|right|that.s it)\b/i, glyph:"✨", label:"GOT IT" }
         ];
-        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : null);
+        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : { glyph:"✨", label:"ASTRA SPARK" });
       }
       if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
         const strip = document.createElement("div");
         strip.className = "astra-reaction-strip";
         strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
         strip.setAttribute("aria-label","ASTRA visual reaction");
-        // The repository currently has no reaction GIF assets. Do not request
-        // nonexistent files: render the built-in sticker until a real GIF pack
-        // is committed and verified.
+        // Render a built-in animated sticker and emoji fallback. A real GIF pack
+        // is not present in this branch, so never request a missing GIF URL.
         const showSticker = prefs.stickerReplies &&
           (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed");
         if (showSticker) {
