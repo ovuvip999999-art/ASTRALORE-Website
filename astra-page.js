@@ -525,12 +525,21 @@
         node.parentNode?.replaceChild(fragment, node);
       }
     });
-    const panel = document.createElement("section");
+    const panel = document.createElement("details");
     panel.className = "astra-research-sources";
-    const heading = document.createElement("strong");
-    heading.textContent = "SOURCES";
+    panel.open = false;
+    const heading = document.createElement("summary");
+    heading.className = "astra-research-sources-toggle";
+    heading.setAttribute("aria-label", "Expand or collapse sources");
+    const title = document.createElement("span");
+    title.textContent = "SOURCES (" + validSources.length + ")";
+    const icon = document.createElement("span");
+    icon.className = "astra-sources-chevron";
+    icon.setAttribute("aria-hidden", "true");
+    heading.append(title, icon);
     panel.appendChild(heading);
     const list = document.createElement("ol");
+    list.className = "astra-research-sources-list";
     validSources.forEach(source => {
       const item = document.createElement("li");
       const link = document.createElement("a");
@@ -578,7 +587,9 @@
   }
 
   container.replaceChildren();
-  const normalizedSource = normalizeAnswerSource(text);
+  const normalizedSource = normalizeAnswerSource(text)
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, latex) => "$$" + latex.replace(/\s*\n\s*/g, " ").trim() + "$$")
+    .replace(/^\s*(?:Raw\s+)?(?:LaTeX|Math)\s+block\s*:\s*$/gim, "");
   const lines = normalizedSource.replace(/\r\n?/g, "\n").split("\n");
   let listStack = [];
   let table = null;
@@ -790,6 +801,7 @@
     container.appendChild(fallback);
   }
   appendResearchCitations(container, researchSources);
+  let autoRendered = false;
   if (typeof window.renderMathInElement === "function") {
     try {
       window.renderMathInElement(container, {
@@ -802,7 +814,39 @@
         throwOnError: false,
         ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
       });
-    } catch (error) { console.warn("ASTRA math rendering unavailable", error); }
+      autoRendered = true;
+    } catch (error) { console.warn("ASTRA auto math rendering failed", error); }
+  }
+  if (!autoRendered && window.katex?.renderToString) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const candidates = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.parentElement?.closest("pre,code,script,style,textarea,.katex")) candidates.push(node);
+    }
+    const mathPattern = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+)\$/g;
+    candidates.forEach(node => {
+      const value = node.nodeValue || "";
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = mathPattern.exec(value))) {
+        fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+        const tex = match[1] ?? match[2] ?? match[3] ?? match[4];
+        const displayMode = match[1] !== undefined || match[2] !== undefined;
+        const rendered = document.createElement(displayMode ? "div" : "span");
+        rendered.className = displayMode ? "astra-math-display" : "astra-math-inline";
+        try {
+          rendered.innerHTML = window.katex.renderToString(tex.trim(), { displayMode, throwOnError: false });
+        } catch { rendered.textContent = match[0]; }
+        fragment.appendChild(rendered);
+        last = mathPattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(value.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+      mathPattern.lastIndex = 0;
+    });
   }
 }
 
