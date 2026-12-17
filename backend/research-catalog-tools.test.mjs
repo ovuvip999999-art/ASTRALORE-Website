@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
+
+test("arXiv search uses fixed HTTPS API and projects bounded paper metadata", async () => {
+  let requested;
+  const xml = `<?xml version="1.0"?><feed>
+    <entry><id>https://arxiv.org/abs/2601.01234v1</id><title>Reliable &amp; Safe AI</title><summary>A &lt;bounded&gt; abstract.</summary><published>2026-01-02T00:00:00Z</published><author><name>Alex Researcher</name></author></entry>
+  </feed>`;
+  const result = await searchArxivPapers({ query: "safe AI", fetchImpl: async (url, init) => {
+    requested = { url: new URL(String(url)), init };
+    return new Response(xml, { status: 200 });
+  }});
+  assert.equal(requested.url.origin, "https://export.arxiv.org");
+  assert.equal(requested.url.pathname, "/api/query");
+  assert.equal(requested.url.searchParams.get("search_query"), "all:safe AI");
+  assert.equal(requested.init.method, "GET");
+  assert.equal(result.status, "available");
+  assert.equal(result.papers[0].title, "Reliable & Safe AI");
+  assert.equal(result.papers[0].summary, "A <bounded> abstract.");
+  assert.equal(result.papers[0].url, "https://arxiv.org/abs/2601.01234v1");
+  assert.deepEqual(result.papers[0].authors, ["Alex Researcher"]);
+});
+
+test("Hugging Face model and dataset searches use fixed hosts and project safe metadata", async () => {
+  for (const [search, kind] of [[searchHuggingFaceModels, "models"], [searchHuggingFaceDatasets, "datasets"]]) {
+    let requested;
+    const result = await search({ query: "vision", maxResults: 1, fetchImpl: async (url, init) => {
+      requested = { url: new URL(String(url)), init };
+      return new Response(JSON.stringify([{ id: "open-lab/vision-model", downloads: 12, likes: 3, pipeline_tag: "image-classification", tags: ["vision"], lastModified: "2026-12-01" }]), { status: 200 });
+    }});
+    assert.equal(requested.url.origin, "https://huggingface.co");
+    assert.equal(requested.url.pathname, "/api/" + kind);
+    assert.equal(requested.url.searchParams.get("limit"), "1");
+    assert.equal(result.status, "available");
+    assert.equal(result[kind].length, 1);
+    assert.equal(result[kind][0].url, "https://huggingface.co/open-lab/vision-model");
+  }
+});
+
+test("restricted research queries are blocked before network access", async () => {
+  let calls = 0;
+  for (const search of [searchArxivPapers, searchHuggingFaceModels, searchHuggingFaceDatasets]) {
+    const result = await search({ query: "online gambling sites", fetchImpl: async () => { calls++; throw Error("no"); } });
+    assert.equal(result.status, "blocked");
+  }
+  assert.equal(calls, 0);
+});
+
+test("provider failures and rate limits are reported without fabricated results", async () => {
+  const unavailable = await searchArxivPapers({ query: "quantum computing", fetchImpl: async () => new Response("", { status: 503 }) });
+  assert.equal(unavailable.status, "unavailable");
+  const limited = await searchHuggingFaceModels({ query: "vision", fetchImpl: async () => new Response("", { status: 429 }) });
+  assert.equal(limited.status, "rate_limited");
+});
