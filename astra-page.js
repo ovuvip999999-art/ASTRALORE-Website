@@ -1198,17 +1198,12 @@
         strip.className = "astra-reaction-strip";
         strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
         strip.setAttribute("aria-label","ASTRA visual reaction");
-        if (prefs.gifReplies === true) {
-          const gif = document.createElement("img");
-          gif.className = "astra-reaction-gif";
-          gif.alt = "ASTRA reaction animation";
-          gif.loading = "lazy";
-          gif.decoding = "async";
-          gif.referrerPolicy = "no-referrer";
-          gif.src = new URL("assets/reaction-library/reaction_" + ((reactionHash % 30) + 1) + ".gif", document.baseURI).href;
-          strip.appendChild(gif);
-        }
-        if (prefs.stickerReplies && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed")) {
+        // The repository currently has no reaction GIF assets. Do not request
+        // nonexistent files: render the built-in sticker until a real GIF pack
+        // is committed and verified.
+        const showSticker = prefs.stickerReplies &&
+          (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed");
+        if (showSticker) {
           const sticker = document.createElement("div");
           sticker.className = "astra-reaction-sticker";
           const glyph = document.createElement("span");
@@ -1219,8 +1214,9 @@
           label.textContent = reaction.label;
           sticker.append(glyph,label);
           strip.appendChild(sticker);
-        }
-        if (prefs.emojiReplies) {
+        } else if (prefs.emojiReplies) {
+          // Use one reaction treatment at a time; never duplicate the sticker
+          // glyph as a second floating emoji beside the sticker.
           const emoji = document.createElement("span");
           emoji.className = "astra-reaction-emoji";
           emoji.textContent = reaction.glyph;
