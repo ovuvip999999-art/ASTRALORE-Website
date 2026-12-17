@@ -590,7 +590,7 @@ async function handleGoogleOAuthCallback(request, env) {
       body: JSON.stringify({
         user_id: signed.userId, provider_id: "google", external_account_id: account.externalAccountId,
         account_label: account.accountLabel, encrypted_token_payload: encrypted,
-        token_scopes: tokens.scope.split(/\\s+/).filter(Boolean),
+        token_scopes: tokens.scope.split(/\s+/).filter(Boolean),
         token_expires_at: new Date(Date.now() + Number(tokens.expires_in) * 1000).toISOString(),
         status: "active", updated_at: new Date().toISOString()
       })
