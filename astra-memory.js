@@ -80,7 +80,9 @@
     for (const raw of items.slice(0, 3)) {
       const clean = String(raw || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_TEXT);
       if (!clean) continue;
-      const existing = data.memories.findIndex(item => item.text.toLowerCase() === clean.toLowerCase());
+      const key = clean.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      const existing = data.memories.findIndex(item =>
+        item.text.toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim() === key);
       if (existing >= 0) { data.memories[existing].updatedAt = new Date().toISOString(); continue; }
       data.memories.unshift({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), text: clean, createdAt: new Date().toISOString() });
       added++;
@@ -88,6 +90,16 @@
     data.memories = data.memories.slice(0, MAX_MEMORIES);
     write(data);
     return added;
+  }
+  function updateMemory(id, raw) {
+    const clean = String(raw || "").trim().replace(/\s+/g, " ").replace(/[<>]/g, "").slice(0, MAX_TEXT);
+    if (!clean) throw new Error("Memory cannot be empty.");
+    const data = read();
+    const item = data.memories.find(x => x.id === id);
+    if (!item) throw new Error("Memory was not found.");
+    item.text = clean;
+    item.updatedAt = new Date().toISOString();
+    return write(data);
   }
   function removeMemory(id) {
     const data = read(); data.memories = data.memories.filter(x => x.id !== id); return write(data);
@@ -162,7 +174,7 @@
   function clearHistory() { return saveCurrentMessages([]); }
 
   window.ASTRAMemory = Object.freeze({
-    getMemories, addMemories, removeMemory, clearMemories,
+    getMemories, addMemories, updateMemory, removeMemory, clearMemories,
     getHistory, saveHistory, clearHistory,
     ensureConversation, getConversations, getCurrentConversationId,
     getCurrentMessages, saveCurrentMessages, createConversation,

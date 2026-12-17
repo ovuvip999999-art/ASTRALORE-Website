@@ -664,8 +664,21 @@ function createGoogleToolHandlers(env, userId) {
       if (error?.code === "GOOGLE_NOT_CONNECTED") return { status: "not_connected", message: "Google is not connected. Ask the user to connect Google in Connected Apps." };
       if (error?.code === "GOOGLE_RECONNECT_REQUIRED") return { status: "reconnect_required", message: "Google authorization needs renewal. Ask the user to reconnect Google in Connected Apps." };
       if (error?.code === "GOOGLE_SCOPE_MISSING") return { status: "permission_missing", message: "The required read-only Google permission was not granted. Ask the user to review Connected Apps permissions." };
-      console.error("ASTRA Google read tool failed", String(error?.code || error?.message || error).slice(0, 100));
-      return { status: "unavailable", message: "Google could not complete this read-only request. Do not claim that any messages or events were retrieved." };
+      const diagnosticCode = typeof error?.code === "string" && /^GOOGLE_API_(?:HTTP_[0-9]{3}|UNAUTHORIZED)$/.test(error.code)
+        ? error.code : "GOOGLE_API_ERROR";
+      const reason = typeof error?.reason === "string" ? error.reason : "unknown";
+      console.error("ASTRA Google read tool failed", diagnosticCode, reason);
+      let message = "Google's read-only API request failed. No messages or events were retrieved.";
+      if (reason === "accessNotConfigured") {
+        message = "The Google API is not enabled for this Cloud project. The project owner must enable the Gmail API or Google Calendar API.";
+      } else if (reason === "insufficientPermissions" || error?.code === "GOOGLE_SCOPE_MISSING") {
+        message = "Google did not grant the required read-only permission. Review the Gmail and Calendar permissions in Connected Apps.";
+      } else if (reason === "userRateLimitExceeded" || reason === "rateLimitExceeded" || reason === "quotaExceeded" || reason === "dailyLimitExceeded") {
+        message = "Google temporarily rate-limited this request. Try again later.";
+      } else if (error?.code === "GOOGLE_API_HTTP_403") {
+        message = "Google denied this read-only request. Check that the relevant Google API is enabled and its permission is granted.";
+      }
+      return { status: "api_error", code: diagnosticCode, reason, httpStatus: Number.isInteger(error?.httpStatus) ? error.httpStatus : null, message, retrieved: false };
     }
   };
   return {

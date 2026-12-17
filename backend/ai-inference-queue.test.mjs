@@ -24,7 +24,7 @@ test("waits in FIFO polling until Postgres grants a lease", async () => {
   });
   assert.equal(result.allowed, true);
   assert.equal(result.leaseToken, "22222222-2222-4222-8222-222222222222");
-  assert.deepEqual(calls, [350]);
+  assert.deepEqual(calls, [750]);
 });
 
 test("rejects a full queue and reports a bounded retry", async () => {

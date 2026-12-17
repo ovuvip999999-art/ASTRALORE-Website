@@ -144,6 +144,7 @@
   let cloudReady = false;
   let cloudInitPromise = null;
   let busy = false;
+  let activeRequestController = null;
   let queuedVoiceTranscript = "";
   let activeAttachment = null;
   let currentDocument = null;
@@ -818,6 +819,73 @@ function renderAnswer(container, text) {
 
     bubble.appendChild(content);
     if (who === "bot") {
+      const prefs = window.ASTRAPersonality?.getSettings?.() || {};
+      const answerText = String(text || "");
+      const previousUserText = String(history?.[history.length - 1]?.content || "");
+      const seriousContext = /\b(?:medical|diagnos|symptom|medicine|medication|suicid|self[- ]?harm|abuse|trauma|death|grief|emergency|legal|lawsuit|financial|debt|accident|injur|violence)\b/i.test(answerText + " " + previousUserText);
+      const explicitGifRequest = /\b(?:send|show|display|give|share)\b.{0,35}\b(?:a\s+)?gif\b|\bgif\s+(?:please|plz)\b/i.test(previousUserText);
+      const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (explicitGifRequest || prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
+      const reactionHash = Array.from((answerText + " " + previousUserText).slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
+      const frequencyGate = explicitGifRequest || reactionHash % 5 < Math.max(1,Math.min(5,Number(prefs.reactionFrequency)||2));
+      let reaction = null;
+      if (reactionAllowed && frequencyGate) {
+        const combined = answerText + " " + previousUserText;
+        const categories = [
+          { test:/\b(thank you|thanks|appreciate|glad|great|awesome|excellent|well done|congratulat|you did it)\b/i, glyph:"🎉", label:"CELEBRATION" },
+          { test:/\b(curious|interesting|wonder|how does|why does|explore|discover|mystery)\b/i, glyph:"🔎", label:"CURIOUS" },
+          { test:/\b(idea|creative|imagine|design|build|create|brainstorm)\b/i, glyph:"💡", label:"IDEA SPARK" },
+          { test:/\b(hello|hi there|welcome|good morning|good evening)\b/i, glyph:"👋", label:"HELLO" },
+          { test:/\b(fun|funny|joke|playful|laugh)\b/i, glyph:"😄", label:"GOOD VIBES" },
+          { test:/\b(understand|exactly|correct|yes|right|that.s it)\b/i, glyph:"✨", label:"GOT IT" }
+        ];
+        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : null);
+      }
+      if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
+        const strip = document.createElement("div");
+        strip.className = "astra-reaction-strip";
+        strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
+        strip.setAttribute("aria-label","ASTRA visual reaction");
+        if (prefs.gifReplies === true) {
+          const gif = document.createElement("img");
+          gif.className = "astra-reaction-gif";
+          gif.alt = "ASTRA reaction animation";
+          gif.loading = "lazy";
+          gif.decoding = "async";
+          gif.referrerPolicy = "no-referrer";
+          gif.src = new URL("assets/reaction-library/reaction_" + ((reactionHash % 30) + 1) + ".gif", document.baseURI).href;
+          strip.appendChild(gif);
+        }
+        if (prefs.stickerReplies && (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed")) {
+          const sticker = document.createElement("div");
+          sticker.className = "astra-reaction-sticker";
+          const glyph = document.createElement("span");
+          glyph.className = "astra-reaction-sticker-glyph";
+          glyph.textContent = reaction.glyph;
+          const label = document.createElement("span");
+          label.className = "astra-reaction-sticker-label";
+          label.textContent = reaction.label;
+          sticker.append(glyph,label);
+          strip.appendChild(sticker);
+        } else if (prefs.emojiReplies) {
+          const emoji = document.createElement("span");
+          emoji.className = "astra-reaction-emoji";
+          emoji.textContent = reaction.glyph;
+          strip.appendChild(emoji);
+        }
+        if (strip.childNodes.length) {
+          // Reaction markers are internal cues, not user-facing response text.
+          // Remove only bold standalone reaction labels when a visual reaction
+          // is actually rendered; preserve ordinary prose mentioning these words.
+          const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
+          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          for (const node of [...content.childNodes]) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+            }
+          }
+          content.appendChild(strip);
+        }
+      }
       const actions = document.createElement("div");
       actions.className = "astra-message-actions astra-assistant-actions";
 
@@ -906,7 +974,7 @@ function renderAnswer(container, text) {
     }
   }
 
-  async function askAstra(question, attachment = null, onToken = null, onActivity = null) {
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -948,12 +1016,15 @@ function renderAnswer(container, text) {
     }
     const response = await fetch(API_URL, {
       method: "POST",
+      signal,
       headers: {
         "Content-Type": "application/json",
         ...(accessToken ? { "Authorization": "Bearer " + accessToken } : {})
       },
       body: JSON.stringify({
         message: question,
+        responseLanguage: window.ASTRAVoice?.getResponseLanguage?.() || "hinglish",
+        personality: window.ASTRAPersonality?.getSettings?.() || null,
         image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
         document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
         history: history.slice(-13, -1).map(item => ({
@@ -1887,13 +1958,15 @@ function renderAnswer(container, text) {
     }
 
     busy = true;
+    activeRequestController = new AbortController();
     input.disabled = true;
 
     const sendButton = form.querySelector("button[type='submit']");
     if (sendButton) {
-      sendButton.disabled = true;
-      sendButton.textContent = "…";
-      sendButton.setAttribute("aria-label", "ASTRA is responding");
+      sendButton.disabled = false;
+      sendButton.textContent = "■";
+      sendButton.setAttribute("aria-label", "Stop ASTRA response");
+      sendButton.title = "Stop response";
     }
     input.placeholder = "ASTRA is thinking…";
     if (status) status.textContent = "ASTRA IS THINKING";
@@ -2036,7 +2109,7 @@ function renderAnswer(container, text) {
         typingContent.textContent = partial;
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      }, showActivity);
+      }, showActivity, activeRequestController.signal);
       const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
@@ -2181,6 +2254,11 @@ function renderAnswer(container, text) {
         }
       }
     } catch (error) {
+      if (error?.name === "AbortError") {
+        typing.remove();
+        if (status) status.textContent = "RESPONSE STOPPED";
+        return;
+      }
       const errorLogId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now());
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
@@ -2196,12 +2274,14 @@ function renderAnswer(container, text) {
       }
     } finally {
       busy = false;
+      activeRequestController = null;
       input.disabled = false;
 
       if (sendButton) {
         sendButton.disabled = false;
         sendButton.textContent = "↑";
         sendButton.setAttribute("aria-label", "Send message");
+        sendButton.title = "Send message";
       }
       input.placeholder = "Message ASTRA...";
       resizeComposer();
@@ -2362,8 +2442,16 @@ function renderAnswer(container, text) {
     }
   } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
 
+  document.addEventListener("astra:interrupt", () => {
+    if (busy && activeRequestController) activeRequestController.abort();
+  });
+
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (busy) {
+      activeRequestController?.abort();
+      return;
+    }
     send(input.value);
   });
 
@@ -2702,23 +2790,26 @@ function renderAnswer(container, text) {
     }
   });
 
-  // Persistent light/dark appearance preference.
-  const themeToggle = document.getElementById("astraThemeToggle");
+  // Persistent three-way appearance preference.
+  const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    const selected = theme === "light" ? "light" : "dark";
+    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
     document.body.dataset.theme = selected;
-    if (themeToggle) {
-      themeToggle.textContent = selected === "dark" ? "LIGHT MODE" : "DARK MODE";
-      themeToggle.setAttribute("aria-pressed", selected === "light" ? "true" : "false");
+    themeOptions.forEach(option => {
+      const active = option.dataset.themeChoice === selected;
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+      option.classList.toggle("is-active", active);
+    });
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
     }
     try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
   }
   let initialTheme = "dark";
   try { initialTheme = localStorage.getItem("astralore.astra.theme") || "dark"; } catch {}
   applyTheme(initialTheme);
-  if (themeToggle) themeToggle.addEventListener("click", () => {
-    applyTheme(document.body.dataset.theme === "dark" ? "light" : "dark");
-  });
+  themeOptions.forEach(option => option.addEventListener("click", () => applyTheme(option.dataset.themeChoice)));
 
   // Account-scoped memory for signed-in users; device-only memory for signed-out sessions.
   const memoryButton = document.getElementById("astraMemoryButton");
@@ -2755,12 +2846,17 @@ function renderAnswer(container, text) {
         row.className = "astra-memory-item";
         const content = document.createElement("span");
         content.textContent = item.text;
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.setAttribute("aria-label", "Edit saved memory");
+        edit.dataset.memoryEdit = item.id;
         const remove = document.createElement("button");
         remove.type = "button";
         remove.textContent = "Remove";
         remove.setAttribute("aria-label", "Remove saved memory");
         remove.dataset.memoryRemove = item.id;
-        row.append(content, remove);
+        row.append(content, edit, remove);
         memoryList.appendChild(row);
       });
     } catch (error) {
@@ -2782,6 +2878,30 @@ function renderAnswer(container, text) {
 
   if (memoryList) {
     memoryList.addEventListener("click", async event => {
+      const editButton = event.target.closest("[data-memory-edit]");
+      if (editButton) {
+        const row = editButton.closest(".astra-memory-item");
+        const currentText = row?.querySelector("span")?.textContent || "";
+        const updatedText = window.prompt("Edit this saved memory:", currentText);
+        if (updatedText === null) return;
+        editButton.disabled = true;
+        try {
+          if (signedIn) {
+            if (!cloudReady || !window.ASTRACloud) throw new Error("Account memory is unavailable.");
+            await window.ASTRACloud.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          } else if (window.ASTRAMemory) {
+            window.ASTRAMemory.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          }
+          await renderMemories();
+          if (memoryNotice) memoryNotice.textContent = signedIn
+            ? "Account memory updated."
+            : "Device memory updated.";
+        } catch (error) {
+          editButton.disabled = false;
+          if (memoryNotice) memoryNotice.textContent = "Could not edit memory. " + (error.message || "");
+        }
+        return;
+      }
       const button = event.target.closest("[data-memory-remove]");
       if (!button) return;
       button.disabled = true;
@@ -3083,31 +3203,19 @@ function renderAnswer(container, text) {
     }
   });
 
-  const googleCallbackParams = new URLSearchParams(window.location.search);
-  const googleCallbackStatus = googleCallbackParams.get("google");
-  const googleCallbackDiagnostic = googleCallbackParams.get("google_error");
+  const googleCallbackStatus = new URLSearchParams(window.location.search).get("google");
   if (googleCallbackStatus && connectedAppsStatus) {
     const messages = {
-      connected: "GOOGLE CONNECTION SUCCESSFUL · VERIFYING SAVED ACCOUNT…",
+      connected: "GOOGLE CONNECTION SUCCESSFUL · OPEN CONNECTED APPS TO REVIEW",
       cancelled: "GOOGLE SIGN-IN WAS CANCELLED",
       expired: "GOOGLE SIGN-IN EXPIRED · PLEASE TRY AGAIN",
-      error: "GOOGLE CONNECTION FAILED"
+      error: "GOOGLE CONNECTION FAILED · CHECK OAUTH CONFIGURATION"
     };
-    const safeDiagnostic = /^GOOGLE_CALLBACK_[A-Z_]{3,80}$/.test(googleCallbackDiagnostic || "")
-      ? googleCallbackDiagnostic.replace(/^GOOGLE_CALLBACK_/, "").replaceAll("_", " ")
-      : "";
     connectedAppsStatus.textContent = messages[googleCallbackStatus] || "GOOGLE CONNECTION RETURNED";
-    if (googleCallbackStatus === "error" && safeDiagnostic) {
-      connectedAppsStatus.textContent += " · " + safeDiagnostic;
-    }
-    if (googleCallbackStatus === "connected") {
-      refreshGoogleConnection();
-      if (window.history?.replaceState) {
-        const cleanUrl = new URL(window.location.href);
-        cleanUrl.searchParams.delete("google");
-        cleanUrl.searchParams.delete("google_error");
-        window.history.replaceState({}, "", cleanUrl.toString());
-      }
+    if (googleCallbackStatus === "connected" && window.history?.replaceState) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("google");
+      window.history.replaceState({}, "", cleanUrl.toString());
     }
   }
 

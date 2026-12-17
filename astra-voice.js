@@ -45,6 +45,64 @@
   const stageStatus = voiceStage.querySelector(".astra-voice-stage-status");
   const stageClose = voiceStage.querySelector(".astra-voice-stage-close");
   const voicePresetButtons = [...voiceStage.querySelectorAll("[data-voice-style]")];
+
+  const BUNTY_PREF_KEY = "astra-bunty-voice-preferences-v1";
+  const buntyPrefs = (() => {
+    try { return JSON.parse(localStorage.getItem(BUNTY_PREF_KEY) || "{}"); } catch { return {}; }
+  })();
+  const RESPONSE_LANGUAGE_KEY = "astra-response-language-v1";
+  let responseLanguage = (() => {
+    try { return localStorage.getItem(RESPONSE_LANGUAGE_KEY) || "hinglish"; } catch { return "hinglish"; }
+  })();
+  if (!["hindi", "english", "hinglish"].includes(responseLanguage)) responseLanguage = "hinglish";
+  const buntySettings = document.createElement("div");
+  buntySettings.className = "astra-bunty-voice-settings";
+  buntySettings.innerHTML = "<label>Reply language <select id='astraResponseLanguage'><option value='hindi'>Hindi</option><option value='english'>English</option><option value='hinglish'>Hinglish</option></select></label><label>Hindi voice <select id='astraHindiVoice'><option value=''>Automatic Hindi voice</option></select></label><label>English voice <select id='astraEnglishVoice'><option value=''>Automatic English voice</option></select></label><small>ASTRA will reply and speak in your selected language.</small>";
+  voiceStage.querySelector(".astra-voice-stage-content").insertBefore(buntySettings, voiceStage.querySelector(".astra-voice-stage-hint"));
+  function refreshBuntyVoiceChoices() {
+    if (!window.speechSynthesis) return;
+    const voices = window.speechSynthesis.getVoices();
+    [["astraHindiVoice", /^hi/i], ["astraEnglishVoice", /^en/i]].forEach(([id, pattern]) => {
+      const select = document.getElementById(id);
+      const saved = buntyPrefs[id] || "";
+      select.replaceChildren(new Option("Automatic", ""));
+      voices.filter(v => pattern.test(v.lang || "")).forEach(v => select.add(new Option(v.name + " · " + v.lang, v.name)));
+      select.value = [...select.options].some(o => o.value === saved) ? saved : "";
+    });
+  }
+  const responseLanguageSelect = buntySettings.querySelector("#astraResponseLanguage");
+  responseLanguageSelect.value = responseLanguage;
+  responseLanguageSelect.addEventListener("change", () => {
+    responseLanguage = ["hindi", "english", "hinglish"].includes(responseLanguageSelect.value) ? responseLanguageSelect.value : "hinglish";
+    try { localStorage.setItem(RESPONSE_LANGUAGE_KEY, responseLanguage); } catch {}
+    applyResponseLanguage();
+  });
+  buntySettings.querySelectorAll("select:not(#astraResponseLanguage)").forEach(select => select.addEventListener("change", () => {
+    buntyPrefs[select.id] = select.value;
+    try { localStorage.setItem(BUNTY_PREF_KEY, JSON.stringify(buntyPrefs)); } catch {}
+  }));
+  if (window.speechSynthesis) {
+    refreshBuntyVoiceChoices();
+    window.speechSynthesis.addEventListener?.("voiceschanged", refreshBuntyVoiceChoices);
+  }
+  function responseLocale() { return responseLanguage === "english" ? "en-IN" : "hi-IN"; }
+  function applyResponseLanguage() {
+    if (nativeAvailable && typeof window.AstraNativeVoice.setResponseLanguage === "function") {
+      window.AstraNativeVoice.setResponseLanguage(responseLanguage);
+    }
+    if (recognition) recognition.lang = responseLocale();
+  }
+  function getBuntyVoice() {
+    if (!window.speechSynthesis) return null;
+    const hindi = responseLanguage !== "english";
+    const id = hindi ? "astraHindiVoice" : "astraEnglishVoice";
+    const selected = buntyPrefs[id] || "";
+    const voices = window.speechSynthesis.getVoices();
+    return voices.find(v => v.name === selected) ||
+      voices.find(v => (v.lang || "").toLowerCase() === responseLocale().toLowerCase()) ||
+      voices.find(v => hindi ? /^hi/i.test(v.lang || "") : /^en/i.test(v.lang || "")) || null;
+  }
+
   let selectedVoiceStyle = "natural";
   voicePresetButtons.forEach(button => button.addEventListener("click", () => {
     selectedVoiceStyle = button.dataset.voiceStyle || "natural";
@@ -171,7 +229,7 @@
 
     try {
       recognition = new Recognition();
-      recognition.lang = "en-IN";
+      recognition.lang = responseLocale();
       recognition.continuous = false;
       recognition.interimResults = false;
       recognition.maxAlternatives = 1;
@@ -228,9 +286,13 @@
     showVoiceStage("speaking");
     setButton("ASTRA IS SPEAKING", true);
     setStatus("ASTRA IS CONNECTING");
-    // Give the user an audible greeting first; the native TTS completion event
-    // starts the first listening turn automatically.
-    speak("Hello! ASTRA is here. What would you like to talk about?");
+    // Give the user an audible greeting in the selected language first.
+    const greeting = responseLanguage === "hindi"
+      ? "नमस्ते! मैं ASTRA हूँ। आप किस बारे में बात करना चाहेंगे?"
+      : responseLanguage === "english"
+        ? "Hello! ASTRA is here. What would you like to talk about?"
+        : "Hey! Main ASTRA hoon. Aaj kis baare mein baat karein?";
+    speak(greeting);
   }
 
   function speak(text) {
@@ -249,9 +311,14 @@
     if (nativeAvailable) {
       setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");
+      const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
+      if (typeof window.AstraNativeVoice.setSpeechParameters === "function") {
+        window.AstraNativeVoice.setSpeechParameters(speechPreferences.speechRate ?? 0.97, speechPreferences.speechPitch ?? 0.94);
+      }
       if (typeof window.AstraNativeVoice.setVoiceStyle === "function") {
         window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
       }
+      applyResponseLanguage();
       window.AstraNativeVoice.speak(spoken.slice(0, 12000));
       return;
     }
@@ -261,9 +328,11 @@
     }
     stopSpeaking();
     const utterance = new SpeechSynthesisUtterance(spoken.slice(0, 12000));
-    utterance.lang = "en-IN";
-    utterance.rate = 1;
-    utterance.pitch = 1;
+    const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
+    utterance.lang = responseLocale();
+    utterance.voice = getBuntyVoice();
+    utterance.rate = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechRate) || 0.97));
+    utterance.pitch = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechPitch) || 0.94));
     utterance.onstart = () => {
       setButton("ASTRA IS SPEAKING", true);
       setStatus("ASTRA IS SPEAKING");
@@ -338,8 +407,20 @@
     }
   });
 
-  micButton.addEventListener("click", toggleConversation);
+  micButton.addEventListener("click", () => {
+    if (voiceConversation && (voiceState === "speaking" || voiceState === "thinking")) {
+      document.dispatchEvent(new CustomEvent("astra:interrupt"));
+      stopSpeaking();
+      if (nativeAvailable) { try { window.AstraNativeVoice.stopListening(); } catch {} }
+      listening = false;
+      setStatus("INTERRUPTED · LISTENING");
+      restartListening();
+      return;
+    }
+    toggleConversation();
+  });
   micButton.disabled = !supported;
+  applyResponseLanguage();
   setButton(supported ? "CALL ASTRA" : "VOICE NOT AVAILABLE");
   if (!supported) setStatus("VOICE INPUT IS NOT SUPPORTED IN THIS BROWSER");
 
@@ -350,6 +431,7 @@
 
   window.ASTRAVoice = {
     speak,
+    getResponseLanguage: () => responseLanguage,
     stopSpeaking,
     isSupported: supported,
     isConversationActive: () => voiceConversation
