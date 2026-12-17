@@ -712,6 +712,7 @@
       } else callout.lines.push(line);
       return;
     }
+    if (trimmed === ":::") return; // Ignore an orphan closing delimiter.
     const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\s+(.+))?$/i);
     if (cardStart) {
       resetLists(); table = null; closeQuote();
@@ -796,11 +797,22 @@
   });
 
   if (codeLines !== null) finishCodeBlock();
-  if (callout) {
-    const fallback = document.createElement("p");
-    fallback.className = "astra-answer-paragraph";
-    appendInline(fallback, "::: " + callout.type + (callout.title ? " " + callout.title : "") + " " + callout.lines.join(" "));
-    container.appendChild(fallback);
+  if (callout && callout.lines.some(line => line.trim())) {
+    const card = document.createElement("section");
+    card.className = "astra-answer-card astra-answer-card-" + callout.type;
+    const header = document.createElement("div");
+    header.className = "astra-answer-card-header";
+    const label = document.createElement("span");
+    label.className = "astra-answer-card-label";
+    label.textContent = calloutLabels[callout.type] || "NOTE";
+    const title = document.createElement("strong");
+    title.textContent = callout.title || calloutLabels[callout.type] || "NOTE";
+    header.append(label, title);
+    const body = document.createElement("div");
+    body.className = "astra-answer-card-body";
+    card.append(header, body);
+    container.appendChild(card);
+    renderAnswer(body, callout.lines.join("\n"));
   }
   appendResearchCitations(container, researchSources);
   let autoRendered = false;
