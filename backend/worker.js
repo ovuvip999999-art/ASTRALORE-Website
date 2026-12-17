@@ -1497,7 +1497,7 @@ export default {
     const messages = [
       { role: "system", content: ASTRA_INSTRUCTIONS +
         "\\n\\nRUNTIME CLOCK (authoritative): " + new Date().toISOString() +
-        "; browser timezone: " + (typeof body.timeZone === "string" && /^[A-Za-z_+-]+(?:\\/[A-Za-z0-9_+-]+)+$/.test(body.timeZone) ? body.timeZone : "not supplied") +
+        "; browser timezone: " + (typeof body.timeZone === "string" && /^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)+$/.test(body.timeZone) ? body.timeZone : "not supplied") +
         ". Use this date/time for all relative date expressions. Never substitute a remembered or guessed date." +
         memoryContext + skillInstructionContext + toolCatalogContext },
       ...(() => {
