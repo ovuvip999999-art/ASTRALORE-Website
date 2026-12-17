@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {buildGoogleAuthorizationUrl,createPkcePair,decryptOAuthSecret,encryptOAuthSecret,signOAuthState,verifyOAuthState,GOOGLE_OAUTH_SCOPES} from "./google-oauth.mjs";
+import {buildGoogleAuthorizationUrl,createPkcePair,decryptOAuthSecret,encryptOAuthSecret,signOAuthState,verifyOAuthState,GOOGLE_OAUTH_SCOPES,exchangeGoogleAuthorizationCode} from "./google-oauth.mjs";
 const stateSecret="test-state-secret-that-is-long-enough-for-hmac";
 const encryptionKey="AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 test("PKCE creates a verifier and S256 challenge",async()=>{const p=await createPkcePair();assert.match(p.verifier,/^[A-Za-z0-9_-]{40,}$/);assert.match(p.challenge,/^[A-Za-z0-9_-]{40,}$/);assert.notEqual(p.verifier,p.challenge);});
@@ -30,4 +30,13 @@ test("refresh exposes a bounded provider error code for invalid grants",async()=
     refreshToken:"refresh-token-long-enough-123456789",clientId:"id",clientSecret:"secret",
     fetchImpl:async()=>new Response(JSON.stringify({error:"invalid_grant"}),{status:400})
   }),error=>error.code==="invalid_grant");
+});
+
+test("token exchange accepts Google's canonical userinfo scope aliases",async()=>{
+  const granted=[ "openid","https://www.googleapis.com/auth/userinfo.email","https://www.googleapis.com/auth/userinfo.profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/calendar.readonly" ].join(" ");
+  const originalFetch=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({access_token:"access-token",refresh_token:"refresh-token-long-enough-123456789",scope:granted,expires_in:3600}),{status:200});try{const result=await exchangeGoogleAuthorizationCode({code:"authorization-code",verifier:"pkce-verifier",clientId:"client",clientSecret:"secret",redirectUri:"https://api.example.test/callback"});assert.equal(result.scope,granted);}finally{globalThis.fetch=originalFetch;}
+});
+
+test("token exchange rejects scopes that omit calendar read access",async()=>{
+  const originalFetch=globalThis.fetch;globalThis.fetch=async()=>new Response(JSON.stringify({access_token:"access-token",refresh_token:"refresh-token-long-enough-123456789",scope:"openid email profile https://www.googleapis.com/auth/gmail.readonly"}),{status:200});try{await assert.rejects(()=>exchangeGoogleAuthorizationCode({code:"authorization-code",verifier:"pkce-verifier",clientId:"client",clientSecret:"secret",redirectUri:"https://api.example.test/callback"}),error=>error.code==="scope_mismatch");}finally{globalThis.fetch=originalFetch;}
 });
