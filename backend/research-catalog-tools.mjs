@@ -27,6 +27,14 @@ async function getJson(url, fetchImpl, signal, provider) {
     if (signal?.aborted) throw cause;
     const error = new Error(provider + " network request failed.");
     error.code = "NETWORK_ERROR";
+    const causeName = clean(cause?.name, 48) || "Error";
+    const causeCode = clean(cause?.code, 48);
+    const causeMessage = clean(cause?.message, 160).replace(/https?:\/\/\S+/gi, "[url]");
+    error.diagnostic = {
+      name: causeName,
+      ...(causeCode ? { code: causeCode } : {}),
+      ...(causeMessage ? { message: causeMessage } : {})
+    };
     throw error;
   }
   if (response.status === 429) {
@@ -184,6 +192,7 @@ async function searchHuggingFace({ query, maxResults, fetchImpl, signal, kind })
         INVALID_RESPONSE: "invalid_response"
       })[code] || "unknown_provider_error",
       ...(Number.isInteger(error?.httpStatus) ? { httpStatus: error.httpStatus } : {}),
+      ...(error?.diagnostic && typeof error.diagnostic === "object" ? { diagnostic: error.diagnostic } : {}),
       message: messages[code] || "Hugging Face search failed for an unknown reason."
     };
   }
