@@ -2,12 +2,12 @@
 (() => {
   "use strict";
   const KEY = "astralore.astra.personality.v1";
-  const DEFAULTS = Object.freeze({preset:"balanced",intensity:3,friendliness:3,humour:2,formality:2,detail:3,emojis:false,proactiveSuggestions:true,reactionMode:"smart",gifReplies:false,stickerReplies:true,emojiReplies:true,reactionIntensity:3,reactionFrequency:2,speechRate:0.97,speechPitch:0.94});
+  const DEFAULTS = Object.freeze({preset:"balanced",intensity:3,friendliness:3,humour:2,formality:2,detail:3,emojis:false,proactiveSuggestions:true,reactionMode:"smart",gifReplies:true,stickerReplies:true,emojiReplies:true,reactionIntensity:3,reactionFrequency:2,speechRate:0.97,speechPitch:0.94});
   const PRESETS = new Set(["balanced","friendly","professional","witty","teacher","concise"]);
   const numeric = (value,fallback,min,max) => { const n=Number(value); return Number.isFinite(n)?Math.max(min,Math.min(max,n)):fallback; };
   function normalize(value) {
     const v=value && typeof value==="object"?value:{};
-    return {preset:PRESETS.has(v.preset)?v.preset:"balanced",intensity:numeric(v.intensity,3,1,5),friendliness:numeric(v.friendliness,3,1,5),humour:numeric(v.humour,2,1,5),formality:numeric(v.formality,2,1,5),detail:numeric(v.detail,3,1,5),emojis:v.emojis===true,proactiveSuggestions:v.proactiveSuggestions!==false,reactionMode:["off","smart","requested","mixed"].includes(v.reactionMode)?v.reactionMode:"smart",gifReplies:false,stickerReplies:v.stickerReplies!==false,emojiReplies:v.emojiReplies!==false,reactionIntensity:numeric(v.reactionIntensity,3,1,5),reactionFrequency:numeric(v.reactionFrequency,2,1,5),speechRate:numeric(v.speechRate,0.97,0.8,1.2),speechPitch:numeric(v.speechPitch,0.94,0.8,1.2)};
+    return {preset:PRESETS.has(v.preset)?v.preset:"balanced",intensity:numeric(v.intensity,3,1,5),friendliness:numeric(v.friendliness,3,1,5),humour:numeric(v.humour,2,1,5),formality:numeric(v.formality,2,1,5),detail:numeric(v.detail,3,1,5),emojis:v.emojis===true,proactiveSuggestions:v.proactiveSuggestions!==false,reactionMode:["off","smart","requested","mixed"].includes(v.reactionMode)?v.reactionMode:"smart",gifReplies:v.gifReplies!==false,stickerReplies:v.stickerReplies!==false,emojiReplies:v.emojiReplies!==false,reactionIntensity:numeric(v.reactionIntensity,3,1,5),reactionFrequency:numeric(v.reactionFrequency,2,1,5),speechRate:numeric(v.speechRate,0.97,0.8,1.2),speechPitch:numeric(v.speechPitch,0.94,0.8,1.2)};
   }
   function read(){try{const saved=JSON.parse(localStorage.getItem(KEY)||"null");if(!saved||typeof saved!=="object")return normalize(DEFAULTS);if(!("reactionMode" in saved))return normalize({...DEFAULTS,...saved,reactionMode:DEFAULTS.reactionMode,gifReplies:DEFAULTS.gifReplies,stickerReplies:DEFAULTS.stickerReplies,emojiReplies:DEFAULTS.emojiReplies,reactionIntensity:DEFAULTS.reactionIntensity,reactionFrequency:DEFAULTS.reactionFrequency});return normalize(saved);}catch{return normalize(DEFAULTS);}}
   let settings=read();
