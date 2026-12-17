@@ -71,7 +71,7 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
   assert.equal(result.results[0].url, "https://nasa.gov/news/1");
   assert.equal(result.results[0].sourceClass, "primary");
   assert.deepEqual(result.freshness, { days: 7, enforced: true });
-  assert.equal(result.searchSuggestionsHtml, "<div>Google Search suggestions</div>");
+  assert.equal(result.searchSuggestionsHtml, ""); // unfiltered Google synthesis/suggestions are not exposed for freshness-gated news.
   assert.match(formatWebContext(result.results), /multiple independent domains/);
   assert.match(formatWebContext(result.results), /Provider: Google Search/);
   assert.match(formatWebContext(result.results, "Google's grounded research synthesis."), /grounded research synthesis/);
