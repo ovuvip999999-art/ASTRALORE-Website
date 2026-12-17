@@ -597,7 +597,8 @@ async function handleGoogleOAuthCallback(request, env) {
     });
     return oauthReturn(env, "connected");
   } catch (error) {
-    const safeExchangeCode = stage === "google_token_exchange" && /^[a-z_]{2,48}$/.test(String(error?.code || "")) ? "_" + String(error.code).toUpperCase() : "";\n    const diagnostic = "GOOGLE_CALLBACK_" + stage.toUpperCase() + safeExchangeCode;
+    const safeExchangeCode = stage === "google_token_exchange" && /^[a-z_]{2,48}$/.test(String(error?.code || "")) ? "_" + String(error.code).toUpperCase() : "";
+    const diagnostic = "GOOGLE_CALLBACK_" + stage.toUpperCase() + safeExchangeCode;
     console.error("Google OAuth callback failed at stage", stage,
       String(error?.message || error).slice(0, 120));
     try { return oauthReturnWithDiagnostic(env, "error", diagnostic); }
