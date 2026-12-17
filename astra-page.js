@@ -563,15 +563,15 @@
       .replace(/\\([*_~])/g, "$1")
       .replace(/\\{4,}/g, "\\\\");
     source = source
-      .replace(/(\\*\\*[^*\\n]+\\*\\*)(?=[A-Z0-9])/g, "$1 ")
-      .replace(/(\\*[^*\\n]+\\*)(?=[A-Z])/g, "$1 ")
+      .replace(/(\*\*[^*\n]+\*\*)(?=[A-Z0-9])/g, "$1 ")
+      .replace(/(\*[^*\n]+\*)(?=[A-Z])/g, "$1 ")
       .replace(/([.!?])(?=[A-Z][a-z])/g, "$1 ");
     return source;
   }
 
   container.replaceChildren();
   const normalizedSource = normalizeAnswerSource(text);
-  const lines = normalizedSource.replace(/\\r\\n?/g, "\\n").split("\\n");
+  const lines = normalizedSource.replace(/\r\n?/g, "\n").split("\n");
   let listStack = [];
   let table = null;
   let quote = null;
