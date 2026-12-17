@@ -210,16 +210,16 @@ function extractDeveloperSearch(query) {
 function extractResearchCatalogSearch(query) {
   const patterns = [
     { tool: "arxiv_paper_search", patterns: [
-      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:arxiv|academic|research)\\s+papers?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
-      /\\b(?:papers?|studies)\\s+(?:on|about|for)\\s+(.+?)[?!.]*$/i
+      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:arxiv|academic|research)\s+papers?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)[?!.]*$/i,
+      /\b(?:papers?|studies)\s+(?:on|about|for)\s+(.+?)[?!.]*$/i
     ] },
     { tool: "huggingface_model_search", patterns: [
-      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:hugging\\s*face|hf)\\s+models?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
-      /\\b(?:pretrained|pre-trained)\\s+models?\\s+(?:for|on|about)\\s+(.+?)[?!.]*$/i
+      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:hugging\s*face|hf)\s+models?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)[?!.]*$/i,
+      /\b(?:pretrained|pre-trained)\s+models?\s+(?:for|on|about)\s+(.+?)[?!.]*$/i
     ] },
     { tool: "huggingface_dataset_search", patterns: [
-      /\\b(?:find|search|show|recommend|discover)\\b.{0,45}\\b(?:hugging\\s*face|hf)\\s+datasets?\\b(?:\\s+(?:for|about|on|related\\s+to))?\\s+(.+?)[?!.]*$/i,
-      /\\b(?:datasets?)\\s+(?:on|from)\\s+hugging\\s*face\\s+(?:for|about|on)\\s+(.+?)[?!.]*$/i
+      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:hugging\s*face|hf)\s+datasets?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)[?!.]*$/i,
+      /\b(?:datasets?)\s+(?:on|from)\s+hugging\s*face\s+(?:for|about|on)\s+(.+?)[?!.]*$/i
     ] }
   ];
   for (const group of patterns) {
