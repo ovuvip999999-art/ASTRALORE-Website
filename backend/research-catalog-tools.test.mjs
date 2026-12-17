@@ -52,4 +52,37 @@ test("provider failures and rate limits are reported without fabricated results"
   assert.equal(unavailable.status, "unavailable");
   const limited = await searchHuggingFaceModels({ query: "vision", fetchImpl: async () => new Response("", { status: 429 }) });
   assert.equal(limited.status, "rate_limited");
+  assert.equal(limited.reason, "rate_limited");
+});
+
+test("Hugging Face retries one transient failure and then returns real results", async () => {
+  let calls = 0;
+  const result = await searchHuggingFaceModels({
+    query: "protein folding",
+    fetchImpl: async () => {
+      calls++;
+      if (calls === 1) return new Response("", { status: 503 });
+      return new Response(JSON.stringify([{ id: "lab/protein-folding-model" }]), { status: 200 });
+    }
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.status, "available");
+  assert.equal(result.models[0].id, "lab/protein-folding-model");
+});
+
+test("Hugging Face exposes safe failure categories instead of collapsing every error", async () => {
+  const denied = await searchHuggingFaceModels({
+    query: "protein folding",
+    fetchImpl: async () => new Response("", { status: 403 })
+  });
+  assert.equal(denied.status, "unavailable");
+  assert.equal(denied.reason, "access_denied");
+  assert.equal(denied.httpStatus, 403);
+
+  const network = await searchHuggingFaceModels({
+    query: "protein folding",
+    fetchImpl: async () => { throw new TypeError("network down"); }
+  });
+  assert.equal(network.status, "unavailable");
+  assert.equal(network.reason, "network_error");
 });
