@@ -3358,3 +3358,38 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 @media(prefers-reduced-motion:reduce) {
   .astra-message-content .astra-sources-chevron { transition:none; }
 }
+
+
+/* ASTRA Universal Answer Layout — balanced rhythm without forcing one template. */
+.astra-message-content {
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+.astra-message-content > :first-child { margin-top: 0; }
+.astra-message-content > :last-child { margin-bottom: 0; }
+.astra-message-content .astra-answer-heading {
+  max-width: 100%;
+  text-wrap: balance;
+  margin-block: 1.45em .55em;
+}
+.astra-message-content p {
+  max-width: 76ch;
+  margin-block: 0 .9em;
+}
+.astra-message-content ul,
+.astra-message-content ol {
+  padding-inline-start: 1.55em;
+  margin-block: .65em 1.05em;
+}
+.astra-message-content li { padding-inline-start: .16em; margin-block: .32em; }
+.astra-message-content .astra-table-wrap { margin-block: 1.1em 1.35em; }
+.astra-message-content blockquote { margin: 1em 0; }
+.astra-message-content pre { max-width: 100%; overflow-x: auto; }
+.astra-message-content .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+@media (max-width: 560px) {
+  .astra-message-content { line-height: 1.68; }
+  .astra-message-content .astra-answer-heading { text-wrap: pretty; }
+}
