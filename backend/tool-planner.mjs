@@ -116,7 +116,7 @@ export async function createModelAssistedToolPlan({
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
     calendar_events: { maxResults: 5 },
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
-    github_repo_details: { owner: "Repository owner", repo: "Repository name" }
+    github_repo_details: { owner: "Repository owner", repo: "Repository name" },\n    npm_package_search: { query: "A concise npm package search query.", maxResults: 5 },\n    gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
@@ -194,6 +194,14 @@ function extractGithubRepositorySearch(query) {
   }
   return null;
 }
+function extractDeveloperSearch(query) {
+  const npm = query.match(/\\b(?:find|search|recommend|show|discover)\\b.{0,45}\\b(?:npm\\s+packages?|packages?\\s+on\\s+npm)\\b(?:\\s+(?:for|about|related\\s+to))?\\s+(.+?)[?!.]*$/i);
+  if (npm) return { tool: "npm_package_search", query: npm[1].trim().slice(0, 160) };
+  const gitlab = query.match(/\\b(?:find|search|recommend|show|discover)\\b.{0,45}\\b(?:public\\s+)?gitlab\\s+projects?\\b(?:\\s+(?:for|about|related\\s+to))?\\s+(.+?)[?!.]*$/i);
+  if (gitlab) return { tool: "gitlab_project_search", query: gitlab[1].trim().slice(0, 160) };
+  return null;
+}
+
 function extractGithubRepositoryDetails(query) {
   const patterns = [
     /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
@@ -234,7 +242,7 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   const gmailQuery = extractGmailSearch(trimmed);
   if (gmailQuery) steps.push({ tool: "gmail_search", input: { query: gmailQuery, maxResults: 5 } });
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
-  const githubRepository = extractGithubRepositoryDetails(trimmed);
+  const developerSearch = extractDeveloperSearch(trimmed);\n  if (developerSearch?.query) steps.push({ tool: developerSearch.tool, input: { query: developerSearch.query, maxResults: 5 } });\n  const githubRepository = extractGithubRepositoryDetails(trimmed);
   const githubSearch = extractGithubRepositorySearch(trimmed);
   if (githubRepository) steps.push({ tool: "github_repo_details", input: githubRepository });
   else if (githubSearch) steps.push({ tool: "github_repo_search", input: { query: githubSearch, maxResults: 5 } });
