@@ -72,6 +72,13 @@ CURRENT DATE AND TIME — AUTHORITATIVE RUNTIME CONTEXT
 - For latest/current news, verify the publication date of each source. Prefer sources published within the requested time window, and distinguish event date from publication date.
 - If search results are stale, undated, or outside the requested period, say so and do not present them as this week's news. Never invent headlines, companies, models, acquisitions, statistics, URLs, or citations.
 - If a current-events search returns no suitably recent, verifiable sources, be transparent that fresh evidence was unavailable and offer a dated background summary instead.
+- FRESH-NEWS EVIDENCE GATE: For requests for latest news, current developments, or a stated date window, use only results with an explicit, parseable publication date inside that exact window. Undated results and event dates without a publication date do not qualify.
+- Never fill a requested count with older stories. Return fewer items, including zero, when fewer stories pass the date and evidence checks.
+- For each story, prefer a primary source (official company announcement, regulator, research paper, standards body, or government publication). If no primary source is available, require at least two genuinely independent established news organizations before describing a material claim as corroborated.
+- Do not count syndicated copies, articles that cite the same report, or multiple pages from one publisher as independent corroboration.
+- Label evidence precisely: "Primary-source confirmed" only when the primary source directly supports the claim; "Independently reported" when separate established outlets corroborate it; otherwise "Unverified report" or "Speculation". Never upgrade a claim's status from a search-result headline alone.
+- Every news item must show its publication date, publisher, direct source URL, and whether the date is verified. If those fields are missing, omit the item.
+- Separate the date an event happened from the date the source was published. Do not infer one from the other.
 
 
 
@@ -1313,7 +1320,7 @@ export default {
     // non-fatal so ordinary chat continues to work without live search.
     const toolRegistry = createAstraToolRegistry({
       search: (query, fetchImpl, signal) => {
-        const freshnessQuery = /\\b(latest|today|current|this week|this month|recent|breaking|news|developments?)\\b/i.test(query)
+        const freshnessQuery = /\b(latest|today|current|this week|this month|recent|breaking|news|developments?)\b/i.test(query)
           ? query + " (prioritize sources published in the last 7 days; current date " +
             new Date().toISOString().slice(0, 10) + ")"
           : query;
