@@ -3295,3 +3295,30 @@ body[data-theme="light"] .astra-message-content .astra-context-card {border-colo
 .astra-message-content .astra-diagram-edge-labels { display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;width:100%;margin-top:2px; }
 .astra-message-content .astra-diagram-edge-label { display:inline-flex;align-items:center;justify-content:center;padding:3px 10px;border:1px solid rgba(167,139,250,.42);border-radius:999px;background:rgba(139,92,246,.12);color:inherit;font-size:12px;font-weight:650;line-height:1.35;text-align:center; }
 .astra-message-content .astra-diagram-reactant-group { flex-wrap:wrap; }
+
+
+/* ASTRA Answer Engine 3.0 — resilient message sizing and readable rich content */
+.astra-message { min-width:0; max-width:min(88%,100%); box-sizing:border-box; }
+.astra-message-content {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  word-break:normal; line-height:1.75;
+}
+.astra-message-content > *,
+.astra-message-content .astra-answer-card,
+.astra-message-content .astra-table-wrap,
+.astra-message-content .astra-code-block {
+  min-width:0; max-width:100%; box-sizing:border-box;
+}
+.astra-message-content pre,
+.astra-message-content .astra-code-block pre {
+  max-width:100%; overflow-x:auto; white-space:pre; overflow-wrap:normal;
+}
+.astra-message-content .katex-display {
+  display:block; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:10px 2px 14px;
+}
+.astra-message-content .katex { white-space:nowrap; }
+.astra-message-content img,
+.astra-message-content video,
+.astra-message-content iframe { max-width:100%; }
+.astra-reaction-strip { flex-wrap:wrap; min-width:0; }
+@media (max-width:640px) { .astra-message { max-width:96%; padding:16px; } }
