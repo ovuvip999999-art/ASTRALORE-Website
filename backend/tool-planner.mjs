@@ -298,7 +298,7 @@ function extractDeveloperSearch(query) {
 function extractResearchCatalogSearch(query) {
   const patterns = [
     { tool: "arxiv_paper_search", patterns: [
-      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:arxiv|academic|research)\s+papers?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)[?!.]*$/i,
+      /\b(?:find|search|show|recommend|discover)\b.{0,45}\b(?:arxiv|academic|research)\s+papers?\b(?:\s+(?:for|about|on|related\s+to))?\s+(.+?)(?=\s+and\s+(?:(?:find|search|show|recommend|discover)\s+)?(?:hugging\s*face|hf)\s+(?:models?|datasets?)\b|[?!.]*$)/i,
       /\b(?:papers?|studies)\s+(?:on|about|for)\s+(.+?)[?!.]*$/i
     ] },
     { tool: "huggingface_model_search", patterns: [
