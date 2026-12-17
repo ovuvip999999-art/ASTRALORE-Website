@@ -551,6 +551,7 @@
   }
 
   function renderAnswer(container, text, researchSources = []) {
+  container.replaceChildren();
   const lines = String(text).replace(/\r\n?/g, "\n").split("\n");
   let listStack = [];
   let table = null;
