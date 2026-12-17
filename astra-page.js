@@ -1161,7 +1161,8 @@
           label.textContent = reaction.label;
           sticker.append(glyph,label);
           strip.appendChild(sticker);
-        } else if (prefs.emojiReplies) {
+        }
+        if (prefs.emojiReplies) {
           const emoji = document.createElement("span");
           emoji.className = "astra-reaction-emoji";
           emoji.textContent = reaction.glyph;
