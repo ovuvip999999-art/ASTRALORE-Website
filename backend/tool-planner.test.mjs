@@ -328,3 +328,118 @@ test("automatically routes arXiv papers and Hugging Face model or dataset discov
     steps: [{ tool: "huggingface_dataset_search", input: { query: "medical imaging", maxResults: 5 } }]
   });
 });
+
+
+test("supports bounded scalar hand-off from an earlier public tool result", async () => {
+  const registry = createToolRegistry();
+  let received = "";
+  registry.register({
+    id: "arxiv_paper_search", name: "arXiv", description: "Paper search",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? { query: input.query } : null,
+    handler: async () => ({ papers: [{ title: "A verified paper title" }] })
+  });
+  registry.register({
+    id: "huggingface_model_search", name: "Hugging Face", description: "Model search",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? { query: input.query } : null,
+    handler: async input => { received = input.query; return { models: [] }; }
+  });
+  const plan = { steps: [
+    { tool: "arxiv_paper_search", input: { query: "protein folding" } },
+    { tool: "huggingface_model_search", input: { query: { $result: { step: 0, path: ["papers", 0, "title"] } } } }
+  ] };
+  const result = await executeToolPlan(plan, registry, { permissions: ["network.read"] });
+  assert.equal(result.ok, true);
+  assert.equal(received, "A verified paper title");
+  assert.equal(result.results.length, 2);
+});
+
+test("rejects forward, missing, object, oversized and unsafe result references", async () => {
+  const registry = createToolRegistry();
+  let secondCalls = 0;
+  registry.register({
+    id: "web_search", name: "Search", description: "Search",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? input : null,
+    handler: async () => ({ results: [{ title: "ok" }], nested: { object: { value: "x" } }, large: "x".repeat(501) })
+  });
+  registry.register({
+    id: "next_search", name: "Next", description: "Next",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? input : null,
+    handler: async () => { secondCalls++; return {}; }
+  });
+  const invalid = [
+    { step: 1, path: ["results", 0, "title"] },
+    { step: 0, path: ["missing"] },
+    { step: 0, path: ["nested", "object"] },
+    { step: 0, path: ["large"] },
+    { step: 0, path: ["__proto__"] }
+  ];
+  for (const reference of invalid) {
+    const result = await executeToolPlan({ steps: [
+      { tool: "web_search", input: { query: "first search" } },
+      { tool: "next_search", input: { query: { $result: reference } } }
+    ] }, registry, { permissions: ["network.read"] });
+    assert.equal(result.ok, false);
+  }
+  assert.equal(secondCalls, 0);
+});
+
+test("private Gmail and Calendar results cannot be passed to another tool", async () => {
+  const registry = createToolRegistry();
+  registry.register({
+    id: "gmail_search", name: "Gmail", description: "Private mail",
+    permissions: ["account.read"], sideEffect: false, enabled: true,
+    validateInput: input => input && typeof input.query === "string" ? input : null,
+    handler: async () => ({ messages: [{ subject: "Private subject" }] })
+  });
+  registry.register({
+    id: "next_search", name: "Next", description: "Next",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" ? input : null,
+    handler: async () => ({})
+  });
+  const result = await executeToolPlan({ steps: [
+    { tool: "gmail_search", input: { query: "from:teacher" } },
+    { tool: "next_search", input: { query: { $result: { step: 0, path: ["messages", 0, "subject"] } } } }
+  ] }, registry, { permissionsForTool: id => id === "gmail_search" ? ["account.read"] : ["network.read"] });
+  assert.equal(result.ok, false);
+  assert.equal(result.results.length, 2);
+});
+
+test("planner can select multiple distinct research providers for one request", () => {
+  const plan = createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find arXiv papers about protein folding and Hugging Face models for protein folding"
+  });
+  assert.deepEqual(plan.steps.map(step => step.tool), ["arxiv_paper_search", "huggingface_model_search"]);
+});
+
+test("model-assisted planner permits only earlier-step scalar result references", async () => {
+  const { registry } = registryWithTools();
+  registry.register({
+    id: "npm_package_search", name: "npm", description: "Package search",
+    permissions: ["network.read"], sideEffect: false, enabled: true,
+    validateInput: input => typeof input?.query === "string" && input.query.length > 1 ? input : null,
+    handler: async () => ({ packages: [] })
+  });
+  const fallback = { steps: [
+    { tool: "web_search", input: { query: "research topic" } },
+    { tool: "npm_package_search", input: { query: "follow-up topic" } }
+  ] };
+  const planned = await createModelAssistedToolPlan({
+    query: "Research this and refine the second search from the first result",
+    candidatePlan: fallback,
+    registry,
+    generate: async prompt => {
+      assert.match(prompt, /earlier public tool result/);
+      return JSON.stringify({ steps: [
+        { tool: "web_search", input: { query: "research topic" } },
+        { tool: "npm_package_search", input: { query: { $result: { step: 0, path: ["results", 0, "title"] } } } }
+      ] });
+    }
+  });
+  assert.equal(typeof planned.steps[1].input.query, "object");
+});
