@@ -528,16 +528,29 @@ async function disconnectGoogle(request, env, origin) {
     return json({ error: "Could not disconnect Google." }, 503, origin);
   }
 }
+function oauthReturnWithDiagnostic(env, result, diagnostic) {
+  const response = oauthReturn(env, result);
+  const location = new URL(response.headers.get("Location"));
+  if (diagnostic) location.searchParams.set("google_error", diagnostic);
+  return new Response(null, { status: 302, headers: {
+    Location: location.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"
+  }});
+}
 async function handleGoogleOAuthCallback(request, env) {
   const url = new URL(request.url);
   if (url.searchParams.has("error")) return oauthReturn(env, "cancelled");
   const code = url.searchParams.get("code") || "", state = url.searchParams.get("state") || "";
-  if (!code || code.length > 4096 || !state) return oauthReturn(env, "error");
+  if (!code || code.length > 4096 || !state) return oauthReturnWithDiagnostic(env, "error", "GOOGLE_CALLBACK_MISSING_CODE_OR_STATE");
+  let stage = "configuration";
   try {
     oauthConfig(env);
+    stage = "state_validation";
     const signed = await verifyOAuthState(state, env.ASTRA_OAUTH_STATE_SECRET);
-    if (!signed || !OAUTH_UUID.test(signed.userId) || !/^[a-f0-9]{64}$/i.test(signed.nonce)) return oauthReturn(env, "error");
+    if (!signed || !OAUTH_UUID.test(signed.userId) || !/^[a-f0-9]{64}$/i.test(signed.nonce)) {
+      return oauthReturnWithDiagnostic(env, "error", "GOOGLE_CALLBACK_INVALID_STATE");
+    }
     const hash = await oauthHash(signed.nonce);
+    stage = "transaction_lookup";
     const filter = new URLSearchParams({
       select: "nonce_hash,user_id,encrypted_pkce_verifier", nonce_hash: "eq." + hash,
       user_id: "eq." + signed.userId, provider_id: "eq.google", consumed_at: "is.null",
@@ -545,8 +558,8 @@ async function handleGoogleOAuthCallback(request, env) {
     });
     const rows = await oauthDb(env, "astra_oauth_transactions?" + filter);
     const transaction = Array.isArray(rows) ? rows[0] : null;
-    if (!transaction) return oauthReturn(env, "expired");
-    // Atomic conditional update makes a callback one-time even under concurrent replay.
+    if (!transaction) return oauthReturnWithDiagnostic(env, "expired", "GOOGLE_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED");
+    stage = "transaction_claim";
     const claimed = await oauthDb(env, "astra_oauth_transactions?nonce_hash=eq." + hash +
       "&user_id=eq." + encodeURIComponent(signed.userId) +
       "&provider_id=eq.google&consumed_at=is.null&expires_at=gt." +
@@ -554,28 +567,41 @@ async function handleGoogleOAuthCallback(request, env) {
         method: "PATCH", headers: { "Content-Type": "application/json", Prefer: "return=representation" },
         body: JSON.stringify({ consumed_at: new Date().toISOString() })
       });
-    if (!Array.isArray(claimed) || claimed.length !== 1) return oauthReturn(env, "expired");
+    if (!Array.isArray(claimed) || claimed.length !== 1) {
+      return oauthReturnWithDiagnostic(env, "expired", "GOOGLE_CALLBACK_TRANSACTION_ALREADY_USED");
+    }
+    stage = "pkce_decryption";
     const verifier = await decryptOAuthSecret(transaction.encrypted_pkce_verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    stage = "google_token_exchange";
     const tokens = await exchangeGoogleAuthorizationCode({
       code, verifier, clientId: env.GOOGLE_OAUTH_CLIENT_ID,
       clientSecret: env.GOOGLE_OAUTH_CLIENT_SECRET, redirectUri: env.GOOGLE_OAUTH_REDIRECT_URI
     });
+    if (!tokens || !tokens.access_token || !tokens.refresh_token || !tokens.scope || !Number.isFinite(Number(tokens.expires_in))) {
+      throw new Error("Google token response is incomplete.");
+    }
+    stage = "google_account_lookup";
     const account = await fetchGoogleAccount(tokens.access_token);
+    stage = "token_encryption";
     const encrypted = await encryptOAuthSecret(JSON.stringify(tokens), env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    stage = "token_vault_save";
     await oauthDb(env, "astra_oauth_token_vault?on_conflict=user_id,provider_id,external_account_id", {
       method: "POST", headers: { "Content-Type": "application/json", Prefer: "resolution=merge-duplicates,return=minimal" },
       body: JSON.stringify({
         user_id: signed.userId, provider_id: "google", external_account_id: account.externalAccountId,
         account_label: account.accountLabel, encrypted_token_payload: encrypted,
-        token_scopes: tokens.scope.split(" "),
-        token_expires_at: new Date(Date.now() + tokens.expires_in * 1000).toISOString(),
+        token_scopes: tokens.scope.split(/\s+/).filter(Boolean),
+        token_expires_at: new Date(Date.now() + Number(tokens.expires_in) * 1000).toISOString(),
         status: "active", updated_at: new Date().toISOString()
       })
     });
     return oauthReturn(env, "connected");
   } catch (error) {
-    console.error("Google OAuth callback failed", String(error?.message || error).slice(0, 140));
-    try { return oauthReturn(env, "error"); } catch { return new Response("Google connection could not be completed.", { status: 400 }); }
+    const diagnostic = "GOOGLE_CALLBACK_" + stage.toUpperCase();
+    console.error("Google OAuth callback failed at stage", stage,
+      String(error?.message || error).slice(0, 120));
+    try { return oauthReturnWithDiagnostic(env, "error", diagnostic); }
+    catch { return new Response("Google connection could not be completed. Diagnostic: " + diagnostic, { status: 400 }); }
   }
 }
 
