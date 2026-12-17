@@ -1,9 +1,9 @@
 const MAX_RESULTS = 5;
-const BLOCKED_QUERY = /\\b(?:weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper\\s*spray|mace|brass\\s*knuckles|explosive|bomb|poison|toxin|meth|cocaine|fentanyl|marijuana|cannabis|\\bthc\\b|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports\\s*betting|betting\\s*sites?|online\\s*casinos?|malware|ransomware|credential\\s*theft|keylogger)\\b/i;
+const BLOCKED_QUERY = /\b(?:weapon|firearm|gun|knife|knives|switchblade|sword|taser|pepper\s*spray|mace|brass\s*knuckles|explosive|bomb|poison|toxin|meth|cocaine|fentanyl|marijuana|cannabis|\bthc\b|vapes?|nicotine|cigarettes?|tobacco|alcohol|beer|wine|liquor|gambling|sports\s*betting|betting\s*sites?|online\s*casinos?|malware|ransomware|credential\s*theft|keylogger)\b/i;
 
 function clean(value, max = 300) {
   return typeof value === "string"
-    ? value.replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max)
+    ? value.replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
     : "";
 }
 function boundedCount(value) {
