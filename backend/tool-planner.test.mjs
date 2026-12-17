@@ -280,3 +280,29 @@ test("deterministic planner routes explicit GitHub repository inspection", () =>
     { tool: "github_repo_details", input: { owner: "open-science", repo: "astro-tools" } }
   ] });
 });
+
+test("automatically selects public GitHub research for open-source discovery without requiring GitHub wording", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Find open-source tools for evaluating machine-learning models"
+  }), { steps: [
+    { tool: "github_repo_search", input: { query: "evaluating machine-learning models", maxResults: 5 } }
+  ] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Recommend open-source libraries for parsing PDFs in JavaScript"
+  }), { steps: [
+    { tool: "github_repo_search", input: { query: "parsing PDFs in JavaScript", maxResults: 5 } }
+  ] });
+});
+
+test("does not select private account tools for general productivity or library questions", () => {
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Recommend a JavaScript date formatting library"
+  }), { steps: [] });
+  assert.deepEqual(createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Help me write an email to my teacher"
+  }), { steps: [] });
+});
