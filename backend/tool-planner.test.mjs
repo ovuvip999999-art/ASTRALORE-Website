@@ -306,3 +306,12 @@ test("does not select private account tools for general productivity or library 
     query: "Help me write an email to my teacher"
   }), { steps: [] });
 });
+
+test("automatically routes explicit npm and public GitLab discovery to the matching plugin", () => {
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Find npm packages for PDF parsing in JavaScript" }), {
+    steps: [{ tool: "npm_package_search", input: { query: "PDF parsing in JavaScript", maxResults: 5 } }]
+  });
+  assert.deepEqual(createDeterministicToolPlan({ searchRequested: false, query: "Search public GitLab projects for astronomy education" }), {
+    steps: [{ tool: "gitlab_project_search", input: { query: "astronomy education", maxResults: 5 } }]
+  });
+});
