@@ -12,6 +12,7 @@ import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPl
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
+import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tools.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
@@ -1344,6 +1345,10 @@ export default {
         return searchWeb(freshnessQuery, fetchImpl, signal, env);
       },
       google: createGoogleToolHandlers(env, authenticatedUser.id),
+      developer: {
+        searchNpmPackages: (input, signal) => searchNpmPackages({ ...input, signal }),
+        searchGitlabProjects: (input, signal) => searchGitlabProjects({ ...input, signal })
+      },
       github: {
         searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
         repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
