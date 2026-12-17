@@ -185,7 +185,8 @@ function extractGithubRepositorySearch(query) {
   const patterns = [
     /\b(?:search|find|look\s+for)\s+(?:public\s+)?github\s+repositories\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
     /\b(?:search|find)\s+github\s+for\s+(?:public\s+)?repositories?\s+(?:for|about|related\s+to)\s+(.+?)[?!.]*$/i,
-    /\bfind\s+(?:public\s+)?repos?\s+on\s+github\s+(?:for|about)\s+(.+?)[?!.]*$/i
+    /\bfind\s+(?:public\s+)?repos?\s+on\s+github\s+(?:for|about)\s+(.+?)[?!.]*$/i,
+    /\b(?:what\s+are|show\s+me|find|recommend|suggest|discover)\s+(?:some\s+)?(?:good\s+|best\s+)?open[- ]source\s+(?:github\s+)?(?:repositories|repos|projects|libraries|packages|tools)\s+(?:for|about|related\s+to|to|that\s+help\s+with)\s+(.+?)[?!.]*$/i
   ];
   for (const pattern of patterns) {
     const match = query.match(pattern);
@@ -193,7 +194,6 @@ function extractGithubRepositorySearch(query) {
   }
   return null;
 }
-
 function extractGithubRepositoryDetails(query) {
   const patterns = [
     /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
