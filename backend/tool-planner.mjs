@@ -116,7 +116,9 @@ export async function createModelAssistedToolPlan({
     gmail_search: { query: "A short Gmail search phrase explicitly requested by the user.", maxResults: 5 },
     calendar_events: { maxResults: 5 },
     github_repo_search: { query: "A concise topic for searching public GitHub repository names and descriptions.", maxResults: 5 },
-    github_repo_details: { owner: "Repository owner", repo: "Repository name" },\n    npm_package_search: { query: "A concise npm package search query.", maxResults: 5 },\n    gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 }
+    github_repo_details: { owner: "Repository owner", repo: "Repository name" },
+    npm_package_search: { query: "A concise npm package search query.", maxResults: 5 },
+    gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
