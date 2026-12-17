@@ -108,6 +108,9 @@ jobs:
       - name: Check browser JavaScript syntax
         run: |
           node --check astra-page.js
+          node --check astra-personality.js
+          node --check astra-voice.js
+          node --check astra-memory.js
           node --check astra-skills.js
           node --check astra-creative-studio.js
           node --check astra-document-editor.js
