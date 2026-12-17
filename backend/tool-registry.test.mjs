@@ -198,3 +198,26 @@ test("public npm and GitLab tools are disabled by default and require network.re
     assert.equal(allowed.ok, true);
   }
 });
+
+
+test("arXiv and Hugging Face research tools are disabled by default and require network.read", async () => {
+  const registry = createAstraToolRegistry({
+    search: async () => ({ status: "available", results: [] }),
+    research: {
+      searchArxivPapers: async input => ({ status: "available", papers: [{ title: input.query }] }),
+      searchHuggingFaceModels: async input => ({ status: "available", models: [{ id: input.query }] }),
+      searchHuggingFaceDatasets: async input => ({ status: "available", datasets: [{ id: input.query }] })
+    }
+  });
+  const ids = ["arxiv_paper_search", "huggingface_model_search", "huggingface_dataset_search"];
+  for (const id of ids) {
+    const tool = registry.describe({ includeDisabled: true }).find(item => item.id === id);
+    assert.equal(tool.enabled, false);
+    assert.deepEqual(tool.permissions, ["network.read"]);
+    assert.equal(tool.sideEffect, false);
+    assert.equal((await registry.execute(id, { query: "science" }, { permissions: ["network.read"] })).ok, false);
+    registry.setEnabled(id, true);
+    assert.equal((await registry.execute(id, { query: "science" })).ok, false);
+    assert.equal((await registry.execute(id, { query: "science" }, { permissions: ["network.read"] })).ok, true);
+  }
+});
