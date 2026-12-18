@@ -1,0 +1,3426 @@
+
+/* ASTRA V15 — FULL SCREEN AI WORKSPACE */
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: #080914;
+  color: #eeeaf9;
+  font-family: 'Manrope', sans-serif;
+}
+
+button, input, a {
+  font: inherit;
+}
+
+button, a {
+  cursor: pointer;
+}
+
+.astra-background {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 70% 10%, #34215c55, transparent 45%),
+    radial-gradient(ellipse at 30% 90%, #172b5a35, transparent 45%),
+    #080914;
+}
+
+.astra-glow {
+  position: absolute;
+  width: 600px;
+  height: 600px;
+  top: -300px;
+  right: 5%;
+  border-radius: 50%;
+  background: #8060e5;
+  filter: blur(180px);
+  opacity: .12;
+}
+
+.astra-stars {
+  position: absolute;
+  inset: 0;
+  opacity: .35;
+  background-image:
+    radial-gradient(1px 1px at 20% 30%, white 50%, transparent),
+    radial-gradient(1px 1px at 70% 60%, white 50%, transparent),
+    radial-gradient(2px 2px at 40% 80%, white 50%, transparent),
+    radial-gradient(1px 1px at 85% 15%, white 50%, transparent);
+  background-size: 220px 220px;
+}
+
+/* APP LAYOUT */
+
+.astra-app {
+  display: flex;
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* SIDEBAR */
+
+.astra-sidebar {
+  width: 270px;
+  flex-shrink: 0;
+  min-height: 100vh;
+  padding: 27px 19px;
+  display: flex;
+  flex-direction: column;
+  border-right: 1px solid #ffffff12;
+  background: #0b0c19dd;
+  backdrop-filter: blur(20px);
+}
+
+.astra-logo {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: #f4efff;
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: 2px;
+  text-decoration: none;
+}
+
+.astra-logo > span:first-child {
+  color: #b89cff;
+  font-size: 25px;
+}
+
+.logo-muted {
+  color: #9c8ac8;
+}
+
+.back-home {
+  margin-top: 42px;
+  padding: 12px;
+  border: 1px solid #ffffff15;
+  color: #aaa2c4;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1px;
+  text-decoration: none;
+  transition: .2s;
+}
+
+.back-home:hover {
+  border-color: #9e81e9;
+  color: white;
+}
+
+.back-home span {
+  margin-right: 7px;
+}
+
+.new-chat-button {
+  margin-top: 17px;
+  padding: 14px;
+  border: 1px solid #a88bea55;
+  background: linear-gradient(120deg, #7555bb30, #5366b52b);
+  color: #e6dcff;
+  text-align: left;
+  font-size: 13px;
+  transition: .2s;
+}
+
+.new-chat-button:hover {
+  background: #8867d833;
+  border-color: #b99aff;
+}
+
+.new-chat-button span {
+  margin-right: 8px;
+  font-size: 19px;
+}
+
+.sidebar-section-label {
+  margin: 38px 0 12px;
+  color: #77708f;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1.5px;
+}
+
+.sidebar-item {
+  padding: 13px;
+  border: 1px solid #9b7cdd30;
+  background: #8060c51a;
+  color: #d9cefa;
+  font-size: 13px;
+}
+
+.sidebar-item span {
+  margin-right: 8px;
+  color: #bd9fff;
+}
+
+.sidebar-bottom {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 20px;
+  border-top: 1px solid #ffffff15;
+}
+
+.sidebar-orb {
+  width: 38px;
+  height: 38px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  border: 1px solid #a88bea77;
+  border-radius: 50%;
+  color: #d8c6ff;
+  background: #7655c533;
+  font-size: 20px;
+}
+
+.sidebar-bottom strong,
+.sidebar-bottom span {
+  display: block;
+}
+
+.sidebar-bottom strong {
+  color: #c9b9ed;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: .5px;
+}
+
+.sidebar-bottom span {
+  margin-top: 5px;
+  color: #77728b;
+  font-size: 11px;
+}
+
+/* MAIN */
+
+.astra-main {
+  min-width: 0;
+  flex: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.topbar {
+  min-height: 88px;
+  padding: 20px 5%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-bottom: 1px solid #ffffff12;
+  background: #0c0d1b55;
+}
+
+.topbar-kicker {
+  color: #9684c1;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 2px;
+}
+
+.topbar h1 {
+  margin: 5px 0 0;
+  font-size: 23px;
+  letter-spacing: 3px;
+}
+
+.topbar h1 span {
+  color: #a98be8;
+  font-weight: 500;
+}
+
+.connection-status {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  color: #aaa1c3;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.connection-status i {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #a98aff;
+  box-shadow: 0 0 12px #a98aff;
+}
+
+/* CONVERSATION */
+
+.conversation {
+  width: 100%;
+  max-width: 1050px;
+  flex: 1;
+  margin: 0 auto;
+  padding: 35px 6% 45px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #57477f transparent;
+}
+
+.welcome-screen {
+  max-width: 760px;
+  margin: 7vh auto 30px;
+  text-align: center;
+}
+
+.welcome-symbol {
+  width: 75px;
+  height: 75px;
+  margin: 0 auto 23px;
+  display: grid;
+  place-items: center;
+  border: 1px solid #b69aff77;
+  border-radius: 50%;
+  color: #e0d2ff;
+  background: radial-gradient(circle, #a080e533, #171329);
+  box-shadow: 0 0 55px #8763d833;
+  font-size: 38px;
+}
+
+.welcome-kicker {
+  color: #a68de4;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 2px;
+}
+
+.welcome-screen h2 {
+  margin: 19px 0;
+  color: #f4efff;
+  font-size: clamp(32px, 5vw, 52px);
+  line-height: 1.2;
+  letter-spacing: -2px;
+}
+
+.welcome-screen h2 span {
+  color: #a88bea;
+}
+
+.welcome-screen > p {
+  max-width: 570px;
+  margin: 0 auto;
+  color: #aaa4bd;
+  font-size: 15px;
+  line-height: 1.9;
+}
+
+/* SUGGESTIONS */
+
+.suggestion-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 13px;
+  margin-top: 38px;
+  text-align: left;
+}
+
+.suggestion-grid button {
+  position: relative;
+  min-height: 100px;
+  padding: 18px;
+  border: 1px solid #ffffff1b;
+  background: #ffffff08;
+  color: #e1d9f5;
+  text-align: left;
+  font-size: 14px;
+  transition: .2s;
+}
+
+.suggestion-grid button:hover {
+  transform: translateY(-3px);
+  border-color: #a88bea;
+  background: #9874e51a;
+}
+
+.suggestion-grid button span {
+  display: block;
+  margin-bottom: 12px;
+  color: #9884c6;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: 1.4px;
+}
+
+.suggestion-grid button b {
+  position: absolute;
+  right: 16px;
+  bottom: 15px;
+  color: #bda4f5;
+}
+
+/* MESSAGES */
+
+.astra-message {
+  max-width: 88%;
+  margin: 0 0 22px;
+  padding: 19px 22px;
+  border-radius: 10px;
+  font-size: 15px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+.astra-message-user {
+  margin-left: auto;
+  border: 1px solid #b8a3ff44;
+  background: linear-gradient(120deg, #654bb2, #4554a2);
+  color: white;
+}
+
+.astra-message-bot {
+  margin-right: auto;
+  border: 1px solid #ffffff1c;
+  background: #ffffff0b;
+  color: #e2dced;
+}
+
+.astra-message-label {
+  display: block;
+  margin-bottom: 9px;
+  color: #bda5f3;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1.5px;
+}
+
+.astra-message-content {
+  overflow-wrap: anywhere;
+  cursor: text;
+}
+
+.astra-message-content p {
+  margin: 0 0 12px;
+}
+
+.astra-message-content p:last-child {
+  margin-bottom: 0;
+}
+
+.astra-message-content h4 {
+  margin: 18px 0 9px;
+  color: #eee5ff;
+  font-size: 19px;
+}
+
+.astra-message-content strong {
+  color: #fff;
+  font-weight: 800;
+}
+
+.astra-message-content em {
+  color: #e0d0ff;
+}
+
+.astra-message-content ul,
+.astra-message-content ol {
+  padding-left: 25px;
+  margin: 10px 0 15px;
+}
+
+.astra-message-content li {
+  margin-bottom: 7px;
+}
+
+.astra-message-content a {
+  color: #c5a8ff;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.astra-message-content code {
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: #ffffff12;
+  color: #d7c3ff;
+  font-family: monospace;
+}
+
+.astra-message-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: 15px 0;
+  font-size: 14px;
+}
+
+.astra-message-content td {
+  padding: 10px 13px;
+  border: 1px solid #ffffff25;
+}
+
+.astra-message-content tr:first-child td {
+  background: #7555a52b;
+  color: white;
+  font-weight: bold;
+}
+
+.astra-message-loading {
+  opacity: .7;
+  animation: astra-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes astra-pulse {
+  to { opacity: .4; }
+}
+
+/* COMPOSER */
+
+.composer-area {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+  padding: 0 6% 20px;
+}
+
+.astra-composer {
+  display: flex;
+  gap: 12px;
+  padding: 9px;
+  border: 1px solid #9b7cdd55;
+  border-radius: 12px;
+  background: #151326;
+  box-shadow: 0 10px 50px #0005, 0 0 25px #8060c51c;
+}
+
+.astra-composer:focus-within {
+  border-color: #b49aff;
+  box-shadow: 0 0 30px #8a65e533;
+}
+
+.astra-composer input,
+.astra-composer textarea {
+  min-width: 0;
+  flex: 1;
+  min-height: 55px;
+  max-height: 168px;
+  padding: 15px 17px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: white;
+  font: inherit;
+  font-size: 16px;
+  line-height: 1.5;
+  resize: none;
+  overflow-y: auto;
+  cursor: text;
+}
+
+.astra-composer input::placeholder,
+.astra-composer textarea::placeholder {
+  color: #89829e;
+}
+
+.astra-composer button {
+  width: 53px;
+  height: 53px;
+  border: 0;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #8966df, #5267d9);
+  color: white;
+  font-size: 26px;
+  cursor: pointer;
+  transition: .2s;
+}
+
+.astra-composer button:hover {
+  filter: brightness(1.2);
+  transform: translateY(-2px);
+}
+
+.astra-composer button:disabled,
+.astra-composer input:disabled,
+.astra-composer textarea:disabled {
+  opacity: .5;
+  cursor: wait;
+}
+
+.composer-note {
+  margin: 12px 0 0;
+  color: #77718b;
+  text-align: center;
+  font: 9px 'DM Mono', monospace;
+  letter-spacing: 1px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+}
+
+/* RESPONSIVE */
+
+@media (max-width: 760px) {
+  .astra-sidebar {
+    width: 205px;
+    padding: 20px 13px;
+  }
+
+  .conversation {
+    padding: 25px 4%;
+  }
+
+  .composer-area {
+    padding: 0 4% 16px;
+  }
+
+  .astra-message {
+    max-width: 95%;
+  }
+}
+
+@media (max-width: 560px) {
+  .astra-app {
+    display: block;
+  }
+
+  .astra-sidebar {
+    width: 100%;
+    min-height: auto;
+    padding: 12px 16px;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 10px;
+    border-right: 0;
+    border-bottom: 1px solid #ffffff15;
+  }
+
+  .astra-logo {
+    font-size: 15px;
+  }
+
+  .astra-logo > span:first-child {
+    font-size: 20px;
+  }
+
+  .back-home {
+    margin: 0;
+    padding: 9px;
+    font-size: 8px;
+  }
+
+  .new-chat-button {
+    margin: 0;
+    padding: 9px 11px;
+    font-size: 11px;
+  }
+  .sidebar-section-label, .sidebar-item, .sidebar-bottom { display: none; }
+  .archive-heading, .archive-search, .archive-list { display: block; grid-column: 1 / -1; }
+  .archive-heading { margin: 5px 0 0; }
+  .archive-list { max-height: 130px; }
+
+  .astra-main {
+    min-height: calc(100dvh - 58px);
+  }
+
+  .topbar {
+    min-height: 68px;
+    padding: 13px 17px;
+  }
+
+  .topbar h1 {
+    font-size: 19px;
+  }
+
+  .topbar-kicker {
+    font-size: 8px;
+  }
+
+  .connection-status {
+    font-size: 8px;
+  }
+
+  .welcome-screen {
+    margin-top: 5vh;
+  }
+
+  .welcome-screen h2 {
+    font-size: 34px;
+  }
+
+  .welcome-screen > p {
+    font-size: 13px;
+  }
+
+  .welcome-symbol {
+    width: 60px;
+    height: 60px;
+    font-size: 30px;
+  }
+
+  .suggestion-grid {
+    gap: 9px;
+    margin-top: 27px;
+  }
+
+  .suggestion-grid button {
+    min-height: 95px;
+    padding: 12px;
+    font-size: 12px;
+  }
+
+  .astra-message {
+    max-width: 100%;
+    padding: 15px;
+    font-size: 14px;
+  }
+
+  .astra-composer input {
+    height: 48px;
+    font-size: 14px;
+  }
+
+  .astra-composer button {
+    width: 47px;
+    height: 47px;
+  }
+
+  .composer-note {
+    font-size: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+  }
+}
+
+
+/* INSTALLABLE ASTRA APP */
+.install-app-button {
+  padding: 10px 14px;
+  border: 1px solid #a88bea77;
+  border-radius: 7px;
+  background: #8060c526;
+  color: #e6dcff;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1px;
+  cursor: pointer;
+  transition: .2s;
+}
+.install-app-button:hover { border-color: #c3aaff; background: #8060c544; }
+.install-app-button[hidden] { display: none; }
+@media (max-width: 560px) {
+  .topbar { flex-wrap: wrap; gap: 9px; }
+  .install-app-button { padding: 8px 10px; font-size: 9px; }
+}
+
+
+/* ASTRA local memory controls */
+.memory-open-button {
+  border: 1px solid rgba(172, 153, 255, .35);
+  border-radius: 999px;
+  background: rgba(130, 105, 220, .12);
+  color: #d9d0ff;
+  padding: 10px 14px;
+  font: 600 11px "DM Mono", monospace;
+  letter-spacing: .08em;
+  cursor: pointer;
+}
+.memory-open-button:hover { background: rgba(130, 105, 220, .24); }
+.astra-memory-dialog {
+  width: min(560px, calc(100% - 28px));
+  max-height: min(82vh, 720px);
+  padding: 24px;
+  border: 1px solid rgba(172, 153, 255, .28);
+  border-radius: 20px;
+  background: #101020;
+  color: #f4f1ff;
+  box-shadow: 0 24px 90px rgba(0,0,0,.65);
+}
+.astra-memory-dialog::backdrop { background: rgba(3, 4, 14, .78); backdrop-filter: blur(8px); }
+.memory-dialog-head { display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.memory-dialog-head h2 { margin:6px 0 0; font:800 23px "Manrope",sans-serif; letter-spacing:.06em; }
+.memory-dialog-kicker { color:#a99adf; font:10px "DM Mono",monospace; letter-spacing:.12em; }
+.memory-dialog-close { border:0; background:transparent; color:#eee; font-size:28px; cursor:pointer; }
+.memory-privacy-note { color:#b9b6ca; font-size:12px; line-height:1.6; margin:16px 0 20px; }
+.memory-add-form { display:grid; gap:9px; }
+.memory-add-form label { color:#d8d1f5; font-size:12px; font-weight:700; }
+.memory-add-form input { width:100%; box-sizing:border-box; border:1px solid rgba(172,153,255,.28); border-radius:10px; padding:13px; background:#090a16; color:#fff; font:14px "Manrope",sans-serif; }
+.memory-add-form button,.memory-clear-button { border:1px solid rgba(172,153,255,.3); border-radius:10px; padding:11px 14px; background:rgba(130,105,220,.2); color:#e7e0ff; font:600 10px "DM Mono",monospace; letter-spacing:.08em; cursor:pointer; }
+.memory-notice { min-height:16px; color:#bcaeff; font-size:11px; }
+.astra-memory-list { display:grid; gap:8px; max-height:260px; overflow:auto; }
+.astra-memory-item { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:11px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); }
+.astra-memory-item span { font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
+.astra-memory-item button { flex:none; border:0; background:transparent; color:#e0a5b3; font:11px "DM Mono",monospace; cursor:pointer; }
+.memory-empty { color:#aaa6bb; font-size:12px; }
+.memory-clear-button { margin-top:14px; border-color:rgba(224,165,179,.25); color:#e0a5b3; }
+@media (max-width:600px) {
+  .memory-open-button { padding:8px 10px; font-size:10px; }
+  .astra-memory-dialog { padding:18px; }
+}
+
+/* Automatic memory status */
+.memory-auto-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 9px 11px;
+  border: 1px solid rgba(145, 126, 235, .24);
+  border-radius: 9px;
+  background: rgba(130, 105, 220, .10);
+  color: #c9bfff;
+  font: 10px "DM Mono", monospace;
+  letter-spacing: .06em;
+}
+
+
+/* Searchable conversation archive */
+.archive-heading {
+  margin: 25px 0 10px;
+  color: #77708f;
+  font: 10px 'DM Mono', monospace;
+  letter-spacing: 1.3px;
+}
+.archive-search {
+  width: 100%;
+  padding: 11px 12px;
+  border: 1px solid #ffffff1c;
+  border-radius: 8px;
+  outline: none;
+  background: #ffffff08;
+  color: #eeeaf9;
+  font-size: 12px;
+}
+.archive-search:focus { border-color: #a88bea88; }
+.archive-search::placeholder { color: #77718b; }
+.archive-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: min(48vh, 430px);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.archive-conversation {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #c9c2dc;
+  text-align: left;
+  cursor: pointer;
+}
+.archive-conversation:hover,
+.archive-conversation.active {
+  border-color: #9b7cdd35;
+  background: #8060c51a;
+}
+.archive-conversation-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+}
+.archive-conversation small {
+  flex: none;
+  color: #77718b;
+  font: 9px 'DM Mono', monospace;
+}
+.archive-empty {
+  margin: 8px 2px;
+  color: #77718b;
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+/* ASTRA cloud account controls */
+.astra-auth-form { display:grid; gap:9px; margin-top:18px; }
+.astra-auth-form label { color:#a99bc7; font:10px 'DM Mono',monospace; letter-spacing:.12em; }
+.astra-auth-form input { width:100%; box-sizing:border-box; padding:12px 13px; border:1px solid #51456b; border-radius:7px; background:#0c0b19; color:#f4efff; font:13px 'Manrope',sans-serif; }
+.astra-auth-form input:focus { outline:2px solid #9b7cdd88; border-color:#a88bea; }
+.astra-auth-actions { display:flex; flex-wrap:wrap; gap:8px; margin-top:8px; }
+.astra-auth-actions button { border:1px solid #8065b5; border-radius:6px; padding:10px 13px; background:#211936; color:#eee7ff; font:10px 'DM Mono',monospace; cursor:pointer; }
+.astra-auth-actions button:disabled { opacity:.5; cursor:wait; }
+.astra-auth-actions button[hidden] { display:none; }
+
+
+/* ASTRA V16 — fixed workspace: conversation scrolls, composer stays visible */
+html, body { height:100%; overflow:hidden; }
+.astra-app { height:100dvh; min-height:0; overflow:hidden; }
+.astra-main { height:100%; min-height:0; overflow:hidden; }
+.conversation { min-height:0; overscroll-behavior:contain; }
+.composer-area { flex:none; position:relative; z-index:2; padding-bottom:max(18px, env(safe-area-inset-bottom)); }
+.topbar { flex:none; gap:18px; }
+.topbar-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:8px; }
+.topbar-actions .memory-open-button { padding:9px 12px; font-size:9px; white-space:nowrap; }
+.danger-action { border-color:rgba(226,139,157,.4)!important; color:#efb0bd!important; }
+.danger-action:hover { background:rgba(190,72,100,.18)!important; }
+.astra-auth-required .astra-app { filter:blur(2px); pointer-events:none; user-select:none; }
+.astra-auth-required .astra-memory-dialog[open] { pointer-events:auto; }
+.astra-auth-required .astra-memory-dialog[open]::backdrop { background:rgba(3,4,14,.88); backdrop-filter:blur(10px); }
+.astra-auth-form button:focus-visible,.memory-open-button:focus-visible,.astra-composer button:focus-visible { outline:2px solid #c6b4ff; outline-offset:3px; }
+.astra-composer button { min-width:53px; }
+.astra-message-loading { position:relative; }
+.astra-message-loading .astra-message-content::after { content:""; display:inline-block; width:20px; height:5px; margin-left:7px; background:radial-gradient(circle,#c7b2ff 1.5px,transparent 2px) 0 50%/7px 5px repeat-x; animation:astra-thinking 1s steps(3,end) infinite; }
+@keyframes astra-thinking { to { background-position:21px 50%; } }
+
+@media(max-width:900px) {
+  .topbar { align-items:flex-start; flex-wrap:wrap; }
+  .topbar-actions { width:100%; justify-content:flex-start; }
+}
+@media(max-width:560px) {
+  html, body { overflow:hidden; }
+  .astra-app { display:flex; flex-direction:column; }
+  .astra-sidebar { flex:none; }
+  .astra-main { flex:1; min-height:0; }
+  .topbar { min-height:auto; padding:10px 14px; }
+  .topbar-actions { gap:6px; }
+  .topbar-actions .memory-open-button { padding:8px 9px; font-size:8px; }
+  .conversation { padding:18px 4% 24px; }
+  .composer-area { padding:0 4% max(12px,env(safe-area-inset-bottom)); }
+}
+
+/* ASTRA V16 — soft, readable light theme */
+body[data-theme="light"] { background:#f4f2fb; color:#252238; }
+body[data-theme="light"] .astra-background { background:radial-gradient(ellipse at 70% 10%,#d9ccff,transparent 45%),radial-gradient(ellipse at 30% 90%,#dce9ff,transparent 45%),#f4f2fb; }
+body[data-theme="light"] .astra-sidebar { background:rgba(250,249,255,.94); border-color:#ded9ec; }
+body[data-theme="light"] .astra-logo,body[data-theme="light"] .topbar h1 { color:#29243c; }
+body[data-theme="light"] .topbar { background:rgba(250,249,255,.88); border-color:#ded9ec; }
+body[data-theme="light"] .connection-status { color:#655d7d; }
+body[data-theme="light"] .conversation { color:#29243c; }
+body[data-theme="light"] .welcome-screen h2 { color:#29243c; }
+body[data-theme="light"] .welcome-screen > p { color:#625d72; }
+body[data-theme="light"] .suggestion-grid button { background:#ffffffb8; border-color:#dcd5ed; color:#38324d; }
+body[data-theme="light"] .suggestion-grid button:hover { background:#eee9fb; border-color:#9d83dc; }
+body[data-theme="light"] .astra-message-bot { background:#fff; border-color:#e0dced; color:#302b40; box-shadow:0 5px 22px #43356b0d; }
+body[data-theme="light"] .astra-message-bot .astra-message-label { color:#7758bd; }
+body[data-theme="light"] .astra-message-content strong { color:#29243c; }
+body[data-theme="light"] .astra-message-content h4 { color:#4e3d78; }
+body[data-theme="light"] .astra-message-content em { color:#66528e; }
+body[data-theme="light"] .astra-message-content code { background:#eeeaf6; color:#5c438c; }
+body[data-theme="light"] .astra-message-content td { border-color:#dcd6e8; }
+body[data-theme="light"] .astra-message-content tr:first-child td { background:#eee8fb; color:#34284e; }
+body[data-theme="light"] .composer-area { background:linear-gradient(180deg,transparent,#f4f2fb 25%); }
+body[data-theme="light"] .astra-composer { background:#fff; border-color:#d2c8e8; box-shadow:0 8px 30px #45356b12; }
+body[data-theme="light"] .astra-composer input { color:#29243c; }
+body[data-theme="light"] .composer-note { color:#77718a; }
+body[data-theme="light"] .archive-heading,body[data-theme="light"] .sidebar-section-label { color:#817a96; }
+body[data-theme="light"] .archive-search { background:#fff; color:#302b40; border-color:#ded8eb; }
+body[data-theme="light"] .archive-conversation { color:#514966; }
+body[data-theme="light"] .archive-conversation:hover,body[data-theme="light"] .archive-conversation.active { background:#eee9fa; border-color:#d6c9ef; }
+body[data-theme="light"] .sidebar-bottom { border-color:#e0dbea; }
+body[data-theme="light"] .sidebar-bottom strong { color:#51466d; }
+body[data-theme="light"] .sidebar-bottom span { color:#77718a; }
+body[data-theme="light"] .memory-open-button { color:#554477; background:#eee9fa; border-color:#d2c6e8; }
+body[data-theme="light"] .astra-memory-dialog { background:#fff; color:#29243c; border-color:#d9d1e8; }
+body[data-theme="light"] .memory-privacy-note { color:#625d72; }
+body[data-theme="light"] .astra-auth-form label { color:#65577f; }
+body[data-theme="light"] .astra-auth-form input { background:#f8f7fc; color:#29243c; border-color:#d7d0e5; }
+body[data-theme="light"] .astra-auth-actions button { background:#eee9fa; color:#43355f; border-color:#d1c5e8; }
+body[data-theme="light"] .astra-memory-item { background:#f8f7fc; border-color:#e6e1ef; }
+body[data-theme="light"] .memory-dialog-close { color:#4b455c; }
+
+
+/* Per-conversation contextual actions */
+.archive-row { position:relative; display:flex; align-items:center; gap:2px; border:1px solid transparent; border-radius:8px; }
+.archive-row:hover,.archive-row:focus-within { border-color:#9b7cdd35; background:#8060c51a; }
+.archive-row .archive-conversation { flex:1; min-width:0; border:0; background:transparent; }
+.archive-row .archive-conversation:hover,.archive-row .archive-conversation.active { background:transparent; border-color:transparent; }
+.archive-more { flex:none; width:30px; height:30px; margin-right:5px; border:0; border-radius:6px; background:transparent; color:#aaa0c8; font-size:21px; line-height:1; cursor:pointer; opacity:0; transition:opacity .15s,background .15s; }
+.archive-row:hover .archive-more,.archive-row:focus-within .archive-more,.archive-more[aria-expanded="true"] { opacity:1; }
+.archive-more:hover,.archive-more[aria-expanded="true"] { background:#8d73c52b; color:#eee7ff; }
+.archive-menu { position:absolute; z-index:20; top:calc(100% - 2px); right:5px; min-width:145px; padding:5px; border:1px solid #a38bd455; border-radius:9px; background:#171528; box-shadow:0 12px 35px #0008; }
+.archive-menu[hidden] { display:none; }
+.archive-menu button { display:block; width:100%; padding:9px 11px; border:0; border-radius:6px; background:transparent; color:#e7e0f6; text-align:left; font-size:12px; cursor:pointer; }
+.archive-menu button:hover { background:#ffffff12; }
+.archive-menu .archive-menu-danger { color:#efacb9; }
+body[data-theme="light"] .archive-row:hover,body[data-theme="light"] .archive-row:focus-within { background:#eee9fa; border-color:#d6c9ef; }
+body[data-theme="light"] .archive-more { color:#62567c; }
+body[data-theme="light"] .archive-menu { background:#fff; border-color:#d8cde9; box-shadow:0 12px 35px #3e31531f; }
+body[data-theme="light"] .archive-menu button { color:#342d47; }
+body[data-theme="light"] .archive-menu .archive-menu-danger { color:#b34360; }
+@media(hover:none) {
+ .archive-more { opacity:1; }
+}
+
+
+/* User-only message actions: reveal on hover/focus; always available on touch. */
+.astra-message-user { position:relative; padding-bottom:48px; }
+.astra-message-actions {
+  position:absolute;
+  right:12px;
+  bottom:9px;
+  display:flex;
+  align-items:center;
+  gap:5px;
+  opacity:0;
+  transform:translateY(3px);
+  transition:opacity .16s ease,transform .16s ease;
+}
+.astra-message-user:hover .astra-message-actions,
+.astra-message-user:focus-within .astra-message-actions { opacity:1; transform:translateY(0); }
+.astra-message-action {
+  border:1px solid rgba(255,255,255,.24);
+  border-radius:6px;
+  padding:5px 9px;
+  background:rgba(15,13,35,.28);
+  color:#fff;
+  font:10px 'DM Mono',monospace;
+  cursor:pointer;
+}
+.astra-message-action:hover { background:rgba(15,13,35,.55); border-color:rgba(255,255,255,.55); }
+.astra-message-action-delete { color:#ffe0e6; }
+.astra-message-export {
+  display:inline-flex;
+  align-items:center;
+  margin-top:12px;
+  border:1px solid rgba(180,160,255,.32);
+  border-radius:7px;
+  padding:7px 10px;
+  background:rgba(100,75,170,.12);
+  color:#cfc2ff;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:.5px;
+  cursor:pointer;
+}
+.astra-message-export:hover { background:rgba(100,75,170,.24); border-color:rgba(180,160,255,.65); }
+.astra-message-export:disabled { opacity:.6; cursor:wait; }
+body[data-theme="light"] .astra-message-export { color:#51417f; border-color:#bdb0e5; background:#f4f0ff; }
+
+@media(hover:none) {
+  .astra-message-actions { opacity:1; transform:none; }
+}
+body[data-theme="light"] .astra-message-user { background:linear-gradient(120deg,#7056b8,#5868b4); color:#fff; }
+@media(max-width:560px) {
+  .astra-message-user { padding-bottom:48px; }
+  .astra-message-actions { right:9px; bottom:8px; }
+  .astra-message-action { padding:6px 9px; font-size:9px; }
+}
+
+
+/* Sidebar controls moved out of the header for a calmer chat workspace. */
+.sidebar-controls {
+  display:grid;
+  grid-template-columns:1fr;
+  gap:8px;
+  margin-top:22px;
+  padding:14px 0 16px;
+  border-top:1px solid #ffffff18;
+  border-bottom:1px solid #ffffff18;
+}
+.sidebar-controls-label {
+  margin-bottom:3px;
+  color:#9388ad;
+  font:9px 'DM Mono',monospace;
+  letter-spacing:1.15px;
+}
+.sidebar-control-button {
+  width:100%;
+  min-height:38px;
+  justify-content:center;
+  text-align:center;
+  white-space:normal;
+  overflow-wrap:anywhere;
+}
+.sidebar-controls .install-app-button {
+  margin:0;
+  width:100%;
+  min-height:38px;
+}
+.topbar-actions { display:flex !important; align-items:center; justify-content:flex-end; gap:16px; }
+
+@media(max-width:560px) {
+  .astra-sidebar {
+    grid-template-columns:1fr;
+    gap:8px;
+    max-height:46dvh;
+    overflow-y:auto;
+    align-items:stretch;
+  }
+  .sidebar-controls {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:7px;
+    margin-top:5px;
+    padding:9px 0;
+  }
+  .sidebar-controls-label { grid-column:1/-1; }
+  .sidebar-control-button,.sidebar-controls .install-app-button {
+    min-height:34px;
+    padding:7px 8px;
+    font-size:9px;
+  }
+  .archive-heading { margin-top:5px; }
+  .archive-list { max-height:90px; }
+}
+
+/* Stronger light-theme contrast for previously muted labels and controls. */
+body[data-theme="light"] .topbar-kicker { color:#66528f; }
+body[data-theme="light"] .connection-status { color:#51466d; }
+body[data-theme="light"] .connection-status i { background:#7a58c8; box-shadow:0 0 10px #9879dc66; }
+body[data-theme="light"] .sidebar-controls { border-color:#ded8eb; }
+body[data-theme="light"] .sidebar-controls-label { color:#65577f; }
+body[data-theme="light"] .sidebar-section-label,
+body[data-theme="light"] .archive-heading { color:#655b7b; }
+body[data-theme="light"] .sidebar-item { color:#493a70; background:#eee9fa; border-color:#d5c8ed; }
+body[data-theme="light"] .sidebar-item span { color:#7355b4; }
+body[data-theme="light"] .archive-search::placeholder { color:#706783; opacity:1; }
+body[data-theme="light"] .archive-empty { color:#625873; }
+body[data-theme="light"] .archive-conversation small { color:#625873; }
+body[data-theme="light"] .install-app-button {
+  color:#49376f;
+  background:#eee9fa;
+  border-color:#cfc2e7;
+}
+body[data-theme="light"] .install-app-button:hover { color:#35244f; background:#e5dcf7; border-color:#9f86d1; }
+body[data-theme="light"] .memory-auto-status { color:#51406f; background:#f0ebfb; border-color:#d8cbed; }
+body[data-theme="light"] .memory-notice { color:#59477f; }
+body[data-theme="light"] .memory-empty { color:#625873; }
+body[data-theme="light"] .memory-add-form label { color:#51446e; }
+body[data-theme="light"] .memory-add-form input { background:#fbfaff; color:#29243c; border-color:#d4cbe5; }
+body[data-theme="light"] .memory-add-form button,
+body[data-theme="light"] .memory-clear-button { color:#44345f; background:#eee9fa; border-color:#d1c5e8; }
+body[data-theme="light"] .astra-memory-item span { color:#332d43; }
+body[data-theme="light"] .memory-dialog-kicker { color:#65518e; }
+body[data-theme="light"] .astra-auth-form label { color:#51446e; }
+body[data-theme="light"] .astra-auth-actions button { color:#3e3158; background:#eee9fa; border-color:#cfc2e7; }
+body[data-theme="light"] .memory-open-button { color:#44345f; background:#eee9fa; border-color:#cfc2e7; }
+body[data-theme="light"] .memory-open-button:hover { color:#302344; background:#e4dcf5; }
+body[data-theme="light"] .sidebar-bottom strong { color:#44365f; }
+body[data-theme="light"] .sidebar-bottom span { color:#625873; }
+body[data-theme="light"] .composer-note { color:#625873; }
+body[data-theme="light"] .astra-message-user .astra-message-label { color:#f0eaff; }
+body[data-theme="light"] .astra-message-action { color:#fff; border-color:#ffffff66; }
+
+
+/* Light-theme visibility fix: the New Conversation label was using a pale
+   dark-theme text color against the light lavender button background. */
+body[data-theme="light"] .new-chat-button {
+  color:#382653;
+  background:linear-gradient(120deg,#e7defb,#dce2fb);
+  border-color:#c5b4e9;
+  font-weight:600;
+}
+body[data-theme="light"] .new-chat-button span { color:#65449f; }
+body[data-theme="light"] .new-chat-button:hover {
+  color:#26183d;
+  background:linear-gradient(120deg,#ded1f6,#d1daf8);
+  border-color:#9e84d0;
+}
+
+
+/* ASTRA V17 — ChatGPT-inspired message composer and send interaction */
+.astra-composer {
+  align-items:flex-end;
+  gap:10px;
+  padding:10px 11px 10px 18px;
+  border:1px solid rgba(164,143,220,.34);
+  border-radius:25px;
+  background:rgba(22,20,39,.94);
+  box-shadow:0 14px 44px rgba(0,0,0,.24),0 0 0 1px rgba(255,255,255,.025) inset;
+  backdrop-filter:blur(18px);
+  transition:border-color .2s ease,box-shadow .2s ease,background .2s ease;
+}
+.astra-composer:focus-within {
+  border-color:rgba(174,150,244,.78);
+  box-shadow:0 14px 48px rgba(0,0,0,.28),0 0 0 3px rgba(139,105,218,.12);
+}
+.astra-composer textarea {
+  display:block;
+  flex:1;
+  min-width:0;
+  min-height:44px;
+  max-height:168px;
+  resize:none;
+  overflow-y:hidden;
+  padding:11px 0 9px;
+  border:0;
+  outline:0;
+  background:transparent;
+  color:#f4f0ff;
+  font:15px/1.55 'Manrope',sans-serif;
+  cursor:text;
+  scrollbar-width:thin;
+}
+.astra-composer textarea::placeholder { color:#918aa6; opacity:1; }
+.astra-composer textarea:disabled { opacity:.58; cursor:wait; }
+.astra-composer button {
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:43px;
+  height:43px;
+  border:0;
+  border-radius:50%;
+  background:linear-gradient(145deg,#a88bea,#6655c7);
+  color:#fff;
+  font:700 25px/1 'Manrope',sans-serif;
+  box-shadow:0 4px 15px rgba(111,83,190,.32);
+  transition:transform .18s ease,filter .18s ease,opacity .18s ease,box-shadow .18s ease;
+}
+.astra-composer button:hover:not(:disabled) {
+  filter:brightness(1.12);
+  transform:translateY(-2px);
+  box-shadow:0 7px 20px rgba(111,83,190,.42);
+}
+.astra-composer button:active:not(:disabled) { transform:scale(.94); }
+.astra-composer button:disabled { opacity:.55; cursor:wait; filter:saturate(.7); }
+.composer-note { margin-top:11px; letter-spacing:.045em; }
+.astra-message { animation:astra-message-enter .22s ease both; }
+@keyframes astra-message-enter {
+  from { opacity:0; transform:translateY(7px); }
+  to { opacity:1; transform:translateY(0); }
+}
+.astra-message-loading {
+  opacity:1;
+  border-color:rgba(166,139,231,.24);
+  background:rgba(125,102,184,.10);
+  animation:none;
+}
+.astra-message-loading .astra-message-label { color:#bda5f3; }
+.astra-message-loading .astra-message-content { color:#aaa1bf; font-size:13px; }
+.astra-message-loading .astra-message-content::after {
+  width:25px;
+  height:7px;
+  margin-left:9px;
+  background:radial-gradient(circle,#c8b4ff 2px,transparent 2.5px) 0 50%/8px 7px repeat-x;
+  animation:astra-thinking 1s steps(3,end) infinite;
+}
+body[data-theme="light"] .astra-composer {
+  background:rgba(255,255,255,.96);
+  border-color:#d5c9e9;
+  box-shadow:0 14px 38px rgba(63,48,99,.12),0 0 0 1px rgba(255,255,255,.8) inset;
+}
+body[data-theme="light"] .astra-composer:focus-within {
+  border-color:#9878d2;
+  box-shadow:0 14px 38px rgba(63,48,99,.14),0 0 0 3px rgba(139,105,218,.13);
+}
+body[data-theme="light"] .astra-composer textarea { color:#29243c; }
+body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; }
+body[data-theme="light"] .astra-message-loading {
+  background:#f4f0fc;
+  border-color:#e0d7f0;
+}
+body[data-theme="light"] .astra-message-loading .astra-message-content { color:#655b79; }
+@media(max-width:560px) {
+  .astra-composer { padding:8px 9px 8px 15px; gap:8px; border-radius:22px; }
+  .astra-composer textarea { min-height:42px; padding-top:10px; font-size:14px; }
+  .astra-composer button { width:41px; height:41px; }
+}
+
+
+/* ASTRA V18 — full-width lavender composer */
+.composer-area {
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  padding:0 clamp(16px,4.5vw,64px) max(18px,env(safe-area-inset-bottom));
+}
+.astra-composer {
+  display:flex;
+  width:100%;
+  max-width:none;
+  min-width:0;
+  box-sizing:border-box;
+  gap:12px;
+  padding:11px 12px 11px 20px;
+  border:1px solid rgba(177,146,242,.58);
+  border-radius:24px;
+  background:linear-gradient(115deg,rgba(91,66,143,.42),rgba(52,55,112,.42));
+  box-shadow:0 12px 38px rgba(8,5,24,.22),0 0 28px rgba(145,112,220,.14),inset 0 1px rgba(255,255,255,.07);
+}
+.astra-composer textarea {
+  flex:1 1 auto;
+  width:100%;
+  min-width:0;
+  box-sizing:border-box;
+  min-height:48px;
+  max-height:168px;
+  padding:12px 4px 10px;
+  color:#f6f0ff;
+}
+.astra-composer button {
+  flex:0 0 46px;
+  width:46px;
+  height:46px;
+  border-radius:15px;
+  background:linear-gradient(135deg,#ad8cff 0%,#8968e9 52%,#6869e8 100%);
+  color:#fff;
+  box-shadow:0 5px 18px rgba(126,91,211,.38),inset 0 1px rgba(255,255,255,.28);
+}
+.astra-composer button:hover:not(:disabled) {
+  filter:brightness(1.1);
+  box-shadow:0 8px 24px rgba(126,91,211,.48),inset 0 1px rgba(255,255,255,.3);
+}
+body[data-theme="light"] .astra-composer {
+  background:linear-gradient(115deg,rgba(238,229,255,.98),rgba(226,232,255,.98));
+  border-color:#c8b5ec;
+  box-shadow:0 10px 30px rgba(85,63,135,.12),inset 0 1px rgba(255,255,255,.9);
+}
+body[data-theme="light"] .astra-composer textarea { color:#29243c; }
+body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; }
+@media(max-width:560px) {
+  .composer-area { padding:0 14px max(12px,env(safe-area-inset-bottom)); }
+  .astra-composer { width:100%; padding:8px 9px 8px 14px; gap:8px; border-radius:21px; }
+  .astra-composer textarea { min-height:44px; padding:10px 2px 8px; }
+  .astra-composer button { flex-basis:42px; width:42px; height:42px; border-radius:14px; }
+}
+
+
+/* ASTRA VISION INPUT — image attachment controls */
+.astra-attach-button {
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  border:1px solid rgba(177,146,242,.42);
+  border-radius:14px;
+  background:rgba(145,112,220,.16);
+  color:#c9b3ff;
+  font-size:27px;
+  line-height:1;
+  transition:background .18s ease,transform .18s ease,border-color .18s ease;
+}
+.astra-attach-button:hover { background:rgba(145,112,220,.3); border-color:#b99aff; transform:translateY(-1px); }
+.astra-attachment-preview {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:min(100%,760px);
+  margin:0 auto 10px;
+  padding:9px 12px;
+  border:1px solid rgba(177,146,242,.38);
+  border-radius:15px;
+  background:rgba(42,34,69,.78);
+  color:#f3edff;
+}
+.astra-attachment-preview[hidden] { display:none; }
+.astra-attachment-preview img { width:48px; height:48px; object-fit:cover; border-radius:9px; }
+.astra-attachment-preview div { display:flex; flex:1; min-width:0; flex-direction:column; gap:3px; }
+.astra-attachment-preview strong { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:12px; }
+.astra-attachment-preview span { color:#b5a9cf; font-size:11px; }
+.astra-attachment-preview button { flex:0 0 30px; width:30px; height:30px; min-width:30px; border:0; border-radius:50%; background:transparent; color:inherit; font-size:21px; }
+.astra-user-attachment { display:block; width:auto; max-width:min(100%,360px); max-height:300px; margin-top:10px; border:1px solid rgba(177,146,242,.28); border-radius:13px; object-fit:contain; }
+body[data-theme="light"] .astra-attach-button { background:#eee7fb; color:#6849a9; border-color:#d4c4ef; }
+body[data-theme="light"] .astra-attachment-preview { background:#f5f1fc; color:#29243c; border-color:#d9cdee; }
+body[data-theme="light"] .astra-attachment-preview span { color:#655b79; }
+
+
+/* ASTRA document attachment support */
+.astra-attachment-preview img[hidden] { display: none !important; }
+.astra-attachment-preview > div { min-width: 0; }
+.astra-attachment-preview strong { overflow-wrap: anywhere; }
+.astra-attachment-preview span { display: block; opacity: .72; font-size: .78rem; margin-top: 3px; }
+
+
+/* Visible document attachment card inside sent chat messages */
+.astra-user-file-attachment {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:min(100%,360px);
+  margin-top:10px;
+  padding:11px 13px;
+  border:1px solid rgba(177,146,242,.38);
+  border-radius:13px;
+  background:rgba(35,29,58,.62);
+  color:#f3edff;
+}
+.astra-user-file-icon {
+  display:grid;
+  place-items:center;
+  flex:0 0 43px;
+  height:43px;
+  border-radius:10px;
+  background:rgba(145,112,220,.25);
+  color:#d8c5ff;
+  font-size:11px;
+  font-weight:800;
+  letter-spacing:.04em;
+}
+.astra-user-file-details { display:flex; flex-direction:column; min-width:0; gap:4px; }
+.astra-user-file-details strong { overflow-wrap:anywhere; font-size:12px; }
+.astra-user-file-details small { color:#b5a9cf; font-size:11px; }
+body[data-theme="light"] .astra-user-file-attachment { background:#f5f1fc; color:#29243c; border-color:#d9cdee; }
+body[data-theme="light"] .astra-user-file-icon { background:#e9defb; color:#6849a9; }
+body[data-theme="light"] .astra-user-file-details small { color:#655b79; }
+
+
+/* ASTRA document editor */
+.topbar-actions{display:flex;align-items:center;gap:16px}
+.document-editor-open{border:1px solid #a88bea66;border-radius:8px;padding:10px 13px;background:#8060c51c;color:#e6dcff;font:10px 'DM Mono',monospace;letter-spacing:.8px}
+.document-editor-open:hover{background:#8060c544;border-color:#c4aaff}
+.astra-document-dialog{width:min(920px,calc(100% - 28px));max-height:min(90vh,900px);padding:22px;border:1px solid #a88bea66;border-radius:16px;background:#101020;color:#f4f1ff;box-shadow:0 24px 90px #000b}
+.astra-document-dialog::backdrop{background:#03040ecc;backdrop-filter:blur(8px)}
+.document-editor-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
+.document-editor-head h2{margin:6px 0 0;font:800 20px 'Manrope',sans-serif;overflow-wrap:anywhere}
+.document-editor-note{color:#b9b6ca;font-size:12px;line-height:1.6}
+.document-editor-text{display:block;width:100%;min-height:min(55vh,560px);resize:vertical;padding:14px;border:1px solid #ffffff25;border-radius:10px;outline:none;background:#080914;color:#eeeaf9;font:12px/1.7 'DM Mono',monospace;white-space:pre;tab-size:2}
+.document-editor-text:focus{border-color:#a88bea}
+.document-editor-actions{display:flex;flex-wrap:wrap;gap:9px}
+.document-editor-actions button{border:1px solid #a88bea55;border-radius:8px;padding:11px 14px;background:#8060c533;color:#eee8ff;font:10px 'DM Mono',monospace;letter-spacing:.6px}
+.document-editor-actions button:hover{background:#8060c566}
+.document-editor-actions button:disabled{opacity:.5;cursor:wait}
+@media(max-width:560px){.topbar-actions{width:100%;justify-content:space-between}.document-editor-open{padding:8px 10px;font-size:8px}.astra-document-dialog{padding:15px}.document-editor-text{min-height:52vh;font-size:11px}}
+
+.astra-pdf-editor{margin:14px 0 18px}
+.pdf-page-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;color:#c9b9ed;font:10px 'DM Mono',monospace}
+.pdf-page-toolbar button,.pdf-annotation-controls button{border:1px solid #a88bea55;border-radius:7px;padding:9px 11px;background:#8060c533;color:#eee8ff;font:10px 'DM Mono',monospace}
+.pdf-page-toolbar button:disabled{opacity:.35;cursor:not-allowed}
+.pdf-page-stage{position:relative;max-width:100%;margin:0 auto 15px;overflow:hidden;background:#fff;box-shadow:0 12px 35px #0008}
+.pdf-page-stage canvas{display:block;max-width:100%;height:auto}
+.pdf-overlay-layer{position:absolute;inset:0;pointer-events:none}
+.pdf-preview-cover{position:absolute;background:#fff;border:1px dashed #8a79b4aa}
+.pdf-preview-text{position:absolute;overflow-wrap:anywhere;white-space:pre-wrap;color:#111;background:#fff9;border-bottom:1px dashed #9a82cc;line-height:1.2}
+.pdf-annotation-controls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;padding:12px;border:1px solid #ffffff1b;border-radius:10px;background:#ffffff08}
+.pdf-annotation-controls label{display:flex;flex-direction:column;gap:5px;color:#a99cc7;font:9px 'DM Mono',monospace;letter-spacing:.4px}
+.pdf-annotation-controls input,.pdf-annotation-controls select{min-width:0;width:100%;padding:9px;border:1px solid #ffffff25;border-radius:6px;background:#080914;color:#f3edff;font:12px 'Manrope',sans-serif}
+.pdf-annotation-controls button{align-self:end;min-height:36px}
+.pdf-annotation-list{max-height:120px;overflow:auto;color:#c7bfd9;font-size:11px}
+.pdf-annotation-list li{padding:5px 0}
+.pdf-annotation-list button{margin-left:10px;border:0;background:transparent;color:#d2bfff;font:9px 'DM Mono',monospace}
+@media(max-width:600px){.pdf-annotation-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.pdf-page-stage{max-width:100%;overflow:hidden}}
+
+/* PDF text selection layer */
+.pdf-text-layer{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
+.pdf-detected-text{position:absolute;display:block;overflow:hidden;white-space:pre;opacity:0;color:transparent;pointer-events:auto;cursor:text;border:1px solid transparent;box-sizing:border-box}
+.pdf-detected-text:hover{opacity:.22;background:#a88bea;border-color:#8d6bd0}
+.pdf-overlay-layer{z-index:3}
+
+.pdf-ai-edit-controls{margin:12px 0;padding:12px;border:1px solid #a88bea55;border-radius:10px;background:#8060c51a}
+.pdf-ai-edit-controls label{display:block;margin-bottom:8px;color:#cbb8f1;font:10px 'DM Mono',monospace;letter-spacing:.6px}
+.pdf-ai-edit-controls div{display:flex;gap:8px}
+.pdf-ai-edit-controls input{flex:1;min-width:0;padding:10px;border:1px solid #ffffff25;border-radius:7px;background:#080914;color:#f3edff;font:12px 'Manrope',sans-serif}
+.pdf-ai-edit-controls button{border:1px solid #a88bea66;border-radius:7px;padding:9px 13px;background:#8060c544;color:#eee8ff;font:10px 'DM Mono',monospace}
+.pdf-ai-edit-controls button:disabled{opacity:.5;cursor:wait}
+.pdf-ai-edit-controls p{margin:8px 0 0;color:#aaa0bd;font-size:10px;line-height:1.5}
+@media(max-width:560px){.pdf-ai-edit-controls div{flex-direction:column}}
+
+
+/* ASTRA text replacement: keep replacement text inside the detected source box */
+.pdf-preview-text{overflow:hidden;overflow-wrap:normal;white-space:nowrap;line-height:1;box-sizing:border-box}
+.pdf-manual-geometry[hidden]{display:none!important}
+
+
+/* ASTRA V2 — Markdown skills workspace */
+.astra-skills-dialog { max-width: min(680px, calc(100% - 28px)); }
+.astra-skill-upload { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin:14px 0 6px; }
+.astra-skill-upload input { flex:1; min-width:180px; color:#d9d1ec; font:11px 'DM Mono',monospace; }
+.astra-skill-upload button,.astra-skill-delete { border:1px solid #a88bea66; border-radius:8px; padding:10px 13px; background:#8060c533; color:#eee8ff; font:10px 'DM Mono',monospace; cursor:pointer; }
+.astra-skill-upload button:disabled { opacity:.5; cursor:wait; }
+.astra-skills-limits { color:#a99fbd; font-size:10px; }
+.astra-skills-list { display:grid; gap:8px; max-height:42vh; overflow:auto; }
+.astra-skill-row { display:flex; align-items:center; justify-content:space-between; gap:14px; padding:12px; border:1px solid #ffffff1b; border-radius:10px; background:#ffffff08; }
+.astra-skill-details { display:grid; gap:4px; min-width:0; }
+.astra-skill-details strong { overflow-wrap:anywhere; font-size:12px; }
+.astra-skill-details small { color:#aaa0bd; font-size:10px; }
+.astra-skill-actions { display:flex; align-items:center; gap:12px; flex:none; }
+.astra-skill-toggle { display:flex; align-items:center; gap:6px; color:#cbb8f1; font:10px 'DM Mono',monospace; }
+.astra-skill-toggle input { accent-color:#a88bea; }
+.astra-skill-delete { padding:7px 9px; color:#e0a5b3; border-color:#e0a5b344; }
+.astra-skills-empty { color:#aaa0bd; font-size:12px; line-height:1.6; }
+body[data-theme="light"] .astra-skill-row { background:#f8f5fd; border-color:#ded5ee; }
+body[data-theme="light"] .astra-skill-details small,body[data-theme="light"] .astra-skills-limits,body[data-theme="light"] .astra-skills-empty { color:#655b79; }
+body[data-theme="light"] .astra-skill-toggle { color:#51417f; }
+@media(max-width:560px) {
+  .astra-skill-row { align-items:flex-start; flex-direction:column; }
+  .astra-skill-actions { width:100%; justify-content:space-between; }
+  .astra-skill-upload { align-items:stretch; flex-direction:column; }
+  .astra-skill-upload input { width:100%; }
+}
+
+
+/* ASTRA V2 — image studio */
+.astra-image-studio-dialog { max-width:min(760px,calc(100% - 28px)); }
+.astra-image-label { display:block; margin:14px 0 7px; color:#cbb8f1; font:10px 'DM Mono',monospace; letter-spacing:.7px; }
+.astra-image-prompt { display:block; width:100%; min-height:112px; resize:vertical; padding:12px; border:1px solid #ffffff25; border-radius:9px; outline:none; background:#080914; color:#eeeaf9; font:12px/1.6 'Manrope',sans-serif; }
+.astra-image-ratio { width:100%; padding:10px; border:1px solid #ffffff25; border-radius:8px; background:#080914; color:#eeeaf9; }
+.astra-image-cost-ack { display:flex; align-items:flex-start; gap:9px; margin:15px 0; color:#b9b6ca; font-size:11px; line-height:1.5; }
+.astra-image-cost-ack input { margin-top:2px; accent-color:#a88bea; flex:none; }
+.astra-image-generate,.astra-image-download { border:1px solid #a88bea66; border-radius:8px; padding:11px 15px; background:#8060c544; color:#eee8ff; font:10px 'DM Mono',monospace; letter-spacing:.7px; cursor:pointer; }
+.astra-image-generate:disabled { opacity:.5; cursor:wait; }
+.astra-image-preview { display:block; width:100%; max-height:62vh; object-fit:contain; margin:14px auto; border:1px solid #ffffff22; border-radius:10px; background:#080914; }
+.astra-image-download[hidden],.astra-image-preview[hidden] { display:none; }
+body[data-theme="light"] .astra-image-prompt,body[data-theme="light"] .astra-image-ratio { background:#fff; color:#29243c; border-color:#d8cde9; }
+body[data-theme="light"] .astra-image-label { color:#51417f; }
+body[data-theme="light"] .astra-image-cost-ack { color:#655b79; }
+@media(max-width:560px) { .astra-image-studio-dialog { padding:15px; } .astra-image-preview { max-height:48vh; } }
+
+
+/* ASTRA V2 — video studio */
+.astra-video-studio-dialog { max-width:min(760px,calc(100% - 28px)); }
+.astra-video-cost-note { padding:11px 12px; border:1px solid #d7a56b55; border-radius:8px; background:#d7a56b12; color:#e7c99f; font-size:11px; line-height:1.55; }
+.astra-video-preview { display:block; width:100%; max-height:62vh; margin:14px auto; border:1px solid #ffffff22; border-radius:10px; background:#080914; }
+.astra-video-preview[hidden],#astraVideoOpen[hidden] { display:none; }
+body[data-theme="light"] .astra-video-cost-note { color:#795528; background:#fff7e8; border-color:#e3c89c; }
+@media(max-width:560px) { .astra-video-studio-dialog { padding:15px; } .astra-video-preview { max-height:48vh; } }
+
+
+/* Inline image results returned by ASTRA's creative pipeline. */
+.astra-generated-image {
+  display: block;
+  width: min(100%, 720px);
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  margin: 14px 0 4px;
+  border-radius: 14px;
+  border: 1px solid rgba(160, 130, 255, 0.24);
+  background: rgba(10, 8, 24, 0.7);
+}
+
+
+/* ASTRA daily image allowance reset countdown */
+.astra-reset-countdown{margin-top:12px;padding:10px 11px;border:1px solid #a88bea55;border-radius:8px;background:linear-gradient(110deg,#8d6be51c,#ffffff06);color:#d9cbff;font:10px/1.6 'DM Mono',monospace;letter-spacing:.2px;overflow-wrap:anywhere}
+
+
+/* ASTRA chat refresh · streamed output, readable markdown and message controls */
+.astra-chat {
+  scroll-behavior: smooth;
+  overflow-anchor: auto;
+}
+.astra-message {
+  animation: astra-message-arrive .22s ease-out both;
+}
+@keyframes astra-message-arrive {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.astra-message-loading .astra-message-content::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: #b69cff;
+  animation: astra-cursor-blink .9s steps(2, start) infinite;
+}
+@keyframes astra-cursor-blink { to { visibility: hidden; } }
+.astra-message-content {
+  overflow-wrap: anywhere;
+  line-height: 1.78;
+}
+.astra-message-content > :first-child { margin-top: 0; }
+.astra-message-content > :last-child { margin-bottom: 0; }
+.astra-message-content h1,
+.astra-message-content h2,
+.astra-message-content h3,
+.astra-message-content h4 {
+  margin: 1.2em 0 .5em;
+  line-height: 1.3;
+  color: #eee8ff;
+  letter-spacing: -.025em;
+}
+.astra-message-content h1 { font-size: 1.5em; }
+.astra-message-content h2 { font-size: 1.3em; }
+.astra-message-content h3 { font-size: 1.12em; }
+.astra-message-content p { margin: .7em 0; }
+.astra-message-content ul,
+.astra-message-content ol { padding-left: 1.5em; margin: .7em 0; }
+.astra-message-content li { margin: .28em 0; padding-left: .15em; }
+.astra-message-content blockquote {
+  margin: .9em 0;
+  padding: .55em .9em;
+  border-left: 3px solid #9c7be8;
+  background: rgba(151, 119, 230, .08);
+  border-radius: 0 8px 8px 0;
+}
+.astra-message-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 14px 16px;
+  border: 1px solid rgba(169, 145, 226, .22);
+  border-radius: 11px;
+  background: rgba(5, 6, 17, .82);
+  line-height: 1.6;
+  tab-size: 2;
+}
+.astra-message-content :not(pre) > code {
+  padding: .13em .38em;
+  border: 1px solid rgba(169, 145, 226, .2);
+  border-radius: 5px;
+  background: rgba(151, 119, 230, .12);
+  font-size: .9em;
+}
+.astra-message-content table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+  margin: .9em 0;
+  font-size: .92em;
+}
+.astra-message-content th,
+.astra-message-content td {
+  padding: 8px 11px;
+  border: 1px solid rgba(169, 145, 226, .25);
+  text-align: left;
+}
+.astra-message-content th { background: rgba(151, 119, 230, .14); }
+.astra-message-content a { color: #c4aaff; text-underline-offset: 3px; }
+.astra-message-actions.astra-assistant-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+  opacity: .78;
+}
+.astra-assistant-actions .astra-message-action {
+  min-height: 30px;
+  padding: 5px 9px;
+  border: 1px solid rgba(173, 151, 230, .2);
+  border-radius: 7px;
+  background: rgba(255,255,255,.035);
+  color: #c9c0e2;
+  font: 10px/1.2 'DM Mono', monospace;
+  cursor: pointer;
+  transition: background .16s ease, border-color .16s ease, color .16s ease;
+}
+.astra-assistant-actions .astra-message-action:hover,
+.astra-assistant-actions .astra-message-action.is-selected {
+  border-color: rgba(180, 148, 255, .6);
+  background: rgba(155, 119, 235, .16);
+  color: #f0eaff;
+}
+.astra-assistant-actions .astra-message-action:focus-visible {
+  outline: 2px solid #b69cff;
+  outline-offset: 2px;
+}
+@media (max-width: 600px) {
+  .astra-message-actions.astra-assistant-actions { opacity: 1; }
+  .astra-assistant-actions .astra-message-action { min-height: 34px; }
+  .astra-message-content pre { padding: 11px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-message, .astra-message-loading .astra-message-content::after {
+    animation: none !important;
+  }
+  .astra-chat { scroll-behavior: auto; }
+}
+
+#astraChat { scroll-behavior: smooth; overflow-anchor: auto; }
+@media (prefers-reduced-motion: reduce) { #astraChat { scroll-behavior: auto; } }
+
+.astra-message-content h5 { margin: 1em 0 .45em; color: #e8e0fa; font-size: 1.02em; }
+.astra-message-content h6 { margin: 1em 0 .4em; color: #d9cdef; font-size: .96em; }
+
+
+/* Assistant response actions: compact animated overflow menu, revealed on hover. */
+.astra-message-bot { position: relative; }
+.astra-message-actions.astra-assistant-actions {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  display: flex;
+  align-items: flex-start;
+  margin: 0;
+  opacity: 0;
+  transform: translateY(-5px) scale(.96);
+  transform-origin: top right;
+  transition: opacity .2s ease, transform .2s ease;
+  pointer-events: none;
+}
+.astra-message-bot:hover .astra-message-actions.astra-assistant-actions,
+.astra-message-bot:focus-within .astra-message-actions.astra-assistant-actions,
+.astra-message-actions.astra-assistant-actions.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+.astra-message-menu-toggle {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid rgba(184,160,255,.34);
+  border-radius: 11px;
+  background: rgba(18,15,36,.88);
+  color: #eee8ff;
+  cursor: pointer;
+  box-shadow: 0 5px 18px rgba(0,0,0,.2);
+  backdrop-filter: blur(12px);
+  transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+.astra-message-menu-toggle:hover,
+.astra-message-menu-toggle[aria-expanded="true"] {
+  background: rgba(104,78,165,.48);
+  border-color: rgba(190,164,255,.75);
+  transform: translateY(-1px);
+}
+.astra-message-menu-toggle span {
+  width: 3px; height: 3px; border-radius: 50%; background: currentColor;
+}
+.astra-message-action-menu {
+  position: absolute;
+  top: 40px;
+  right: 0;
+  min-width: 150px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px;
+  border: 1px solid rgba(184,160,255,.28);
+  border-radius: 12px;
+  background: rgba(17,14,34,.97);
+  box-shadow: 0 12px 34px rgba(0,0,0,.38);
+  backdrop-filter: blur(16px);
+  animation: astra-action-menu-in .16s ease both;
+}
+.astra-message-action-menu[hidden] { display: none; }
+.astra-message-action-menu .astra-message-action {
+  width: 100%;
+  min-height: 34px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #ded6f1;
+  text-align: left;
+  font: 11px 'DM Mono',monospace;
+}
+.astra-message-action-menu .astra-message-action:hover,
+.astra-message-action-menu .astra-message-action.is-selected {
+  background: rgba(155,119,235,.18);
+  color: #fff;
+}
+@keyframes astra-action-menu-in {
+  from { opacity: 0; transform: translateY(-5px) scale(.97); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@media (hover: none) {
+  .astra-message-actions.astra-assistant-actions { opacity: 1; transform: none; pointer-events: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-message-actions.astra-assistant-actions, .astra-message-action-menu { animation: none; transition: none; }
+}
+
+
+/* ASTRA V1 — explicit, user-controlled voice conversation */
+.astra-voice-button{min-width:58px;height:53px;padding:0 12px;border:1px solid #a88bea66;border-radius:8px;background:#8060c526;color:#e5dcff;font:10px 'DM Mono',monospace;letter-spacing:.08em;cursor:pointer;transition:border-color .2s,background .2s,transform .2s}
+.astra-voice-button:hover:not(:disabled){border-color:#c3aaff;background:#8060c54a}
+.astra-voice-button[aria-pressed="true"]{border-color:#bda4ff;background:linear-gradient(135deg,#8966df55,#5267d955);box-shadow:0 0 18px #8966df35}
+.astra-voice-button:disabled{opacity:.42;cursor:not-allowed}
+.astra-voice-mic{min-width:53px;font-size:20px}
+.astra-voice-mic.is-listening{border-color:#f1a5c6;background:#a83c7255;box-shadow:0 0 20px #d45b9b55;animation:astra-voice-pulse 1.1s ease-in-out infinite alternate}
+@keyframes astra-voice-pulse{to{box-shadow:0 0 30px #d45b9b88}}
+@media(max-width:560px){.astra-voice-button{min-width:48px;height:47px;padding:0 9px;font-size:9px}.astra-voice-mic{min-width:45px;font-size:18px}}
+@media(prefers-reduced-motion:reduce){.astra-voice-mic.is-listening{animation:none}}
+
+#astraSetDefaultAssistant[hidden]{display:none}
+
+/* ASTRA Android assistant overlay — compact orb instead of the full workspace */
+.astra-assistant-overlay-head{display:none}
+.astra-assistant-brand{display:grid;gap:3px}
+.astra-assistant-brand strong{font:800 16px 'Manrope',sans-serif;letter-spacing:3px;color:#f4efff}
+.astra-assistant-brand span{font:8px 'DM Mono',monospace;letter-spacing:1.5px;color:#a995dd}
+.astra-assistant-overlay-head>button{margin-left:auto;width:38px;height:38px;border:1px solid #ffffff28;border-radius:50%;background:#ffffff0a;color:#eee;font-size:25px}
+.astra-assistant-orb{width:54px;height:54px;display:grid;place-items:center;border:1px solid #b69aff88;border-radius:50%;color:#e6dcff;background:radial-gradient(circle at 35% 28%,#c4a9ff,#7655c5 48%,#19132f 82%);box-shadow:0 0 25px #9873e477,inset 0 0 16px #ffffff55;font-size:29px;animation:astra-assistant-orbit 3s ease-in-out infinite alternate}
+@keyframes astra-assistant-orbit{to{box-shadow:0 0 38px #9873e499,inset 0 0 20px #ffffff77;transform:scale(1.04)}}
+@media(prefers-reduced-motion:reduce){.astra-assistant-orb{animation:none}}
+body.astra-assistant-mode{min-height:0;height:100%;overflow:hidden;background:transparent}
+body.astra-assistant-mode .astra-background,
+body.astra-assistant-mode .astra-sidebar,
+body.astra-assistant-mode .topbar,
+body.astra-assistant-mode .welcome-screen,
+body.astra-assistant-mode .composer-note,
+body.astra-assistant-mode .astra-attach-button,
+body.astra-assistant-mode #astraInput,
+body.astra-assistant-mode .astra-composer button[type="submit"],
+body.astra-assistant-mode #astraVoiceMode,
+body.astra-assistant-mode #astraSetDefaultAssistant{display:none!important}
+body.astra-assistant-mode .astra-app{height:560px;min-height:0;overflow:hidden;border:1px solid #a88bea77;border-radius:24px 24px 0 0;background:linear-gradient(155deg,#17152bf7,#090b18f7 72%);box-shadow:0 -12px 60px #0008;backdrop-filter:blur(24px)}
+body.astra-assistant-mode .astra-main{height:560px;min-height:0;min-width:0}
+body.astra-assistant-mode .astra-assistant-overlay-head{height:88px;flex:none;display:flex;align-items:center;gap:14px;padding:16px 20px;border-bottom:1px solid #ffffff18;background:#0c0d1b99}
+body.astra-assistant-mode .conversation{min-height:0;max-width:none;flex:1;padding:14px 18px 8px;overflow-y:auto}
+body.astra-assistant-mode .astra-message{max-width:100%;margin-bottom:10px;padding:12px 14px;font-size:13px;line-height:1.65}
+body.astra-assistant-mode .composer-area{max-width:none;flex:none;padding:12px 18px 20px}
+body.astra-assistant-mode .astra-composer{justify-content:center;padding:0;border:0;background:transparent;box-shadow:none}
+body.astra-assistant-mode #astraVoiceMic{width:64px;height:64px;min-width:64px;border-radius:50%;font-size:16px;box-shadow:0 0 24px #8966df55}
+body.astra-assistant-mode #astraVoiceMic.is-listening{box-shadow:0 0 35px #d45b9b88}
+
+
+/* ASTRA voice redesign: one clear, full-width conversation control. */
+.astra-composer #astraVoiceMode{display:none!important}
+.astra-composer #astraVoiceMic{
+  order:10;
+  flex:1 0 100%;
+  width:100%;
+  min-width:0;
+  min-height:58px;
+  height:auto;
+  padding:14px 20px;
+  border:1px solid #a88bea88;
+  border-radius:17px;
+  background:linear-gradient(110deg,#7955ca,#4c5fbd);
+  color:#fff;
+  box-shadow:0 8px 28px #6447b944;
+  font:700 13px 'DM Mono',monospace;
+  letter-spacing:.1em;
+  white-space:normal;
+  text-align:center;
+}
+.astra-composer #astraVoiceMic::before{content:"◉";margin-right:12px;font-size:17px}
+.astra-composer #astraVoiceMic:hover:not(:disabled){transform:translateY(-1px);filter:brightness(1.12)}
+.astra-composer #astraVoiceMic.is-listening{
+  border-color:#f2a4c8;
+  background:linear-gradient(110deg,#a74683,#6b4eb1);
+  box-shadow:0 0 28px #d45b9b55;
+}
+.astra-composer #astraVoiceMic.is-conversation-active:not(.is-listening){
+  background:linear-gradient(110deg,#6652b6,#405cae);
+}
+#astraVoiceStatus{
+  max-width:100%;
+  padding:0 8px;
+  color:#b9add7;
+  font:10px 'DM Mono',monospace;
+  line-height:1.7;
+  letter-spacing:.06em;
+  text-align:center;
+  overflow-wrap:anywhere;
+}
+@media(max-width:560px){
+  .astra-composer{flex-wrap:wrap;gap:9px}
+  .astra-composer #astraVoiceMic{
+    min-height:58px;
+    margin-top:2px;
+    border-radius:16px;
+    font-size:12px;
+  }
+  #astraVoiceStatus{font-size:9px}
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic{
+  flex:1 0 100%;
+  width:100%;
+  min-width:0;
+  height:58px;
+  border-radius:17px;
+  font-size:12px;
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic::before{content:"◉"}
+
+
+/* ASTRA compact navigation: keep archive and preferences behind the three-dot menu. */
+.astra-sidebar {
+  display: none !important;
+  position: fixed;
+  inset: 0 auto 0 0;
+  z-index: 1001;
+  width: min(88vw, 360px);
+  height: 100dvh;
+  min-height: 100dvh;
+  max-height: 100dvh;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border-right: 1px solid rgba(177,146,242,.42);
+  box-shadow: 18px 0 60px rgba(0,0,0,.48);
+}
+body.astra-menu-open .astra-sidebar {
+  display: flex !important;
+}
+body.astra-menu-open::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(3,4,14,.68);
+  backdrop-filter: blur(5px);
+}
+.astra-menu-toggle {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(177,146,242,.48);
+  border-radius: 13px;
+  background: rgba(126,91,211,.17);
+  color: #e8ddff;
+  font: 700 25px/1 'Manrope',sans-serif;
+  cursor: pointer;
+}
+.astra-menu-toggle:hover,
+.astra-menu-toggle[aria-expanded="true"] {
+  background: rgba(126,91,211,.35);
+  border-color: #c3aaff;
+}
+.topbar { position: relative; z-index: 1002; }
+.topbar-actions { align-items: center; }
+@media(max-width:560px) {
+  .astra-sidebar { padding: 20px 16px; }
+  .topbar { flex-wrap: nowrap; }
+  .topbar-actions { width: auto; margin-left: auto; flex-wrap: nowrap; }
+  .topbar-actions .connection-status { display: none; }
+  .astra-menu-toggle { flex-basis: 40px; width: 40px; height: 40px; }
+}
+
+
+/* Compact microphone control; voice state is communicated through the status line. */
+.astra-composer #astraVoiceMic {
+  flex:0 0 42px;
+  width:42px;
+  height:42px;
+  min-width:42px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  border:1px solid rgba(190,166,255,.55);
+  border-radius:50%;
+  background:rgba(142,108,218,.2);
+  color:#e9ddff;
+  box-shadow:none;
+}
+.astra-composer #astraVoiceMic svg {
+  width:21px;
+  height:21px;
+  fill:none;
+  stroke:currentColor;
+  stroke-width:1.8;
+  stroke-linecap:round;
+  stroke-linejoin:round;
+}
+.astra-composer #astraVoiceMic.is-conversation-active {
+  background:linear-gradient(135deg,#a47be9,#5867d5);
+  border-color:#c6adff;
+  box-shadow:0 0 0 4px rgba(157,121,232,.16),0 0 18px rgba(157,121,232,.35);
+}
+.astra-composer #astraVoiceMic.is-listening {
+  animation:astra-mic-pulse 1.5s ease-in-out infinite;
+}
+@keyframes astra-mic-pulse {
+  50% { box-shadow:0 0 0 7px rgba(157,121,232,.12),0 0 22px rgba(157,121,232,.45); }
+}
+.astra-composer #astraVoiceMic:disabled { opacity:.45; }
+body[data-theme="light"] .astra-composer #astraVoiceMic {
+  color:#55417c;
+  background:#eee8fa;
+  border-color:#cfc0e8;
+}
+body[data-theme="light"] .astra-composer #astraVoiceMic.is-conversation-active {
+  color:white;
+  background:linear-gradient(135deg,#9670d8,#5867d5);
+}
+
+
+/* Drawer must sit above the page header; the previous z-index caused its
+   logo and archive heading to collide with the fixed-looking top bar. */
+body.astra-menu-open .astra-sidebar {
+  z-index: 1004 !important;
+  inset: 0 auto 0 0;
+  padding-top: max(24px, env(safe-area-inset-top));
+  isolation: isolate;
+}
+body.astra-menu-open::after {
+  z-index: 1003 !important;
+}
+body.astra-menu-open .topbar {
+  z-index: 1002 !important;
+}
+
+
+/* Lightweight ASTRA voice stage: keep the luminous orb while avoiding
+   full-screen backdrop filters and continuously blurred layers on mobile GPUs. */
+.astra-voice-stage[hidden]{display:none!important}
+.astra-voice-stage{
+  position:fixed;inset:0;z-index:2000;display:grid;place-items:center;
+  padding:28px 20px calc(28px + env(safe-area-inset-bottom));
+  background:radial-gradient(ellipse at 50% 42%,#282044 0%,#0b0b1a 62%,#070812 100%);
+  color:#f4efff;overflow:hidden;isolation:isolate;
+  animation:astra-stage-in .22s ease-out both;
+}
+.astra-voice-stage:before,.astra-voice-stage:after{
+  content:"";position:absolute;width:min(90vw,520px);aspect-ratio:1;border-radius:50%;
+  border:1px solid rgba(181,151,255,.10);pointer-events:none;
+}
+.astra-voice-stage:after{width:min(72vw,410px)}
+.astra-voice-stage-close{
+  position:absolute;top:max(22px,env(safe-area-inset-top));right:22px;
+  width:46px;height:46px;border:1px solid #c2aaff66;border-radius:50%;
+  color:#f2eaff;background:#ffffff0c;font:300 30px/1 'Manrope',sans-serif;
+  display:grid;place-items:center;z-index:2
+}
+.astra-voice-stage-content{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;text-align:center}
+.astra-voice-orb{
+  position:relative;width:min(62vw,250px);aspect-ratio:1;border-radius:50%;overflow:hidden;
+  background:radial-gradient(circle at 50% 50%,#fff 0 2%,#f7e3ff 5%,#62dfee 18%,#244375 46%,#0d0d25 72%);
+  box-shadow:0 0 22px #9b77f877,0 0 54px #4edce944,inset 0 0 24px #ffffff55;
+  transform:translateZ(0);animation:astra-orb-breathe 4s ease-in-out infinite;
+  contain:layout paint;will-change:transform
+}
+.astra-voice-orb:before{
+  content:"";position:absolute;inset:-10%;border-radius:50%;
+  background:conic-gradient(from 20deg,transparent 0 12%,#54f4edb8 19%,#8d6af0cc 31%,transparent 42%,#ff4d9dba 57%,transparent 70%,#3ad9f5b8 84%,transparent 95%);
+  opacity:.88;animation:astra-orb-spin 18s linear infinite;will-change:transform
+}
+.astra-voice-orb:after{
+  content:"";position:absolute;inset:12%;border-radius:50%;
+  background:radial-gradient(circle at 50% 48%,#fff 0 2%,#ffffffaa 5%,transparent 21%);
+  opacity:.8;animation:astra-orb-flare 3.8s ease-in-out infinite alternate
+}
+.orb-core{position:absolute;inset:23%;z-index:1;border-radius:50%;background:radial-gradient(circle at 45% 42%,#fff 0 3%,#b5f8ff 10%,#a17bfa 32%,#18254e 72%);opacity:.85}
+.orb-petal{position:absolute;z-index:2;width:49%;height:67%;border-radius:52% 48% 58% 42%;opacity:.82;transform-origin:50% 100%;will-change:transform}
+.petal-one{left:7%;top:2%;background:radial-gradient(ellipse at 58% 72%,#4fffee 0,#1ebbd4d9 34%,transparent 73%);transform:rotate(-27deg);animation:astra-petal-one 7s ease-in-out infinite alternate}
+.petal-two{right:1%;top:4%;background:radial-gradient(ellipse at 35% 70%,#c18aff 0,#7664e9d9 38%,transparent 73%);transform:rotate(28deg);animation:astra-petal-two 7.5s ease-in-out infinite alternate}
+.petal-three{left:22%;bottom:-13%;background:radial-gradient(ellipse at 50% 18%,#ff5b9e 0,#c72d78dd 42%,transparent 74%);transform:rotate(180deg);animation:astra-petal-three 8s ease-in-out infinite alternate}
+.petal-four{right:-8%;bottom:1%;background:radial-gradient(ellipse at 30% 30%,#48e8e0 0,#327bd9cc 42%,transparent 74%);transform:rotate(145deg);animation:astra-petal-four 8.5s ease-in-out infinite alternate}
+.orb-halo{position:absolute;inset:-3%;z-index:3;border:1px solid #c6b1ff55;border-radius:50%;box-shadow:inset 0 0 18px #9e83ff33,0 0 18px #a68aff22}
+.astra-voice-stage-brand{margin-top:38px;font:800 23px 'Manrope',sans-serif;letter-spacing:7px}
+.astra-voice-stage-brand span{color:#b49af5}
+.astra-voice-stage-status{margin:18px 0 0;font:12px 'DM Mono',monospace;letter-spacing:2px;color:#d9cafa;text-transform:uppercase}
+.astra-voice-stage-hint{margin:12px 0 0;font:9px 'DM Mono',monospace;letter-spacing:1.6px;color:#827b9f}
+.astra-voice-stage[data-state="listening"] .astra-voice-orb{animation:astra-orb-listening 2.3s ease-in-out infinite}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb{animation:astra-orb-speaking .9s ease-in-out infinite alternate}
+.astra-voice-stage[data-state="thinking"] .astra-voice-orb{animation:astra-orb-thinking 2.8s ease-in-out infinite}
+.astra-voice-stage[data-state="speaking"] .orb-petal{opacity:1}
+.astra-voice-stage[data-state="thinking"] .orb-petal{animation-duration:4s}
+@keyframes astra-stage-in{from{opacity:0}to{opacity:1}}
+@keyframes astra-orb-breathe{50%{transform:scale(1.025)}}
+@keyframes astra-orb-spin{to{transform:rotate(360deg)}}
+@keyframes astra-orb-flare{to{opacity:.5;transform:scale(1.12)}}
+@keyframes astra-petal-one{to{transform:translate(6px,5px) rotate(-15deg) scale(1.06)}}
+@keyframes astra-petal-two{to{transform:translate(-5px,7px) rotate(35deg) scale(.96)}}
+@keyframes astra-petal-three{to{transform:translate(3px,-7px) rotate(188deg) scale(1.05)}}
+@keyframes astra-petal-four{to{transform:translate(-6px,-4px) rotate(135deg) scale(1.04)}}
+@keyframes astra-orb-listening{50%{transform:scale(1.045)}}
+@keyframes astra-orb-speaking{to{transform:scale(1.075)}}
+@keyframes astra-orb-thinking{50%{transform:rotate(5deg) scale(.98)}}
+@media(prefers-reduced-motion:reduce){
+ .astra-voice-stage,.astra-voice-stage:before,.astra-voice-stage:after,.astra-voice-orb,.astra-voice-orb:before,.astra-voice-orb:after,.orb-petal{animation:none!important}
+}
+@media(max-width:480px){
+ .astra-voice-orb{width:min(58vw,220px)}
+ .astra-voice-orb:before{animation-duration:24s}
+}
+
+/* Compact Android voice control: keep the mic tappable without stretching across the screen. */
+body.astra-assistant-mode .astra-composer #astraVoiceMic {
+  flex: 0 0 46px !important;
+  width: 46px !important;
+  min-width: 46px !important;
+  max-width: 46px !important;
+  height: 46px !important;
+  min-height: 46px !important;
+  padding: 0 !important;
+  margin: 0 auto !important;
+  border-radius: 50% !important;
+  display: grid !important;
+  place-items: center !important;
+  font-size: 0 !important;
+}
+body.astra-assistant-mode .astra-composer #astraVoiceMic svg {
+  width: 20px;
+  height: 20px;
+}
+@media (max-width: 380px) {
+  body.astra-assistant-mode .astra-composer #astraVoiceMic {
+    flex-basis: 42px !important;
+    width: 42px !important;
+    min-width: 42px !important;
+    max-width: 42px !important;
+    height: 42px !important;
+    min-height: 42px !important;
+  }
+}
+
+/* Voice-reactive stage and distinct microphone states. */
+.astra-voice-orb{transition:filter 45ms linear,scale 45ms linear}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb{box-shadow:0 0 30px #9b77f899,0 0 75px #4edce977,inset 0 0 30px #ffffff77}
+.astra-composer #astraVoiceMic[data-voice-state="listening"]{color:#ffb6d4;border-color:#ef8dbb}
+.astra-composer #astraVoiceMic[data-voice-state="speaking"]{color:#8ff2ef;border-color:#65dcd8}
+.astra-composer #astraVoiceMic[data-voice-state="thinking"]{color:#c9b4ff;border-color:#a88bea}
+.astra-composer #astraVoiceMic.is-speaking{box-shadow:0 0 15px #53d9dc55}
+.astra-composer #astraVoiceMic.is-thinking svg{animation:astra-mic-think 1s linear infinite}
+@keyframes astra-mic-think{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.astra-composer #astraVoiceMic.is-thinking svg{animation:none}}
+
+
+/* Voice state clarity: show the actual changing SVG, never the old static glyph. */
+.astra-composer #astraVoiceMic::before,
+body.astra-assistant-mode .astra-composer #astraVoiceMic::before {
+  content:none!important;
+  display:none!important;
+}
+.astra-composer #astraVoiceMic svg {
+  display:block!important;
+  width:23px!important;
+  height:23px!important;
+  opacity:1!important;
+  transition:transform .18s ease,filter .18s ease;
+}
+.astra-composer #astraVoiceMic.is-listening svg {
+  filter:drop-shadow(0 0 5px #ff9acb);
+  transform:scale(1.08);
+}
+.astra-composer #astraVoiceMic.is-speaking svg {
+  filter:drop-shadow(0 0 7px #8cf4ff);
+  transform:scale(1.13);
+  animation:astra-speaker-icon .55s ease-in-out infinite alternate;
+}
+.astra-composer #astraVoiceMic.is-thinking svg {
+  animation:astra-thinking-icon 1.8s linear infinite;
+}
+@keyframes astra-speaker-icon {
+  to { transform:scale(1.24); }
+}
+@keyframes astra-thinking-icon {
+  to { transform:rotate(180deg); }
+}
+
+/* Larger, unmistakable response to the live TTS audio envelope. */
+.astra-voice-orb {
+  scale:var(--voice-scale,1);
+  transition:scale 65ms linear,filter 65ms linear,box-shadow 65ms linear;
+}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb {
+  animation:astra-orb-audio-pulse .52s ease-in-out infinite alternate;
+}
+.astra-voice-stage[data-state="speaking"] .orb-petal {
+  filter:brightness(1.28) saturate(1.35);
+}
+@keyframes astra-orb-audio-pulse {
+  from { transform:scale(1.015) rotate(-1deg); }
+  to { transform:scale(1.095) rotate(2deg); }
+}
+
+
+/* ASTRA response typewriter restoration */
+.astra-typing-char {
+  display: inline;
+  opacity: 0;
+  animation: astra-character-arrive .16s ease-out var(--char-delay, 0s) forwards;
+}
+@keyframes astra-character-arrive {
+  from { opacity: 0; transform: translateY(2px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.astra-message-typing-animated::after {
+  content: "";
+  display: inline-block;
+  width: 7px;
+  height: 1.05em;
+  margin-left: 4px;
+  vertical-align: -2px;
+  border-radius: 2px;
+  background: #b69cff;
+  animation: astra-cursor-blink .9s steps(2, start) 1.5s 2;
+}
+.astra-voice-presets {
+  display:flex;
+  flex-wrap:wrap;
+  justify-content:center;
+  gap:9px;
+  margin:18px 0 6px;
+}
+.astra-voice-presets button {
+  border:1px solid rgba(183,160,255,.38);
+  border-radius:999px;
+  padding:9px 13px;
+  background:rgba(132,105,215,.12);
+  color:#e8e0ff;
+  font:10px 'DM Mono',monospace;
+  letter-spacing:.08em;
+  cursor:pointer;
+  transition:background .2s,border-color .2s,transform .2s;
+}
+.astra-voice-presets button.is-selected {
+  background:rgba(156,124,255,.34);
+  border-color:#c3adff;
+  box-shadow:0 0 18px rgba(159,126,255,.2);
+}
+.astra-voice-presets button:active { transform:scale(.96); }
+
+
+/* ASTRA composer row refinement: attachment, message, microphone and send stay aligned. */
+.astra-composer {
+  display:flex;
+  flex-wrap:nowrap !important;
+  align-items:center;
+  gap:8px;
+}
+.astra-composer .astra-attach-button {
+  order:0;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px;
+  height:42px !important;
+  padding:0;
+  display:grid;
+  place-items:center;
+}
+.astra-composer textarea {
+  order:1;
+  flex:1 1 0 !important;
+  width:0;
+  min-width:0;
+  min-height:42px;
+  max-height:120px;
+  padding:10px 2px;
+  resize:none;
+}
+.astra-composer #astraVoiceMic,
+body.astra-assistant-mode .astra-composer #astraVoiceMic {
+  order:2;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px !important;
+  max-width:42px !important;
+  height:42px !important;
+  min-height:42px !important;
+  margin:0 !important;
+  padding:0 !important;
+  border:1px solid rgba(190,166,255,.55);
+  border-radius:50% !important;
+  display:grid;
+  place-items:center;
+  background:rgba(142,108,218,.2);
+  box-shadow:none;
+  font-size:0 !important;
+}
+.astra-composer #astraVoiceMic svg {
+  width:21px !important;
+  height:21px !important;
+}
+.astra-composer button[type="submit"] {
+  order:3;
+  flex:0 0 42px !important;
+  width:42px !important;
+  min-width:42px;
+  height:42px !important;
+  padding:0;
+}
+@media (max-width:560px) {
+  .astra-composer {
+    flex-wrap:nowrap !important;
+    gap:6px;
+    padding:7px;
+  }
+  .astra-composer .astra-attach-button,
+  .astra-composer #astraVoiceMic,
+  .astra-composer button[type="submit"] {
+    flex-basis:38px !important;
+    width:38px !important;
+    min-width:38px !important;
+    max-width:38px !important;
+    height:38px !important;
+    min-height:38px !important;
+    border-radius:12px !important;
+  }
+  .astra-composer #astraVoiceMic { border-radius:50% !important; }
+  .astra-composer textarea {
+    flex:1 1 0 !important;
+    min-width:0;
+    min-height:38px;
+    padding:8px 1px;
+    font-size:14px;
+  }
+}
+
+/* Smooth slide-and-fade entrance for the three-dot navigation drawer. */
+.astra-sidebar {
+  transform:translateX(-22px);
+  opacity:0;
+  will-change:transform,opacity;
+}
+body.astra-menu-open .astra-sidebar {
+  animation:astra-menu-drawer-in .32s cubic-bezier(.2,.8,.2,1) both;
+}
+body.astra-menu-open::after {
+  animation:astra-menu-backdrop-in .24s ease-out both;
+}
+body.astra-menu-open .astra-menu-toggle {
+  transform:rotate(90deg) scale(1.04);
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s;
+}
+.astra-menu-toggle {
+  transition:transform .28s cubic-bezier(.2,.8,.2,1),background .2s,border-color .2s;
+}
+@keyframes astra-menu-drawer-in {
+  from { opacity:0; transform:translateX(-22px); }
+  to { opacity:1; transform:translateX(0); }
+}
+@keyframes astra-menu-backdrop-in {
+  from { opacity:0; }
+  to { opacity:1; }
+}
+@media(prefers-reduced-motion:reduce) {
+  body.astra-menu-open .astra-sidebar,
+  body.astra-menu-open::after { animation:none; }
+  .astra-menu-toggle { transition:none; }
+}
+
+
+/* ASTRA signature core — compact logo-centred orb, optimized for mobile rendering. */
+.astra-voice-stage-content{gap:0}
+.astra-voice-orb{
+  width:min(42vw,156px);
+  aspect-ratio:1;
+  position:relative;
+  display:grid;
+  place-items:center;
+  overflow:visible;
+  border:1px solid rgba(171,145,255,.48);
+  border-radius:50%;
+  background:radial-gradient(circle at 50% 38%,#28224b 0%,#14152d 58%,#090b19 100%);
+  box-shadow:0 0 0 5px rgba(140,112,224,.07),0 0 24px rgba(122,101,218,.2),inset 0 0 22px rgba(151,125,232,.16);
+  transform:translateZ(0);
+  animation:astra-core-float 3.8s ease-in-out infinite;
+  contain:layout paint;
+  will-change:transform;
+}
+.astra-voice-orb::before{
+  content:"";
+  position:absolute;
+  inset:8px;
+  border:1px solid rgba(116,221,239,.42);
+  border-radius:50%;
+  opacity:.8;
+  animation:astra-core-ring 7s linear infinite;
+}
+.astra-voice-orb::after{
+  content:"";
+  position:absolute;
+  inset:18px;
+  border:1px dashed rgba(185,157,255,.34);
+  border-radius:50%;
+  animation:astra-core-ring 15s linear infinite reverse;
+}
+.astra-orb-logo{
+  position:relative;
+  z-index:2;
+  display:block;
+  width:70%;
+  height:70%;
+  object-fit:contain;
+  border-radius:0;
+  background:transparent;
+  box-shadow:none;
+  mix-blend-mode:screen;
+  filter:drop-shadow(0 0 8px rgba(157,132,255,.48));
+  animation:astra-logo-breathe 3s ease-in-out infinite;
+}
+.astra-orb-energy-ring{
+  position:absolute;
+  z-index:1;
+  inset:25%;
+  border:2px solid rgba(112,229,236,.55);
+  border-left-color:rgba(177,143,255,.85);
+  border-bottom-color:transparent;
+  border-radius:50%;
+  animation:astra-core-ring 2.8s linear infinite;
+}
+.astra-orb-spark{
+  position:absolute;
+  z-index:3;
+  top:13%;
+  right:20%;
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#c9faff;
+  box-shadow:0 0 9px rgba(114,235,255,.9);
+  animation:astra-spark-orbit 4.6s linear infinite;
+}
+.astra-voice-stage-brand{margin-top:26px}
+.astra-voice-stage[data-state="listening"] .astra-voice-orb{
+  animation:astra-core-listen 1.8s ease-in-out infinite;
+}
+.astra-voice-stage[data-state="thinking"] .astra-orb-energy-ring{
+  animation-duration:1.1s;
+  border-top-color:#d3b9ff;
+}
+.astra-voice-stage[data-state="speaking"] .astra-voice-orb{
+  animation:astra-core-speak .48s ease-in-out infinite alternate;
+  box-shadow:0 0 0 5px rgba(140,112,224,.1),0 0 30px rgba(102,218,238,.32),inset 0 0 24px rgba(151,125,232,.22);
+}
+.astra-voice-stage[data-state="speaking"] .astra-orb-logo{
+  animation-duration:.75s;
+}
+.astra-voice-stage[data-state="speaking"] .astra-orb-spark{
+  background:#fff;
+  box-shadow:0 0 12px rgba(114,235,255,1);
+}
+@keyframes astra-core-float{50%{transform:translateY(-3px)}}
+@keyframes astra-core-ring{to{transform:rotate(360deg)}}
+@keyframes astra-logo-breathe{50%{transform:scale(1.045);filter:brightness(1.12)}}
+@keyframes astra-spark-orbit{to{transform:rotate(360deg) translateX(-48px) rotate(-360deg)}}
+@keyframes astra-core-listen{50%{transform:scale(1.035)}}
+@keyframes astra-core-speak{to{transform:scale(1.055)}}
+@media(max-width:480px){
+  .astra-voice-orb{width:min(40vw,138px)}
+  .astra-voice-stage-brand{margin-top:22px}
+}
+@media(prefers-reduced-motion:reduce){
+  .astra-voice-orb,.astra-voice-orb::before,.astra-voice-orb::after,
+  .astra-orb-logo,.astra-orb-energy-ring,.astra-orb-spark{animation:none!important}
+}
+
+/* ASTRA V2 — per-account plugin controls */
+.astra-plugins-dialog{width:min(620px,calc(100vw - 28px));max-height:min(82dvh,760px);overflow:auto}
+.astra-plugins-list{display:grid;gap:12px;margin:14px 0}
+.astra-plugin-card{padding:14px;border:1px solid var(--line,#ffffff20);border-radius:12px;background:var(--surface,#ffffff08)}
+.astra-plugin-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.astra-plugin-heading h3{margin:0;color:var(--text,#fff);font-size:14px}
+.astra-plugin-toggle,.astra-plugin-permissions label{display:inline-flex;align-items:center;gap:7px;color:var(--muted,#aaa);font-size:11px}
+.astra-plugin-toggle input,.astra-plugin-permissions input{accent-color:#9b7bea}
+.astra-plugin-description{margin:9px 0;color:var(--muted,#aaa);font-size:12px;line-height:1.55}
+.astra-plugin-permissions{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:10px 0}
+.astra-plugin-permissions strong{width:100%;color:#b9a4e8;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.astra-plugin-permissions label{padding:5px 8px;border:1px solid var(--line,#ffffff1c);border-radius:7px}
+.astra-plugin-save{padding:8px 12px;border:1px solid #9d82e4;border-radius:7px;background:#8c6bd52b;color:var(--text,#eee);font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
+.astra-plugin-save:disabled{opacity:.5;cursor:wait}
+.astra-plugins-dialog .memory-clear-button{width:100%}
+
+/* Connected-app account controls */
+#astraConnectedAppsDialog .astra-plugin-heading > span {
+  color: var(--muted, #aaa);
+  font: 500 10px/1.4 "DM Mono", monospace;
+  letter-spacing: .08em;
+}
+#astraGoogleScopes { overflow-wrap: anywhere; font-size: 11px; }
+#astraConnectedAppsDialog .astra-auth-actions { display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+
+/* ASTRA V3 — truthful activity trace */
+.astra-activity-panel {
+  display: grid;
+  gap: 7px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid rgba(164, 139, 226, .22);
+  border-radius: 9px;
+  background: rgba(23, 19, 43, .72);
+  color: #bcb3d4;
+  font: 10px/1.5 'DM Mono', monospace;
+  overflow-wrap: anywhere;
+}
+.astra-activity-panel > strong {
+  color: #c9b6ff;
+  font-size: 9px;
+  letter-spacing: .12em;
+}
+.astra-activity-item {
+  display: grid;
+  gap: 3px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255,255,255,.07);
+}
+.astra-activity-item > span { color: #e2dcf4; }
+.astra-activity-item small { color: #958ba9; }
+.astra-activity-item a {
+  color: #bba5ff;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.astra-activity-complete { margin-top: 14px; }
+
+
+/* ASTRA activity logs — hidden from chat, available from response overflow menu. */
+.astra-logs-dialog { width:min(760px,calc(100% - 28px)); max-height:min(84dvh,820px); overflow:auto; }
+.astra-logs-list { display:grid; gap:12px; max-height:55dvh; overflow:auto; padding-right:3px; }
+.astra-log-card { padding:14px; border:1px solid rgba(164,139,226,.22); border-radius:12px; background:rgba(255,255,255,.035); }
+.astra-log-card-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; color:#d9cefa; font:10px 'DM Mono',monospace; }
+.astra-log-card-head small,.astra-log-item small { color:#a49bb9; font-size:10px; overflow-wrap:anywhere; }
+.astra-log-prompt { margin:10px 0; color:#f0ebff; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
+.astra-log-item { display:grid; gap:5px; padding:10px 0 2px; border-top:1px solid rgba(255,255,255,.08); }
+.astra-log-item strong { color:#cbb9ff; font:10px 'DM Mono',monospace; }
+.astra-log-item a { color:#c5a8ff; font-size:11px; overflow-wrap:anywhere; }
+.astra-log-item a:hover { color:#fff; }
+body[data-theme="light"] .astra-log-card { background:#f8f7fc; border-color:#e2dced; }
+body[data-theme="light"] .astra-log-card-head,body[data-theme="light"] .astra-log-prompt { color:#332b48; }
+body[data-theme="light"] .astra-log-item small { color:#665e78; }
+
+
+/* Dedicated full-height conversation library */
+.all-conversations-open{
+  display:flex;align-items:center;gap:9px;width:100%;margin-top:13px;padding:12px;
+  border:1px solid rgba(168,139,234,.42);border-radius:8px;
+  background:linear-gradient(110deg,rgba(117,85,187,.2),rgba(83,102,181,.12));
+  color:#e5dcff;text-align:left;font:600 10px 'DM Mono',monospace;letter-spacing:1px;cursor:pointer;
+}
+.all-conversations-open>span:first-child{font-size:16px;color:#c0a5ff}
+.all-conversations-arrow{margin-left:auto;color:#a995d8;font-size:14px}
+.all-conversations-open:hover{border-color:#b99aff;background:rgba(136,103,216,.24)}
+.astra-all-conversations-dialog{
+  width:min(760px,calc(100vw - 28px));max-width:760px;height:min(820px,calc(100dvh - 32px));
+  max-height:calc(100dvh - 32px);padding:0;overflow:hidden;border:1px solid rgba(177,146,242,.42);
+  border-radius:18px;background:linear-gradient(145deg,#17162b,#0b0d1b 72%);color:#eeeaf9;
+  box-shadow:0 24px 90px rgba(0,0,0,.65);
+}
+.astra-all-conversations-dialog::backdrop{background:rgba(3,4,14,.78);backdrop-filter:blur(7px)}
+.all-conversations-header{display:flex;justify-content:space-between;gap:18px;padding:25px 26px 18px;border-bottom:1px solid #ffffff16}
+.all-conversations-kicker{color:#a995d8;font:10px 'DM Mono',monospace;letter-spacing:1.5px}
+.all-conversations-header h2{margin:9px 0 5px;font-size:24px;letter-spacing:-.5px}
+.all-conversations-header p{margin:0;color:#aaa4bd;font-size:12px;line-height:1.6}
+.all-conversations-close{width:38px;height:38px;flex:none;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0a;color:#eee;font-size:25px;cursor:pointer}
+.all-conversations-search-label{display:block;margin:20px 26px 8px;color:#9387b2;font:9px 'DM Mono',monospace;letter-spacing:1.3px}
+.all-conversations-search{display:block;width:calc(100% - 52px);margin:0 26px;padding:13px 14px;border:1px solid #ffffff24;border-radius:9px;outline:none;background:#ffffff09;color:#eeeaf9;font-size:13px}
+.all-conversations-search:focus{border-color:#a88bea}
+.all-conversations-list{display:grid;gap:8px;padding:16px 26px 26px;max-height:calc(100% - 185px);overflow-y:auto;scrollbar-width:thin}
+.all-conversation-item{display:flex;align-items:center;justify-content:space-between;gap:14px;width:100%;padding:14px 15px;border:1px solid #ffffff17;border-radius:10px;background:#ffffff08;color:#eeeaf9;text-align:left;cursor:pointer;transition:background .18s,border-color .18s}
+.all-conversation-item:hover,.all-conversation-item.active{border-color:#a88bea88;background:#8867d822}
+.all-conversation-details{display:grid;gap:5px;min-width:0}
+.all-conversation-details strong{overflow:hidden;color:#eee8ff;font-size:13px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
+.all-conversation-details small{overflow:hidden;color:#938da7;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.all-conversation-item time{flex:none;color:#8d85a3;font:9px 'DM Mono',monospace}
+@media(max-width:560px){
+ .all-conversations-open{margin-top:10px}
+ .astra-all-conversations-dialog{width:calc(100vw - 18px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);border-radius:14px}
+ .all-conversations-header{padding:20px 18px 15px}
+ .all-conversations-header h2{font-size:21px}
+ .all-conversations-search-label{margin:16px 18px 8px}
+ .all-conversations-search{width:calc(100% - 36px);margin:0 18px}
+ .all-conversations-list{padding:13px 18px 20px;max-height:calc(100% - 175px)}
+ .all-conversation-item{padding:13px 12px}
+}
+
+
+/* ASTRA Live Workspace navigation */
+.sidebar-item-link {
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:8px;
+  border:1px solid #9b7cdd30;
+  border-radius:7px;
+  background:#8060c50d;
+  color:#c9bde7;
+  text-decoration:none;
+  transition:background .18s ease,border-color .18s ease,color .18s ease;
+}
+.sidebar-item-link:hover,
+.sidebar-item-link:focus-visible {
+  border-color:#a88bea88;
+  background:#8060c526;
+  color:#f0eaff;
+  outline:none;
+}
+.sidebar-item-link > span:first-child { margin-right:0; }
+.sidebar-item-link .sidebar-item-link-arrow {
+  margin-left:auto;
+  color:#9384b7;
+}
+body[data-theme="light"] .sidebar-item-link {
+  background:#f5f1fc;
+  border-color:#d6c9ef;
+  color:#51416f;
+}
+body[data-theme="light"] .sidebar-item-link:hover,
+body[data-theme="light"] .sidebar-item-link:focus-visible {
+  background:#eee8fa;
+  border-color:#a88bea;
+  color:#33244e;
+}
+@media(max-width:560px) {
+  .sidebar-section-label,
+  .sidebar-item:not(.sidebar-item-link),
+  .sidebar-bottom { display:none; }
+  .sidebar-item-link {
+    display:flex;
+    grid-column:1 / -1;
+    margin-top:0;
+    padding:9px 11px;
+    font-size:11px;
+  }
+}
+
+/* ASTRA account storage quota and cleanup alerts */
+
+
+/* ASTRA Storage Bank local file browser */
+.astra-storage-bank-browser {
+  margin: 10px 12px 16px;
+  padding: 12px;
+  border: 1px solid var(--border-color, rgba(255,255,255,.12));
+  border-radius: 12px;
+  background: rgba(255,255,255,.025);
+  color: var(--text-primary, inherit);
+  min-width: 0;
+}
+.astra-storage-bank-browser-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 10px;
+  letter-spacing: .12em;
+}
+.astra-storage-bank-browser button {
+  border: 1px solid var(--border-color, rgba(255,255,255,.16));
+  border-radius: 7px;
+  padding: 6px 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+}
+#astraStorageBankQuota {
+  margin: 8px 0;
+  font-size: 10px;
+  line-height: 1.5;
+  opacity: .72;
+}
+#astraStorageBankFiles {
+  display: grid;
+  gap: 7px;
+  max-height: 230px;
+  overflow: auto;
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+.astra-storage-file-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--border-color, rgba(255,255,255,.08));
+}
+.astra-storage-file-row span {
+  min-width: 0;
+}
+.astra-storage-file-row button {
+  flex: 0 0 auto;
+}
+
+
+.astra-bunty-voice-settings {
+  display:flex;
+  flex-direction:column;
+  gap:9px;
+  width:min( min(86vw, 360px), 100%);
+  margin:16px auto 0;
+  padding:13px 15px;
+  border:1px solid rgba(190,170,255,.22);
+  border-radius:14px;
+  background:rgba(17,14,34,.72);
+  text-align:left;
+}
+.astra-bunty-voice-settings strong {
+  color:#d9cafa;
+  font:700 10px 'DM Mono',monospace;
+  letter-spacing:1.5px;
+  text-align:center;
+}
+.astra-bunty-voice-settings label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  color:#c9c1df;
+  font:11px 'Manrope',sans-serif;
+}
+.astra-bunty-voice-settings select {
+  width:62%;
+  min-width:0;
+  padding:8px;
+  border:1px solid rgba(190,170,255,.28);
+  border-radius:8px;
+  color:#f3efff;
+  background:#211b38;
+  font:11px 'Manrope',sans-serif;
+}
+.astra-bunty-voice-settings small {
+  color:#9187ad;
+  font:9px 'DM Mono',monospace;
+  text-align:center;
+  line-height:1.5;
+}
+
+
+/* ASTRA premium monochrome BLACK theme */
+.astra-theme-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid #ffffff18;
+  border-radius: 10px;
+  background: #090a0c;
+}
+.astra-theme-option {
+  min-width: 0;
+  padding: 9px 4px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #8d929a;
+  font: 700 9px 'DM Mono', monospace;
+  letter-spacing: .8px;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, border-color .18s ease, box-shadow .18s ease;
+}
+.astra-theme-option:hover { color: #f1f3f5; background: #ffffff0b; }
+.astra-theme-option.is-active {
+  color: #f4f5f6;
+  border-color: #ffffff22;
+  background: linear-gradient(180deg,#30343a,#1b1e22);
+  box-shadow: inset 0 1px #ffffff12, 0 2px 9px #0008;
+}
+body[data-theme="light"] .astra-theme-picker { background:#f0edf6; border-color:#d9d3e5; }
+body[data-theme="light"] .astra-theme-option { color:#716b7c; }
+body[data-theme="light"] .astra-theme-option:hover { color:#29243c; background:#e8e3f0; }
+body[data-theme="light"] .astra-theme-option.is-active { color:#29243c; border-color:#d0c8df; background:linear-gradient(180deg,#fff,#e9e5f0); box-shadow:0 1px 4px #35264a12; }
+
+body[data-theme="black"] {
+  color-scheme: dark;
+  background: #030405;
+  color: #e8eaed;
+}
+body[data-theme="black"] .astra-background {
+  background:
+    radial-gradient(ellipse at 50% -20%,#252a3026,transparent 54%),
+    radial-gradient(ellipse at 100% 100%,#171b2020,transparent 45%),
+    #030405;
+}
+body[data-theme="black"] .astra-glow { background:#aab2bd; opacity:.035; }
+body[data-theme="black"] .astra-stars { opacity:.12; }
+body[data-theme="black"] .astra-sidebar {
+  background:rgba(8,10,12,.97);
+  border-color:#24282d;
+  box-shadow:12px 0 40px #0005;
+}
+body[data-theme="black"] .astra-logo,
+body[data-theme="black"] .topbar h1,
+body[data-theme="black"] .welcome-screen h2 { color:#f0f2f4; }
+body[data-theme="black"] .logo-muted,
+body[data-theme="black"] .topbar-kicker { color:#a1a7af; }
+body[data-theme="black"] .topbar {
+  background:rgba(7,9,11,.94);
+  border-color:#24282d;
+  box-shadow:0 8px 30px #0003;
+}
+body[data-theme="black"] .connection-status { color:#a7adb5; }
+body[data-theme="black"] .connection-status i { background:#c6ccd3; box-shadow:0 0 10px #c6ccd344; }
+body[data-theme="black"] .conversation { color:#e5e8eb; }
+body[data-theme="black"] .welcome-screen > p,
+body[data-theme="black"] .composer-note,
+body[data-theme="black"] .archive-heading,
+body[data-theme="black"] .sidebar-section-label { color:#9299a2; }
+body[data-theme="black"] .suggestion-grid button,
+body[data-theme="black"] .sidebar-item,
+body[data-theme="black"] .memory-open-button,
+body[data-theme="black"] .install-app-button {
+  color:#d8dce1;
+  background:linear-gradient(180deg,#171a1e,#101215);
+  border-color:#30353c;
+}
+body[data-theme="black"] .suggestion-grid button:hover,
+body[data-theme="black"] .sidebar-item:hover,
+body[data-theme="black"] .memory-open-button:hover,
+body[data-theme="black"] .install-app-button:hover {
+  color:#fff;
+  background:#22262b;
+  border-color:#626a74;
+}
+body[data-theme="black"] .sidebar-item span,
+body[data-theme="black"] .sidebar-bottom strong { color:#e0e4e8; }
+body[data-theme="black"] .sidebar-bottom { border-color:#292e34; }
+body[data-theme="black"] .sidebar-bottom span { color:#9299a2; }
+body[data-theme="black"] .sidebar-orb { color:#e4e7eb; background:#ffffff0a; border-color:#5b626c; }
+body[data-theme="black"] .astra-message-bot {
+  color:#e7e9ec;
+  background:linear-gradient(145deg,#14171b,#0e1013);
+  border-color:#2b3036;
+  box-shadow:0 8px 28px #0005, inset 0 1px #ffffff08;
+}
+body[data-theme="black"] .astra-message-bot .astra-message-label { color:#b8bec6; }
+body[data-theme="black"] .astra-message-content strong,
+body[data-theme="black"] .astra-message-content h4 { color:#f0f2f4; }
+body[data-theme="black"] .astra-message-content em { color:#c3c8cf; }
+body[data-theme="black"] .astra-message-content code,
+body[data-theme="black"] .astra-message-content pre {
+  color:#e2e6ea;
+  background:#080a0c;
+  border-color:#292e34;
+}
+body[data-theme="black"] .astra-message-content td,
+body[data-theme="black"] .astra-message-content th { border-color:#30353b; }
+body[data-theme="black"] .astra-message-content tr:first-child td,
+body[data-theme="black"] .astra-message-content th { color:#f0f2f4; background:#1d2126; }
+body[data-theme="black"] .astra-message-user {
+  color:#fff;
+  background:linear-gradient(135deg,#41474f,#292e35);
+  border-color:#555d67;
+}
+body[data-theme="black"] .composer-area { background:linear-gradient(180deg,transparent,#030405 30%); }
+body[data-theme="black"] .astra-composer {
+  color:#eef0f2;
+  background:linear-gradient(145deg,#14171b,#0c0e11);
+  border-color:#353b43;
+  box-shadow:0 12px 38px #0008, inset 0 1px #ffffff0a;
+}
+body[data-theme="black"] .astra-composer:focus-within { border-color:#777f89; box-shadow:0 0 0 3px #ffffff0b,0 12px 38px #0009; }
+body[data-theme="black"] .astra-composer input,
+body[data-theme="black"] .astra-composer textarea { color:#f0f2f4; }
+body[data-theme="black"] .astra-composer input::placeholder,
+body[data-theme="black"] .astra-composer textarea::placeholder { color:#737b85; }
+body[data-theme="black"] .archive-search,
+body[data-theme="black"] .astra-auth-form input,
+body[data-theme="black"] .memory-add-form input {
+  color:#e8eaed;
+  background:#0c0f12;
+  border-color:#30363d;
+}
+body[data-theme="black"] .archive-search::placeholder,
+body[data-theme="black"] .astra-auth-form input::placeholder,
+body[data-theme="black"] .memory-add-form input::placeholder { color:#7c848e; }
+body[data-theme="black"] .archive-conversation { color:#c1c6cd; }
+body[data-theme="black"] .archive-conversation:hover,
+body[data-theme="black"] .archive-conversation.active,
+body[data-theme="black"] .archive-row:hover,
+body[data-theme="black"] .archive-row:focus-within { color:#fff; background:#ffffff0c; border-color:#353b43; }
+body[data-theme="black"] .archive-more { color:#a4abb4; }
+body[data-theme="black"] .archive-more:hover,
+body[data-theme="black"] .archive-more[aria-expanded="true"] { color:#fff; background:#ffffff14; }
+body[data-theme="black"] .archive-menu,
+body[data-theme="black"] .astra-memory-dialog {
+  color:#e8eaed;
+  background:#101317;
+  border-color:#343a42;
+  box-shadow:0 18px 55px #000b;
+}
+body[data-theme="black"] .archive-menu button { color:#dce0e5; }
+body[data-theme="black"] .archive-menu button:hover { background:#ffffff10; }
+body[data-theme="black"] .archive-menu .archive-menu-danger { color:#d8a6ad; }
+body[data-theme="black"] .memory-privacy-note,
+body[data-theme="black"] .memory-auto-status,
+body[data-theme="black"] .memory-notice,
+body[data-theme="black"] .memory-empty { color:#aab1ba; }
+body[data-theme="black"] .memory-auto-status,
+body[data-theme="black"] .astra-memory-item { background:#171b20; border-color:#30363d; }
+body[data-theme="black"] .astra-memory-item span { color:#e1e5e9; }
+body[data-theme="black"] .memory-dialog-close { color:#d8dde3; }
+body[data-theme="black"] .astra-auth-form label,
+body[data-theme="black"] .memory-add-form label { color:#c1c7cf; }
+body[data-theme="black"] .astra-auth-actions button,
+body[data-theme="black"] .memory-add-form button,
+body[data-theme="black"] .memory-clear-button {
+  color:#edf0f3;
+  background:#20252b;
+  border-color:#414851;
+}
+body[data-theme="black"] .astra-auth-actions button:hover,
+body[data-theme="black"] .memory-add-form button:hover,
+body[data-theme="black"] .memory-clear-button:hover { background:#30363e; border-color:#69727d; }
+body[data-theme="black"] .astra-theme-picker { background:#080a0c; border-color:#30353c; }
+body[data-theme="black"] .astra-theme-option { color:#8d949d; }
+body[data-theme="black"] .astra-theme-option:hover { color:#fff; background:#ffffff0c; }
+body[data-theme="black"] .astra-theme-option.is-active {
+  color:#fff;
+  border-color:#565e68;
+  background:linear-gradient(180deg,#343a42,#1a1e23);
+  box-shadow:inset 0 1px #ffffff15,0 3px 12px #0009;
+}
+body[data-theme="black"] :focus-visible { outline:2px solid #b9c0c9; outline-offset:2px; }
+body[data-theme="black"] input,
+body[data-theme="black"] textarea,
+body[data-theme="black"] select {
+  color:#e8eaed;
+  background-color:#0d1013;
+  border-color:#343a42;
+}
+body[data-theme="black"] input::placeholder,
+body[data-theme="black"] textarea::placeholder { color:#7c848e; }
+body[data-theme="black"] .astra-storage-bank-browser-head,
+body[data-theme="black"] .astra-storage-bank-browser,
+body[data-theme="black"] .astra-storage-bank-browser section { color:#dce0e5; border-color:#30363d; background-color:#101317; }
+
+
+/* Premium Dark Mode: remove inherited violet accents and use a neutral graphite palette. */
+body[data-theme="black"] {
+  accent-color: #c5cbd3;
+  scrollbar-color: #555e68 #0b0e11;
+}
+body[data-theme="black"] .astra-app a,
+body[data-theme="black"] .astra-app a:visited,
+body[data-theme="black"] .astra-app .topbar h1 span,
+body[data-theme="black"] .astra-app .welcome-kicker,
+body[data-theme="black"] .astra-app .welcome-screen h2 span,
+body[data-theme="black"] .astra-app .suggestion-grid button span,
+body[data-theme="black"] .astra-app .suggestion-grid button b,
+body[data-theme="black"] .astra-app .astra-message-label,
+body[data-theme="black"] .astra-app .astra-message-content a,
+body[data-theme="black"] .astra-app .astra-message-content code,
+body[data-theme="black"] .astra-app .topbar-kicker,
+body[data-theme="black"] .astra-app .logo-muted {
+  color: #c2c8d0;
+}
+body[data-theme="black"] .astra-app button:not(.danger-action),
+body[data-theme="black"] .astra-app .memory-open-button,
+body[data-theme="black"] .astra-app .install-app-button,
+body[data-theme="black"] .astra-app .astra-auth-actions button,
+body[data-theme="black"] .astra-app .memory-add-form button,
+body[data-theme="black"] .astra-app .memory-clear-button,
+body[data-theme="black"] .astra-app .astra-plugin-save,
+body[data-theme="black"] .astra-app .astra-theme-option {
+  color: #dce1e7;
+  border-color: #3a414a;
+  background-color: #171b20;
+  background-image: none;
+  box-shadow: none;
+}
+body[data-theme="black"] .astra-app button:not(.danger-action):hover,
+body[data-theme="black"] .astra-app .memory-open-button:hover,
+body[data-theme="black"] .astra-app .install-app-button:hover,
+body[data-theme="black"] .astra-app .astra-auth-actions button:hover,
+body[data-theme="black"] .astra-app .memory-add-form button:hover,
+body[data-theme="black"] .astra-app .memory-clear-button:hover,
+body[data-theme="black"] .astra-app .astra-plugin-save:hover,
+body[data-theme="black"] .astra-app .astra-theme-option:hover {
+  color: #fff;
+  border-color: #69727d;
+  background-color: #252b32;
+}
+body[data-theme="black"] .astra-app .astra-composer button {
+  color: #fff;
+  border: 1px solid #626b76;
+  background: linear-gradient(135deg, #555e68, #30363e);
+}
+body[data-theme="black"] .astra-app .astra-theme-option.is-active {
+  color: #fff;
+  border-color: #747e89;
+  background: linear-gradient(180deg, #3a424b, #20252b);
+}
+body[data-theme="black"] .astra-app input,
+body[data-theme="black"] .astra-app textarea,
+body[data-theme="black"] .astra-app select,
+body[data-theme="black"] .astra-app .archive-search,
+body[data-theme="black"] .astra-app .astra-auth-form input,
+body[data-theme="black"] .astra-app .memory-add-form input {
+  color: #edf0f3;
+  border-color: #353c45;
+  background-color: #0c0f12;
+  accent-color: #c5cbd3;
+}
+body[data-theme="black"] .astra-app input:focus,
+body[data-theme="black"] .astra-app textarea:focus,
+body[data-theme="black"] .astra-app select:focus,
+body[data-theme="black"] .astra-app .archive-search:focus,
+body[data-theme="black"] .astra-app .astra-auth-form input:focus,
+body[data-theme="black"] .astra-app .memory-add-form input:focus {
+  border-color: #7a838e;
+  outline-color: #7a838e;
+  box-shadow: 0 0 0 2px #ffffff0c;
+}
+body[data-theme="black"] .astra-app .connection-status i {
+  background: #aeb6c0;
+  box-shadow: none;
+}
+body[data-theme="black"] .astra-app .sidebar-item span,
+body[data-theme="black"] .astra-app .astra-logo > span:first-child {
+  color: #d4dae1;
+}
+body[data-theme="black"] .astra-app .astra-message-content tr:first-child td,
+body[data-theme="black"] .astra-app .astra-message-content th {
+  color: #f0f2f4;
+  background: #20252b;
+}
+body[data-theme="black"] .astra-app ::selection {
+  color: #fff;
+  background: #59616b;
+}
+
+
+/* ASTRA Adjustable Personality controls */
+.astra-personality-dialog { width:min(620px,calc(100% - 28px)); }
+.astra-personality-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:14px; }
+.astra-personality-field { display:grid; gap:8px; color:var(--text-primary,#eee); font:700 10px 'DM Mono',monospace; letter-spacing:.06em; }
+.astra-personality-field output { justify-self:end; color:var(--text-muted,#aaa); font:11px 'DM Mono',monospace; }
+.astra-personality-field select { width:100%; box-sizing:border-box; border:1px solid var(--border-color,#ffffff22); border-radius:9px; padding:10px; color:inherit; background:var(--surface-color,#17191d); font:12px 'Manrope',sans-serif; }
+.astra-personality-field input[type="range"] { width:100%; accent-color:#9aa0a8; }
+.astra-personality-wide { grid-column:1/-1; }
+.astra-personality-toggle { display:flex; align-items:center; gap:9px; min-height:38px; padding:8px 10px; border:1px solid var(--border-color,#ffffff18); border-radius:9px; color:var(--text-primary,#ddd); font:11px 'Manrope',sans-serif; }
+.astra-personality-toggle input { accent-color:#9aa0a8; width:16px; height:16px; }
+.astra-personality-note { grid-column:1/-1; margin:0; color:var(--text-muted,#999); font-size:10px; line-height:1.55; }
+body[data-theme="black"] .astra-personality-field select { background:#101317; border-color:#30343a; color:#f0f1f2; }
+body[data-theme="black"] .astra-personality-toggle { background:#101317; border-color:#30343a; color:#e5e7e9; }
+body[data-theme="light"] .astra-personality-field select { background:#fff; color:#27242e; border-color:#d9d5e0; }
+body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#34303d; border-color:#ddd8e5; }
+@media(max-width:520px) { .astra-personality-grid { grid-template-columns:1fr; } .astra-personality-wide { grid-column:auto; } }
+
+/* ASTRA expressive reaction settings and in-chat reaction chips */
+.astra-personality-section-title { grid-column:1/-1; padding-top:9px; border-top:1px solid var(--border-color,#ffffff22); color:var(--text-muted,#aaa); font:700 10px "DM Mono",monospace; letter-spacing:.12em; }
+.astra-reaction-strip { display:flex; align-items:center; gap:9px; margin:10px 0 4px 2px; width:max-content; max-width:100%; animation:astra-reaction-in .24s ease-out both; }
+.astra-reaction-gif { display:block; width:min(180px,45vw); max-height:120px; object-fit:contain; border:1px solid #9aa4b733; border-radius:12px; background:#171c23; box-shadow:0 5px 18px #0002; }
+.astra-reaction-sticker { display:flex; align-items:center; gap:8px; padding:7px 12px 7px 8px; border:1px solid #9aa4b733; border-radius:14px; background:linear-gradient(135deg,#222831,#171c23); color:#edf1f5; box-shadow:0 5px 18px #0002; }
+.astra-reaction-sticker-glyph { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; background:#ffffff12; font-size:23px; line-height:1; }
+.astra-reaction-sticker-label { font:700 9px "DM Mono",monospace; letter-spacing:.09em; color:#c3cbd4; }
+.astra-reaction-emoji { font-size:23px; line-height:1; filter:drop-shadow(0 2px 5px #0002); }
+@keyframes astra-reaction-in { from { opacity:0; transform:translateY(5px) scale(calc(var(--astra-reaction-scale,1) * .97)); } to { opacity:1; transform:translateY(0) scale(var(--astra-reaction-scale,1)); } }
+body[data-theme="light"] .astra-reaction-sticker { background:linear-gradient(135deg,#fff,#f1f3f7); border-color:#cbd1db; color:#252b33; }
+body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
+@media(prefers-reduced-motion:reduce) { .astra-reaction-strip { animation:none; } }
+
+/* ASTRA Answer Engine 2.0 — readable, responsive rich answers */
+.astra-message-content {
+  font-size: 15px;
+  line-height: 1.78;
+  color: #e9e5f2;
+}
+.astra-message-content .astra-answer-heading {
+  margin: 25px 0 10px;
+  color: #f4edff;
+  font-weight: 750;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+}
+.astra-message-content .astra-answer-heading:first-child { margin-top: 0; }
+.astra-message-content h1.astra-answer-heading { font-size: 1.55rem; }
+.astra-message-content h2.astra-answer-heading { font-size: 1.35rem; }
+.astra-message-content h3.astra-answer-heading,
+.astra-message-content h4.astra-answer-heading { font-size: 1.12rem; }
+.astra-message-content .astra-answer-paragraph { margin: 0 0 14px; }
+.astra-message-content ul,
+.astra-message-content ol { padding-left: 1.55rem; margin: 9px 0 17px; }
+.astra-message-content li { padding-left: 3px; margin: 5px 0; }
+.astra-message-content li::marker { color: #b69bfa; }
+.astra-message-content .astra-task-item { list-style: none; margin-left: -1.3rem; }
+.astra-message-content .astra-task-item input { accent-color: #9b7ae8; vertical-align: middle; }
+.astra-message-content .astra-table-wrap {
+  max-width: 100%; overflow-x: auto; margin: 17px 0 20px;
+  border: 1px solid #ffffff20; border-radius: 10px;
+  background: #100f1d; scrollbar-width: thin;
+}
+.astra-message-content .astra-table-wrap table {
+  display: table; width: 100%; min-width: max-content; margin: 0;
+  border-collapse: separate; border-spacing: 0; font-size: .91em;
+}
+.astra-message-content .astra-table-wrap th,
+.astra-message-content .astra-table-wrap td {
+  padding: 11px 14px; border: 0; border-right: 1px solid #ffffff17;
+  border-bottom: 1px solid #ffffff17; text-align: left; vertical-align: top;
+}
+.astra-message-content .astra-table-wrap th {
+  color: #f2eaff; background: #8062c52b; font-weight: 750;
+}
+.astra-message-content .astra-table-wrap tr:last-child td { border-bottom: 0; }
+.astra-message-content .astra-table-wrap th:last-child,
+.astra-message-content .astra-table-wrap td:last-child { border-right: 0; }
+.astra-message-content .astra-answer-quote {
+  margin: 14px 0 18px; padding: 12px 16px;
+  border-left: 3px solid #a78bea; border-radius: 0 9px 9px 0;
+  background: #a78bea12; color: #dcd2f0;
+}
+.astra-message-content .astra-answer-quote p { margin: 0 0 7px; }
+.astra-message-content .astra-answer-quote p:last-child { margin-bottom: 0; }
+.astra-message-content .astra-code-block {
+  overflow: hidden; margin: 16px 0 19px;
+  border: 1px solid #ffffff20; border-radius: 11px;
+  background: #090a13; box-shadow: 0 8px 24px #0003;
+}
+.astra-message-content .astra-code-toolbar {
+  min-height: 39px; padding: 7px 11px; display: flex;
+  align-items: center; justify-content: space-between; gap: 12px;
+  border-bottom: 1px solid #ffffff17; background: #ffffff08;
+}
+.astra-message-content .astra-code-language {
+  color: #b9a7e5; font: 10px 'DM Mono', monospace; text-transform: uppercase;
+}
+.astra-message-content .astra-copy-code {
+  padding: 5px 9px; border: 1px solid #ffffff20; border-radius: 6px;
+  background: #ffffff0b; color: #ded5f3; font-size: 11px; cursor: pointer;
+}
+.astra-message-content .astra-code-block pre {
+  max-width: 100%; margin: 0; padding: 15px; overflow-x: auto;
+  color: #e8e3f4; font: 13px/1.65 'DM Mono', monospace;
+  tab-size: 2; white-space: pre;
+}
+.astra-message-content .astra-code-block code {
+  padding: 0; background: transparent; color: inherit; font: inherit;
+}
+.astra-message-content del { opacity: .75; }
+.astra-message-content hr { border: 0; border-top: 1px solid #ffffff20; margin: 20px 0; }
+.astra-message-content .katex-display { overflow-x: auto; overflow-y: hidden; padding: 8px 0; }
+@media (max-width: 560px) {
+  .astra-message-content { font-size: 14px; line-height: 1.72; }
+  .astra-message-content .astra-table-wrap table { font-size: 12px; }
+  .astra-message-content .astra-table-wrap th,
+  .astra-message-content .astra-table-wrap td { padding: 9px 10px; }
+  .astra-message-content .astra-code-block pre { font-size: 11px; }
+}
+
+/* ASTRA Answer Engine 2.1 — inline citations and safe flowchart cards */
+.astra-message-content .astra-inline-citation {
+  display:inline-block; margin:0 1px; padding:0 4px; border:1px solid #a78bea55;
+  border-radius:5px; color:#d6c4ff; background:#a78bea18; font-size:.78em;
+  font-weight:750; line-height:1.55; text-decoration:none; vertical-align:baseline;
+}
+.astra-message-content .astra-inline-citation:hover { background:#a78bea30; text-decoration:underline; }
+.astra-message-content .astra-research-sources {
+  margin:22px 0 4px; padding:13px 15px; border:1px solid #ffffff20;
+  border-radius:11px; background:#ffffff06;
+}
+.astra-message-content .astra-research-sources > strong,
+.astra-message-content .astra-diagram-heading {
+  display:block; margin-bottom:9px; color:#b9a7e5;
+  font:750 10px 'DM Mono',monospace; letter-spacing:.12em;
+}
+.astra-message-content .astra-research-sources ol { margin:0; padding-left:22px; }
+.astra-message-content .astra-research-sources li { margin:6px 0; padding-left:3px; }
+.astra-message-content .astra-research-sources a { color:inherit; text-decoration:underline; text-decoration-color:#a78bea77; text-underline-offset:3px; }
+.astra-message-content .astra-research-sources small { display:block; margin-top:2px; color:#9691a5; font-size:10px; }
+.astra-message-content .astra-diagram-card {
+  margin:17px 0 20px; padding:14px; border:1px solid #ffffff20;
+  border-radius:12px; background:linear-gradient(145deg,#171425,#10111a);
+  box-shadow:0 8px 24px #0002;
+}
+.astra-message-content .astra-diagram-graph { display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;padding:8px 0;overflow-x:auto; }
+.astra-message-content .astra-diagram-graph.is-horizontal { flex-direction:row;align-items:stretch;justify-content:center; }
+.astra-message-content .astra-diagram-layer { display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;min-width:0; }
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer { flex:1 1 0;min-width:130px;width:auto; }
+.astra-message-content .astra-diagram-layer-connector { display:flex;align-items:center;justify-content:center;flex:none;min-height:20px;color:#c5b2f1;font-size:22px;font-weight:800;line-height:1;text-shadow:0 0 12px #a78bea88; }
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector { align-self:center;padding:0 3px; }
+.astra-message-content .astra-diagram-edge {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px;
+  margin:10px auto; max-width:520px;
+}
+.astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:row; }
+.astra-message-content .astra-diagram-node {
+  display:flex; align-items:center; justify-content:center; min-height:40px;
+  width:min(100%,420px); padding:9px 13px; box-sizing:border-box;
+  border:1px solid #a78bea66; border-radius:9px; color:#f0eafa;
+  background:#a78bea18; text-align:center; font-size:.9em; font-weight:650;
+}
+.astra-message-content .astra-diagram-arrow { color:#c5b2f1; font-size:20px; line-height:1; }
+.astra-message-content .astra-diagram-loop-note {
+  display:inline-flex; align-items:center; gap:7px; margin-top:10px;
+  padding:6px 10px; border:1px solid #a78bea55; border-radius:999px;
+  color:#cdbaf4; background:#a78bea12; font-size:11px; font-weight:650;
+}
+.astra-message-content .astra-diagram-source { margin-top:12px; color:#aaa2bb; font-size:11px; }
+.astra-message-content .astra-diagram-source summary { cursor:pointer; }
+.astra-message-content .astra-diagram-source pre {
+  max-width:100%; overflow:auto; padding:10px; border-radius:7px;
+  background:#090a13; color:#e8e3f4; font:11px/1.5 'DM Mono',monospace;
+}
+body[data-theme="light"] .astra-message-content .astra-diagram-card { background:linear-gradient(145deg,#faf8ff,#f1eff8); border-color:#d8d0e8; }
+body[data-theme="light"] .astra-message-content .astra-diagram-node { color:#33294b; background:#8d70c515; border-color:#b9a6dc; }
+body[data-theme="light"] .astra-message-content .astra-diagram-arrow { color:#7354a9; }
+@media(max-width:560px) {
+  .astra-message-content .astra-diagram-graph.is-horizontal { flex-direction:column; }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer { width:100%; }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector { transform:rotate(90deg); }
+  .astra-message-content .astra-diagram-edge.is-horizontal { flex-direction:column; }
+  .astra-message-content .astra-diagram-node { width:100%; }
+}
+
+
+/* ASTRA Answer Engine 2.2 — contextual answer cards */
+.astra-message-content .astra-answer-card {
+  margin: 16px 0 19px;
+  overflow: hidden;
+  border: 1px solid #a78bea45;
+  border-radius: 12px;
+  background: linear-gradient(145deg, #a78bea12, #ffffff04);
+}
+.astra-message-content .astra-answer-card-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 7px 11px;
+  padding: 11px 14px 9px;
+  border-bottom: 1px solid #a78bea25;
+}
+.astra-message-content .astra-answer-card-label {
+  color: #b9a7e5;
+  font: 750 9px 'DM Mono', monospace;
+  letter-spacing: .13em;
+}
+.astra-message-content .astra-answer-card-header strong {
+  color: #f0eafa;
+  font-size: .96em;
+  font-weight: 720;
+}
+.astra-message-content .astra-answer-card-body { padding: 12px 14px 2px; }
+.astra-message-content .astra-answer-card-body > :first-child { margin-top: 0; }
+.astra-message-content .astra-answer-card-body > :last-child { margin-bottom: 10px; }
+.astra-message-content .astra-answer-card-definition { border-left: 3px solid #9b7ae8; }
+.astra-message-content .astra-answer-card-key { border-left: 3px solid #65b8a4; }
+.astra-message-content .astra-answer-card-example { border-left: 3px solid #77a8df; }
+.astra-message-content .astra-answer-card-steps { border-left: 3px solid #a78bea; }
+.astra-message-content .astra-answer-card-comparison { border-left: 3px solid #d0a76e; }
+.astra-message-content .astra-answer-card-warning { border-left: 3px solid #d38b76; }
+body[data-theme="light"] .astra-message-content .astra-answer-card { background: #f8f6fc; border-color: #ded5ed; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-header { border-color: #e8e0f2; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-header strong { color: #33294b; }
+body[data-theme="light"] .astra-message-content .astra-answer-card-label { color: #7354a9; }
+@media(max-width:560px) {
+  .astra-message-content .astra-answer-card { margin: 13px 0 16px; border-radius: 10px; }
+  .astra-message-content .astra-answer-card-header { padding: 10px 12px 8px; }
+  .astra-message-content .astra-answer-card-body { padding: 10px 12px 1px; }
+}
+
+
+/* Premium answer presentation: responsive tables and softly illuminated cards. */
+.astra-message-content .astra-answer-card {
+  position:relative; isolation:isolate;
+  border:1px solid rgba(164,132,255,.72);
+  box-shadow:0 0 0 1px rgba(145,111,255,.07),0 0 24px rgba(132,91,255,.34),inset 0 0 22px rgba(132,91,255,.045);
+  transition:box-shadow .22s ease,border-color .22s ease;
+}
+.astra-message-content .astra-answer-card::after {
+  content:"";position:absolute;inset:-1px;border-radius:inherit;pointer-events:none;
+  box-shadow:0 0 32px rgba(147,112,255,.28);opacity:.9;z-index:-1;
+}
+.astra-message-content .astra-context-card:hover {
+  border-color:rgba(180,153,255,.58);
+  box-shadow:0 0 0 1px rgba(145,111,255,.12),0 0 26px rgba(132,91,255,.23),inset 0 0 24px rgba(132,91,255,.06);
+}
+.astra-message-content .astra-diagram-card {
+  border-color:rgba(153,124,255,.38);
+  box-shadow:0 0 24px rgba(126,92,255,.16),inset 0 0 30px rgba(126,92,255,.055);
+}
+.astra-message-content .astra-diagram-graph {display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:12px 4px;}
+.astra-message-content .astra-diagram-graph.is-horizontal {flex-direction:row;align-items:stretch;overflow-x:auto;}
+.astra-message-content .astra-diagram-layer {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:10px;min-width:0;}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {flex:1 0 150px;flex-direction:column;justify-content:center;}
+.astra-message-content .astra-diagram-layer-connector {align-self:center;color:#bca6ff;font-size:21px;line-height:1.1;text-shadow:0 0 12px rgba(157,125,255,.65);}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector {display:flex;align-items:center;}
+.astra-message-content .astra-diagram-node {width:auto;min-width:min(180px,100%);max-width:100%;margin:0;padding:11px 15px;overflow-wrap:anywhere;text-align:center;box-shadow:0 0 13px rgba(135,105,255,.12),inset 0 0 12px rgba(135,105,255,.055);}
+.astra-message-content .astra-diagram-relations {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:7px;margin-top:8px;}
+.astra-message-content .astra-diagram-relations-title {grid-column:1/-1;color:#aaa0c4;font-size:10px;letter-spacing:.12em;font-weight:700;}
+.astra-message-content .astra-diagram-relation {min-width:0;padding:7px 10px;border:1px solid rgba(160,135,220,.2);border-radius:9px;background:rgba(135,105,255,.055);font-size:12px;overflow-wrap:anywhere;}
+.astra-message-content .astra-table-wrap {max-width:100%;width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:thin;border-radius:12px;}
+.astra-message-content .astra-table-wrap table {width:100%;min-width:0;table-layout:auto;border-collapse:separate;border-spacing:0;}
+.astra-message-content .astra-table-wrap th,.astra-message-content .astra-table-wrap td {white-space:normal;overflow-wrap:anywhere;word-break:normal;min-width:92px;max-width:360px;vertical-align:top;line-height:1.55;}
+.astra-message-content .astra-table-wrap th:first-child,.astra-message-content .astra-table-wrap td:first-child {min-width:110px;}
+body[data-theme="light"] .astra-message-content .astra-context-card {border-color:rgba(111,78,184,.28);box-shadow:0 0 17px rgba(115,83,190,.11),inset 0 0 18px rgba(115,83,190,.035);}
+@media(max-width:560px) {
+ .astra-message-content .astra-table-wrap th,.astra-message-content .astra-table-wrap td {min-width:82px;max-width:220px;padding:8px 9px;font-size:11px;}
+ .astra-message-content .astra-diagram-graph.is-horizontal {flex-direction:column;overflow-x:visible;}
+ .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {flex-direction:row;flex-wrap:wrap;}
+ .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer-connector {transform:rotate(90deg);}
+}
+@media(prefers-reduced-motion:reduce) {.astra-message-content .astra-context-card {transition:none;}}
+
+
+/* Flowchart labels: visible spacing, readable wrapping, and compact nodes. */
+.astra-message-content .astra-diagram-node {
+  white-space: normal;
+  word-spacing: .18em;
+  letter-spacing: .015em;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+  word-break: normal;
+  hyphens: manual;
+  text-align: center;
+}
+.astra-message-content .astra-diagram-layer { gap: 12px; }
+.astra-message-content .astra-diagram-graph { gap: 9px; }
+
+/* Flowchart label legibility: preserve real word spacing and give labels room. */
+.astra-message-content .astra-diagram-node {
+  box-sizing: border-box;
+  min-width: min(210px, 100%);
+  max-width: min(340px, 100%);
+  min-height: 48px;
+  padding: 12px 20px;
+  white-space: normal;
+  word-spacing: .12em;
+  letter-spacing: .01em;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: break-word;
+  word-break: normal;
+  hyphens: auto;
+  text-wrap: pretty;
+  flex: 0 1 auto;
+}
+.astra-message-content .astra-diagram-layer {
+  gap: 12px;
+  padding-inline: 6px;
+}
+.astra-message-content .astra-diagram-graph {
+  gap: 10px;
+  padding: 14px 8px;
+}
+.astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {
+  min-width: 190px;
+}
+@media (max-width: 560px) {
+  .astra-message-content .astra-diagram-node {
+    min-width: min(190px, 100%);
+    max-width: 100%;
+    padding: 11px 16px;
+    word-spacing: .1em;
+  }
+  .astra-message-content .astra-diagram-graph.is-horizontal .astra-diagram-layer {
+    min-width: 0;
+  }
+}
+
+
+/* Photosynthesis reactants are shown as an explicit combined input. */
+.astra-message-content .astra-diagram-reactant-group {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  justify-content:center;
+  gap:10px;
+  width:100%;
+  min-width:0;
+}
+.astra-message-content .astra-diagram-plus {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  flex:0 0 30px;
+  width:30px;
+  height:30px;
+  border-radius:50%;
+  color:#fff;
+  background:linear-gradient(135deg,#8c6cf0,#5e49bd);
+  box-shadow:0 0 16px rgba(145,112,255,.42);
+  font-size:22px;
+  font-weight:850;
+  line-height:1;
+}
+
+/* General Mermaid edge-label chips and semantic input-combination operators. */
+.astra-message-content .astra-diagram-edge-labels { display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:7px;width:100%;margin-top:2px; }
+.astra-message-content .astra-diagram-edge-label { display:inline-flex;align-items:center;justify-content:center;padding:3px 10px;border:1px solid rgba(167,139,250,.42);border-radius:999px;background:rgba(139,92,246,.12);color:inherit;font-size:12px;font-weight:650;line-height:1.35;text-align:center; }
+.astra-message-content .astra-diagram-reactant-group { flex-wrap:wrap; }
+
+
+/* ASTRA Answer Engine 3.0 — resilient message sizing and readable rich content */
+.astra-message { min-width:0; max-width:min(88%,100%); box-sizing:border-box; }
+.astra-message-content {
+  min-width:0; max-width:100%; white-space:normal; overflow-wrap:anywhere;
+  word-break:normal; line-height:1.75;
+}
+.astra-message-content > *,
+.astra-message-content .astra-answer-card,
+.astra-message-content .astra-table-wrap,
+.astra-message-content .astra-code-block {
+  min-width:0; max-width:100%; box-sizing:border-box;
+}
+.astra-message-content pre,
+.astra-message-content .astra-code-block pre {
+  max-width:100%; overflow-x:auto; white-space:pre; overflow-wrap:normal;
+}
+.astra-message-content .katex-display {
+  display:block; max-width:100%; overflow-x:auto; overflow-y:hidden; padding:10px 2px 14px;
+}
+.astra-message-content .katex { white-space:nowrap; }
+.astra-message-content img,
+.astra-message-content video,
+.astra-message-content iframe { max-width:100%; }
+.astra-reaction-strip { flex-wrap:wrap; min-width:0; }
+@media (max-width:640px) { .astra-message { max-width:96%; padding:16px; } }
+
+
+/* ASTRA research sources: native disclosure with an icon-only expand affordance. */
+.astra-message-content .astra-research-sources {
+  display:block; margin:16px 0 2px; padding-top:10px;
+  border-top:1px solid rgba(167,139,250,.22); color:inherit;
+}
+.astra-message-content .astra-research-sources-toggle {
+  display:flex; align-items:center; justify-content:space-between; gap:12px;
+  width:100%; padding:3px 2px; color:#b9a7e5;
+  font:750 10px 'DM Mono',monospace; letter-spacing:.12em;
+  cursor:pointer; list-style:none; user-select:none;
+}
+.astra-message-content .astra-research-sources-toggle::-webkit-details-marker { display:none; }
+.astra-message-content .astra-sources-chevron {
+  flex:0 0 8px; width:8px; height:8px; margin-right:4px;
+  border-right:1.8px solid currentColor; border-bottom:1.8px solid currentColor;
+  transform:rotate(45deg) translateY(-2px); transition:transform .18s ease;
+}
+.astra-message-content .astra-research-sources[open] .astra-sources-chevron {
+  transform:rotate(225deg) translate(-1px,-1px);
+}
+.astra-message-content .astra-research-sources-list {
+  margin:9px 0 0; padding:0 0 0 23px; display:grid; gap:8px;
+}
+.astra-message-content .astra-research-sources-list li { padding-left:3px; overflow-wrap:anywhere; }
+.astra-message-content .astra-research-sources-list a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
+.astra-message-content .astra-research-sources-list small {
+  display:block; margin-top:2px; opacity:.62; font-size:10px;
+}
+.astra-message-content .astra-math-display { max-width:100%; overflow-x:auto; overflow-y:hidden; }
+.astra-message-content .astra-math-inline { display:inline; }
+body[data-theme="light"] .astra-message-content .astra-research-sources-toggle { color:#7354a9; }
+@media(prefers-reduced-motion:reduce) {
+  .astra-message-content .astra-sources-chevron { transition:none; }
+}
+
+
+/* ASTRA Universal Answer Layout — balanced rhythm without forcing one template. */
+.astra-message-content {
+  min-width: 0;
+  max-width: 100%;
+  text-align: start;
+  line-height: 1.72;
+  overflow-wrap: anywhere;
+}
+.astra-message-content > :first-child { margin-top: 0; }
+.astra-message-content > :last-child { margin-bottom: 0; }
+.astra-message-content .astra-answer-heading {
+  max-width: 100%;
+  text-wrap: balance;
+  margin-block: 1.45em .55em;
+}
+.astra-message-content p {
+  max-width: 76ch;
+  margin-block: 0 .9em;
+}
+.astra-message-content ul,
+.astra-message-content ol {
+  padding-inline-start: 1.55em;
+  margin-block: .65em 1.05em;
+}
+.astra-message-content li { padding-inline-start: .16em; margin-block: .32em; }
+.astra-message-content .astra-table-wrap { margin-block: 1.1em 1.35em; }
+.astra-message-content blockquote { margin: 1em 0; }
+.astra-message-content pre { max-width: 100%; overflow-x: auto; }
+.astra-message-content .katex-display { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+@media (max-width: 560px) {
+  .astra-message-content { line-height: 1.68; }
+  .astra-message-content .astra-answer-heading { text-wrap: pretty; }
+}
+
+
+/* Compact, content-led takeaway cards. */
+.astra-message-content .astra-answer-card { margin: 12px 0 15px; }
+.astra-message-content .astra-answer-card-header { min-height: 0; padding: 9px 13px; }
+.astra-message-content .astra-answer-card-body { padding: 10px 13px 1px; }
+.astra-message-content .astra-answer-card-body > :last-child { margin-bottom: 8px; }
+.astra-message-content .astra-answer-card-body:empty { display: none; }
+.astra-message-content .astra-answer-card:has(.astra-answer-card-body:empty) .astra-answer-card-header { border-bottom: 0; }
+
+
+/* ASTRA expressive reactions: visible, lively built-in sticker treatment */
+.astra-reaction-sticker-glyph { animation: astra-sticker-pop 1.8s ease-in-out infinite; transform-origin:center; }
+.astra-reaction-sticker { animation: astra-sticker-float 2.8s ease-in-out infinite; }
+@keyframes astra-sticker-pop { 0%,100% { transform:scale(1) rotate(0); } 50% { transform:scale(1.12) rotate(-5deg); } }
+@keyframes astra-sticker-float { 0%,100% { translate:0 0; } 50% { translate:0 -2px; } }
+@media(prefers-reduced-motion:reduce) { .astra-reaction-sticker-glyph,.astra-reaction-sticker { animation:none; } }
+
+
+/* Explicitly approved Google draft and Calendar actions. */
+.astra-google-write-tools { display:grid; gap:14px; margin-top:16px; padding-top:14px; border-top:1px solid rgba(167,139,250,.22); }
+.astra-google-write-tools h4 { margin:0; font-size:11px; letter-spacing:.12em; }
+.astra-google-write-card { display:grid; gap:9px; padding:13px; border:1px solid rgba(167,139,250,.2); border-radius:12px; }
+.astra-google-write-card h5 { margin:0; font-size:13px; }
+.astra-google-write-card label { display:grid; gap:5px; font-size:11px; }
+.astra-google-write-card input,.astra-google-write-card textarea {
+  width:100%; min-width:0; padding:9px 10px; border:1px solid rgba(167,139,250,.28);
+  border-radius:8px; background:rgba(10,10,25,.5); color:inherit; font:inherit;
+}
+.astra-google-write-card textarea { resize:vertical; }
+.astra-google-write-card button { justify-self:start; }

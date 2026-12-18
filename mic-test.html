@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ASTRA Microphone Diagnostics</title>
+<style>
+:root{color-scheme:dark;--bg:#090714;--panel:#151126;--line:#342653;--purple:#a78bfa;--muted:#b8b0ca}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#25154a 0,transparent 55%),var(--bg);color:#f5f1ff;font:16px system-ui,sans-serif;padding:24px 16px 48px}
+main{max-width:650px;margin:auto}h1{font-size:27px;margin:0 0 8px}.sub{color:var(--muted);line-height:1.5}
+.panel{background:#151126;border:1px solid var(--line);border-radius:16px;padding:17px;margin:16px 0}
+.status{padding:12px;border-radius:10px;background:#0d0a18;color:#d8cdf5;min-height:46px;overflow-wrap:anywhere}
+button{background:#7045bd;color:white;border:0;border-radius:11px;padding:13px 16px;font-weight:650;font-size:15px;margin:6px 5px 0 0}
+button.secondary{background:#302447}button:disabled{opacity:.45}
+small{color:var(--muted)}.heard{font-size:18px;min-height:54px;overflow-wrap:anywhere}.good{color:#86efac}.bad{color:#fca5a5}
+</style></head>
+<body><main>
+<h1>ASTRA · Microphone Diagnostics</h1>
+<p class="sub">A temporary browser test to isolate microphone access, speech recognition, wake-phrase matching and spoken output. Audio is not uploaded or recorded by this page.</p>
+<section class="panel"><h2>1 · Microphone permission</h2><p class="sub">Tap once to request microphone access and check whether the browser receives live audio.</p><button id="micStart">Test microphone</button><button id="micStop" class="secondary" disabled>Stop mic</button><div id="micStatus" class="status" role="status">Not tested</div></section>
+<section class="panel"><h2>2 · Speech recognition</h2><p class="sub">This uses the browser's speech recognition support. Speak normally; try “Hey ASTRA”.</p><button id="speechStart">Start speech test</button><button id="speechStop" class="secondary" disabled>Stop listening</button><div id="speechStatus" class="status">Not started</div><p><small>Recognized text:</small></p><div id="heard" class="heard">—</div><div id="wakeStatus" class="status">Wake phrase: not tested</div></section>
+<section class="panel"><h2>3 · Spoken output</h2><p class="sub">Checks whether your browser can speak an ASTRA test response.</p><button id="speak">Speak test response</button><div id="speakStatus" class="status">Not tested</div></section>
+<p class="sub"><strong>Important:</strong> This page tests browser capabilities only. It cannot verify Android background listening or the native orb service.</p>
+</main>
+<script>
+(()=> {
+ const $=id=>document.getElementById(id);
+ let stream=null,recognition=null,active=false;
+ const set=(id,msg)=>$(id).textContent=msg;
+ $('micStart').onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true});const tracks=stream.getAudioTracks();set('micStatus','PASS — microphone opened: '+(tracks[0]?.label||'audio input')+'. Audio stays on this device.');$('micStatus').className='status good';$('micStart').disabled=true;$('micStop').disabled=false;}
+  catch(e){set('micStatus','FAIL — '+e.name+': '+e.message);$('micStatus').className='status bad';}
+ };
+ $('micStop').onclick=()=>{stream?.getTracks().forEach(t=>t.stop());stream=null;set('micStatus','Microphone stopped.');$('micStart').disabled=false;$('micStop').disabled=true;};
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){set('speechStatus','UNSUPPORTED — this browser does not expose SpeechRecognition. Try Chrome on Android.');$('speechStart').disabled=true;}
+ $('speechStart').onclick=()=>{
+  if(!SR)return;
+  try{recognition=new SR();recognition.lang='en-IN';recognition.continuous=true;recognition.interimResults=true;active=true;
+   recognition.onstart=()=>{set('speechStatus','Listening — speak now.');$('speechStart').disabled=true;$('speechStop').disabled=false;};
+   recognition.onresult=e=>{let text='';for(let i=e.resultIndex;i<e.results.length;i++)text+=e.results[i][0].transcript+' ';set('heard',text.trim());if(/\b(hey\s+)?astra\b/i.test(text)){set('wakeStatus','PASS — wake phrase matched: '+text.trim());$('wakeStatus').className='status good';}else{set('wakeStatus','Listening for “Hey ASTRA”…');}};
+   recognition.onerror=e=>{set('speechStatus','ERROR — '+e.error);$('speechStatus').className='status bad';};
+   recognition.onend=()=>{active=false;$('speechStart').disabled=false;$('speechStop').disabled=true;if(!$('speechStatus').textContent.startsWith('ERROR'))set('speechStatus','Recognition ended.');};
+   recognition.start();
+  }catch(e){set('speechStatus','FAILED TO START — '+e.name+': '+e.message);$('speechStatus').className='status bad';}
+ };
+ $('speechStop').onclick=()=>{if(recognition&&active)recognition.stop();};
+ $('speak').onclick=()=>{if(!('speechSynthesis'in window)){set('speakStatus','UNSUPPORTED — speech synthesis unavailable.');return;}speechSynthesis.cancel();let u=new SpeechSynthesisUtterance('Hello. ASTRA voice output test successful.');u.lang='en-IN';u.onend=()=>set('speakStatus','PASS — browser finished speaking.');u.onerror=e=>set('speakStatus','ERROR — '+e.error);speechSynthesis.speak(u);set('speakStatus','Speaking test response…');};
+ if(!window.isSecureContext)set('micStatus','BLOCKED — this page is not in a secure context. Open it through HTTPS.');
+ if(!navigator.mediaDevices?.getUserMedia){$('micStart').disabled=true;set('micStatus','UNSUPPORTED — getUserMedia is unavailable in this browser/context.');}
+})();
+</script></body></html>

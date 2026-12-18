@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d18">
+  <meta name="description" content="View files saved in your device's ASTRA Storage Bank.">
+  <title>ASTRA Storage Bank · Your files</title>
+  <link rel="stylesheet" href="./cloud.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <a class="brand" href="./" aria-label="ASTRA Storage Bank home"><span class="mark">A</span><span>ASTRA <small>STORAGE BANK</small></span></a>
+      <div class="nav-label">ON THIS DEVICE</div>
+      <a class="nav active" href="#files">▤ <span>Saved files</span></a>
+      <a class="nav" href="#usage">◴ <span>Storage usage</span></a>
+      <div class="side-note"><span class="secure-dot"></span> Device-local storage</div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <div><div class="eyebrow">ASTRALORE · LOCAL STORAGE</div><h1>Your files, in one place.</h1><p>ASTRA reads the folders connected from ASTRA Chat on this same website.</p></div>
+      </header>
+      <section id="local-bank" class="panel files-panel local-bank-panel">
+        <div class="files-head">
+          <div><div class="eyebrow">ON THIS DEVICE · LOCAL STORAGE BANK</div><h2>ASTRA Storage Bank</h2><p>Files saved automatically from ASTRA Chat to your device.</p></div>
+          <div class="local-bank-actions"><button id="local-bank-refresh" class="outline-btn" type="button">Refresh</button></div>
+        </div>
+        <div id="usage" class="local-bank-meter">
+          <div class="usage-numbers"><strong id="local-bank-used">—</strong><span>used of 2 GB logical quota</span></div>
+          <div class="meter"><span id="local-bank-meter-fill"></span></div>
+          <div class="usage-foot"><span id="local-bank-remaining">Checking your connected folder…</span><strong id="local-bank-percent">—</strong></div>
+        </div>
+        <p id="local-bank-status" class="upload-status" role="status" aria-live="polite">Restoring the folder permission already granted in ASTRA Chat…</p>
+        <div id="files" class="table-head local-bank-table-head"><span>FILE</span><span>SIZE</span><span>LOCATION</span></div>
+        <div id="local-bank-files" class="file-list"><div class="empty">Loading your locally saved files…</div></div>
+        <p class="privacy-note">The primary and backup folders are stored on this device. Backup files are not counted twice. The 2 GB value is a logical quota, not guaranteed free disk space. If browser permission has expired, reconnect once in ASTRA Chat on this exact website; this page will not ask you to pick a folder again.</p>
+      </section>
+      <footer>ASTRA STORAGE BANK <span>·</span> DEVICE-LOCAL FILES</footer>
+    </main>
+  </div>
+  <script src="./local-storage-bank.js?v=2.1"></script>
+</body>
+</html>

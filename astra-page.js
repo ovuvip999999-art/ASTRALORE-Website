@@ -1,0 +1,3705 @@
+
+/* ASTRA V15 — Dedicated AI page */
+(() => {
+  const form = document.getElementById("astraForm");
+  const input = document.getElementById("astraInput");
+  const charCount = document.getElementById("astraCharCount");
+  const MAX_USER_MESSAGE_CHARS = 80000;
+  if (input) input.maxLength = MAX_USER_MESSAGE_CHARS;
+  const chat = document.getElementById("astraChat");
+  const welcome = document.getElementById("astraWelcome");
+  const suggestions = document.getElementById("astraSuggestions");
+  const status = document.getElementById("astraStatus");
+  const newChat = document.getElementById("newChat");
+  const documentEditorButton = document.getElementById("astraDocumentEditorButton");
+
+  const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
+  const logsDialog = document.getElementById("astraLogsDialog");
+  const logsList = document.getElementById("astraLogsList");
+  const logsNotice = document.getElementById("astraLogsNotice");
+  const logsClearButton = document.getElementById("astraLogsClear");
+  let currentActivityItems = [];
+  let currentLogId = null;
+
+  function readAstraLogs() {
+    try {
+      const value = JSON.parse(localStorage.getItem(ASTRA_LOGS_KEY) || "[]");
+      return Array.isArray(value) ? value.slice(0, 100) : [];
+    } catch { return []; }
+  }
+
+  function saveAstraLog(record) {
+    const logs = readAstraLogs();
+    logs.unshift(record);
+    try { localStorage.setItem(ASTRA_LOGS_KEY, JSON.stringify(logs.slice(0, 100))); }
+    catch (error) { console.warn("ASTRA logs could not be saved", error); }
+  }
+
+  function safeLogItems(items) {
+    if (!Array.isArray(items)) return [];
+    return items.slice(0, 30).map(item => ({
+      tool: String(item?.tool || "unknown").slice(0, 80),
+      status: item?.status === "completed" ? "completed" : "unavailable",
+      query: typeof item?.query === "string" ? item.query.slice(0, 800) : "",
+      resultCount: Number.isInteger(item?.resultCount) ? item.resultCount : null,
+      reason: typeof item?.reason === "string" ? item.reason.slice(0, 80) : "",
+      providers: item?.providers && typeof item.providers === "object"
+        ? Object.fromEntries(Object.entries(item.providers).slice(0, 8).map(([key,value]) => [String(key).slice(0,50),String(value).slice(0,60)]))
+        : null,
+      sources: Array.isArray(item?.sources) ? item.sources.slice(0, 12).map(source => ({
+        title: String(source?.title || "Source").slice(0, 180),
+        url: String(source?.url || "").slice(0, 2000),
+        provider: String(source?.provider || "").slice(0, 60)
+      })) : []
+    }));
+  }
+
+  function openAstraLogs(logId = null) {
+    if (!logsDialog || !logsList) return;
+    currentLogId = logId;
+    renderAstraLogs();
+    if (!logsDialog.open) logsDialog.showModal();
+  }
+
+  function renderAstraLogs() {
+    if (!logsList) return;
+    logsList.replaceChildren();
+    const allLogs = readAstraLogs();
+    const logs = currentLogId ? allLogs.filter(log => log.id === currentLogId) : allLogs;
+    if (!logs.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = currentLogId ? "No saved log is available for this response." : "No activity logs saved yet. Tool activity will appear here after ASTRA responds.";
+      logsList.appendChild(empty);
+      return;
+    }
+    logs.forEach(log => {
+      const card = document.createElement("article");
+      card.className = "astra-log-card";
+      const head = document.createElement("div");
+      head.className = "astra-log-card-head";
+      const date = document.createElement("strong");
+      date.textContent = new Date(log.createdAt).toLocaleString();
+      const timing = document.createElement("small");
+      timing.textContent = Number.isFinite(log.totalResponseMs) ? (log.totalResponseMs / 1000).toFixed(2) + "s response" : "Response timing unavailable";
+      head.append(date, timing);
+      card.appendChild(head);
+      const prompt = document.createElement("p");
+      prompt.className = "astra-log-prompt";
+      prompt.textContent = log.prompt || "No prompt saved";
+      card.appendChild(prompt);
+      if (log.error) { const error=document.createElement("small"); error.className="astra-log-error"; error.textContent="Request error: "+log.error; card.appendChild(error); }
+      (Array.isArray(log.items) ? log.items : []).forEach(item => {
+        const row = document.createElement("section");
+        row.className = "astra-log-item";
+        const label = document.createElement("strong");
+        const names = {web_search:"Web Search",calculator:"Calculator",text_analyze:"Text Analysis",gmail_search:"Gmail",calendar_events:"Google Calendar",github_repo_search:"GitHub Repository Search",github_repo_details:"GitHub Repository Details"};
+        label.textContent = (names[item.tool] || item.tool || "Tool") + " · " + (item.status || "unknown");
+        row.appendChild(label);
+        if (item.query) { const query=document.createElement("small"); query.textContent="Query: "+item.query; row.appendChild(query); }
+        if (Number.isInteger(item.resultCount)) { const count=document.createElement("small"); count.textContent=item.resultCount+" source(s) returned"; row.appendChild(count); }
+        if (item.reason) { const reason=document.createElement("small"); reason.textContent="Reason: "+item.reason; row.appendChild(reason); }
+        if (item.providers) { const providers=document.createElement("small"); providers.textContent="Providers: "+Object.entries(item.providers).map(([key,value])=>key+" "+value).join(" · "); row.appendChild(providers); }
+        (Array.isArray(item.sources)?item.sources:[]).forEach(source=>{
+          let url; try { url=new URL(source.url); } catch { return; }
+          if (!["https:","http:"].includes(url.protocol)) return;
+          const link=document.createElement("a"); link.href=url.href; link.target="_blank"; link.rel="noopener noreferrer"; link.textContent=source.title || "Source"; row.appendChild(link);
+        });
+        card.appendChild(row);
+      });
+      if (!log.items?.length) { const none=document.createElement("small"); none.textContent="No external tools were used for this answer."; card.appendChild(none); }
+      logsList.appendChild(card);
+    });
+  }
+
+  logsClearButton?.addEventListener("click", () => {
+    if (!window.confirm("Delete all saved ASTRA activity logs from this browser?")) return;
+    try { localStorage.removeItem(ASTRA_LOGS_KEY); } catch {}
+    currentLogId = null;
+    renderAstraLogs();
+    if (logsNotice) logsNotice.textContent = "Saved logs cleared from this browser.";
+  });
+
+
+  const API_URL = typeof window.ASTRA_API_URL === "string"
+    ? window.ASTRA_API_URL.trim()
+    : "";
+
+  if (!form || !input || !chat) return;
+
+  document.addEventListener("astra:voice-transcript", event => {
+    const transcript = typeof event.detail?.transcript === "string" ? event.detail.transcript.trim() : "";
+    if (!transcript) return;
+    if (busy) {
+      queuedVoiceTranscript = transcript;
+      return;
+    }
+    input.value = transcript;
+    send(transcript);
+  });
+
+  if (window.ASTRAMemory) window.ASTRAMemory.ensureConversation();
+  let history = window.ASTRAMemory ? window.ASTRAMemory.getCurrentMessages() : [];
+  let cloudConversation = null;
+  let cloudReady = false;
+  let cloudInitPromise = null;
+  let busy = false;
+  let activeRequestController = null;
+  let queuedVoiceTranscript = "";
+  let activeAttachment = null;
+  let currentDocument = null;
+  let signedIn = document.body.dataset.authenticated === "true";
+  async function initializeCloudArchive() {
+    if (!window.ASTRACloud || !window.ASTRASupabase) return;
+    if (cloudInitPromise) return cloudInitPromise;
+    cloudInitPromise = (async () => {
+      try {
+        const user = await window.ASTRACloud.requireUser();
+        signedIn = true;
+        const conversations = await window.ASTRACloud.listConversations();
+        cloudConversation = conversations[0] || await window.ASTRACloud.createConversation("New conversation");
+        history = await window.ASTRACloud.loadMessages(cloudConversation.id);
+        cloudReady = true;
+        chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+        history.slice(-100).forEach((item, offset) => {
+          const index = history.length - Math.min(history.length, 100) + offset;
+          renderStoredMessage(item, index);
+        });
+        if (welcome) welcome.hidden = history.length > 0;
+        await refreshCloudArchive();
+        if (status) status.textContent = "CLOUD SYNC · " + (user.email || "SIGNED IN");
+      } catch (error) {
+        cloudReady = false;
+        if (status) status.textContent = "LOCAL MODE · " + (error.message || "CLOUD UNAVAILABLE");
+      } finally {
+        cloudInitPromise = null;
+      }
+    })();
+    return cloudInitPromise;
+  }
+
+  function createArchiveRow(item, isCloud) {
+    const row = document.createElement("div");
+    row.className = "archive-row";
+    row.dataset.rowId = item.id;
+    const open = document.createElement("button");
+    open.type = "button";
+    open.className = "archive-conversation" + ((isCloud ? item.id === cloudConversation?.id : item.id === window.ASTRAMemory?.getCurrentConversationId()) ? " active" : "");
+    if (isCloud) open.dataset.cloudConversationId = item.id;
+    else open.dataset.conversationId = item.id;
+    const title = document.createElement("span");
+    title.className = "archive-conversation-title";
+    title.textContent = item.title || "Conversation";
+    const meta = document.createElement("small");
+    meta.textContent = new Date(isCloud ? item.updated_at : item.updatedAt).toLocaleDateString();
+    open.append(title, meta);
+    const more = document.createElement("button");
+    more.type = "button";
+    more.className = "archive-more";
+    more.textContent = "⋯";
+    more.setAttribute("aria-label", "Conversation options");
+    more.setAttribute("aria-expanded", "false");
+    const menu = document.createElement("div");
+    menu.className = "archive-menu";
+    menu.hidden = true;
+    [["edit","Rename"],["share","Share"],["delete","Delete"]].forEach(([action,label]) => {
+      const option = document.createElement("button");
+      option.type = "button";
+      option.dataset.chatAction = action;
+      option.dataset.chatId = item.id;
+      option.dataset.cloud = isCloud ? "true" : "false";
+      option.textContent = label;
+      if (action === "delete") option.className = "archive-menu-danger";
+      menu.appendChild(option);
+    });
+    more.addEventListener("click", event => {
+      event.stopPropagation();
+      const willOpen = menu.hidden;
+      archiveList.querySelectorAll(".archive-menu").forEach(node => { node.hidden = true; });
+      archiveList.querySelectorAll(".archive-more").forEach(node => node.setAttribute("aria-expanded","false"));
+      menu.hidden = !willOpen;
+      more.setAttribute("aria-expanded", willOpen ? "true" : "false");
+    });
+    row.append(open, more, menu);
+    return row;
+  }
+
+  async function refreshCloudArchive() {
+    if (!cloudReady || !window.ASTRACloud) return;
+    const query = archiveSearch ? archiveSearch.value.trim() : "";
+    const conversations = await window.ASTRACloud.listConversations();
+    archiveList.replaceChildren();
+    const matching = query
+      ? await window.ASTRACloud.searchMessages(query)
+      : [];
+    const ids = query ? [...new Set(matching.map(item => item.conversation_id))] : conversations.map(item => item.id);
+    const shown = conversations.filter(item => ids.includes(item.id));
+    if (!shown.length) {
+      const empty = document.createElement("p");
+      empty.className = "archive-empty";
+      empty.textContent = query ? "No matching conversations." : "Your cloud conversations will appear here.";
+      archiveList.appendChild(empty);
+      return;
+    }
+    shown.forEach(item => archiveList.appendChild(createArchiveRow(item, true)));
+  }
+
+  function appendInline(parent, text) {
+    const pattern = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|\*\*(.+?)\*\*|~~(.+?)~~|\*(.+?)\*|`([^`]+)`/g;
+    const source = String(text);
+    let lastIndex = 0;
+    let match;
+    while ((match = pattern.exec(source)) !== null) {
+      parent.appendChild(document.createTextNode(source.slice(lastIndex, match.index)));
+      if (match[1] && match[2]) {
+        try {
+          const url = new URL(match[2]);
+          if (url.protocol === "https:" || url.protocol === "http:") {
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.textContent = match[1];
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
+            parent.appendChild(link);
+          } else parent.appendChild(document.createTextNode(match[0]));
+        } catch { parent.appendChild(document.createTextNode(match[0])); }
+      } else if (match[3]) {
+        const strong = document.createElement("strong");
+        strong.textContent = match[3];
+        parent.appendChild(strong);
+      } else if (match[4]) {
+        const deleted = document.createElement("del");
+        deleted.textContent = match[4];
+        parent.appendChild(deleted);
+      } else if (match[5]) {
+        const italic = document.createElement("em");
+        italic.textContent = match[5];
+        parent.appendChild(italic);
+      } else if (match[6]) {
+        const code = document.createElement("code");
+        code.textContent = match[6];
+        parent.appendChild(code);
+      }
+      lastIndex = pattern.lastIndex;
+    }
+    parent.appendChild(document.createTextNode(source.slice(lastIndex)));
+  }
+
+  function normalizeFlowchartLabel(value) {
+    let label = String(value || "")
+      .replace(/<br\s*\/?\s*>/gi, " ")
+      .replace(/&nbsp;|&#160;/gi, " ")
+      .replace(/&amp;/gi, "&")
+      .replace(/&quot;/gi, '"')
+      .replace(/&#39;|&apos;/gi, "'")
+      .replace(/([a-z])([A-Z])/g, "$1 $2")
+      .replace(/([A-Z])([A-Z][a-z])/g, "$1 $2")
+      .replace(/([A-Za-z])([0-9])/g, "$1 $2")
+      .replace(/([0-9])([A-Za-z])/g, "$1 $2")
+      .replace(/[_]+/g, " ")
+      .replace(/\s*[-–—]\s*/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+
+    // Split common biology terms even when the model emits one glued token,
+    // e.g. "SunlightWaterCO2" or "ChlorophyllinThylakoids".
+    const vocabulary = [
+      "photosynthesis", "sunlight", "light", "energy", "water", "carbon", "dioxide",
+      "chlorophyll", "thylakoids", "stroma", "glucose", "oxygen", "released",
+      "produced", "absorbed", "used", "lightdependent", "reaction", "reactions",
+      "calvin", "cycle", "atp", "nadph", "nadp", "adp", "co2", "h2o", "o2", "phosphate", "molecules",
+      "plant", "leaf", "green", "pigment", "converted", "chemical", "stored"
+    ].sort((a, b) => b.length - a.length);
+    const vocabularyPattern = new RegExp("(" + vocabulary.join("|") + ")", "gi");
+    label = label.replace(/^[A-Za-z0-9]+$/, token => {
+      const parts = token.match(vocabularyPattern);
+      if (!parts || parts.join("").toLowerCase() !== token.toLowerCase()) return token;
+      return parts.join(" ");
+    });
+
+    // Restore standard chemical notation after tokenization.
+    label = label
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\bNAD\s*P\s*H\b/gi, "NADPH")
+      .replace(/\bNAD\s*P\b/gi, "NADP")
+      .replace(/\bA\s*T\s*P\b/gi, "ATP")
+      .replace(/\bA\s*D\s*P\b/gi, "ADP");
+
+    const phrases = [
+      [/sunlight\s*energy/gi, "Sunlight"],
+      [/water\s*H₂O/gi, "Water (H₂O)"],
+      [/carbon\s*dioxide\s*CO₂/gi, "Carbon Dioxide (CO₂)"],
+      [/chlorophyll\s*in\s*thylakoids/gi, "Chlorophyll in Thylakoids"],
+      [/oxygen\s*O₂\s*released/gi, "Oxygen (O₂) released"]
+    ];
+    for (const [pattern, phrase] of phrases) label = label.replace(pattern, phrase);
+    return label.replace(/\s+/g, " ").trim();
+  }
+
+  function renderMermaidDiagram(container, source) {
+    const lines = String(source || "").split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+    const header = lines[0]?.match(/^(?:flowchart|graph)\s+(TD|TB|LR|RL)$/i);
+    if (!header) return false;
+    const nodes = new Map(), edges = [];
+    // Support labeled Mermaid arrows such as A -->|mitosis| B.
+    const edgePattern = /^([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?\s*(?:-->|---|-.->)\s*(?:\|([^|]*)\|\s*)?([A-Za-z][\w-]*)(?:\[([^\]]+)\]|\{([^}]+)\}|\(([^)]+)\))?$/;
+    for (const line of lines.slice(1)) {
+      const match = line.match(edgePattern);
+      if (!match) continue;
+      const from = match[1], to = match[6], edgeLabel = String(match[5] || "").trim();
+      if (!nodes.has(from)) nodes.set(from, match[2] || match[3] || match[4] || from);
+      if (!nodes.has(to)) nodes.set(to, match[7] || match[8] || match[9] || to);
+      if (!edges.some(edge => edge[0] === from && edge[1] === to)) edges.push([from, to, edgeLabel]);
+    }
+    if (!edges.length || nodes.size > 36) return false;
+    // Keep the main progression acyclic for layout, but preserve legitimate
+    // feedback/recycling edges as an explicit loop note instead of rejecting
+    // the entire Mermaid diagram.
+    const layoutEdges = [];
+    const reaches = (start, target) => {
+      const pending = [start], seen = new Set();
+      while (pending.length) {
+        const current = pending.pop();
+        if (current === target) return true;
+        if (seen.has(current)) continue;
+        seen.add(current);
+        for (const [from, to] of layoutEdges) if (from === current) pending.push(to);
+      }
+      return false;
+    };
+    const feedbackEdges = [];
+    for (const edge of edges) {
+      if (edge[0] === edge[1] || reaches(edge[1], edge[0])) feedbackEdges.push(edge);
+      else layoutEdges.push(edge);
+    }
+    const indegree = new Map([...nodes.keys()].map(id => [id, 0]));
+    const outgoing = new Map([...nodes.keys()].map(id => [id, []]));
+    for (const [from, to] of layoutEdges) { outgoing.get(from).push(to); indegree.set(to, indegree.get(to) + 1); }
+    const queue = [...nodes.keys()].filter(id => indegree.get(id) === 0);
+    const layer = new Map(queue.map(id => [id, 0]));
+    let visited = 0;
+    while (queue.length) {
+      const id = queue.shift(); visited += 1;
+      for (const next of outgoing.get(id)) {
+        layer.set(next, Math.max(layer.get(next) || 0, (layer.get(id) || 0) + 1));
+        indegree.set(next, indegree.get(next) - 1);
+        if (indegree.get(next) === 0) queue.push(next);
+      }
+    }
+    if (visited !== nodes.size) return false;
+    const horizontal = /^(LR|RL)$/i.test(header[1]);
+    const maxLayer = Math.max(...layer.values());
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-diagram-card";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", "Connected flowchart");
+    const heading = document.createElement("div");
+    heading.className = "astra-diagram-heading";
+    heading.textContent = "VISUAL EXPLANATION · FLOWCHART";
+    wrapper.appendChild(heading);
+    const graph = document.createElement("div");
+    graph.className = "astra-diagram-graph" + (horizontal ? " is-horizontal" : "");
+    for (let index = 0; index <= maxLayer; index += 1) {
+      const lane = document.createElement("div");
+      lane.className = "astra-diagram-layer";
+      lane.setAttribute("aria-label", "Flowchart stage " + (index + 1));
+      const layerIds = [...nodes.keys()].filter(id => layer.get(id) === index);
+      // Plus operators are semantic and topic-agnostic: ASTRA marks combined
+      // inputs with + edges that converge on the same downstream node.
+      const plusGroups = new Map();
+      for (const [from, to, label] of edges) {
+        if (label === "+" && layer.get(from) === index) {
+          if (!plusGroups.has(to)) plusGroups.set(to, new Set());
+          plusGroups.get(to).add(from);
+        }
+      }
+      const plusSources = [...plusGroups.values()].find(group => group.size >= 2);
+      const renderNode = (parent, id) => {
+        const node = document.createElement("div");
+        node.className = "astra-diagram-node";
+        node.dataset.nodeId = id;
+        node.textContent = normalizeFlowchartLabel(nodes.get(id));
+        parent.appendChild(node);
+      };
+      if (plusSources) {
+        const group = document.createElement("div");
+        group.className = "astra-diagram-reactant-group";
+        group.setAttribute("aria-label", "Inputs combined");
+        let added = 0;
+        for (const id of layerIds) {
+          if (!plusSources.has(id)) continue;
+          if (added++ > 0) {
+            const plus = document.createElement("span");
+            plus.className = "astra-diagram-plus";
+            plus.textContent = "+";
+            plus.setAttribute("aria-label", "plus");
+            group.appendChild(plus);
+          }
+          renderNode(group, id);
+        }
+        lane.appendChild(group);
+        layerIds.filter(id => !plusSources.has(id)).forEach(id => renderNode(lane, id));
+      } else {
+        layerIds.forEach(id => renderNode(lane, id));
+      }
+      const labels = [...new Set(edges.filter(([from, to, label]) => label && label !== "+" && layer.get(from) === index && layer.get(to) === index + 1).map(edge => edge[2]))];
+      if (labels.length) {
+        const labelRow = document.createElement("div");
+        labelRow.className = "astra-diagram-edge-labels";
+        labels.forEach(value => {
+          const chip = document.createElement("span");
+          chip.className = "astra-diagram-edge-label";
+          chip.textContent = normalizeFlowchartLabel(value);
+          labelRow.appendChild(chip);
+        });
+        lane.appendChild(labelRow);
+      }
+      graph.appendChild(lane);
+      if (index < maxLayer) {
+        const arrow = document.createElement("div");
+        arrow.className = "astra-diagram-layer-connector";
+        arrow.setAttribute("aria-hidden", "true");
+        arrow.textContent = horizontal ? "→" : "↓";
+        graph.appendChild(arrow);
+      }
+    }
+    wrapper.appendChild(graph);
+    if (feedbackEdges.length) {
+      const loopNote = document.createElement("div");
+      loopNote.className = "astra-diagram-loop-note";
+      loopNote.textContent = "↺ Feedback: " + feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " → " + normalizeFlowchartLabel(nodes.get(to))).join(" · ");
+      loopNote.setAttribute("aria-label", feedbackEdges.map(([from, to]) => normalizeFlowchartLabel(nodes.get(from)) + " returns to " + normalizeFlowchartLabel(nodes.get(to))).join("; "));
+      wrapper.appendChild(loopNote);
+    }
+    const details = document.createElement("details");
+    details.className = "astra-diagram-source";
+    const summary = document.createElement("summary");
+    summary.textContent = "View diagram source";
+    const pre = document.createElement("pre");
+    pre.textContent = source;
+    details.append(summary, pre);
+    wrapper.appendChild(details);
+    container.appendChild(wrapper);
+    return true;
+  }
+
+  function appendResearchCitations(container, sources) {
+    const validSources = (Array.isArray(sources) ? sources : []).slice(0, 6).map(source => {
+      try {
+        const url = new URL(String(source?.url || ""));
+        if (!["https:", "http:"].includes(url.protocol) || url.username || url.password) return null;
+        return { url: url.href, title: String(source.title || "Source").slice(0, 180), provider: String(source.provider || "").slice(0, 40) };
+      } catch { return null; }
+    }).filter(Boolean);
+    if (!validSources.length) return;
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const textNodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.parentElement?.closest("a,pre,code,button,.astra-research-sources,.astra-diagram-card")) continue;
+      if (/\[\d{1,2}\]/.test(node.nodeValue || "")) textNodes.push(node);
+    }
+    textNodes.forEach(node => {
+      const sourceText = node.nodeValue;
+      const pattern = /\[(\d{1,2})\]/g;
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = pattern.exec(sourceText))) {
+        const index = Number(match[1]) - 1;
+        if (!validSources[index]) continue;
+        fragment.appendChild(document.createTextNode(sourceText.slice(last, match.index)));
+        const link = document.createElement("a");
+        link.className = "astra-inline-citation";
+        link.href = validSources[index].url;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "[" + match[1] + "]";
+        link.setAttribute("aria-label", "Open source " + match[1] + ": " + validSources[index].title);
+        fragment.appendChild(link);
+        last = pattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(sourceText.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+    });
+    const panel = document.createElement("details");
+    panel.className = "astra-research-sources";
+    panel.open = false;
+    const heading = document.createElement("summary");
+    heading.className = "astra-research-sources-toggle";
+    heading.setAttribute("aria-label", "Expand or collapse sources");
+    const title = document.createElement("span");
+    title.textContent = "SOURCES (" + validSources.length + ")";
+    const icon = document.createElement("span");
+    icon.className = "astra-sources-chevron";
+    icon.setAttribute("aria-hidden", "true");
+    heading.append(title, icon);
+    panel.appendChild(heading);
+    const list = document.createElement("ol");
+    list.className = "astra-research-sources-list";
+    validSources.forEach(source => {
+      const item = document.createElement("li");
+      const link = document.createElement("a");
+      link.href = source.url;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = source.title;
+      item.appendChild(link);
+      if (source.provider) {
+        const provider = document.createElement("small");
+        provider.textContent = source.provider;
+        item.appendChild(provider);
+      }
+      list.appendChild(item);
+    });
+    panel.appendChild(list);
+    container.appendChild(panel);
+  }
+
+  function renderAnswer(container, text, researchSources = []) {
+  function normalizeAnswerSource(value) {
+    let source = String(value ?? "");
+    // Model output can arrive with HTML entities encoded more than once.
+    for (let pass = 0; pass < 3; pass += 1) {
+      const previous = source;
+      source = source
+        .replace(/&amp;/gi, "&")
+        .replace(/&#x20;|&#32;|&#160;|&nbsp;/gi, " ")
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&lt;/gi, "<")
+        .replace(/&gt;/gi, ">");
+      if (source === previous) break;
+    }
+    source = source
+      .replace(/\\([*_~])/g, "$1")
+      .replace(/\\{4,}/g, "\\\\")
+      .replace(/\bH\s*2\s*O\b/gi, "H₂O")
+      .replace(/\bCO\s*2\b/gi, "CO₂")
+      .replace(/\bO\s*2\b/gi, "O₂")
+      .replace(/\*([.!?])\*/g, "$1");
+    source = source
+      .replace(/(\*\*[^*\n]+\*\*|\*[^*\n]+\*)(?=[A-Za-z0-9])/g, "$1 ")
+      .replace(/([A-Z]{2,})([a-z]{2,})\b/g, "$1 $2")
+      .replace(/([A-Za-z0-9])(\*\*[^*\n]+\*\*|\*[^*\n]+\*)/g, "$1 $2")
+      .replace(/([.!?,;:])(?=[A-Z][a-z]|\*)/g, "$1 ");
+    return source;
+  }
+  container.replaceChildren();
+  const normalizedSource = normalizeAnswerSource(text)
+    .replace(/\$\$([\s\S]*?)\$\$/g, (_, latex) => "$$" + latex.replace(/\s*\n\s*/g, " ").trim() + "$$")
+    .replace(/^\s*(?:Raw\s+)?(?:LaTeX|Math)\s+block\s*:\s*$/gim, "");
+  const lines = normalizedSource.replace(/\r\n?/g, "\n").split("\n");
+  let listStack = [];
+  let table = null;
+  let quote = null;
+  let codeLines = null;
+  let codeLanguage = "";
+  let fenceMarker = "";
+  let callout = null;
+  const calloutLabels = { definition: "DEFINITION", key: "KEY TAKEAWAY", example: "EXAMPLE", steps: "STEP-BY-STEP", comparison: "COMPARISON", note: "NOTE", warning: "IMPORTANT", answer: "QUICK ANSWER" };
+
+  const resetLists = () => { listStack = []; };
+  const closeQuote = () => { quote = null; };
+  const getFence = line => {
+    const match = line.trim().match(/^(`{3,}|~{3,})\s*([a-zA-Z0-9_+#.-]*)\s*$/);
+    return match ? { marker: match[1][0], length: match[1].length, language: match[2] || "" } : null;
+  };
+  const splitTableRow = line => {
+    let value = line.trim().replace(/^\|/, "").replace(/\|$/, "");
+    const cells = [];
+    let cell = "", escaped = false;
+    for (const char of value) {
+      if (char === "|" && !escaped) { cells.push(cell.trim()); cell = ""; }
+      else { cell += char; escaped = char === "\\" && !escaped; if (char !== "\\") escaped = false; }
+    }
+    cells.push(cell.trim());
+    return cells;
+  };
+  const isTableDivider = line => splitTableRow(line).length > 1 &&
+    splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
+
+  function finishCodeBlock() {
+    if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-code-block";
+    const toolbar = document.createElement("div");
+    toolbar.className = "astra-code-toolbar";
+    const label = document.createElement("span");
+    label.className = "astra-code-language";
+    label.textContent = codeLanguage || "CODE";
+    const copyButton = document.createElement("button");
+    copyButton.type = "button";
+    copyButton.className = "astra-copy-code";
+    copyButton.textContent = "Copy";
+    const pre = document.createElement("pre");
+    const code = document.createElement("code");
+    code.className = codeLanguage ? "language-" + codeLanguage.toLowerCase().replace(/[^a-z0-9_-]/g, "") : "";
+    const cleanCode = codeLines.join("\n")
+      .replace(/\\+(?=<\/?[A-Za-z!])/g, "")
+      .replace(/\\+(?=<!DOCTYPE)/gi, "")
+      .replace(/&lt;/gi, "<").replace(/&gt;/gi, ">")
+      .replace(/&#x20;/gi, " ").replace(/&#39;/gi, "'").replace(/&quot;/gi, '"');
+    code.textContent = cleanCode;
+    copyButton.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(cleanCode);
+        copyButton.textContent = "Copied";
+      } catch { copyButton.textContent = "Copy unavailable"; }
+      window.setTimeout(() => { if (copyButton.isConnected) copyButton.textContent = "Copy"; }, 1800);
+    });
+    toolbar.append(label, copyButton);
+    pre.appendChild(code);
+    wrapper.append(toolbar, pre);
+    container.appendChild(wrapper);
+    codeLines = null;
+    codeLanguage = "";
+    fenceMarker = "";
+  }
+
+  function appendTableRow(cells, header = false) {
+    if (!table) {
+      table = document.createElement("div");
+      table.className = "astra-table-wrap";
+      const tableElement = document.createElement("table");
+      table.appendChild(tableElement);
+      container.appendChild(table);
+    }
+    const tableElement = table.querySelector("table");
+    const row = document.createElement("tr");
+    cells.forEach(value => {
+      const cell = document.createElement(header ? "th" : "td");
+      appendInline(cell, value.replace(/\\\|/g, "|"));
+      row.appendChild(cell);
+    });
+    (header ? (tableElement.createTHead() || tableElement.tHead) : (tableElement.tBodies[0] || tableElement.createTBody())).appendChild(row);
+  }
+
+  lines.forEach((line, index) => {
+    const trimmed = line.trim();
+    const fence = getFence(line);
+    if (codeLines !== null) {
+      if (fence && fence.marker === fenceMarker && fence.length >= 3) finishCodeBlock();
+      else codeLines.push(line);
+      return;
+    }
+    if (callout) {
+      if (trimmed === ":::") {
+        const card = document.createElement("section");
+        card.className = "astra-answer-card astra-answer-card-" + callout.type;
+        const header = document.createElement("div");
+        header.className = "astra-answer-card-header";
+        const label = document.createElement("span");
+        label.className = "astra-answer-card-label";
+        label.textContent = calloutLabels[callout.type] || "NOTE";
+        const title = document.createElement("strong");
+        title.textContent = callout.title || calloutLabels[callout.type] || "NOTE";
+        header.append(label, title);
+        const body = document.createElement("div");
+        body.className = "astra-answer-card-body";
+        card.append(header, body);
+        container.appendChild(card);
+        renderAnswer(body, callout.lines.join("\n"));
+        callout = null;
+      } else callout.lines.push(line);
+      return;
+    }
+    if (trimmed === ":::") return; // Ignore an orphan closing delimiter.
+    const cardStart = trimmed.match(/^:::(definition|key|example|steps|comparison|note|warning|answer)(?:\s+(.+))?$/i);
+    if (cardStart) {
+      resetLists(); table = null; closeQuote();
+      callout = { type: cardStart[1].toLowerCase(), title: (cardStart[2] || "").trim(), lines: [] };
+      return;
+    }
+    if (fence) {
+      resetLists(); table = null; closeQuote();
+      codeLines = []; codeLanguage = fence.language; fenceMarker = fence.marker;
+      return;
+    }
+    if (!trimmed) { resetLists(); table = null; closeQuote(); return; }
+    const cleanLine = trimmed.replace(/\\+(?=`|<|>)/g, "").replace(/^\\#/g, "#");
+
+    if (index + 1 < lines.length && cleanLine.includes("|") && isTableDivider(lines[index + 1])) {
+      resetLists(); closeQuote(); table = null;
+      appendTableRow(splitTableRow(cleanLine), true);
+      return;
+    }
+    if (table && isTableDivider(cleanLine)) return;
+    if (table && cleanLine.includes("|") && !isTableDivider(cleanLine)) {
+      appendTableRow(splitTableRow(cleanLine));
+      return;
+    }
+    table = null;
+
+    const heading = cleanLine.match(/^(#{1,6})\s+(.+)$/);
+    if (heading) {
+      resetLists(); closeQuote();
+      const level = Math.min(6, heading[1].length);
+      const h = document.createElement("h" + level);
+      h.className = "astra-answer-heading astra-answer-heading-" + level;
+      appendInline(h, heading[2]);
+      container.appendChild(h);
+      return;
+    }
+
+    const quoteLine = cleanLine.match(/^>\s?(.*)$/);
+    if (quoteLine) {
+      resetLists();
+      if (!quote) { quote = document.createElement("blockquote"); quote.className = "astra-answer-quote"; container.appendChild(quote); }
+      const p = document.createElement("p"); appendInline(p, quoteLine[1]); quote.appendChild(p);
+      return;
+    }
+    closeQuote();
+
+    const bullet = cleanLine.match(/^([-*+] )(.+)$/);
+    const numbered = cleanLine.match(/^(\s*)(\d+)[.)]\s+(.+)$/);
+    const task = cleanLine.match(/^[-*+]\s+\[([ xX])\]\s+(.+)$/);
+    if (bullet || numbered || task) {
+      const indent = Math.min(6, Math.floor((line.match(/^\s*/) || [""])[0].length / 2));
+      const type = numbered ? "ol" : "ul";
+      while (listStack.length > indent + 1) listStack.pop();
+      if (!listStack[indent] || listStack[indent].type !== type) {
+        listStack.length = indent;
+        const listElement = document.createElement(type);
+        if (numbered && Number(numbered[2]) !== 1) listElement.start = Number(numbered[2]);
+        if (indent > 0 && listStack[indent - 1]?.lastItem) listStack[indent - 1].lastItem.appendChild(listElement);
+        else container.appendChild(listElement);
+        listStack[indent] = { type, element: listElement, lastItem: null };
+      }
+      const item = document.createElement("li");
+      if (task) {
+        item.className = "astra-task-item";
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox"; checkbox.disabled = true; checkbox.checked = task[1].toLowerCase() === "x";
+        checkbox.setAttribute("aria-label", checkbox.checked ? "Completed task" : "Incomplete task");
+        item.append(checkbox, document.createTextNode(" "));
+        appendInline(item, task[2]);
+      } else appendInline(item, numbered ? numbered[3] : (bullet || [])[2]);
+      listStack[indent].element.appendChild(item);
+      listStack[indent].lastItem = item;
+      return;
+    }
+    resetLists();
+
+    if (/^([-*_])\1{2,}$/.test(cleanLine)) { closeQuote(); container.appendChild(document.createElement("hr")); return; }
+    const paragraph = document.createElement("p");
+    paragraph.className = "astra-answer-paragraph";
+    appendInline(paragraph, cleanLine);
+    container.appendChild(paragraph);
+  });
+
+  if (codeLines !== null) finishCodeBlock();
+  if (callout && callout.lines.some(line => line.trim())) {
+    const card = document.createElement("section");
+    card.className = "astra-answer-card astra-answer-card-" + callout.type;
+    const header = document.createElement("div");
+    header.className = "astra-answer-card-header";
+    const label = document.createElement("span");
+    label.className = "astra-answer-card-label";
+    label.textContent = calloutLabels[callout.type] || "NOTE";
+    const title = document.createElement("strong");
+    title.textContent = callout.title || calloutLabels[callout.type] || "NOTE";
+    header.append(label, title);
+    const body = document.createElement("div");
+    body.className = "astra-answer-card-body";
+    card.append(header, body);
+    container.appendChild(card);
+    renderAnswer(body, callout.lines.join("\n"));
+  }
+  appendResearchCitations(container, researchSources);
+  let autoRendered = false;
+  if (typeof window.renderMathInElement === "function") {
+    try {
+      window.renderMathInElement(container, {
+        delimiters: [
+          { left: "$$", right: "$$", display: true },
+          { left: "\\[", right: "\\]", display: true },
+          { left: "\\(", right: "\\)", display: false },
+          { left: "$", right: "$", display: false }
+        ],
+        throwOnError: false,
+        ignoredTags: ["script", "noscript", "style", "textarea", "pre", "code"]
+      });
+      autoRendered = true;
+    } catch (error) { console.warn("ASTRA auto math rendering failed", error); }
+  }
+  if (!autoRendered && window.katex?.renderToString) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const candidates = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (!node.parentElement?.closest("pre,code,script,style,textarea,.katex")) candidates.push(node);
+    }
+    const mathPattern = /\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$([^$\n]+)\$/g;
+    candidates.forEach(node => {
+      const value = node.nodeValue || "";
+      let match, last = 0;
+      const fragment = document.createDocumentFragment();
+      while ((match = mathPattern.exec(value))) {
+        fragment.appendChild(document.createTextNode(value.slice(last, match.index)));
+        const tex = match[1] ?? match[2] ?? match[3] ?? match[4];
+        const displayMode = match[1] !== undefined || match[2] !== undefined;
+        const rendered = document.createElement(displayMode ? "div" : "span");
+        rendered.className = displayMode ? "astra-math-display" : "astra-math-inline";
+        try {
+          rendered.innerHTML = window.katex.renderToString(tex.trim(), { displayMode, throwOnError: false });
+        } catch { rendered.textContent = match[0]; }
+        fragment.appendChild(rendered);
+        last = mathPattern.lastIndex;
+      }
+      if (last) {
+        fragment.appendChild(document.createTextNode(value.slice(last)));
+        node.parentNode?.replaceChild(fragment, node);
+      }
+      mathPattern.lastIndex = 0;
+    });
+  }
+}
+
+
+  const IMAGE_JOB_MARKER_RE = /\s*\[\[ASTRA_IMAGE_JOB:([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})\]\]\s*$/i;
+  const activeImageRecoveries = new Set();
+
+  function readImageJobId(value) {
+    const match = typeof value === "string" ? value.match(IMAGE_JOB_MARKER_RE) : null;
+    return match ? match[1].toLowerCase() : null;
+  }
+
+  function stripImageJobMarker(value) {
+    return typeof value === "string" ? value.replace(IMAGE_JOB_MARKER_RE, "").trimEnd() : "";
+  }
+
+  function currentConversationKey() {
+    return cloudConversation?.id || window.ASTRAMemory?.getCurrentConversationId() || "";
+  }
+
+  async function createAuthenticatedQueueClient() {
+    const queueModule = await import("./astra-queue-client.mjs");
+    return queueModule.createQueueClient({
+      apiUrl: API_URL,
+      getAccessToken: async () => {
+        const session = window.ASTRASupabase
+          ? await window.ASTRASupabase.auth.getSession()
+          : null;
+        return session?.data?.session?.access_token || null;
+      }
+    });
+  }
+
+  function appendRecoveredImage(targetBubble, asset) {
+    if (!targetBubble?.isConnected || !asset || !["image/png", "image/jpeg", "image/webp"].includes(asset.mimeType)) return false;
+    const content = targetBubble.querySelector(".astra-message-content");
+    if (!content || content.querySelector(".astra-generated-image")) return false;
+    let url;
+    try {
+      url = new URL(asset.url);
+      if (url.protocol !== "https:" || url.username || url.password) return false;
+    } catch { return false; }
+    const image = document.createElement("img");
+    image.className = "astra-generated-image";
+    image.alt = "Image generated by ASTRA";
+    image.loading = "lazy";
+    image.decoding = "async";
+    image.src = url.href;
+    content.appendChild(image);
+    return true;
+  }
+
+  async function recoverImageJob(jobId, targetBubble = null) {
+    if (!signedIn || !API_URL || activeImageRecoveries.has(jobId)) return;
+    activeImageRecoveries.add(jobId);
+    const conversationKey = currentConversationKey();
+    try {
+      const queueClient = await createAuthenticatedQueueClient();
+      const completion = await queueClient.waitForCompletion(jobId, {
+        pollIntervalMs: 3000,
+        timeoutMs: 10 * 60 * 1000,
+        onUpdate: queueStatus => {
+          if (currentConversationKey() === conversationKey && status) {
+            status.textContent = "RESUMING IMAGE · " + queueStatus.toUpperCase();
+          }
+        }
+      });
+      if (currentConversationKey() !== conversationKey) return;
+      if (!appendRecoveredImage(targetBubble, completion.asset)) {
+        addMessage("Your image is ready.", "bot", null, null, {
+          url: completion.asset.url,
+          mimeType: completion.asset.mimeType
+        });
+      }
+      if (status) status.textContent = "IMAGE RESTORED · CLOUD CHAT";
+    } catch (error) {
+      if (currentConversationKey() !== conversationKey) return;
+      if (status) status.textContent = "IMAGE JOB SAVED · REOPEN CHAT TO RETRY";
+    } finally {
+      activeImageRecoveries.delete(jobId);
+    }
+  }
+
+  function parseArchivedAttachment(value) {
+    const match = String(value || "").match(/\[(Image|File) attached: (.*?)(?: · ASTRA storage ID: ([0-9a-f-]{36}))?\]$/i);
+    if (!match) return null;
+    return {
+      kind: match[1].toLowerCase() === "image" ? "image" : "document",
+      name: match[2],
+      markerIndex: match.index,
+      ...(match[3] ? { nativeStorageId: match[3] } : {})
+    };
+  }
+
+  async function recoverStoredImageAttachment(attachment, targetBubble) {
+    if (!attachment?.nativeStorageId || attachment.kind !== "image" || !signedIn ||
+        !API_URL || !window.ASTRAStorage || !window.ASTRASupabase || !targetBubble?.isConnected) return;
+    const conversationKey = currentConversationKey();
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (!token) return;
+      const blob = await window.ASTRAStorage.download(attachment.nativeStorageId, {
+        apiUrl: API_URL, accessToken: token
+      });
+      if (currentConversationKey() !== conversationKey || !targetBubble.isConnected) return;
+      const restoredFile = new File([blob], attachment.name, { type: blob.type || "image/jpeg" });
+      const preview = await createImagePreview(restoredFile);
+      if (currentConversationKey() !== conversationKey || !targetBubble.isConnected) return;
+      const content = targetBubble.querySelector(".astra-message-content");
+      if (!content || content.querySelector(".astra-user-attachment")) return;
+      const image = document.createElement("img");
+      image.className = "astra-user-attachment";
+      image.alt = "Image attached: " + attachment.name;
+      image.loading = "lazy";
+      image.decoding = "async";
+      image.src = preview.dataUrl;
+      content.appendChild(image);
+    } catch (error) {
+      if (currentConversationKey() === conversationKey && status) {
+        status.textContent = "ATTACHED ORIGINAL COULD NOT BE RESTORED · " + String(error?.message || "RETRY WHEN STORAGE IS ONLINE").slice(0, 80);
+      }
+    }
+  }
+
+  function renderStoredMessage(item, index) {
+    const isUser = item.role === "user";
+    const jobId = isUser ? null : readImageJobId(item.content);
+    const archivedAttachment = isUser ? parseArchivedAttachment(item.content) : null;
+    const bubble = addMessage(
+      isUser ? item.content : stripImageJobMarker(item.content),
+      isUser ? "user" : "bot", index, archivedAttachment
+    );
+    if (archivedAttachment?.kind === "image") recoverStoredImageAttachment(archivedAttachment, bubble);
+    if (jobId && (!window.ASTRACloud || !window.ASTRASupabase || cloudReady)) recoverImageJob(jobId, bubble);
+  }
+
+  function animateAnswerText(container) {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      const parent = node.parentElement;
+      if (!node.nodeValue || !node.nodeValue.trim() || parent?.closest("pre, code, .katex, button, .astra-reset-countdown")) continue;
+      nodes.push(node);
+    }
+    let characterIndex = 0;
+    nodes.forEach(node => {
+      const fragment = document.createDocumentFragment();
+      for (const character of Array.from(node.nodeValue)) {
+        const span = document.createElement("span");
+        span.className = "astra-typing-char";
+        span.textContent = character;
+        span.style.setProperty("--char-delay", Math.min(characterIndex * 0.008, 1.35).toFixed(3) + "s");
+        fragment.appendChild(span);
+        characterIndex++;
+      }
+      node.parentNode?.replaceChild(fragment, node);
+    });
+    if (characterIndex) container.classList.add("astra-message-typing-animated");
+  }
+
+  function addMessage(text, who, messageIndex = null, attachmentInfo = null, generatedImage = null, availability = null, animate = false, researchSources = []) {
+    if (who === "bot") text = stripImageJobMarker(text);
+    const bubble = document.createElement("div");
+    bubble.className = "astra-message astra-message-" + who;
+    if (who === "user" && Number.isInteger(messageIndex)) {
+      bubble.dataset.messageIndex = String(messageIndex);
+    }
+
+    const label = document.createElement("span");
+    label.className = "astra-message-label";
+    label.textContent = who === "user" ? "YOU" : "ASTRA";
+    bubble.appendChild(label);
+
+    const content = document.createElement("div");
+    content.className = "astra-message-content";
+
+    if (who === "bot") {
+      renderAnswer(content, text, researchSources);
+      if (animate) animateAnswerText(content);
+      if (availability?.state === "offline") {
+        const resetAt = Date.parse(availability.dailyQuotaResetAt || "");
+        const countdown = document.createElement("div");
+        countdown.className = "astra-reset-countdown";
+        countdown.setAttribute("role", "status");
+        countdown.setAttribute("aria-live", "polite");
+        if (Number.isFinite(resetAt)) {
+          const localResetTime = new Date(resetAt).toLocaleTimeString([], {
+            hour: "numeric",
+            minute: "2-digit",
+            timeZoneName: "short"
+          });
+          let countdownTimer = null;
+          const updateCountdown = () => {
+            const secondsLeft = Math.max(0, Math.ceil((resetAt - Date.now()) / 1000));
+            if (secondsLeft === 0) {
+              countdown.textContent = "Daily image allowance has reset. The generation server may still be offline.";
+              if (countdownTimer !== null) window.clearInterval(countdownTimer);
+              return;
+            }
+            const hours = Math.floor(secondsLeft / 3600);
+            const minutes = Math.floor((secondsLeft % 3600) / 60);
+            const seconds = secondsLeft % 60;
+            const duration = [hours, minutes, seconds]
+              .map(value => String(value).padStart(2, "0"))
+              .join(":");
+            countdown.textContent = "Daily image allowance resets in " + duration +
+              " · " + localResetTime + ". Server availability is separate.";
+          };
+          updateCountdown();
+          if (resetAt > Date.now()) countdownTimer = window.setInterval(updateCountdown, 1000);
+        } else {
+          countdown.textContent = "Daily allowance reset time unavailable. Server availability is separate.";
+        }
+        content.appendChild(countdown);
+      }
+      if (generatedImage && ["image/png", "image/jpeg", "image/webp"].includes(generatedImage.mimeType)) {
+        let imageSource = "";
+        if (typeof generatedImage.image === "string" && generatedImage.image.length <= 20000000) {
+          imageSource = "data:" + generatedImage.mimeType + ";base64," + generatedImage.image;
+        } else if (typeof generatedImage.url === "string" && generatedImage.url.length <= 4096) {
+          try {
+            const assetUrl = new URL(generatedImage.url);
+            if (assetUrl.protocol === "https:" && !assetUrl.username && !assetUrl.password) imageSource = assetUrl.href;
+          } catch {}
+        }
+        if (imageSource) {
+          const image = document.createElement("img");
+          image.className = "astra-generated-image";
+          image.alt = "Image generated by ASTRA";
+          image.loading = "lazy";
+          image.decoding = "async";
+          image.src = imageSource;
+          content.appendChild(image);
+        }
+      }
+      const exportButton = document.createElement("button");
+      exportButton.type = "button";
+      exportButton.className = "astra-message-export";
+      exportButton.textContent = "DOWNLOAD AS PDF";
+      exportButton.addEventListener("click", async () => {
+        exportButton.disabled = true;
+        exportButton.textContent = "PREPARING PDF…";
+        try {
+          await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.2/jspdf.umd.min.js", "jspdf");
+          const JsPDF = window.jspdf?.jsPDF || window.jsPDF;
+          if (!JsPDF) throw new Error("PDF export library is unavailable.");
+          const pdf = new JsPDF({ unit: "mm", format: "a4" });
+          pdf.setFont("helvetica", "normal");
+          pdf.setFontSize(10);
+          const plainText = String(text)
+            .replace(/```[a-z0-9_-]*\n?/gi, "")
+            .replace(/`/g, "")
+            .replace(/^#{1,6}\s*/gm, "")
+            .replace(/\*\*(.*?)\*\*/g, "$1")
+            .replace(/\*(.*?)\*/g, "$1")
+            .replace(/\[(.*?)\]\((.*?)\)/g, "$1 ($2)")
+            .replace(/(?:&amp;)?#x20;|&#32;|&#160;|&nbsp;/gi, " ")
+            .replace(/&amp;/gi, "&")
+            .replace(/&quot;/gi, '"' )
+            .replace(/&#39;|&apos;/gi, "'");
+          const paragraphs = plainText.split("\n");
+          let y = 16;
+          pdf.setFontSize(15);
+          pdf.text("ASTRA · ASTRALORE", 15, y);
+          y += 10;
+          pdf.setFontSize(10);
+          for (const paragraph of paragraphs) {
+            const lines = pdf.splitTextToSize(paragraph || " ", 180);
+            for (const line of lines) {
+              if (y > 280) { pdf.addPage(); y = 16; }
+              pdf.text(line, 15, y);
+              y += 5;
+            }
+            y += 2;
+          }
+          pdf.save("ASTRA-Document-" + new Date().toISOString().slice(0, 10) + ".pdf");
+          exportButton.textContent = "PDF DOWNLOADED";
+          if (status) status.textContent = "PDF EXPORTED";
+        } catch (error) {
+          exportButton.textContent = "PDF EXPORT FAILED";
+          if (status) status.textContent = error.message || "PDF EXPORT FAILED";
+        } finally {
+          exportButton.disabled = false;
+        }
+      });
+      content.appendChild(exportButton);
+    } else {
+      const archivedAttachment = parseArchivedAttachment(text);
+      const visibleText = archivedAttachment
+        ? String(text).slice(0, archivedAttachment.markerIndex).trim()
+        : String(text);
+      content.textContent = visibleText;
+      const attachment = attachmentInfo || archivedAttachment;
+      if (who === "user" && attachment) {
+        if (attachment.kind === "image" && attachment.dataUrl) {
+          const image = document.createElement("img");
+          image.className = "astra-user-attachment";
+          image.src = attachment.dataUrl;
+          image.alt = "Image attached: " + attachment.name;
+          content.appendChild(image);
+        } else {
+          const fileChip = document.createElement("div");
+          fileChip.className = "astra-user-file-attachment";
+          const fileIcon = document.createElement("span");
+          fileIcon.className = "astra-user-file-icon";
+          fileIcon.textContent = attachment.name.toLowerCase().endsWith(".pdf") ? "PDF" : "FILE";
+          const fileDetails = document.createElement("span");
+          fileDetails.className = "astra-user-file-details";
+          const fileName = document.createElement("strong");
+          fileName.textContent = attachment.name;
+          const fileType = document.createElement("small");
+          fileType.textContent = "Attached document";
+          fileDetails.append(fileName, fileType);
+          fileChip.append(fileIcon, fileDetails);
+          content.appendChild(fileChip);
+        }
+      }
+    }
+
+    bubble.appendChild(content);
+    if (who === "bot") {
+      const prefs = window.ASTRAPersonality?.getSettings?.() || {};
+      const answerText = String(text || "");
+      const previousUserText = String(history?.[history.length - 1]?.content || "");
+      const seriousContext = /\b(?:medical|diagnos|symptom|medicine|medication|suicid|self[- ]?harm|abuse|trauma|death|grief|emergency|legal|lawsuit|financial|debt|accident|injur|violence)\b/i.test(answerText + " " + previousUserText);
+      const explicitGifRequest = /\b(?:send|show|display|give|share)\b.{0,35}\b(?:a\s+)?gif\b|\bgif\s+(?:please|plz)\b/i.test(previousUserText);
+      const reactionAllowed = prefs.reactionMode !== "off" && !seriousContext && (explicitGifRequest || prefs.reactionMode === "smart" || prefs.reactionMode === "mixed" || (prefs.reactionMode === "requested" && /\b(?:gif|sticker|emoji|reaction|meme)\b/i.test(previousUserText)));
+      const reactionHash = Array.from((answerText + " " + previousUserText).slice(0,180)).reduce((sum,ch)=>((sum*31)+ch.charCodeAt(0))>>>0,7);
+      // Smart reactions should not disappear randomly. Frequency is a preference for less frequent styles, not a hard suppression gate.
+      let reaction = null;
+      if (reactionAllowed) {
+        const combined = answerText + " " + previousUserText;
+        const categories = [
+          { test:/\b(thank you|thanks|appreciate|glad|great|awesome|excellent|well done|congratulat|you did it)\b/i, glyph:"🎉", label:"CELEBRATION" },
+          { test:/\b(curious|interesting|wonder|how does|why does|explore|discover|mystery)\b/i, glyph:"🔎", label:"CURIOUS" },
+          { test:/\b(idea|creative|imagine|design|build|create|brainstorm)\b/i, glyph:"💡", label:"IDEA SPARK" },
+          { test:/\b(hello|hi there|welcome|good morning|good evening)\b/i, glyph:"👋", label:"HELLO" },
+          { test:/\b(fun|funny|joke|playful|laugh)\b/i, glyph:"😄", label:"GOOD VIBES" },
+          { test:/\b(understand|exactly|correct|yes|right|that.s it)\b/i, glyph:"✨", label:"GOT IT" }
+        ];
+        reaction = categories.find(item=>item.test.test(combined)) || (explicitGifRequest ? { glyph:"🎉", label:"REQUESTED GIF" } : { glyph:"✨", label:"ASTRA SPARK" });
+      }
+      if (reaction && (prefs.gifReplies || prefs.stickerReplies || prefs.emojiReplies)) {
+        const strip = document.createElement("div");
+        strip.className = "astra-reaction-strip";
+        strip.style.setProperty("--astra-reaction-scale", (0.9 + Math.max(1,Math.min(5,Number(prefs.reactionIntensity)||3)) * 0.035).toFixed(3));
+        strip.setAttribute("aria-label","ASTRA visual reaction");
+        // Render a built-in animated sticker and emoji fallback. A real GIF pack
+        // is not present in this branch, so never request a missing GIF URL.
+        const showSticker = prefs.stickerReplies &&
+          (prefs.reactionMode === "smart" || prefs.reactionMode === "mixed");
+        if (showSticker) {
+          const sticker = document.createElement("div");
+          sticker.className = "astra-reaction-sticker";
+          const glyph = document.createElement("span");
+          glyph.className = "astra-reaction-sticker-glyph";
+          glyph.textContent = reaction.glyph;
+          const label = document.createElement("span");
+          label.className = "astra-reaction-sticker-label";
+          label.textContent = reaction.label;
+          sticker.append(glyph,label);
+          strip.appendChild(sticker);
+        } else if (prefs.emojiReplies) {
+          // Use one reaction treatment at a time; never duplicate the sticker
+          // glyph as a second floating emoji beside the sticker.
+          const emoji = document.createElement("span");
+          emoji.className = "astra-reaction-emoji";
+          emoji.textContent = reaction.glyph;
+          strip.appendChild(emoji);
+        }
+        if (strip.childNodes.length) {
+          // Reaction markers are internal cues, not user-facing response text.
+          // Remove only bold standalone reaction labels when a visual reaction
+          // is actually rendered; preserve ordinary prose mentioning these words.
+          const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
+          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          for (const node of [...content.childNodes]) {
+            if (node.nodeType === Node.TEXT_NODE) {
+              node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
+            }
+          }
+          content.appendChild(strip);
+        }
+      }
+      const actions = document.createElement("div");
+      actions.className = "astra-message-actions astra-assistant-actions";
+
+      const menuToggle = document.createElement("button");
+      menuToggle.type = "button";
+      menuToggle.className = "astra-message-menu-toggle";
+      menuToggle.dataset.astraMenuToggle = "true";
+      menuToggle.setAttribute("aria-label", "More response actions");
+      menuToggle.setAttribute("aria-expanded", "false");
+      menuToggle.title = "More actions";
+      menuToggle.innerHTML = '<span></span><span></span><span></span>';
+
+      const menu = document.createElement("div");
+      menu.className = "astra-message-action-menu";
+      menu.hidden = true;
+      [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"],["logs","Logs"]].forEach(([action,labelText]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "astra-message-action astra-message-action-" + action;
+        button.dataset.astraAction = action;
+        button.setAttribute("aria-label", labelText + " ASTRA response");
+        button.textContent = labelText;
+        menu.appendChild(button);
+      });
+
+      menuToggle.addEventListener("click", event => {
+        event.stopPropagation();
+        const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+        menuToggle.setAttribute("aria-expanded", String(!isOpen));
+        menu.hidden = isOpen;
+        actions.classList.toggle("is-open", !isOpen);
+      });
+      actions.append(menuToggle, menu);
+      bubble.appendChild(actions);
+    }
+    if (who === "user" && Number.isInteger(messageIndex)) {
+      const actions = document.createElement("div");
+      actions.className = "astra-message-actions";
+      [["edit","Edit"],["delete","Delete"],["share","Share"]].forEach(([action,labelText]) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "astra-message-action astra-message-action-" + action;
+        button.dataset.messageAction = action;
+        button.dataset.messageIndex = String(messageIndex);
+        button.textContent = labelText;
+        actions.appendChild(button);
+      });
+      bubble.appendChild(actions);
+    }
+    chat.appendChild(bubble);
+    chat.scrollTop = chat.scrollHeight;
+
+    return bubble;
+  }
+
+  // Restore the most recent conversation stored on this device.
+  if (history.length) {
+    history.slice(-100).forEach((item, offset) => {
+      const index = history.length - Math.min(history.length, 100) + offset;
+      renderStoredMessage(item, index);
+    });
+    if (welcome) welcome.hidden = true;
+  }
+
+  function isClearImageGenerationRequest(question) {
+    if (typeof question !== "string") return false;
+    const value = question.trim();
+    const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
+    const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
+    const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
+      /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
+    const informationQuestion = /\b(how|what|why|explain|tutorial|code|script|example)\b/i.test(value) && /\?\s*$/.test(value);
+    return target && (action || directPrompt) && !informationQuestion;
+  }
+
+  async function verifyPrivateImageBackend() {
+    const healthUrl = new URL("/health/creative", API_URL).href;
+    const response = await fetch(healthUrl, { method: "GET", headers: { "Accept": "application/json" } });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || payload.apiVersion !== "astra-private-queue-v1" ||
+        payload.imageGeneration !== "private-queue") {
+      throw new Error("ASTRA image generation is paused while its private GPU Worker update is pending. No image request was sent.");
+    }
+    if (payload.enabled !== true) {
+      throw new Error("ASTRA's self-hosted image engine is paused until its GPU worker and safety checks are verified. No image request was sent.");
+    }
+  }
+
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null) {
+    if (!signedIn) throw new Error("Sign in to use ASTRA.");
+    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+
+    const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
+    const accessToken = sessionResult.data?.session?.access_token;
+    let storedOriginalPath = attachment?.storagePath || null;
+    if (attachment?.kind === "document" && attachment.originalFile && !attachment.storageBankLocal && !attachment.nativeStorageId &&
+        /\.pdf$/i.test(attachment.name) && window.ASTRASupabase && cloudConversation?.id) {
+      try {
+        const userResult = await window.ASTRASupabase.auth.getUser();
+        const userId = userResult.data?.user?.id;
+        if (userId) {
+          const safeName = attachment.name.replace(/[^a-z0-9._-]+/gi, "-").slice(-100);
+          storedOriginalPath = userId + "/" + cloudConversation.id + "/" + crypto.randomUUID() + "-" + safeName;
+          const upload = await window.ASTRASupabase.storage
+            .from("astra-original-documents")
+            .upload(storedOriginalPath, attachment.originalFile, {
+              contentType: "application/pdf", upsert: false
+            });
+          if (upload.error) throw upload.error;
+          attachment.storagePath = storedOriginalPath;
+          if (currentDocument?.name === attachment.name) currentDocument.storagePath = storedOriginalPath;
+        }
+      } catch (storageError) {
+        storedOriginalPath = null;
+        if (status) status.textContent = "PDF ORIGINAL NOT CLOUD-SAVED · APPLY STORAGE SETUP";
+      }
+    }
+    // Stream on browsers with Fetch streams; keep the JSON path for older Android WebViews.
+    const requestStreaming = typeof ReadableStream !== "undefined" &&
+      typeof TextDecoder !== "undefined" &&
+      !/;\s*wv\)/i.test(navigator.userAgent || "");
+    let requestMemories = [];
+    if (signedIn && cloudReady && window.ASTRACloud) {
+      try { requestMemories = (await window.ASTRACloud.listMemories()).map(item => item.text); }
+      catch (memoryError) { console.warn("ASTRA account memory could not be loaded", memoryError); }
+    } else if (!signedIn && window.ASTRAMemory) {
+      requestMemories = window.ASTRAMemory.getMemories().map(item => item.text);
+    }
+    const response = await fetch(API_URL, {
+      method: "POST",
+      signal,
+      headers: {
+        "Content-Type": "application/json",
+        ...(accessToken ? { "Authorization": "Bearer " + accessToken } : {})
+      },
+      body: JSON.stringify({
+        message: question,
+        responseLanguage: window.ASTRAVoice?.getResponseLanguage?.() || "hinglish",
+        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC",
+        personality: window.ASTRAPersonality?.getSettings?.() || null,
+        image: attachment?.kind === "image" ? { name: attachment.name, mimeType: attachment.mimeType, data: attachment.dataUrl.split(",")[1] } : null,
+        document: attachment?.kind === "document" ? { name: attachment.name, mimeType: attachment.mimeType, text: attachment.text, ...(storedOriginalPath ? { storagePath: storedOriginalPath } : {}), ...(attachment.nativeStorageId ? { nativeStorageId: attachment.nativeStorageId } : {}) } : null,
+        history: history.slice(-13, -1).map(item => ({
+          ...item,
+          content: stripImageJobMarker(item.content)
+        })),
+        memory: requestMemories,
+        conversationId: cloudConversation?.id || null,
+        stream: requestStreaming
+      })
+    });
+
+    let data = {};
+    if (response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let pending = "";
+      let streamedReply = "";
+      let streamError = null;
+      let streamCompleted = false;
+      while (true) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        pending += decoder.decode(value, { stream: true });
+        const frames = pending.split(/\r?\n\r?\n/);
+        pending = frames.pop() || "";
+        for (const frame of frames) {
+          for (const line of frame.split(/\r?\n/)) {
+            if (!line.startsWith("data:")) continue;
+            const payload = line.slice(5).trim();
+            if (!payload) continue;
+            let event;
+            try { event = JSON.parse(payload); } catch { continue; }
+            if (event.type === "activity" && Array.isArray(event.items)) {
+              if (typeof onActivity === "function") onActivity(event.items);
+            } else if (event.type === "token" && typeof event.text === "string") {
+              streamedReply += event.text;
+              if (typeof onToken === "function") onToken(streamedReply);
+            } else if (event.type === "done" && event.metadata && typeof event.metadata === "object") {
+              data = { ...event.metadata, reply: streamedReply };
+              streamCompleted = true;
+            } else if (event.type === "error") {
+              streamError = event.error || "ASTRA's response was interrupted.";
+            }
+          }
+        }
+      }
+      pending += decoder.decode();
+      if (pending.trim()) {
+        for (const line of pending.split(/\r?\n/)) {
+          if (!line.startsWith("data:")) continue;
+          const payload = line.slice(5).trim();
+          if (!payload) continue;
+          try {
+            const event = JSON.parse(payload);
+            if (event.type === "activity" && Array.isArray(event.items) && typeof onActivity === "function") onActivity(event.items);
+            if (event.type === "done" && event.metadata) {
+              data = { ...event.metadata, reply: streamedReply };
+              streamCompleted = true;
+            }
+            if (event.type === "error") streamError = event.error || "ASTRA's response was interrupted.";
+          } catch {}
+        }
+      }
+      if (!streamedReply.trim()) throw new Error(streamError || "ASTRA returned an empty streamed response.");
+      if (streamError || !streamCompleted) {
+        data = { ...data, reply: streamedReply, complete: false, continuationAvailable: true, interrupted: true, streamError };
+      } else {
+        data.reply = streamedReply;
+      }
+    } else {
+      data = await response.json().catch(() => ({}));
+    }
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "ASTRA couldn't connect. Please try again."
+      );
+    }
+
+    if ((!data.reply || typeof data.reply !== "string") &&
+        !data.queueJob && !data.queueRequest) {
+      throw new Error("ASTRA returned an empty response. Please try again.");
+    }
+
+    return data;
+  }
+
+  async function sendDocumentAction(operation, documentData = null) {
+    if (!signedIn || !cloudReady || !cloudConversation?.id) {
+      await initializeCloudArchive();
+    }
+    if (!cloudConversation?.id || !API_URL) throw new Error("Open a signed-in cloud conversation first.");
+    const sessionResult = await window.ASTRASupabase.auth.getSession();
+    const accessToken = sessionResult.data?.session?.access_token;
+    if (!accessToken) throw new Error("Your session expired. Sign in again.");
+    const response = await fetch(API_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + accessToken },
+      body: JSON.stringify({
+        conversationId: cloudConversation.id,
+        documentAction: { operation, ...(documentData ? (operation === "plan-edit" ? { payload: documentData } : { document: documentData }) : {}) }
+      })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Document storage request failed.");
+    return data;
+  }
+
+  async function openDocumentEditor() {
+    if (!signedIn) throw new Error("Sign in to edit cloud documents.");
+    if (!cloudReady) await initializeCloudArchive();
+    if (!cloudConversation?.id) throw new Error("No active cloud conversation is available.");
+    if (currentDocument && !currentDocument.conversationId) {
+      currentDocument = { ...currentDocument, conversationId: cloudConversation.id };
+    }
+    let documentData = currentDocument?.conversationId === cloudConversation.id ? currentDocument : null;
+    if (!documentData) {
+      const result = await sendDocumentAction("load");
+      documentData = result.document;
+      if (!documentData) {
+        if (status) status.textContent = "NO SAVED DOCUMENT IN THIS CONVERSATION";
+        return;
+      }
+      currentDocument = { ...documentData, conversationId: cloudConversation.id };
+      if (status) status.textContent = "DOCUMENT RESTORED · " + String(documentData.name).slice(0, 48);
+    }
+    if (!window.ASTRADocumentEditor) throw new Error("The document editor did not load. Refresh and try again.");
+    let restoredOriginal = currentDocument?.originalFile || null;
+    if (!restoredOriginal && documentData.nativeStorageId && /\.pdf$/i.test(documentData.name || "") && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (token) {
+        const blob = await window.ASTRAStorage.download(documentData.nativeStorageId, { apiUrl: API_URL, accessToken: token });
+        restoredOriginal = new File([blob], documentData.name, { type: documentData.mimeType || "application/pdf" });
+        currentDocument = { ...currentDocument, originalFile: restoredOriginal, nativeStorageId: documentData.nativeStorageId };
+      }
+    }
+    window.ASTRADocumentEditor.open({ ...documentData, originalFile: restoredOriginal }, async updatedDocument => {
+      const result = await sendDocumentAction("save", {
+        name: updatedDocument.name,
+        mimeType: updatedDocument.mimeType,
+        text: updatedDocument.text,
+        storagePath: updatedDocument.storagePath || currentDocument?.storagePath || null,
+        nativeStorageId: updatedDocument.nativeStorageId || currentDocument?.nativeStorageId || null,
+        editorState: updatedDocument.editorState || { annotations: [] }
+      });
+      if (result.documentPersistenceStatus !== "SAVED") throw new Error("Cloud storage did not confirm the save.");
+      currentDocument = { ...updatedDocument, nativeStorageId: updatedDocument.nativeStorageId || currentDocument?.nativeStorageId || null, conversationId: cloudConversation.id };
+      if (activeAttachment?.kind === "document" && activeAttachment.name === updatedDocument.name) {
+        activeAttachment.text = updatedDocument.text;
+      }
+      if (status) status.textContent = "DOCUMENT SAVED · " + String(updatedDocument.name).slice(0, 48);
+    }, async (instruction, pageText, pageNumber) => {
+      return await sendDocumentAction("plan-edit", { instruction, pageText, pageNumber });
+    });
+  }
+
+  if (documentEditorButton) {
+    documentEditorButton.addEventListener("click", async () => {
+      documentEditorButton.disabled = true;
+      try {
+        await openDocumentEditor();
+      } catch (error) {
+        if (status) status.textContent = "DOCUMENT EDITOR · " + String(error?.message || error).slice(0, 100);
+      } finally {
+        documentEditorButton.disabled = false;
+      }
+    });
+  }
+
+  const fileInput = document.getElementById("astraFileInput");
+  const attachButton = document.getElementById("astraAttachButton");
+  const attachmentPreview = document.getElementById("astraAttachmentPreview");
+  const attachmentThumb = document.getElementById("astraAttachmentThumb");
+  const attachmentName = document.getElementById("astraAttachmentName");
+  const attachmentKind = document.getElementById("astraAttachmentKind");
+  const removeAttachment = document.getElementById("astraRemoveAttachment");
+  const MAX_FILE_BYTES = 500 * 1000 * 1000;
+  const MAX_EXTRACTED_CHARS = 250000;
+  let lastPdfDiagnostic = null;
+
+  function clearAttachment() {
+    activeAttachment = null;
+    if (fileInput) fileInput.value = "";
+    if (attachmentPreview) attachmentPreview.hidden = true;
+    if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
+  }
+  async function deleteNativeAttachment(uploadId) {
+    if (!uploadId || !window.ASTRAStorage || !window.ASTRASupabase || !API_URL) return false;
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session.data?.session?.access_token;
+      if (!token) return false;
+      await window.ASTRAStorage.remove(uploadId, { apiUrl: API_URL, accessToken: token });
+      return true;
+    } catch (error) {
+      console.warn("ASTRA could not clean up an unused native upload.", String(error?.message || error).slice(0, 120));
+      return false;
+    }
+  }
+  async function getNativeUploadSession(file, ownerId) {
+    const identity = [ownerId || "unknown-account", file.name, file.size, file.lastModified, file.type].join("\\n");
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(identity));
+    const key = "astra-upload:" + Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, "0")).join("");
+    try {
+      let uploadId = localStorage.getItem(key);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uploadId || "")) {
+        uploadId = crypto.randomUUID();
+        localStorage.setItem(key, uploadId);
+      }
+      return { uploadId, key };
+    } catch {
+      return { uploadId: crypto.randomUUID(), key: null };
+    }
+  }
+  async function createImagePreview(file) {
+    if (typeof createImageBitmap !== "function") throw new Error("This browser cannot safely prepare an image preview.");
+    const bitmap = await createImageBitmap(file);
+    try {
+      const pixels = bitmap.width * bitmap.height;
+      if (!Number.isSafeInteger(pixels) || pixels < 1 || pixels > 100_000_000) {
+        throw new Error("This image has too many pixels for safe browser preview. Please resize it and retry.");
+      }
+      let scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
+      let canvas = document.createElement("canvas");
+      let blob = null;
+      for (let attempt = 0; attempt < 7; attempt++) {
+        canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+        canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("Image preview canvas is unavailable.");
+        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+        blob = await new Promise(resolve => canvas.toBlob(resolve, "image/jpeg", Math.max(0.52, 0.84 - attempt * 0.06)));
+        if (blob && blob.size <= 2_800_000) break;
+        scale *= 0.78;
+      }
+      canvas.width = 0;
+      canvas.height = 0;
+      if (!blob || blob.size > 2_800_000) throw new Error("Could not create a small enough AI image preview. Please resize the image and retry.");
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read the prepared image preview."));
+        reader.readAsDataURL(blob);
+      });
+      return { dataUrl, mimeType: "image/jpeg", previewBytes: blob.size };
+    } finally {
+      bitmap.close?.();
+    }
+  }
+
+  function loadScriptOnce(src, globalName) {
+    if (window[globalName]) return Promise.resolve(window[globalName]);
+    return new Promise((resolve, reject) => {
+      const existing = document.querySelector('script[data-astra-lib="' + globalName + '"]');
+      const script = existing || document.createElement("script");
+      if (!existing) {
+        script.src = src;
+        script.async = true;
+        script.dataset.astraLib = globalName;
+        document.head.appendChild(script);
+      }
+      script.addEventListener("load", () => window[globalName] ? resolve(window[globalName]) : reject(new Error("Document library failed to initialise.")), { once: true });
+      script.addEventListener("error", () => reject(new Error("Could not load the document reader. Check your internet connection.")), { once: true });
+    });
+  }
+
+  async function extractDocument(file) {
+    const lower = file.name.toLowerCase();
+    if (lower.endsWith(".txt") || lower.endsWith(".md") || lower.endsWith(".csv")) {
+      return await file.text();
+    }
+    if (lower.endsWith(".pdf") || file.type === "application/pdf") {
+      lastPdfDiagnostic = null;
+      const pdfjs = await loadScriptOnce("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js", "pdfjsLib");
+      pdfjs.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+      const pdf = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise;
+      const pageLimit = Math.min(pdf.numPages, 120);
+      const pages = [];
+      for (let pageNo = 1; pageNo <= pageLimit; pageNo++) {
+        const page = await pdf.getPage(pageNo);
+        const content = await page.getTextContent();
+        const textItems = content.items
+          .filter(item => item.str && item.str.trim())
+          .map(item => ({
+            text: item.str.trim(),
+            x: item.transform[4],
+            y: item.transform[5],
+            height: Math.abs(item.transform[3]) || 10,
+            width: item.width || 0
+          }))
+          .sort((a, b) => b.y - a.y || a.x - b.x);
+
+        const lines = [];
+
+        for (const item of textItems) {
+          let line = lines.find(
+            existing => Math.abs(existing.y - item.y) <=
+              Math.max(2, Math.min(existing.height, item.height) * 0.35)
+          );
+
+          if (!line) {
+            line = { y: item.y, height: item.height, items: [] };
+            lines.push(line);
+          }
+
+          line.items.push(item);
+        }
+
+        lines.sort((a, b) => b.y - a.y);
+
+        const pageText = lines.map(line => {
+          line.items.sort((a, b) => a.x - b.x);
+          let result = "";
+          let previousEnd = null;
+
+          for (const item of line.items) {
+            if (previousEnd !== null) {
+              const gap = item.x - previousEnd;
+              result += gap > 24 ? " | " : gap > 5 ? " " : "";
+            }
+            result += item.text;
+            previousEnd = item.x + item.width;
+          }
+
+          return result;
+        }).join("\n");
+
+        pages.push("[Page " + pageNo + "]\n" + pageText);
+        if (pages.join("\n").length >= MAX_EXTRACTED_CHARS) break;
+      }
+      if (pdf.numPages > pageLimit) pages.push("[Only the first " + pageLimit + " pages were extracted.]");
+      const extractedText = pages.join("\n").slice(0, MAX_EXTRACTED_CHARS);
+      const meaningful = extractedText.replace(/\[Page \d+\]/g, "").replace(/\s/g, "");
+      const readable = (meaningful.match(/[\p{L}\p{N}\p{P}]/gu) || []).length;
+      const replacementChars = (meaningful.match(/\uFFFD/g) || []).length;
+      const readableRatio = meaningful.length ? readable / meaningful.length : 0;
+      if (meaningful.length < 40 || readableRatio < 0.58 || replacementChars / Math.max(1, meaningful.length) > 0.01) {
+        const report = {
+          pdfjs: { status: "READY", version: pdfjs.version || "unknown", pageCount: pdf.numPages },
+          textLayer: { status: "LOW_QUALITY", charCount: meaningful.length, readableRatio: Number(readableRatio.toFixed(3)), replacementChars },
+          ocr: { library: "Tesseract.js", status: "PENDING", language: "eng", renderScale: 2.5, passes: ["AUTO", "SPARSE_TEXT_THRESHOLD"], pagesRendered: 0, pagesProcessed: 0, pages: [] },
+          failureStage: null,
+          error: null
+        };
+        if (status) status.textContent = "PDF TEXT LAYER UNREADABLE · STARTING OCR";
+        let worker = null;
+        let activeStage = "TESSERACT_LOAD_OR_INIT";
+        const ocrPages = [];
+        try {
+          const Tesseract = await loadScriptOnce("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js", "Tesseract");
+          report.ocr.status = "LIBRARY_LOADED";
+          worker = await Tesseract.createWorker("eng");
+          report.ocr.status = "READY";
+          const ocrLimit = Math.min(pdf.numPages, 12);
+
+          // Build a high-contrast black-and-white variant for documents with faint
+          // text, coloured backgrounds, or thin table lines. Otsu thresholding
+          // chooses the cutoff from the page's own grayscale histogram.
+          const makeThresholdCanvas = sourceCanvas => {
+            const width = sourceCanvas.width;
+            const height = sourceCanvas.height;
+            const sourceContext = sourceCanvas.getContext("2d", { willReadFrequently: true });
+            const source = sourceContext.getImageData(0, 0, width, height);
+            const gray = new Uint8Array(width * height);
+            const histogram = new Uint32Array(256);
+            for (let i = 0, p = 0; i < source.data.length; i += 4, p++) {
+              const value = Math.round(
+                0.299 * source.data[i] + 0.587 * source.data[i + 1] + 0.114 * source.data[i + 2]
+              );
+              gray[p] = value;
+              histogram[value]++;
+            }
+
+            const total = gray.length;
+            let sum = 0;
+            for (let i = 0; i < 256; i++) sum += i * histogram[i];
+            let backgroundWeight = 0;
+            let backgroundSum = 0;
+            let bestVariance = -1;
+            let threshold = 180;
+            for (let i = 0; i < 256; i++) {
+              backgroundWeight += histogram[i];
+              if (!backgroundWeight) continue;
+              const foregroundWeight = total - backgroundWeight;
+              if (!foregroundWeight) break;
+              backgroundSum += i * histogram[i];
+              const meanBackground = backgroundSum / backgroundWeight;
+              const meanForeground = (sum - backgroundSum) / foregroundWeight;
+              const variance = backgroundWeight * foregroundWeight *
+                (meanBackground - meanForeground) * (meanBackground - meanForeground);
+              if (variance > bestVariance) {
+                bestVariance = variance;
+                threshold = i;
+              }
+            }
+
+            const processed = document.createElement("canvas");
+            processed.width = width;
+            processed.height = height;
+            const processedContext = processed.getContext("2d");
+            if (!processedContext) throw new Error("Preprocessing canvas unavailable");
+            const output = processedContext.createImageData(width, height);
+            for (let p = 0; p < total; p++) {
+              const value = gray[p] > threshold ? 255 : 0;
+              const offset = p * 4;
+              output.data[offset] = value;
+              output.data[offset + 1] = value;
+              output.data[offset + 2] = value;
+              output.data[offset + 3] = 255;
+            }
+            processedContext.putImageData(output, 0, 0);
+            return processed;
+          };
+
+          const confidenceOf = result =>
+            Number.isFinite(result?.data?.confidence) ? result.data.confidence : null;
+          const rawTextOf = result => String(result?.data?.text || "").trim();
+          const textOf = result => {
+            const words = Array.isArray(result?.data?.words)
+              ? result.data.words.filter(word => word && typeof word.text === "string" && word.text.trim() && word.bbox)
+              : [];
+            if (!words.length) return rawTextOf(result);
+            const ordered = words.map(word => ({
+              text: word.text.trim(),
+              x0: Number(word.bbox.x0),
+              x1: Number(word.bbox.x1),
+              y: (Number(word.bbox.y0) + Number(word.bbox.y1)) / 2,
+              height: Math.max(1, Number(word.bbox.y1) - Number(word.bbox.y0))
+            })).filter(word => Number.isFinite(word.x0) && Number.isFinite(word.x1) && Number.isFinite(word.y));
+            if (!ordered.length) return rawTextOf(result);
+            ordered.sort((a, b) => a.y - b.y || a.x0 - b.x0);
+            const lines = [];
+            for (const word of ordered) {
+              let line = lines.find(item => Math.abs(item.y - word.y) <= Math.max(5, Math.min(item.height, word.height) * 0.55));
+              if (!line) {
+                line = { y: word.y, height: word.height, words: [] };
+                lines.push(line);
+              }
+              line.words.push(word);
+              line.y = line.words.reduce((sum, item) => sum + item.y, 0) / line.words.length;
+              line.height = Math.max(line.height, word.height);
+            }
+            return lines.sort((a, b) => a.y - b.y).map(line => {
+              const row = line.words.sort((a, b) => a.x0 - b.x0);
+              let output = "";
+              let previousEnd = null;
+              for (const word of row) {
+                if (previousEnd !== null) {
+                  const gap = word.x0 - previousEnd;
+                  output += gap > Math.max(24, line.height * 1.6) ? " | " : gap > 2 ? " " : "";
+                }
+                output += word.text;
+                previousEnd = word.x1;
+              }
+              return output;
+            }).join("\n");
+          };
+          const scoreOf = result => {
+            if (!result) return -1;
+            const confidence = confidenceOf(result);
+            return confidence === null ? (textOf(result).length ? 0 : -1) : confidence;
+          };
+
+          for (let pageNo = 1; pageNo <= ocrLimit; pageNo++) {
+            if (status) status.textContent = "OCR READING PAGE " + pageNo + " OF " + ocrLimit;
+            const page = await pdf.getPage(pageNo);
+            const viewport = page.getViewport({ scale: 2.5 });
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.ceil(viewport.width);
+            canvas.height = Math.ceil(viewport.height);
+            const context = canvas.getContext("2d", { willReadFrequently: true });
+            if (!context) throw new Error("Canvas 2D context unavailable on page " + pageNo);
+            activeStage = "PAGE_RENDER";
+            await page.render({ canvasContext: context, viewport }).promise;
+            report.ocr.pagesRendered++;
+
+            const attempts = [];
+            let standardResult = null;
+            let standardError = null;
+            activeStage = "OCR_RECOGNITION";
+            try {
+              await worker.setParameters({ tessedit_pageseg_mode: "3" });
+              standardResult = await worker.recognize(canvas);
+              attempts.push({
+                mode: "AUTO",
+                charCount: textOf(standardResult).length,
+                confidence: confidenceOf(standardResult)
+              });
+            } catch (error) {
+              standardError = String(error?.message || error).slice(0, 180);
+              attempts.push({ mode: "AUTO", error: standardError });
+            }
+
+            let enhancedResult = null;
+            let enhancedError = null;
+            let thresholdCanvas = null;
+            try {
+              thresholdCanvas = makeThresholdCanvas(canvas);
+              await worker.setParameters({ tessedit_pageseg_mode: "11" });
+              enhancedResult = await worker.recognize(thresholdCanvas);
+              attempts.push({
+                mode: "SPARSE_TEXT_THRESHOLD",
+                charCount: textOf(enhancedResult).length,
+                confidence: confidenceOf(enhancedResult)
+              });
+            } catch (error) {
+              enhancedError = String(error?.message || error).slice(0, 180);
+              attempts.push({ mode: "SPARSE_TEXT_THRESHOLD", error: enhancedError });
+            }
+
+            if (!standardResult && !enhancedResult) {
+              throw new Error("OCR failed on page " + pageNo +
+                " (AUTO: " + (standardError || "no result") +
+                "; SPARSE_TEXT_THRESHOLD: " + (enhancedError || "no result") + ")");
+            }
+
+            const selected = scoreOf(enhancedResult) > scoreOf(standardResult)
+              ? enhancedResult
+              : standardResult;
+            const pageText = textOf(selected);
+            const confidence = confidenceOf(selected);
+            report.ocr.pagesProcessed++;
+            report.ocr.pages.push({
+              page: pageNo,
+              charCount: pageText.length,
+              confidence,
+              selectedPass: selected === enhancedResult ? "SPARSE_TEXT_THRESHOLD" : "AUTO",
+              attempts
+            });
+            if (pageText) {
+              const qualityLabel = confidence !== null && confidence < 60 ? " · LOW OCR CONFIDENCE · VERIFY" : "";
+              ocrPages.push("[Page " + pageNo + " · OCR · confidence " + (confidence === null ? "unknown" : Math.round(confidence) + "/100") + qualityLabel + "]\n" + pageText);
+            }
+
+            if (thresholdCanvas) {
+              thresholdCanvas.width = 0;
+              thresholdCanvas.height = 0;
+            }
+            canvas.width = 0;
+            canvas.height = 0;
+          }
+          report.ocr.status = "COMPLETED";
+        } catch (error) {
+          report.failureStage = activeStage;
+          report.error = String(error?.message || error).slice(0, 300);
+        } finally {
+          if (worker) {
+            try { await worker.terminate(); }
+            catch (error) {
+              if (!report.error) report.error = "Tesseract worker termination: " + String(error?.message || error).slice(0, 200);
+            }
+          }
+        }
+
+        const ocrText = ocrPages.join("\n\n").slice(0, MAX_EXTRACTED_CHARS);
+        const ocrMeaningful = ocrText.replace(/\[Page [^\]]+\]/g, "").replace(/\s/g, "");
+        const ocrReadable = (ocrMeaningful.match(/[\p{L}\p{N}\p{P}]/gu) || []).length;
+        const ocrReadableRatio = ocrMeaningful.length ? ocrReadable / ocrMeaningful.length : 0;
+        const confidences = report.ocr.pages.map(item => item.confidence).filter(Number.isFinite);
+        report.ocr.averageConfidence = confidences.length
+          ? Number((confidences.reduce((sum, value) => sum + value, 0) / confidences.length).toFixed(1))
+          : null;
+        report.ocr.totalCharacters = ocrMeaningful.length;
+        report.ocr.readableRatio = Number(ocrReadableRatio.toFixed(3));
+        report.ocr.pagesNotProcessed = Math.max(0, pdf.numPages - report.ocr.pagesProcessed);
+
+        if (!report.failureStage && (ocrMeaningful.length < 40 || ocrReadableRatio < 0.70 ||
+            (report.ocr.averageConfidence !== null && report.ocr.averageConfidence < 45))) {
+          report.failureStage = "OCR_QUALITY_CHECK";
+          report.error = "OCR completed but the extracted text did not meet readability thresholds.";
+        }
+        if (report.failureStage) {
+          const diagnostic = JSON.stringify(report);
+          throw new Error("PDF extraction failed. Diagnostic report: " + diagnostic);
+        }
+        // Keep successful OCR diagnostics available to the upload UI so that
+        // quality can be reviewed even when extraction passes its thresholds.
+        lastPdfDiagnostic = report;
+        if (pdf.numPages > report.ocr.pagesProcessed) {
+          ocrPages.push("[OCR processed " + report.ocr.pagesProcessed + " of " + pdf.numPages + " pages. Remaining pages were not processed.]");
+        }
+        return ocrPages.join("\n\n").slice(0, MAX_EXTRACTED_CHARS);
+      }
+      // Surface diagnostics for the normal embedded-text path too. Previously,
+      // successful PDFs that bypassed OCR produced no report in the chat.
+      lastPdfDiagnostic = {
+        pdfjs: { status: "READY", version: pdfjs.version || "unknown", pageCount: pdf.numPages },
+        textLayer: {
+          status: "USED",
+          charCount: meaningful.length,
+          readableRatio: Number(readableRatio.toFixed(3)),
+          replacementChars
+        },
+        ocr: { status: "NOT_RUN", reason: "Embedded PDF text passed the existing readability gate." },
+        extractionPath: "PDF_TEXT_LAYER",
+        totalCharacters: extractedText.length
+      };
+      return extractedText;
+    }
+    if (lower.endsWith(".docx")) {
+      const mammoth = await loadScriptOnce("https://cdn.jsdelivr.net/npm/mammoth@1.9.0/mammoth.browser.min.js", "mammoth");
+      const result = await mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() });
+      const parsed = new DOMParser().parseFromString(result.value || "", "text/html");
+      const output = [];
+      const root = parsed.body;
+
+      function collectDocumentNode(node) {
+        if (node.nodeType !== Node.ELEMENT_NODE) return;
+        const tag = node.tagName.toLowerCase();
+
+        if (tag === "table") {
+          output.push("[TABLE]");
+          Array.from(node.querySelectorAll("tr")).forEach((row, rowIndex) => {
+            const cells = Array.from(row.children)
+              .filter(cell => ["td", "th"].includes(cell.tagName.toLowerCase()))
+              .map(cell => cell.textContent.replace(/\s+/g, " ").trim());
+            if (cells.length) output.push("Row " + (rowIndex + 1) + ": " + cells.join(" | "));
+          });
+          output.push("[/TABLE]");
+          return;
+        }
+
+        if (["p", "h1", "h2", "h3", "h4", "li"].includes(tag)) {
+          const value = node.textContent.replace(/\s+/g, " ").trim();
+          if (value) output.push((tag.startsWith("h") ? "[" + tag.toUpperCase() + "] " : "") + value);
+          return;
+        }
+
+        Array.from(node.children).forEach(collectDocumentNode);
+      }
+
+      Array.from(root.children).forEach(collectDocumentNode);
+      return output.join("\n").slice(0, MAX_EXTRACTED_CHARS);
+    }
+    if (lower.endsWith(".xlsx") || lower.endsWith(".xls")) {
+      const XLSX = await loadScriptOnce("https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js", "XLSX");
+      const workbook = XLSX.read(await file.arrayBuffer(), { type: "array" });
+      const output = [];
+      for (const sheetName of workbook.SheetNames) {
+        output.push("SHEET: " + sheetName);
+        output.push(XLSX.utils.sheet_to_csv(workbook.Sheets[sheetName]));
+        if (output.join("\n").length >= MAX_EXTRACTED_CHARS) break;
+      }
+      return output.join("\n").slice(0, MAX_EXTRACTED_CHARS);
+    }
+    throw new Error("Supported files: PDF, DOCX, XLSX, XLS, CSV, TXT and MD.");
+  }
+
+  async function autoSaveAttachmentToBank(file) {
+    const bank = window.ASTRAStorageBank;
+    if (file?.astraStorageBankLocal) return "already-stored";
+    if (!bank || typeof bank.saveFile !== "function") return "not-connected";
+    const state = bank.getState();
+    if (!state || !state.available) return "not-connected";
+    try {
+      const result = await bank.saveFile(file, "files/" + file.name);
+      if (attachmentKind) {
+        attachmentKind.textContent += result.backupStatus === "verified"
+          ? " · saved to device + backup"
+          : " · saved locally; backup pending";
+      }
+      return "saved";
+    } catch (error) {
+      return "failed: " + String(error?.message || "Please check Storage Bank permission.");
+    }
+  }
+
+  if (attachButton && fileInput) {
+    attachButton.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", async () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (!file) return;
+      const accountFileLimit = 70_000_000; // Storage Bank policy: one 70 MB maximum for every account.
+      if (file.size > accountFileLimit || file.size > MAX_FILE_BYTES) {
+        if (status) status.textContent = "FILE TOO LARGE · YOUR PLAN LIMIT IS " + Math.floor(accountFileLimit / 1_000_000) + " MB";
+        clearAttachment();
+        return;
+      }
+      const lower = file.name.toLowerCase();
+      const isImage = ["image/jpeg", "image/png", "image/webp"].includes(file.type);
+      let nativeStorage = null;
+      let uploadSession = null;
+      try {
+        if (isImage) {
+          if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+            const session = await window.ASTRASupabase.auth.getSession();
+            const token = session.data?.session?.access_token;
+            if (token) {
+              uploadSession = await getNativeUploadSession(file, session.data?.session?.user?.id);
+              if (status) status.textContent = "SAVING ORIGINAL IMAGE TO ASTRA STORAGE · 0%";
+              try {
+                nativeStorage = await window.ASTRAStorage.upload(file, {
+                  apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
+                  onProgress: progress => { if (status) status.textContent = "ASTRA IMAGE STORAGE · " + progress.percent + "%"; }
+                });
+                if (uploadSession.key) localStorage.removeItem(uploadSession.key);
+               } catch (storageError) {
+                if (file.size > 10 * 1024 * 1024) throw storageError;
+                if (status) status.textContent = "NATIVE STORAGE OFFLINE · PREPARING AI PREVIEW";
+              }
+            }
+          }
+          if (file.size > 10 * 1024 * 1024 && !nativeStorage && !file.astraStorageBankLocal) {
+            throw new Error("Large images require ASTRA native storage. The storage node is not connected yet.");
+          }
+          if (status) status.textContent = "PREPARING IMAGE PREVIEW · ORIGINAL REMAINS UNCHANGED";
+          const preview = await createImagePreview(file);
+          activeAttachment = {
+            kind: "image", name: file.name, mimeType: preview.mimeType, originalMimeType: file.type,
+            dataUrl: preview.dataUrl, previewBytes: preview.previewBytes, originalFile: file,
+            ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}),
+            ...(file.astraStorageBankLocal ? { storageBankLocal: true } : {})
+          };
+          if (attachmentThumb) { attachmentThumb.src = activeAttachment.dataUrl; attachmentThumb.hidden = false; }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "AI preview ready · original " + Math.ceil(file.size / 1_000_000) + " MB" + (nativeStorage ? " · saved in ASTRA Storage" : "");
+          if (attachmentPreview) attachmentPreview.hidden = false;
+          const localSave = await autoSaveAttachmentToBank(file);
+          if (status) status.textContent = localSave === "saved" || localSave === "already-stored"
+            ? "IMAGE READY · ASTRA CAN ANALYSE IT · SAVED LOCALLY"
+            : localSave === "not-connected"
+              ? "IMAGE READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
+              : "IMAGE READY · LOCAL AUTO-SAVE FAILED: " + String(localSave).slice(7, 120);
+          return;
+        }
+        if (!file.astraStorageBankLocal && window.ASTRAStorage && window.ASTRASupabase && API_URL) {
+          const session = await window.ASTRASupabase.auth.getSession();
+          const token = session.data?.session?.access_token;
+          if (token) {
+            uploadSession = await getNativeUploadSession(file, session.data?.session?.user?.id);
+            if (status) status.textContent = "SAVING ORIGINAL TO ASTRA STORAGE · 0%";
+            try {
+              nativeStorage = await window.ASTRAStorage.upload(file, { apiUrl: API_URL, accessToken: token, uploadId: uploadSession.uploadId,
+                onProgress: progress => { if (status) status.textContent = "ASTRA STORAGE · " + progress.percent + "%"; } });
+              if (uploadSession.key) localStorage.removeItem(uploadSession.key);
+
+            } catch (storageError) {
+              if (file.size > 10 * 1024 * 1024) throw storageError;
+              if (status) status.textContent = "NATIVE STORAGE OFFLINE · USING STANDARD ATTACHMENT";
+            }
+          }
+        }
+        if (file.size > 10 * 1024 * 1024 && !nativeStorage && !file.astraStorageBankLocal) throw new Error("Large files require ASTRA native storage. The storage node is not connected yet.");
+        if (status) status.textContent = "READING DOCUMENT · PLEASE WAIT";
+        const extracted = await extractDocument(file);
+        if (!extracted.trim()) throw new Error("No readable text was found. Scanned PDFs and image-only documents need OCR, which is not available yet.");
+        activeAttachment = { kind: "document", name: file.name, mimeType: file.type || "application/octet-stream", text: extracted, originalFile: file, ...(nativeStorage ? { nativeStorageId: nativeStorage.uploadId } : {}), ...(file.astraStorageBankLocal ? { storageBankLocal: true } : {}) };
+        currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
+        if (lastPdfDiagnostic) {
+          addMessage(
+            "PDF extraction diagnostics (text-layer or OCR path). Use Copy code to share this report for troubleshooting.\n\n```json\n" +
+              JSON.stringify(lastPdfDiagnostic, null, 2) +
+              "\n```",
+            "bot"
+          );
+        }
+        if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
+        if (attachmentName) attachmentName.textContent = file.name;
+        if (attachmentKind) attachmentKind.textContent = "Text extracted · up to " + MAX_EXTRACTED_CHARS.toLocaleString() + " characters";
+        if (attachmentPreview) attachmentPreview.hidden = false;
+        const localSave = await autoSaveAttachmentToBank(file);
+        if (status) status.textContent = localSave === "saved" || localSave === "already-stored"
+          ? "DOCUMENT READY · ASTRA CAN READ IT · SAVED LOCALLY"
+          : localSave === "not-connected"
+            ? "DOCUMENT READY · CONNECT STORAGE BANK ONCE TO AUTO-SAVE"
+            : "DOCUMENT READY · LOCAL AUTO-SAVE FAILED: " + String(localSave).slice(7, 120);
+      } catch (error) {
+        const abandonedUploadId = error?.uploadId || nativeStorage?.uploadId || null;
+        clearAttachment();
+        if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
+        const message = String(error?.message || "COULD NOT READ THIS FILE");
+        const diagnosticMarker = "Diagnostic report: ";
+        const diagnosticIndex = message.indexOf(diagnosticMarker);
+        if (diagnosticIndex >= 0) {
+          const rawDiagnostic = message.slice(diagnosticIndex + diagnosticMarker.length);
+          let formattedDiagnostic = rawDiagnostic;
+          try {
+            formattedDiagnostic = JSON.stringify(JSON.parse(rawDiagnostic), null, 2);
+          } catch {}
+          addMessage(
+            "PDF extraction failed. The complete diagnostic report is below. Use the Copy code button to send it here.\n\n```json\n" +
+              formattedDiagnostic +
+              "\n```",
+            "bot"
+          );
+          if (status) status.textContent = "PDF DIAGNOSTIC READY · USE COPY CODE";
+        } else if (status) {
+          status.textContent = message.slice(0, 120);
+        }
+      }
+    });
+  }
+  document.addEventListener("astra:storage-bank-use-file", event => {
+    const storedFile = event.detail?.file;
+    if (!(storedFile instanceof Blob) || !fileInput) {
+      if (status) status.textContent = "COULD NOT LOAD THIS STORAGE BANK FILE INTO CHAT";
+      return;
+    }
+    if (typeof DataTransfer !== "function") {
+      if (status) status.textContent = "THIS BROWSER CANNOT PASS A STORED FILE INTO THE CHAT ATTACHMENT PICKER";
+      return;
+    }
+    try {
+      Object.defineProperty(storedFile, "astraStorageBankLocal", { value: true });
+      const transfer = new DataTransfer();
+      transfer.items.add(storedFile);
+      fileInput.files = transfer.files;
+      fileInput.dispatchEvent(new Event("change", { bubbles: true }));
+      if (status) status.textContent = "LOADING LOCAL FILE FOR ASTRA · " + storedFile.name;
+    } catch (error) {
+      if (status) status.textContent = String(error?.message || "COULD NOT LOAD LOCAL FILE").slice(0, 140);
+    }
+  });
+
+  if (removeAttachment) removeAttachment.addEventListener("click", () => {
+    const abandonedUploadId = activeAttachment?.nativeStorageId || null;
+    clearAttachment();
+    if (abandonedUploadId) void deleteNativeAttachment(abandonedUploadId);
+  });
+
+  async function resolveStorageBankFileReference(message) {
+    const candidates = String(message || "").match(/[A-Za-z0-9_./-]+\.(?:pdf|docx|xlsx|xls|csv|txt|md|png|jpe?g|webp)\b/gi) || [];
+    if (!candidates.length) return { matched: false };
+    const bank = window.ASTRAStorageBank;
+    if (!bank || typeof bank.listFiles !== "function" || typeof bank.readFile !== "function") {
+      return { matched: true, error: "I found a filename in your message, but ASTRA Storage Bank is not connected on this website. Reconnect it in ASTRA Chat and try again." };
+    }
+    try {
+      const state = typeof bank.getState === "function" ? bank.getState() : null;
+      if (!state || !state.available) {
+        return { matched: true, error: "I found a filename in your message, but ASTRA cannot currently access your Storage Bank. Reconnect the folder permission and try again." };
+      }
+      const files = await bank.listFiles();
+      const normalize = value => String(value || "").split(String.fromCharCode(92)).join("/").split("/").filter(Boolean).join("/").toLowerCase();
+      for (const candidate of candidates) {
+        const wanted = normalize(candidate);
+        const basename = wanted.split("/").pop();
+        const matches = files.filter(item => {
+          const path = normalize(item.path || item.name);
+          // A dashboard/index path may include a Storage Bank root prefix.
+          // Explicit paths should match either exactly or as a complete trailing path.
+          return path === wanted || (wanted.includes("/") && path.endsWith("/" + wanted)) || (!wanted.includes("/") && path.split("/").pop() === basename);
+        });
+        if (matches.length > 1) {
+          return { matched: true, error: "I found more than one file named “" + basename + "”. Please reference its full Storage Bank path, such as \`files/" + basename + "\`." };
+        }
+        if (!matches.length) continue;
+        const entry = matches[0];
+        const blob = await bank.readFile(entry.path || entry.name);
+        const fileName = entry.name || String(entry.path || candidate).split("/").pop();
+        const mimeType = entry.mimeType || blob.type || "application/octet-stream";
+        const file = new File([blob], fileName, { type: mimeType });
+        Object.defineProperty(file, "astraStorageBankLocal", { value: true });
+        if (file.size > 70_000_000) {
+          return { matched: true, error: "“" + fileName + "” exceeds ASTRA’s 70 MB per-file processing limit." };
+        }
+        if (["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+          const preview = await createImagePreview(file);
+          activeAttachment = {
+            kind: "image", name: file.name, mimeType: preview.mimeType,
+            originalMimeType: file.type, dataUrl: preview.dataUrl,
+            previewBytes: preview.previewBytes, originalFile: file, storageBankLocal: true
+          };
+          if (attachmentThumb) { attachmentThumb.src = preview.dataUrl; attachmentThumb.hidden = false; }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "Loaded from ASTRA Storage Bank · ready for analysis";
+        } else {
+          const extracted = await extractDocument(file);
+          if (!extracted.trim()) {
+            return { matched: true, error: "ASTRA found “" + fileName + "”, but could not extract readable text from it. Scanned PDFs may need OCR." };
+          }
+          activeAttachment = {
+            kind: "document", name: file.name, mimeType: file.type || "application/octet-stream",
+            text: extracted, originalFile: file, storageBankLocal: true
+          };
+          currentDocument = { ...activeAttachment, conversationId: cloudConversation?.id || null };
+          if (attachmentThumb) { attachmentThumb.hidden = true; attachmentThumb.removeAttribute("src"); }
+          if (attachmentName) attachmentName.textContent = file.name;
+          if (attachmentKind) attachmentKind.textContent = "Loaded from ASTRA Storage Bank · " + extracted.length.toLocaleString() + " characters extracted";
+        }
+        if (attachmentPreview) attachmentPreview.hidden = false;
+        return { matched: true, attachment: activeAttachment };
+      }
+      const wantedName = normalize(candidates[0]).split("/").pop();
+      const indexedPaths = files
+        .filter(item => normalize(item.path || item.name).split("/").pop() === wantedName)
+        .map(item => normalize(item.path || item.name));
+      const indexDetail = indexedPaths.length
+        ? " Chat currently indexes: " + indexedPaths.join(", ") + "."
+        : " Chat's current index contains no file with the name “" + wantedName + "”.";
+      return { matched: true, error: "I couldn't find the requested path “" + candidates[0] + "” in Chat's Storage Bank index." + indexDetail + " The dashboard and Chat may be using different folder handles; no file was attached." };
+    } catch (error) {
+      return { matched: true, error: "ASTRA found a Storage Bank file reference but couldn't read the file: " + String(error?.message || "Check folder permission.") };
+    }
+  }
+
+  async function requestChatAgentPlan(message) {
+    const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
+    const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
+    const recent=history.slice(-6,-1);
+    const latestHasIntent=actionVerb.test(message)&&appOrResource.test(message);
+    const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+    const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
+    const priorIntent=awaitingDetails&&isShortClarification&&recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&actionVerb.test(item.content)&&appOrResource.test(item.content));
+    if(!latestHasIntent&&!priorIntent) return null;
+    const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
+    if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
+    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,1200)}))})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
+    return result;
+  }
+  function renderChatActionProposal(bubble,proposal) {
+    if(!bubble||!proposal||typeof proposal.appId!=="string"||typeof proposal.actionId!=="string"||!proposal.actionId||!proposal.actionInput||typeof proposal.actionInput!=="object"||Array.isArray(proposal.actionInput)) return;
+    const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
+    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    const heading=document.createElement("strong");heading.textContent=proposal.actionName;
+    const description=document.createElement("p");description.textContent=proposal.description;description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
+    const details=document.createElement("pre");details.textContent=JSON.stringify(proposal.actionInput,null,2);details.style.cssText="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
+    card.append(heading,description,details);content.appendChild(card);
+    if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
+    window.ASTRA.executeApprovedAction({...proposal,approvalHost:card,plan:{steps:[{action:proposal.actionId,input:proposal.actionInput}]}}).then(result=>{
+      const p=document.createElement("p");p.setAttribute("aria-live","polite");const step=result?.results?.[0],out=step?.output||{};
+      if(!result)p.textContent="Cancelled. No connected-app action was executed.";
+      else if(step?.ok&&out.status==="draft_created")p.textContent="Gmail draft created successfully. It has not been sent.";
+      else if(step?.ok&&out.status==="event_created")p.textContent="Calendar event created successfully. No guests were invited.";
+      else if(step?.ok)p.textContent=out.message||out.status||proposal.actionName+" completed. Verify the result in the connected app.";
+      else p.textContent=out.message||out.status||step?.error||"The action did not complete.";
+      card.appendChild(p);
+    }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved action failed. Check Connected Apps for status.";card.appendChild(p);});
+  }
+
+  async function send(text) {
+    if (!signedIn) {
+      const accountDialog = document.getElementById("astraAccountDialog");
+      if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+      if (status) status.textContent = "SIGN IN REQUIRED";
+      return;
+    }
+    if (busy) return;
+    if (!activeAttachment) {
+      const fileReference = await resolveStorageBankFileReference(text);
+      if (fileReference.matched && fileReference.error) {
+        if (status) status.textContent = fileReference.error.slice(0, 180);
+        addMessage(fileReference.error, "bot");
+        return;
+      }
+    }
+    const rawMessage = typeof text === "string" ? text : "";
+    if (rawMessage.length > MAX_USER_MESSAGE_CHARS) {
+      if (status) status.textContent = "MESSAGE TOO LONG · LIMIT IS 80,000 CHARACTERS";
+      return;
+    }
+    const message = rawMessage.trim() || (activeAttachment?.kind === "image" ? "Please analyse the attached image and describe what you can see." : activeAttachment?.kind === "document" ? "Please read the attached document and summarise its contents." : "");
+    if (!message && !activeAttachment) return;
+
+    // Do not send a document request until the authenticated cloud conversation is ready.
+    // The auth-ready event and cloud archive initialization are asynchronous.
+    if (window.ASTRACloud && window.ASTRASupabase && !cloudReady) {
+      await initializeCloudArchive();
+    }
+    if (activeAttachment?.kind === "document" && (!cloudReady || !cloudConversation?.id)) {
+      if (status) status.textContent = "CLOUD CONVERSATION NOT READY · DOCUMENT NOT SENT";
+      return;
+    }
+
+    busy = true;
+    activeRequestController = new AbortController();
+    input.disabled = true;
+
+    const sendButton = form.querySelector("button[type='submit']");
+    if (sendButton) {
+      sendButton.disabled = false;
+      sendButton.textContent = "■";
+      sendButton.setAttribute("aria-label", "Stop ASTRA response");
+      sendButton.title = "Stop response";
+    }
+    input.placeholder = "ASTRA is thinking…";
+    if (status) status.textContent = "ASTRA IS THINKING";
+
+    if (welcome) welcome.hidden = true;
+
+    const userSequence = history.length;
+    const attachmentForSend = activeAttachment;
+    if (attachmentForSend?.kind === "document") {
+      currentDocument = { ...attachmentForSend, conversationId: cloudConversation?.id || null };
+    }
+    const archivedMessage = message + (attachmentForSend ? (message ? "\n" : "") + "[" + (attachmentForSend.kind === "image" ? "Image" : "File") + " attached: " + attachmentForSend.name + (attachmentForSend.nativeStorageId ? " · ASTRA storage ID: " + attachmentForSend.nativeStorageId : "") + "]" : "");
+    addMessage(message, "user", userSequence, attachmentForSend);
+    input.value = "";
+    clearAttachment();
+    resizeComposer();
+    history.push({ role: "user", content: archivedMessage });
+    if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
+    if (window.ASTRACloud && cloudReady && cloudConversation) {
+      try {
+        await window.ASTRACloud.appendMessages(cloudConversation, [
+          { role: "user", content: archivedMessage, sequence_no: userSequence }
+        ]);
+      } catch (saveError) {
+        if (status) status.textContent = "CLOUD SAVE ISSUE · " + (saveError.message || "RETRY LATER");
+      }
+    }
+
+    currentActivityItems = [];
+    const typing = addMessage("Connecting to ASTRA…", "bot");
+    typing.classList.add("astra-message-loading");
+    const activityPanel = document.createElement("div");
+    activityPanel.className = "astra-activity-panel";
+    activityPanel.setAttribute("aria-live", "polite");
+    activityPanel.textContent = "Connecting to ASTRA";
+    typing.appendChild(activityPanel);
+    const showActivity = items => {
+      currentActivityItems = safeLogItems(items);
+      activityPanel.replaceChildren();
+      const heading = document.createElement("strong");
+      heading.textContent = "ACTIVITY";
+      activityPanel.appendChild(heading);
+      if (!Array.isArray(items) || !items.length) {
+        const line = document.createElement("div");
+        line.textContent = "No external tools used for this answer.";
+        activityPanel.appendChild(line);
+        return;
+      }
+      items.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "astra-activity-item";
+        const toolNames = {
+          web_search: "Web Search",
+          calculator: "Calculator",
+          text_analyze: "Text Analysis",
+          gmail_search: "Gmail",
+          calendar_events: "Google Calendar",
+          github_repo_search: "GitHub Repository Search",
+          github_repo_details: "GitHub Repository Details"
+        };
+        const label = document.createElement("span");
+        label.textContent = (toolNames[item.tool] || "Connected tool") + " · " + (item.status === "completed" ? "completed" : "unavailable");
+        row.appendChild(label);
+        if (item.tool === "web_search" && item.query) {
+          const query = document.createElement("small");
+          query.textContent = "Query: " + String(item.query).slice(0, 800);
+          row.appendChild(query);
+        }
+        if (item.tool === "web_search" && Number.isInteger(item.resultCount)) {
+          const count = document.createElement("small");
+          count.textContent = item.resultCount + " source(s) returned";
+          row.appendChild(count);
+        }
+        if (item.tool === "web_search" && item.status !== "completed" && item.reason) {
+          const reasonLabels = {
+            rate_limited: "A search provider rate limit was reached",
+            provider_error: "A search provider returned an error",
+            timeout: "Web research timed out",
+            network_error: "A provider connection failed",
+            no_valid_results: "No usable sources were returned",
+            restricted_query: "This request cannot be sent to web search"
+          };
+          const reason = document.createElement("small");
+          reason.textContent = reasonLabels[item.reason] || "Web research unavailable";
+          row.appendChild(reason);
+        }
+        if (item.tool === "web_search" && item.providers) {
+          const providers = document.createElement("small");
+          const names = { google_search: "Google Search", tavily: "Tavily" };
+          providers.textContent = "Providers: " + Object.entries(item.providers)
+            .map(([key, value]) => (names[key] || key) + " " + value.replaceAll("_", " "))
+            .join(" · ");
+          row.appendChild(providers);
+        }
+        if (item.tool === "web_search" && typeof item.searchSuggestionsHtml === "string" && item.searchSuggestionsHtml.length) {
+          const suggestions = document.createElement("iframe");
+          suggestions.title = "Google Search suggestions";
+          suggestions.setAttribute("sandbox", "");
+          suggestions.referrerPolicy = "no-referrer";
+          suggestions.loading = "lazy";
+          suggestions.style.width = "100%";
+          suggestions.style.height = "112px";
+          suggestions.style.border = "0";
+          suggestions.style.borderRadius = "8px";
+          suggestions.style.background = "transparent";
+          suggestions.srcdoc = item.searchSuggestionsHtml.slice(0, 5000);
+          row.appendChild(suggestions);
+        }
+        if (Array.isArray(item.sources)) item.sources.slice(0, 4).forEach(source => {
+          let url;
+          try { url = new URL(source.url); } catch { return; }
+          if (!["https:", "http:"].includes(url.protocol)) return;
+          const link = document.createElement("a");
+          link.href = url.href;
+          link.target = "_blank";
+          link.rel = "noopener noreferrer";
+          link.textContent = String(source.title || "Source").slice(0, 180) + (source.provider ? " · " + String(source.provider).slice(0, 40) : "");
+          row.appendChild(link);
+        });
+        activityPanel.appendChild(row);
+      });
+    };
+    const setActivityPhase = message => {
+      activityPanel.textContent = message;
+    };
+
+    // These values are also needed by the catch handler. Keep them in the
+    // function scope so a failed network/model request can be shown to the user.
+    let queueAssistantPersisted = false;
+    let persistedQueueReply = "";
+
+    try {
+      const typingContent = typing.querySelector(".astra-message-content");
+      const requestStartedAt = performance.now();
+      let firstTokenMs = null;
+      if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
+      let data;
+      const plannedChatAction=await requestChatAgentPlan(message);
+      if(plannedChatAction?.handled) data={...plannedChatAction,activity:[]};
+      else {
+        data=await askAstra(message,attachmentForSend,partial=>{
+        if (!typing.isConnected || !typingContent) return;
+        if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
+        renderAnswer(typingContent, partial);
+        setActivityPhase("Generating response · live stream");
+        chat.scrollTop = chat.scrollHeight;
+      },showActivity,activeRequestController.signal);
+      }
+      const totalResponseMs = Math.round(performance.now() - requestStartedAt);
+      if (Array.isArray(data.activity)) showActivity(data.activity);
+      else setActivityPhase("Response received");
+      let reply = typeof data.reply === "string" ? data.reply : "";
+      if (data.complete === false) {
+        const reason = data.responseLimitReached
+          ? "ASTRA reached its 80,000-character response ceiling."
+          : "ASTRA could not finish all continuation rounds.";
+        reply += "\n\n⚠️ RESPONSE INCOMPLETE — " + reason + " The text above is preserved; ask ASTRA to continue from the last point.";
+      }
+      let completedQueueAsset = null;
+      let queueEnvelope = data.queueJob || null;
+      if (data.queueRequest) {
+        if (data.queueRequest.operation !== "create") {
+          throw new Error("ASTRA returned an unsupported queue request.");
+        }
+        if (status) status.textContent = "SUBMITTING IMAGE REQUEST TO ASTRA";
+        const queueModule = await import("./astra-queue-client.mjs");
+        const queueClient = queueModule.createQueueClient({
+          apiUrl: API_URL,
+          getAccessToken: async () => {
+            const session = window.ASTRASupabase
+              ? await window.ASTRASupabase.auth.getSession()
+              : null;
+            return session?.data?.session?.access_token || null;
+          }
+        });
+        queueEnvelope = await queueClient.request(data.queueRequest);
+      }
+      if (queueEnvelope) {
+        const jobId = queueEnvelope.job_id || queueEnvelope.jobId || queueEnvelope.job?.id;
+        if (typeof jobId !== "string") throw new Error("ASTRA returned a queue job without a valid job ID.");
+        if (status) status.textContent = "IMAGE REQUEST QUEUED · SAVING JOB";
+        persistedQueueReply = reply || "Your image request is queued. ASTRA will add the result here.";
+        const storedQueueReply = persistedQueueReply + "\n[[ASTRA_IMAGE_JOB:" + jobId.toLowerCase() + "]]";
+        const queueAssistantSequence = history.length;
+        history.push({ role: "assistant", content: storedQueueReply });
+        if (cloudReady && cloudConversation) {
+          await window.ASTRACloud.appendMessages(cloudConversation, [
+            { role: "assistant", content: storedQueueReply, sequence_no: queueAssistantSequence }
+          ]);
+          queueAssistantPersisted = true;
+        } else if (window.ASTRAMemory) {
+          queueAssistantPersisted = window.ASTRAMemory.saveCurrentMessages(history) === true;
+          if (!queueAssistantPersisted) throw new Error("ASTRA could not save the queued image job on this device.");
+        } else {
+          throw new Error("ASTRA has no available conversation storage for this image job.");
+        }
+        if (status) status.textContent = "IMAGE REQUEST QUEUED · WAITING FOR GPU";
+        const queueClient = await createAuthenticatedQueueClient();
+        const completion = await queueClient.waitForCompletion(jobId, {
+          pollIntervalMs: 2500,
+          timeoutMs: 10 * 60 * 1000,
+          onUpdate: queueStatus => {
+            if (status) status.textContent = "IMAGE GENERATION · " + queueStatus.toUpperCase();
+          }
+        });
+        completedQueueAsset = completion.asset;
+        if (!reply) reply = "Your image is ready.";
+      } else if (!reply) {
+        reply = "ASTRA received a generation request, but no job was created.";
+      }
+      if (data.documentContextAvailable) {
+        const state = data.documentPersistenceStatus === "SAVED" ? "SAVED" :
+          data.documentPersistenceStatus === "RESTORED" ? "RESTORED" : "AVAILABLE";
+        if (status) status.textContent = "DOCUMENT " + state + " · " + String(data.documentName || "ATTACHED FILE").slice(0, 48);
+      } else if (data.documentPersistenceStatus === "NOT_FOUND") {
+        if (status) status.textContent = "DOCUMENT NOT FOUND · REATTACH FILE";
+      } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
+        if (status) status.textContent = "DOCUMENT NOT LINKED TO CLOUD CHAT";
+      } else if (data.availability?.state === "offline") {
+        if (status) status.textContent = "IMAGE GENERATION OFFLINE";
+      } else if (status) {
+        status.textContent = "ONLINE";
+      }
+      if (status && data.skillDiagnostics) {
+        const diagnostics = data.skillDiagnostics;
+        const skillLabel = diagnostics.status === "loaded"
+          ? "SKILLS LOADED · " + diagnostics.enabledSkillCount + " · " + diagnostics.skillNames.join(", ")
+          : diagnostics.status === "none_enabled"
+            ? "NO ENABLED SKILLS"
+            : "SKILL LOAD ERROR · " + diagnostics.status + (diagnostics.httpStatus ? " · HTTP " + diagnostics.httpStatus : "");
+        status.textContent += " · " + skillLabel;
+      }
+
+      typing.remove();
+      const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
+      const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
+      if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
+      const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
+      answerBubble.dataset.astraLogId = logId;
+      saveAstraLog({
+        id: logId,
+        createdAt: new Date().toISOString(),
+        conversationId: currentConversationKey(),
+        prompt: String(message || "").slice(0, 2000),
+        items: safeLogItems(Array.isArray(data.activity) && data.activity.length ? data.activity : currentActivityItems),
+        firstTokenMs,
+        totalResponseMs
+      });
+      if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
+      if (completedQueueAsset) {
+        addMessage("Your image is ready.", "bot", null, null, {
+          url: completedQueueAsset.url,
+          mimeType: completedQueueAsset.mimeType
+        });
+      }
+
+      const assistantSequence = history.length;
+      if (!queueAssistantPersisted) history.push({ role: "assistant", content: reply });
+
+      if (!cloudReady && history.length > 500) {
+        history.splice(0, history.length - 500);
+      }
+      if (window.ASTRACloud && cloudReady && cloudConversation) {
+        try {
+          if (!queueAssistantPersisted) {
+            await window.ASTRACloud.appendMessages(cloudConversation, [
+              { role: "assistant", content: reply, sequence_no: assistantSequence }
+            ]);
+          }
+          await refreshCloudArchive();
+        } catch (saveError) {
+          if (status) status.textContent = "CLOUD SAVE ISSUE · " + (saveError.message || "RETRY LATER");        }
+      }
+      if (window.ASTRAMemory) {
+        if (!cloudReady) {
+          window.ASTRAMemory.saveCurrentMessages(history);
+          renderArchive();
+        }
+        const learned = Array.isArray(data.memoryUpdates) ? data.memoryUpdates : [];
+        if (learned.length && signedIn && cloudReady && window.ASTRACloud) {
+          try {
+            await window.ASTRACloud.addMemories(learned);
+            await renderMemories();
+            if (memoryNotice) memoryNotice.textContent = "ASTRA saved useful details to your account memory.";
+          } catch (memoryError) {
+            if (memoryNotice) memoryNotice.textContent = "ASTRA replied, but account memory could not be saved. " + (memoryError.message || "");
+          }
+        } else if (learned.length && !signedIn && window.ASTRAMemory) {
+          window.ASTRAMemory.addMemories(learned);
+          renderMemories();
+          if (memoryNotice) memoryNotice.textContent = "ASTRA updated its memory on this device.";
+        }
+      }
+    } catch (error) {
+      if (error?.name === "AbortError") {
+        typing.remove();
+        if (status) status.textContent = "RESPONSE STOPPED";
+        return;
+      }
+      const errorLogId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now());
+      saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
+      if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
+      if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
+      typing.remove();
+      const visibleError = queueAssistantPersisted
+        ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
+        : (error.message || "Connection interrupted. Please try again.");
+      const errorBubble = addMessage(visibleError, "bot");
+      errorBubble.dataset.astraLogId = errorLogId;
+      if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
+        window.ASTRAVoice.speak(visibleError);
+      }
+    } finally {
+      busy = false;
+      activeRequestController = null;
+      input.disabled = false;
+
+      if (sendButton) {
+        sendButton.disabled = false;
+        sendButton.textContent = "↑";
+        sendButton.setAttribute("aria-label", "Send message");
+        sendButton.title = "Send message";
+      }
+      input.placeholder = "Message ASTRA...";
+      resizeComposer();
+      if (queuedVoiceTranscript) {
+        const nextTranscript = queuedVoiceTranscript;
+        queuedVoiceTranscript = "";
+        input.value = nextTranscript;
+        send(nextTranscript);
+      } else {
+        input.focus();
+      }
+    }
+  }
+
+
+  chat.addEventListener("click", async event => {
+    const menuToggle = event.target.closest("[data-astra-menu-toggle]");
+    if (menuToggle) return;
+    const action = event.target.closest("[data-astra-action]");
+    if (!action) return;
+    event.stopPropagation();
+    const operation = action.dataset.astraAction;
+    const actionMenu = action.closest(".astra-message-action-menu");
+    if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
+    if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
+    const bubble = action.closest(".astra-message");
+    const responseContent = bubble?.querySelector(".astra-message-content");
+    const responseClone = responseContent?.cloneNode(true);
+    responseClone?.querySelectorAll("button,.astra-reset-countdown").forEach(node => node.remove());
+    const responseText = responseClone?.innerText || "";
+    if (operation === "copy") {
+      try {
+        await navigator.clipboard.writeText(responseText);
+        if (status) status.textContent = "ASTRA RESPONSE COPIED";
+      } catch {
+        if (status) status.textContent = "COPY UNAVAILABLE IN THIS BROWSER";
+      }
+    } else if (operation === "helpful" || operation === "not-helpful") {
+      const group = action.parentElement;
+      group.querySelectorAll("[data-astra-action='helpful'],[data-astra-action='not-helpful']").forEach(button => {
+        button.classList.toggle("is-selected", button === action);
+        button.setAttribute("aria-pressed", button === action ? "true" : "false");
+      });
+      if (status) status.textContent = operation === "helpful" ? "FEEDBACK NOTED · THANK YOU" : "FEEDBACK NOTED · WE'LL IMPROVE";
+    } else if (operation === "regenerate") {
+      if (busy) return;
+      const latestUser = [...history].map((item, index) => ({ item, index })).reverse()
+        .find(entry => entry.item.role === "user");
+      if (!latestUser) return;
+      const prompt = String(latestUser.item.content || "").replace(/\n?\\[(?:Image|File) attached: [^\\]]+\\]$/, "").trim();
+      if (!prompt) {
+        if (status) status.textContent = "REATTACH THE ORIGINAL FILE TO REGENERATE THIS ANSWER";
+        return;
+      }
+      input.value = prompt;
+      await send(prompt);
+    }
+  });
+
+  // Message-level actions are available only on the user's own messages.
+  chat.addEventListener("click", async event => {
+    const action = event.target.closest("[data-message-action]");
+    if (!action || busy) return;
+    event.stopPropagation();
+    const index = Number(action.dataset.messageIndex);
+    const message = history[index];
+    if (!Number.isInteger(index) || !message || message.role !== "user") return;
+    const operation = action.dataset.messageAction;
+    const content = message.content;
+
+    if (operation === "share") {
+      try {
+        if (navigator.share) await navigator.share({ title: "My message to ASTRA", text: content });
+        else {
+          await navigator.clipboard.writeText(content);
+          if (status) status.textContent = "MESSAGE COPIED · READY TO SHARE";
+        }
+      } catch (error) {
+        if (error.name !== "AbortError" && status) status.textContent = "SHARE UNAVAILABLE · " + (error.message || "TRY COPYING");
+      }
+      return;
+    }
+
+    if (operation === "edit") {
+      const updated = window.prompt("Edit your message. ASTRA will answer again from this point:", content);
+      if (updated === null) return;
+      const clean = updated.trim();
+      if (!clean) { if (status) status.textContent = "MESSAGE CANNOT BE EMPTY"; return; }
+      if (clean === content) return;
+      try {
+        if (cloudReady && cloudConversation) {
+          await window.ASTRACloud.deleteMessagesFromSequence(cloudConversation.id, index);
+        }
+        history = history.slice(0, index);
+        if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
+        chat.querySelectorAll(".astra-message").forEach(node => node.remove());
+        history.forEach((item, i) => renderStoredMessage(item, i));
+        if (welcome) welcome.hidden = true;
+        await send(clean);
+      } catch (error) {
+        if (status) status.textContent = "EDIT FAILED · " + (error.message || "PLEASE RETRY");
+      }
+      return;
+    }
+
+    if (operation === "delete") {
+      if (!window.confirm("Delete this message and everything after it in this conversation? This keeps the chat in context order.")) return;
+      try {
+        if (cloudReady && cloudConversation) {
+          await window.ASTRACloud.deleteMessagesFromSequence(cloudConversation.id, index);
+        }
+        history = history.slice(0, index);
+        if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
+        chat.querySelectorAll(".astra-message").forEach(node => node.remove());
+        history.forEach((item, i) => renderStoredMessage(item, i));
+        if (welcome) welcome.hidden = history.length > 0;
+        if (status) status.textContent = "MESSAGE AND FOLLOWING REPLIES DELETED";
+      } catch (error) {
+        if (status) status.textContent = "DELETE FAILED · " + (error.message || "PLEASE RETRY");
+      }
+    }
+  });
+
+  // ChatGPT-style composer: grow with the message and send on Enter.
+  function resizeComposer() {
+    input.style.height = "auto";
+    input.style.height = Math.min(input.scrollHeight, 168) + "px";
+    input.style.overflowY = input.scrollHeight > 168 ? "auto" : "hidden";
+    if (charCount) {
+      const count = input.value.length;
+      charCount.textContent = count.toLocaleString() + " / 80,000 CHARACTERS";
+      charCount.setAttribute("aria-label", count.toLocaleString() + " of 80,000 characters");
+    }
+  }
+
+  input.addEventListener("input", resizeComposer);
+  input.addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      if (!busy && input.value.trim()) form.requestSubmit();
+    }
+  });
+
+  try {
+    const handoffKey = "astralore.workspace.code-handoff.v1";
+    const handoff = JSON.parse(localStorage.getItem(handoffKey) || "null");
+    if (handoff && typeof handoff.source === "string" && handoff.source.length <= 50000) {
+      localStorage.removeItem(handoffKey);
+      const language = String(handoff.language || "code").slice(0, 30);
+      input.value = typeof handoff.prompt === "string" ? handoff.prompt : "Please review this " + language + " code and explain errors and fixes.\n\n```" + language + "\n" + handoff.source + "\n```";
+      resizeComposer();
+      if (window.history?.replaceState) window.history.replaceState({}, "", window.location.pathname + window.location.search);
+      if (handoff.autoSend && signedIn) { const analysisPrompt = input.value; input.value = ""; send(analysisPrompt); }
+      else {
+        input.focus();
+        if (handoff.autoSend && !signedIn && status) status.textContent = "SIGN IN TO ASTRA, THEN PRESS SEND TO ANALYZE YOUR CODE";
+      }
+    }
+  } catch (error) { console.warn("ASTRA Workspace code handoff unavailable:", error); }
+
+  document.addEventListener("astra:interrupt", () => {
+    if (busy && activeRequestController) activeRequestController.abort();
+  });
+
+  form.addEventListener("submit", event => {
+    event.preventDefault();
+    if (busy) {
+      activeRequestController?.abort();
+      return;
+    }
+    send(input.value);
+  });
+
+  if (suggestions) {
+    suggestions.addEventListener("click", event => {
+      const button = event.target.closest("button[data-prompt]");
+
+      if (button) {
+        send(button.dataset.prompt);
+      }
+    });
+  }
+
+  if (newChat) {
+    newChat.addEventListener("click", async () => {
+      if (busy) return;
+
+      newChat.disabled = true;
+      try {
+        let nextCloudConversation = null;
+        if (window.ASTRACloud && cloudReady) {
+          nextCloudConversation = await window.ASTRACloud.createConversation("New conversation");
+        }
+
+        history = [];
+        currentDocument = null;
+        cloudConversation = nextCloudConversation;
+        if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.createConversation();
+        chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+        if (welcome) welcome.hidden = false;
+        input.value = "";
+        clearAttachment();
+        renderArchive();
+        input.focus();
+      } catch (error) {
+        if (status) status.textContent = "NEW CHAT ISSUE · " + (error.message || "PLEASE TRY AGAIN");
+      } finally {
+        newChat.disabled = false;
+      }
+    });
+  }
+
+  // Searchable conversation archive (stored locally on this device).
+  const archiveSearch = document.getElementById("astraArchiveSearch");
+  const archiveList = document.getElementById("astraArchiveList");
+
+  function renderArchive() {
+    if (!archiveList) return;
+    if (cloudReady) {
+      refreshCloudArchive().catch(error => {
+        if (status) status.textContent = "CLOUD ARCHIVE ISSUE · " + (error.message || "RETRY LATER");
+      });
+      return;
+    }
+    if (!window.ASTRAMemory) return;
+    const query = archiveSearch ? archiveSearch.value : "";
+    const conversations = window.ASTRAMemory.searchConversations(query);
+    archiveList.replaceChildren();
+    if (!conversations.length) {
+      const empty = document.createElement("p");
+      empty.className = "archive-empty";
+      empty.textContent = query ? "No matching conversations." : "Your conversations will appear here.";
+      archiveList.appendChild(empty);
+      return;
+    }
+    conversations.forEach(item => {
+      if (item.id === window.ASTRAMemory.getCurrentConversationId() && !item.messages.length) return;
+      archiveList.appendChild(createArchiveRow(item, false));
+    });
+  }
+
+  if (archiveSearch) archiveSearch.addEventListener("input", renderArchive);
+  if (archiveList) archiveList.addEventListener("click", event => {
+    const button = event.target.closest("[data-conversation-id]");
+    if (!button || busy || !window.ASTRAMemory) return;
+    const restored = window.ASTRAMemory.openConversation(button.dataset.conversationId);
+    if (!restored) return;
+    history = restored;
+    chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+    history.slice(-100).forEach((item, offset) => {
+      const index = history.length - Math.min(history.length, 100) + offset;
+      renderStoredMessage(item, index);
+    });
+    if (welcome) welcome.hidden = history.length > 0;
+    renderArchive();
+    input.focus();
+  });
+
+  renderArchive();
+
+  if (archiveList) archiveList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-cloud-conversation-id]");
+    if (!button || busy || !window.ASTRACloud) return;
+    try {
+      cloudConversation = (await window.ASTRACloud.listConversations())
+        .find(item => item.id === button.dataset.cloudConversationId) || null;
+      if (!cloudConversation) return;
+      currentDocument = null;
+      history = await window.ASTRACloud.loadMessages(cloudConversation.id);
+      chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+      history.slice(-100).forEach((item, offset) => {
+        const index = history.length - Math.min(history.length, 100) + offset;
+        renderStoredMessage(item, index);
+      });
+      if (welcome) welcome.hidden = history.length > 0;
+      await refreshCloudArchive();
+    } catch (error) {
+      if (status) status.textContent = error.message || "CLOUD ARCHIVE ERROR";
+    }
+    input.focus();
+  });
+
+  const allConversationsDialog = document.getElementById("astraAllConversationsDialog");
+  const allConversationsOpen = document.getElementById("astraAllConversationsOpen");
+  const allConversationsClose = document.getElementById("astraAllConversationsClose");
+  const allConversationsSearch = document.getElementById("astraAllConversationsSearch");
+  const allConversationsList = document.getElementById("astraAllConversationsList");
+  let allConversationSearchRun = 0;
+
+  async function refreshAllConversations() {
+    if (!allConversationsList) return;
+    const run = ++allConversationSearchRun;
+    const query = allConversationsSearch ? allConversationsSearch.value.trim() : "";
+    allConversationsList.replaceChildren();
+    try {
+      let items = [];
+      if (cloudReady && window.ASTRACloud) {
+        const conversations = await window.ASTRACloud.listConversations();
+        if (query) {
+          const matches = await window.ASTRACloud.searchMessages(query);
+          const ids = new Set(matches.map(item => item.conversation_id));
+          items = conversations.filter(item => ids.has(item.id) || item.title.toLowerCase().includes(query.toLowerCase()));
+        } else {
+          items = conversations;
+        }
+      } else if (window.ASTRAMemory) {
+        items = window.ASTRAMemory.searchConversations(query);
+      }
+      if (run !== allConversationSearchRun) return;
+      if (!items.length) {
+        const empty = document.createElement("p");
+        empty.className = "archive-empty";
+        empty.textContent = query ? "No conversations match your search." : "No saved conversations yet.";
+        allConversationsList.appendChild(empty);
+        return;
+      }
+      items.forEach(item => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "all-conversation-item" + ((cloudReady ? item.id === cloudConversation?.id : item.id === window.ASTRAMemory?.getCurrentConversationId()) ? " active" : "");
+        if (cloudReady) button.dataset.cloudConversationId = item.id;
+        else button.dataset.conversationId = item.id;
+        const details = document.createElement("span");
+        details.className = "all-conversation-details";
+        const title = document.createElement("strong");
+        title.textContent = item.title || "Conversation";
+        const preview = document.createElement("small");
+        preview.textContent = cloudReady ? "Saved to your ASTRA account" : ((item.messages || []).find(message => message.role === "user")?.content || "Saved on this device").replace(/\s+/g, " ").slice(0, 110);
+        details.append(title, preview);
+        const date = document.createElement("time");
+        date.textContent = new Date(cloudReady ? item.updated_at : item.updatedAt).toLocaleDateString();
+        button.append(details, date);
+        allConversationsList.appendChild(button);
+      });
+    } catch (error) {
+      if (run !== allConversationSearchRun) return;
+      const message = document.createElement("p");
+      message.className = "archive-empty";
+      message.textContent = "Couldn't load conversations: " + (error.message || "Please try again.");
+      allConversationsList.appendChild(message);
+    }
+  }
+
+  if (allConversationsOpen && allConversationsDialog) {
+    allConversationsOpen.addEventListener("click", () => {
+      allConversationsDialog.showModal();
+      refreshAllConversations();
+      if (document.body.classList.contains("astra-menu-open")) {
+        document.body.classList.remove("astra-menu-open");
+        const toggle = document.getElementById("astraMenuToggle");
+        if (toggle) toggle.setAttribute("aria-expanded", "false");
+      }
+    });
+  }
+  if (allConversationsClose) allConversationsClose.addEventListener("click", () => allConversationsDialog?.close());
+  if (allConversationsSearch) allConversationsSearch.addEventListener("input", refreshAllConversations);
+  if (allConversationsDialog) allConversationsDialog.addEventListener("click", event => {
+    if (event.target === allConversationsDialog) allConversationsDialog.close();
+  });
+  if (allConversationsList) allConversationsList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-cloud-conversation-id], [data-conversation-id]");
+    if (!button || busy) return;
+    try {
+      if (button.dataset.cloudConversationId && window.ASTRACloud) {
+        cloudConversation = (await window.ASTRACloud.listConversations()).find(item => item.id === button.dataset.cloudConversationId) || null;
+        if (!cloudConversation) throw new Error("Conversation not found.");
+        history = await window.ASTRACloud.loadMessages(cloudConversation.id);
+      } else if (button.dataset.conversationId && window.ASTRAMemory) {
+        cloudConversation = null;
+        history = window.ASTRAMemory.openConversation(button.dataset.conversationId) || [];
+      } else return;
+      currentDocument = null;
+      chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+      history.slice(-100).forEach((item, offset) => {
+        const index = history.length - Math.min(history.length, 100) + offset;
+        renderStoredMessage(item, index);
+      });
+      if (welcome) welcome.hidden = history.length > 0;
+      if (cloudReady) await refreshCloudArchive();
+      else renderArchive();
+      allConversationsDialog.close();
+      input.focus();
+    } catch (error) {
+      if (status) status.textContent = "COULD NOT OPEN CHAT · " + (error.message || "PLEASE TRY AGAIN");
+    }
+  });
+
+  window.addEventListener("astra-auth-ready", event => {
+    signedIn = !!event.detail?.user;
+    if (signedIn) {
+      initializeCloudArchive();
+      if (pluginsDialog?.open) refreshPluginCatalog();
+    }
+  });
+  window.addEventListener("astra-auth-changed", event => {
+    signedIn = !!event.detail?.user;
+    if (signedIn) {
+      initializeCloudArchive();
+      if (pluginsDialog?.open) refreshPluginCatalog();
+    } else {
+      if (pluginsList) pluginsList.replaceChildren();
+      if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+      cloudReady = false;
+      cloudConversation = null;
+      history = [];
+      chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+      if (welcome) welcome.hidden = false;
+      if (status) status.textContent = "SIGN IN REQUIRED";
+    }
+  });
+  // Authentication bootstrap emits astra-auth-ready after restoring the saved session.
+
+  // Conversation actions live inside each archive row's contextual menu.
+  function messagesToText(messages) {
+    return (messages || []).map(item => (item.role === "user" ? "YOU" : "ASTRA") + ":\n" + stripImageJobMarker(item.content)).join("\n\n");
+  }
+
+  if (archiveList) archiveList.addEventListener("click", async event => {
+    const action = event.target.closest("[data-chat-action]");
+    if (!action) return;
+    event.stopPropagation();
+    if (busy) return;
+    const id = action.dataset.chatId;
+    const isCloud = action.dataset.cloud === "true";
+    const operation = action.dataset.chatAction;
+    action.disabled = true;
+    try {
+      let item, messages;
+      if (isCloud) {
+        item = (await window.ASTRACloud.listConversations()).find(entry => entry.id === id);
+        if (!item) throw new Error("Conversation not found.");
+        if (operation === "share" || operation === "delete") messages = await window.ASTRACloud.loadMessages(id);
+      } else {
+        item = window.ASTRAMemory.getConversations().find(entry => entry.id === id);
+        if (!item) throw new Error("Conversation not found.");
+        messages = item.messages;
+      }
+      if (operation === "edit") {
+        const nextTitle = window.prompt("Rename conversation:", item.title || "Conversation");
+        if (nextTitle === null) return;
+        const clean = nextTitle.trim().replace(/\s+/g, " ").slice(0, 90);
+        if (!clean) { if (status) status.textContent = "NAME CANNOT BE EMPTY"; return; }
+        if (isCloud) await window.ASTRACloud.renameConversation(id, clean);
+        else {
+          const localData = window.ASTRAMemory.getConversations().find(entry => entry.id === id);
+          if (localData) {
+            const key = "astralore.astra.memory.v1";
+            const data = JSON.parse(localStorage.getItem(key) || "{}");
+            const target = (data.conversations || []).find(entry => entry.id === id);
+            if (target) { target.title = clean; localStorage.setItem(key, JSON.stringify(data)); }
+          }
+        }
+        if (status) status.textContent = "CONVERSATION RENAMED";
+      } else if (operation === "share") {
+        const content = messagesToText(messages);
+        if (!content) { if (status) status.textContent = "NOTHING TO SHARE YET"; return; }
+        if (navigator.share) await navigator.share({ title: item.title || "ASTRA conversation", text: content });
+        else {
+          await navigator.clipboard.writeText(content);
+          if (status) status.textContent = "CHAT COPIED · READY TO SHARE";
+        }
+      } else if (operation === "delete") {
+        if (!window.confirm("Delete this conversation permanently? This cannot be undone.")) return;
+        const nativeUploadIds = [...new Set((messages || [])
+          .map(entry => parseArchivedAttachment(entry.content)?.nativeStorageId)
+          .filter(Boolean))];
+        if (isCloud) {
+          await window.ASTRACloud.deleteConversation(id);
+          if (cloudConversation?.id === id) {
+            cloudConversation = await window.ASTRACloud.createConversation("New conversation");
+            history = [];
+            chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+            if (welcome) welcome.hidden = false;
+          }
+          await refreshCloudArchive();
+        } else {
+          window.ASTRAMemory.deleteConversation(id);
+          if (window.ASTRAMemory.getCurrentConversationId() !== id && !window.ASTRAMemory.getConversations().some(entry => entry.id === window.ASTRAMemory.getCurrentConversationId())) {
+            window.ASTRAMemory.createConversation();
+          }
+          if (id === action.closest(".archive-row")?.querySelector("[data-conversation-id]")?.dataset.conversationId) {
+            history = window.ASTRAMemory.getCurrentMessages();
+            chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+            history.forEach((entry, index) => renderStoredMessage(entry, index));
+            if (welcome) welcome.hidden = history.length > 0;
+          }
+          renderArchive();
+        }
+        const cleanupResults = await Promise.all(nativeUploadIds.map(deleteNativeAttachment));
+        const cleanupComplete = cleanupResults.every(Boolean);
+        if (status) status.textContent = cleanupComplete
+          ? "CONVERSATION AND ATTACHED ORIGINALS DELETED"
+          : "CONVERSATION DELETED · SOME STORED ORIGINALS NEED CLEANUP";
+      }
+    } catch (error) {
+      if (status) status.textContent = "CHAT ACTION FAILED · " + (error.message || "PLEASE RETRY");
+    } finally {
+      action.disabled = false;
+    }
+  });
+
+  document.addEventListener("click", event => {
+    if (!event.target.closest(".archive-row")) {
+      archiveList?.querySelectorAll(".archive-menu").forEach(menu => { menu.hidden = true; });
+      archiveList?.querySelectorAll(".archive-more").forEach(button => button.setAttribute("aria-expanded","false"));
+    }
+  });
+
+  // Persistent three-way appearance preference.
+  const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
+  const themeColorMeta = document.querySelector('meta[name="theme-color"]');
+  function applyTheme(theme) {
+    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
+    document.body.dataset.theme = selected;
+    themeOptions.forEach(option => {
+      const active = option.dataset.themeChoice === selected;
+      option.setAttribute("aria-pressed", active ? "true" : "false");
+      option.classList.toggle("is-active", active);
+    });
+    if (themeColorMeta) {
+      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
+    }
+    try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
+  }
+  let initialTheme = "dark";
+  try { initialTheme = localStorage.getItem("astralore.astra.theme") || "dark"; } catch {}
+  applyTheme(initialTheme);
+  themeOptions.forEach(option => option.addEventListener("click", () => applyTheme(option.dataset.themeChoice)));
+
+  // Account-scoped memory for signed-in users; device-only memory for signed-out sessions.
+  const memoryButton = document.getElementById("astraMemoryButton");
+  const memoryDialog = document.getElementById("astraMemoryDialog");
+  const memoryList = document.getElementById("astraMemoryList");
+  const memoryNotice = document.getElementById("astraMemoryNotice");
+  const clearMemoryButton = document.getElementById("astraClearMemories");
+
+  async function renderMemories() {
+    if (!memoryList) return;
+    memoryList.replaceChildren();
+    let memories = [];
+    try {
+      if (signedIn) {
+        if (!cloudReady || !window.ASTRACloud) {
+          throw new Error("Account memory is unavailable until cloud sync is connected.");
+        }
+        memories = await window.ASTRACloud.listMemories();
+      } else if (window.ASTRAMemory) {
+        memories = window.ASTRAMemory.getMemories();
+      }
+      if (clearMemoryButton) clearMemoryButton.disabled = memories.length === 0;
+      if (!memories.length) {
+        const empty = document.createElement("p");
+        empty.className = "memory-empty";
+        empty.textContent = signedIn
+          ? "No account memories yet. ASTRA can save useful, non-sensitive details from your chats."
+          : "No device memories yet. ASTRA can save useful, non-sensitive details while you chat.";
+        memoryList.appendChild(empty);
+        return;
+      }
+      memories.forEach(item => {
+        const row = document.createElement("div");
+        row.className = "astra-memory-item";
+        const content = document.createElement("span");
+        content.textContent = item.text;
+        const edit = document.createElement("button");
+        edit.type = "button";
+        edit.textContent = "Edit";
+        edit.setAttribute("aria-label", "Edit saved memory");
+        edit.dataset.memoryEdit = item.id;
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.textContent = "Remove";
+        remove.setAttribute("aria-label", "Remove saved memory");
+        remove.dataset.memoryRemove = item.id;
+        row.append(content, edit, remove);
+        memoryList.appendChild(row);
+      });
+    } catch (error) {
+      const unavailable = document.createElement("p");
+      unavailable.className = "memory-empty";
+      unavailable.textContent = (error.message || "Memory is unavailable.") + (signedIn ? " Apply the ASTRA user-memory database migration and refresh." : "");
+      memoryList.appendChild(unavailable);
+      if (clearMemoryButton) clearMemoryButton.disabled = true;
+    }
+  }
+
+  if (memoryButton && memoryDialog) {
+    memoryButton.addEventListener("click", async () => {
+      if (typeof memoryDialog.showModal === "function") memoryDialog.showModal();
+      else memoryDialog.setAttribute("open", "");
+      await renderMemories();
+    });
+  }
+
+  if (memoryList) {
+    memoryList.addEventListener("click", async event => {
+      const editButton = event.target.closest("[data-memory-edit]");
+      if (editButton) {
+        const row = editButton.closest(".astra-memory-item");
+        const currentText = row?.querySelector("span")?.textContent || "";
+        const updatedText = window.prompt("Edit this saved memory:", currentText);
+        if (updatedText === null) return;
+        editButton.disabled = true;
+        try {
+          if (signedIn) {
+            if (!cloudReady || !window.ASTRACloud) throw new Error("Account memory is unavailable.");
+            await window.ASTRACloud.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          } else if (window.ASTRAMemory) {
+            window.ASTRAMemory.updateMemory(editButton.dataset.memoryEdit, updatedText);
+          }
+          await renderMemories();
+          if (memoryNotice) memoryNotice.textContent = signedIn
+            ? "Account memory updated."
+            : "Device memory updated.";
+        } catch (error) {
+          editButton.disabled = false;
+          if (memoryNotice) memoryNotice.textContent = "Could not edit memory. " + (error.message || "");
+        }
+        return;
+      }
+      const button = event.target.closest("[data-memory-remove]");
+      if (!button) return;
+      button.disabled = true;
+      try {
+        if (signedIn) {
+          if (!cloudReady || !window.ASTRACloud) throw new Error("Account memory is unavailable.");
+          await window.ASTRACloud.removeMemory(button.dataset.memoryRemove);
+        } else if (window.ASTRAMemory) {
+          window.ASTRAMemory.removeMemory(button.dataset.memoryRemove);
+        }
+        await renderMemories();
+        if (memoryNotice) memoryNotice.textContent = signedIn
+          ? "Memory removed from your account."
+          : "Memory removed from this device.";
+      } catch (error) {
+        button.disabled = false;
+        if (memoryNotice) memoryNotice.textContent = "Could not remove memory. " + (error.message || "");
+      }
+    });
+  }
+
+  if (clearMemoryButton) {
+    clearMemoryButton.addEventListener("click", async () => {
+      if (clearMemoryButton.disabled) return;
+      if (!window.confirm(signedIn
+        ? "Delete all ASTRA memories saved to your signed-in account?"
+        : "Delete all saved ASTRA memories from this device?")) return;
+      clearMemoryButton.disabled = true;
+      try {
+        if (signedIn) {
+          if (!cloudReady || !window.ASTRACloud) throw new Error("Account memory is unavailable.");
+          await window.ASTRACloud.clearMemories();
+        } else if (window.ASTRAMemory) {
+          window.ASTRAMemory.clearMemories();
+        }
+        await renderMemories();
+        if (memoryNotice) memoryNotice.textContent = signedIn
+          ? "All ASTRA memories for this account were deleted."
+          : "All saved memories were deleted from this device.";
+      } catch (error) {
+        if (memoryNotice) memoryNotice.textContent = "Could not delete memories. " + (error.message || "");
+        await renderMemories();
+      }
+    });
+  }
+
+  // Per-account plugin controls are backed by the authenticated Worker API.
+  const pluginsButton = document.getElementById("astraPluginsButton");
+  const pluginsDialog = document.getElementById("astraPluginsDialog");
+  const pluginsList = document.getElementById("astraPluginsList");
+  const pluginsStatus = document.getElementById("astraPluginsStatus");
+  const pluginsRefresh = document.getElementById("astraPluginsRefresh");
+
+  async function pluginRequest(method = "GET", preference = null) {
+    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const session = window.ASTRASupabase
+      ? await window.ASTRASupabase.auth.getSession()
+      : null;
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to manage your plugins.");
+    const response = await fetch(new URL("/plugins", API_URL).href, {
+      method,
+      headers: {
+        "Accept": "application/json",
+        "Authorization": "Bearer " + token,
+        ...(preference ? { "Content-Type": "application/json" } : {})
+      },
+      ...(preference ? { body: JSON.stringify(preference) } : {})
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Could not update ASTRA plugins.");
+    return payload.plugins || [];
+  }
+
+  function renderPluginCatalog(plugins) {
+    if (!pluginsList) return;
+    pluginsList.replaceChildren();
+    if (!plugins.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No registered plugins are available.";
+      pluginsList.appendChild(empty);
+      return;
+    }
+    plugins.forEach(plugin => {
+      const card = document.createElement("section");
+      card.className = "astra-plugin-card";
+      card.dataset.pluginId = plugin.id;
+
+      const heading = document.createElement("div");
+      heading.className = "astra-plugin-heading";
+      const title = document.createElement("h3");
+      title.textContent = plugin.name;
+      const enabledLabel = document.createElement("label");
+      enabledLabel.className = "astra-plugin-toggle";
+      const enabled = document.createElement("input");
+      enabled.type = "checkbox";
+      enabled.checked = plugin.enabled === true;
+      enabled.dataset.pluginEnabled = "true";
+      const enabledText = document.createElement("span");
+      enabledText.textContent = "Enabled";
+      enabledLabel.append(enabled, enabledText);
+      heading.append(title, enabledLabel);
+
+      const description = document.createElement("p");
+      description.textContent = plugin.description;
+      description.className = "astra-plugin-description";
+      card.append(heading, description);
+
+      const permissions = document.createElement("div");
+      permissions.className = "astra-plugin-permissions";
+      const permissionTitle = document.createElement("strong");
+      permissionTitle.textContent = plugin.permissions.length ? "PERMISSIONS" : "NO EXTERNAL PERMISSIONS REQUIRED";
+      permissions.appendChild(permissionTitle);
+      plugin.permissions.forEach(permission => {
+        const label = document.createElement("label");
+        const checkbox = document.createElement("input");
+        checkbox.type = "checkbox";
+        checkbox.checked = Array.isArray(plugin.grantedPermissions) &&
+          plugin.grantedPermissions.includes(permission);
+        checkbox.dataset.pluginPermission = permission;
+        const text = document.createElement("span");
+        text.textContent = permission;
+        label.append(checkbox, text);
+        permissions.appendChild(label);
+      });
+      card.appendChild(permissions);
+
+      const save = document.createElement("button");
+      save.type = "button";
+      save.className = "astra-plugin-save";
+      save.dataset.pluginSave = plugin.id;
+      save.textContent = "SAVE SETTINGS";
+      card.appendChild(save);
+      pluginsList.appendChild(card);
+    });
+  }
+
+  async function refreshPluginCatalog() {
+    if (!pluginsStatus) return;
+    if (!signedIn) {
+      pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+      if (pluginsList) pluginsList.replaceChildren();
+      return;
+    }
+    pluginsStatus.textContent = "LOADING PLUGIN SETTINGS…";
+    if (pluginsRefresh) pluginsRefresh.disabled = true;
+    try {
+      const plugins = await pluginRequest();
+      renderPluginCatalog(plugins);
+      pluginsStatus.textContent = "PLUGIN SETTINGS LOADED · PRIVATE TO YOUR ACCOUNT";
+    } catch (error) {
+      pluginsStatus.textContent = error.message || "COULD NOT LOAD PLUGIN SETTINGS";
+    } finally {
+      if (pluginsRefresh) pluginsRefresh.disabled = false;
+    }
+  }
+
+  if (pluginsButton && pluginsDialog) {
+    pluginsButton.addEventListener("click", () => {
+      if (!signedIn) {
+        const accountDialog = document.getElementById("astraAccountDialog");
+        if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+        if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
+        return;
+      }
+      refreshPluginCatalog();
+      if (typeof pluginsDialog.showModal === "function") pluginsDialog.showModal();
+      else pluginsDialog.setAttribute("open", "");
+    });
+  }
+
+  if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
+  if (pluginsList) pluginsList.addEventListener("click", async event => {
+    const save = event.target.closest("[data-plugin-save]");
+    if (!save) return;
+    const card = save.closest(".astra-plugin-card");
+    if (!card) return;
+    const enabled = card.querySelector("[data-plugin-enabled]");
+    const grantedPermissions = [...card.querySelectorAll("[data-plugin-permission]:checked")]
+      .map(input => input.dataset.pluginPermission);
+    save.disabled = true;
+    if (pluginsStatus) pluginsStatus.textContent = "SAVING " + save.dataset.pluginSave.toUpperCase() + "…";
+    try {
+      await pluginRequest("POST", {
+        toolId: save.dataset.pluginSave,
+        enabled: enabled?.checked === true,
+        grantedPermissions
+      });
+      await refreshPluginCatalog();
+      if (pluginsStatus) pluginsStatus.textContent = "PLUGIN SETTINGS SAVED";
+    } catch (error) {
+      if (pluginsStatus) pluginsStatus.textContent = error.message || "PLUGIN SETTINGS COULD NOT BE SAVED";
+      save.disabled = false;
+    }
+  });
+
+
+  // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
+  const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
+  const connectedAppsDialog = document.getElementById("astraConnectedAppsDialog");
+  const connectedAppsStatus = document.getElementById("astraConnectedAppsStatus");
+  const googleState = document.getElementById("astraGoogleConnectionState");
+  const googleAccount = document.getElementById("astraGoogleAccountLabel");
+  const googleScopes = document.getElementById("astraGoogleScopes");
+  const googleConnect = document.getElementById("astraGoogleConnect");
+  const googleDisconnect = document.getElementById("astraGoogleDisconnect");
+  const connectedAppsRefresh = document.getElementById("astraConnectedAppsRefresh");
+
+  async function googleOAuthRequest(path, method = "GET") {
+    if (!API_URL) throw new Error("ASTRA's Worker URL is not configured.");
+    const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to manage connected apps.");
+    const response = await fetch(new URL(path, API_URL).href, {
+      method,
+      headers: { Accept: "application/json", Authorization: "Bearer " + token }
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(payload.error || "Google connection request failed.");
+    return payload;
+  }
+
+  async function refreshGoogleConnection() {
+    if (!connectedAppsStatus) return;
+    if (!signedIn) {
+      connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
+      if (googleState) googleState.textContent = "SIGN IN REQUIRED";
+      if (googleConnect) googleConnect.disabled = true;
+      if (googleDisconnect) googleDisconnect.hidden = true;
+      return;
+    }
+    connectedAppsStatus.textContent = "CHECKING GOOGLE CONNECTION…";
+    if (connectedAppsRefresh) connectedAppsRefresh.disabled = true;
+    try {
+      const data = await googleOAuthRequest("/oauth/google/status");
+      if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
+      const grantedScopes = Array.isArray(data.account?.scopes) ? data.account.scopes : [];
+      const hasWriteScopes = grantedScopes.includes("https://www.googleapis.com/auth/gmail.compose") &&
+        grantedScopes.includes("https://www.googleapis.com/auth/calendar.events");
+      if (googleAccount) googleAccount.textContent = data.connected
+        ? (data.account?.email || "Google account connected") + " · " + (hasWriteScopes ? "draft/event scopes approved" : "reconnect to add draft/event permissions")
+        : "Gmail and Calendar · Permissions are granted separately";
+      if (googleScopes) googleScopes.textContent = data.connected
+        ? "APPROVED SCOPES · " + grantedScopes.join(" · ")
+        : "No Google account is connected.";
+      if (googleConnect) {
+        googleConnect.hidden = false;
+        googleConnect.textContent = data.connected ? (hasWriteScopes ? "GOOGLE PERMISSIONS UPDATED" : "UPDATE GOOGLE PERMISSIONS") : "CONNECT GOOGLE";
+        googleConnect.disabled = data.connected === true && hasWriteScopes;
+      }
+      const writeTools = document.getElementById("astraGoogleWriteTools");
+      if (writeTools) writeTools.hidden = data.connected !== true;
+      if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
+      connectedAppsStatus.textContent = data.connected
+        ? (hasWriteScopes ? "GOOGLE CONNECTED · APPROVED SCOPES STORED ENCRYPTED" : "GOOGLE CONNECTED · RECONNECT TO APPROVE DRAFT & EVENT SCOPES")
+        : "NO GOOGLE ACCOUNT CONNECTED";
+    } catch (error) {
+      connectedAppsStatus.textContent = error.message || "COULD NOT LOAD GOOGLE STATUS";
+      if (googleConnect) googleConnect.disabled = !signedIn;
+    } finally {
+      if (connectedAppsRefresh) connectedAppsRefresh.disabled = false;
+    }
+  }
+
+  if (connectedAppsButton && connectedAppsDialog) {
+    connectedAppsButton.addEventListener("click", () => {
+      if (!signedIn) {
+        const accountDialog = document.getElementById("astraAccountDialog");
+        if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+        if (connectedAppsStatus) connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
+        return;
+      }
+      if (typeof connectedAppsDialog.showModal === "function") connectedAppsDialog.showModal();
+      else connectedAppsDialog.setAttribute("open", "");
+      refreshGoogleConnection();
+    });
+  }
+  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
+  if (googleConnect) googleConnect.addEventListener("click", async () => {
+    googleConnect.disabled = true;
+    if (connectedAppsStatus) connectedAppsStatus.textContent = "STARTING SECURE GOOGLE SIGN-IN…";
+    try {
+      const data = await googleOAuthRequest("/oauth/google/start", "POST");
+      if (typeof data.authorizationUrl !== "string" ||
+          new URL(data.authorizationUrl).origin !== "https://accounts.google.com") {
+        throw new Error("ASTRA returned an invalid Google authorization URL.");
+      }
+      window.location.assign(data.authorizationUrl);
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE CONNECTION COULD NOT START";
+      googleConnect.disabled = false;
+    }
+  });
+  if (googleDisconnect) googleDisconnect.addEventListener("click", async () => {
+    googleDisconnect.disabled = true;
+    if (connectedAppsStatus) connectedAppsStatus.textContent = "DISCONNECTING GOOGLE…";
+    try {
+      await googleOAuthRequest("/oauth/google/disconnect", "POST");
+      await refreshGoogleConnection();
+    } catch (error) {
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE DISCONNECT FAILED";
+    } finally {
+      googleDisconnect.disabled = false;
+    }
+  });
+
+
+  const googleWriteStatus = document.getElementById("astraGoogleWriteStatus");
+  const gmailDraftButton = document.getElementById("astraGmailDraftCreate");
+  const calendarEventButton = document.getElementById("astraCalendarEventCreate");
+  async function runApprovedGoogleAction(button, actionId, actionName, description, actionInput) {
+    if (!window.ASTRA || typeof window.ASTRA.executeApprovedAction !== "function") {
+      if (googleWriteStatus) googleWriteStatus.textContent = "The secure approval interface is unavailable. Refresh ASTRA.";
+      return;
+    }
+    button.disabled = true;
+    if (googleWriteStatus) googleWriteStatus.textContent = "Waiting for your exact-action confirmation…";
+    try {
+      const result = await window.ASTRA.executeApprovedAction({
+        appId: "google", actionId, actionName, description, actionInput,
+        plan: { steps: [{ action: actionId, input: actionInput }] }
+      });
+      if (!result) {
+        if (googleWriteStatus) googleWriteStatus.textContent = "Cancelled. No Google action was executed.";
+      } else if (googleWriteStatus) {
+        const step = result.results?.[0];
+        const output = step?.output;
+        if (step?.ok && output?.status === "draft_created") {
+          googleWriteStatus.textContent = "Gmail draft created. It has not been sent.";
+        } else if (step?.ok && output?.status === "event_created") {
+          googleWriteStatus.textContent = "Calendar event created without guests or invitations.";
+        } else {
+          googleWriteStatus.textContent = output?.message || output?.status || step?.error || "Google action did not complete.";
+        }
+      }
+    } catch (error) {
+      if (googleWriteStatus) googleWriteStatus.textContent = error.message || "Google action failed.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+  gmailDraftButton?.addEventListener("click", () => {
+    const actionInput = {
+      to: document.getElementById("astraGmailDraftTo")?.value.trim() || "",
+      subject: document.getElementById("astraGmailDraftSubject")?.value.trim() || "",
+      body: document.getElementById("astraGmailDraftBody")?.value || ""
+    };
+    if (!actionInput.to || !actionInput.subject || !actionInput.body.trim()) {
+      if (googleWriteStatus) googleWriteStatus.textContent = "Enter a recipient, subject, and message before continuing.";
+      return;
+    }
+    runApprovedGoogleAction(gmailDraftButton, "gmail_create_draft", "Create Gmail draft",
+      "Creates a draft in Gmail only. ASTRA will not send it.", actionInput);
+  });
+  calendarEventButton?.addEventListener("click", () => {
+    const localStart = document.getElementById("astraCalendarEventStart")?.value || "";
+    const localEnd = document.getElementById("astraCalendarEventEnd")?.value || "";
+    const startDateTime = localStart ? new Date(localStart).toISOString() : "";
+    const endDateTime = localEnd ? new Date(localEnd).toISOString() : "";
+    const actionInput = {
+      summary: document.getElementById("astraCalendarEventTitle")?.value.trim() || "",
+      startDateTime, endDateTime,
+      location: document.getElementById("astraCalendarEventLocation")?.value.trim() || "",
+      description: document.getElementById("astraCalendarEventDescription")?.value || ""
+    };
+    if (!actionInput.summary || !startDateTime || !endDateTime) {
+      if (googleWriteStatus) googleWriteStatus.textContent = "Enter an event title, start time, and end time.";
+      return;
+    }
+    runApprovedGoogleAction(calendarEventButton, "calendar_create_event", "Create Calendar event",
+      "Creates one event on your primary Google Calendar. No guests will be added and no invitations will be sent.", actionInput);
+  });
+
+  const googleCallbackStatus = new URLSearchParams(window.location.search).get("google");
+  if (googleCallbackStatus && connectedAppsStatus) {
+    const messages = {
+      connected: "GOOGLE CONNECTION SUCCESSFUL · OPEN CONNECTED APPS TO REVIEW",
+      cancelled: "GOOGLE SIGN-IN WAS CANCELLED",
+      expired: "GOOGLE SIGN-IN EXPIRED · PLEASE TRY AGAIN",
+      error: "GOOGLE CONNECTION FAILED · CHECK OAUTH CONFIGURATION"
+    };
+    connectedAppsStatus.textContent = messages[googleCallbackStatus] || "GOOGLE CONNECTION RETURNED";
+    if (googleCallbackStatus === "connected" && window.history?.replaceState) {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete("google");
+      window.history.replaceState({}, "", cleanUrl.toString());
+    }
+  }
+
+  if (API_URL) {
+    if (status) status.textContent = "READY TO CONNECT";
+  } else {
+    if (status) status.textContent = "OFFLINE";
+  }
+})();
