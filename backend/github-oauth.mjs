@@ -163,7 +163,7 @@ function validGitRef(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 240 &&
     !value.startsWith("/") && !value.endsWith("/") && !value.includes("//") &&
     !value.includes("..") && !value.includes("@{") &&
-    !/[ ~^:?*\\[\\]\\\\\x00-\x20\x7f]/.test(value);
+    !Array.from(value).some(char => char.charCodeAt(0) <= 0x20 || char.charCodeAt(0) === 0x7f || " ~^:?*[]\\\\".includes(char));
 }
 function validRepositoryPath(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 500 &&
