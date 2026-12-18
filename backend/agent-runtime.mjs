@@ -327,7 +327,7 @@ export function createDeterministicGitHubIssuePlan(message, registry) {
   );
   if (!action) return null;
   const input = {
-    repositoryFullName: repositoryMatch[1],
+    repositoryFullName: repositoryMatch[1].replace(/[.,;:]$/, ""),
     title: titleMatches[0][1].trim(),
     body: bodyMatches[0][1].trim()
   };
