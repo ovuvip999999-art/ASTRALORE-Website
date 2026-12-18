@@ -93,4 +93,38 @@
       else { pending = null; resolve(null); }
     });
   };
+
+  window.ASTRA.executeApprovedAction = async function executeApprovedAction(input) {
+    if (!input || !input.plan || !Array.isArray(input.plan.steps) ||
+        input.plan.steps.length !== 1 || !input.plan.steps[0] ||
+        input.plan.steps[0].action !== input.actionId ||
+        JSON.stringify(input.plan.steps[0].input) !== JSON.stringify(input.actionInput)) {
+      throw new Error("Approval can only be attached to the exact single action being reviewed.");
+    }
+    const approval = await window.ASTRA.requestActionApproval(input);
+    if (!approval) return null;
+    if (!window.ASTRASupabase?.auth || !apiUrl) throw new Error("Sign in and connect to ASTRA before executing actions.");
+    const { data, error } = await window.ASTRASupabase.auth.getSession();
+    if (error || !data.session?.access_token) throw new Error("Your ASTRA session has expired. Sign in again.");
+    const response = await fetch(apiUrl.replace(/\\/+$/, "") + "/agent/execute", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer " + data.session.access_token
+      },
+      body: JSON.stringify({
+        plan: input.plan,
+        approvals: [{
+          stepIndex: 0,
+          approvalToken: approval.approvalToken,
+          idempotencyKey: approval.idempotencyKey,
+          appId: approval.appId,
+          actionId: approval.actionId
+        }]
+      })
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.error || "ASTRA could not execute the approved action.");
+    return result;
+  };
 })();
