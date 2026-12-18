@@ -3410,3 +3410,17 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 @keyframes astra-sticker-pop { 0%,100% { transform:scale(1) rotate(0); } 50% { transform:scale(1.12) rotate(-5deg); } }
 @keyframes astra-sticker-float { 0%,100% { translate:0 0; } 50% { translate:0 -2px; } }
 @media(prefers-reduced-motion:reduce) { .astra-reaction-sticker-glyph,.astra-reaction-sticker { animation:none; } }
+
+
+/* Explicitly approved Google draft and Calendar actions. */
+.astra-google-write-tools { display:grid; gap:14px; margin-top:16px; padding-top:14px; border-top:1px solid rgba(167,139,250,.22); }
+.astra-google-write-tools h4 { margin:0; font-size:11px; letter-spacing:.12em; }
+.astra-google-write-card { display:grid; gap:9px; padding:13px; border:1px solid rgba(167,139,250,.2); border-radius:12px; }
+.astra-google-write-card h5 { margin:0; font-size:13px; }
+.astra-google-write-card label { display:grid; gap:5px; font-size:11px; }
+.astra-google-write-card input,.astra-google-write-card textarea {
+  width:100%; min-width:0; padding:9px 10px; border:1px solid rgba(167,139,250,.28);
+  border-radius:8px; background:rgba(10,10,25,.5); color:inherit; font:inherit;
+}
+.astra-google-write-card textarea { resize:vertical; }
+.astra-google-write-card button { justify-self:start; }
