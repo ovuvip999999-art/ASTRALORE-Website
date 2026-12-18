@@ -32,7 +32,12 @@ on:
       - "backend/agent-tool-adapter.mjs"
       - "backend/agent-tool-adapter.test.mjs"
       - "backend/agent-approval-execution.mjs"
-      - "backend/agent-approval-execution.test.mjs"
+      - "backend/agent-approval-execution.test.mjs backend/github-oauth.test.mjs backend/github-agent-adapter.test.mjs"
+      - "backend/github-oauth.mjs"
+      - "backend/github-oauth.test.mjs"
+      - "backend/github-agent-adapter.mjs"
+      - "backend/github-agent-adapter.test.mjs"
+      - "backend/migrations/20261220_astra_github_oauth.sql"
       - "backend/worker.js"
       - "astra-page.js"
       - "astra-agent-approval.js"
@@ -60,6 +65,8 @@ jobs:
           node --check backend/agent-runtime.mjs
           node --check backend/agent-tool-adapter.mjs
           node --check backend/agent-approval-execution.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
           node --check astra-agent-approval.js

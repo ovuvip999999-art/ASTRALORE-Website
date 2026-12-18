@@ -14,7 +14,7 @@ test("registers six GitHub actions under the GitHub provider namespace",()=>{
 test("validates repository names, file paths and bounded issue input",()=>{
  const registry=createAgentActionRegistry(),h=handlers();registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_read_file","github_create_issue","github_comment_issue"])});
  assert.equal(registry.validate("github_read_file",{repositoryFullName:"owner/repo",path:"src/index.js"}).ok,true);
- assert.equal(registry.validate("github_read_file",{repositoryFullName:"owner/repo",path:"../secret"}).ok,true); // handler enforces path traversal boundary
+ assert.equal(registry.validate("github_read_file",{repositoryFullName:"owner/repo",path:"../secret"}).ok,false);
  assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"Fix",body:"Details"}).ok,true);
  assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"bad\\ntitle"}).ok,false);
  assert.equal(registry.validate("github_comment_issue",{repositoryFullName:"owner/repo",issueNumber:0,body:"hello"}).ok,false);
