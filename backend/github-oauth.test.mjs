@@ -38,7 +38,7 @@ test("classifies GitHub 403 account lookup failures without exposing raw respons
   assert.equal(error.githubDiagnostics.contentType,"text/html; charset=utf-8");
   assert.equal(error.githubDiagnostics.requestId,"ABC123:DEF456:789");
   assert.equal(error.githubDiagnostics.rateLimitResource,"core");
-  assert.equal(error.githubDiagnostics.bodyType,"non_json_or_empty");
+  assert.equal(error.githubDiagnostics.bodyType,"html");
   assert.equal(error.githubDiagnostics.message,"");
   assert.equal(JSON.stringify(error.githubDiagnostics).includes(token),false);
   return error.code==="GITHUB_API_FORBIDDEN_RATE_LIMITED";
@@ -63,4 +63,27 @@ test("creates issues and comments only through validated repository-scoped endpo
  const calls=[];const issue=await createGitHubIssue({accessToken:token,repositoryFullName:"owner/private",title:"Bug",body:"Details",fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return response({number:4,title:"Bug",html_url:"https://github.com/owner/private/issues/4"});}});
  const comment=await commentGitHubIssue({accessToken:token,repositoryFullName:"owner/private",issueNumber:4,body:"Repro confirmed",fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return response({html_url:"https://github.com/owner/private/issues/4#issuecomment-1"});}});
  assert.equal(issue.status,"issue_created");assert.equal(comment.status,"comment_created");assert.equal(calls.length,2);assert.ok(calls.every(call=>call.init.method==="POST"));
+});
+
+test("captures sanitized HTML 403 edge diagnostics without scripts or secrets",async()=>{
+ const html='<!doctype html><html><head><title>Access denied</title><script>const token="do-not-log-this";</script></head><body><h1>Request blocked</h1><p>Reference ID: edge-123</p></body></html>';
+ const res=new Response(html,{status:403,headers:{
+  "Content-Type":"text/html; charset=utf-8","Server":"edge-gateway","Via":"1.1 proxy",
+  "CF-Ray":"ray-123","X-Request-Id":"upstream-456"
+ }});
+ await assert.rejects(()=>fetchGitHubAccount(token,async()=>res),error=>{
+  const d=error.githubDiagnostics;
+  assert.equal(d.endpoint,"GET /user");
+  assert.equal(d.bodyType,"html");
+  assert.equal(d.htmlTitle,"Access denied");
+  assert.match(d.htmlText,/Request blocked/);
+  assert.match(d.htmlText,/edge-123/);
+  assert.equal(d.server,"edge-gateway");
+  assert.equal(d.via,"1.1 proxy");
+  assert.equal(d.cfRay,"ray-123");
+  assert.equal(d.upstreamRequestId,"upstream-456");
+  assert.equal(d.htmlText.includes("do-not-log-this"),false);
+  assert.equal(JSON.stringify(d).includes(token),false);
+  return error.code==="GITHUB_API_FORBIDDEN_GENERIC";
+ });
 });
