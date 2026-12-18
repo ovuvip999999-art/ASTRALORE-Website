@@ -123,14 +123,18 @@ test("validates bounded plans and rejects unknown, disabled, or malformed action
 });
 
 test("executes a cross-app plan sequentially with per-app permissions", async () => {
-  const registry = makeRegistry();
+  const registry = makeRegistry({ sideEffect: true });
   const plan = { steps: [
     { action: "google_read_profile", input: {} },
     { action: "notion_create_page", input: { title: "Project notes" } }
   ] };
   const result = await executeAgentPlan(plan, registry, {
     connectedApps: ["google", "notion"],
-    permissionsForAction: id => id === "google_read_profile" ? ["account.read"] : ["account.write"]
+    permissionsForAction: id => id === "google_read_profile" ? ["account.read"] : ["account.write"],
+    approvalForStep: () => ({ token: "one-time-approval" }),
+    idempotencyKeyForStep: () => "0123456789abcdef",
+    verifyApproval: async request => request.actionId === "notion_create_page" &&
+      request.input.title === "Project notes"
   });
   assert.equal(result.ok, true);
   assert.equal(result.results.length, 2);
@@ -138,7 +142,7 @@ test("executes a cross-app plan sequentially with per-app permissions", async ()
 });
 
 test("blocks private cross-app data hand-off until separately approved", async () => {
-  const registry = makeRegistry({ outputClassification: "private" });
+  const registry = makeRegistry({ sideEffect: true, outputClassification: "private" });
   const plan = { steps: [
     { action: "google_read_profile", input: {} },
     { action: "notion_create_page", input: {
@@ -154,6 +158,9 @@ test("blocks private cross-app data hand-off until separately approved", async (
   assert.match(denied.results[1].error, /Private data/);
   const approved = await executeAgentPlan(plan, registry, {
     ...options,
+    approvalForStep: () => ({ token: "one-time-approval" }),
+    idempotencyKeyForStep: () => "0123456789abcdef",
+    verifyApproval: async request => request.actionId === "notion_create_page",
     verifyDataHandoff: async request => request.fromAppId === "google" && request.toActionId === "notion_create_page"
   });
   assert.equal(approved.ok, true);
