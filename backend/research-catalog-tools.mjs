@@ -145,15 +145,34 @@ export async function searchArxivPapers({ query, maxResults = 5, fetchImpl = fet
 function huggingFaceFallbackQueries(query, kind) {
   if (kind !== "models") return [];
   if (/\b(?:protein\s+fold(?:ing|ed)|protein\s+structure(?:\s+prediction)?)\b/i.test(query)) {
-    return ["protein structure prediction", "AlphaFold", "ESMFold", "RoseTTAFold"];
+    return ["ESMFold", "AlphaFold", "RoseTTAFold", "OpenFold", "protein structure prediction"];
   }
   return [];
 }
 
-function projectHuggingFaceItems(data, maxResults) {
+function classifyProteinModel(item) {
+  const id = clean(item.id || item.modelId, 180);
+  const tags = Array.isArray(item.tags) ? item.tags.map(tag => clean(tag, 50)).join(" ") : "";
+  const text = [id, item.pipeline_tag, item.cardData?.summary, item.description, tags].filter(Boolean).join(" ").toLowerCase();
+  if (/secondary[-_ ]structure|secondary structure prediction|alpha[- ]helix|beta[- ]sheet/.test(text)) {
+    return { modelType: "secondary_structure_prediction", modelTypeLabel: "Secondary-structure prediction", relevanceRank: 3 };
+  }
+  if (/\besmfold\b|\balphafold\b|\brosettafold\b|\bopenfold\b|protein[-_ ]folding|3d[-_ ]structure|protein[-_ ]structure[-_ ]prediction/.test(text)) {
+    return { modelType: "full_3d_structure_prediction", modelTypeLabel: "Full 3D structure prediction", relevanceRank: 1 };
+  }
+  if (/\besm[-_ ]?2\b|protein language model|masked language model|protein embeddings/.test(text)) {
+    return { modelType: "protein_language_model", modelTypeLabel: "Protein language model", relevanceRank: 2 };
+  }
+  if (/protein|structure prediction|folding/.test(text)) {
+    return { modelType: "protein_structure_related", modelTypeLabel: "Protein-structure related", relevanceRank: 4 };
+  }
+  return { modelType: "other", modelTypeLabel: "Other model", relevanceRank: 5 };
+}
+
+function projectHuggingFaceItems(data, maxResults, kind) {
   return Array.isArray(data) ? data.slice(0, count(maxResults)).map(item => {
     const id = clean(item.id || item.modelId, 180);
-    return {
+    const projected = {
       id,
       author: clean(item.author, 100) || (id.includes("/") ? id.split("/")[0] : ""),
       pipelineTag: clean(item.pipeline_tag, 80) || null,
@@ -165,6 +184,7 @@ function projectHuggingFaceItems(data, maxResults) {
       url: id && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(id)
         ? "https://huggingface.co/" + id.split("/").map(encodeURIComponent).join("/") : null
     };
+    return kind === "models" ? { ...projected, ...classifyProteinModel({ ...item, id }) } : projected;
   }).filter(item => item.id && item.url) : [];
 }
 
@@ -184,28 +204,26 @@ async function searchHuggingFace({ query, maxResults, fetchImpl = globalThis.fet
   };
   try {
     const data = await getJsonWithRetry(makeUrl(q), fetchImpl, signal, "Hugging Face");
-    let items = projectHuggingFaceItems(data, limit);
+    let items = projectHuggingFaceItems(data, limit, kind);
     const searchQueries = [q];
 
-    // Hugging Face's text search can return an empty list for a valid scientific
-    // concept. Try a small, domain-specific vocabulary only after the exact
-    // query returns no usable model cards; never invent or synthesize results.
-    if (items.length === 0) {
+    // Keep searching when the exact query only finds secondary-structure or
+    // generic protein models. Aggregate genuine cards from a bounded set of
+    // domain aliases so full 3D predictors are not hidden by weaker matches.
+    const hasDirect3dPredictor = () => items.some(item => item.modelType === "full_3d_structure_prediction");
+    if (!hasDirect3dPredictor()) {
       for (const fallbackQuery of huggingFaceFallbackQueries(q, kind)) {
         if (signal?.aborted) throw new Error("Hugging Face search was cancelled.");
+        if (searchQueries.some(value => value.toLowerCase() === fallbackQuery.toLowerCase())) continue;
         searchQueries.push(fallbackQuery);
         try {
           const fallbackData = await getJsonWithRetry(makeUrl(fallbackQuery), fetchImpl, signal, "Hugging Face");
-          const fallbackItems = projectHuggingFaceItems(fallbackData, limit);
-          if (fallbackItems.length) {
-            items = fallbackItems;
-            break;
-          }
+          items.push(...projectHuggingFaceItems(fallbackData, limit, kind));
         } catch (error) {
           if (signal?.aborted) throw error;
-          // Preserve the successful primary empty response and continue trying
-          // the remaining bounded aliases.
+          // Keep prior successful results and continue through bounded aliases.
         }
+        if (hasDirect3dPredictor() && items.length >= limit * 2) break;
       }
     }
 
@@ -215,8 +233,14 @@ async function searchHuggingFace({ query, maxResults, fetchImpl = globalThis.fet
       if (seen.has(item.id)) continue;
       seen.add(item.id);
       unique.push(item);
-      if (unique.length >= limit) break;
     }
+    if (kind === "models") {
+      unique.sort((left, right) =>
+        (left.relevanceRank ?? 5) - (right.relevanceRank ?? 5) ||
+        (right.downloads ?? 0) - (left.downloads ?? 0)
+      );
+    }
+    unique.splice(limit);
     return {
       status: "available",
       query: q,
