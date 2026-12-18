@@ -92,3 +92,11 @@ export async function commentGitHubIssue({accessToken,repositoryFullName,issueNu
   if(typeof data.html_url!=="string")throw new Error("GitHub did not confirm comment creation.");
   return {status:"comment_created",repository:repo,issueNumber,url:safeText(data.html_url,500)};
 }
+
+export async function revokeGitHubToken({clientId,clientSecret,accessToken,fetchImpl=fetch}) {
+ if(typeof clientId!=="string"||!clientId||typeof clientSecret!=="string"||!clientSecret||!validToken(accessToken))throw new Error("GitHub revocation configuration or token is invalid.");
+ const basic=btoa(clientId+":"+clientSecret);
+ const response=await fetchImpl("https://api.github.com/applications/"+encodeURIComponent(clientId)+"/grant",{method:"DELETE",headers:{Authorization:"Basic "+basic,Accept:"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":API_VERSION},body:JSON.stringify({access_token:accessToken})});
+ if(!response.ok&&response.status!==404)throw new Error("GitHub token revocation could not be confirmed.");
+ return true;
+}
