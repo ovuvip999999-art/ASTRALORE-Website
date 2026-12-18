@@ -46,10 +46,10 @@ export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   return {externalAccountId:String(user.id),accountLabel:"@"+safeText(user.login,80),email:typeof email==="string"?safeText(email,160):null,login:safeText(user.login,80)};
 }
 function headers(token,extra={}) {return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,...extra};}
-function repository(value) {const v=safeText(value,200);return /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(v)?v:null;}
+function repository(value) {const v=safeText(value,200);return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(v)?v:null;}
 export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal,perPage=50}) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is unavailable.");
-  const count=Number.isInteger(perPage)?Math.min(Math.max(perPage,1),100):50;
+  const count=Number.isInteger(perPage)?Math.min(Math.max(perPage,1),20):20;
   const url=new URL(API+"/user/repos");url.search=new URLSearchParams({visibility:"all",affiliation:"owner,collaborator,organization_member",sort:"updated",per_page:String(count),page:"1"}).toString();
   const rows=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
   return {repositories:(Array.isArray(rows)?rows:[]).slice(0,count).map(repo=>({id:repo.id,fullName:safeText(repo.full_name,200),name:safeText(repo.name,100),private:repo.private===true,defaultBranch:safeText(repo.default_branch,100),description:safeText(repo.description,240),htmlUrl:safeText(repo.html_url,500),permissions:repo.permissions&&typeof repo.permissions==="object"?{pull:repo.permissions.pull===true,push:repo.permissions.push===true,admin:repo.permissions.admin===true}:null}))};
@@ -65,10 +65,10 @@ export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fe
   const url=new URL(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/")+"/contents/"+file.split("/").map(encodeURIComponent).join("/"));
   if(typeof ref==="string"&&ref.trim())url.searchParams.set("ref",safeText(ref,120));
   const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
-  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>60000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
+  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>12000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
   const binary=atob(data.content.replace(/\s/g,""));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-  if(bytes.length>40000)throw new Error("GitHub file exceeds the 40 KB read limit.");
+  if(bytes.length>5000)throw new Error("GitHub file exceeds the 40 KB read limit.");
   return {repository:repo,path:file,sha:safeText(data.sha,80),size:bytes.length,content:new TextDecoder("utf-8",{fatal:false}).decode(bytes),htmlUrl:safeText(data.html_url,500)};
 }
 export async function searchGitHubIssues({accessToken,repositoryFullName,query,fetchImpl=fetch,signal,perPage=8}) {
