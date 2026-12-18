@@ -86,3 +86,22 @@ test("Hugging Face exposes safe failure categories instead of collapsing every e
   assert.equal(network.status, "unavailable");
   assert.equal(network.reason, "network_error");
 });
+
+
+test("Hugging Face model search defaults to the Worker global fetch implementation", async () => {
+  const originalFetch = globalThis.fetch;
+  let requested;
+  globalThis.fetch = async (url, init) => {
+    requested = { url: new URL(String(url)), init };
+    return new Response(JSON.stringify([{ id: "open-lab/protein-folding-model" }]), { status: 200 });
+  };
+  try {
+    const result = await searchHuggingFaceModels({ query: "protein folding" });
+    assert.equal(requested.url.origin, "https://huggingface.co");
+    assert.equal(requested.url.pathname, "/api/models");
+    assert.equal(result.status, "available");
+    assert.equal(result.models[0].id, "open-lab/protein-folding-model");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
