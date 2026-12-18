@@ -144,11 +144,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     id: "web_search",
     name: "Web search",
     description: "Read-only web research for explicit searches and time-sensitive questions. Returns untrusted source extracts with URLs.",
+      inputDescription: '{ "query": "string (required, 4-800 characters)" }',
     permissions: ["network.read"],
     sideEffect: false,
     enabled: true,
     validateInput(input) {
-      inputDescription: '{ "query": "string (required, 4-800 characters)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 800).trim();
       return query.length >= 4 ? { query } : null;
@@ -162,11 +162,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     id: "calculator",
     name: "Calculator",
     description: "Evaluates bounded arithmetic expressions locally; supports parentheses and +, -, *, /, and exponentiation.",
+      inputDescription: '{ "expression": "bounded arithmetic expression (required)" }',
     permissions: [],
     sideEffect: false,
     enabled: true,
     validateInput(input) {
-      inputDescription: '{ "expression": "bounded arithmetic expression (required)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const expression = safeText(input.expression, 120).trim();
       return expression && calculateExpression(expression).ok ? { expression } : null;
@@ -181,11 +181,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     id: "text_analyze",
     name: "Text analysis",
     description: "Counts characters, words, sentences, and paragraphs in user-provided text locally.",
+      inputDescription: '{ "text": "string (required, max 5000 characters)" }',
     permissions: [],
     sideEffect: false,
     enabled: true,
     validateInput(input) {
-      inputDescription: '{ "text": "string (required, max 5000 characters)" }',
       if (!input || typeof input !== "object" || Array.isArray(input) ||
           typeof input.text !== "string" || input.text.length > 5000) return null;
       return { text: input.text };
@@ -265,11 +265,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     id: "github_repo_search",
     name: "GitHub repository search",
     description: "Searches public GitHub repository names and descriptions and returns a small metadata-only shortlist. Read-only; no account connection or code execution.",
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-6 (optional)" }',
     permissions: ["network.read"],
     sideEffect: false,
     enabled: false,
     validateInput(input) {
-      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-6 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 6) : 5;
@@ -287,11 +287,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     id: "github_repo_details",
     name: "GitHub repository details",
     description: "Reads allowlisted metadata for one explicitly named public GitHub repository. Does not read private repositories, clone code, or execute code.",
+      inputDescription: '{ "owner": "GitHub owner (required)", "repo": "repository name (required)" }',
     permissions: ["network.read"],
     sideEffect: false,
     enabled: false,
     validateInput(input) {
-      inputDescription: '{ "owner": "GitHub owner (required)", "repo": "repository name (required)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const owner = safeText(input.owner, 100).trim();
       const repo = safeText(input.repo, 100).trim();
@@ -310,9 +310,9 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
   registry.register({
     id: "npm_package_search", name: "npm package search",
     description: "Searches public npm package metadata including name, version, description and keywords. Read-only; no package installation or code execution.",
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
     permissions: ["network.read"], sideEffect: false, enabled: false,
     validateInput(input) {
-      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
@@ -327,9 +327,9 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
   registry.register({
     id: "gitlab_project_search", name: "GitLab public project search",
     description: "Searches public GitLab project metadata. Read-only; no private projects, repository cloning, or code execution.",
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
     permissions: ["network.read"], sideEffect: false, enabled: false,
     validateInput(input) {
-      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
