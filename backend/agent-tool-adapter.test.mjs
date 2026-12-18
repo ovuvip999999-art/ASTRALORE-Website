@@ -8,7 +8,7 @@ test("bridges registered plugin tools into provider-scoped agent actions", async
   const plugins=createToolRegistry();
   plugins.register({id:"github_repo_search",name:"Repository search",description:"Searches public repositories.",inputDescription:'{"query":"string"}',permissions:["network.read"],sideEffect:false,enabled:true,validateInput:v=>typeof v?.query==="string"?{query:v.query}:null,handler:async v=>({items:[v.query]})});
   const agent=createAgentActionRegistry();
-  const added=registerPluginToolActions(agent,plugins);
+  const added=registerPluginToolActions(agent,plugins,{github_repo_search:["network.read"]});
   assert.deepEqual(added,["github_repo_search"]);
   const action=agent.describe()[0];
   assert.equal(action.appId,"github");

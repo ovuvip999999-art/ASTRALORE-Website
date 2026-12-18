@@ -6,7 +6,7 @@ const APP_BY_TOOL = Object.freeze({
   arxiv_paper_search:"arxiv", huggingface_model_search:"huggingface",
   huggingface_dataset_search:"huggingface", huggingface_model_card_analyze:"huggingface"
 });
-export function registerPluginToolActions(agentRegistry, pluginRegistry) {
+export function registerPluginToolActions(agentRegistry, pluginRegistry, grantsByTool = {}) {
   if (!agentRegistry || typeof agentRegistry.register !== "function" ||
       !pluginRegistry || typeof pluginRegistry.describe !== "function" ||
       typeof pluginRegistry.validate !== "function" || typeof pluginRegistry.execute !== "function") {
@@ -28,7 +28,7 @@ export function registerPluginToolActions(agentRegistry, pluginRegistry) {
       },
       async handler(input,context) {
         const result=await pluginRegistry.execute(tool.id,input,{
-          permissions:context.permissions || [], signal:context.signal, userId:context.userId
+          permissions:Array.isArray(grantsByTool[tool.id]) ? grantsByTool[tool.id] : [], signal:context.signal, userId:context.userId
         });
         if(!result.ok) throw new Error(result.error || "Registered plugin action failed.");
         return result.output;

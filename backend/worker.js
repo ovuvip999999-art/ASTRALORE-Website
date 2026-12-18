@@ -913,7 +913,7 @@ export default {
         registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
         const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
-        registerPluginToolActions(registry, pluginRegistry);
+        registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
         for (const action of registry.describe({ includeDisabled: true })) {
           if (action.appId !== "google") continue;
@@ -1050,7 +1050,7 @@ export default {
         registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: google, enabledActions });
         const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
-        registerPluginToolActions(registry, pluginRegistry);
+        registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
         const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());
         if (!envelopeValidation.ok) return json({ error: envelopeValidation.error }, 400, origin);
         const approvalStore = envelopeValidation.approvals.length
@@ -1097,7 +1097,7 @@ export default {
           registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
           const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
           const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
-          registerPluginToolActions(registry, pluginRegistry);
+          registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
           for (const action of registry.describe({ includeDisabled: true })) {
             if (action.appId !== "google") continue;
             const preference = preferenceByAction.get(action.id);
