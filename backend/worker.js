@@ -1051,15 +1051,6 @@ export default {
           disconnect: () => disconnectGitHub(request, env, origin)
         }
       });
-      connections.register({
-        id: "github", name: "GitHub", description: "Private and public repository access with approval-gated issue actions",
-        authType: "oauth2", category: "development", authorizationOrigins: ["https://github.com"],
-        handlers: {
-          start: () => startGitHubOAuth(request, env, origin),
-          status: () => githubOAuthStatus(request, env, origin),
-          disconnect: () => disconnectGitHub(request, env, origin)
-        }
-      });
       const result = await connections.run(genericConnectionRoute[1], operation, { request, env, origin });
       if (result.ok) return result.response;
       return json({ error: result.error }, result.status, origin);
