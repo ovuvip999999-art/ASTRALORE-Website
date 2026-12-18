@@ -24,14 +24,14 @@ export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,cl
 }
 function htmlDiagnostics(raw) {
   const html=typeof raw==="string"?raw.slice(0,12000):"";
-  const titleMatch=html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title\\s*>/i);
+  const titleMatch=html.match(/<title\b[^>]*>([\s\S]*?)<\/title\s*>/i);
   const title=titleMatch?titleMatch[1].replace(/<[^>]*>/g," "):"";
-  const visible=html.replace(/<!--[\\s\\S]*?-->/g," ")
-    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi," ")
+  const visible=html.replace(/<!--[\s\S]*?-->/g," ")
+    .replace(/<(script|style|noscript)\b[^>]*>[\s\S]*?<\/\1\s*>/gi," ")
     .replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ")
     .replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
     .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
-    .replace(/\\s+/g," ").trim();
+    .replace(/\s+/g," ").trim();
   return {htmlTitle:safeText(title,100),htmlText:safeText(visible,200)};
 }
 async function githubJson(response, endpoint="unknown") {
@@ -43,7 +43,7 @@ async function githubJson(response, endpoint="unknown") {
     error.httpStatus=response.status;
     const responseMessage=typeof data.message==="string"?safeText(data.message,160):"";
     const contentType=safeText(response.headers?.get?.("content-type")||"",80);
-    const isHtml=/text\\/html/i.test(contentType)||/<html[\\s>]/i.test(rawBody);
+    const isHtml=/text\/html/i.test(contentType)||/<html[\s>]/i.test(rawBody);
     let responseHost="";
     try { responseHost=new URL(response.url).hostname; } catch {}
     const html=isHtml?htmlDiagnostics(rawBody):{htmlTitle:"",htmlText:""};
