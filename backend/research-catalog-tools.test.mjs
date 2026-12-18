@@ -107,28 +107,41 @@ test("Hugging Face model search defaults to the Worker global fetch implementati
 });
 
 
-test("Hugging Face model search retries empty protein-folding queries with domain aliases", async () => {
+test("Hugging Face protein-folding search ranks full 3D predictors above secondary-structure models", async () => {
   const requested = [];
   const result = await searchHuggingFaceModels({
     query: "protein folding",
-    maxResults: 3,
+    maxResults: 4,
     fetchImpl: async url => {
       const search = new URL(String(url)).searchParams.get("search");
       requested.push(search);
+      if (search === "protein folding") {
+        return new Response(JSON.stringify([
+          { id: "NoooRa/esm2_t12_35M_secondary-structure", downloads: 5000, tags: ["protein", "secondary-structure"] }
+        ]), { status: 200 });
+      }
+      if (search === "ESMFold") {
+        return new Response(JSON.stringify([
+          { id: "facebook/esmfold_v1", downloads: 1200, tags: ["protein", "structure-prediction"] }
+        ]), { status: 200 });
+      }
       if (search === "AlphaFold") {
         return new Response(JSON.stringify([
-          { id: "facebook/esmfold_v1", downloads: 1200, pipeline_tag: "fill-mask", tags: ["protein", "structure"] },
-          { id: "deepmind/alphafold", downloads: 900, tags: ["protein"] }
+          { id: "deepmind/alphafold", downloads: 900, tags: ["protein", "3d-structure"] }
         ]), { status: 200 });
       }
       return new Response("[]", { status: 200 });
     }
   });
 
-  assert.deepEqual(requested, ["protein folding", "protein structure prediction", "AlphaFold"]);
-  assert.deepEqual(result.searchQueries, ["protein folding", "protein structure prediction", "AlphaFold"]);
+  assert.deepEqual(requested, ["protein folding", "ESMFold", "AlphaFold"]);
+  assert.deepEqual(result.searchQueries, requested);
   assert.equal(result.status, "available");
-  assert.deepEqual(result.models.map(item => item.id), ["facebook/esmfold_v1", "deepmind/alphafold"]);
+  assert.deepEqual(result.models.map(item => item.id), [
+    "facebook/esmfold_v1", "deepmind/alphafold", "NoooRa/esm2_t12_35M_secondary-structure"
+  ]);
+  assert.equal(result.models[0].modelType, "full_3d_structure_prediction");
+  assert.equal(result.models[2].modelType, "secondary_structure_prediction");
   assert.ok(result.models.every(item => item.url.startsWith("https://huggingface.co/")));
 });
 
@@ -141,7 +154,7 @@ test("Hugging Face keeps a genuine empty result when all bounded aliases are emp
       return new Response("[]", { status: 200 });
     }
   });
-  assert.equal(requested.length, 5);
+  assert.equal(requested.length, 6);
   assert.deepEqual(result.models, []);
   assert.equal(result.status, "available");
 });
