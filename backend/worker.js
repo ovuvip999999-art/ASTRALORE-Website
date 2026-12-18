@@ -25,6 +25,8 @@ import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan } from "
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
 import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
+import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
+import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
@@ -922,6 +924,12 @@ function createGitHubToolHandlers(env,userId) {
   };
 }
 
+function registerAstraConnectedAgentActions(registry,env,userId,enabledActions) {
+  const googleHandlers=createGoogleToolHandlers(env,userId);
+  const githubHandlers=createGitHubToolHandlers(env,userId);
+  registerAgentConnectors(registry,[{id:"google",register:(target)=>registerGoogleAgentActions(target,{handlers:googleHandlers,enabledActions})}],{});
+  registerAgentConnectors(registry,[{id:"github",register:(target)=>registerGitHubAgentActions(target,{handlers:githubHandlers,enabledActions})}],{});
+}
 function createAstraAgentToolRegistry(env, userId) {
   return createAstraToolRegistry({
     search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
@@ -1045,6 +1053,15 @@ export default {
           disconnect: () => disconnectGitHub(request, env, origin)
         }
       });
+      connections.register({
+        id: "github", name: "GitHub", description: "Private and public repository access with approval-gated issue actions",
+        authType: "oauth2", category: "development", authorizationOrigins: ["https://github.com"],
+        handlers: {
+          start: () => startGitHubOAuth(request, env, origin),
+          status: () => githubOAuthStatus(request, env, origin),
+          disconnect: () => disconnectGitHub(request, env, origin)
+        }
+      });
       const result = await connections.run(genericConnectionRoute[1], operation, { request, env, origin });
       if (result.ok) return result.response;
       return json({ error: result.error }, result.status, origin);
@@ -1088,7 +1105,7 @@ export default {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
         const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
         const registry = createAgentActionRegistry();
-        registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+        registerAstraConnectedAgentActions(registry, env, user.id, enabledActions);
         const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
         registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
@@ -1163,9 +1180,7 @@ export default {
         const enabledActions = new Set(preferences.filter(row => row && row.enabled === true &&
           Array.isArray(row.granted_permissions)).map(row => String(row.tool_id || "")));
         const registry = createAgentActionRegistry();
-        registerAgentConnectors(registry, [{
-          id: "google", register: (target, context) => registerGoogleAgentActions(target, context)
-        }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+        registerAstraConnectedAgentActions(registry, env, user.id, enabledActions);
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
         for (const action of registry.describe({ includeDisabled: true })) {
           const preference = preferenceByAction.get(action.id);
@@ -1185,6 +1200,15 @@ export default {
             start: () => startGoogleOAuth(request, env, origin),
             status: () => googleOAuthStatus(request, env, origin),
             disconnect: () => disconnectGoogle(request, env, origin)
+          }
+        });
+        connectionRegistry.register({
+          id: "github", name: "GitHub", description: "Private and public repository access with approval-gated issue actions",
+          authType: "oauth2", category: "development", authorizationOrigins: ["https://github.com"],
+          handlers: {
+            start: () => startGitHubOAuth(request, env, origin),
+            status: () => githubOAuthStatus(request, env, origin),
+            disconnect: () => disconnectGitHub(request, env, origin)
           }
         });
         const connectors = connectionRegistry.describe();
@@ -1225,7 +1249,7 @@ export default {
           Array.isArray(row.granted_permissions) &&
           (row.granted_permissions.includes("account.read") || row.granted_permissions.includes("account.write")))
           .map(row => row.tool_id));
-        registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: google, enabledActions });
+        registerAstraConnectedAgentActions(registry, env, user.id, enabledActions);
         const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
         registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
@@ -1272,7 +1296,7 @@ export default {
           const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
           const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
           const registry = createAgentActionRegistry();
-          registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+          registerAstraConnectedAgentActions(registry, env, user.id, enabledActions);
           const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
           const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
           registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
