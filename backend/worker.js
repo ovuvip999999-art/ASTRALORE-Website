@@ -829,7 +829,7 @@ async function handleGitHubOAuthCallback(request, env) {
     await oauthDb(env,"astra_oauth_token_vault?on_conflict=user_id,provider_id,external_account_id",{
       method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
       body:JSON.stringify({user_id:signed.userId,provider_id:"github",external_account_id:account.externalAccountId,account_label:account.accountLabel,
-        encrypted_token_payload:encrypted,token_scopes:tokens.scope.split(/\\s+/).filter(Boolean),
+        encrypted_token_payload:encrypted,token_scopes:tokens.scope.split(/[ ,]+/).filter(Boolean),
         token_expires_at:Number.isFinite(tokens.expires_in)?new Date(Date.now()+tokens.expires_in*1000).toISOString():null,
         status:"active",updated_at:new Date().toISOString()})});
     return githubOAuthReturn(env,"connected");
@@ -881,7 +881,7 @@ async function getGitHubAccessToken(env,userId,requiredScope,{forceRefresh=false
   try{
     const refreshed=await refreshGitHubAccessToken({refreshToken:tokens.refresh_token,clientId:env.GITHUB_OAUTH_CLIENT_ID,clientSecret:env.GITHUB_OAUTH_CLIENT_SECRET});
     const nextTokens={...tokens,...refreshed};
-    const refreshedScopes=refreshed.scope.split(/\\s+/).filter(Boolean);
+    const refreshedScopes=refreshed.scope.split(/[ ,]+/).filter(Boolean);
     if(!refreshedScopes.includes(requiredScope)){const error=new Error("GitHub refresh returned insufficient scope.");error.code="GITHUB_SCOPE_MISSING";throw error;}
     const encrypted=await encryptOAuthSecret(JSON.stringify(nextTokens),env.ASTRA_OAUTH_ENCRYPTION_KEY);
     const updated=await oauthDb(env,"astra_oauth_token_vault?id=eq."+encodeURIComponent(row.id)+"&user_id=eq."+encodeURIComponent(userId)+"&status=eq.active",{
