@@ -860,10 +860,16 @@ export default {
       if (/\b(send|deliver)\b.{0,50}\b(email|e-?mail|mail)\b/i.test(message)) return json({ handled: true, reply: "I can prepare a Gmail draft for you to review, but I will not send email. Ask me to draft it instead." }, 200, origin);
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
-        const enabledActions = new Set(preferences.filter(row => row && row.enabled === true && Array.isArray(row.granted_permissions) && row.granted_permissions.some(permission => ["account.read","account.write","network.read","network.write","files.read","files.write"].includes(permission))).map(row => String(row.tool_id || "")));
+        const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
         const registry = createAgentActionRegistry();
         registerGoogleAgentActions(registry, { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
-        const availableActions = registry.describe().filter(action => action.enabled);
+        const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
+        for (const action of registry.describe({ includeDisabled: true })) {
+          const preference = preferenceByAction.get(action.id);
+          const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
+          registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
+        }
+        const availableActions = registry.describe();
         if (!availableActions.length) return json({ handled: false }, 200, origin);
         const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=id,account_label&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google&status=eq.active&limit=1");
         const connectedAccount = Array.isArray(connectedRows) ? connectedRows[0] : null;
