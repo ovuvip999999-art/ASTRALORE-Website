@@ -1,6 +1,6 @@
 const ACTION_ID = /^[a-z][a-z0-9_]{1,47}$/;
 const APP_ID = /^[a-z][a-z0-9_-]{1,47}$/;
-const PERMISSION = /^(network\\.(read|write)|files\\.(read|write)|device\\.(read|control)|account\\.(read|write))$/;
+const PERMISSION = /^(network\.(read|write)|files\.(read|write)|device\.(read|control)|account\.(read|write))$/;
 const MAX_STEPS = 5;
 const MAX_INPUT_BYTES = 8000;
 const MAX_OUTPUT_BYTES = 12000;
