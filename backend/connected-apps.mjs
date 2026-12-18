@@ -18,7 +18,7 @@ const PROVIDERS = Object.freeze([
 ]);
 
 const VALID_PROVIDER = /^[a-z][a-z0-9_]{1,31}$/;
-const VALID_PERMISSION = /^(network\.read|files\.read|account\.read)$/;
+const VALID_PERMISSION = /^(network\.read|files\.read|account\.read|account\.write)$/;
 const MAX_CONNECTIONS = 30;
 
 function isRecord(value) {
