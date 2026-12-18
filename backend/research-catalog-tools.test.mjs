@@ -105,3 +105,43 @@ test("Hugging Face model search defaults to the Worker global fetch implementati
     globalThis.fetch = originalFetch;
   }
 });
+
+
+test("Hugging Face model search retries empty protein-folding queries with domain aliases", async () => {
+  const requested = [];
+  const result = await searchHuggingFaceModels({
+    query: "protein folding",
+    maxResults: 3,
+    fetchImpl: async url => {
+      const search = new URL(String(url)).searchParams.get("search");
+      requested.push(search);
+      if (search === "AlphaFold") {
+        return new Response(JSON.stringify([
+          { id: "facebook/esmfold_v1", downloads: 1200, pipeline_tag: "fill-mask", tags: ["protein", "structure"] },
+          { id: "deepmind/alphafold", downloads: 900, tags: ["protein"] }
+        ]), { status: 200 });
+      }
+      return new Response("[]", { status: 200 });
+    }
+  });
+
+  assert.deepEqual(requested, ["protein folding", "protein structure prediction", "AlphaFold"]);
+  assert.deepEqual(result.searchQueries, ["protein folding", "protein structure prediction", "AlphaFold"]);
+  assert.equal(result.status, "available");
+  assert.deepEqual(result.models.map(item => item.id), ["facebook/esmfold_v1", "deepmind/alphafold"]);
+  assert.ok(result.models.every(item => item.url.startsWith("https://huggingface.co/")));
+});
+
+test("Hugging Face keeps a genuine empty result when all bounded aliases are empty", async () => {
+  const requested = [];
+  const result = await searchHuggingFaceModels({
+    query: "protein folding",
+    fetchImpl: async url => {
+      requested.push(new URL(String(url)).searchParams.get("search"));
+      return new Response("[]", { status: 200 });
+    }
+  });
+  assert.equal(requested.length, 5);
+  assert.deepEqual(result.models, []);
+  assert.equal(result.status, "available");
+});
