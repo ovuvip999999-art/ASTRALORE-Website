@@ -325,8 +325,8 @@ function extractResearchCatalogSearch(query) {
 }
 
 function extractHuggingFaceModelCardAnalysis(query) {
-  const match = query.match(/\\b(?:analy[sz]e|inspect|review|explain|check)\\b.{0,60}\\b(?:hugging\\s*face\\s+)?(?:model\\s+)?card\\b.{0,50}\\b([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)\\b/i) ||
-    query.match(/\\b(?:analy[sz]e|inspect|review|explain|check)\\b.{0,60}\\b(?:hugging\\s*face\\s+)?model\\s+([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)\\b/i);
+  const match = query.match(/\b(?:analy[sz]e|inspect|review|explain|check)\b.{0,60}\b(?:hugging\s*face\s+)?(?:model\s+)?card\b.{0,50}\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/i) ||
+    query.match(/\b(?:analy[sz]e|inspect|review|explain|check)\b.{0,60}\b(?:hugging\s*face\s+)?model\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/i);
   return match ? { modelId: match[1] } : null;
 }
 
