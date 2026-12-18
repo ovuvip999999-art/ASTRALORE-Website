@@ -208,7 +208,8 @@ export async function createModelAssistedToolPlan({
     gitlab_project_search: { query: "A concise public GitLab project search query.", maxResults: 5 },
     arxiv_paper_search: { query: "A concise academic research topic.", maxResults: 5 },
     huggingface_model_search: { query: "A concise AI model task or topic.", maxResults: 5 },
-    huggingface_dataset_search: { query: "A concise dataset task or topic.", maxResults: 5 }
+    huggingface_dataset_search: { query: "A concise dataset task or topic.", maxResults: 5 },
+    huggingface_model_card_analyze: { modelId: "The exact owner/model identifier explicitly named by the user." }
   };
   const prompt = [
     "Create a JSON execution plan for this user's request.",
@@ -323,6 +324,12 @@ function extractResearchCatalogSearch(query) {
   return matches;
 }
 
+function extractHuggingFaceModelCardAnalysis(query) {
+  const match = query.match(/\b(?:analy[sz]e|inspect|review|explain|check)\b.{0,60}\b(?:hugging\s*face\s+)?(?:model\s+)?card\b.{0,50}\b([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/i) ||
+    query.match(/\b(?:analy[sz]e|inspect|review|explain|check)\b.{0,60}\b(?:hugging\s*face\s+)?model\s+([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)\b/i);
+  return match ? { modelId: match[1] } : null;
+}
+
 function extractGithubRepositoryDetails(query) {
   const patterns = [
     /\b(?:inspect|analy[sz]e|show\s+(?:me\s+)?details\s+(?:for|of)|tell\s+me\s+about)\s+(?:the\s+)?(?:public\s+)?github\s+repo(?:sitory)?\s+([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)/i,
@@ -365,6 +372,8 @@ export function createDeterministicToolPlan({ searchRequested, query }) {
   if (requestsCalendarEvents(trimmed)) steps.push({ tool: "calendar_events", input: { maxResults: 5 } });
   const developerSearch = extractDeveloperSearch(trimmed);
   if (developerSearch?.query) steps.push({ tool: developerSearch.tool, input: { query: developerSearch.query, maxResults: 5 } });
+  const modelCardAnalysis = extractHuggingFaceModelCardAnalysis(trimmed);
+  if (modelCardAnalysis) steps.push({ tool: "huggingface_model_card_analyze", input: modelCardAnalysis });
   const researchSearches = extractResearchCatalogSearch(trimmed);
   for (const researchSearch of researchSearches) {
     if (researchSearch.query) steps.push({ tool: researchSearch.tool, input: { query: researchSearch.query, maxResults: 5 } });

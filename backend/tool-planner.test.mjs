@@ -466,3 +466,14 @@ test("does not chain research providers unless the user asks for a follow-up bas
   });
   assert.equal(typeof plan.steps[1].input.query, "string");
 });
+
+
+test("deterministically selects model-card analysis for an explicitly named Hugging Face model", () => {
+  const plan = createDeterministicToolPlan({
+    searchRequested: false,
+    query: "Analyze the Hugging Face model card for biohub/ESMFold2"
+  });
+  assert.deepEqual(plan.steps, [
+    { tool: "huggingface_model_card_analyze", input: { modelId: "biohub/ESMFold2" } }
+  ]);
+});
