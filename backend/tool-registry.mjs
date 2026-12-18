@@ -310,6 +310,11 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
       id, name, description, permissions: ["network.read"], sideEffect: false, enabled: false,
       validateInput(input) {
         if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+        if (id === "huggingface_model_card_analyze") {
+          const modelId = safeText(input.modelId, 180).trim();
+          const parts = modelId.split("/");
+          return parts.length === 2 && parts.every(part => /^[A-Za-z0-9_.-]+$/.test(part)) && !modelId.includes("..") ? { modelId } : null;
+        }
         const query = safeText(input.query, 160).trim();
         const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
         return query.length >= 2 ? { query, maxResults } : null;
