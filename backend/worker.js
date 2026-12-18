@@ -897,8 +897,8 @@ export default {
       const message = typeof body.message === "string" ? body.message.trim().slice(0, 8000) : "";
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,1200)).join("\n");
-      const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
-      const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
+      const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
+      const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|math|text|web search|internet|research|workflow|connected app)\b/i;
       const latestHasIntent = actionVerb.test(message) && appOrResource.test(message);
       const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
