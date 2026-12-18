@@ -65,6 +65,32 @@ test("creates issues and comments only through validated repository-scoped endpo
  assert.equal(issue.status,"issue_created");assert.equal(comment.status,"comment_created");assert.equal(calls.length,2);assert.ok(calls.every(call=>call.init.method==="POST"));
 });
 
+
+test("creates a feature branch from a verified base ref",async()=>{
+ const calls=[];
+ const result=await (await import("./github-oauth.mjs")).createGitHubBranch({
+  accessToken:token,repositoryFullName:"owner/private",branchName:"feature/astra-create",baseBranch:"main",
+  fetchImpl:async(url,init={})=>{calls.push({url:String(url),init});return calls.length===1
+   ?response({object:{sha:"a".repeat(40)}})
+   :response({ref:"refs/heads/feature/astra-create",object:{sha:"a".repeat(40)}});}
+ });
+ assert.equal(result.status,"branch_created");assert.equal(result.commitSha,"a".repeat(40));
+ assert.equal(calls.length,2);assert.equal(calls[1].init.method,"POST");
+});
+test("creates and updates bounded UTF-8 files only on an explicit branch",async()=>{
+ const calls=[];
+ const api=(url,init)=>{calls.push({url:String(url),init});return response({content:{path:"src/hello.txt",html_url:"https://github.com/owner/private/blob/feature/test/src/hello.txt"},commit:{sha:"b".repeat(40)}});};
+ const {createGitHubFile,updateGitHubFile}=await import("./github-oauth.mjs");
+ const created=await createGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/hello.txt",branch:"feature/test",content:"hello 🌟",fetchImpl:api});
+ const updated=await updateGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/hello.txt",branch:"feature/test",sha:"c".repeat(40),content:"updated ✓",fetchImpl:api});
+ assert.equal(created.status,"file_created");assert.equal(updated.status,"file_updated");
+ assert.equal(calls.length,2);assert.equal(calls[0].init.method,"PUT");
+ const payload=JSON.parse(calls[0].init.body);
+ assert.equal(new TextDecoder().decode(Uint8Array.from(atob(payload.content),ch=>ch.charCodeAt(0))),"hello 🌟");
+ assert.equal(JSON.parse(calls[1].init.body).sha,"c".repeat(40));
+ await assert.rejects(()=>createGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",branch:"feature/test",content:"bad",fetchImpl:api}),/invalid/i);
+});
+
 test("captures sanitized HTML 403 edge diagnostics without scripts or secrets",async()=>{
  const html='<!doctype html><html><head><title>Access denied</title><script>const token="do-not-log-this";</script></head><body><h1>Request blocked</h1><p>Reference ID: edge-123</p></body></html>';
  const res=new Response(html,{status:403,headers:{
