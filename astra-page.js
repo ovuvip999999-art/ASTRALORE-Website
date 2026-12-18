@@ -2287,10 +2287,13 @@
 
   async function requestChatAgentPlan(message) {
     const pattern=/\b(draft|compose|write)\b.{0,80}\b(email|e-mail|mail)\b|\b(email|e-mail|mail)\b.{0,80}\b(draft|compose)\b|\b(create|add|schedule|plan)\b.{0,80}\b(calendar event|event|meeting|appointment)\b|\b(calendar event|meeting|appointment)\b.{0,80}\b(create|add|schedule)\b/i;
-    if(!pattern.test(message)) return null;
+    const recent=history.slice(-6,-1);
+    const priorIntent=recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&pattern.test(item.content));
+    const awaitingDetails=recent.some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\\b(need|missing|provide|tell me|still require)\\b/i.test(item.content));
+    if(!pattern.test(message)&&!(priorIntent&&awaitingDetails)) return null;
     const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
     if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
-    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC"})});
+    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,1200)}))})});
     const result=await response.json().catch(()=>({}));
     if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
     return result;
