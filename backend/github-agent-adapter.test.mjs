@@ -17,7 +17,7 @@ test("validates repository names, file paths and bounded issue input",()=>{
  assert.equal(registry.validate("github_read_file",{repositoryFullName:"owner/repo",path:"src/index.js"}).ok,true);
  assert.equal(registry.validate("github_read_file",{repositoryFullName:"owner/repo",path:"../secret"}).ok,false);
  assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"Fix",body:"Details"}).ok,true);
- assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"bad\\ntitle"}).ok,false);
+ assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"bad\ntitle"}).ok,false);
  assert.equal(registry.validate("github_comment_issue",{repositoryFullName:"owner/repo",issueNumber:0,body:"hello"}).ok,false);
 });
 test("requires declared write permissions for GitHub mutations",()=>{
@@ -29,7 +29,7 @@ test("requires declared write permissions for GitHub mutations",()=>{
 test("builds a deterministic approval proposal from explicit GitHub issue fields",()=>{
  const registry=createAgentActionRegistry(),h=handlers();
  registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_create_issue"])});
- const message="Create exactly one GitHub issue in \\novuvip999999-art/ASTRALORE-Website.\\n\\nTitle: Test: ASTRA approval-gated GitHub actions\\n\\nBody: Temporary test issue for verifying ASTRA's GitHub approval flow.\\n\\nShow one approval request. Do not execute until I explicitly approve.";
+ const message="Create exactly one GitHub issue in \novuvip999999-art/ASTRALORE-Website.\n\nTitle: Test: ASTRA approval-gated GitHub actions\n\nBody: Temporary test issue for verifying ASTRA's GitHub approval flow.\n\nShow one approval request. Do not execute until I explicitly approve.";
  const plan=createDeterministicGitHubIssuePlan(message,registry);
  assert.deepEqual(plan,{steps:[{action:"github_create_issue",input:{
   repositoryFullName:"ovuvip999999-art/ASTRALORE-Website",
