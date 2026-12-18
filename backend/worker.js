@@ -19,6 +19,9 @@ import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-a
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
+import { createSupabaseAgentApprovalStore, issueAgentApproval } from "./agent-approvals.mjs";
+import { createAgentActionRegistry, executeAgentPlan } from "./agent-runtime.mjs";
+import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -827,6 +830,79 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+
+    if (requestUrl.pathname === "/agent/execute") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in before running agent actions." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      let body;
+      try {
+        const raw = await request.text();
+        if (raw.length > 24000) return json({ error: "The agent plan is too large." }, 413, origin);
+        body = JSON.parse(raw);
+      } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
+      try {
+        const preferences = await loadUserPluginPreferences(env, authorization, user.id);
+        const preferenceMap = new Map(preferences.map(row => [row.tool_id, row]));
+        const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google&status=eq.active&limit=1");
+        const connectedApps = Array.isArray(connectedRows) && connectedRows.length ? ["google"] : [];
+        const google = createGoogleToolHandlers(env, user.id);
+        const registry = createAgentActionRegistry();
+        const enabledActions = new Set(preferences.filter(row => row.enabled === true &&
+          Array.isArray(row.granted_permissions) && row.granted_permissions.includes("account.read"))
+          .map(row => row.tool_id));
+        registerGoogleAgentActions(registry, { handlers: google, enabledActions });
+        const result = await executeAgentPlan(body.plan, registry, {
+          userId: user.id,
+          connectedApps,
+          permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || []
+        });
+        return json(result, result.ok ? 200 : 400, origin);
+      } catch (error) {
+        console.error("ASTRA agent execution failed", String(error?.message || error).slice(0, 120));
+        return json({ error: "ASTRA could not safely execute this agent plan. No unregistered action was run." }, 503, origin);
+      }
+    }
+
+    if (requestUrl.pathname === "/agent/approvals") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in before approving an agent action." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      let body;
+      try {
+        const raw = await request.text();
+        if (raw.length > 12000) return json({ error: "The approval request is too large." }, 413, origin);
+        body = JSON.parse(raw);
+      } catch { return json({ error: "Invalid approval request." }, 400, origin); }
+      if (!body || body.confirmed !== true) return json({ error: "The user must explicitly confirm the displayed action." }, 400, origin);
+      try {
+        const store = createSupabaseAgentApprovalStore({ env });
+        const issued = await issueAgentApproval({
+          store,
+          userId: user.id,
+          input: { appId: body.appId, actionId: body.actionId, actionInput: body.actionInput }
+        });
+        if (!issued.ok) return json({ error: issued.error }, 400, origin);
+        return json({
+          approvalToken: issued.approvalToken,
+          idempotencyKey: issued.idempotencyKey,
+          appId: issued.appId,
+          actionId: issued.actionId,
+          expiresAt: issued.expiresAt
+        }, 201, origin);
+      } catch (error) {
+        console.error("ASTRA durable approval issuance failed", String(error?.message || error).slice(0, 120));
+        return json({ error: "ASTRA could not create a secure approval. No action was executed." }, 503, origin);
+      }
     }
     if (new URL(request.url).pathname === "/plugins") {
       if (request.method !== "GET" && request.method !== "POST") {
