@@ -2285,6 +2285,38 @@
     }
   }
 
+  async function requestChatAgentPlan(message) {
+    const pattern=/\b(draft|compose|write)\b.{0,80}\b(email|e-mail|mail)\b|\b(email|e-mail|mail)\b.{0,80}\b(draft|compose)\b|\b(create|add|schedule|plan)\b.{0,80}\b(calendar event|event|meeting|appointment)\b|\b(calendar event|meeting|appointment)\b.{0,80}\b(create|add|schedule)\b/i;
+    const recent=history.slice(-6,-1);
+    const priorIntent=recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&pattern.test(item.content));
+    const awaitingDetails=recent.some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require)\b/i.test(item.content));
+    if(!pattern.test(message)&&!(priorIntent&&awaitingDetails)) return null;
+    const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
+    if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
+    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,1200)}))})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
+    return result;
+  }
+  function renderChatActionProposal(bubble,proposal) {
+    if(!bubble||!proposal||proposal.appId!=="google"||!["gmail_create_draft","calendar_create_event"].includes(proposal.actionId)||!proposal.actionInput||typeof proposal.actionInput!=="object") return;
+    const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
+    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    const heading=document.createElement("strong");heading.textContent=proposal.actionName;
+    const description=document.createElement("p");description.textContent=proposal.description;description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
+    const details=document.createElement("pre");details.textContent=JSON.stringify(proposal.actionInput,null,2);details.style.cssText="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
+    card.append(heading,description,details);content.appendChild(card);
+    if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
+    window.ASTRA.executeApprovedAction({...proposal,approvalHost:card,plan:{steps:[{action:proposal.actionId,input:proposal.actionInput}]}}).then(result=>{
+      const p=document.createElement("p");p.setAttribute("aria-live","polite");const step=result?.results?.[0],out=step?.output||{};
+      if(!result)p.textContent="Cancelled. No Google action was executed.";
+      else if(step?.ok&&out.status==="draft_created")p.textContent="Gmail draft created successfully. It has not been sent.";
+      else if(step?.ok&&out.status==="event_created")p.textContent="Calendar event created successfully. No guests were invited.";
+      else p.textContent=out.message||out.status||step?.error||"The action did not complete.";
+      card.appendChild(p);
+    }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved action failed. Check Connected Apps for status.";card.appendChild(p);});
+  }
+
   async function send(text) {
     if (!signedIn) {
       const accountDialog = document.getElementById("astraAccountDialog");
@@ -2465,13 +2497,18 @@
       const requestStartedAt = performance.now();
       let firstTokenMs = null;
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
-      const data = await askAstra(message, attachmentForSend, partial => {
+      let data;
+      const plannedChatAction=await requestChatAgentPlan(message);
+      if(plannedChatAction?.handled) data={...plannedChatAction,activity:[]};
+      else {
+        data=await askAstra(message,attachmentForSend,partial=>{
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
         renderAnswer(typingContent, partial);
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      }, showActivity, activeRequestController.signal);
+      },showActivity,activeRequestController.signal);
+      }
       const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
@@ -2559,7 +2596,8 @@
 
       typing.remove();
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
-      const answerBubble = addMessage(reply, "bot", null, null, data.generatedImage || null, data.availability || null, true, researchSources);
+      const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
+      if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
       const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
       answerBubble.dataset.astraLogId = logId;
       saveAstraLog({
