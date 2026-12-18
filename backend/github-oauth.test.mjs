@@ -29,6 +29,20 @@ test("classifies GitHub 403 account lookup failures without exposing raw respons
  for(const [res,code] of cases){
   await assert.rejects(()=>fetchGitHubAccount(token,async()=>res),error=>error.code===code&&error.httpStatus===403);
  }
+ const diagnosticResponse=new Response("<html>edge denied</html>",{status:403,headers:{
+  "Content-Type":"text/html; charset=utf-8","X-GitHub-Request-Id":"ABC123:DEF456:789",
+  "X-RateLimit-Resource":"core","X-RateLimit-Limit":"5000","X-RateLimit-Remaining":"4999",
+  "X-RateLimit-Reset":"1900000000","Retry-After":"0"
+ }});
+ await assert.rejects(()=>fetchGitHubAccount(token,async()=>diagnosticResponse),error=>{
+  assert.equal(error.githubDiagnostics.contentType,"text/html; charset=utf-8");
+  assert.equal(error.githubDiagnostics.requestId,"ABC123:DEF456:789");
+  assert.equal(error.githubDiagnostics.rateLimitResource,"core");
+  assert.equal(error.githubDiagnostics.bodyType,"non_json_or_empty");
+  assert.equal(error.githubDiagnostics.message,"");
+  assert.equal(JSON.stringify(error.githubDiagnostics).includes(token),false);
+  return error.code==="GITHUB_API_FORBIDDEN_RATE_LIMITED";
+ });
 });
 test("lists private repositories and returns bounded metadata",async()=>{
  const result=await listGitHubRepositories({accessToken:token,fetchImpl:async()=>response([{id:1,full_name:"owner/private",private:true,default_branch:"main",permissions:{pull:true,push:false}}])});
