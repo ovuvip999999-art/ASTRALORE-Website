@@ -1,4 +1,5 @@
 import { buildDocumentChunks } from "./document-utils.js";
+import { isDocumentFollowUpMessage } from "./conversation-context.mjs";
 import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
 import { forwardQueueAction } from "./queue-proxy.mjs";
@@ -1454,7 +1455,7 @@ export default {
     const explicitFollowUpFromBrowser = isFollowUpMessage(message, browserHistory);
     let documentSource = "NO_DOCUMENT";
     let documentPersistenceStatus = validConversationId ? "NOT_FOUND" : "NO_CONVERSATION_ID";
-    if (validConversationId && !standaloneGreeting && (document || messageReferencesDocument || explicitFollowUpFromBrowser)) {
+    if (validConversationId && !standaloneGreeting && (document || messageReferencesDocument || isDocumentFollowUpMessage(message, browserHistory))) {
       try {
         const documentStore = createDocumentStore({
           baseUrl: env.SUPABASE_URL,
