@@ -3592,9 +3592,14 @@
         if (googleWriteStatus) googleWriteStatus.textContent = "Cancelled. No Google action was executed.";
       } else if (googleWriteStatus) {
         const step = result.results?.[0];
-        googleWriteStatus.textContent = step?.ok
-          ? (actionId === "gmail_create_draft" ? "Gmail draft created. It has not been sent." : "Calendar event created without guests or invitations.")
-          : (step?.error || "Google action did not complete.");
+        const output = step?.output;
+        if (step?.ok && output?.status === "draft_created") {
+          googleWriteStatus.textContent = "Gmail draft created. It has not been sent.";
+        } else if (step?.ok && output?.status === "event_created") {
+          googleWriteStatus.textContent = "Calendar event created without guests or invitations.";
+        } else {
+          googleWriteStatus.textContent = output?.message || output?.status || step?.error || "Google action did not complete.";
+        }
       }
     } catch (error) {
       if (googleWriteStatus) googleWriteStatus.textContent = error.message || "Google action failed.";

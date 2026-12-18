@@ -4,7 +4,11 @@ function validRecord(value) { return value && typeof value === "object" && !Arra
 export function registerGoogleAgentActions(registry, { handlers, enabledActions = new Set() } = {}) {
   if (!registry || typeof registry.register !== "function" ||
       typeof handlers?.gmailSearch !== "function" || typeof handlers?.calendarEvents !== "function" ||
-      !(enabledActions instanceof Set)) throw new TypeError("Google agent adapter configuration is invalid.");
+      !(enabledActions instanceof Set) ||
+      (enabledActions.has("gmail_create_draft") && typeof handlers?.gmailCreateDraft !== "function") ||
+      (enabledActions.has("calendar_create_event") && typeof handlers?.calendarCreateEvent !== "function")) {
+    throw new TypeError("Google agent adapter configuration is invalid.");
+  }
 
   registry.register({
     id: "gmail_search", appId: "google", name: "Search Gmail",

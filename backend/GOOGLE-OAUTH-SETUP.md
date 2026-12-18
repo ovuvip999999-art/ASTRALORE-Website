@@ -25,8 +25,8 @@ ASTRA requests these narrowly scoped permissions:
 - `openid`, `email`, `profile`
 - `https://www.googleapis.com/auth/gmail.readonly`
 - `https://www.googleapis.com/auth/calendar.readonly`
-- `https://www.googleapis.com/auth/gmail.compose` — create drafts only; no sending
-- `https://www.googleapis.com/auth/calendar.events` — create events only; no event modification or deletion
+- `https://www.googleapis.com/auth/gmail.compose` — Google grants API-level draft management and sending capability; ASTRA currently exposes only draft creation and has no send action
+- `https://www.googleapis.com/auth/calendar.events` — Google grants API-level event access; ASTRA currently exposes only event creation and has no edit/delete action
 
 Google may require additional consent-screen review or verification for Gmail/Calendar scopes before the app can be used beyond its allowed testing audience. Do not request broader Gmail or Calendar permissions.
 
@@ -78,7 +78,7 @@ Save the secrets and redeploy the **preview** Worker so the new environment is a
 7. Confirm that disabling either plugin or revoking `account.read` prevents that tool from reading account data.
 8. Test **Disconnect Google** and confirm the status changes to not connected. Then reconnect if further tests are needed.
 
-The Gmail read tool returns at most 8 metadata records (sender, subject, date, short snippet); it does not retrieve full message bodies or attachments. The Calendar read tool returns at most 8 upcoming primary-calendar events within a bounded 30-day window. The write tools can create a Gmail draft (never send it) and a primary-calendar event without guests or invitations. Each write requires `account.write` and a separate exact-action confirmation. Event times must be future ISO timestamps with an explicit timezone, within one year, and no longer than 12 hours.
+The Gmail read tool returns at most 8 metadata records (sender, subject, date, short snippet); it does not retrieve full message bodies or attachments. The Calendar read tool returns at most 8 upcoming primary-calendar events within a bounded 30-day window. The write tools can create a Gmail draft (ASTRA does not send it) and a primary-calendar event without guests or invitations. Note that Google's OAuth scopes themselves are broader than these two implemented actions: Gmail Compose can authorize sending at the API level, and Calendar Events can authorize event changes. ASTRA does not expose those operations; its registered handlers call only the draft-create and event-insert endpoints. Each write requires `account.write` and a separate exact-action confirmation. Event times must be future ISO timestamps with an explicit timezone, within one year, and no longer than 12 hours.
 
 ## 6. Troubleshooting
 
