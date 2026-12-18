@@ -1345,26 +1345,24 @@ export default {
         return json({ error: "Method not allowed." }, 405, origin);
       }
       const authorization = request.headers.get("Authorization") || "";
-      if (!authorization.startsWith("Bearer ")) {
-        return json({ error: "Sign in to manage ASTRA plugins." }, 401, origin);
-      }
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to manage ASTRA plugins." }, 401, origin);
       let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session has expired. Sign in again." }, 401, origin);
       try {
-        user = await getAuthenticatedUser(request, env);
-      } catch {
-        return json({ error: "Account verification is temporarily unavailable." }, 503, origin);
-      }
-      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
-
-      const registry = createAstraAgentToolRegistry(env, user.id);
-      try {
+        const preferences = await loadUserPluginPreferences(env, authorization, user.id);
+        const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
+        const registry = createAgentActionRegistry();
+        registerAstraConnectedAgentActions(registry, env, user.id, enabledActions);
+        const builtInRegistry = createAstraAgentToolRegistry(env, user.id);
+        const builtInSettings = applyPluginPreferences(builtInRegistry, preferences);
+        registerPluginToolActions(registry, builtInRegistry, builtInSettings.grantsByTool);
         if (request.method === "POST") {
           const raw = await request.text();
           if (raw.length > 6000) return json({ error: "Plugin settings request is too large." }, 413, origin);
           let body;
-          try { body = JSON.parse(raw); } catch {
-            return json({ error: "Invalid plugin settings request." }, 400, origin);
-          }
+          try { body = JSON.parse(raw); } catch { return json({ error: "Invalid plugin settings request." }, 400, origin); }
           const normalized = normalizePluginPreference(body, registry);
           if (!normalized.ok) return json({ error: normalized.error }, 400, origin);
           await saveUserPluginPreference(env, authorization, user.id, normalized.preference);
