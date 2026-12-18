@@ -23,6 +23,7 @@ import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeA
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
+import { registerAgentConnectors } from "./agent-connectors.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -862,7 +863,7 @@ export default {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
         const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
         const registry = createAgentActionRegistry();
-        registerGoogleAgentActions(registry, { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+        registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
         for (const action of registry.describe({ includeDisabled: true })) {
           const preference = preferenceByAction.get(action.id);
@@ -930,7 +931,7 @@ export default {
           Array.isArray(row.granted_permissions) &&
           (row.granted_permissions.includes("account.read") || row.granted_permissions.includes("account.write")))
           .map(row => row.tool_id));
-        registerGoogleAgentActions(registry, { handlers: google, enabledActions });
+        registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: google, enabledActions });
         const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());
         if (!envelopeValidation.ok) return json({ error: envelopeValidation.error }, 400, origin);
         const approvalStore = envelopeValidation.approvals.length
