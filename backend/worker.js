@@ -24,6 +24,7 @@ import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } f
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
+import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 
@@ -754,6 +755,27 @@ function createGoogleToolHandlers(env, userId) {
   };
 }
 
+function createAstraAgentToolRegistry(env, userId) {
+  return createAstraToolRegistry({
+    search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
+    google: createGoogleToolHandlers(env, userId),
+    developer: {
+      searchNpmPackages: (input, signal) => searchNpmPackages({ ...input, signal }),
+      searchGitlabProjects: (input, signal) => searchGitlabProjects({ ...input, signal })
+    },
+    github: {
+      searchRepositories: (input, signal) => searchPublicGithubRepositories({ ...input, signal }),
+      repositoryDetails: (input, signal) => getPublicGithubRepository({ ...input, signal })
+    },
+    research: {
+      searchArxivPapers: (input, signal) => searchArxivPapers({ ...input, signal }),
+      searchHuggingFaceModels: (input, signal) => searchHuggingFaceModels({ ...input, signal }),
+      searchHuggingFaceDatasets: (input, signal) => searchHuggingFaceDatasets({ ...input, signal }),
+      analyzeHuggingFaceModelCard: (input, signal) => analyzeHuggingFaceModelCard({ ...input, signal })
+    }
+  });
+}
+
 async function reserveCreativeUsage(env, authorization, userId, kind) {
   const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
   if (!baseUrl || !env.SUPABASE_ANON_KEY) throw new Error("Creative usage limits are not configured.");
@@ -888,6 +910,9 @@ export default {
         const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
         const registry = createAgentActionRegistry();
         registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+        const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
+        const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
+        registerPluginToolActions(registry, pluginRegistry);
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
         for (const action of registry.describe({ includeDisabled: true })) {
           const preference = preferenceByAction.get(action.id);
@@ -986,9 +1011,7 @@ export default {
         const catalog = buildAgentConnectorCatalog({
           connectors, actions: registry.describe({ includeDisabled: true }), connections
         });
-        const pluginRegistry = createAstraToolRegistry({
-          search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env)
-        });
+        const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
         return json({ connectors: catalog, plugins: pluginSettings.catalog }, 200, origin);
       } catch (error) {
@@ -1023,6 +1046,9 @@ export default {
           (row.granted_permissions.includes("account.read") || row.granted_permissions.includes("account.write")))
           .map(row => row.tool_id));
         registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: google, enabledActions });
+        const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
+        const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
+        registerPluginToolActions(registry, pluginRegistry);
         const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());
         if (!envelopeValidation.ok) return json({ error: envelopeValidation.error }, 400, origin);
         const approvalStore = envelopeValidation.approvals.length
@@ -1037,7 +1063,7 @@ export default {
         const result = await executeAgentPlan(body.plan, registry, {
           userId: user.id,
           connectedApps,
-          permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || [],
+          permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || pluginSettings.grantsByTool[actionId] || [],
           approvalForStep: approvalContext.approvalForStep,
           verifyApproval: approvalContext.verifyApproval,
           idempotencyKeyForStep: approvalContext.idempotencyKeyForStep
@@ -1067,6 +1093,9 @@ export default {
           const enabledActions = new Set(preferences.filter(row => row && row.enabled === true).map(row => String(row.tool_id || "")));
           const registry = createAgentActionRegistry();
           registerAgentConnectors(registry, [{ id: "google", register: (target, context) => registerGoogleAgentActions(target, context) }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+          const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
+          const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
+          registerPluginToolActions(registry, pluginRegistry);
           for (const action of registry.describe({ includeDisabled: true })) {
             const preference = preferenceByAction.get(action.id);
             const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
@@ -1081,7 +1110,7 @@ export default {
             const step=validated.steps[index], action=registry.describe().find(item=>item.id===step.action);
             if (!action) return json({ error: "A plan action is no longer available." }, 400, origin);
             if (action.connectionRequired && !connectedApps.includes(action.appId)) return json({ error: "Connect "+action.appId+" before approving this plan." }, 400, origin);
-            const granted=preferenceByAction.get(action.id)?.granted_permissions || [];
+            const granted=preferenceByAction.get(action.id)?.granted_permissions || pluginSettings.grantsByTool[action.id] || [];
             if (action.permissions.some(permission=>!granted.includes(permission))) return json({ error: "A plan action is missing its required permission." }, 403, origin);
             const serialized=JSON.stringify(step.input);
             if (action.sideEffect && serialized.includes('"$result"')) return json({ error: "Write actions must have complete inputs before approval." }, 400, origin);
@@ -1123,7 +1152,7 @@ export default {
       }
       if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
 
-      const registry = createAstraToolRegistry({ search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env) });
+      const registry = createAstraAgentToolRegistry(env, user.id);
       try {
         if (request.method === "POST") {
           const raw = await request.text();
