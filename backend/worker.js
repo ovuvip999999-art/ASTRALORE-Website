@@ -882,12 +882,15 @@ export default {
         // for the user's own/connected email address. The resolved address is then
         // shown in the approval card and bound to the exact approval hash.
         const asksForOwnEmail = /\b(my|own|myself|connected)\b.{0,60}\b(email|address|gmail)\b|\b(email|address)\b.{0,60}\b(my|own|myself|connected)\b/i.test(intentText);
-        if (wantsDraft && asksForOwnEmail && typeof actionInput.to === "string" &&
-            /^(me|myself|my email|my own email|my email address|my own email address|connected email|connected gmail|my connected gmail account address)$/i.test(actionInput.to.trim())) {
+        if (wantsDraft && asksForOwnEmail) {
           if (!connectedAccountEmail) return json({handled:true,reply:"I couldn't verify the email address on your connected Google account. Please reconnect Google and try again."},200,origin);
+          // The user's explicit self-recipient request is authoritative: do not let
+          // the model substitute an alias or a different address.
           actionInput.to = connectedAccountEmail;
         }
-        const missing=Array.isArray(parsed.missingFields)?parsed.missingFields.slice(0,8):[];
+        const missing=Array.isArray(parsed.missingFields)
+          ? parsed.missingFields.filter(field => !(wantsDraft && asksForOwnEmail && String(field).toLowerCase() === "to")).slice(0,8)
+          : [];
         const registry=createAgentActionRegistry();
         registerGoogleAgentActions(registry,{handlers:createGoogleToolHandlers(env,user.id),enabledActions:new Set([actionId])});
         const validation=registry.validate(actionId,actionInput);
