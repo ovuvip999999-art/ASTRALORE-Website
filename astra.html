@@ -358,25 +358,8 @@
         <button type="button" id="astraGoogleDisconnect" hidden>DISCONNECT</button>
       </div>
       <section id="astraGoogleWriteTools" class="astra-google-write-tools" hidden>
-        <h4>APPROVED GOOGLE ACTIONS</h4>
-        <p class="memory-notice">Enable the matching action and grant account.write in Plugins first. Every action opens a review dialog before it runs.</p>
-        <div class="astra-google-write-card">
-          <h5>Create a Gmail draft</h5>
-          <label>Recipient <input id="astraGmailDraftTo" type="email" maxlength="254" autocomplete="off"></label>
-          <label>Subject <input id="astraGmailDraftSubject" maxlength="180"></label>
-          <label>Message <textarea id="astraGmailDraftBody" maxlength="8000" rows="4"></textarea></label>
-          <button type="button" id="astraGmailDraftCreate">REVIEW & CREATE DRAFT</button>
-        </div>
-        <div class="astra-google-write-card">
-          <h5>Create a Calendar event</h5>
-          <label>Event title <input id="astraCalendarEventTitle" maxlength="180"></label>
-          <label>Start <input id="astraCalendarEventStart" type="datetime-local"></label>
-          <label>End <input id="astraCalendarEventEnd" type="datetime-local"></label>
-          <label>Location (optional) <input id="astraCalendarEventLocation" maxlength="200"></label>
-          <label>Description (optional) <textarea id="astraCalendarEventDescription" maxlength="2000" rows="3"></textarea></label>
-          <button type="button" id="astraCalendarEventCreate">REVIEW & CREATE EVENT</button>
-        </div>
-        <p id="astraGoogleWriteStatus" class="memory-notice" aria-live="polite">No Google write action has been run.</p>
+        <h4>CHAT-BASED GOOGLE ACTIONS</h4>
+        <p class="memory-notice">Create Gmail drafts and Calendar events directly by asking ASTRA in chat. ASTRA asks for missing details and shows an exact-action approval card in the conversation before creating anything. It will not send email or invite guests.</p>
       </section>
     </section>
     <p id="astraConnectedAppsStatus" class="memory-notice" aria-live="polite">Sign in to manage connected apps.</p>

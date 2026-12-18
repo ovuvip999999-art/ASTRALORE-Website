@@ -65,8 +65,28 @@
     }
   });
 
+  function requestInlineActionApproval(input) {
+    const host=input.approvalHost,review=document.createElement("p");review.textContent="Review the exact action details above. Nothing will happen unless you approve.";
+    const actions=document.createElement("div");actions.style.cssText="display:flex;gap:8px;flex-wrap:wrap";
+    const cancel=document.createElement("button");cancel.type="button";cancel.textContent="CANCEL";
+    const approve=document.createElement("button");approve.type="button";approve.textContent="APPROVE THIS ACTION";
+    const status=document.createElement("p");status.setAttribute("aria-live","polite");actions.append(cancel,approve);host.append(review,actions,status);
+    return new Promise(resolve=>{let busy=false,settled=false;const finish=value=>{if(!settled){settled=true;resolve(value);}};
+      cancel.addEventListener("click",()=>{if(busy)return;cancel.disabled=true;approve.disabled=true;status.textContent="Cancelled. No action was executed.";finish(null);});
+      approve.addEventListener("click",async()=>{if(busy||settled)return;if(!window.ASTRASupabase?.auth||!apiUrl){status.textContent="Sign in and connect to ASTRA before approving.";return;}
+        busy=true;approve.disabled=true;cancel.disabled=true;status.textContent="Creating a short-lived, single-use approval…";
+        try{const {data,error}=await window.ASTRASupabase.auth.getSession();if(error||!data.session?.access_token)throw new Error("Your ASTRA session has expired. Sign in again.");
+          const response=await fetch(apiUrl.replace(/\/+$/,"")+"/agent/approvals",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({appId:input.appId,actionId:input.actionId,actionInput:input.actionInput,confirmed:true})});
+          const result=await response.json().catch(()=>({}));if(!response.ok)throw new Error(result.error||"ASTRA could not create the approval.");
+          status.textContent="Approved. Executing the exact action…";finish({approvalToken:result.approvalToken,idempotencyKey:result.idempotencyKey,appId:result.appId,actionId:result.actionId,expiresAt:result.expiresAt});
+        }catch(error){status.textContent=error.message||"Approval failed. No action was executed.";busy=false;approve.disabled=false;cancel.disabled=false;}
+      });
+    });
+  }
+
   window.ASTRA = window.ASTRA || {};
   window.ASTRA.requestActionApproval = function requestActionApproval(input) {
+    if(input?.approvalHost&&typeof input.approvalHost.append==="function") return requestInlineActionApproval(input);
     if (pending) return Promise.reject(new Error("Another action approval is already open."));
     if (!input || typeof input !== "object" ||
         typeof input.appId !== "string" || typeof input.actionId !== "string" ||
