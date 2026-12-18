@@ -969,7 +969,11 @@ export default {
         const catalog = buildAgentConnectorCatalog({
           connectors, actions: registry.describe({ includeDisabled: true }), connections
         });
-        return json({ connectors: catalog }, 200, origin, { "Cache-Control": "no-store" });
+        const pluginRegistry = createAstraToolRegistry({
+          search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env)
+        });
+        const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
+        return json({ connectors: catalog, plugins: pluginSettings.catalog }, 200, origin);
       } catch (error) {
         console.error("ASTRA connector catalog failed", String(error?.message || error).slice(0, 120));
         return json({ error: "ASTRA could not load the connector catalog." }, 503, origin);

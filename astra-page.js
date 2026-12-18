@@ -3367,7 +3367,8 @@
       : null;
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in to manage your plugins.");
-    const response = await fetch(new URL("/plugins", API_URL).href, {
+    const endpoint = preference ? "/plugins" : "/agent/connectors";
+    const response = await fetch(new URL(endpoint, API_URL).href, {
       method,
       headers: {
         "Accept": "application/json",
