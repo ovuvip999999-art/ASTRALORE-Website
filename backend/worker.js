@@ -24,6 +24,7 @@ import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } f
 import { createAgentActionRegistry, executeAgentPlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
+import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -906,7 +907,49 @@ export default {
       }
     }
 
-        if (requestUrl.pathname === "/agent/execute") {
+        if (requestUrl.pathname === "/agent/connectors") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view available integrations." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+      try {
+        const preferences = await loadUserPluginPreferences(env, authorization, user.id);
+        const enabledActions = new Set(preferences.filter(row => row && row.enabled === true &&
+          Array.isArray(row.granted_permissions)).map(row => String(row.tool_id || "")));
+        const registry = createAgentActionRegistry();
+        registerAgentConnectors(registry, [{
+          id: "google", register: (target, context) => registerGoogleAgentActions(target, context)
+        }], { handlers: createGoogleToolHandlers(env, user.id), enabledActions });
+        const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
+        for (const action of registry.describe({ includeDisabled: true })) {
+          const preference = preferenceByAction.get(action.id);
+          const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
+          registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
+        }
+        const rows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id,account_label,status&user_id=eq." +
+          encodeURIComponent(user.id) + "&status=eq.active");
+        const connections = (Array.isArray(rows) ? rows : []).map(row => ({
+          providerId: row.provider_id, connected: true, accountLabel: row.account_label || null
+        }));
+        const connectors = [{
+          id: "google", name: "Google", description: "Gmail and Google Calendar",
+          category: "productivity", authType: "oauth2",
+          connect: true
+        }];
+        const catalog = buildAgentConnectorCatalog({
+          connectors, actions: registry.describe({ includeDisabled: true }), connections
+        });
+        return json({ connectors: catalog }, 200, origin, { "Cache-Control": "no-store" });
+      } catch (error) {
+        console.error("ASTRA connector catalog failed", String(error?.message || error).slice(0, 120));
+        return json({ error: "ASTRA could not load the connector catalog." }, 503, origin);
+      }
+    }
+
+    if (requestUrl.pathname === "/agent/execute") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       const authorization = request.headers.get("Authorization") || "";
       if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in before running agent actions." }, 401, origin);
