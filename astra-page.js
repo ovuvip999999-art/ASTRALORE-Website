@@ -2286,11 +2286,14 @@
   }
 
   async function requestChatAgentPlan(message) {
-    const pattern=/\b(draft|compose|write)\b.{0,80}\b(email|e-mail|mail)\b|\b(email|e-mail|mail)\b.{0,80}\b(draft|compose)\b|\b(create|add|schedule|plan)\b.{0,80}\b(calendar event|event|meeting|appointment)\b|\b(calendar event|meeting|appointment)\b.{0,80}\b(create|add|schedule)\b/i;
+    const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
+    const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-6,-1);
-    const priorIntent=recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&pattern.test(item.content));
-    const awaitingDetails=recent.some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require)\b/i.test(item.content));
-    if(!pattern.test(message)&&!(priorIntent&&awaitingDetails)) return null;
+    const latestHasIntent=actionVerb.test(message)&&appOrResource.test(message);
+    const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+    const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
+    const priorIntent=awaitingDetails&&isShortClarification&&recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&actionVerb.test(item.content)&&appOrResource.test(item.content));
+    if(!latestHasIntent&&!priorIntent) return null;
     const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
     if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
     const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,1200)}))})});
@@ -2299,7 +2302,7 @@
     return result;
   }
   function renderChatActionProposal(bubble,proposal) {
-    if(!bubble||!proposal||proposal.appId!=="google"||!["gmail_create_draft","calendar_create_event"].includes(proposal.actionId)||!proposal.actionInput||typeof proposal.actionInput!=="object") return;
+    if(!bubble||!proposal||typeof proposal.appId!=="string"||typeof proposal.actionId!=="string"||!proposal.actionId||!proposal.actionInput||typeof proposal.actionInput!=="object"||Array.isArray(proposal.actionInput)) return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
     card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
     const heading=document.createElement("strong");heading.textContent=proposal.actionName;
@@ -2309,9 +2312,10 @@
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
     window.ASTRA.executeApprovedAction({...proposal,approvalHost:card,plan:{steps:[{action:proposal.actionId,input:proposal.actionInput}]}}).then(result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");const step=result?.results?.[0],out=step?.output||{};
-      if(!result)p.textContent="Cancelled. No Google action was executed.";
+      if(!result)p.textContent="Cancelled. No connected-app action was executed.";
       else if(step?.ok&&out.status==="draft_created")p.textContent="Gmail draft created successfully. It has not been sent.";
       else if(step?.ok&&out.status==="event_created")p.textContent="Calendar event created successfully. No guests were invited.";
+      else if(step?.ok)p.textContent=out.message||out.status||proposal.actionName+" completed. Verify the result in the connected app.";
       else p.textContent=out.message||out.status||step?.error||"The action did not complete.";
       card.appendChild(p);
     }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved action failed. Check Connected Apps for status.";card.appendChild(p);});

@@ -13,6 +13,7 @@ export function registerGoogleAgentActions(registry, { handlers, enabledActions 
   registry.register({
     id: "gmail_search", appId: "google", name: "Search Gmail",
     description: "Searches the connected Gmail account and returns a bounded set of matching messages. Read-only.",
+    inputDescription: '{"query":"string (required)","maxResults":"integer 1-8 (optional)"}',
     permissions: ["account.read"], enabled: enabledActions.has("gmail_search"),
     sideEffect: false, connectionRequired: true, outputClassification: "private",
     validateInput(input) {
@@ -27,6 +28,7 @@ export function registerGoogleAgentActions(registry, { handlers, enabledActions 
   registry.register({
     id: "calendar_events", appId: "google", name: "Read Google Calendar",
     description: "Reads upcoming events from the connected primary Google Calendar. Read-only.",
+    inputDescription: '{"maxResults":"integer 1-8 (optional)"}',
     permissions: ["account.read"], enabled: enabledActions.has("calendar_events"),
     sideEffect: false, connectionRequired: true, outputClassification: "private",
     validateInput(input) {
@@ -40,6 +42,7 @@ export function registerGoogleAgentActions(registry, { handlers, enabledActions 
   registry.register({
     id: "gmail_create_draft", appId: "google", name: "Create Gmail draft",
     description: "Creates a draft in the connected Gmail account. It does not send the email. Requires explicit approval.",
+    inputDescription: '{"to":"recipient email (required)","subject":"string (required)","body":"string (required)"}',
     permissions: ["account.write"], enabled: enabledActions.has("gmail_create_draft"),
     sideEffect: true, connectionRequired: true, outputClassification: "private",
     validateInput(input) {
@@ -52,6 +55,7 @@ export function registerGoogleAgentActions(registry, { handlers, enabledActions 
   registry.register({
     id: "calendar_create_event", appId: "google", name: "Create Calendar event",
     description: "Creates an event in the connected primary Google Calendar without inviting guests. Requires explicit approval.",
+    inputDescription: '{"summary":"event title (required)","startDateTime":"ISO-8601 datetime with timezone (required)","endDateTime":"ISO-8601 datetime with timezone (required)","description":"string (optional)","location":"string (optional)"}',
     permissions: ["account.write"], enabled: enabledActions.has("calendar_create_event"),
     sideEffect: true, connectionRequired: true, outputClassification: "private",
     validateInput(input) {
