@@ -25,6 +25,7 @@ import { createAgentActionRegistry, executeAgentPlan } from "./agent-runtime.mjs
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
+import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -805,11 +806,6 @@ async function releaseCreativeUsage(env, userId, kind) {
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
-    const genericConnectionRoute = requestUrl.pathname.match(/^\/connections\/([a-z][a-z0-9_-]{1,47})\/(start|status|disconnect)$/);
-    if (genericConnectionRoute) {
-      if (genericConnectionRoute[1] !== "google") return new Response("This connector does not expose a connection handler yet.", { status: 404 });
-      requestUrl.pathname = "/oauth/google/" + genericConnectionRoute[2];
-    }
     if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
@@ -829,6 +825,26 @@ export default {
           "Vary": "Origin"
         }
       });
+    }
+
+    const genericConnectionRoute = requestUrl.pathname.match(/^\\/connections\\/([a-z][a-z0-9_-]{1,47})\\/(start|status|disconnect)$/);
+    if (genericConnectionRoute) {
+      const operation = genericConnectionRoute[2];
+      const expectedMethod = operation === "status" ? "GET" : "POST";
+      if (request.method !== expectedMethod) return json({ error: "Method not allowed." }, 405, origin);
+      const connections = createAgentConnectionRegistry();
+      connections.register({
+        id: "google", name: "Google", description: "Gmail and Google Calendar",
+        authType: "oauth2", category: "productivity",
+        handlers: {
+          start: () => startGoogleOAuth(request, env, origin),
+          status: () => googleOAuthStatus(request, env, origin),
+          disconnect: () => disconnectGoogle(request, env, origin)
+        }
+      });
+      const result = await connections.run(genericConnectionRoute[1], operation, { request, env, origin });
+      if (result.ok) return result.response;
+      return json({ error: result.error }, result.status, origin);
     }
 
     if (requestUrl.pathname === "/oauth/google/start") {
@@ -939,11 +955,17 @@ export default {
         const connections = (Array.isArray(rows) ? rows : []).map(row => ({
           providerId: row.provider_id, connected: true, accountLabel: row.account_label || null
         }));
-        const connectors = [{
+        const connectionRegistry = createAgentConnectionRegistry();
+        connectionRegistry.register({
           id: "google", name: "Google", description: "Gmail and Google Calendar",
-          category: "productivity", authType: "oauth2",
-          connect: () => {}
-        }];
+          authType: "oauth2", category: "productivity",
+          handlers: {
+            start: () => startGoogleOAuth(request, env, origin),
+            status: () => googleOAuthStatus(request, env, origin),
+            disconnect: () => disconnectGoogle(request, env, origin)
+          }
+        });
+        const connectors = connectionRegistry.describe();
         const catalog = buildAgentConnectorCatalog({
           connectors, actions: registry.describe({ includeDisabled: true }), connections
         });
