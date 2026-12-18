@@ -106,7 +106,7 @@
     if (!window.ASTRASupabase?.auth || !apiUrl) throw new Error("Sign in and connect to ASTRA before executing actions.");
     const { data, error } = await window.ASTRASupabase.auth.getSession();
     if (error || !data.session?.access_token) throw new Error("Your ASTRA session has expired. Sign in again.");
-    const response = await fetch(apiUrl.replace(/\\/+$/, "") + "/agent/execute", {
+    const response = await fetch(apiUrl.replace(/\/+$/, "") + "/agent/execute", {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
