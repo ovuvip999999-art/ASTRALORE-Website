@@ -4,7 +4,7 @@ const API = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 const MAX_TOKEN = 8192;
 function safeText(value, max=180) {
-  return typeof value === "string" ? value.replace(/[\\x00-\\x1f\\x7f]/g," ").trim().slice(0,max) : "";
+  return typeof value === "string" ? value.replace(/[\x00-\x1f\x7f]/g," ").trim().slice(0,max) : "";
 }
 function validToken(value) { return typeof value === "string" && value.length >= 20 && value.length <= MAX_TOKEN; }
 export function buildGitHubAuthorizationUrl({clientId,redirectUri,state,codeChallenge}) {
@@ -38,7 +38,7 @@ export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   return {externalAccountId:String(user.id),accountLabel:"@"+safeText(user.login,80),email:typeof email==="string"?safeText(email,160):null,login:safeText(user.login,80)};
 }
 function headers(token,extra={}) {return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,...extra};}
-function repository(value) {const v=safeText(value,200);return /^[A-Za-z0-9_.-]{1,100}\\/[A-Za-z0-9_.-]{1,100}$/.test(v)?v:null;}
+function repository(value) {const v=safeText(value,200);return /^[A-Za-z0-9_.-]{1,100}\/[A-Za-z0-9_.-]{1,100}$/.test(v)?v:null;}
 export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal,perPage=50}) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is unavailable.");
   const count=Number.isInteger(perPage)?Math.min(Math.max(perPage,1),100):50;
@@ -58,7 +58,7 @@ export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fe
   if(typeof ref==="string"&&ref.trim())url.searchParams.set("ref",safeText(ref,120));
   const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
   if(data.type!=="file"||typeof data.content!=="string"||data.content.length>60000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
-  const binary=atob(data.content.replace(/\\s/g,""));
+  const binary=atob(data.content.replace(/\s/g,""));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
   if(bytes.length>40000)throw new Error("GitHub file exceeds the 40 KB read limit.");
   return {repository:repo,path:file,sha:safeText(data.sha,80),size:bytes.length,content:new TextDecoder("utf-8",{fatal:false}).decode(bytes),htmlUrl:safeText(data.html_url,500)};
@@ -71,14 +71,14 @@ export async function searchGitHubIssues({accessToken,repositoryFullName,query,f
   return {repository:repo,totalCount:Number.isInteger(data.total_count)?data.total_count:0,issues:(Array.isArray(data.items)?data.items:[]).slice(0,10).map(item=>({number:item.number,title:safeText(item.title,200),state:item.state,url:safeText(item.html_url,500),updatedAt:safeText(item.updated_at,40),labels:(Array.isArray(item.labels)?item.labels:[]).slice(0,8).map(label=>safeText(label.name,50))}))};
 }
 export async function createGitHubIssue({accessToken,repositoryFullName,title,body="",fetchImpl=fetch,signal}) {
-  const repo=repository(repositoryFullName),subject=safeText(title,200),description=typeof body==="string"?body.replace(/\\r\\n?/g,"\\n").slice(0,8000):"";
-  if(!repo||!subject||/[\\r\\n]/.test(subject))throw new Error("GitHub issue details are invalid.");
+  const repo=repository(repositoryFullName),subject=safeText(title,200),description=typeof body==="string"?body.replace(/\r\n?/g,"\n").slice(0,8000):"";
+  if(!repo||!subject||/[\r\n]/.test(subject))throw new Error("GitHub issue details are invalid.");
   const data=await fetchImpl(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/")+"/issues",{method:"POST",headers:headers(accessToken,{"Content-Type":"application/json"}),body:JSON.stringify({title:subject,body:description}),...(signal?{signal}:{})}).then(githubJson);
   if(!Number.isInteger(data.number)||typeof data.html_url!=="string")throw new Error("GitHub did not confirm issue creation.");
   return {status:"issue_created",repository:repo,number:data.number,title:safeText(data.title,200),url:safeText(data.html_url,500)};
 }
 export async function commentGitHubIssue({accessToken,repositoryFullName,issueNumber,body,fetchImpl=fetch,signal}) {
-  const repo=repository(repositoryFullName),text=typeof body==="string"?body.replace(/\\r\\n?/g,"\\n").trim().slice(0,8000):"";
+  const repo=repository(repositoryFullName),text=typeof body==="string"?body.replace(/\r\n?/g,"\n").trim().slice(0,8000):"";
   if(!repo||!Number.isInteger(issueNumber)||issueNumber<1||!text)throw new Error("GitHub comment details are invalid.");
   const data=await fetchImpl(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/")+"/issues/"+issueNumber+"/comments",{method:"POST",headers:headers(accessToken,{"Content-Type":"application/json"}),body:JSON.stringify({body:text}),...(signal?{signal}:{})}).then(githubJson);
   if(typeof data.html_url!=="string")throw new Error("GitHub did not confirm comment creation.");
