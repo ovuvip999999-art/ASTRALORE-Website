@@ -235,9 +235,9 @@ test("Hugging Face model-card analysis is disabled by default and requires a val
   assert.equal(tool.enabled, false);
   assert.deepEqual(tool.permissions, ["network.read"]);
   assert.equal(tool.sideEffect, false);
+  registry.setEnabled("huggingface_model_card_analyze", true);
   assert.equal(registry.validate("huggingface_model_card_analyze", { modelId: "biohub/ESMFold2" }).ok, true);
   assert.equal(registry.validate("huggingface_model_card_analyze", { modelId: "https://evil.example/model" }).ok, false);
-  registry.setEnabled("huggingface_model_card_analyze", true);
   assert.equal((await registry.execute("huggingface_model_card_analyze", { modelId: "biohub/ESMFold2" })).ok, false);
   const result = await registry.execute("huggingface_model_card_analyze", { modelId: "biohub/ESMFold2" }, { permissions: ["network.read"] });
   assert.equal(result.ok, true);
