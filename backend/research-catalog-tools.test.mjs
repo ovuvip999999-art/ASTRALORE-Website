@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
+import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
 
 test("arXiv search uses fixed HTTPS API and projects bounded paper metadata", async () => {
   let requested;
@@ -157,4 +157,68 @@ test("Hugging Face keeps a genuine empty result when all bounded aliases are emp
   assert.equal(requested.length, 6);
   assert.deepEqual(result.models, []);
   assert.equal(result.status, "available");
+});
+
+
+test("Hugging Face model-card analysis returns architecture, inputs, license and cautious 3D evidence", async () => {
+  let requested;
+  const result = await analyzeHuggingFaceModelCard({
+    modelId: "biohub/ESMFold2",
+    fetchImpl: async (url, init) => {
+      requested = { url: new URL(String(url)), init };
+      return new Response(JSON.stringify({
+        id: "biohub/ESMFold2",
+        downloads: 37031,
+        likes: 12,
+        lastModified: "2026-12-01",
+        pipeline_tag: "protein-folding",
+        library_name: "transformers",
+        config: { model_type: "esm", architectures: ["EsmForProteinFolding"] },
+        tags: ["protein-structure-prediction", "esmfold2", "safetensors"],
+        cardData: { license: "apache-2.0", summary: "Protein folding model based on ESMFold." },
+        gated: false
+      }), { status: 200 });
+    }
+  });
+  assert.equal(requested.url.origin, "https://huggingface.co");
+  assert.equal(requested.url.pathname, "/api/models/biohub/ESMFold2");
+  assert.equal(requested.init.method, "GET");
+  assert.equal(result.status, "available");
+  assert.deepEqual(result.analysis.architecture, ["EsmForProteinFolding"]);
+  assert.equal(result.analysis.license, "apache-2.0");
+  assert.equal(result.analysis.structurePredictionAssessment.verdict, "full_3d_prediction_indicated");
+  assert.equal(result.analysis.structurePredictionAssessment.confidence, "medium");
+  assert.ok(result.analysis.supportedInputs.some(value => value.includes("amino-acid sequence")));
+  assert.ok(result.analysis.expectedOutputs[0].includes("not verified"));
+});
+
+test("Hugging Face model-card analysis does not mislabel secondary structure as full 3D", async () => {
+  const result = await analyzeHuggingFaceModelCard({
+    modelId: "NoooRa/esm2-secondary",
+    fetchImpl: async () => new Response(JSON.stringify({
+      id: "NoooRa/esm2-secondary",
+      tags: ["protein", "secondary-structure"],
+      cardData: { license: "mit", summary: "Predicts secondary structure labels." }
+    }), { status: 200 })
+  });
+  assert.equal(result.analysis.structurePredictionAssessment.verdict, "secondary_structure_only_or_primary");
+  assert.equal(result.analysis.expectedOutputs[0].includes("full 3D coordinates are not established"), true);
+});
+
+test("Hugging Face model-card analysis rejects malformed model IDs before network access", async () => {
+  let calls = 0;
+  await assert.rejects(
+    analyzeHuggingFaceModelCard({ modelId: "https://evil.example/model", fetchImpl: async () => { calls++; } }),
+    /valid Hugging Face model ID/
+  );
+  assert.equal(calls, 0);
+});
+
+test("Hugging Face model-card analysis reports missing license and unknown structure evidence", async () => {
+  const result = await analyzeHuggingFaceModelCard({
+    modelId: "sample/unknown-model",
+    fetchImpl: async () => new Response(JSON.stringify({ id: "sample/unknown-model", tags: ["text-generation"] }), { status: 200 })
+  });
+  assert.equal(result.analysis.license, "Not declared in returned model-card metadata.");
+  assert.equal(result.analysis.structurePredictionAssessment.verdict, "not_verified");
 });
