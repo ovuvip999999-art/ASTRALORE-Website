@@ -317,10 +317,10 @@ function replaceReferences(value, currentIndex) {
  */
 export function createDeterministicGitHubIssuePlan(message, registry) {
   if (typeof message !== "string" ||
-      !/^\\s*create exactly one github issue\\b/i.test(message)) return null;
-  const repositoryMatch = message.match(/\\b(?:in|for)\\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})(?=\\s|$)/i);
-  const titleMatches = [...message.matchAll(/^\\s*Title:\\s*(.+?)\\s*$/gim)];
-  const bodyMatches = [...message.matchAll(/^\\s*Body:\\s*(.+?)\\s*$/gim)];
+      !/^\s*create exactly one github issue\b/i.test(message)) return null;
+  const repositoryMatch = message.match(/\b(?:in|for)\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})(?=\s|$)/i);
+  const titleMatches = [...message.matchAll(/^\s*Title:\s*(.+?)\s*$/gim)];
+  const bodyMatches = [...message.matchAll(/^\s*Body:\s*(.+?)\s*$/gim)];
   if (!repositoryMatch || titleMatches.length !== 1 || bodyMatches.length !== 1) return null;
   const action = registry?.describe?.().find(item =>
     item.id === "github_create_issue" && item.appId === "github" && item.sideEffect === true
