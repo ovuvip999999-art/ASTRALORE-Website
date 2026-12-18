@@ -142,7 +142,7 @@ export async function searchArxivPapers({ query, maxResults = 5, fetchImpl = fet
   }
 }
 
-async function searchHuggingFace({ query, maxResults, fetchImpl, signal, kind }) {
+async function searchHuggingFace({ query, maxResults, fetchImpl = globalThis.fetch, signal, kind }) {
   const q = clean(query, 160);
   if (q.length < 2) throw new Error("Enter at least two characters to search Hugging Face.");
   const denied = blocked(q);
