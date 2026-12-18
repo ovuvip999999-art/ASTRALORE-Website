@@ -110,3 +110,61 @@ export async function listGoogleCalendarEvents({ accessToken, maxResults = 5, fe
     }))
   };
 }
+
+
+function base64UrlUtf8(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (const byte of bytes) binary += String.fromCharCode(byte);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
+}
+
+export async function createGoogleGmailDraft({ accessToken, to, subject, body, fetchImpl = fetch, signal }) {
+  if (typeof accessToken !== "string" || accessToken.length < 10) throw new Error("Google access token is unavailable.");
+  const recipient = safeString(to, 254), title = safeString(subject, 180);
+  const messageBody = typeof body === "string" ? body.replace(/\r\n?/g, "\n").slice(0, 8000) : "";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(recipient) || !title || !messageBody.trim() || /[\r\n]/.test(title)) {
+    throw new Error("Gmail draft details are invalid.");
+  }
+  const mime = ["To: " + recipient, "Subject: " + title, "MIME-Version: 1.0",
+    "Content-Type: text/plain; charset=UTF-8", "Content-Transfer-Encoding: 8bit", "", messageBody].join("\r\n");
+  const response = await fetchImpl(GMAIL_API + "/drafts", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify({ message: { raw: base64UrlUtf8(mime) } }),
+    ...(signal ? { signal } : {})
+  });
+  const data = await apiJson(response, "Gmail");
+  if (typeof data.id !== "string" || !data.id) throw new Error("Gmail did not confirm draft creation.");
+  return { service: "gmail", status: "draft_created", draftId: safeString(data.id, 256),
+    threadId: safeString(data.message && data.message.threadId, 256), recipient, subject: title };
+}
+
+export async function createGoogleCalendarEvent({
+  accessToken, summary, startDateTime, endDateTime, description = "", location = "",
+  fetchImpl = fetch, signal
+}) {
+  if (typeof accessToken !== "string" || accessToken.length < 10) throw new Error("Google access token is unavailable.");
+  const title = safeString(summary, 180), start = safeString(startDateTime, 64), end = safeString(endDateTime, 64);
+  const details = safeString(description, 2000), place = safeString(location, 200);
+  const zonedIso = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d{1,3})?)?(?:Z|[+-]\d{2}:\d{2})$/;
+  const startMs = Date.parse(start), endMs = Date.parse(end);
+  if (!title || !zonedIso.test(start) || !zonedIso.test(end) || !Number.isFinite(startMs) ||
+      !Number.isFinite(endMs) || startMs <= Date.now() || endMs <= startMs ||
+      startMs > Date.now() + 365 * 86400000 || endMs - startMs > 12 * 3600000) {
+    throw new Error("Calendar event details are invalid or outside the allowed time range.");
+  }
+  const event = { summary: title, start: { dateTime: start }, end: { dateTime: end } };
+  if (details) event.description = details;
+  if (place) event.location = place;
+  const response = await fetchImpl(CALENDAR_API, {
+    method: "POST",
+    headers: { Authorization: "Bearer " + accessToken, Accept: "application/json", "Content-Type": "application/json" },
+    body: JSON.stringify(event), ...(signal ? { signal } : {})
+  });
+  const data = await apiJson(response, "Calendar");
+  if (typeof data.id !== "string" || !data.id) throw new Error("Google Calendar did not confirm event creation.");
+  return { service: "google_calendar", status: "event_created", eventId: safeString(data.id, 256),
+    title, start: safeString(data.start && data.start.dateTime, 64),
+    end: safeString(data.end && data.end.dateTime, 64), htmlLink: safeString(data.htmlLink, 500) };
+}

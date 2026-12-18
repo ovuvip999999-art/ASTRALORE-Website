@@ -10,7 +10,7 @@ import { createAstraToolRegistry, formatToolCatalog } from "./tool-registry.mjs"
 import { applyPluginPreferences, normalizePluginPreference } from "./plugin-management.mjs";
 import { createDeterministicToolPlan, createModelAssistedToolPlan, executeToolPlan } from "./tool-planner.mjs";
 import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryptOAuthSecret, signOAuthState, verifyOAuthState, exchangeGoogleAuthorizationCode, fetchGoogleAccount, revokeGoogleToken, refreshGoogleAccessToken } from "./google-oauth.mjs";
-import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
+import { searchGoogleMail, listGoogleCalendarEvents, createGoogleGmailDraft, createGoogleCalendarEvent } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tools.mjs";
 import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
@@ -669,7 +669,7 @@ async function getGoogleAccessToken(env, userId, requiredScope, { forceRefresh =
   const row = Array.isArray(rows) ? rows[0] : null;
   if (!row) { const error = new Error("Google account is not connected."); error.code = "GOOGLE_NOT_CONNECTED"; throw error; }
   const scopes = Array.isArray(row.token_scopes) ? row.token_scopes : [];
-  if (!scopes.includes(requiredScope)) { const error = new Error("Google read-only scope is missing."); error.code = "GOOGLE_SCOPE_MISSING"; throw error; }
+  if (!scopes.includes(requiredScope)) { const error = new Error("The required Google permission is missing."); error.code = "GOOGLE_SCOPE_MISSING"; throw error; }
   let tokens;
   try { tokens = JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload, env.ASTRA_OAUTH_ENCRYPTION_KEY)); }
   catch { const error = new Error("Stored Google credentials could not be decrypted."); error.code = "GOOGLE_RECONNECT_REQUIRED"; throw error; }
@@ -719,20 +719,20 @@ function createGoogleToolHandlers(env, userId) {
       if (signal?.aborted) throw error;
       if (error?.code === "GOOGLE_NOT_CONNECTED") return { status: "not_connected", message: "Google is not connected. Ask the user to connect Google in Connected Apps." };
       if (error?.code === "GOOGLE_RECONNECT_REQUIRED") return { status: "reconnect_required", message: "Google authorization needs renewal. Ask the user to reconnect Google in Connected Apps." };
-      if (error?.code === "GOOGLE_SCOPE_MISSING") return { status: "permission_missing", message: "The required read-only Google permission was not granted. Ask the user to review Connected Apps permissions." };
+      if (error?.code === "GOOGLE_SCOPE_MISSING") return { status: "permission_missing", message: "The required Google permission was not granted. Reconnect Google and approve the requested permission in Connected Apps." };
       const diagnosticCode = typeof error?.code === "string" && /^GOOGLE_API_(?:HTTP_[0-9]{3}|UNAUTHORIZED)$/.test(error.code)
         ? error.code : "GOOGLE_API_ERROR";
       const reason = typeof error?.reason === "string" ? error.reason : "unknown";
-      console.error("ASTRA Google read tool failed", diagnosticCode, reason);
-      let message = "Google's read-only API request failed. No messages or events were retrieved.";
+      console.error("ASTRA Google agent tool failed", diagnosticCode, reason);
+      let message = "Google API request failed. ASTRA could not confirm that the requested action completed.";
       if (reason === "accessNotConfigured") {
         message = "The Google API is not enabled for this Cloud project. The project owner must enable the Gmail API or Google Calendar API.";
       } else if (reason === "insufficientPermissions" || error?.code === "GOOGLE_SCOPE_MISSING") {
-        message = "Google did not grant the required read-only permission. Review the Gmail and Calendar permissions in Connected Apps.";
+        message = "Google did not grant the required permission. Reconnect Google and review the requested Gmail or Calendar permission in Connected Apps.";
       } else if (reason === "userRateLimitExceeded" || reason === "rateLimitExceeded" || reason === "quotaExceeded" || reason === "dailyLimitExceeded") {
         message = "Google temporarily rate-limited this request. Try again later.";
       } else if (error?.code === "GOOGLE_API_HTTP_403") {
-        message = "Google denied this read-only request. Check that the relevant Google API is enabled and its permission is granted.";
+        message = "Google denied this request. Check that the relevant Google API is enabled and the required permission is granted.";
       }
       return { status: "api_error", code: diagnosticCode, reason, httpStatus: Number.isInteger(error?.httpStatus) ? error.httpStatus : null, message, retrieved: false };
     }
@@ -741,7 +741,11 @@ function createGoogleToolHandlers(env, userId) {
     gmailSearch: (input, signal) => run("https://www.googleapis.com/auth/gmail.readonly",
       accessToken => searchGoogleMail({ accessToken, query: input.query, maxResults: input.maxResults, signal }), signal),
     calendarEvents: (input, signal) => run("https://www.googleapis.com/auth/calendar.readonly",
-      accessToken => listGoogleCalendarEvents({ accessToken, maxResults: input.maxResults, signal }), signal)
+      accessToken => listGoogleCalendarEvents({ accessToken, maxResults: input.maxResults, signal }), signal),
+    gmailCreateDraft: (input, signal) => run("https://www.googleapis.com/auth/gmail.compose",
+      accessToken => createGoogleGmailDraft({ accessToken, ...input, signal }), signal),
+    calendarCreateEvent: (input, signal) => run("https://www.googleapis.com/auth/calendar.events",
+      accessToken => createGoogleCalendarEvent({ accessToken, ...input, signal }), signal)
   };
 }
 
@@ -855,7 +859,8 @@ export default {
         const google = createGoogleToolHandlers(env, user.id);
         const registry = createAgentActionRegistry();
         const enabledActions = new Set(preferences.filter(row => row.enabled === true &&
-          Array.isArray(row.granted_permissions) && row.granted_permissions.includes("account.read"))
+          Array.isArray(row.granted_permissions) &&
+          (row.granted_permissions.includes("account.read") || row.granted_permissions.includes("account.write")))
           .map(row => row.tool_id));
         registerGoogleAgentActions(registry, { handlers: google, enabledActions });
         const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());

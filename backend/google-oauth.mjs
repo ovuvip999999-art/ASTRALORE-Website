@@ -1,7 +1,7 @@
 const GOOGLE_AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth";
 const GOOGLE_TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token";
 const GOOGLE_USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo";
-const GOOGLE_SCOPES = Object.freeze(["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/calendar.readonly"]);
+const GOOGLE_SCOPES = Object.freeze(["openid","email","profile","https://www.googleapis.com/auth/gmail.readonly","https://www.googleapis.com/auth/calendar.readonly","https://www.googleapis.com/auth/gmail.compose","https://www.googleapis.com/auth/calendar.events"]);
 function normalizeGoogleScope(scope){if(scope==="email")return"https://www.googleapis.com/auth/userinfo.email";if(scope==="profile")return"https://www.googleapis.com/auth/userinfo.profile";return scope;}
 function hasApprovedGoogleScopes(scopeText){const granted=new Set(scopeText.split(/\s+/).filter(Boolean).map(normalizeGoogleScope));return GOOGLE_SCOPES.every(scope=>granted.has(normalizeGoogleScope(scope)))&&[...granted].every(scope=>GOOGLE_SCOPES.some(approved=>normalizeGoogleScope(approved)===scope));}
 function toB64(bytes){let s="";for(const b of bytes)s+=String.fromCharCode(b);return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/g,"");}

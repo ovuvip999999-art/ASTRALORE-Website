@@ -42,3 +42,35 @@ test("does not expose Google write actions", () => {
   });
   assert.equal(registry.describe().some(action => action.sideEffect), false);
 });
+
+
+test("registers approved Google write actions with account.write and explicit approval", async () => {
+  const registry = createAgentActionRegistry();
+  const calls = [];
+  registerGoogleAgentActions(registry, {
+    enabledActions: new Set(["gmail_create_draft", "calendar_create_event"]),
+    handlers: {
+      gmailSearch: async () => ({}), calendarEvents: async () => ({}),
+      gmailCreateDraft: async input => { calls.push(["draft", input]); return { status: "draft_created" }; },
+      calendarCreateEvent: async input => { calls.push(["event", input]); return { status: "event_created" }; }
+    }
+  });
+  const actions = registry.describe();
+  assert.equal(actions.find(x => x.id === "gmail_create_draft").sideEffect, true);
+  assert.deepEqual(actions.find(x => x.id === "gmail_create_draft").permissions, ["account.write"]);
+  assert.equal(actions.find(x => x.id === "calendar_create_event").sideEffect, true);
+  const plan = { steps: [{ action: "gmail_create_draft", input: { to: "a@example.test", subject: "Hi", body: "Draft" } }] };
+  const denied = await executeAgentPlan(plan, registry, {
+    connectedApps: ["google"], permissionsForAction: () => ["account.write"]
+  });
+  assert.equal(denied.ok, false);
+  assert.equal(calls.length, 0);
+  const approved = await executeAgentPlan(plan, registry, {
+    connectedApps: ["google"], permissionsForAction: () => ["account.write"],
+    approvalForStep: () => ({ approvalToken: "t".repeat(48) }),
+    idempotencyKeyForStep: () => "i".repeat(32),
+    verifyApproval: async () => true
+  });
+  assert.equal(approved.ok, true);
+  assert.equal(calls.length, 1);
+});

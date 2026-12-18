@@ -32,5 +32,33 @@ export function registerGoogleAgentActions(registry, { handlers, enabledActions 
     },
     handler: (input, context) => handlers.calendarEvents(input, context.signal)
   });
+
+  registry.register({
+    id: "gmail_create_draft", appId: "google", name: "Create Gmail draft",
+    description: "Creates a draft in the connected Gmail account. It does not send the email. Requires explicit approval.",
+    permissions: ["account.write"], enabled: enabledActions.has("gmail_create_draft"),
+    sideEffect: true, connectionRequired: true, outputClassification: "private",
+    validateInput(input) {
+      if (!validRecord(input) || typeof input.to !== "string" || typeof input.subject !== "string" || typeof input.body !== "string") return null;
+      const to = input.to.trim().slice(0, 254), subject = input.subject.trim().slice(0, 180), body = input.body.slice(0, 8000);
+      return to && subject && body.trim() ? { to, subject, body } : null;
+    },
+    handler: (input, context) => handlers.gmailCreateDraft(input, context.signal)
+  });
+  registry.register({
+    id: "calendar_create_event", appId: "google", name: "Create Calendar event",
+    description: "Creates an event in the connected primary Google Calendar without inviting guests. Requires explicit approval.",
+    permissions: ["account.write"], enabled: enabledActions.has("calendar_create_event"),
+    sideEffect: true, connectionRequired: true, outputClassification: "private",
+    validateInput(input) {
+      if (!validRecord(input) || typeof input.summary !== "string" || typeof input.startDateTime !== "string" || typeof input.endDateTime !== "string") return null;
+      const summary = input.summary.trim().slice(0, 180), startDateTime = input.startDateTime.trim().slice(0, 64);
+      const endDateTime = input.endDateTime.trim().slice(0, 64);
+      const description = typeof input.description === "string" ? input.description.slice(0, 2000) : "";
+      const location = typeof input.location === "string" ? input.location.slice(0, 200) : "";
+      return summary && startDateTime && endDateTime ? { summary, startDateTime, endDateTime, description, location } : null;
+    },
+    handler: (input, context) => handlers.calendarCreateEvent(input, context.signal)
+  });
   return registry;
 }
