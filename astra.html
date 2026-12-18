@@ -361,19 +361,7 @@
     </nav>
     <label class="astra-marketplace-search"><span aria-hidden="true">⌕</span><input id="astraConnectedSearch" type="search" placeholder="Search connected apps" autocomplete="off"><kbd>⌘ K</kbd></label>
     <div class="astra-marketplace-section-title"><h3>Popular</h3><span>Available connections</span></div>
-    <section class="astra-plugin-card">
-      <div class="astra-plugin-heading"><h3>Google</h3><span id="astraGoogleConnectionState">NOT CONNECTED</span></div>
-      <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail and Calendar · Permissions are granted separately</p>
-      <p id="astraGoogleScopes" class="memory-notice"></p>
-      <div class="astra-auth-actions">
-        <button type="button" id="astraGoogleConnect">CONNECT GOOGLE</button>
-        <button type="button" id="astraGoogleDisconnect" hidden>DISCONNECT</button>
-      </div>
-      <section id="astraGoogleWriteTools" class="astra-google-write-tools" hidden>
-        <h4>CHAT-BASED GOOGLE ACTIONS</h4>
-        <p class="memory-notice">Create Gmail drafts and Calendar events directly by asking ASTRA in chat. ASTRA asks for missing details and shows an exact-action approval card in the conversation before creating anything. It will not send email or invite guests.</p>
-      </section>
-    </section>
+    <div id="astraConnectedAppsList" class="astra-plugins-list" aria-live="polite"></div>
     <p id="astraConnectedAppsStatus" class="memory-notice" aria-live="polite">Sign in to manage connected apps.</p>
     <button type="button" id="astraConnectedAppsRefresh" class="memory-clear-button">REFRESH STATUS</button>
   </dialog>

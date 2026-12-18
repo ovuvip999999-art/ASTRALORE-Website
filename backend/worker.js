@@ -805,7 +805,7 @@ async function releaseCreativeUsage(env, userId, kind) {
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
-    if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
+    const genericConnectionRoute = requestUrl.pathname.match(/^\\/connections\\/([a-z][a-z0-9_-]{1,47})\\/(start|status|disconnect)$/);\n    if (genericConnectionRoute) {\n      if (genericConnectionRoute[1] !== "google") return new Response("This connector does not expose a connection handler yet.", { status: 404 });\n      requestUrl.pathname = "/oauth/google/" + genericConnectionRoute[2];\n    }\n    if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
     const origin = request.headers.get("Origin") || "";

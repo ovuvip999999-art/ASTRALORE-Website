@@ -3544,68 +3544,123 @@
   });
 
 
-  // Google OAuth connection controls. Tokens remain server-side in the encrypted vault.
+  // Provider-neutral Connected Apps UI. It renders only providers returned by the
+  // authenticated shared connector catalog; credentials remain server-side.
   const connectedAppsButton = document.getElementById("astraConnectedAppsButton");
   const connectedAppsDialog = document.getElementById("astraConnectedAppsDialog");
   const connectedAppsStatus = document.getElementById("astraConnectedAppsStatus");
-  const googleState = document.getElementById("astraGoogleConnectionState");
-  const googleAccount = document.getElementById("astraGoogleAccountLabel");
-  const googleScopes = document.getElementById("astraGoogleScopes");
-  const googleConnect = document.getElementById("astraGoogleConnect");
-  const googleDisconnect = document.getElementById("astraGoogleDisconnect");
+  const connectedAppsList = document.getElementById("astraConnectedAppsList");
   const connectedAppsRefresh = document.getElementById("astraConnectedAppsRefresh");
+  let connectedConnectorCatalog = [];
 
-  async function googleOAuthRequest(path, method = "GET") {
+  async function connectorRequest(path, method = "GET") {
     if (!API_URL) throw new Error("ASTRA's Worker URL is not configured.");
     const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in to manage connected apps.");
     const response = await fetch(new URL(path, API_URL).href, {
-      method,
-      headers: { Accept: "application/json", Authorization: "Bearer " + token }
+      method, headers: { Accept: "application/json", Authorization: "Bearer " + token }
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(payload.error || "Google connection request failed.");
+    if (!response.ok) throw new Error(payload.error || "Connector request failed.");
     return payload;
   }
 
-  async function refreshGoogleConnection() {
+  function renderConnectedConnectorCatalog(connectors) {
+    if (!connectedAppsList) return;
+    connectedAppsList.replaceChildren();
+    const query = (document.getElementById("astraConnectedSearch")?.value || "").trim().toLowerCase();
+    const filtered = connectors.filter(item => [item.name, item.id, item.description, item.category]
+      .some(value => String(value || "").toLowerCase().includes(query)));
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No connected apps match your search.";
+      connectedAppsList.appendChild(empty);
+      return;
+    }
+    for (const connector of filtered) {
+      const card = document.createElement("section");
+      card.className = "astra-marketplace-card";
+      const icon = document.createElement("span");
+      icon.className = "astra-marketplace-icon";
+      icon.textContent = String(connector.name || connector.id).slice(0, 1).toUpperCase();
+      const main = document.createElement("div");
+      main.className = "astra-marketplace-main";
+      const heading = document.createElement("div");
+      heading.className = "astra-marketplace-title-row";
+      const title = document.createElement("h3");
+      title.textContent = connector.name;
+      const state = document.createElement("span");
+      state.className = "astra-marketplace-state" + (connector.connection?.connected ? " is-enabled" : "");
+      state.textContent = connector.connection?.connected ? "Connected" : "Not connected";
+      heading.append(title, state);
+      const description = document.createElement("p");
+      description.className = "astra-plugin-description";
+      description.textContent = connector.description || "Registered ASTRA connector.";
+      const account = document.createElement("p");
+      account.className = "astra-plugin-description";
+      account.textContent = connector.connection?.accountLabel || (connector.connectionRequired ? "Connection required for its actions." : "No account connection required.");
+      main.append(heading, description, account);
+      const controls = document.createElement("div");
+      controls.className = "astra-marketplace-controls";
+      if (connector.connectionSupported) {
+        const action = document.createElement("button");
+        action.type = "button";
+        action.className = "astra-plugin-save";
+        action.dataset.connectorAction = connector.connection?.connected ? "disconnect" : "connect";
+        action.dataset.connectorId = connector.id;
+        action.textContent = connector.connection?.connected ? "DISCONNECT" : "CONNECT";
+        controls.appendChild(action);
+      } else {
+        const label = document.createElement("span");
+        label.className = "astra-marketplace-state";
+        label.textContent = "Adapter only";
+        controls.appendChild(label);
+      }
+      const details = document.createElement("details");
+      details.className = "astra-marketplace-permissions";
+      const summary = document.createElement("summary");
+      summary.textContent = "Capabilities";
+      const list = document.createElement("div");
+      list.className = "astra-plugin-permissions";
+      for (const item of connector.actions || []) {
+        const row = document.createElement("span");
+        row.className = "astra-marketplace-no-permissions";
+        row.textContent = (item.enabled ? "Enabled · " : "Disabled · ") + item.name + (item.sideEffect ? " · approval required" : "");
+        list.appendChild(row);
+      }
+      if (!list.childElementCount) {
+        const none = document.createElement("span");
+        none.className = "astra-marketplace-no-permissions";
+        none.textContent = "No agent actions registered yet.";
+        list.appendChild(none);
+      }
+      details.append(summary, list);
+      controls.append(details);
+      card.append(icon, main, controls);
+      connectedAppsList.appendChild(card);
+    }
+  }
+
+  async function refreshConnectedApps() {
     if (!connectedAppsStatus) return;
     if (!signedIn) {
       connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
-      if (googleState) googleState.textContent = "SIGN IN REQUIRED";
-      if (googleConnect) googleConnect.disabled = true;
-      if (googleDisconnect) googleDisconnect.hidden = true;
+      if (connectedAppsList) connectedAppsList.replaceChildren();
       return;
     }
-    connectedAppsStatus.textContent = "CHECKING GOOGLE CONNECTION…";
+    connectedAppsStatus.textContent = "LOADING SHARED CONNECTOR CATALOG…";
     if (connectedAppsRefresh) connectedAppsRefresh.disabled = true;
     try {
-      const data = await googleOAuthRequest("/oauth/google/status");
-      if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
-      const grantedScopes = Array.isArray(data.account?.scopes) ? data.account.scopes : [];
-      const hasWriteScopes = grantedScopes.includes("https://www.googleapis.com/auth/gmail.compose") &&
-        grantedScopes.includes("https://www.googleapis.com/auth/calendar.events");
-      if (googleAccount) googleAccount.textContent = data.connected
-        ? (data.account?.email || "Google account connected") + " · " + (hasWriteScopes ? "draft/event scopes approved" : "reconnect to add draft/event permissions")
-        : "Gmail and Calendar · Permissions are granted separately";
-      if (googleScopes) googleScopes.textContent = data.connected
-        ? "APPROVED SCOPES · " + grantedScopes.join(" · ")
-        : "No Google account is connected.";
-      if (googleConnect) {
-        googleConnect.hidden = false;
-        googleConnect.textContent = data.connected ? (hasWriteScopes ? "GOOGLE PERMISSIONS UPDATED" : "UPDATE GOOGLE PERMISSIONS") : "CONNECT GOOGLE";
-        googleConnect.disabled = data.connected === true && hasWriteScopes;
-      }
-      const writeTools = document.getElementById("astraGoogleWriteTools");
-      if (writeTools) writeTools.hidden = data.connected !== true;
-      if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
-      connectedAppsStatus.textContent = data.connected
-        ? (hasWriteScopes ? "GOOGLE CONNECTED · APPROVED SCOPES STORED ENCRYPTED" : "GOOGLE CONNECTED · RECONNECT TO APPROVE DRAFT & EVENT SCOPES")
-        : "NO GOOGLE ACCOUNT CONNECTED";
+      const data = await connectorRequest("/agent/connectors");
+      connectedConnectorCatalog = Array.isArray(data.connectors) ? data.connectors : [];
+      renderConnectedConnectorCatalog(connectedConnectorCatalog);
+      connectedAppsStatus.textContent = connectedConnectorCatalog.length
+        ? "CATALOG LOADED · ONLY REGISTERED CONNECTORS ARE SHOWN"
+        : "NO CONNECTORS ARE REGISTERED YET";
     } catch (error) {
-      connectedAppsStatus.textContent = error.message || "COULD NOT LOAD GOOGLE STATUS";
-      if (googleConnect) googleConnect.disabled = !signedIn;
+      connectedAppsStatus.textContent = error.message || "COULD NOT LOAD CONNECTOR CATALOG";
     } finally {
       if (connectedAppsRefresh) connectedAppsRefresh.disabled = false;
     }
@@ -3614,14 +3669,12 @@
   if (connectedAppsButton && connectedAppsDialog) {
     connectedAppsButton.addEventListener("click", () => {
       if (!signedIn) {
-        const accountDialog = document.getElementById("astraAccountDialog");
-        if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
+        document.getElementById("astraAccountDialog")?.showModal?.();
         if (connectedAppsStatus) connectedAppsStatus.textContent = "SIGN IN TO MANAGE CONNECTED APPS";
         return;
       }
-      if (typeof connectedAppsDialog.showModal === "function") connectedAppsDialog.showModal();
-      else connectedAppsDialog.setAttribute("open", "");
-      refreshGoogleConnection();
+      connectedAppsDialog.showModal?.();
+      refreshConnectedApps();
     });
   }
   document.querySelectorAll("[data-marketplace-open]").forEach(button => {
@@ -3629,52 +3682,44 @@
       const target = button.dataset.marketplaceOpen;
       const current = button.closest("dialog");
       if (current?.open) current.close();
+      if (!signedIn) { document.getElementById("astraAccountDialog")?.showModal?.(); return; }
       if (target === "plugins") {
-        if (!signedIn) { document.getElementById("astraAccountDialog")?.showModal?.(); return; }
         pluginsDialog?.showModal?.();
         refreshPluginCatalog();
       } else if (target === "connected") {
-        if (!signedIn) { document.getElementById("astraAccountDialog")?.showModal?.(); return; }
         connectedAppsDialog?.showModal?.();
-        refreshGoogleConnection();
+        refreshConnectedApps();
       }
     });
   });
   const connectedSearch = document.getElementById("astraConnectedSearch");
-  connectedSearch?.addEventListener("input", () => {
-    const card = document.querySelector("#astraConnectedAppsDialog .astra-plugin-card");
-    if (card) card.hidden = !("google gmail calendar").includes(connectedSearch.value.trim().toLowerCase());
-  });
-
-  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
-  if (googleConnect) googleConnect.addEventListener("click", async () => {
-    googleConnect.disabled = true;
-    if (connectedAppsStatus) connectedAppsStatus.textContent = "STARTING SECURE GOOGLE SIGN-IN…";
+  connectedSearch?.addEventListener("input", () => renderConnectedConnectorCatalog(connectedConnectorCatalog));
+  if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshConnectedApps);
+  if (connectedAppsList) connectedAppsList.addEventListener("click", async event => {
+    const button = event.target.closest("[data-connector-action]");
+    if (!button) return;
+    const provider = button.dataset.connectorId;
+    const operation = button.dataset.connectorAction;
+    if (!/^[a-z][a-z0-9_-]{1,47}$/.test(provider || "")) return;
+    button.disabled = true;
     try {
-      const data = await googleOAuthRequest("/oauth/google/start", "POST");
-      if (typeof data.authorizationUrl !== "string" ||
-          new URL(data.authorizationUrl).origin !== "https://accounts.google.com") {
-        throw new Error("ASTRA returned an invalid Google authorization URL.");
+      if (operation === "connect") {
+        const data = await connectorRequest("/connections/" + encodeURIComponent(provider) + "/start", "POST");
+        if (typeof data.authorizationUrl !== "string") throw new Error("The connector did not return an authorization URL.");
+        const target = new URL(data.authorizationUrl);
+        if (target.protocol !== "https:" || !["accounts.google.com"].includes(target.hostname)) {
+          throw new Error("ASTRA rejected an untrusted authorization destination.");
+        }
+        window.location.assign(target.href);
+      } else if (operation === "disconnect") {
+        await connectorRequest("/connections/" + encodeURIComponent(provider) + "/disconnect", "POST");
+        await refreshConnectedApps();
       }
-      window.location.assign(data.authorizationUrl);
     } catch (error) {
-      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE CONNECTION COULD NOT START";
-      googleConnect.disabled = false;
+      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "CONNECTOR ACTION FAILED";
+      button.disabled = false;
     }
   });
-  if (googleDisconnect) googleDisconnect.addEventListener("click", async () => {
-    googleDisconnect.disabled = true;
-    if (connectedAppsStatus) connectedAppsStatus.textContent = "DISCONNECTING GOOGLE…";
-    try {
-      await googleOAuthRequest("/oauth/google/disconnect", "POST");
-      await refreshGoogleConnection();
-    } catch (error) {
-      if (connectedAppsStatus) connectedAppsStatus.textContent = error.message || "GOOGLE DISCONNECT FAILED";
-    } finally {
-      googleDisconnect.disabled = false;
-    }
-  });
-
 
   const googleWriteStatus = document.getElementById("astraGoogleWriteStatus");
   const gmailDraftButton = document.getElementById("astraGmailDraftCreate");
