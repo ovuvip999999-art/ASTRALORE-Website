@@ -25,8 +25,6 @@ import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan } from "
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
 import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
-import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
-import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
@@ -1110,17 +1108,19 @@ export default {
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
         registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
+        const connectionRows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id,account_label&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=in.(google,github)&status=eq.active&limit=10");
+        const connectedProviders = new Set((Array.isArray(connectionRows) ? connectionRows : []).map(row => row.provider_id));
+        const connectedAccount = (Array.isArray(connectionRows) ? connectionRows : []).find(row => row.provider_id === "google") || null;
         for (const action of registry.describe({ includeDisabled: true })) {
-          if (action.appId !== "google") continue;
+          if (!["google","github"].includes(action.appId)) continue;
           const preference = preferenceByAction.get(action.id);
           const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
-          registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
+          registry.setEnabled(action.id, preference?.enabled === true &&
+            action.permissions.every(permission => granted.includes(permission)) &&
+            (!action.connectionRequired || connectedProviders.has(action.appId)));
         }
         const availableActions = registry.describe();
         if (!availableActions.length) return json({ handled: false }, 200, origin);
-        const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=id,account_label&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google&status=eq.active&limit=1");
-        const connectedAccount = Array.isArray(connectedRows) ? connectedRows[0] : null;
-        if (availableActions.some(action => action.appId === "google" && action.connectionRequired) && !connectedAccount) return json({ handled: true, reply: "Connect the required app in Connected Apps, then ask ASTRA again here in chat." }, 200, origin);
         const connectedAccountEmail = typeof connectedAccount?.account_label === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(connectedAccount.account_label.trim()) ? connectedAccount.account_label.trim() : "";
         if (!env.AI) return json({ handled: true, reply: "ASTRA's action-planning service is temporarily unavailable. No connected-app action was executed." }, 503, origin);
         const catalog = availableActions.map(({ id, appId, name, description, inputDescription, sideEffect, permissions }) => ({ id, appId, name, description, input: inputDescription, sideEffect, permissions }));
@@ -1241,9 +1241,8 @@ export default {
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
         const preferenceMap = new Map(preferences.map(row => [row.tool_id, row]));
-        const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google&status=eq.active&limit=1");
-        const connectedApps = Array.isArray(connectedRows) && connectedRows.length ? ["google"] : [];
-        const google = createGoogleToolHandlers(env, user.id);
+        const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=in.(google,github)&status=eq.active&limit=10");
+        const connectedApps = Array.isArray(connectedRows) ? [...new Set(connectedRows.map(row => row.provider_id))] : [];
         const registry = createAgentActionRegistry();
         const enabledActions = new Set(preferences.filter(row => row.enabled === true &&
           Array.isArray(row.granted_permissions) &&
@@ -1301,15 +1300,15 @@ export default {
           const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
           registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
           for (const action of registry.describe({ includeDisabled: true })) {
-            if (action.appId !== "google") continue;
+            if (!["google","github"].includes(action.appId)) continue;
             const preference = preferenceByAction.get(action.id);
             const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
             registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
           }
           const validated = validateAgentPlan(body.plan, registry);
           if (!validated.ok || validated.steps.length !== body.plan.steps.length) return json({ error: "The proposed plan is no longer valid or enabled." }, 400, origin);
-          const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=eq.google&status=eq.active&limit=1");
-          const connectedApps = Array.isArray(connectedRows) && connectedRows.length ? ["google"] : [];
+          const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=in.(google,github)&status=eq.active&limit=10");
+          const connectedApps = Array.isArray(connectedRows) ? [...new Set(connectedRows.map(row => row.provider_id))] : [];
           const approvalsNeeded = [];
           for (let index=0; index<validated.steps.length; index++) {
             const step=validated.steps[index], action=registry.describe().find(item=>item.id===step.action);
