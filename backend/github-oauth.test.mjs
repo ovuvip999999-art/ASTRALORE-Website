@@ -38,7 +38,7 @@ test("classifies GitHub 403 account lookup failures without exposing raw respons
   assert.equal(error.githubDiagnostics.contentType,"text/html; charset=utf-8");
   assert.equal(error.githubDiagnostics.requestId,"ABC123:DEF456:789");
   assert.equal(error.githubDiagnostics.rateLimitResource,"core");
-  assert.equal(error.githubDiagnostics.bodyType,"non_json_or_empty");
+  assert.equal(error.githubDiagnostics.bodyType,"html");
   assert.equal(error.githubDiagnostics.message,"");
   assert.equal(JSON.stringify(error.githubDiagnostics).includes(token),false);
   return error.code==="GITHUB_API_FORBIDDEN_RATE_LIMITED";
