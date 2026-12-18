@@ -1918,7 +1918,7 @@ export default {
       ["github_repo_search", "github_repo_details"].includes(step.tool) && !availableToolIds.has(step.tool)
     );
     const githubToolAvailabilityContext = githubToolsNotGranted
-      ? "\n\nGITHUB PLUGIN NOTICE: ASTRA did not search GitHub because the requested GitHub plugin is disabled or its network.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins. Do not imply any repository data was read."
+      ? "\\n\\nGITHUB PLUGIN NOTICE: ASTRA did not search GitHub because the requested GitHub plugin is disabled or its network.read permission has not been granted. Explain this clearly and direct the user to ASTRA Plugins. Do not imply any repository data was read."
       : "";
     let toolPlan = candidateToolPlan;
 
@@ -2060,7 +2060,7 @@ export default {
       : userText;
     const messages = [
       { role: "system", content: ASTRA_INSTRUCTIONS +
-        "\n\nRUNTIME CLOCK (authoritative): " + new Date().toISOString() +
+        "\\n\\nRUNTIME CLOCK (authoritative): " + new Date().toISOString() +
         "; browser timezone: " + (typeof body.timeZone === "string" && /^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)+$/.test(body.timeZone) ? body.timeZone : "not supplied") +
         ". Use this date/time for all relative date expressions. Never substitute a remembered or guessed date." +
         memoryContext + skillInstructionContext + toolCatalogContext },
