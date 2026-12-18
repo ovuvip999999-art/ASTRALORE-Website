@@ -14,7 +14,7 @@ export function buildGitHubAuthorizationUrl({clientId,redirectUri,state,codeChal
   return url.toString();
 }
 export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,clientSecret,redirectUri,fetchImpl=fetch}) {
-  const response=await fetchImpl(TOKEN,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:clientId,client_secret:clientSecret,code,redirect_uri:redirectUri,code_verifier:verifier})});
+  const response=await fetchImpl(TOKEN,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json","User-Agent":"ASTRA/1.0 (GitHub OAuth integration)"},body:JSON.stringify({client_id:clientId,client_secret:clientSecret,code,redirect_uri:redirectUri,code_verifier:verifier})});
   const data=await response.json().catch(()=>({}));
   if(!response.ok||data.error) { const error=new Error("GitHub authorization token exchange failed.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"token_exchange_failed";throw error; }
   if(!validToken(data.access_token)) throw new Error("GitHub did not return a valid access token.");
@@ -110,7 +110,7 @@ export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   const email=emails.find(item=>item&&item.primary===true&&item.verified===true)?.email||null;
   return {externalAccountId:String(user.id),accountLabel:"@"+safeText(user.login,80),email:typeof email==="string"?safeText(email,160):null,login:safeText(user.login,80)};
 }
-function headers(token,extra={}) {return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,...extra};}
+function headers(token,extra={}) {return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,"User-Agent":"ASTRA/1.0 (GitHub integration)",...extra};}
 function repository(value) {const v=safeText(value,200);return /^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(v)?v:null;}
 export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal,perPage=50}) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is unavailable.");
@@ -161,7 +161,7 @@ export async function commentGitHubIssue({accessToken,repositoryFullName,issueNu
 export async function revokeGitHubToken({clientId,clientSecret,accessToken,fetchImpl=fetch}) {
  if(typeof clientId!=="string"||!clientId||typeof clientSecret!=="string"||!clientSecret||!validToken(accessToken))throw new Error("GitHub revocation configuration or token is invalid.");
  const basic=btoa(clientId+":"+clientSecret);
- const response=await fetchImpl("https://api.github.com/applications/"+encodeURIComponent(clientId)+"/grant",{method:"DELETE",headers:{Authorization:"Basic "+basic,Accept:"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":API_VERSION},body:JSON.stringify({access_token:accessToken})});
+ const response=await fetchImpl("https://api.github.com/applications/"+encodeURIComponent(clientId)+"/grant",{method:"DELETE",headers:{Authorization:"Basic "+basic,Accept:"application/vnd.github+json","Content-Type":"application/json","X-GitHub-Api-Version":API_VERSION,"User-Agent":"ASTRA/1.0 (GitHub integration)"},body:JSON.stringify({access_token:accessToken})});
  if(!response.ok&&response.status!==404)throw new Error("GitHub token revocation could not be confirmed.");
  return true;
 }

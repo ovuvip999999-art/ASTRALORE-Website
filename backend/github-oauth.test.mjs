@@ -13,8 +13,8 @@ test("exchanges OAuth code and rejects missing repository scope",async()=>{
  await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user"})}),/insufficient scope/i);
 });
 test("verifies GitHub identity using numeric account id and login",async()=>{
- const calls=[];const account=await fetchGitHubAccount(token,async url=>{calls.push(String(url));return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
- assert.equal(account.externalAccountId,"42");assert.equal(account.accountLabel,"@octocat");assert.equal(calls.length,2);
+ const calls=[];const account=await fetchGitHubAccount(token,async (url,options)=>{calls.push({url:String(url),headers:options.headers});return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
+ assert.equal(account.externalAccountId,"42");assert.equal(account.accountLabel,"@octocat");assert.equal(calls.length,2);assert.equal(calls[0].headers["User-Agent"],"ASTRA/1.0 (GitHub integration)");assert.equal(calls[1].headers["User-Agent"],"ASTRA/1.0 (GitHub integration)");
 });
 test("classifies GitHub 403 account lookup failures without exposing raw response details",async()=>{
  const cases=[
