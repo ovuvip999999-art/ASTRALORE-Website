@@ -309,6 +309,33 @@ function replaceReferences(value, currentIndex) {
   return { ok: true, value };
 }
 
+
+/**
+ * Build a fully specified, single-step GitHub issue proposal without relying
+ * on the language model to translate labeled fields into the adapter schema.
+ * This only prepares a plan; normal approval and execution gates remain intact.
+ */
+export function createDeterministicGitHubIssuePlan(message, registry) {
+  if (typeof message !== "string" ||
+      !/^\s*create exactly one github issue\b/i.test(message)) return null;
+  const repositoryMatch = message.match(/\b(?:in|for)\s+([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})(?=[\s.,;:]|$)/i);
+  const titleMatches = [...message.matchAll(/^\s*Title:\s*(.+?)\s*$/gim)];
+  const bodyMatches = [...message.matchAll(/^\s*Body:\s*(.+?)\s*$/gim)];
+  if (!repositoryMatch || titleMatches.length !== 1 || bodyMatches.length !== 1) return null;
+  const action = registry?.describe?.().find(item =>
+    item.id === "github_create_issue" && item.appId === "github" && item.sideEffect === true
+  );
+  if (!action) return null;
+  const input = {
+    repositoryFullName: repositoryMatch[1].replace(/[.,;:]$/, ""),
+    title: titleMatches[0][1].trim(),
+    body: bodyMatches[0][1].trim()
+  };
+  const validation = registry.validate(action.id, input);
+  if (!validation.ok) return null;
+  return { steps: [{ action: action.id, input: validation.input }] };
+}
+
 export async function executeAgentPlan(plan, registry, {
   permissionsForAction,
   connectedApps = [],
