@@ -271,7 +271,7 @@ async function loadUserPluginPreferences(env, authorization, userId) {
   const query = new URLSearchParams({
     select: "tool_id,enabled,granted_permissions",
     user_id: "eq." + userId,
-    limit: "20"
+    limit: "80"
   });
   const response = await fetch(baseUrl + "/rest/v1/astra_user_plugins?" + query, {
     headers: { apikey: env.SUPABASE_ANON_KEY, Authorization: authorization }
