@@ -23,6 +23,8 @@ import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeA
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
+import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
+import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
@@ -756,6 +758,170 @@ function createGoogleToolHandlers(env, userId) {
   };
 }
 
+function githubOAuthConfig(env) {
+  const missing = ["GITHUB_OAUTH_CLIENT_ID","GITHUB_OAUTH_CLIENT_SECRET","GITHUB_OAUTH_REDIRECT_URI","ASTRA_OAUTH_STATE_SECRET","ASTRA_OAUTH_ENCRYPTION_KEY","ASTRA_OAUTH_RETURN_URL"].filter(name => !env[name]);
+  if (missing.length) { const error = new Error("GitHub OAuth configuration is incomplete."); error.code = "GITHUB_OAUTH_CONFIG_MISSING_" + missing.join("_"); throw error; }
+  const redirectUri = new URL(String(env.GITHUB_OAUTH_REDIRECT_URI));
+  const returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL));
+  if (redirectUri.protocol !== "https:" || returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("GitHub OAuth redirect configuration is invalid.");
+  return { redirectUri: redirectUri.toString(), returnUrl };
+}
+function githubOAuthReturn(env, result, diagnostic) {
+  const { returnUrl } = githubOAuthConfig(env);
+  returnUrl.searchParams.set("github", result);
+  if (diagnostic) returnUrl.searchParams.set("github_error", diagnostic);
+  return new Response(null, { status: 302, headers: { Location: returnUrl.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+}
+async function startGitHubOAuth(request, env, origin) {
+  const auth = request.headers.get("Authorization") || "";
+  if (!auth.startsWith("Bearer ")) return json({ error: "Sign in before connecting GitHub." }, 401, origin);
+  let user; try { user = await getAuthenticatedUser(request, env); } catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+  if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+  let stage = "configuration";
+  try {
+    const config = githubOAuthConfig(env);
+    if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
+    stage = "pkce_generation";
+    const pkce = await createPkcePair();
+    const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2,"0")).join("");
+    const expiresAt = Date.now() + 300000;
+    const state = await signOAuthState({ userId:user.id, nonce, expiresAt, providerId:"github" }, env.ASTRA_OAUTH_STATE_SECRET);
+    const encryptedVerifier = await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    await oauthDb(env, "astra_oauth_transactions", { method:"POST", headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
+      body:JSON.stringify({nonce_hash:await oauthHash(nonce),user_id:user.id,provider_id:"github",encrypted_pkce_verifier:encryptedVerifier,expires_at:new Date(expiresAt).toISOString()}) });
+    return json({authorizationUrl:buildGitHubAuthorizationUrl({clientId:env.GITHUB_OAUTH_CLIENT_ID,redirectUri:config.redirectUri,state,codeChallenge:pkce.challenge})},200,origin);
+  } catch(error) {
+    const code = stage==="configuration" && typeof error?.code==="string" ? error.code : "GITHUB_OAUTH_"+stage.toUpperCase();
+    console.error("GitHub OAuth start failed",code,String(error?.message||error).slice(0,100));
+    return json({error:"GitHub connection could not be started. Check the GitHub OAuth configuration.",diagnostic:code},503,origin);
+  }
+}
+async function handleGitHubOAuthCallback(request, env) {
+  const url=new URL(request.url);
+  if(url.searchParams.has("error")) return githubOAuthReturn(env,"cancelled");
+  const code=url.searchParams.get("code")||"",state=url.searchParams.get("state")||"";
+  if(!code||code.length>4096||!state) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_MISSING_CODE_OR_STATE");
+  let stage="configuration";
+  try {
+    const config=githubOAuthConfig(env);
+    stage="state_validation";
+    const signed=await verifyOAuthState(state,env.ASTRA_OAUTH_STATE_SECRET);
+    if(!signed||signed.providerId!=="github"||!OAUTH_UUID.test(signed.userId)||!/^[a-f0-9]{64}$/i.test(signed.nonce)) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_INVALID_STATE");
+    const hash=await oauthHash(signed.nonce);
+    stage="transaction_lookup";
+    const filter=new URLSearchParams({select:"nonce_hash,user_id,encrypted_pkce_verifier",nonce_hash:"eq."+hash,user_id:"eq."+signed.userId,provider_id:"eq.github",consumed_at:"is.null",expires_at:"gt."+new Date().toISOString(),limit:"1"});
+    const rows=await oauthDb(env,"astra_oauth_transactions?"+filter);
+    const transaction=Array.isArray(rows)?rows[0]:null;
+    if(!transaction)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED");
+    stage="transaction_claim";
+    const claimed=await oauthDb(env,"astra_oauth_transactions?nonce_hash=eq."+hash+"&user_id=eq."+encodeURIComponent(signed.userId)+"&provider_id=eq.github&consumed_at=is.null&expires_at=gt."+encodeURIComponent(new Date().toISOString()),{
+      method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({consumed_at:new Date().toISOString()})});
+    if(!Array.isArray(claimed)||claimed.length!==1)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_ALREADY_USED");
+    stage="pkce_decryption";
+    const verifier=await decryptOAuthSecret(transaction.encrypted_pkce_verifier,env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    stage="token_exchange";
+    const tokens=await exchangeGitHubAuthorizationCode({code,verifier,clientId:env.GITHUB_OAUTH_CLIENT_ID,clientSecret:env.GITHUB_OAUTH_CLIENT_SECRET,redirectUri:config.redirectUri});
+    stage="account_lookup";
+    const account=await fetchGitHubAccount(tokens.access_token);
+    stage="token_encryption";
+    const encrypted=await encryptOAuthSecret(JSON.stringify(tokens),env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    stage="vault_save";
+    await oauthDb(env,"astra_oauth_token_vault?on_conflict=user_id,provider_id,external_account_id",{
+      method:"POST",headers:{"Content-Type":"application/json",Prefer:"resolution=merge-duplicates,return=minimal"},
+      body:JSON.stringify({user_id:signed.userId,provider_id:"github",external_account_id:account.externalAccountId,account_label:account.accountLabel,
+        encrypted_token_payload:encrypted,token_scopes:tokens.scope.split(/\\s+/).filter(Boolean),
+        token_expires_at:Number.isFinite(tokens.expires_in)?new Date(Date.now()+tokens.expires_in*1000).toISOString():null,
+        status:"active",updated_at:new Date().toISOString()})});
+    return githubOAuthReturn(env,"connected");
+  } catch(error) {
+    const suffix=stage==="token_exchange"&&/^[a-z_]{2,48}$/.test(String(error?.code||""))?"_"+String(error.code).toUpperCase():"";
+    const diagnostic="GITHUB_CALLBACK_"+stage.toUpperCase()+suffix;
+    console.error("GitHub OAuth callback failed",stage,String(error?.message||error).slice(0,120));
+    try{return githubOAuthReturn(env,"error",diagnostic);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
+  }
+}
+async function githubOAuthStatus(request,env,origin) {
+  const auth=request.headers.get("Authorization")||"";
+  if(!auth.startsWith("Bearer "))return json({error:"Sign in to view connected apps."},401,origin);
+  let user;try{user=await getAuthenticatedUser(request,env);}catch{return json({error:"Account verification is unavailable."},503,origin);}
+  if(!user)return json({error:"Your session is invalid or expired."},401,origin);
+  try{
+    const query=new URLSearchParams({select:"account_label,token_scopes,token_expires_at,updated_at,status",user_id:"eq."+user.id,provider_id:"eq.github",status:"eq.active",limit:"1"});
+    const rows=await oauthDb(env,"astra_oauth_token_vault?"+query),row=Array.isArray(rows)?rows[0]:null;
+    return json({connected:!!row,account:row?{login:row.account_label||"GitHub account",scopes:Array.isArray(row.token_scopes)?row.token_scopes.slice(0,8):[],expiresAt:row.token_expires_at||null,updatedAt:row.updated_at||null}:null},200,origin);
+  }catch(error){console.error("GitHub OAuth status failed",String(error?.message||error).slice(0,100));return json({error:"Could not load GitHub connection status."},503,origin);}
+}
+async function disconnectGitHub(request,env,origin) {
+  const auth=request.headers.get("Authorization")||"";
+  if(!auth.startsWith("Bearer "))return json({error:"Sign in to disconnect GitHub."},401,origin);
+  let user;try{user=await getAuthenticatedUser(request,env);}catch{return json({error:"Account verification is unavailable."},503,origin);}
+  if(!user)return json({error:"Your session is invalid or expired."},401,origin);
+  try{
+    const query=new URLSearchParams({select:"id,encrypted_token_payload",user_id:"eq."+user.id,provider_id:"eq.github",status:"eq.active",limit:"1"});
+    const rows=await oauthDb(env,"astra_oauth_token_vault?"+query),row=Array.isArray(rows)?rows[0]:null;
+    if(row?.encrypted_token_payload){
+      try{const tokens=JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload,env.ASTRA_OAUTH_ENCRYPTION_KEY));await revokeGitHubToken({clientId:env.GITHUB_OAUTH_CLIENT_ID,clientSecret:env.GITHUB_OAUTH_CLIENT_SECRET,accessToken:tokens.access_token});}
+      catch(error){console.warn("Remote GitHub revocation unconfirmed",String(error?.message||error).slice(0,100));}
+    }
+    await oauthDb(env,"astra_oauth_token_vault?user_id=eq."+encodeURIComponent(user.id)+"&provider_id=eq.github",{method:"DELETE",headers:{Prefer:"return=minimal"}});
+    return json({disconnected:true},200,origin);
+  }catch(error){console.error("GitHub disconnect failed",String(error?.message||error).slice(0,100));return json({error:"Could not disconnect GitHub."},503,origin);}
+}
+async function getGitHubAccessToken(env,userId,requiredScope,{forceRefresh=false}={}) {
+  const query=new URLSearchParams({select:"id,encrypted_token_payload,token_scopes,token_expires_at,status",user_id:"eq."+userId,provider_id:"eq.github",status:"eq.active",limit:"1"});
+  const rows=await oauthDb(env,"astra_oauth_token_vault?"+query),row=Array.isArray(rows)?rows[0]:null;
+  if(!row){const error=new Error("GitHub is not connected.");error.code="GITHUB_NOT_CONNECTED";throw error;}
+  const scopes=Array.isArray(row.token_scopes)?row.token_scopes:[];
+  if(!scopes.includes(requiredScope)){const error=new Error("GitHub permission is missing.");error.code="GITHUB_SCOPE_MISSING";throw error;}
+  let tokens;try{tokens=JSON.parse(await decryptOAuthSecret(row.encrypted_token_payload,env.ASTRA_OAUTH_ENCRYPTION_KEY));}
+  catch{const error=new Error("GitHub credentials could not be decrypted.");error.code="GITHUB_RECONNECT_REQUIRED";throw error;}
+  const expiry=Date.parse(row.token_expires_at||"");
+  if(!forceRefresh&&typeof tokens.access_token==="string"&&(!Number.isFinite(expiry)||expiry>Date.now()+60000))return tokens.access_token;
+  if(!tokens.refresh_token){const error=new Error("GitHub authorization expired; reconnect the account.");error.code="GITHUB_RECONNECT_REQUIRED";throw error;}
+  try{
+    const refreshed=await refreshGitHubAccessToken({refreshToken:tokens.refresh_token,clientId:env.GITHUB_OAUTH_CLIENT_ID,clientSecret:env.GITHUB_OAUTH_CLIENT_SECRET});
+    const nextTokens={...tokens,...refreshed};
+    const refreshedScopes=refreshed.scope.split(/\\s+/).filter(Boolean);
+    if(!refreshedScopes.includes(requiredScope)){const error=new Error("GitHub refresh returned insufficient scope.");error.code="GITHUB_SCOPE_MISSING";throw error;}
+    const encrypted=await encryptOAuthSecret(JSON.stringify(nextTokens),env.ASTRA_OAUTH_ENCRYPTION_KEY);
+    const updated=await oauthDb(env,"astra_oauth_token_vault?id=eq."+encodeURIComponent(row.id)+"&user_id=eq."+encodeURIComponent(userId)+"&status=eq.active",{
+      method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+      body:JSON.stringify({encrypted_token_payload:encrypted,token_scopes:refreshedScopes,token_expires_at:new Date(Date.now()+refreshed.expires_in*1000).toISOString(),updated_at:new Date().toISOString()})});
+    if(!Array.isArray(updated)||updated.length!==1)throw new Error("Refreshed GitHub credentials could not be persisted.");
+    return refreshed.access_token;
+  }catch(error){
+    if(error?.code==="invalid_grant"){
+      await oauthDb(env,"astra_oauth_token_vault?id=eq."+encodeURIComponent(row.id)+"&user_id=eq."+encodeURIComponent(userId),{method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=minimal"},body:JSON.stringify({status:"error",updated_at:new Date().toISOString()})}).catch(()=>{});
+      const reconnect=new Error("GitHub authorization expired; reconnect the account.");reconnect.code="GITHUB_RECONNECT_REQUIRED";throw reconnect;
+    }
+    throw error;
+  }
+}
+function createGitHubToolHandlers(env,userId) {
+  const run=async(scope,operation,signal)=>{
+    const call=async(forceRefresh=false)=>{
+      const token=await getGitHubAccessToken(env,userId,scope,{forceRefresh});
+      return operation(token);
+    };
+    try{return await call(false);}catch(error){
+      if(signal?.aborted)throw error;
+      if(error?.code==="GITHUB_API_UNAUTHORIZED")return call(true);
+      if(error?.code==="GITHUB_NOT_CONNECTED"||error?.code==="GITHUB_RECONNECT_REQUIRED")return{status:"not_connected",message:"GitHub is not connected or needs reconnection. Open Connected Apps to reconnect."};
+      if(error?.code==="GITHUB_SCOPE_MISSING")return{status:"permission_missing",message:"The required GitHub permission was not granted. Reconnect GitHub and review its requested access."};
+      console.error("ASTRA GitHub action failed",String(error?.code||"GITHUB_API_ERROR"),String(error?.message||error).slice(0,100));
+      throw error;
+    }
+  };
+  return {
+    listRepositories:(input,signal)=>run("repo",token=>listGitHubRepositories({accessToken:token,...input,signal}),signal),
+    getRepository:(input,signal)=>run("repo",token=>getGitHubRepository({accessToken:token,...input,signal}),signal),
+    readFile:(input,signal)=>run("repo",token=>readGitHubFile({accessToken:token,...input,signal}),signal),
+    searchIssues:(input,signal)=>run("repo",token=>searchGitHubIssues({accessToken:token,...input,signal}),signal),
+    createIssue:(input,signal)=>run("repo",token=>createGitHubIssue({accessToken:token,...input,signal}),signal),
+    commentIssue:(input,signal)=>run("repo",token=>commentGitHubIssue({accessToken:token,...input,signal}),signal)
+  };
+}
+
 function createAstraAgentToolRegistry(env, userId) {
   return createAstraToolRegistry({
     search: (query, fetchImpl, signal) => searchWeb(query, fetchImpl, signal, env),
@@ -834,6 +1000,9 @@ export default {
     if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
+    if (request.method === "GET" && requestUrl.pathname === "/oauth/github/callback") {
+      return handleGitHubOAuthCallback(request, env);
+    }
     const origin = request.headers.get("Origin") || "";
     if (!isAllowedOrigin(origin)) {
       return new Response("Origin not allowed", { status: 403 });
@@ -865,6 +1034,15 @@ export default {
           start: () => startGoogleOAuth(request, env, origin),
           status: () => googleOAuthStatus(request, env, origin),
           disconnect: () => disconnectGoogle(request, env, origin)
+        }
+      });
+      connections.register({
+        id: "github", name: "GitHub", description: "Private and public repository access with approval-gated issue actions",
+        authType: "oauth2", category: "development", authorizationOrigins: ["https://github.com"],
+        handlers: {
+          start: () => startGitHubOAuth(request, env, origin),
+          status: () => githubOAuthStatus(request, env, origin),
+          disconnect: () => disconnectGitHub(request, env, origin)
         }
       });
       const result = await connections.run(genericConnectionRoute[1], operation, { request, env, origin });
