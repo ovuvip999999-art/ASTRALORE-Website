@@ -442,7 +442,8 @@ async function loadEnabledSkills(env, authorization, userId) {
 
 const OAUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function oauthStorageConfig(env) {
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
+  let baseUrl = String(env.SUPABASE_URL || "");
+  while (baseUrl.endsWith("/")) baseUrl = baseUrl.slice(0, -1);
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!baseUrl || typeof key !== "string" || key.length < 32) {
     const error = new Error("Private OAuth storage configuration is missing.");
