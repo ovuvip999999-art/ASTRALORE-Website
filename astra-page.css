@@ -3424,3 +3424,43 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 }
 .astra-google-write-card textarea { resize:vertical; }
 .astra-google-write-card button { justify-self:start; }
+
+
+/* Unified Apps & Plugins marketplace — responsive catalog inspired by the supplied reference. */
+.astra-plugins-dialog,.astra-memory-dialog#astraConnectedAppsDialog{width:min(980px,calc(100vw - 28px));max-width:980px;max-height:min(88dvh,900px);padding:clamp(18px,3vw,30px);overflow:auto;background:#090909;color:#f5f5f5;border:1px solid #ffffff1c;border-radius:22px;box-shadow:0 28px 100px #000b}
+.astra-plugins-dialog::backdrop,.astra-memory-dialog#astraConnectedAppsDialog::backdrop{background:#000b;backdrop-filter:blur(7px)}
+.astra-marketplace-tabs{display:flex;gap:8px;margin:18px 0 16px;border-bottom:1px solid #ffffff18;padding-bottom:12px}
+.astra-marketplace-tabs button{border:0;border-radius:999px;padding:10px 17px;background:transparent;color:#a9a9a9;font:600 13px inherit;cursor:pointer}
+.astra-marketplace-tabs button.is-active{background:#242424;color:#fff}
+.astra-marketplace-search{height:46px;display:flex;align-items:center;gap:10px;padding:0 14px;border:1px solid #ffffff30;border-radius:999px;background:#050505;color:#bcbcbc}
+.astra-marketplace-search>span{font-size:25px;line-height:1}
+.astra-marketplace-search input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#fff;font:14px inherit}
+.astra-marketplace-search kbd{color:#777;font:11px inherit}
+.astra-marketplace-section-title{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:26px 0 12px}
+.astra-marketplace-section-title h3{margin:0;font-size:17px;color:#f5f5f5}
+.astra-marketplace-section-title span{color:#777;font-size:11px}
+.astra-plugins-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 22px;margin:12px 0 18px}
+.astra-marketplace-card{min-width:0;display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:center;gap:12px;padding:14px 10px;border:1px solid transparent;border-radius:13px;background:transparent}
+.astra-marketplace-card:hover{background:#ffffff08;border-color:#ffffff12}
+.astra-marketplace-icon{width:42px;height:42px;display:grid;place-items:center;border:1px solid #ffffff25;border-radius:11px;background:#111;color:#f4f4f4;font-size:18px;font-weight:700}
+.astra-marketplace-main{min-width:0}
+.astra-marketplace-title-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.astra-marketplace-title-row h3{margin:0;color:#f5f5f5;font-size:14px;font-weight:650}
+.astra-marketplace-state{padding:3px 7px;border-radius:999px;background:#242424;color:#aaa;font-size:10px}
+.astra-marketplace-state.is-enabled{background:#173b2a;color:#9de0b5}
+.astra-marketplace-card .astra-plugin-description{margin:4px 0 0;color:#aaa;font-size:12px;line-height:1.4}
+.astra-marketplace-controls{display:flex;align-items:center;gap:8px}
+.astra-marketplace-controls .astra-plugin-toggle{white-space:nowrap}
+.astra-marketplace-permissions{position:relative}
+.astra-marketplace-permissions summary{color:#aaa;font-size:11px;cursor:pointer}
+.astra-marketplace-permissions[open]{position:absolute;z-index:3;right:12px;margin-top:8px;padding:12px;background:#171717;border:1px solid #ffffff25;border-radius:12px;box-shadow:0 12px 40px #000}
+.astra-marketplace-permissions .astra-plugin-permissions{display:grid;gap:8px;min-width:170px}
+.astra-marketplace-no-permissions{color:#aaa;font-size:11px}
+.astra-marketplace-card .astra-plugin-save{padding:7px 10px;font:600 10px inherit;letter-spacing:.3px}
+#astraConnectedAppsDialog .astra-plugin-card{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:start;padding:16px;border:1px solid #ffffff20;border-radius:14px;background:#101010}
+#astraConnectedAppsDialog .astra-plugin-card:before{content:"G";width:42px;height:42px;display:grid;place-items:center;border:1px solid #ffffff25;border-radius:11px;background:#151515;color:#fff;font-size:20px;font-weight:700}
+#astraConnectedAppsDialog .astra-plugin-heading h3{font-size:15px}
+#astraConnectedAppsDialog .astra-auth-actions{display:flex;gap:8px;flex-wrap:wrap}
+#astraConnectedAppsDialog .astra-auth-actions button{border:1px solid #ffffff2c;border-radius:999px;padding:9px 14px;background:#f3f3f3;color:#111;font-weight:650;font-size:11px;cursor:pointer}
+#astraConnectedAppsDialog .astra-auth-actions button[hidden]{display:none}
+@media(max-width:680px){.astra-plugins-list{grid-template-columns:1fr}.astra-marketplace-card{grid-template-columns:40px minmax(0,1fr)}.astra-marketplace-icon{width:38px;height:38px}.astra-marketplace-controls{grid-column:2;justify-content:flex-start;flex-wrap:wrap}.astra-marketplace-section-title span{display:none}}

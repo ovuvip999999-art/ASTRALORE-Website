@@ -3387,19 +3387,48 @@
     if (!plugins.length) {
       const empty = document.createElement("p");
       empty.className = "memory-empty";
-      empty.textContent = "No registered plugins are available.";
+      empty.textContent = "No registered plugins are available yet.";
       pluginsList.appendChild(empty);
       return;
     }
-    plugins.forEach(plugin => {
+    const query = (document.getElementById("astraPluginsSearch")?.value || "").trim().toLowerCase();
+    const filtered = plugins.filter(plugin => [plugin.name, plugin.description, plugin.id, ...(plugin.permissions || [])]
+      .some(value => String(value || "").toLowerCase().includes(query)));
+    if (!filtered.length) {
+      const empty = document.createElement("p");
+      empty.className = "memory-empty";
+      empty.textContent = "No plugins match your search.";
+      pluginsList.appendChild(empty);
+      return;
+    }
+    filtered.forEach(plugin => {
       const card = document.createElement("section");
-      card.className = "astra-plugin-card";
+      card.className = "astra-plugin-card astra-marketplace-card";
       card.dataset.pluginId = plugin.id;
+      card.dataset.searchText = [plugin.name, plugin.description, plugin.id].join(" ").toLowerCase();
 
+      const icon = document.createElement("span");
+      icon.className = "astra-marketplace-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.textContent = String(plugin.name || plugin.id || "A").trim().slice(0, 1).toUpperCase();
+
+      const main = document.createElement("div");
+      main.className = "astra-marketplace-main";
       const heading = document.createElement("div");
-      heading.className = "astra-plugin-heading";
+      heading.className = "astra-marketplace-title-row";
       const title = document.createElement("h3");
-      title.textContent = plugin.name;
+      title.textContent = plugin.name || plugin.id;
+      const state = document.createElement("span");
+      state.className = "astra-marketplace-state" + (plugin.enabled === true ? " is-enabled" : "");
+      state.textContent = plugin.enabled === true ? "Enabled" : "Available";
+      heading.append(title, state);
+      const description = document.createElement("p");
+      description.className = "astra-plugin-description";
+      description.textContent = plugin.description || "Registered ASTRA capability.";
+      main.append(heading, description);
+
+      const controls = document.createElement("div");
+      controls.className = "astra-marketplace-controls";
       const enabledLabel = document.createElement("label");
       enabledLabel.className = "astra-plugin-toggle";
       const enabled = document.createElement("input");
@@ -3407,40 +3436,44 @@
       enabled.checked = plugin.enabled === true;
       enabled.dataset.pluginEnabled = "true";
       const enabledText = document.createElement("span");
-      enabledText.textContent = "Enabled";
+      enabledText.textContent = "Enable";
       enabledLabel.append(enabled, enabledText);
-      heading.append(title, enabledLabel);
+      controls.append(enabledLabel);
 
-      const description = document.createElement("p");
-      description.textContent = plugin.description;
-      description.className = "astra-plugin-description";
-      card.append(heading, description);
-
-      const permissions = document.createElement("div");
-      permissions.className = "astra-plugin-permissions";
-      const permissionTitle = document.createElement("strong");
-      permissionTitle.textContent = plugin.permissions.length ? "PERMISSIONS" : "NO EXTERNAL PERMISSIONS REQUIRED";
-      permissions.appendChild(permissionTitle);
-      plugin.permissions.forEach(permission => {
-        const label = document.createElement("label");
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = Array.isArray(plugin.grantedPermissions) &&
-          plugin.grantedPermissions.includes(permission);
-        checkbox.dataset.pluginPermission = permission;
-        const text = document.createElement("span");
-        text.textContent = permission;
-        label.append(checkbox, text);
-        permissions.appendChild(label);
-      });
-      card.appendChild(permissions);
+      const details = document.createElement("details");
+      details.className = "astra-marketplace-permissions";
+      const summary = document.createElement("summary");
+      summary.textContent = "Permissions";
+      const permissionList = document.createElement("div");
+      permissionList.className = "astra-plugin-permissions";
+      if (Array.isArray(plugin.permissions) && plugin.permissions.length) {
+        plugin.permissions.forEach(permission => {
+          const label = document.createElement("label");
+          const checkbox = document.createElement("input");
+          checkbox.type = "checkbox";
+          checkbox.checked = Array.isArray(plugin.grantedPermissions) && plugin.grantedPermissions.includes(permission);
+          checkbox.dataset.pluginPermission = permission;
+          const text = document.createElement("span");
+          text.textContent = permission;
+          label.append(checkbox, text);
+          permissionList.appendChild(label);
+        });
+      } else {
+        const none = document.createElement("span");
+        none.className = "astra-marketplace-no-permissions";
+        none.textContent = "No external permissions required.";
+        permissionList.appendChild(none);
+      }
+      details.append(summary, permissionList);
+      controls.append(details);
 
       const save = document.createElement("button");
       save.type = "button";
       save.className = "astra-plugin-save";
       save.dataset.pluginSave = plugin.id;
-      save.textContent = "SAVE SETTINGS";
-      card.appendChild(save);
+      save.textContent = "SAVE";
+      controls.append(save);
+      card.append(icon, main, controls);
       pluginsList.appendChild(card);
     });
   }
@@ -3456,6 +3489,7 @@
     if (pluginsRefresh) pluginsRefresh.disabled = true;
     try {
       const plugins = await pluginRequest();
+      window.__astraPluginCatalog = plugins;
       renderPluginCatalog(plugins);
       pluginsStatus.textContent = "PLUGIN SETTINGS LOADED · PRIVATE TO YOUR ACCOUNT";
     } catch (error) {
@@ -3480,6 +3514,11 @@
   }
 
   if (pluginsRefresh) pluginsRefresh.addEventListener("click", refreshPluginCatalog);
+  const pluginsSearch = document.getElementById("astraPluginsSearch");
+  pluginsSearch?.addEventListener("input", () => {
+    if (Array.isArray(window.__astraPluginCatalog)) renderPluginCatalog(window.__astraPluginCatalog);
+  });
+  
   if (pluginsList) pluginsList.addEventListener("click", async event => {
     const save = event.target.closest("[data-plugin-save]");
     if (!save) return;
@@ -3585,6 +3624,28 @@
       refreshGoogleConnection();
     });
   }
+  document.querySelectorAll("[data-marketplace-open]").forEach(button => {
+    button.addEventListener("click", () => {
+      const target = button.dataset.marketplaceOpen;
+      const current = button.closest("dialog");
+      if (current?.open) current.close();
+      if (target === "plugins") {
+        if (!signedIn) { document.getElementById("astraAccountDialog")?.showModal?.(); return; }
+        pluginsDialog?.showModal?.();
+        refreshPluginCatalog();
+      } else if (target === "connected") {
+        if (!signedIn) { document.getElementById("astraAccountDialog")?.showModal?.(); return; }
+        connectedAppsDialog?.showModal?.();
+        refreshGoogleConnection();
+      }
+    });
+  });
+  const connectedSearch = document.getElementById("astraConnectedSearch");
+  connectedSearch?.addEventListener("input", () => {
+    const card = document.querySelector("#astraConnectedAppsDialog .astra-plugin-card");
+    if (card) card.hidden = !("google gmail calendar").includes(connectedSearch.value.trim().toLowerCase());
+  });
+
   if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshGoogleConnection);
   if (googleConnect) googleConnect.addEventListener("click", async () => {
     googleConnect.disabled = true;
