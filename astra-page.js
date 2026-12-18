@@ -3502,19 +3502,25 @@
     try {
       const data = await googleOAuthRequest("/oauth/google/status");
       if (googleState) googleState.textContent = data.connected ? "CONNECTED" : "NOT CONNECTED";
+      const grantedScopes = Array.isArray(data.account?.scopes) ? data.account.scopes : [];
+      const hasWriteScopes = grantedScopes.includes("https://www.googleapis.com/auth/gmail.compose") &&
+        grantedScopes.includes("https://www.googleapis.com/auth/calendar.events");
       if (googleAccount) googleAccount.textContent = data.connected
-        ? (data.account?.email || "Google account connected")
-        : "Gmail and Calendar · Read-only access only";
+        ? (data.account?.email || "Google account connected") + " · " + (hasWriteScopes ? "draft/event scopes approved" : "reconnect to add draft/event permissions")
+        : "Gmail and Calendar · Permissions are granted separately";
       if (googleScopes) googleScopes.textContent = data.connected
-        ? "APPROVED SCOPES · " + (data.account?.scopes || []).join(" · ")
+        ? "APPROVED SCOPES · " + grantedScopes.join(" · ")
         : "No Google account is connected.";
       if (googleConnect) {
-        googleConnect.hidden = data.connected === true;
+        googleConnect.hidden = false;
+        googleConnect.textContent = data.connected ? "UPDATE GOOGLE PERMISSIONS" : "CONNECT GOOGLE";
         googleConnect.disabled = false;
       }
+      const writeTools = document.getElementById("astraGoogleWriteTools");
+      if (writeTools) writeTools.hidden = data.connected !== true;
       if (googleDisconnect) googleDisconnect.hidden = data.connected !== true;
       connectedAppsStatus.textContent = data.connected
-        ? "GOOGLE ACCOUNT CONNECTED · TOKENS STORED ENCRYPTED"
+        ? (hasWriteScopes ? "GOOGLE CONNECTED · APPROVED SCOPES STORED ENCRYPTED" : "GOOGLE CONNECTED · RECONNECT TO APPROVE DRAFT & EVENT SCOPES")
         : "NO GOOGLE ACCOUNT CONNECTED";
     } catch (error) {
       connectedAppsStatus.textContent = error.message || "COULD NOT LOAD GOOGLE STATUS";
@@ -3564,6 +3570,68 @@
     } finally {
       googleDisconnect.disabled = false;
     }
+  });
+
+
+  const googleWriteStatus = document.getElementById("astraGoogleWriteStatus");
+  const gmailDraftButton = document.getElementById("astraGmailDraftCreate");
+  const calendarEventButton = document.getElementById("astraCalendarEventCreate");
+  async function runApprovedGoogleAction(button, actionId, actionName, description, actionInput) {
+    if (!window.ASTRA || typeof window.ASTRA.executeApprovedAction !== "function") {
+      if (googleWriteStatus) googleWriteStatus.textContent = "The secure approval interface is unavailable. Refresh ASTRA.";
+      return;
+    }
+    button.disabled = true;
+    if (googleWriteStatus) googleWriteStatus.textContent = "Waiting for your exact-action confirmation…";
+    try {
+      const result = await window.ASTRA.executeApprovedAction({
+        appId: "google", actionId, actionName, description, actionInput,
+        plan: { steps: [{ action: actionId, input: actionInput }] }
+      });
+      if (!result) {
+        if (googleWriteStatus) googleWriteStatus.textContent = "Cancelled. No Google action was executed.";
+      } else if (googleWriteStatus) {
+        const step = result.results?.[0];
+        googleWriteStatus.textContent = step?.ok
+          ? (actionId === "gmail_create_draft" ? "Gmail draft created. It has not been sent." : "Calendar event created without guests or invitations.")
+          : (step?.error || "Google action did not complete.");
+      }
+    } catch (error) {
+      if (googleWriteStatus) googleWriteStatus.textContent = error.message || "Google action failed.";
+    } finally {
+      button.disabled = false;
+    }
+  }
+  gmailDraftButton?.addEventListener("click", () => {
+    const actionInput = {
+      to: document.getElementById("astraGmailDraftTo")?.value.trim() || "",
+      subject: document.getElementById("astraGmailDraftSubject")?.value.trim() || "",
+      body: document.getElementById("astraGmailDraftBody")?.value || ""
+    };
+    if (!actionInput.to || !actionInput.subject || !actionInput.body.trim()) {
+      if (googleWriteStatus) googleWriteStatus.textContent = "Enter a recipient, subject, and message before continuing.";
+      return;
+    }
+    runApprovedGoogleAction(gmailDraftButton, "gmail_create_draft", "Create Gmail draft",
+      "Creates a draft in Gmail only. ASTRA will not send it.", actionInput);
+  });
+  calendarEventButton?.addEventListener("click", () => {
+    const localStart = document.getElementById("astraCalendarEventStart")?.value || "";
+    const localEnd = document.getElementById("astraCalendarEventEnd")?.value || "";
+    const startDateTime = localStart ? new Date(localStart).toISOString() : "";
+    const endDateTime = localEnd ? new Date(localEnd).toISOString() : "";
+    const actionInput = {
+      summary: document.getElementById("astraCalendarEventTitle")?.value.trim() || "",
+      startDateTime, endDateTime,
+      location: document.getElementById("astraCalendarEventLocation")?.value.trim() || "",
+      description: document.getElementById("astraCalendarEventDescription")?.value || ""
+    };
+    if (!actionInput.summary || !startDateTime || !endDateTime) {
+      if (googleWriteStatus) googleWriteStatus.textContent = "Enter an event title, start time, and end time.";
+      return;
+    }
+    runApprovedGoogleAction(calendarEventButton, "calendar_create_event", "Create Calendar event",
+      "Creates one event on your primary Google Calendar. No guests will be added and no invitations will be sent.", actionInput);
   });
 
   const googleCallbackStatus = new URLSearchParams(window.location.search).get("google");
