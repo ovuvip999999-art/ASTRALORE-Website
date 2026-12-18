@@ -37,6 +37,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
       id: definition.id,
       name: definition.name.trim(),
       description: definition.description.trim(),
+      inputDescription: safeText(definition.inputDescription, 1000),
       permissions: Object.freeze([...new Set(definition.permissions)]),
       sideEffect: definition.sideEffect,
       enabled: definition.enabled,
@@ -54,6 +55,7 @@ export function createToolRegistry({ timeoutMs = 10000 } = {}) {
         id: tool.id,
         name: tool.name,
         description: tool.description,
+        inputDescription: tool.inputDescription,
         permissions: [...tool.permissions],
         sideEffect: tool.sideEffect,
         enabled: tool.enabled
@@ -146,6 +148,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     sideEffect: false,
     enabled: true,
     validateInput(input) {
+      inputDescription: '{ "query": "string (required, 4-800 characters)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 800).trim();
       return query.length >= 4 ? { query } : null;
@@ -163,6 +166,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     sideEffect: false,
     enabled: true,
     validateInput(input) {
+      inputDescription: '{ "expression": "bounded arithmetic expression (required)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const expression = safeText(input.expression, 120).trim();
       return expression && calculateExpression(expression).ok ? { expression } : null;
@@ -181,6 +185,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     sideEffect: false,
     enabled: true,
     validateInput(input) {
+      inputDescription: '{ "text": "string (required, max 5000 characters)" }',
       if (!input || typeof input !== "object" || Array.isArray(input) ||
           typeof input.text !== "string" || input.text.length > 5000) return null;
       return { text: input.text };
@@ -264,6 +269,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     sideEffect: false,
     enabled: false,
     validateInput(input) {
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-6 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 6) : 5;
@@ -285,6 +291,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     sideEffect: false,
     enabled: false,
     validateInput(input) {
+      inputDescription: '{ "owner": "GitHub owner (required)", "repo": "repository name (required)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const owner = safeText(input.owner, 100).trim();
       const repo = safeText(input.repo, 100).trim();
@@ -305,6 +312,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     description: "Searches public npm package metadata including name, version, description and keywords. Read-only; no package installation or code execution.",
     permissions: ["network.read"], sideEffect: false, enabled: false,
     validateInput(input) {
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
@@ -321,6 +329,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     description: "Searches public GitLab project metadata. Read-only; no private projects, repository cloning, or code execution.",
     permissions: ["network.read"], sideEffect: false, enabled: false,
     validateInput(input) {
+      inputDescription: '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }',
       if (!input || typeof input !== "object" || Array.isArray(input)) return null;
       const query = safeText(input.query, 160).trim();
       const maxResults = Number.isInteger(input.maxResults) ? Math.min(Math.max(input.maxResults, 1), 5) : 5;
@@ -341,7 +350,7 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
   ];
   for (const [id, name, description, handlerName] of researchTools) {
     registry.register({
-      id, name, description, permissions: ["network.read"], sideEffect: false, enabled: false,
+      id, name, description, inputDescription: id === "huggingface_model_card_analyze" ? '{ "modelId": "owner/model (required)" }' : '{ "query": "string (required)", "maxResults": "integer 1-5 (optional)" }', permissions: ["network.read"], sideEffect: false, enabled: false,
       validateInput(input) {
         if (!input || typeof input !== "object" || Array.isArray(input)) return null;
         if (id === "huggingface_model_card_analyze") {
