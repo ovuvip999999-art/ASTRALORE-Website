@@ -7,12 +7,13 @@ import {
   sanitizeConnectionRows
 } from "./connected-apps.mjs";
 
-test("provider catalog exposes only reviewed read-only permissions", () => {
+test("provider catalog exposes Google write only for separately approved draft and event creation", () => {
   const providers = listConnectedAppProviders();
   assert.deepEqual(providers.map(item => item.id), ["google", "github"]);
   for (const provider of providers) {
     assert.ok(provider.permissions.includes("account.read"));
-    assert.ok(!provider.permissions.some(permission => permission.endsWith(".write")));
+    if (provider.id === "google") assert.ok(provider.permissions.includes("account.write"));
+    else assert.ok(!provider.permissions.some(permission => permission.endsWith(".write")));
     assert.equal(provider.status, "catalog_only");
   }
 });
@@ -64,4 +65,17 @@ test("connection listing strips token-like and unexpected fields", () => {
     status: "connected", connected_at: "2026-12-03T00:00:00Z", revoked_at: null
   }]);
   assert.deepEqual(sanitizeConnectionRows("not-an-array"), []);
+});
+
+test("Google connection metadata accepts account.write while GitHub remains read-only", () => {
+  const google = normalizeConnectionRecord({
+    providerId: "google", externalAccountId: "google-sub", accountLabel: "person@example.test",
+    grantedPermissions: ["account.read", "account.write"]
+  });
+  assert.equal(google.ok, true);
+  assert.deepEqual(google.connection.granted_permissions, ["account.read", "account.write"]);
+  assert.equal(normalizeConnectionRecord({
+    providerId: "github", externalAccountId: "gh-1", accountLabel: "person",
+    grantedPermissions: ["account.write"]
+  }).ok, false);
 });
