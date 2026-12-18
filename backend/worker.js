@@ -1167,7 +1167,6 @@ export default {
           } else if(normalized.ok) step.input=normalized.input;
           steps.push({appId:action.appId,actionId:action.id,actionName:action.name,description:action.description,actionInput:step.input,sideEffect:action.sideEffect});
         }
-        if(Array.isArray(parsed.missingFields)&&parsed.missingFields.length)return json({handled:true,reply:typeof parsed.reply==="string"&&parsed.reply.trim()?parsed.reply.slice(0,700):"I still need some details before I can prepare that plan. Please provide the missing information."},200,origin);
         return json({handled:true,reply:"Review the complete plan below. Nothing will change in a connected app until you approve it.",actionProposal:{plan:{steps:steps.map(step=>({action:step.actionId,input:step.actionInput}))},steps}},200,origin);
       } catch(error) {
         console.error("ASTRA registry-driven action planning failed",String(error?.message||error).slice(0,120));
