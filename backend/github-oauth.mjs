@@ -24,7 +24,23 @@ export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,cl
 }
 async function githubJson(response) {
   const data=await response.json().catch(()=>({}));
-  if(!response.ok) {const error=new Error("GitHub API request failed.");error.code=response.status===401?"GITHUB_API_UNAUTHORIZED":"GITHUB_API_HTTP_"+response.status;error.httpStatus=response.status;throw error;}
+  if(!response.ok) {
+    const error=new Error("GitHub API request failed.");
+    error.httpStatus=response.status;
+    if(response.status===401) error.code="GITHUB_API_UNAUTHORIZED";
+    else if(response.status===403) {
+      const message=typeof data.message==="string"?data.message.toLowerCase():"";
+      const sso= response.headers?.get?.("x-github-sso")||"";
+      const remaining=response.headers?.get?.("x-ratelimit-remaining");
+      const retryAfter=response.headers?.get?.("retry-after");
+      if(/required/i.test(sso)) error.code="GITHUB_API_FORBIDDEN_SSO_REQUIRED";
+      else if(remaining==="0"||!!retryAfter) error.code="GITHUB_API_FORBIDDEN_RATE_LIMITED";
+      else if(/abuse|secondary rate limit/i.test(message)) error.code="GITHUB_API_FORBIDDEN_ABUSE_LIMITED";
+      else if(/resource not accessible by integration|must have .*scope|scope .*required|permission/i.test(message)) error.code="GITHUB_API_FORBIDDEN_SCOPE_OR_ACCESS";
+      else error.code="GITHUB_API_FORBIDDEN_GENERIC";
+    } else error.code="GITHUB_API_HTTP_"+response.status;
+    throw error;
+  }
   return data;
 }
 export async function refreshGitHubAccessToken({refreshToken,clientId,clientSecret,fetchImpl=fetch}) {

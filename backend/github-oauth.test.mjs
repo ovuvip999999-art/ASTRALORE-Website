@@ -16,6 +16,18 @@ test("verifies GitHub identity using numeric account id and login",async()=>{
  const calls=[];const account=await fetchGitHubAccount(token,async url=>{calls.push(String(url));return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
  assert.equal(account.externalAccountId,"42");assert.equal(account.accountLabel,"@octocat");assert.equal(calls.length,2);
 });
+test("classifies GitHub 403 account lookup failures without exposing raw response details",async()=>{
+ const cases=[
+  [response({message:"Resource not accessible by integration"},403),"GITHUB_API_FORBIDDEN_SCOPE_OR_ACCESS"],
+  [new Response(JSON.stringify({message:"Resource forbidden"}),{status:403,headers:{"X-GitHub-SSO":"required; url=https://example.invalid/secret"}}),"GITHUB_API_FORBIDDEN_SSO_REQUIRED"],
+  [new Response(JSON.stringify({message:"API rate limit exceeded"}),{status:403,headers:{"X-RateLimit-Remaining":"0"}}),"GITHUB_API_FORBIDDEN_RATE_LIMITED"],
+  [response({message:"You have triggered an abuse detection mechanism"},403),"GITHUB_API_FORBIDDEN_ABUSE_LIMITED"],
+  [response({message:"Forbidden"},403),"GITHUB_API_FORBIDDEN_GENERIC"]
+ ];
+ for(const [res,code] of cases){
+  await assert.rejects(()=>fetchGitHubAccount(token,async()=>res),error=>error.code===code&&error.httpStatus===403);
+ }
+});
 test("lists private repositories and returns bounded metadata",async()=>{
  const result=await listGitHubRepositories({accessToken:token,fetchImpl:async()=>response([{id:1,full_name:"owner/private",private:true,default_branch:"main",permissions:{pull:true,push:false}}])});
  assert.equal(result.repositories[0].private,true);assert.equal(result.repositories[0].permissions.pull,true);
