@@ -134,7 +134,7 @@ test("Hugging Face protein-folding search ranks full 3D predictors above seconda
     }
   });
 
-  assert.deepEqual(requested, ["protein folding", "ESMFold", "AlphaFold"]);
+  assert.deepEqual(requested, ["protein folding", "ESMFold", "AlphaFold", "RoseTTAFold", "OpenFold", "protein structure prediction"]);
   assert.deepEqual(result.searchQueries, requested);
   assert.equal(result.status, "available");
   assert.deepEqual(result.models.map(item => item.id), [
