@@ -20,7 +20,7 @@ on:
       - "backend/tool-planner.mjs"
       - "backend/tool-planner.test.mjs"
       - "backend/plugin-management.mjs"
-      - "backend/plugin-management.test.mjs"
+      - "backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
       - "astra-page.js"
@@ -43,6 +43,9 @@ jobs:
           node --check backend/research-catalog-tools.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
+          node --check backend/agent-connectors.mjs
+          node --check backend/agent-connector-catalog.mjs
+          node --check backend/agent-connection-registry.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
