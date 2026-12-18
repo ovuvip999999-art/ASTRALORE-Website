@@ -483,7 +483,7 @@ function oauthHeaders(key, extra = {}) {
   return { apikey: key, Authorization: "Bearer " + key, Accept: "application/json", ...extra };
 }
 async function oauthDb(env, path, init = {}) {
-  const { baseUrl, key } = oauthConfig(env);
+  const { baseUrl, key } = oauthStorageConfig(env);
   const response = await fetch(baseUrl + "/rest/v1/" + path, { ...init, headers: oauthHeaders(key, init.headers || {}) });
   if (!response.ok) throw new Error("Private OAuth storage request failed (" + response.status + ").");
   if (response.status === 204) return [];
