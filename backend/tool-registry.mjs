@@ -302,7 +302,8 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
   const researchTools = [
     ["arxiv_paper_search", "arXiv paper search", "Searches academic papers and abstracts from the public arXiv API." , "searchArxivPapers"],
     ["huggingface_model_search", "Hugging Face model search", "Searches public Hugging Face model cards and metadata; does not download or run models.", "searchHuggingFaceModels"],
-    ["huggingface_dataset_search", "Hugging Face dataset search", "Searches public Hugging Face dataset cards and metadata; does not download datasets.", "searchHuggingFaceDatasets"]
+    ["huggingface_dataset_search", "Hugging Face dataset search", "Searches public Hugging Face dataset cards and metadata; does not download datasets.", "searchHuggingFaceDatasets"],
+    ["huggingface_model_card_analyze", "Hugging Face model-card analysis", "Analyzes public model-card metadata for architecture, inputs, outputs, inference requirements, license, access and evidence for 3D structure prediction; does not download or execute models.", "analyzeHuggingFaceModelCard"]
   ];
   for (const [id, name, description, handlerName] of researchTools) {
     registry.register({
