@@ -337,6 +337,12 @@
       <button class="memory-dialog-close" aria-label="Close plugins">×</button>
     </form>
     <p class="memory-privacy-note">Manage ASTRA's built-in capabilities for your account. Only trusted, registered tools appear here. Permissions are private to your account; disabling a plugin blocks it from chat.</p>
+    <nav class="astra-marketplace-tabs" aria-label="Marketplace sections">
+      <button type="button" class="is-active" data-marketplace-open="plugins" aria-current="page">Plugins</button>
+      <button type="button" data-marketplace-open="connected">Connected Apps</button>
+    </nav>
+    <label class="astra-marketplace-search"><span aria-hidden="true">⌕</span><input id="astraPluginsSearch" type="search" placeholder="Search plugins" autocomplete="off"><kbd>⌘ K</kbd></label>
+    <div class="astra-marketplace-section-title"><h3>Available plugins</h3><span>Registered capabilities</span></div>
     <p id="astraPluginsStatus" class="memory-notice" aria-live="polite">Sign in to load your plugin settings.</p>
     <div id="astraPluginsList" class="astra-plugins-list"></div>
     <button type="button" id="astraPluginsRefresh" class="memory-clear-button">REFRESH PLUGINS</button>
@@ -349,19 +355,13 @@
       <button class="memory-dialog-close" aria-label="Close connected apps">×</button>
     </form>
     <p class="memory-privacy-note">Connect Google for approved Gmail and Calendar actions. Reading requires account.read; creating a Gmail draft or Calendar event requires account.write and a separate confirmation. ASTRA never sends email or invites guests through these actions. You can disconnect at any time.</p>
-    <section class="astra-plugin-card">
-      <div class="astra-plugin-heading"><h3>Google</h3><span id="astraGoogleConnectionState">NOT CONNECTED</span></div>
-      <p id="astraGoogleAccountLabel" class="astra-plugin-description">Gmail and Calendar · Permissions are granted separately</p>
-      <p id="astraGoogleScopes" class="memory-notice"></p>
-      <div class="astra-auth-actions">
-        <button type="button" id="astraGoogleConnect">CONNECT GOOGLE</button>
-        <button type="button" id="astraGoogleDisconnect" hidden>DISCONNECT</button>
-      </div>
-      <section id="astraGoogleWriteTools" class="astra-google-write-tools" hidden>
-        <h4>CHAT-BASED GOOGLE ACTIONS</h4>
-        <p class="memory-notice">Create Gmail drafts and Calendar events directly by asking ASTRA in chat. ASTRA asks for missing details and shows an exact-action approval card in the conversation before creating anything. It will not send email or invite guests.</p>
-      </section>
-    </section>
+    <nav class="astra-marketplace-tabs" aria-label="Marketplace sections">
+      <button type="button" data-marketplace-open="plugins">Plugins</button>
+      <button type="button" class="is-active" data-marketplace-open="connected" aria-current="page">Connected Apps</button>
+    </nav>
+    <label class="astra-marketplace-search"><span aria-hidden="true">⌕</span><input id="astraConnectedSearch" type="search" placeholder="Search connected apps" autocomplete="off"><kbd>⌘ K</kbd></label>
+    <div class="astra-marketplace-section-title"><h3>Popular</h3><span>Available connections</span></div>
+    <div id="astraConnectedAppsList" class="astra-plugins-list" aria-live="polite"></div>
     <p id="astraConnectedAppsStatus" class="memory-notice" aria-live="polite">Sign in to manage connected apps.</p>
     <button type="button" id="astraConnectedAppsRefresh" class="memory-clear-button">REFRESH STATUS</button>
   </dialog>

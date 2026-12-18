@@ -5,20 +5,20 @@ const PROVIDERS = Object.freeze([
     description: "Google account connection for read access plus separately granted Gmail draft and Calendar event creation.",
     services: Object.freeze(["gmail", "google_calendar"]),
     permissions: Object.freeze(["account.read", "account.write", "network.read"]),
-    status: "catalog_only"
+    status: "oauth2"
   }),
   Object.freeze({
     id: "github",
     name: "GitHub",
-    description: "GitHub account connection for approved read-only repository and profile access.",
-    services: Object.freeze(["github_profile", "github_repositories"]),
-    permissions: Object.freeze(["account.read", "network.read"]),
-    status: "catalog_only"
+    description: "GitHub account connection for private repository reads and approval-gated issue creation and comments.",
+    services: Object.freeze(["github_profile", "github_repositories", "github_issues"]),
+    permissions: Object.freeze(["account.read", "network.read", "account.write", "network.write"]),
+    status: "oauth2"
   })
 ]);
 
 const VALID_PROVIDER = /^[a-z][a-z0-9_]{1,31}$/;
-const VALID_PERMISSION = /^(network\.read|files\.read|account\.read|account\.write)$/;
+const VALID_PERMISSION = /^(network\.(read|write)|files\.read|account\.(read|write))$/;
 const MAX_CONNECTIONS = 30;
 
 function isRecord(value) {
@@ -44,7 +44,7 @@ export function normalizeConnectionRecord(input) {
       input.accountLabel.trim().length < 1 ||
       input.accountLabel.length > 160 ||
       !Array.isArray(input.grantedPermissions) ||
-      input.grantedPermissions.length > 3 ||
+      input.grantedPermissions.length > 4 ||
       input.grantedPermissions.some(value => typeof value !== "string" || !VALID_PERMISSION.test(value))) {
     return { ok: false, error: "Invalid connected-app record." };
   }

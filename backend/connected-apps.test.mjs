@@ -7,14 +7,13 @@ import {
   sanitizeConnectionRows
 } from "./connected-apps.mjs";
 
-test("provider catalog exposes Google write only for separately approved draft and event creation", () => {
+test("provider catalog exposes OAuth providers with declared action permissions", () => {
   const providers = listConnectedAppProviders();
   assert.deepEqual(providers.map(item => item.id), ["google", "github"]);
   for (const provider of providers) {
     assert.ok(provider.permissions.includes("account.read"));
-    if (provider.id === "google") assert.ok(provider.permissions.includes("account.write"));
-    else assert.ok(!provider.permissions.some(permission => permission.endsWith(".write")));
-    assert.equal(provider.status, "catalog_only");
+    assert.equal(provider.status, "oauth2");
+    if (provider.id === "github") assert.ok(provider.permissions.includes("network.write"));
   }
 });
 
@@ -30,13 +29,13 @@ test("connection records accept a known provider and declared grants", () => {
   assert.equal(result.connection.status, "connected");
 });
 
-test("unknown providers and undeclared or write permissions fail closed", () => {
+test("unknown providers and undeclared permissions fail closed", () => {
   assert.equal(isKnownConnectedAppProvider("dropbox"), false);
   assert.equal(normalizeConnectionRecord({
     providerId: "dropbox", externalAccountId: "x", accountLabel: "x", grantedPermissions: []
   }).ok, false);
   assert.equal(normalizeConnectionRecord({
-    providerId: "github", externalAccountId: "x", accountLabel: "x", grantedPermissions: ["account.write"]
+    providerId: "github", externalAccountId: "x", accountLabel: "x", grantedPermissions: ["device.control"]
   }).ok, false);
 });
 
@@ -55,27 +54,29 @@ test("malformed and oversized connection metadata is rejected", () => {
 test("connection listing strips token-like and unexpected fields", () => {
   const rows = sanitizeConnectionRows([{
     id: "conn-1", provider_id: "github", account_label: "Garvit",
-    granted_permissions: ["account.read", "account.write"],
+    granted_permissions: ["account.read", "account.write", "network.write"],
     status: "connected", connected_at: "2026-12-03T00:00:00Z",
     access_token: "must-never-escape", refresh_token: "must-never-escape"
   }]);
   assert.deepEqual(rows, [{
     id: "conn-1", provider_id: "github", provider_name: "GitHub",
-    account_label: "Garvit", granted_permissions: ["account.read"],
+    account_label: "Garvit", granted_permissions: ["account.read", "account.write", "network.write"],
     status: "connected", connected_at: "2026-12-03T00:00:00Z", revoked_at: null
   }]);
   assert.deepEqual(sanitizeConnectionRows("not-an-array"), []);
 });
 
-test("Google connection metadata accepts account.write while GitHub remains read-only", () => {
+test("Google and GitHub connection metadata accept only declared permissions", () => {
   const google = normalizeConnectionRecord({
     providerId: "google", externalAccountId: "google-sub", accountLabel: "person@example.test",
     grantedPermissions: ["account.read", "account.write"]
   });
   assert.equal(google.ok, true);
   assert.deepEqual(google.connection.granted_permissions, ["account.read", "account.write"]);
-  assert.equal(normalizeConnectionRecord({
+  const github = normalizeConnectionRecord({
     providerId: "github", externalAccountId: "gh-1", accountLabel: "person",
-    grantedPermissions: ["account.write"]
-  }).ok, false);
+    grantedPermissions: ["account.read", "account.write", "network.read", "network.write"]
+  });
+  assert.equal(github.ok, true);
+  assert.equal(github.connection.granted_permissions.length, 4);
 });

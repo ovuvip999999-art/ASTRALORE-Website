@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {buildGitHubAuthorizationUrl,exchangeGitHubAuthorizationCode,fetchGitHubAccount,listGitHubRepositories,getGitHubRepository,readGitHubFile,searchGitHubIssues,createGitHubIssue,commentGitHubIssue} from "./github-oauth.mjs";
+const token="gho_"+("x".repeat(40));
+function response(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});}
+test("builds least-required GitHub OAuth URL with PKCE and explicit scopes",()=>{
+ const url=new URL(buildGitHubAuthorizationUrl({clientId:"client",redirectUri:"https://worker.example/oauth/github/callback",state:"signed",codeChallenge:"challenge"}));
+ assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("scope"),"repo read:user user:email");assert.equal(url.searchParams.get("code_challenge_method"),"S256");
+});
+test("exchanges OAuth code and rejects missing repository scope",async()=>{
+ const result=await exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user"})});
+ assert.equal(result.access_token,token);assert.ok(result.scope.includes("repo"));
+ await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user"})}),/insufficient scope/i);
+});
+test("verifies GitHub identity using numeric account id and login",async()=>{
+ const calls=[];const account=await fetchGitHubAccount(token,async url=>{calls.push(String(url));return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
+ assert.equal(account.externalAccountId,"42");assert.equal(account.accountLabel,"@octocat");assert.equal(calls.length,2);
+});
+test("lists private repositories and returns bounded metadata",async()=>{
+ const result=await listGitHubRepositories({accessToken:token,fetchImpl:async()=>response([{id:1,full_name:"owner/private",private:true,default_branch:"main",permissions:{pull:true,push:false}}])});
+ assert.equal(result.repositories[0].private,true);assert.equal(result.repositories[0].permissions.pull,true);
+});
+test("reads repository metadata and bounded UTF-8 file contents",async()=>{
+ const repo=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/private",fetchImpl:async()=>response({full_name:"owner/private",private:true,default_branch:"main"})});
+ assert.equal(repo.private,true);
+ const file=await readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/index.js",fetchImpl:async()=>response({type:"file",sha:"abc",size:3,content:btoa("hey"),html_url:"https://github.com/owner/private/blob/main/src/index.js"})});
+ assert.equal(file.content,"hey");
+ await assert.rejects(()=>readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",fetchImpl:async()=>response({})}),/path is invalid/i);
+});
+test("searches issues in a fixed repository scope",async()=>{
+ let requested="";const result=await searchGitHubIssues({accessToken:token,repositoryFullName:"owner/private",query:"bug",fetchImpl:async url=>{requested=String(url);return response({total_count:1,items:[{number:3,title:"Bug",state:"open",html_url:"https://github.com/owner/private/issues/3"}]});}});
+ assert.match(requested,/repo%3Aowner%2Fprivate/);assert.equal(result.issues[0].number,3);
+});
+test("creates issues and comments only through validated repository-scoped endpoints",async()=>{
+ const calls=[];const issue=await createGitHubIssue({accessToken:token,repositoryFullName:"owner/private",title:"Bug",body:"Details",fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return response({number:4,title:"Bug",html_url:"https://github.com/owner/private/issues/4"});}});
+ const comment=await commentGitHubIssue({accessToken:token,repositoryFullName:"owner/private",issueNumber:4,body:"Repro confirmed",fetchImpl:async(url,init)=>{calls.push({url:String(url),init});return response({html_url:"https://github.com/owner/private/issues/4#issuecomment-1"});}});
+ assert.equal(issue.status,"issue_created");assert.equal(comment.status,"comment_created");assert.equal(calls.length,2);assert.ok(calls.every(call=>call.init.method==="POST"));
+});

@@ -21,10 +21,28 @@ on:
       - "backend/tool-planner.test.mjs"
       - "backend/plugin-management.mjs"
       - "backend/plugin-management.test.mjs"
-      - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
+      - "backend/agent-connectors.mjs"
+      - "backend/agent-connectors.test.mjs"
+      - "backend/agent-connector-catalog.mjs"
+      - "backend/agent-connector-catalog.test.mjs"
+      - "backend/agent-connection-registry.mjs"
+      - "backend/agent-connection-registry.test.mjs"
+      - "backend/agent-runtime.mjs"
+      - "backend/agent-runtime.test.mjs"
+      - "backend/agent-tool-adapter.mjs"
+      - "backend/agent-tool-adapter.test.mjs"
+      - "backend/agent-approval-execution.mjs"
+      - "backend/agent-approval-execution.test.mjs backend/github-oauth.test.mjs backend/github-agent-adapter.test.mjs"
+      - "backend/github-oauth.mjs"
+      - "backend/github-oauth.test.mjs"
+      - "backend/github-agent-adapter.mjs"
+      - "backend/github-agent-adapter.test.mjs"
+      - "backend/connected-apps.mjs"
+      - "backend/connected-apps.test.mjs"
+      - "backend/migrations/20261220_astra_github_oauth.sql"
       - "backend/worker.js"
       - "astra-page.js"
-      - "backend/ASTRA-MULTI-PROVIDER-RESEARCH.md"
+      - "astra-agent-approval.js"
       - ".github/workflows/astra-research.yml"
 
 jobs:
@@ -36,17 +54,28 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check research and Worker syntax
+      - name: Check research, agent and Worker syntax
         run: |
           node --check backend/github-public.mjs
           node --check backend/public-developer-tools.mjs
           node --check backend/research-catalog-tools.mjs
           node --check backend/web-search.mjs
           node --check backend/tool-registry.mjs
+          node --check backend/agent-connectors.mjs
+          node --check backend/agent-connector-catalog.mjs
+          node --check backend/agent-connection-registry.mjs
+          node --check backend/agent-runtime.mjs
+          node --check backend/agent-tool-adapter.mjs
+          node --check backend/agent-approval-execution.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
-      - name: Test provider aggregation, permissions and planning
+          node --check astra-agent-approval.js
+      - name: Test providers, permissions and multi-step execution
         run: |
-          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs backend/agent-runtime.test.mjs backend/agent-tool-adapter.test.mjs backend/agent-approval-execution.test.mjs backend/github-oauth.test.mjs backend/github-agent-adapter.test.mjs backend/connected-apps.test.mjs
       - name: Check patch whitespace
         run: git diff --check
