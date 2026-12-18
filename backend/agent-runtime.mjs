@@ -254,7 +254,10 @@ export function validateAgentPlan(plan, registry) {
   const steps = [];
   for (let index = 0; index < plan.steps.length; index++) {
     const step = plan.steps[index];
-    if (!isRecord(step) || Object.keys(step).length !== 2 ||
+    // Model planners may attach harmless explanatory metadata to a step.
+    // Consume only the two execution fields; action identity and input remain
+    // strictly checked against the enabled registry and its input validator.
+    if (!isRecord(step) || !Object.hasOwn(step, "action") || !Object.hasOwn(step, "input") ||
         typeof step.action !== "string" || !available.has(step.action) ||
         !isRecord(step.input) || !boundedJson(step.input, MAX_INPUT_BYTES)) {
       return { ok: false, error: "Agent plan contains an unknown action or invalid input." };

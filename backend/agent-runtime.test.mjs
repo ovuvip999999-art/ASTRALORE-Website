@@ -122,6 +122,33 @@ test("validates bounded plans and rejects unknown, disabled, or malformed action
   assert.equal(validateAgentPlan({ steps: [{ action: "google_read_profile", input: {} }] }, registry).ok, false);
 });
 
+test("normalizes harmless planner metadata while strictly validating action and input", () => {
+  const registry = makeRegistry();
+  const withMetadata = {
+    steps: [{
+      action: "google_read_profile",
+      input: {},
+      explanation: "Read the connected profile",
+      confidence: 0.98,
+      appId: "google"
+    }]
+  };
+  const accepted = validateAgentPlan(withMetadata, registry);
+  assert.equal(accepted.ok, true);
+  assert.deepEqual(accepted.steps, [{ action: "google_read_profile", input: {} }]);
+
+  assert.equal(validateAgentPlan({ steps: [{
+    action: "not_registered",
+    input: {},
+    explanation: "metadata cannot authorize an unknown action"
+  }] }, registry).ok, false);
+  assert.equal(validateAgentPlan({ steps: [{
+    action: "google_read_profile",
+    input: { unexpected: true },
+    explanation: "metadata cannot bypass input validation"
+  }] }, registry).ok, false);
+});
+
 test("executes a cross-app plan sequentially with per-app permissions", async () => {
   const registry = makeRegistry({ sideEffect: true });
   const plan = { steps: [
