@@ -1,5 +1,5 @@
 const PERMISSION = /^(network\.read|network\.write|files\.read|files\.write|device\.read|device\.control|account\.read|account\.write)$/;
-const MAX_PREFERENCES = 20;
+const MAX_PREFERENCES = 80;
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
