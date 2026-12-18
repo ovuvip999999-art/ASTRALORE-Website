@@ -36,7 +36,7 @@ export function buildAgentConnectorCatalog({ connectors, actions = [], connectio
       name,
       description: typeof connector.description === "string" ? connector.description.slice(0, 300) : "",
       category: typeof connector.category === "string" ? connector.category.slice(0, 48) : "productivity",
-      authType: ["oauth2", "api_key", "mcp", "none"].includes(connector.authType) ? connector.authType : "none",
+      authType: ["oauth2", "api_key", "mcp", "none"].includes(connector.authType) ? connector.authType : "none",\n      authorizationOrigins: Array.isArray(connector.authorizationOrigins) ? connector.authorizationOrigins.slice(0, 8) : [],
       connectionSupported: connector.connectionSupported === true,
       connectionRequired: providerActions.some(action => action.connectionRequired === true),
       connection: Object.freeze(connection),

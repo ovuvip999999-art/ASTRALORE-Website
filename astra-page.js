@@ -3707,7 +3707,9 @@
         const data = await connectorRequest("/connections/" + encodeURIComponent(provider) + "/start", "POST");
         if (typeof data.authorizationUrl !== "string") throw new Error("The connector did not return an authorization URL.");
         const target = new URL(data.authorizationUrl);
-        if (target.protocol !== "https:" || !["accounts.google.com"].includes(target.hostname)) {
+        const providerMetadata = connectedConnectorCatalog.find(item => item.id === provider);
+        const allowedOrigins = Array.isArray(providerMetadata?.authorizationOrigins) ? providerMetadata.authorizationOrigins : [];
+        if (target.protocol !== "https:" || !allowedOrigins.includes(target.origin)) {
           throw new Error("ASTRA rejected an untrusted authorization destination.");
         }
         window.location.assign(target.href);
