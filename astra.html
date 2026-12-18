@@ -415,6 +415,21 @@
     </div>
   </dialog>
 
+  <dialog class="astra-memory-dialog" id="astraAgentApprovalDialog" aria-labelledby="astraAgentApprovalHeading">
+    <div class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">ASTRA · ACTION PERMISSION</span><h2 id="astraAgentApprovalHeading">REVIEW ACTION</h2></div>
+    </div>
+    <h3 id="astraAgentApprovalTitle" style="margin:14px 0 6px"></h3>
+    <p id="astraAgentApprovalDescription" class="memory-privacy-note"></p>
+    <p style="font-size:11px;letter-spacing:.08em;color:#b9a8df">EXACT ACTION DETAILS</p>
+    <pre id="astraAgentApprovalDetails" style="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #51436f;border-radius:10px;background:#090814;color:#e8defe;font-size:12px"></pre>
+    <p id="astraAgentApprovalStatus" class="memory-notice" aria-live="polite"></p>
+    <div class="astra-auth-actions">
+      <button type="button" id="astraAgentApprovalCancel">CANCEL</button>
+      <button type="button" id="astraAgentApprovalConfirm">APPROVE THIS ACTION</button>
+    </div>
+  </dialog>
+
   <script>
     (() => {
       const toggle = document.getElementById("astraMenuToggle");
@@ -441,6 +456,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="astra-config.js"></script>
   <script src="astra-cloud-auth.js"></script>
+  <script src="astra-agent-approval.js"></script>
   <script src="astra-cloud-store.js?v=2.0"></script>
   <script src="astra-skills.js"></script>
   <script src="astra-creative-studio.js"></script>
