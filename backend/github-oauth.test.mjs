@@ -19,6 +19,8 @@ test("verifies GitHub identity using numeric account id and login",async()=>{
 test("classifies GitHub 403 account lookup failures without exposing raw response details",async()=>{
  const cases=[
   [response({message:"Resource not accessible by integration"},403),"GITHUB_API_FORBIDDEN_SCOPE_OR_ACCESS"],
+  [response({message:"This organization has restricted OAuth app access by policy"},403),"GITHUB_API_FORBIDDEN_ORG_POLICY"],
+  [response({message:"SAML single sign-on is required"},403),"GITHUB_API_FORBIDDEN_SSO_REQUIRED"],
   [new Response(JSON.stringify({message:"Resource forbidden"}),{status:403,headers:{"X-GitHub-SSO":"required; url=https://example.invalid/secret"}}),"GITHUB_API_FORBIDDEN_SSO_REQUIRED"],
   [new Response(JSON.stringify({message:"API rate limit exceeded"}),{status:403,headers:{"X-RateLimit-Remaining":"0"}}),"GITHUB_API_FORBIDDEN_RATE_LIMITED"],
   [response({message:"You have triggered an abuse detection mechanism"},403),"GITHUB_API_FORBIDDEN_ABUSE_LIMITED"],
