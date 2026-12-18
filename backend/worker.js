@@ -439,12 +439,19 @@ async function loadEnabledSkills(env, authorization, userId) {
 
 
 const OAUTH_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-function oauthConfig(env) {
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+function oauthStorageConfig(env) {
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/\\/+$/, "");
   const key = env.SUPABASE_SERVICE_ROLE_KEY;
+  if (!baseUrl || typeof key !== "string" || key.length < 32) {
+    const error = new Error("Private OAuth storage configuration is missing.");
+    error.code = "OAUTH_STORAGE_CONFIG_MISSING";
+    throw error;
+  }
+  return { baseUrl, key };
+}
+function oauthConfig(env) {
+  const { baseUrl, key } = oauthStorageConfig(env);
   const required = [
-    ["SUPABASE_URL", baseUrl],
-    ["SUPABASE_SERVICE_ROLE_KEY", typeof key === "string" && key.length >= 32],
     ["GOOGLE_OAUTH_CLIENT_ID", env.GOOGLE_OAUTH_CLIENT_ID],
     ["GOOGLE_OAUTH_CLIENT_SECRET", env.GOOGLE_OAUTH_CLIENT_SECRET],
     ["GOOGLE_OAUTH_REDIRECT_URI", env.GOOGLE_OAUTH_REDIRECT_URI],
@@ -454,26 +461,20 @@ function oauthConfig(env) {
   ];
   const missing = required.filter(([, value]) => !value).map(([name]) => name);
   if (missing.length) {
-    const error = new Error("OAuth configuration binding is missing or invalid.");
+    const error = new Error("Google OAuth configuration binding is missing or invalid.");
     error.code = "GOOGLE_OAUTH_CONFIG_MISSING_" + missing.join("_");
     throw error;
   }
   let returnUrl;
-  try {
-    returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL));
-  } catch {
+  try { returnUrl = new URL(String(env.ASTRA_OAUTH_RETURN_URL)); }
+  catch {
     const error = new Error("OAuth return URL is invalid.");
     error.code = "GOOGLE_OAUTH_RETURN_URL_INVALID";
     throw error;
   }
-  if (returnUrl.protocol !== "https:") {
-    const error = new Error("OAuth return URL must use HTTPS.");
-    error.code = "GOOGLE_OAUTH_RETURN_URL_NOT_HTTPS";
-    throw error;
-  }
-  if (!isAllowedOrigin(returnUrl.origin)) {
+  if (returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) {
     const error = new Error("OAuth return URL origin is not approved.");
-    error.code = "GOOGLE_OAUTH_RETURN_URL_ORIGIN_NOT_ALLOWED";
+    error.code = "GOOGLE_OAUTH_RETURN_URL_NOT_ALLOWED";
     throw error;
   }
   return { baseUrl, key, returnUrl };
