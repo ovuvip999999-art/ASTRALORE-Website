@@ -20,7 +20,10 @@ on:
       - "backend/tool-planner.mjs"
       - "backend/tool-planner.test.mjs"
       - "backend/plugin-management.mjs"
-      - "backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs"
+      - "backend/plugin-management.test.mjs"
+      - "backend/agent-connectors.test.mjs"
+      - "backend/agent-connector-catalog.test.mjs"
+      - "backend/agent-connection-registry.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
       - "astra-page.js"
@@ -50,6 +53,6 @@ jobs:
           node --check astra-page.js
       - name: Test provider aggregation, permissions and planning
         run: |
-          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs
+          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs
       - name: Check patch whitespace
         run: git diff --check
