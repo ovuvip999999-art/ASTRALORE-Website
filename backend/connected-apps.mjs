@@ -2,9 +2,9 @@ const PROVIDERS = Object.freeze([
   Object.freeze({
     id: "google",
     name: "Google",
-    description: "Google account connection for approved read-only services such as Gmail and Calendar.",
+    description: "Google account connection for read access plus separately granted Gmail draft and Calendar event creation.",
     services: Object.freeze(["gmail", "google_calendar"]),
-    permissions: Object.freeze(["account.read", "network.read"]),
+    permissions: Object.freeze(["account.read", "account.write", "network.read"]),
     status: "catalog_only"
   }),
   Object.freeze({
@@ -18,7 +18,7 @@ const PROVIDERS = Object.freeze([
 ]);
 
 const VALID_PROVIDER = /^[a-z][a-z0-9_]{1,31}$/;
-const VALID_PERMISSION = /^(network\.read|files\.read|account\.read)$/;
+const VALID_PERMISSION = /^(network\.read|files\.read|account\.read|account\.write)$/;
 const MAX_CONNECTIONS = 30;
 
 function isRecord(value) {

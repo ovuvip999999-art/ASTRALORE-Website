@@ -222,6 +222,40 @@ export function createAstraToolRegistry({ search, google = null, github = null, 
     }
   });
 
+
+  registry.register({
+    id: "gmail_create_draft", name: "Create Gmail draft",
+    description: "Creates an email draft only; it never sends the message. Requires account.write and explicit confirmation in the agent runtime.",
+    permissions: ["account.write"], sideEffect: true, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+      const to = safeText(input.to, 254).trim(), subject = safeText(input.subject, 180).trim(), body = safeText(input.body, 8000);
+      return to && subject && body.trim() ? { to, subject, body } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.gmailCreateDraft !== "function") return { status: "not_connected", message: "Connect Google and grant account.write to create Gmail drafts." };
+      return google.gmailCreateDraft(input, context.signal);
+    }
+  });
+  registry.register({
+    id: "calendar_create_event", name: "Create Google Calendar event",
+    description: "Creates an event without inviting guests. Requires account.write and explicit confirmation in the agent runtime.",
+    permissions: ["account.write"], sideEffect: true, enabled: false,
+    validateInput(input) {
+      if (!input || typeof input !== "object" || Array.isArray(input) ||
+          typeof input.summary !== "string" || typeof input.startDateTime !== "string" || typeof input.endDateTime !== "string") return null;
+      const summary = safeText(input.summary, 180).trim(), startDateTime = safeText(input.startDateTime, 64).trim();
+      const endDateTime = safeText(input.endDateTime, 64).trim(), description = safeText(input.description, 2000);
+      const location = safeText(input.location, 200);
+      return summary && startDateTime && endDateTime ? { summary, startDateTime, endDateTime, description, location } : null;
+    },
+    async handler(input, context) {
+      if (context.signal?.aborted) throw new Error("Tool execution was cancelled.");
+      if (typeof google?.calendarCreateEvent !== "function") return { status: "not_connected", message: "Connect Google and grant account.write to create Calendar events." };
+      return google.calendarCreateEvent(input, context.signal);
+    }
+  });
   registry.register({
     id: "github_repo_search",
     name: "GitHub repository search",

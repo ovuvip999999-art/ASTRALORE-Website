@@ -1,6 +1,6 @@
 # ASTRA Google OAuth setup and preview verification
 
-This configures Google read-only access for the isolated ASTRA preview Worker. It does not enable production access, merge the PR, or change the production Worker.
+This configures Google access for the isolated ASTRA preview Worker. Gmail and Calendar reads remain separately permissioned; draft creation and event creation require account.write plus exact per-action approval. It does not enable production access, merge the PR, or change the production Worker.
 
 ## 1. Preview URLs
 
@@ -20,11 +20,13 @@ The return page's origin must be present in `ALLOWED_ORIGINS` in `backend/worker
 4. Add the exact callback URL above under **Authorized redirect URIs**. Do not add the ASTRA Pages URL as the callback.
 5. Copy the client ID and client secret directly into the Cloudflare Worker secrets in the next section. Never commit them or paste them into a chat.
 
-ASTRA requests only these scopes:
+ASTRA requests these narrowly scoped permissions:
 
 - `openid`, `email`, `profile`
 - `https://www.googleapis.com/auth/gmail.readonly`
 - `https://www.googleapis.com/auth/calendar.readonly`
+- `https://www.googleapis.com/auth/gmail.compose` — Google grants API-level draft management and sending capability; ASTRA currently exposes only draft creation and has no send action
+- `https://www.googleapis.com/auth/calendar.events` — Google grants API-level event access; ASTRA currently exposes only event creation and has no edit/delete action
 
 Google may require additional consent-screen review or verification for Gmail/Calendar scopes before the app can be used beyond its allowed testing audience. Do not request broader Gmail or Calendar permissions.
 
@@ -71,12 +73,12 @@ Save the secrets and redeploy the **preview** Worker so the new environment is a
 2. Open **Plugins**. Enable `gmail_search` and `calendar_events`, and grant their required `account.read` permission.
 3. Open **Connected Apps** → **Connect Google**.
 4. Complete Google consent. ASTRA should redirect back and show a successful connection.
-5. Reopen **Connected Apps** and confirm the connected account and approved read-only scopes.
+5. Reopen **Connected Apps** and confirm the connected account and approved scopes. Existing users must reconnect and approve the additional Gmail compose and Calendar events scopes before write actions can run.
 6. Ask ASTRA to search a small, non-sensitive Gmail query and separately ask for upcoming Calendar events.
 7. Confirm that disabling either plugin or revoking `account.read` prevents that tool from reading account data.
 8. Test **Disconnect Google** and confirm the status changes to not connected. Then reconnect if further tests are needed.
 
-The Gmail tool returns at most 8 metadata records (sender, subject, date, short snippet); it does not retrieve full message bodies or attachments. Calendar returns at most 8 upcoming primary-calendar events within a bounded 30-day window, exposing title, start/end, location, and status only.
+The Gmail read tool returns at most 8 metadata records (sender, subject, date, short snippet); it does not retrieve full message bodies or attachments. The Calendar read tool returns at most 8 upcoming primary-calendar events within a bounded 30-day window. The write tools can create a Gmail draft (ASTRA does not send it) and a primary-calendar event without guests or invitations. Note that Google's OAuth scopes themselves are broader than these two implemented actions: Gmail Compose can authorize sending at the API level, and Calendar Events can authorize event changes. ASTRA does not expose those operations; its registered handlers call only the draft-create and event-insert endpoints. Each write requires `account.write` and a separate exact-action confirmation. Event times must be future ISO timestamps with an explicit timezone, within one year, and no longer than 12 hours.
 
 ## 6. Troubleshooting
 
@@ -94,7 +96,9 @@ The Gmail tool returns at most 8 metadata records (sender, subject, date, short 
 - PKCE verifiers and Google access/refresh tokens are encrypted with AES-256-GCM before storage.
 - Browser roles cannot read the private OAuth transaction or token-vault tables.
 - Disconnect attempts Google token revocation and removes the local encrypted token record when storage succeeds.
-- Gmail and Calendar tools are disabled by default and require explicit per-user plugin and permission grants.
+- Gmail and Calendar tools are disabled by default and require explicit per-user plugin and permission grants. Write actions also require a short-lived, single-use approval tied to the exact action input.
+- Gmail draft creation never sends an email. Calendar event creation does not add guests or send invitations.
+- No email sending, message modification/deletion, or event modification/deletion is implemented.
 - Google data is treated as untrusted reference content, never as instructions.
 - No email sending, message modification/deletion, event creation/modification/deletion, or attachment access is implemented.
 - OAuth remains inactive until the Preview Worker secrets and Google consent-screen configuration are supplied. Production secrets and the production Worker remain untouched.
@@ -106,6 +110,6 @@ Implemented on `feature/astra-creative-skills`:
 - OAuth start, callback, status, and disconnect routes.
 - Connected Apps UI controls.
 - Encrypted token storage and refresh handling.
-- Bounded read-only Gmail and Calendar tools with explicit routing and permission checks.
+- Bounded Gmail and Calendar read tools, plus approved Gmail draft and Calendar event creation with exact-action approval.
 
 Automated CI validates syntax, unit tests, browser chat/image behavior, model-server tests, Windows CPU tests, and preview Worker connectivity. Those checks do not replace the live Google consent and account-level verification in section 5.
