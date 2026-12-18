@@ -245,7 +245,7 @@ async function getAuthenticatedUser(request, env) {
   const authorization = request.headers.get("Authorization") || "";
   if (!authorization.startsWith("Bearer ")) return null;
 
-  const baseUrl = String(env.SUPABASE_URL || "").replace(/\/+$/, "");
+  const baseUrl = String(env.SUPABASE_URL || "").replace(/[/]+$/, "");
   const publicKey = env.SUPABASE_ANON_KEY;
   if (!baseUrl || !publicKey) {
     throw new Error("Cloud account verification is not configured on the ASTRA Worker.");
