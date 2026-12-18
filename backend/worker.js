@@ -19,7 +19,8 @@ import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-a
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
-import { createSupabaseAgentApprovalStore, issueAgentApproval } from "./agent-approvals.mjs";
+import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
+import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 
@@ -857,10 +858,24 @@ export default {
           Array.isArray(row.granted_permissions) && row.granted_permissions.includes("account.read"))
           .map(row => row.tool_id));
         registerGoogleAgentActions(registry, { handlers: google, enabledActions });
+        const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());
+        if (!envelopeValidation.ok) return json({ error: envelopeValidation.error }, 400, origin);
+        const approvalStore = envelopeValidation.approvals.length
+          ? createSupabaseAgentApprovalStore({ env })
+          : null;
+        const approvalContext = createAgentApprovalExecutionContext({
+          store: approvalStore,
+          userId: user.id,
+          approvals: envelopeValidation.approvals,
+          verifyAndConsume: verifyAndConsumeAgentApproval
+        });
         const result = await executeAgentPlan(body.plan, registry, {
           userId: user.id,
           connectedApps,
-          permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || []
+          permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || [],
+          approvalForStep: approvalContext.approvalForStep,
+          verifyApproval: approvalContext.verifyApproval,
+          idempotencyKeyForStep: approvalContext.idempotencyKeyForStep
         });
         return json(result, result.ok ? 200 : 400, origin);
       } catch (error) {
