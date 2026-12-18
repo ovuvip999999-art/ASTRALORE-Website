@@ -261,12 +261,20 @@ export function validateAgentPlan(plan, registry) {
     // References are structurally checked here and fully resolved immediately before execution.
     const normalizedForValidation = replaceReferences(step.input, index);
     if (!normalizedForValidation.ok ||
-        !registry.validate(action.id, normalizedForValidation.value).ok) {
+        (!containsResultReference(step.input) &&
+          !registry.validate(action.id, normalizedForValidation.value).ok)) {
       return { ok: false, error: "Agent plan contains invalid input or an unsafe result reference." };
     }
     steps.push({ action: action.id, input: step.input });
   }
   return { ok: true, steps };
+}
+
+function containsResultReference(value) {
+  if (isResultReference(value)) return true;
+  if (Array.isArray(value)) return value.some(containsResultReference);
+  if (isRecord(value)) return Object.values(value).some(containsResultReference);
+  return false;
 }
 
 function replaceReferences(value, currentIndex) {
