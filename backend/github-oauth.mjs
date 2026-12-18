@@ -22,22 +22,51 @@ export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,cl
   if(!scopes.includes("repo")||!scopes.includes("read:user")) {const error=new Error("GitHub returned an insufficient scope set.");error.code="scope_mismatch";throw error;}
   return {access_token:data.access_token,token_type:"Bearer",scope:scopes.join(" "),expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):null,refresh_token:validToken(data.refresh_token)?data.refresh_token:null,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
 }
-async function githubJson(response) {
-  const data=await response.json().catch(()=>({}));
+function htmlDiagnostics(raw) {
+  const html=typeof raw==="string"?raw.slice(0,12000):"";
+  const titleMatch=html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title\\s*>/i);
+  const title=titleMatch?titleMatch[1].replace(/<[^>]*>/g," "):"";
+  const visible=html.replace(/<!--[\\s\\S]*?-->/g," ")
+    .replace(/<(script|style|noscript)\\b[^>]*>[\\s\\S]*?<\\/\\1\\s*>/gi," ")
+    .replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ")
+    .replace(/&amp;/gi,"&").replace(/&lt;/gi,"<").replace(/&gt;/gi,">")
+    .replace(/&quot;/gi,'"').replace(/&#39;|&apos;/gi,"'")
+    .replace(/\\s+/g," ").trim();
+  return {htmlTitle:safeText(title,100),htmlText:safeText(visible,200)};
+}
+async function githubJson(response, endpoint="unknown") {
+  const rawBody=await response.text().catch(()=>"");
+  let data={};
+  try { data=rawBody?JSON.parse(rawBody):{}; } catch {}
   if(!response.ok) {
     const error=new Error("GitHub API request failed.");
     error.httpStatus=response.status;
     const responseMessage=typeof data.message==="string"?safeText(data.message,160):"";
+    const contentType=safeText(response.headers?.get?.("content-type")||"",80);
+    const isHtml=/text\\/html/i.test(contentType)||/<html[\\s>]/i.test(rawBody);
+    let responseHost="";
+    try { responseHost=new URL(response.url).hostname; } catch {}
+    const html=isHtml?htmlDiagnostics(rawBody):{htmlTitle:"",htmlText:""};
     error.githubDiagnostics={
-      contentType:safeText(response.headers?.get?.("content-type")||"",80),
+      endpoint:safeText(endpoint,40),
+      contentType,
+      responseHost:safeText(responseHost,100),
+      server:safeText(response.headers?.get?.("server")||"",100),
+      via:safeText(response.headers?.get?.("via")||"",120),
+      cfRay:safeText(response.headers?.get?.("cf-ray")||"",100),
+      xCache:safeText(response.headers?.get?.("x-cache")||"",100),
+      xServedBy:safeText(response.headers?.get?.("x-served-by")||"",100),
       requestId:safeText(response.headers?.get?.("x-github-request-id")||"",100),
+      upstreamRequestId:safeText(response.headers?.get?.("x-request-id")||response.headers?.get?.("x-correlation-id")||"",100),
       rateLimitResource:safeText(response.headers?.get?.("x-ratelimit-resource")||"",40),
       rateLimitLimit:safeText(response.headers?.get?.("x-ratelimit-limit")||"",20),
       rateLimitRemaining:safeText(response.headers?.get?.("x-ratelimit-remaining")||"",20),
       rateLimitReset:safeText(response.headers?.get?.("x-ratelimit-reset")||"",20),
       retryAfter:safeText(response.headers?.get?.("retry-after")||"",40),
       ssoRequired:/required/i.test(response.headers?.get?.("x-github-sso")||""),
-      bodyType:responseMessage?"json_error_message":Object.keys(data).length?"json_object":"non_json_or_empty",
+      bodyType:responseMessage?"json_error_message":Object.keys(data).length?"json_object":isHtml?"html":"non_json_or_empty",
+      htmlTitle:html.htmlTitle,
+      htmlText:html.htmlText,
       message:responseMessage
     };
     if(response.status===401) error.code="GITHUB_API_UNAUTHORIZED";
@@ -69,7 +98,7 @@ export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is invalid.");
   // The authenticated /user response is the identity authority. Email is optional
   // metadata, so an unavailable /user/emails endpoint must not block connection.
-  const user=await fetchImpl(API+"/user",{headers:headers(accessToken)}).then(githubJson);
+  const user=await fetchImpl(API+"/user",{headers:headers(accessToken)}).then(response=>githubJson(response,"GET /user"));
   if(!Number.isInteger(user.id)||typeof user.login!=="string") throw new Error("GitHub account identity could not be verified.");
   let emails=[];
   try {
