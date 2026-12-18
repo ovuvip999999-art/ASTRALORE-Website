@@ -827,7 +827,7 @@ export default {
       });
     }
 
-    const genericConnectionRoute = requestUrl.pathname.match(/^\\/connections\\/([a-z][a-z0-9_-]{1,47})\\/(start|status|disconnect)$/);
+    const genericConnectionRoute = requestUrl.pathname.match(/^[/]connections[/]([a-z][a-z0-9_-]{1,47})[/](start|status|disconnect)$/);
     if (genericConnectionRoute) {
       const operation = genericConnectionRoute[2];
       const expectedMethod = operation === "status" ? "GET" : "POST";
