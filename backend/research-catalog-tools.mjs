@@ -281,3 +281,98 @@ export function searchHuggingFaceModels(options) {
 export function searchHuggingFaceDatasets(options) {
   return searchHuggingFace({ ...options, kind: "datasets" });
 }
+
+
+function modelCardEvidenceText(data) {
+  const card = data?.cardData && typeof data.cardData === "object" ? data.cardData : {};
+  const fields = [
+    data?.id, data?.pipeline_tag, data?.library_name, data?.config?.model_type,
+    ...(Array.isArray(data?.config?.architectures) ? data.config.architectures : []),
+    ...(Array.isArray(data?.tags) ? data.tags : []),
+    card?.summary, card?.license, card?.language, card?.base_model,
+    ...(Array.isArray(card?.datasets) ? card.datasets : []),
+    ...(Array.isArray(card?.tags) ? card.tags : [])
+  ];
+  return fields.filter(value => typeof value === "string").map(value => clean(value, 240)).join(" ").toLowerCase();
+}
+
+function inferModelCardCapabilities(data) {
+  const card = data?.cardData && typeof data.cardData === "object" ? data.cardData : {};
+  const evidence = modelCardEvidenceText(data);
+  const classification = classifyProteinModel({
+    id: data?.id, pipeline_tag: data?.pipeline_tag,
+    cardData: { summary: card.summary }, tags: data?.tags
+  });
+  const architectures = Array.isArray(data?.config?.architectures)
+    ? data.config.architectures.slice(0, 8).map(value => clean(value, 100)).filter(Boolean) : [];
+  const license = clean(card.license || data?.license, 80) || null;
+  const pipeline = clean(data?.pipeline_tag, 100) || null;
+  const secondaryOnly = /secondary[-_ ]structure|secondary structure prediction|alpha[- ]helix|beta[- ]sheet/.test(evidence);
+  const full3dEvidence = /esmfold|alphafold|rosettafold|openfold|3d[-_ ]structure|protein[-_ ]structure[-_ ]prediction/.test(evidence);
+  const structurePredictionAssessment = secondaryOnly
+    ? { verdict: "secondary_structure_only_or_primary", confidence: "medium", explanation: "Metadata explicitly references secondary-structure prediction; this does not establish full atomic 3D coordinates." }
+    : full3dEvidence
+      ? { verdict: "full_3d_prediction_indicated", confidence: "medium", explanation: "Identifiers or metadata indicate a 3D structure-prediction model family. Verify documented output format and inference examples before treating atomic-coordinate output as confirmed." }
+      : { verdict: "not_verified", confidence: "low", explanation: "Available metadata does not establish full 3D structure prediction." };
+  const supportedInputs = [];
+  if (/sequence|protein|fold|esm|alphafold/.test(evidence)) supportedInputs.push("Protein amino-acid sequence is indicated by the model family or tags; exact input formatting is not verified.");
+  if (pipeline) supportedInputs.push("Hugging Face pipeline: " + pipeline + ".");
+  if (!supportedInputs.length) supportedInputs.push("Not specified in the available public metadata.");
+  const expectedOutputs = structurePredictionAssessment.verdict === "full_3d_prediction_indicated"
+    ? ["3D structure prediction is indicated; exact output representation (coordinates, PDB/mmCIF, or embeddings) is not verified."]
+    : structurePredictionAssessment.verdict === "secondary_structure_only_or_primary"
+      ? ["Secondary-structure labels or probabilities are indicated; full 3D coordinates are not established."]
+      : ["Not established by the available public metadata."];
+  const inferenceRequirements = [];
+  if (clean(data?.library_name, 80)) inferenceRequirements.push("Library: " + clean(data.library_name, 80) + ".");
+  if (clean(data?.config?.model_type, 100)) inferenceRequirements.push("Model type: " + clean(data.config.model_type, 100) + ".");
+  if (Array.isArray(data?.tags) && data.tags.some(tag => /transformers|pytorch|safetensors/i.test(String(tag)))) {
+    inferenceRequirements.push("Framework/runtime tags are present; exact hardware, memory, package versions, and inference command are not confirmed.");
+  }
+  if (!inferenceRequirements.length) inferenceRequirements.push("Hardware, memory, package versions, and inference command are not specified in returned metadata.");
+  return {
+    modelType: classification.modelType,
+    modelTypeLabel: classification.modelTypeLabel,
+    architecture: architectures.length ? architectures : ["Not specified in available metadata."],
+    supportedInputs, expectedOutputs, inferenceRequirements,
+    license: license || "Not declared in returned model-card metadata.",
+    access: data?.gated === true ? "gated" : data?.private === true ? "private" : "public metadata",
+    structurePredictionAssessment,
+    evidence: {
+      pipelineTag: pipeline, library: clean(data?.library_name, 80) || null,
+      modelTypeConfig: clean(data?.config?.model_type, 100) || null,
+      tags: Array.isArray(data?.tags) ? data.tags.slice(0, 16).map(tag => clean(tag, 60)).filter(Boolean) : [],
+      cardSummary: clean(card.summary, 700) || null,
+      baseModel: clean(card.base_model, 180) || null
+    }
+  };
+}
+
+export async function analyzeHuggingFaceModelCard({ modelId, fetchImpl = globalThis.fetch, signal }) {
+  const id = clean(modelId, 180);
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(id) || id.includes("..")) {
+    throw new Error("Enter a valid Hugging Face model ID in owner/model format.");
+  }
+  const url = new URL("https://huggingface.co/api/models/" + id.split("/").map(encodeURIComponent).join("/"));
+  try {
+    const data = await getJsonWithRetry(url, fetchImpl, signal, "Hugging Face");
+    if (!data || typeof data !== "object" || Array.isArray(data) || clean(data.id, 180) !== id) {
+      return { status: "unavailable", reason: "invalid_model_metadata", message: "Hugging Face did not return matching model metadata." };
+    }
+    return {
+      status: "available", modelId: id,
+      url: "https://huggingface.co/" + id.split("/").map(encodeURIComponent).join("/"),
+      downloads: Number.isSafeInteger(data.downloads) ? Math.max(0, data.downloads) : null,
+      likes: Number.isSafeInteger(data.likes) ? Math.max(0, data.likes) : null,
+      lastModified: clean(data.lastModified, 40) || null,
+      analysis: inferModelCardCapabilities(data)
+    };
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    return {
+      status: error?.code === "RATE_LIMITED" ? "rate_limited" : "unavailable",
+      reason: error?.code || "unknown_provider_error",
+      message: error?.code === "RATE_LIMITED" ? "Hugging Face's API rate limit was reached. Try again later." : "The public Hugging Face model card could not be retrieved."
+    };
+  }
+}
