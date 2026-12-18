@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {createAgentActionRegistry} from "./agent-runtime.mjs";
 import {registerGitHubAgentActions} from "./github-agent-adapter.mjs";
 import {createDeterministicGitHubIssuePlan} from "./agent-runtime.mjs";
-function handlers(){const calls=[];const fn=name=>async(input)=>{calls.push({name,input});return{name};};return{calls,listRepositories:fn("list"),getRepository:fn("repo"),readFile:fn("file"),searchIssues:fn("search"),createIssue:fn("create"),commentIssue:fn("comment")};}
-test("registers six GitHub actions under the GitHub provider namespace",()=>{
+function handlers(){const calls=[];const fn=name=>async(input)=>{calls.push({name,input});return{name};};return{calls,listRepositories:fn("list"),getRepository:fn("repo"),readFile:fn("file"),searchIssues:fn("search"),createIssue:fn("create"),commentIssue:fn("comment"),createBranch:fn("branch"),createFile:fn("createFile"),updateFile:fn("updateFile")};}
+test("registers nine GitHub actions under the GitHub provider namespace",()=>{
  const registry=createAgentActionRegistry(),h=handlers();
  registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_list_repositories"])});
  const actions=registry.describe({includeDisabled:true});
- assert.equal(actions.length,6);assert.ok(actions.every(a=>a.appId==="github"&&a.connectionRequired));
+ assert.equal(actions.length,9);assert.ok(actions.every(a=>a.appId==="github"&&a.connectionRequired));
  assert.equal(actions.find(a=>a.id==="github_list_repositories").enabled,true);
  assert.equal(actions.find(a=>a.id==="github_create_issue").sideEffect,true);
 });
@@ -24,6 +24,23 @@ test("requires declared write permissions for GitHub mutations",()=>{
  const registry=createAgentActionRegistry(),h=handlers();registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_create_issue"])});
  const action=registry.describe({includeDisabled:true}).find(x=>x.id==="github_create_issue");
  assert.deepEqual(action.permissions,["account.write","network.write"]);
+});
+
+
+test("registers branch and file creation actions as approval-gated writes",()=>{
+ const registry=createAgentActionRegistry(),h=handlers();
+ registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_create_branch","github_create_file","github_update_file"])});
+ const actions=registry.describe({includeDisabled:true});
+ for(const id of ["github_create_branch","github_create_file","github_update_file"]){
+  const action=actions.find(item=>item.id===id);
+  assert.ok(action);assert.equal(action.appId,"github");assert.equal(action.sideEffect,true);
+  assert.deepEqual(action.permissions,["account.write","network.write"]);
+ }
+ assert.equal(registry.validate("github_create_branch",{repositoryFullName:"owner/repo",branchName:"feature/new",baseBranch:"main"}).ok,true);
+ assert.equal(registry.validate("github_create_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:"feature/new",content:"export default 1;"}).ok,true);
+ assert.equal(registry.validate("github_update_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:"feature/new",sha:"a".repeat(40),content:"export default 2;"}).ok,true);
+ assert.equal(registry.validate("github_create_file",{repositoryFullName:"owner/repo",path:"../secret",branch:"feature/new",content:"bad"}).ok,false);
+ assert.equal(registry.validate("github_update_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:"feature/new",sha:"stale",content:"bad"}).ok,false);
 });
 
 test("builds a deterministic approval proposal from explicit GitHub issue fields",()=>{
