@@ -30,6 +30,13 @@ function setup() {
     validateInput: input => input && typeof input.title === "string" ? { title: input.title } : null,
     handler: async input => { calls++; return { created: input.title }; }
   });
+  registry.register({
+    id: "update_page", appId: "notion", name: "Update page", description: "Updates a page.",
+    permissions: ["account.write"], enabled: true, sideEffect: true,
+    connectionRequired: true, outputClassification: "private",
+    validateInput: input => input && typeof input.title === "string" ? { title: input.title } : null,
+    handler: async input => { calls++; return { updated: input.title }; }
+  });
   return { registry, calls: () => calls };
 }
 test("validates approval envelope against exact side-effect step", () => {
@@ -63,4 +70,27 @@ test("missing approval fails closed without executing a side effect", async () =
   });
   assert.equal(result.ok, false);
   assert.equal(calls(), 0);
+});
+
+test("issues and consumes separate exact approvals for a multi-write plan", async()=>{
+  const {registry,calls}=setup();
+  const store=memoryStore();
+  const plan={steps:[
+    {action:"create_page",input:{title:"First"}},
+    {action:"update_page",input:{title:"Second"}}
+  ]};
+  const first=await issueAgentApproval({store,userId,input:{appId:"notion",actionId:"create_page",actionInput:{title:"First"}},tokenFactory:()=>"a".repeat(48),idempotencyKeyFactory:()=>"i".repeat(32)});
+  const second=await issueAgentApproval({store,userId,input:{appId:"notion",actionId:"update_page",actionInput:{title:"Second"}},tokenFactory:()=>"b".repeat(48),idempotencyKeyFactory:()=>"j".repeat(32)});
+  const approvals=[
+    {stepIndex:0,approvalToken:first.approvalToken,idempotencyKey:first.idempotencyKey,appId:"notion",actionId:"create_page"},
+    {stepIndex:1,approvalToken:second.approvalToken,idempotencyKey:second.idempotencyKey,appId:"notion",actionId:"update_page"}
+  ];
+  assert.equal(validateAgentApprovalEnvelopes(approvals,plan,registry.describe()).ok,true);
+  const context=createAgentApprovalExecutionContext({store,userId,approvals});
+  const result=await executeAgentPlan(plan,registry,{
+    userId,connectedApps:["notion"],permissionsForAction:()=>["account.write"],...context
+  });
+  assert.equal(result.ok,true);
+  assert.equal(result.results.length,2);
+  assert.equal(calls(),2);
 });
