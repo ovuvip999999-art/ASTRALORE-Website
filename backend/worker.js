@@ -915,6 +915,7 @@ export default {
         registerPluginToolActions(registry, pluginRegistry);
         const preferenceByAction = new Map(preferences.map(row => [String(row.tool_id || ""), row]));
         for (const action of registry.describe({ includeDisabled: true })) {
+          if (action.appId !== "google") continue;
           const preference = preferenceByAction.get(action.id);
           const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
           registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
@@ -1097,6 +1098,7 @@ export default {
           const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
           registerPluginToolActions(registry, pluginRegistry);
           for (const action of registry.describe({ includeDisabled: true })) {
+            if (action.appId !== "google") continue;
             const preference = preferenceByAction.get(action.id);
             const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
             registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
