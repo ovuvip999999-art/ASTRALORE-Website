@@ -33,10 +33,11 @@ async function githubJson(response) {
       const sso= response.headers?.get?.("x-github-sso")||"";
       const remaining=response.headers?.get?.("x-ratelimit-remaining");
       const retryAfter=response.headers?.get?.("retry-after");
-      if(/required/i.test(sso)) error.code="GITHUB_API_FORBIDDEN_SSO_REQUIRED";
+      if(/required/i.test(sso)||/saml|single sign.on/i.test(message)) error.code="GITHUB_API_FORBIDDEN_SSO_REQUIRED";
       else if(remaining==="0"||!!retryAfter) error.code="GITHUB_API_FORBIDDEN_RATE_LIMITED";
       else if(/abuse|secondary rate limit/i.test(message)) error.code="GITHUB_API_FORBIDDEN_ABUSE_LIMITED";
-      else if(/resource not accessible by integration|must have .*scope|scope .*required|permission/i.test(message)) error.code="GITHUB_API_FORBIDDEN_SCOPE_OR_ACCESS";
+      else if(/ip allow.?list|ip address.*(not|denied)|organization.*(restrict|policy|access)|oauth app.*(restrict|block|deny)|application.*(not authorized|access restricted)|account.*(suspend|restrict)/i.test(message)) error.code="GITHUB_API_FORBIDDEN_ORG_POLICY";
+      else if(/resource not accessible by (integration|personal access token)|must have .*scope|scope .*required|permission|insufficient.*(scope|permission)/i.test(message)) error.code="GITHUB_API_FORBIDDEN_SCOPE_OR_ACCESS";
       else error.code="GITHUB_API_FORBIDDEN_GENERIC";
     } else error.code="GITHUB_API_HTTP_"+response.status;
     throw error;
