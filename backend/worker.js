@@ -834,7 +834,8 @@ async function handleGitHubOAuthCallback(request, env) {
         status:"active",updated_at:new Date().toISOString()})});
     return githubOAuthReturn(env,"connected");
   } catch(error) {
-    const suffix=stage==="token_exchange"&&/^[a-z_]{2,48}$/.test(String(error?.code||""))?"_"+String(error.code).toUpperCase():"";
+    const errorCode=String(error?.code||"");
+    const suffix=stage==="token_exchange"&&/^[a-z_]{2,48}$/.test(errorCode)?"_"+errorCode.toUpperCase():stage==="account_lookup"&&/^GITHUB_API_(?:UNAUTHORIZED|HTTP_[0-9]{3})$/.test(errorCode)?"_"+errorCode:"";
     const diagnostic="GITHUB_CALLBACK_"+stage.toUpperCase()+suffix;
     console.error("GitHub OAuth callback failed",stage,String(error?.message||error).slice(0,120));
     try{return githubOAuthReturn(env,"error",diagnostic);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
