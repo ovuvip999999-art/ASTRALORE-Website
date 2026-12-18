@@ -11,16 +11,6 @@ function isRecord(value) {
   return prototype === Object.prototype || prototype === null;
 }
 
-function canonicalJson(value) {
-  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
-  if (isRecord(value)) {
-    return "{" + Object.keys(value).sort().map(key =>
-      JSON.stringify(key) + ":" + canonicalJson(value[key])
-    ).join(",") + "}";
-  }
-  return JSON.stringify(value);
-}
-
 function boundedJson(value, maxBytes) {
   try {
     const serialized = JSON.stringify(value);
@@ -224,28 +214,32 @@ function resolveInput(value, prior, currentIndex) {
     }
     if (typeof selected === "string" && (!selected.trim() || selected.length > 500)) return { ok: false };
     if (typeof selected === "number" && !Number.isFinite(selected)) return { ok: false };
-    return { ok: true, value: selected, source };
+    return { ok: true, value: selected, sources: [source] };
   }
   if (Array.isArray(value)) {
     const output = [];
+    const sources = [];
     for (const item of value) {
       const resolved = resolveInput(item, prior, currentIndex);
       if (!resolved.ok) return resolved;
       output.push(resolved.value);
+      sources.push(...(resolved.sources || []));
     }
-    return { ok: true, value: output };
+    return { ok: true, value: output, sources };
   }
   if (isRecord(value)) {
     const output = {};
+    const sources = [];
     for (const [key, item] of Object.entries(value)) {
       if (["__proto__", "prototype", "constructor"].includes(key)) return { ok: false };
       const resolved = resolveInput(item, prior, currentIndex);
       if (!resolved.ok) return resolved;
       output[key] = resolved.value;
+      sources.push(...(resolved.sources || []));
     }
-    return { ok: true, value: output };
+    return { ok: true, value: output, sources };
   }
-  return { ok: true, value };
+  return { ok: true, value, sources: [] };
 }
 
 export function validateAgentPlan(plan, registry) {
@@ -264,7 +258,6 @@ export function validateAgentPlan(plan, registry) {
       return { ok: false, error: "Agent plan contains an unknown action or invalid input." };
     }
     const action = available.get(step.action);
-    const validationInput = resolveInput(step.input, [], index);
     // References are structurally checked here and fully resolved immediately before execution.
     const normalizedForValidation = replaceReferences(step.input, index);
     if (!normalizedForValidation.ok ||
@@ -323,24 +316,27 @@ export async function executeAgentPlan(plan, registry, {
       results.push({ action: step.action, ok: false, error: "A previous action result could not be safely passed to this step." });
       break;
     }
-    if (resolved.source?.outputClassification === "private") {
+    let handoffDenied = false;
+    for (const source of resolved.sources || []) {
+      if (source.outputClassification !== "private") continue;
       let allowed = false;
       try {
         allowed = typeof verifyDataHandoff === "function" &&
           await verifyDataHandoff({
-            fromAppId: resolved.source.appId,
+            fromAppId: source.appId,
             toActionId: step.action,
             input: resolved.value,
-            sourceStep: resolved.source.stepIndex,
+            sourceStep: source.stepIndex,
             destinationStep: index
           }) === true;
       } catch {
         allowed = false;
       }
-      if (!allowed) {
-        results.push({ action: step.action, ok: false, error: "Private data cannot be shared with another app without explicit user approval." });
-        break;
-      }
+      if (!allowed) { handoffDenied = true; break; }
+    }
+    if (handoffDenied) {
+      results.push({ action: step.action, ok: false, error: "Private data cannot be shared with another app without explicit user approval." });
+      break;
     }
 
     const actionInfo = registry.describe().find(action => action.id === step.action);
