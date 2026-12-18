@@ -27,6 +27,14 @@ async function githubJson(response) {
   if(!response.ok) {const error=new Error("GitHub API request failed.");error.code=response.status===401?"GITHUB_API_UNAUTHORIZED":"GITHUB_API_HTTP_"+response.status;error.httpStatus=response.status;throw error;}
   return data;
 }
+export async function refreshGitHubAccessToken({refreshToken,clientId,clientSecret,fetchImpl=fetch}) {
+ if(!validToken(refreshToken)||typeof clientId!=="string"||!clientId||typeof clientSecret!=="string"||!clientSecret)throw new Error("GitHub refresh configuration or token is invalid.");
+ const response=await fetchImpl(TOKEN,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json"},body:JSON.stringify({client_id:clientId,client_secret:clientSecret,grant_type:"refresh_token",refresh_token:refreshToken})});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||data.error){const error=new Error("GitHub refresh token was rejected.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"refresh_failed";throw error;}
+ if(!validToken(data.access_token)||!validToken(data.refresh_token))throw new Error("GitHub returned an incomplete refreshed-token response.");
+ return {access_token:data.access_token,refresh_token:data.refresh_token,token_type:"Bearer",scope:typeof data.scope==="string"?data.scope:"repo read:user user:email",expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):28800,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
+}
 export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is invalid.");
   const [user,emails]=await Promise.all([
