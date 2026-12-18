@@ -37,12 +37,18 @@ export async function refreshGitHubAccessToken({refreshToken,clientId,clientSecr
 }
 export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is invalid.");
-  const [user,emails]=await Promise.all([
-    fetchImpl(API+"/user",{headers:headers(accessToken)}).then(githubJson),
-    fetchImpl(API+"/user/emails",{headers:headers(accessToken)}).then(githubJson)
-  ]);
+  // The authenticated /user response is the identity authority. Email is optional
+  // metadata, so an unavailable /user/emails endpoint must not block connection.
+  const user=await fetchImpl(API+"/user",{headers:headers(accessToken)}).then(githubJson);
   if(!Number.isInteger(user.id)||typeof user.login!=="string") throw new Error("GitHub account identity could not be verified.");
-  const email=Array.isArray(emails)?emails.find(item=>item&&item.primary===true&&item.verified===true)?.email:null;
+  let emails=[];
+  try {
+    const result=await fetchImpl(API+"/user/emails",{headers:headers(accessToken)}).then(githubJson);
+    if(Array.isArray(result)) emails=result;
+  } catch {
+    // Private email access may be restricted by account policy or token scope.
+  }
+  const email=emails.find(item=>item&&item.primary===true&&item.verified===true)?.email||null;
   return {externalAccountId:String(user.id),accountLabel:"@"+safeText(user.login,80),email:typeof email==="string"?safeText(email,160):null,login:safeText(user.login,80)};
 }
 function headers(token,extra={}) {return {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":API_VERSION,...extra};}
