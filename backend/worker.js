@@ -13,7 +13,7 @@ import { buildGoogleAuthorizationUrl, createPkcePair, encryptOAuthSecret, decryp
 import { searchGoogleMail, listGoogleCalendarEvents } from "./google-api.mjs";
 import { searchPublicGithubRepositories, getPublicGithubRepository } from "./github-public.mjs";
 import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tools.mjs";
-import { searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
+import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
@@ -1357,7 +1357,8 @@ export default {
       research: {
         searchArxivPapers: (input, signal) => searchArxivPapers({ ...input, signal }),
         searchHuggingFaceModels: (input, signal) => searchHuggingFaceModels({ ...input, signal }),
-        searchHuggingFaceDatasets: (input, signal) => searchHuggingFaceDatasets({ ...input, signal })
+        searchHuggingFaceDatasets: (input, signal) => searchHuggingFaceDatasets({ ...input, signal }),
+        analyzeHuggingFaceModelCard: (input, signal) => analyzeHuggingFaceModelCard({ ...input, signal })
       }
     });
     let savedPluginPreferences = [];
