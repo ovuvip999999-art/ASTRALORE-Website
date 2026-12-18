@@ -29,7 +29,7 @@ test("never exposes connector functions, credentials, or arbitrary connection fi
   });
   assert.deepEqual(Object.keys(catalog[0].connection).sort(), ["accountLabel", "connected", "status"]);
   assert.equal(JSON.stringify(catalog).includes("secret"), false);
-  assert.equal(JSON.stringify(catalog).includes("connect"), false);
+  assert.equal(JSON.stringify(catalog).includes("\"connect\":"), false);
 });
 
 test("rejects duplicate or malformed connector identities", () => {

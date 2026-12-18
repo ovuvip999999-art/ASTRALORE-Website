@@ -29,6 +29,6 @@ test("rejects invalid providers and never exposes handler functions", () => {
   const registry = createAgentConnectionRegistry();
   assert.throws(() => registry.register({ id: "Bad ID", name: "Bad", description: "", authType: "oauth2", category: "other", handlers: {} }));
   registry.register({ id: "notion", name: "Notion", description: "Docs", authType: "oauth2", category: "productivity", handlers: {} });
-  assert.equal(JSON.stringify(registry.describe()).includes("handlers"), false);
+  assert.equal(JSON.stringify(registry.describe()).includes("\"handlers\":"), false);
   assert.equal(registry.describe()[0].connectionSupported, false);
 });
