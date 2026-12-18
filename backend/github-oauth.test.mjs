@@ -79,7 +79,7 @@ test("creates a feature branch from a verified base ref",async()=>{
 });
 test("creates and updates bounded UTF-8 files only on an explicit branch",async()=>{
  const calls=[];
- const api=(url,init)=>{calls.push({url:String(url),init});return response({content:{path:"src/hello.txt",html_url:"https://github.com/owner/private/blob/feature/test/src/hello.txt"},commit:{sha:"b".repeat(40)}});};
+ const api=async(url,init)=>{calls.push({url:String(url),init});return response({content:{path:"src/hello.txt",html_url:"https://github.com/owner/private/blob/feature/test/src/hello.txt"},commit:{sha:"b".repeat(40)}});};
  const {createGitHubFile,updateGitHubFile}=await import("./github-oauth.mjs");
  const created=await createGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/hello.txt",branch:"feature/test",content:"hello 🌟",fetchImpl:api});
  const updated=await updateGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/hello.txt",branch:"feature/test",sha:"c".repeat(40),content:"updated ✓",fetchImpl:api});
