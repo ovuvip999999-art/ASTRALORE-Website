@@ -18,7 +18,8 @@ export function createAgentConnectionRegistry() {
       id: provider.id, name: provider.name.trim().slice(0, 80),
       description: provider.description.trim().slice(0, 300),
       authType: provider.authType, category: provider.category,
-      authorizationOrigins: Object.freeze(Array.isArray(provider.authorizationOrigins) ? provider.authorizationOrigins.filter(value => typeof value === "string" && /^https:\/\/[a-z0-9.-]+(?::443)?$/i.test(value)).slice(0, 8) : []),\n      handlers: Object.freeze({ ...provider.handlers })
+      authorizationOrigins: Object.freeze(Array.isArray(provider.authorizationOrigins) ? provider.authorizationOrigins.filter(value => typeof value === "string" && /^https:\/\/[a-z0-9.-]+(?::443)?$/i.test(value)).slice(0, 8) : []),
+      handlers: Object.freeze({ ...provider.handlers })
     }));
     return provider.id;
   }

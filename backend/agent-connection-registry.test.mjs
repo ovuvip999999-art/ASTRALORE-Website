@@ -7,14 +7,16 @@ test("dispatches start, status and disconnect through provider-neutral handlers"
   const calls = [];
   const response = name => () => { calls.push(name); return new Response(JSON.stringify({ ok: true })); };
   registry.register({ id: "google", name: "Google", description: "Mail and calendar", authType: "oauth2", category: "productivity",
-    authorizationOrigins: ["https://accounts.google.com"],\n    handlers: { start: response("start"), status: response("status"), disconnect: response("disconnect") } });
+    authorizationOrigins: ["https://accounts.google.com"],
+    handlers: { start: response("start"), status: response("status"), disconnect: response("disconnect") } });
   for (const operation of ["start", "status", "disconnect"]) {
     const result = await registry.run("google", operation, {});
     assert.equal(result.ok, true);
     assert.equal(result.response.status, 200);
   }
   assert.deepEqual(calls, ["start", "status", "disconnect"]);
-  assert.equal(registry.describe()[0].connectionSupported, true);\n  assert.deepEqual(registry.describe()[0].authorizationOrigins, ["https://accounts.google.com"]);
+  assert.equal(registry.describe()[0].connectionSupported, true);
+  assert.deepEqual(registry.describe()[0].authorizationOrigins, ["https://accounts.google.com"]);
 });
 
 test("does not claim connection support when an operation is missing", async () => {
