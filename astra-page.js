@@ -2302,23 +2302,28 @@
     return result;
   }
   function renderChatActionProposal(bubble,proposal) {
-    if(!bubble||!proposal||typeof proposal.appId!=="string"||typeof proposal.actionId!=="string"||!proposal.actionId||!proposal.actionInput||typeof proposal.actionInput!=="object"||Array.isArray(proposal.actionInput)) return;
+    if(!bubble||!proposal||!proposal.plan||!Array.isArray(proposal.plan.steps)||!Array.isArray(proposal.steps)||proposal.steps.length<1||proposal.steps.length>5)return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
     card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
-    const heading=document.createElement("strong");heading.textContent=proposal.actionName;
-    const description=document.createElement("p");description.textContent=proposal.description;description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
-    const details=document.createElement("pre");details.textContent=JSON.stringify(proposal.actionInput,null,2);details.style.cssText="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
-    card.append(heading,description,details);content.appendChild(card);
+    const heading=document.createElement("strong");heading.textContent="ASTRA ACTION PLAN · "+proposal.steps.length+" STEP"+(proposal.steps.length===1?"":"S");
+    const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
+    card.append(heading,description);
+    proposal.steps.forEach((step,index)=>{
+      const section=document.createElement("section");section.style.cssText="margin-top:12px;padding-top:10px;border-top:1px solid #51436f";
+      const label=document.createElement("strong");label.textContent=(index+1)+". "+String(step.actionName||step.actionId||"Registered action")+" · "+String(step.appId||"app");
+      const summary=document.createElement("p");summary.textContent=String(step.description||"").slice(0,500);summary.style.cssText="font-size:12px;color:#c9c0dd";
+      const details=document.createElement("pre");details.textContent=JSON.stringify(step.actionInput,null,2);details.style.cssText="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
+      section.append(label,summary,details);card.appendChild(section);
+    });
+    content.appendChild(card);
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
-    window.ASTRA.executeApprovedAction({...proposal,approvalHost:card,plan:{steps:[{action:proposal.actionId,input:proposal.actionInput}]}}).then(result=>{
-      const p=document.createElement("p");p.setAttribute("aria-live","polite");const step=result?.results?.[0],out=step?.output||{};
+    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(result=>{
+      const p=document.createElement("p");p.setAttribute("aria-live","polite");
       if(!result)p.textContent="Cancelled. No connected-app action was executed.";
-      else if(step?.ok&&out.status==="draft_created")p.textContent="Gmail draft created successfully. It has not been sent.";
-      else if(step?.ok&&out.status==="event_created")p.textContent="Calendar event created successfully. No guests were invited.";
-      else if(step?.ok)p.textContent=out.message||out.status||proposal.actionName+" completed. Verify the result in the connected app.";
-      else p.textContent=out.message||out.status||step?.error||"The action did not complete.";
+      else if(result.ok)p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Verify the results in the connected apps.";
+      else {const failed=result.results?.find(item=>!item.ok);p.textContent="ASTRA stopped safely: "+(failed?.error||"a plan step did not complete")+". Later steps were not run.";}
       card.appendChild(p);
-    }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved action failed. Check Connected Apps for status.";card.appendChild(p);});
+    }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved plan failed. Check Connected Apps for status.";card.appendChild(p);});
   }
 
   async function send(text) {

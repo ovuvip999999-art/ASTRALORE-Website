@@ -23,10 +23,15 @@ on:
       - "backend/plugin-management.test.mjs"
       - "backend/agent-connectors.test.mjs"
       - "backend/agent-connector-catalog.test.mjs"
-      - "backend/agent-connection-registry.test.mjs"
+      - "backend/agent-connection-registry.test.mjs backend/agent-runtime.test.mjs backend/agent-approval-execution.test.mjs"
       - "backend/ASTRA-TOOL-PLUGIN-ARCHITECTURE.md"
       - "backend/worker.js"
       - "astra-page.js"
+      - "astra-agent-approval.js"
+      - "backend/agent-runtime.mjs"
+      - "backend/agent-runtime.test.mjs"
+      - "backend/agent-approval-execution.mjs"
+      - "backend/agent-approval-execution.test.mjs"
       - "backend/ASTRA-MULTI-PROVIDER-RESEARCH.md"
       - ".github/workflows/astra-research.yml"
 
@@ -51,6 +56,7 @@ jobs:
           node --check backend/agent-connection-registry.mjs
           node --input-type=module --check < backend/worker.js
           node --check astra-page.js
+          node --check astra-agent-approval.js
       - name: Test provider aggregation, permissions and planning
         run: |
           node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs
