@@ -142,34 +142,87 @@ export async function searchArxivPapers({ query, maxResults = 5, fetchImpl = fet
   }
 }
 
+function huggingFaceFallbackQueries(query, kind) {
+  if (kind !== "models") return [];
+  if (/\b(?:protein\s+fold(?:ing|ed)|protein\s+structure(?:\s+prediction)?)\b/i.test(query)) {
+    return ["protein structure prediction", "AlphaFold", "ESMFold", "RoseTTAFold"];
+  }
+  return [];
+}
+
+function projectHuggingFaceItems(data, maxResults) {
+  return Array.isArray(data) ? data.slice(0, count(maxResults)).map(item => {
+    const id = clean(item.id || item.modelId, 180);
+    return {
+      id,
+      author: clean(item.author, 100) || (id.includes("/") ? id.split("/")[0] : ""),
+      pipelineTag: clean(item.pipeline_tag, 80) || null,
+      description: clean(item.cardData?.summary || item.description, 360),
+      downloads: Number.isSafeInteger(item.downloads) ? Math.max(0, item.downloads) : null,
+      likes: Number.isSafeInteger(item.likes) ? Math.max(0, item.likes) : null,
+      lastModified: clean(item.lastModified, 40) || null,
+      tags: Array.isArray(item.tags) ? item.tags.slice(0, 8).map(tag => clean(tag, 50)).filter(Boolean) : [],
+      url: id && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(id)
+        ? "https://huggingface.co/" + id.split("/").map(encodeURIComponent).join("/") : null
+    };
+  }).filter(item => item.id && item.url) : [];
+}
+
 async function searchHuggingFace({ query, maxResults, fetchImpl = globalThis.fetch, signal, kind }) {
   const q = clean(query, 160);
   if (q.length < 2) throw new Error("Enter at least two characters to search Hugging Face.");
   const denied = blocked(q);
   if (denied) return denied;
-  const url = new URL("https://huggingface.co/api/" + kind);
-  url.search = new URLSearchParams({
-    search: q, limit: String(count(maxResults)),
-    sort: "downloads", direction: "-1"
-  }).toString();
+  const limit = count(maxResults);
+  const makeUrl = searchQuery => {
+    const url = new URL("https://huggingface.co/api/" + kind);
+    url.search = new URLSearchParams({
+      search: searchQuery, limit: String(limit),
+      sort: "downloads", direction: "-1"
+    }).toString();
+    return url;
+  };
   try {
-    const data = await getJsonWithRetry(url, fetchImpl, signal, "Hugging Face");
-    const items = Array.isArray(data) ? data.slice(0, count(maxResults)).map(item => {
-      const id = clean(item.id || item.modelId, 180);
-      return {
-        id,
-        author: clean(item.author, 100) || (id.includes("/") ? id.split("/")[0] : ""),
-        pipelineTag: clean(item.pipeline_tag, 80) || null,
-        description: clean(item.cardData?.summary || item.description, 360),
-        downloads: Number.isSafeInteger(item.downloads) ? Math.max(0, item.downloads) : null,
-        likes: Number.isSafeInteger(item.likes) ? Math.max(0, item.likes) : null,
-        lastModified: clean(item.lastModified, 40) || null,
-        tags: Array.isArray(item.tags) ? item.tags.slice(0, 8).map(tag => clean(tag, 50)).filter(Boolean) : [],
-        url: id && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(id)
-          ? "https://huggingface.co/" + id.split("/").map(encodeURIComponent).join("/") : null
-      };
-    }).filter(item => item.id && item.url) : [];
-    return { status: "available", query: q, [kind]: items };
+    const data = await getJsonWithRetry(makeUrl(q), fetchImpl, signal, "Hugging Face");
+    let items = projectHuggingFaceItems(data, limit);
+    const searchQueries = [q];
+
+    // Hugging Face's text search can return an empty list for a valid scientific
+    // concept. Try a small, domain-specific vocabulary only after the exact
+    // query returns no usable model cards; never invent or synthesize results.
+    if (items.length === 0) {
+      for (const fallbackQuery of huggingFaceFallbackQueries(q, kind)) {
+        if (signal?.aborted) throw new Error("Hugging Face search was cancelled.");
+        searchQueries.push(fallbackQuery);
+        try {
+          const fallbackData = await getJsonWithRetry(makeUrl(fallbackQuery), fetchImpl, signal, "Hugging Face");
+          const fallbackItems = projectHuggingFaceItems(fallbackData, limit);
+          if (fallbackItems.length) {
+            items = fallbackItems;
+            break;
+          }
+        } catch (error) {
+          if (signal?.aborted) throw error;
+          // Preserve the successful primary empty response and continue trying
+          // the remaining bounded aliases.
+        }
+      }
+    }
+
+    const unique = [];
+    const seen = new Set();
+    for (const item of items) {
+      if (seen.has(item.id)) continue;
+      seen.add(item.id);
+      unique.push(item);
+      if (unique.length >= limit) break;
+    }
+    return {
+      status: "available",
+      query: q,
+      searchQueries,
+      [kind]: unique
+    };
   } catch (error) {
     if (signal?.aborted) throw error;
     const code = error?.code || "UNKNOWN";
