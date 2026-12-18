@@ -1,0 +1,201 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  createAgentActionRegistry,
+  executeAgentPlan,
+  validateAgentPlan
+} from "./agent-runtime.mjs";
+
+function makeRegistry({ sideEffect = false, outputClassification = "public" } = {}) {
+  const registry = createAgentActionRegistry({ timeoutMs: 1000 });
+  registry.register({
+    id: "google_read_profile",
+    appId: "google",
+    name: "Read Google profile",
+    description: "Reads a small profile record.",
+    permissions: ["account.read"],
+    enabled: true,
+    sideEffect: false,
+    connectionRequired: true,
+    outputClassification,
+    validateInput: input => input && Object.keys(input).length === 0 ? {} : null,
+    handler: async () => ({ displayName: "ASTRA User" })
+  });
+  registry.register({
+    id: "notion_create_page",
+    appId: "notion",
+    name: "Create Notion page",
+    description: "Creates a page in the connected Notion workspace.",
+    permissions: ["account.write"],
+    enabled: true,
+    sideEffect,
+    connectionRequired: true,
+    outputClassification: "private",
+    validateInput: input => typeof input?.title === "string" && input.title.length <= 100
+      ? { title: input.title }
+      : null,
+    handler: async (input, context) => ({
+      title: input.title,
+      idempotencyKey: context.idempotencyKey
+    })
+  });
+  return registry;
+}
+
+test("registers app-scoped actions without exposing handlers", () => {
+  const registry = makeRegistry();
+  const catalog = registry.describe();
+  assert.equal(catalog.length, 2);
+  assert.equal(catalog[0].appId, "google");
+  assert.equal("handler" in catalog[0], false);
+});
+
+test("rejects malformed, duplicate, and permissionless side-effect definitions", () => {
+  const registry = createAgentActionRegistry();
+  const definition = {
+    id: "notion_create_page", appId: "notion", name: "Create page",
+    description: "Creates a page.", permissions: ["account.write"],
+    enabled: true, sideEffect: true, connectionRequired: true,
+    outputClassification: "private", validateInput: input => input,
+    handler: async () => ({})
+  };
+  registry.register(definition);
+  assert.throws(() => registry.register(definition), /already registered/);
+  assert.throws(() => registry.register({ ...definition, id: "another_action", permissions: [] }));
+  assert.throws(() => registry.register({ ...definition, id: "bad_permission", permissions: ["root.access"] }));
+});
+
+test("requires both declared permissions and a connected app", async () => {
+  const registry = makeRegistry();
+  const deniedPermission = await registry.execute("google_read_profile", {}, { connectedApps: ["google"] });
+  assert.equal(deniedPermission.ok, false);
+  const deniedConnection = await registry.execute("google_read_profile", {}, { permissions: ["account.read"] });
+  assert.equal(deniedConnection.ok, false);
+  const allowed = await registry.execute("google_read_profile", {}, {
+    permissions: ["account.read"], connectedApps: ["google"]
+  });
+  assert.equal(allowed.ok, true);
+});
+
+test("side effects fail closed without a single-use approval verifier and idempotency key", async () => {
+  const registry = makeRegistry({ sideEffect: true });
+  const input = { title: "Project notes" };
+  const missingVerifier = await registry.execute("notion_create_page", input, {
+    permissions: ["account.write"], connectedApps: ["notion"],
+    idempotencyKey: "0123456789abcdef"
+  });
+  assert.equal(missingVerifier.ok, false);
+  const missingKey = await registry.execute("notion_create_page", input, {
+    permissions: ["account.write"], connectedApps: ["notion"],
+    verifyApproval: async () => true
+  });
+  assert.equal(missingKey.ok, false);
+});
+
+test("verifies approval against the exact normalized action and passes idempotency key", async () => {
+  const registry = makeRegistry({ sideEffect: true });
+  let seen = null;
+  const result = await registry.execute("notion_create_page", { title: "Project notes" }, {
+    permissions: ["account.write"], connectedApps: ["notion"],
+    approval: { token: "opaque" },
+    idempotencyKey: "0123456789abcdef",
+    verifyApproval: async request => {
+      seen = request;
+      return request.actionId === "notion_create_page" &&
+        request.appId === "notion" &&
+        request.input.title === "Project notes" &&
+        request.approval.token === "opaque";
+    }
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.output.idempotencyKey, "0123456789abcdef");
+  assert.equal(seen.actionId, "notion_create_page");
+});
+
+test("validates bounded plans and rejects unknown, disabled, or malformed actions", () => {
+  const registry = makeRegistry();
+  assert.equal(validateAgentPlan({ steps: [{ action: "google_read_profile", input: {} }] }, registry).ok, true);
+  assert.equal(validateAgentPlan({ steps: [{ action: "shell", input: {} }] }, registry).ok, false);
+  assert.equal(validateAgentPlan({ steps: [{ action: "google_read_profile", input: [] }] }, registry).ok, false);
+  assert.equal(validateAgentPlan({ steps: Array(6).fill({ action: "google_read_profile", input: {} }) }, registry).ok, false);
+  registry.setEnabled("google_read_profile", false);
+  assert.equal(validateAgentPlan({ steps: [{ action: "google_read_profile", input: {} }] }, registry).ok, false);
+});
+
+test("executes a cross-app plan sequentially with per-app permissions", async () => {
+  const registry = makeRegistry();
+  const plan = { steps: [
+    { action: "google_read_profile", input: {} },
+    { action: "notion_create_page", input: { title: "Project notes" } }
+  ] };
+  const result = await executeAgentPlan(plan, registry, {
+    connectedApps: ["google", "notion"],
+    permissionsForAction: id => id === "google_read_profile" ? ["account.read"] : ["account.write"]
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.results.length, 2);
+  assert.equal(result.results[1].appId, "notion");
+});
+
+test("blocks private cross-app data hand-off until separately approved", async () => {
+  const registry = makeRegistry({ outputClassification: "private" });
+  const plan = { steps: [
+    { action: "google_read_profile", input: {} },
+    { action: "notion_create_page", input: {
+      title: { $result: { step: 0, path: ["displayName"] } }
+    } }
+  ] };
+  const options = {
+    connectedApps: ["google", "notion"],
+    permissionsForAction: id => id === "google_read_profile" ? ["account.read"] : ["account.write"]
+  };
+  const denied = await executeAgentPlan(plan, registry, options);
+  assert.equal(denied.ok, false);
+  assert.match(denied.results[1].error, /Private data/);
+  const approved = await executeAgentPlan(plan, registry, {
+    ...options,
+    verifyDataHandoff: async request => request.fromAppId === "google" && request.toActionId === "notion_create_page"
+  });
+  assert.equal(approved.ok, true);
+  assert.equal(approved.results[1].output.title, "ASTRA User");
+});
+
+test("does not execute later actions after an earlier failure", async () => {
+  const registry = makeRegistry();
+  let laterCalls = 0;
+  registry.register({
+    id: "fail_action", appId: "google", name: "Fail", description: "Fails safely.",
+    permissions: ["account.read"], enabled: true, sideEffect: false,
+    connectionRequired: true, outputClassification: "public",
+    validateInput: () => ({}), handler: async () => { throw new Error("failure"); }
+  });
+  registry.register({
+    id: "later_action", appId: "notion", name: "Later", description: "Must not run after failure.",
+    permissions: ["account.write"], enabled: true, sideEffect: true,
+    connectionRequired: true, outputClassification: "private",
+    validateInput: () => ({}), handler: async () => { laterCalls++; return {}; }
+  });
+  const result = await executeAgentPlan({ steps: [
+    { action: "fail_action", input: {} },
+    { action: "later_action", input: {} }
+  ] }, registry, {
+    connectedApps: ["google", "notion"],
+    permissionsForAction: () => ["account.read", "account.write"]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(laterCalls, 0);
+});
+
+test("rejects forward, private-object, and unsafe result references", () => {
+  const registry = makeRegistry();
+  const forward = { steps: [
+    { action: "notion_create_page", input: { title: { $result: { step: 1, path: ["x"] } } } },
+    { action: "google_read_profile", input: {} }
+  ] };
+  assert.equal(validateAgentPlan(forward, registry).ok, false);
+  const objectReference = { steps: [
+    { action: "google_read_profile", input: {} },
+    { action: "notion_create_page", input: { title: { $result: { step: 0, path: [] } } } }
+  ] };
+  assert.equal(validateAgentPlan(objectReference, registry).ok, false);
+});

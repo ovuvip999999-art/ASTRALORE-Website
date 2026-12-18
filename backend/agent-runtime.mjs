@@ -1,0 +1,376 @@
+const ACTION_ID = /^[a-z][a-z0-9_]{1,47}$/;
+const APP_ID = /^[a-z][a-z0-9_-]{1,47}$/;
+const PERMISSION = /^(network\\.(read|write)|files\\.(read|write)|device\\.(read|control)|account\\.(read|write))$/;
+const MAX_STEPS = 5;
+const MAX_INPUT_BYTES = 8000;
+const MAX_OUTPUT_BYTES = 12000;
+
+function isRecord(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function canonicalJson(value) {
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  if (isRecord(value)) {
+    return "{" + Object.keys(value).sort().map(key =>
+      JSON.stringify(key) + ":" + canonicalJson(value[key])
+    ).join(",") + "}";
+  }
+  return JSON.stringify(value);
+}
+
+function boundedJson(value, maxBytes) {
+  try {
+    const serialized = JSON.stringify(value);
+    return typeof serialized === "string" && serialized.length <= maxBytes;
+  } catch {
+    return false;
+  }
+}
+
+function validateDefinition(action) {
+  if (!isRecord(action)) throw new TypeError("Agent action definition must be an object.");
+  if (!ACTION_ID.test(action.id || "")) throw new TypeError("Agent action id is invalid.");
+  if (!APP_ID.test(action.appId || "")) throw new TypeError("Agent action app id is invalid.");
+  if (typeof action.name !== "string" || !action.name.trim() || action.name.length > 100) {
+    throw new TypeError("Agent action name is invalid.");
+  }
+  if (typeof action.description !== "string" || !action.description.trim() || action.description.length > 600) {
+    throw new TypeError("Agent action description is invalid.");
+  }
+  if (!Array.isArray(action.permissions) || action.permissions.length > 8 ||
+      action.permissions.some(permission => typeof permission !== "string" || !PERMISSION.test(permission))) {
+    throw new TypeError("Agent action permissions are invalid.");
+  }
+  if (typeof action.enabled !== "boolean" || typeof action.sideEffect !== "boolean" ||
+      typeof action.connectionRequired !== "boolean" ||
+      !["public", "private"].includes(action.outputClassification) ||
+      typeof action.validateInput !== "function" || typeof action.handler !== "function") {
+    throw new TypeError("Agent action execution contract is incomplete.");
+  }
+  if (action.sideEffect && action.permissions.length === 0) {
+    throw new TypeError("Side-effecting actions must declare an explicit permission.");
+  }
+}
+
+export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
+  if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120000) {
+    throw new TypeError("Agent action timeout must be between 100 and 120000 milliseconds.");
+  }
+  const actions = new Map();
+
+  function register(definition) {
+    validateDefinition(definition);
+    if (actions.has(definition.id)) throw new Error("An agent action with this id is already registered.");
+    const entry = Object.freeze({
+      id: definition.id,
+      appId: definition.appId,
+      name: definition.name.trim(),
+      description: definition.description.trim(),
+      permissions: Object.freeze([...new Set(definition.permissions)]),
+      enabled: definition.enabled,
+      sideEffect: definition.sideEffect,
+      connectionRequired: definition.connectionRequired,
+      outputClassification: definition.outputClassification,
+      validateInput: definition.validateInput,
+      handler: definition.handler
+    });
+    actions.set(entry.id, entry);
+    return entry.id;
+  }
+
+  function describe({ includeDisabled = false } = {}) {
+    return [...actions.values()].filter(action => includeDisabled || action.enabled).map(action => ({
+      id: action.id,
+      appId: action.appId,
+      name: action.name,
+      description: action.description,
+      permissions: [...action.permissions],
+      enabled: action.enabled,
+      sideEffect: action.sideEffect,
+      connectionRequired: action.connectionRequired,
+      outputClassification: action.outputClassification
+    }));
+  }
+
+  function setEnabled(id, enabled) {
+    const action = actions.get(id);
+    if (!action || typeof enabled !== "boolean") return false;
+    actions.set(id, Object.freeze({ ...action, enabled }));
+    return true;
+  }
+
+  function validate(id, input) {
+    const action = actions.get(id);
+    if (!action || !action.enabled || !isRecord(input) || !boundedJson(input, MAX_INPUT_BYTES)) {
+      return { ok: false, error: "Agent action is unavailable or its input is invalid." };
+    }
+    try {
+      const normalized = action.validateInput(input);
+      if (!isRecord(normalized) || !boundedJson(normalized, MAX_INPUT_BYTES)) {
+        return { ok: false, error: "Agent action input is invalid." };
+      }
+      return { ok: true, input: normalized };
+    } catch {
+      return { ok: false, error: "Agent action input is invalid." };
+    }
+  }
+
+  async function execute(id, input, context = {}) {
+    const action = actions.get(id);
+    if (!action || !action.enabled) return { ok: false, error: "Agent action is unavailable." };
+    const validation = validate(id, input);
+    if (!validation.ok) return validation;
+    const normalized = validation.input;
+    const granted = new Set(Array.isArray(context.permissions) ? context.permissions : []);
+    if (action.permissions.some(permission => !granted.has(permission))) {
+      return { ok: false, error: "Required permission has not been granted." };
+    }
+    const connected = new Set(Array.isArray(context.connectedApps) ? context.connectedApps : []);
+    if (action.connectionRequired && !connected.has(action.appId)) {
+      return { ok: false, error: "The required app is not connected." };
+    }
+
+    let idempotencyKey;
+    if (action.sideEffect) {
+      if (typeof context.verifyApproval !== "function" ||
+          typeof context.idempotencyKey !== "string" ||
+          !/^[A-Za-z0-9_-]{16,128}$/.test(context.idempotencyKey)) {
+        return { ok: false, error: "This action requires a verified, single-use approval and an idempotency key." };
+      }
+      let approved = false;
+      try {
+        approved = await context.verifyApproval({
+          actionId: action.id,
+          appId: action.appId,
+          input: normalized,
+          approval: context.approval || null,
+          idempotencyKey: context.idempotencyKey
+        }) === true;
+      } catch {
+        approved = false;
+      }
+      if (!approved) return { ok: false, error: "Explicit approval for this exact action could not be verified." };
+    }
+
+    const controller = new AbortController();
+    let timeoutId;
+    try {
+      const output = await Promise.race([
+        Promise.resolve().then(() => action.handler(normalized, {
+          signal: controller.signal,
+          userId: context.userId || null,
+          appId: action.appId,
+          actionId: action.id,
+          idempotencyKey: action.sideEffect ? context.idempotencyKey : null
+        })),
+        new Promise((_, reject) => {
+          timeoutId = setTimeout(() => {
+            controller.abort();
+            reject(new Error("Agent action timed out."));
+          }, timeoutMs);
+        })
+      ]);
+      if (!boundedJson(output, MAX_OUTPUT_BYTES)) {
+        return { ok: false, error: "Agent action output exceeded the safe size limit or was not serializable." };
+      }
+      return {
+        ok: true,
+        action: action.id,
+        appId: action.appId,
+        output,
+        outputClassification: action.outputClassification
+      };
+    } catch {
+      return { ok: false, error: "Agent action failed or timed out." };
+    } finally {
+      if (timeoutId !== undefined) clearTimeout(timeoutId);
+    }
+  }
+
+  return Object.freeze({ register, describe, setEnabled, validate, execute });
+}
+
+function isResultReference(value) {
+  return isRecord(value) && Object.keys(value).length === 1 &&
+    isRecord(value.$result) && Object.keys(value.$result).length === 2 &&
+    Number.isInteger(value.$result.step) &&
+    Array.isArray(value.$result.path) &&
+    value.$result.path.length >= 1 && value.$result.path.length <= 5 &&
+    value.$result.path.every(part =>
+      (typeof part === "string" && part.length > 0 && part.length <= 80 &&
+        !["__proto__", "prototype", "constructor"].includes(part)) ||
+      (Number.isInteger(part) && part >= 0 && part <= 20)
+    );
+}
+
+function resolveInput(value, prior, currentIndex) {
+  if (isResultReference(value)) {
+    const sourceIndex = value.$result.step;
+    if (sourceIndex < 0 || sourceIndex >= currentIndex) return { ok: false };
+    const source = prior[sourceIndex];
+    if (!source?.ok) return { ok: false };
+    let selected = source.output;
+    for (const part of value.$result.path) {
+      if (!selected || typeof selected !== "object" ||
+          ["__proto__", "prototype", "constructor"].includes(String(part)) ||
+          !Object.hasOwn(selected, part)) return { ok: false };
+      selected = selected[part];
+    }
+    if (typeof selected !== "string" && typeof selected !== "number" && typeof selected !== "boolean") {
+      return { ok: false };
+    }
+    if (typeof selected === "string" && (!selected.trim() || selected.length > 500)) return { ok: false };
+    if (typeof selected === "number" && !Number.isFinite(selected)) return { ok: false };
+    return { ok: true, value: selected, source };
+  }
+  if (Array.isArray(value)) {
+    const output = [];
+    for (const item of value) {
+      const resolved = resolveInput(item, prior, currentIndex);
+      if (!resolved.ok) return resolved;
+      output.push(resolved.value);
+    }
+    return { ok: true, value: output };
+  }
+  if (isRecord(value)) {
+    const output = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (["__proto__", "prototype", "constructor"].includes(key)) return { ok: false };
+      const resolved = resolveInput(item, prior, currentIndex);
+      if (!resolved.ok) return resolved;
+      output[key] = resolved.value;
+    }
+    return { ok: true, value: output };
+  }
+  return { ok: true, value };
+}
+
+export function validateAgentPlan(plan, registry) {
+  if (!isRecord(plan) || Object.keys(plan).length !== 1 ||
+      !Array.isArray(plan.steps) || plan.steps.length < 1 || plan.steps.length > MAX_STEPS ||
+      !registry || typeof registry.describe !== "function" || typeof registry.validate !== "function") {
+    return { ok: false, error: "Agent plan is invalid or exceeds the step limit." };
+  }
+  const available = new Map(registry.describe().map(action => [action.id, action]));
+  const steps = [];
+  for (let index = 0; index < plan.steps.length; index++) {
+    const step = plan.steps[index];
+    if (!isRecord(step) || Object.keys(step).length !== 2 ||
+        typeof step.action !== "string" || !available.has(step.action) ||
+        !isRecord(step.input) || !boundedJson(step.input, MAX_INPUT_BYTES)) {
+      return { ok: false, error: "Agent plan contains an unknown action or invalid input." };
+    }
+    const action = available.get(step.action);
+    const validationInput = resolveInput(step.input, [], index);
+    // References are structurally checked here and fully resolved immediately before execution.
+    const normalizedForValidation = replaceReferences(step.input, index);
+    if (!normalizedForValidation.ok ||
+        !registry.validate(action.id, normalizedForValidation.value).ok) {
+      return { ok: false, error: "Agent plan contains invalid input or an unsafe result reference." };
+    }
+    steps.push({ action: action.id, input: step.input });
+  }
+  return { ok: true, steps };
+}
+
+function replaceReferences(value, currentIndex) {
+  if (isResultReference(value)) {
+    if (value.$result.step < 0 || value.$result.step >= currentIndex) return { ok: false };
+    return { ok: true, value: "ASTRA_RESULT_REFERENCE" };
+  }
+  if (Array.isArray(value)) {
+    const output = [];
+    for (const item of value) {
+      const result = replaceReferences(item, currentIndex);
+      if (!result.ok) return result;
+      output.push(result.value);
+    }
+    return { ok: true, value: output };
+  }
+  if (isRecord(value)) {
+    const output = {};
+    for (const [key, item] of Object.entries(value)) {
+      if (["__proto__", "prototype", "constructor"].includes(key)) return { ok: false };
+      const result = replaceReferences(item, currentIndex);
+      if (!result.ok) return result;
+      output[key] = result.value;
+    }
+    return { ok: true, value: output };
+  }
+  return { ok: true, value };
+}
+
+export async function executeAgentPlan(plan, registry, {
+  permissionsForAction,
+  connectedApps = [],
+  approvalForStep,
+  verifyApproval,
+  idempotencyKeyForStep,
+  verifyDataHandoff,
+  userId = null
+} = {}) {
+  const validated = validateAgentPlan(plan, registry);
+  if (!validated.ok) return validated;
+  const results = [];
+
+  for (let index = 0; index < validated.steps.length; index++) {
+    const step = validated.steps[index];
+    const resolved = resolveInput(step.input, results, index);
+    if (!resolved.ok || !isRecord(resolved.value) || !registry.validate(step.action, resolved.value).ok) {
+      results.push({ action: step.action, ok: false, error: "A previous action result could not be safely passed to this step." });
+      break;
+    }
+    if (resolved.source?.outputClassification === "private") {
+      let allowed = false;
+      try {
+        allowed = typeof verifyDataHandoff === "function" &&
+          await verifyDataHandoff({
+            fromAppId: resolved.source.appId,
+            toActionId: step.action,
+            input: resolved.value,
+            sourceStep: resolved.source.stepIndex,
+            destinationStep: index
+          }) === true;
+      } catch {
+        allowed = false;
+      }
+      if (!allowed) {
+        results.push({ action: step.action, ok: false, error: "Private data cannot be shared with another app without explicit user approval." });
+        break;
+      }
+    }
+
+    const actionInfo = registry.describe().find(action => action.id === step.action);
+    const permissions = typeof permissionsForAction === "function"
+      ? permissionsForAction(step.action)
+      : [];
+    const result = await registry.execute(step.action, resolved.value, {
+      permissions: Array.isArray(permissions) ? permissions : [],
+      connectedApps,
+      userId,
+      approval: typeof approvalForStep === "function" ? approvalForStep(index, step.action, resolved.value) : null,
+      verifyApproval: actionInfo?.sideEffect ? verifyApproval : undefined,
+      idempotencyKey: actionInfo?.sideEffect && typeof idempotencyKeyForStep === "function"
+        ? idempotencyKeyForStep(index, step.action)
+        : undefined
+    });
+    results.push({
+      stepIndex: index,
+      action: step.action,
+      appId: actionInfo?.appId || null,
+      ok: result.ok,
+      ...(result.ok
+        ? { output: result.output, outputClassification: result.outputClassification }
+        : { error: result.error })
+    });
+    results[index].stepIndex = index;
+    if (!result.ok) break;
+  }
+  return {
+    ok: results.length === validated.steps.length && results.every(result => result.ok),
+    results
+  };
+}
