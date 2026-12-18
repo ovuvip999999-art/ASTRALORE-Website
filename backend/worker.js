@@ -835,7 +835,7 @@ export default {
       const connections = createAgentConnectionRegistry();
       connections.register({
         id: "google", name: "Google", description: "Gmail and Google Calendar",
-        authType: "oauth2", category: "productivity",
+        authType: "oauth2", category: "productivity", authorizationOrigins: ["https://accounts.google.com"],
         handlers: {
           start: () => startGoogleOAuth(request, env, origin),
           status: () => googleOAuthStatus(request, env, origin),
@@ -958,7 +958,7 @@ export default {
         const connectionRegistry = createAgentConnectionRegistry();
         connectionRegistry.register({
           id: "google", name: "Google", description: "Gmail and Google Calendar",
-          authType: "oauth2", category: "productivity",
+          authType: "oauth2", category: "productivity", authorizationOrigins: ["https://accounts.google.com"],
           handlers: {
             start: () => startGoogleOAuth(request, env, origin),
             status: () => googleOAuthStatus(request, env, origin),
