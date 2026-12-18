@@ -27,6 +27,19 @@ async function githubJson(response) {
   if(!response.ok) {
     const error=new Error("GitHub API request failed.");
     error.httpStatus=response.status;
+    const responseMessage=typeof data.message==="string"?safeText(data.message,160):"";
+    error.githubDiagnostics={
+      contentType:safeText(response.headers?.get?.("content-type")||"",80),
+      requestId:safeText(response.headers?.get?.("x-github-request-id")||"",100),
+      rateLimitResource:safeText(response.headers?.get?.("x-ratelimit-resource")||"",40),
+      rateLimitLimit:safeText(response.headers?.get?.("x-ratelimit-limit")||"",20),
+      rateLimitRemaining:safeText(response.headers?.get?.("x-ratelimit-remaining")||"",20),
+      rateLimitReset:safeText(response.headers?.get?.("x-ratelimit-reset")||"",20),
+      retryAfter:safeText(response.headers?.get?.("retry-after")||"",40),
+      ssoRequired:/required/i.test(response.headers?.get?.("x-github-sso")||""),
+      bodyType:responseMessage?"json_error_message":Object.keys(data).length?"json_object":"non_json_or_empty",
+      message:responseMessage
+    };
     if(response.status===401) error.code="GITHUB_API_UNAUTHORIZED";
     else if(response.status===403) {
       const message=typeof data.message==="string"?data.message.toLowerCase():"";
