@@ -3513,8 +3513,8 @@
         : "No Google account is connected.";
       if (googleConnect) {
         googleConnect.hidden = false;
-        googleConnect.textContent = data.connected ? "UPDATE GOOGLE PERMISSIONS" : "CONNECT GOOGLE";
-        googleConnect.disabled = false;
+        googleConnect.textContent = data.connected ? (hasWriteScopes ? "GOOGLE PERMISSIONS UPDATED" : "UPDATE GOOGLE PERMISSIONS") : "CONNECT GOOGLE";
+        googleConnect.disabled = data.connected === true && hasWriteScopes;
       }
       const writeTools = document.getElementById("astraGoogleWriteTools");
       if (writeTools) writeTools.hidden = data.connected !== true;
