@@ -951,7 +951,7 @@ export default {
           registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
         }
         const rows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id,account_label,status&user_id=eq." +
-          encodeURIComponent(user.id) + "&status=eq.active");
+          encodeURIComponent(user.id) + "&status=eq.active&limit=100");
         const connections = (Array.isArray(rows) ? rows : []).map(row => ({
           providerId: row.provider_id, connected: true, accountLabel: row.account_label || null
         }));
