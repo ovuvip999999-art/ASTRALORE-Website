@@ -1187,6 +1187,33 @@ export default {
                 throw stageFailure(stage, "INVALID_STAGE_JSON", "The AI response was not complete valid JSON after one retry.");
               };
 
+              const runTextStage = async ({ system, user, maxTokens, stage }) => {
+                for (let attempt = 0; attempt < 2; attempt++) {
+                  let response;
+                  try {
+                    response = await runAstraAiWithInferenceSlot({
+                      env, authorization,
+                      run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                        messages: [
+                          { role: "system", content: system },
+                          { role: "user", content: user + (attempt ? "\nReturn a shorter complete file. Do not stop mid-file." : "") }
+                        ],
+                        max_tokens: maxTokens, temperature: 0.1, stream: false,
+                        chat_template_kwargs: { enable_thinking: false }
+                      })
+                    });
+                  } catch {
+                    if (attempt === 0) continue;
+                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this source file.");
+                  }
+                  let content = extractReply(response).trim();
+                  const fenced = content.match(/^\`\`\`(?:[A-Za-z0-9_-]+)?\s*\n([\s\S]*?)\n\`\`\`\s*$/);
+                  if (fenced) content = fenced[1].trim();
+                  if (content && content.length <= 24000) return content;
+                }
+                throw stageFailure(stage, "INVALID_STAGE_TEXT", "The AI response did not contain one complete source file within the safe size limit after one retry.");
+              };
+
               // Stage 1: plan app architecture; ASTRA owns the mandatory build/test file list.
               const requiredPaths = [
                 "settings.gradle.kts",
@@ -1228,31 +1255,24 @@ export default {
                 : [];
               plan.filePaths = [...requiredPaths, ...[...new Set(proposedExtras)].slice(0, 5)];
 
-              // Stage 2: generate one complete file per response to keep large Kotlin files
-              // below the model's JSON-output limit; each file has its own bounded retry.
+              // Stage 2: request raw source text for each known path. This avoids
+              // JSON-string escaping overhead on large Kotlin files.
               const files = [];
               for (let offset = 0; offset < plan.filePaths.length; offset += 1) {
-                const batchPaths = plan.filePaths.slice(offset, offset + 1);
-                const batch = await runJsonStage({
+                const filePath = plan.filePaths[offset];
+                const content = await runTextStage({
                   stage: "Android source batch " + (offset + 1),
                   maxTokens: 6000,
-                  system: "You are ASTRA's Android source-file generator. Return JSON only with shape {files:[{path:string,content:string}]}. Generate complete, coherent, buildable Kotlin/Android source and configuration files for the supplied exact paths. Return exactly one file for every requested path, with exact path spelling and non-empty complete text content. Never omit, rename, duplicate, or add paths. Use Android Views, Kotlin, Gradle Kotlin DSL, compileSdk 35, minSdk 23, JUnit 4.13.2, and the pinned plugin declarations when applicable; ASTRA will normalize the root build.gradle.kts. The manifest must declare an exported MAIN/LAUNCHER activity. Include all imports and referenced resources. Keep each file concise (under 20,000 characters). Do not include Markdown fences, binary data, secrets, real credentials, remote executable scripts, or Gradle wrapper files. For requested cloud integrations, use empty configuration placeholders and clearly document the user's setup requirement. Implement the user's requested app honestly, with accessible UI and local persistence where appropriate. Do not invent successful external integrations.",
+                  system: "You are ASTRA's Android source-file generator. Return ONLY the complete raw text content for the single requested file. Do not return JSON, Markdown fences, explanations, or any other file. Generate coherent, buildable Kotlin/Android source and configuration. Use Android Views, Kotlin, Gradle Kotlin DSL, compileSdk 35, minSdk 23, JUnit 4.13.2, and the pinned plugin declarations when applicable; ASTRA will normalize the root build.gradle.kts. The manifest must declare an exported MAIN/LAUNCHER activity. Include required imports and referenced resources. Keep this file concise and under 20,000 characters. Do not include binary data, secrets, real credentials, remote executable scripts, or Gradle wrapper content. For cloud integrations, use empty configuration placeholders and clearly document setup requirements. Implement the user's requested app honestly, with accessible UI and local persistence where appropriate. Do not invent successful external integrations.",
                   user: "Application request:\n" + userRequest +
                     "\nArchitecture:\n" + JSON.stringify(plan.architecture || {}) +
                     "\nRequirements:\n" + JSON.stringify(plan.requirements || []) +
-                    "\nGenerate exactly these files:\n" + JSON.stringify(batchPaths)
+                    "\nReturn the complete raw contents of this exact file only:\n" + filePath
                 });
-                if (!Array.isArray(batch.files) || batch.files.length !== batchPaths.length) {
-                  throw stageFailure("FILE_BATCH_" + (Math.floor(offset / 2) + 1), "INCOMPLETE_FILE_BATCH", "The source-generation stage did not return every requested file.");
+                if (!content.trim() || content.length > 24000) {
+                  throw stageFailure("FILE_BATCH_" + (offset + 1), "INVALID_GENERATED_FILE", "The source-generation stage returned an empty or oversized file.");
                 }
-                for (let i = 0; i < batchPaths.length; i++) {
-                  const file = batch.files[i];
-                  if (!file || file.path !== batchPaths[i] || typeof file.content !== "string" ||
-                      !file.content.trim() || file.content.length > 24000) {
-                    throw stageFailure("FILE_BATCH_" + (Math.floor(offset / 2) + 1), "INVALID_GENERATED_FILE", "The source-generation stage returned a missing, mismatched, empty, or oversized file.");
-                  }
-                  files.push({ path: file.path, content: file.content });
-                }
+                files.push({ path: filePath, content });
               }
 
               // Stage 3: assemble one manifest for the existing strict validator.
