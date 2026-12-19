@@ -43,7 +43,7 @@ export async function runAstraModel({
     messages: Array.isArray(input?.messages) ? input.messages : [],
     max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
     temperature: Number.isFinite(input?.temperature) ? input.temperature : 0.1,
-    stream: false
+    stream: input?.stream === true
   };
 
   let response;
@@ -68,14 +68,27 @@ export async function runAstraModel({
     throw error;
   }
 
-  const raw = await response.text();
   if (!response.ok) {
+    // Read and discard the body; never echo provider details or secrets to clients.
+    try { await response.text(); } catch {}
     const error = new Error("ASTRA model endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
     throw error;
   }
 
+  // Preserve OpenAI-compatible SSE; the chat consumer understands delta.content.
+  if (input?.stream === true) {
+    if (!response.body) {
+      const error = new Error("ASTRA model endpoint returned no streaming body.");
+      error.code = "ASTRA_MODEL_ENDPOINT_EMPTY_STREAM";
+      error.status = 502;
+      throw error;
+    }
+    return response.body;
+  }
+
+  const raw = await response.text();
   let payload;
   try { payload = JSON.parse(raw); }
   catch {
