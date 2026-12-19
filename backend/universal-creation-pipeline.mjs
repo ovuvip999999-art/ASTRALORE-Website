@@ -100,6 +100,9 @@ export function createUniversalCreationPipeline({
           else normalized.push(item);
         }
         const writes = normalized.some(item => item.kind === "write_files");
+        if (writes && (!normalized.some(item => item.kind === "build") || !normalized.some(item => item.kind === "test"))) {
+          throw new Error("File-generation plans must include explicit build and test stages.");
+        }
         const consequential = normalized.some(item => item.kind === "tool" && catalog.find(tool => tool.id === item.toolId)?.sideEffect === true);
         if (consequential) {
           if (typeof requestApproval !== "function") throw new Error("Approval service is unavailable; consequential actions are blocked.");
@@ -111,6 +114,7 @@ export function createUniversalCreationPipeline({
         }
         const workspace = await step("workspace", () => createWorkspace({ request, plan: normalized, context }));
         if (!workspace || typeof workspace !== "object") throw new Error("Workspace adapter did not return a workspace.");
+        if (writes && typeof workspace.writeFiles !== "function") throw new Error("Workspace cannot write project files.");
         const results = [];
         for (const item of normalized) {
           if (item.kind === "tool") {
@@ -126,7 +130,6 @@ export function createUniversalCreationPipeline({
             results.push(await step("test", () => testProject({ workspace, spec: item.spec || {}, context })));
           }
         }
-        if (writes && typeof workspace.writeFiles !== "function") throw new Error("Workspace cannot write project files.");
         const verification = await step("verify", () => verifyProject({ workspace, results, context }));
         if (!record(verification) || verification.ok !== true) {
           throw new Error(typeof verification?.error === "string" ? verification.error : "Project verification did not pass.");
