@@ -15,9 +15,8 @@ function configuredEndpoint(env) {
 }
 
 /**
- * Provider-neutral, non-streaming inference adapter for ASTRA's staged project
- * generation. A private OpenAI-compatible endpoint takes precedence when
- * configured; Workers AI remains a temporary development fallback.
+ * Provider-neutral inference adapter for ASTRA. A private OpenAI-compatible
+ * endpoint takes precedence; Workers AI remains a temporary development fallback.
  */
 export async function runAstraModel({
   env,
@@ -43,7 +42,7 @@ export async function runAstraModel({
     messages: Array.isArray(input?.messages) ? input.messages : [],
     max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
     temperature: Number.isFinite(input?.temperature) ? input.temperature : 0.1,
-    stream: false
+    stream: input?.stream === true
   };
 
   let response;
@@ -53,7 +52,7 @@ export async function runAstraModel({
       headers: {
         Authorization: "Bearer " + env.ASTRA_LLM_API_KEY,
         "Content-Type": "application/json",
-        Accept: "application/json"
+        Accept: requestBody.stream ? "text/event-stream" : "application/json"
       },
       body: JSON.stringify(requestBody),
       signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
@@ -68,14 +67,24 @@ export async function runAstraModel({
     throw error;
   }
 
-  const raw = await response.text();
   if (!response.ok) {
+    const raw = await response.text();
     const error = new Error("ASTRA model endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
     throw error;
   }
+  if (requestBody.stream) {
+    if (!response.body) {
+      const error = new Error("ASTRA model endpoint returned no streaming body.");
+      error.code = "ASTRA_MODEL_ENDPOINT_EMPTY_STREAM";
+      error.status = 502;
+      throw error;
+    }
+    return response.body;
+  }
 
+  const raw = await response.text();
   let payload;
   try { payload = JSON.parse(raw); }
   catch {
@@ -101,4 +110,10 @@ export function hasAstraModelProvider(env) {
     (typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()) ||
     typeof env?.AI?.run === "function"
   );
+}
+
+
+/** Call signature compatible with the existing Workers AI binding. */
+export function runAstraModelCall(env, model, input, options = {}) {
+  return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch });
 }
