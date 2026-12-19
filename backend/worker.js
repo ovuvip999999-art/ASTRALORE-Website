@@ -2336,6 +2336,7 @@ export default {
       if (capacity.status === 429) {
         return new Response(JSON.stringify({
           error: capacity.error,
+          code: capacity.code,
           retryAfterSeconds: capacity.retryAfterSeconds,
           scope: capacity.scope
         }), {
@@ -2351,7 +2352,7 @@ export default {
           }
         });
       }
-      return json({ error: capacity.error }, 503, origin);
+      return json({ error: capacity.error, code: capacity.code, ...(capacity.upstreamStatus ? { upstreamStatus: capacity.upstreamStatus } : {}) }, 503, origin);
     }
 
     // Job creation must use the natural-language chat path above, which enforces
