@@ -115,13 +115,13 @@ test("leaves third-party and Android imports unchanged during package normalizat
 
 test("formats declarations from already generated Kotlin files for subsequent source prompts", () => {
   const inventory = formatAndroidKotlinDeclarationInventory([
-    { path: "app/src/main/java/com/astralore/generated/data/FitTrackDatabase.kt", content: "package com.astralore.generated\\ndata class Workout(val id: Long)\\nclass FitTrackDatabase" },
-    { path: "app/src/main/java/com/astralore/generated/data/FitTrackRepository.kt", content: "package com.astralore.generated\\nclass FitTrackRepository" },
+    { path: "app/src/main/java/com/astralore/generated/data/FitTrackDatabase.kt", content: "package com.astralore.generated\ndata class Workout(val id: Long)\nclass FitTrackDatabase" },
+    { path: "app/src/main/java/com/astralore/generated/data/FitTrackRepository.kt", content: "package com.astralore.generated\nclass FitTrackRepository" },
     { path: "app/src/main/res/values/strings.xml", content: "<resources/>" }
   ]);
-  assert.match(inventory, /FitTrackDatabase\\.kt \\[com\\.astralore\\.generated\\]: Workout, FitTrackDatabase/);
+  assert.match(inventory, /FitTrackDatabase\.kt \[com\.astralore\.generated\]: Workout, FitTrackDatabase/);
   assert.match(inventory, /FitTrackRepository/);
-  assert.doesNotMatch(inventory, /strings\\.xml/);
+  assert.doesNotMatch(inventory, /strings\.xml/);
 });
 
 test("rejects duplicate app declarations, invalid Kotlin modifiers and manual Android R classes", () => {
