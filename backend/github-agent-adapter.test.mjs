@@ -3,12 +3,12 @@ import assert from "node:assert/strict";
 import {createAgentActionRegistry} from "./agent-runtime.mjs";
 import {registerGitHubAgentActions} from "./github-agent-adapter.mjs";
 import {createDeterministicGitHubIssuePlan} from "./agent-runtime.mjs";
-function handlers(){const calls=[];const fn=name=>async(input)=>{calls.push({name,input});return{name};};return{calls,listRepositories:fn("list"),getRepository:fn("repo"),readFile:fn("file"),searchIssues:fn("search"),createIssue:fn("create"),commentIssue:fn("comment"),createBranch:fn("branch"),createFile:fn("createFile"),updateFile:fn("updateFile")};}
+function handlers(){const calls=[];const fn=name=>async(input)=>{calls.push({name,input});return{name};};return{calls,listRepositories:fn("list"),getRepository:fn("repo"),readFile:fn("file"),searchIssues:fn("search"),createIssue:fn("create"),commentIssue:fn("comment"),createBranch:fn("branch"),createFile:fn("createFile"),updateFile:fn("updateFile"),dispatchBuild:fn("dispatchBuild"),listBuildRuns:fn("listBuildRuns"),listBuildArtifacts:fn("listBuildArtifacts")};}
 test("registers nine GitHub actions under the GitHub provider namespace",()=>{
  const registry=createAgentActionRegistry(),h=handlers();
  registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_list_repositories"])});
  const actions=registry.describe({includeDisabled:true});
- assert.equal(actions.length,9);assert.ok(actions.every(a=>a.appId==="github"&&a.connectionRequired));
+ assert.equal(actions.length,12);assert.ok(actions.every(a=>a.appId==="github"&&a.connectionRequired));
  assert.equal(actions.find(a=>a.id==="github_list_repositories").enabled,true);
  assert.equal(actions.find(a=>a.id==="github_create_issue").sideEffect,true);
 });
@@ -57,4 +57,17 @@ test("builds a deterministic approval proposal from explicit GitHub issue fields
  const disabled=createAgentActionRegistry();
  registerGitHubAgentActions(disabled,{handlers:h,enabledActions:new Set()});
  assert.equal(createDeterministicGitHubIssuePlan(message,disabled),null);
+});
+
+test("registers build dispatch as an approval-gated write and run/artifact lookup as read-only",()=>{
+ const registry=createAgentActionRegistry(),h=handlers();
+ registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_dispatch_build","github_list_build_runs","github_list_build_artifacts"])});
+ const actions=registry.describe({includeDisabled:true});
+ const dispatch=actions.find(a=>a.id==="github_dispatch_build");
+ assert.equal(dispatch.sideEffect,true);assert.deepEqual(dispatch.permissions,["account.write","network.write"]);
+ assert.equal(registry.validate("github_dispatch_build",{repositoryFullName:"owner/repo",target:"android",ref:"feature/app",projectPath:"android"}).ok,true);
+ assert.equal(registry.validate("github_dispatch_build",{repositoryFullName:"owner/repo",target:"android",ref:"main",projectPath:"android"}).ok,false);
+ assert.equal(registry.validate("github_dispatch_build",{repositoryFullName:"owner/repo",target:"node",ref:"feature/app",projectPath:"../oops"}).ok,false);
+ assert.equal(actions.find(a=>a.id==="github_list_build_runs").sideEffect,false);
+ assert.equal(registry.validate("github_list_build_artifacts",{repositoryFullName:"owner/repo",runId:42}).ok,true);
 });
