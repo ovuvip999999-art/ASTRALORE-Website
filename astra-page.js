@@ -2333,7 +2333,7 @@
 
   async function requestChatAgentPlan(message) {
     const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
-      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend)\b/i.test(message);
+      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android app|apk|mobile app)\b/i.test(message);
     if (staticProjectIntent) {
       const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
       const token = session?.data?.session?.access_token;
@@ -2351,7 +2351,9 @@
       return {
         handled: true,
         reply: "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
-        projectArtifact: result.artifact
+        projectArtifact: result.artifact,
+        buildProposal: result.buildProposal || null,
+        projectRequest: String(message || "").slice(0, 4000)
       };
     }
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
