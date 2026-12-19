@@ -240,7 +240,7 @@ test("rejects insecure or credential-bearing SearXNG endpoint configuration", as
       { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt." }
     ] });
     throw new Error("Unexpected request");
-  }, null, { ASTRA_SEARXNG_URL: "http://127.0.0.1:8080/search" });
+  }, null, { ASTRA_SEARXNG_URL: "https://127.0.0.1:8080/search" });
   assert.equal(result.status, "available");
   assert.equal(result.providers.searxng, "unavailable");
   assert.equal(calls, 1);
