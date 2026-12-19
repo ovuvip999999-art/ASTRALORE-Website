@@ -107,7 +107,8 @@
   }
 
   window.ASTRA = window.ASTRA || {};
-  window.ASTRA.downloadBuildArtifact = downloadBuildArtifact;\n  window.ASTRA.requestActionApproval = function requestActionApproval(input) {
+  window.ASTRA.downloadBuildArtifact = downloadBuildArtifact;
+  window.ASTRA.requestActionApproval = function requestActionApproval(input) {
     if(input?.approvalHost&&typeof input.approvalHost.append==="function") return requestInlineActionApproval(input);
     if (pending) return Promise.reject(new Error("Another action approval is already open."));
     if (!input || typeof input !== "object" ||
