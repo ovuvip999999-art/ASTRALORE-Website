@@ -206,13 +206,23 @@ export function runAstraModelCall(env, model, input, options = {}) {
 }
 
 /** Safe operational view: never returns endpoint URLs, API keys, or user data. */
-export function getAstraModelProviderStatus(env) {
+export function getAstraModelProviderStatus(env, now = Date.now()) {
   const primaryConfigured = Boolean(env?.ASTRA_LLM_API_URL);
   const secondaryConfigured = Boolean(env?.ASTRA_LLM_FALLBACK_API_URL);
   const workersConfigured = typeof env?.AI?.run === "function";
+  const circuitStatus = provider => {
+    const state = providerCircuits.get(provider);
+    const remainingMs = Math.max(0, Number(state?.openUntil || 0) - now);
+    return {
+      state: remainingMs > 0 ? "open" : "closed",
+      cooldownSeconds: Math.ceil(remainingMs / 1000)
+    };
+  };
   return {
     primary: primaryConfigured ? "configured" : "not-configured",
+    primaryCircuit: circuitStatus("astra-primary-private"),
     secondary: secondaryConfigured ? "configured" : "not-configured",
+    secondaryCircuit: circuitStatus("astra-secondary-private"),
     workersAi: workersConfigured ? "available" : "unavailable",
     workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
       env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
