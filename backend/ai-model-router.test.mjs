@@ -70,3 +70,24 @@ test("reports whether any model provider is available", () => {
   assert.equal(hasAstraModelProvider({ AI: { run() {} } }), true);
   assert.equal(hasAstraModelProvider({ ASTRA_LLM_API_URL: "https://models.example.test" }), true);
 });
+
+test("preserves OpenAI-compatible SSE streams from the private model endpoint", async () => {
+  const streamText = 'data: {"choices":[{"delta":{"content":"ASTRA"}}]}\\n\\ndata: [DONE]\\n\\n';
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "server-secret",
+      ASTRA_LLM_MODEL: "astra-coder"
+    },
+    input: { messages, stream: true, max_tokens: 128 },
+    fetchImpl: async (_url, options) => {
+      assert.equal(JSON.parse(options.body).stream, true);
+      return new Response(streamText, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  assert.equal(typeof result.getReader, "function");
+  const reader = result.getReader();
+  const chunk = await reader.read();
+  assert.equal(new TextDecoder().decode(chunk.value), streamText);
+  await reader.cancel();
+});
