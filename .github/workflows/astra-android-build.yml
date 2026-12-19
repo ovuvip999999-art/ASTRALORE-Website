@@ -78,6 +78,11 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_PATH"
+          # Generated Android projects may omit the AndroidX flag even when using AndroidX libraries.
+          touch gradle.properties
+          if ! grep -qE "^android\\.useAndroidX=true$" gradle.properties; then
+            printf "\\nandroid.useAndroidX=true\\n" >> gradle.properties
+          fi
           gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
           APK="$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)"
           test -n "$APK"
