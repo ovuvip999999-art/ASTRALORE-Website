@@ -1182,7 +1182,7 @@ export default {
                       errorMessage: String(error?.message || "Unknown inference error")
                         .replace(/https?:\/\/\S+/gi, "[redacted-url]")
                         .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
-                        .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+                        .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
                         .slice(0, 240)
                     });
                     if (attempt === 0) {
