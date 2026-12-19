@@ -132,7 +132,7 @@ jobs:
             sed -i 's#github[.]com/PhilJay:MPAndroidChart#com.github.PhilJay:MPAndroidChart#g' "$APP_GRADLE"
           fi
           # Supply conventional Android resources when a generated manifest references them
-          # but the generator omitted the corresponding resource files. This is build-workspace-only.
+          # but the generator omitted them. Changes are limited to this temporary build checkout.
           python3 - <<'PY'
           from pathlib import Path
           import re
@@ -146,28 +146,27 @@ jobs:
           style_names = set(re.findall(r'@style/([A-Za-z0-9_.]+)', xml))
           if style_names:
               styles_file = values / "styles.xml"
-              existing = styles_file.read_text(encoding="utf-8") if styles_file.exists() else "<resources>\\n</resources>\\n"
+              existing = styles_file.read_text(encoding="utf-8") if styles_file.exists() else "<resources>\n</resources>\n"
               additions = []
               for name in sorted(style_names):
-                  if not re.search(r'<style\\s+name=[\"\\']' + re.escape(name) + r'[\"\\']', existing):
-                      parent = "Theme.MaterialComponents.DayNight.NoActionBar"
-                      additions.append(f'    <style name="{name}" parent="{parent}" />')
+                  if f'<style name="{name}"' not in existing:
+                      additions.append(f'    <style name="{name}" parent="Theme.MaterialComponents.DayNight.NoActionBar" />')
               if additions:
-                  existing = existing.replace("</resources>", "\\n".join(additions) + "\\n</resources>")
+                  existing = existing.replace("</resources>", "\n".join(additions) + "\n</resources>")
                   styles_file.write_text(existing, encoding="utf-8")
 
           for resource, body in {
-              "backup_rules.xml": '<full-backup-content>\\n    <include domain="file" path="." />\\n</full-backup-content>\\n',
-              "data_extraction_rules.xml": '<data-extraction-rules>\\n    <cloud-backup><include domain="file" path="." /></cloud-backup>\\n    <device-transfer><include domain="file" path="." /></device-transfer>\\n</data-extraction-rules>\\n',
+              "backup_rules.xml": '<full-backup-content>\n    <include domain="file" path="." />\n</full-backup-content>\n',
+              "data_extraction_rules.xml": '<data-extraction-rules>\n    <cloud-backup><include domain="file" path="." /></cloud-backup>\n    <device-transfer><include domain="file" path="." /></device-transfer>\n</data-extraction-rules>\n',
           }.items():
-              if re.search(r'@xml/' + re.escape(resource[:-4]) + r'\\b', xml):
+              if re.search(r'@xml/' + re.escape(resource[:-4]) + r'\b', xml):
                   target = res / "xml" / resource
                   target.parent.mkdir(parents=True, exist_ok=True)
                   if not target.exists():
                       target.write_text(body, encoding="utf-8")
 
           for resource in ("ic_launcher.xml", "ic_launcher_round.xml"):
-              if re.search(r'@mipmap/' + re.escape(resource[:-4]) + r'\\b', xml):
+              if re.search(r'@mipmap/' + re.escape(resource[:-4]) + r'\b', xml):
                   target = res / "mipmap-anydpi" / resource
                   target.parent.mkdir(parents=True, exist_ok=True)
                   if not target.exists():
