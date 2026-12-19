@@ -2352,6 +2352,7 @@
         handled: true,
         reply: result.buildProposal ? "I generated and validated the Android project source (" + count + " files). Review the files, then explicitly approve the isolated APK build below. Cloud services still need your own authorized project credentials." : "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
         projectArtifact: result.artifact,
+        projectPlan: result.plan || null,
         buildProposal: result.buildProposal || null,
         projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
       };
@@ -2684,6 +2685,35 @@
         const heading = document.createElement("strong");
         heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
         section.appendChild(heading);
+        if (data.projectPlan && typeof data.projectPlan === "object") {
+          const plan = document.createElement("div");
+          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
+          const planTitle = document.createElement("strong");
+          planTitle.textContent = "UNDERSTANDING & ARCHITECTURE";
+          plan.appendChild(planTitle);
+          const requirements = Array.isArray(data.projectPlan.requirements) ? data.projectPlan.requirements : [];
+          for (const item of requirements.slice(0, 12)) {
+            const line = document.createElement("p");
+            line.textContent = "• " + String(item).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          const architecture = data.projectPlan.architecture && typeof data.projectPlan.architecture === "object" ? data.projectPlan.architecture : {};
+          for (const [key, value] of Object.entries(architecture).slice(0, 10)) {
+            const line = document.createElement("p");
+            line.textContent = String(key) + ": " + String(value).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          const integrations = Array.isArray(data.projectPlan.integrations) ? data.projectPlan.integrations : [];
+          for (const item of integrations.slice(0, 6)) {
+            const line = document.createElement("p");
+            line.textContent = "Integration: " + String(item).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          section.appendChild(plan);
+        }
         const zipButton = document.createElement("button");
         zipButton.type = "button";
         zipButton.textContent = "Download complete project (.zip)";
