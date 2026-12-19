@@ -1,0 +1,4 @@
+#!/usr/bin/env bash
+# Test-branch shim: use the pinned Gradle CLI installed by setup-gradle.
+set -euo pipefail
+exec gradle "$@"
