@@ -1140,12 +1140,14 @@ export default {
       } catch { return json({ error: "ASTRA could not read that project request." }, 400, origin); }
       const projectRequest = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
       if (!projectRequest) return json({ error: "Describe the project you want ASTRA to create." }, 400, origin);
+      let generationPhase = "target_resolution";
       try {
         const target = resolveUniversalProjectTarget({ request: projectRequest });
         if (target.status === "needs_target" || target.status === "ambiguous_target") {
           return json({ ok: false, targetSelection: target, error: "ASTRA needs one clear target platform before generating the project." }, 422, origin);
         }
         if (target.id === "android") {
+          generationPhase = "android_source_generation";
           if (!env.AI) return json({ error: "ASTRA's Android project generator is unavailable. No project was created." }, 503, origin);
           const proposal = await createAndroidProjectProposal({
             request: projectRequest,
@@ -1298,10 +1300,12 @@ export default {
               });
             }
           });
+          generationPhase = "manifest_hashing";
           const manifest = { message: projectRequest, files: proposal.artifact.files };
           const digestBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(manifest))));
           const manifestHash = [...digestBytes].map(value => value.toString(16).padStart(2, "0")).join("");
           const nonce = [...crypto.getRandomValues(new Uint8Array(24))].map(value => value.toString(16).padStart(2, "0")).join("");
+          generationPhase = "approval_token_signing";
           const approvalToken = await signOAuthState({
             userId: user.id, nonce, expiresAt: Date.now() + 600000,
             providerId: "astra-project-build", manifestHash
@@ -1374,7 +1378,9 @@ export default {
           ? error.generationDiagnostic
           : undefined;
         console.error("ASTRA project creation failed", JSON.stringify({
-          diagnosticId, diagnosticCode, generationDiagnostic, message: detail
+          diagnosticId, diagnosticCode, generationPhase, generationDiagnostic,
+          errorName: String(error?.name || "Error").slice(0, 80),
+          errorCode: String(error?.code || "").slice(0, 80), message: detail
         }));
         const validationIssue = diagnosticCode === "PROJECT_VALIDATION_FAILED"
           ? (error?.validationIssue || {
@@ -1386,6 +1392,8 @@ export default {
           ok: false, error: userMessage, diagnosticCode, diagnosticId,
           ...(validationIssue ? { validationIssue } : {}),
           ...(generationDiagnostic ? { generationDiagnostic } : {}),
+          failureStage: generationPhase,
+          failureType: String(error?.name || "Error").slice(0, 80),
           safety: "No generated code was executed."
         }, 503, origin);
       }
