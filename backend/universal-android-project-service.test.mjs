@@ -189,7 +189,7 @@ test("formats declared Android view IDs from already generated XML resources", (
     { path: "app/src/main/res/menu/bottom_nav_menu.xml", content: '<menu><item android:id="@+id/nav_dashboard" /></menu>' },
     { path: "app/src/main/java/com/astra/fitness/MainActivity.kt", content: "R.id.ignored" }
   ]);
-  assert.match(inventory, /R\\.id\\.tv_total_workouts/);
-  assert.match(inventory, /R\\.id\\.nav_dashboard/);
+  assert.match(inventory, /R\.id\.tv_total_workouts/);
+  assert.match(inventory, /R\.id\.nav_dashboard/);
   assert.doesNotMatch(inventory, /ignored/);
 });
