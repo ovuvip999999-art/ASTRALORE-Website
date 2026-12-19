@@ -378,9 +378,19 @@
           section.appendChild(row);
         }
         if (Array.isArray(data.projectArtifact.warnings) && data.projectArtifact.warnings.length) {
-          const warning = document.createElement("p");
-          warning.textContent = "Project warnings: " + data.projectArtifact.warnings.length + ". Review these before using the generated project.";
-          warning.style.cssText = "font-size:12px;opacity:.8";
+          const warning = document.createElement("section");
+          warning.style.cssText = "margin:12px 0;padding:10px 12px;border:1px solid rgba(210,160,70,.55);border-radius:10px;background:rgba(120,80,20,.12)";
+          const heading = document.createElement("strong");
+          heading.textContent = "PROJECT WARNINGS · " + data.projectArtifact.warnings.length;
+          warning.appendChild(heading);
+          const list = document.createElement("ul");
+          list.style.cssText = "margin:8px 0 0;padding-left:20px;font-size:12px;line-height:1.5";
+          data.projectArtifact.warnings.slice(0, 8).forEach(item => {
+            const entry = document.createElement("li");
+            entry.textContent = String(item).slice(0, 240);
+            list.appendChild(entry);
+          });
+          warning.appendChild(list);
           section.appendChild(warning);
         }
         content.appendChild(section);  }
