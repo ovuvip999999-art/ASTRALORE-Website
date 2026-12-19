@@ -89,8 +89,10 @@
         row("PRIMARY PRIVATE PROVIDER", human(providers.primary), "Circuit: " + human(primaryCircuit.state) + (primaryCircuit.state === "open" ? " · cooldown " + Number(primaryCircuit.cooldownSeconds || 0) + "s" : ""));
         row("SECONDARY PRIVATE PROVIDER", human(providers.secondary), "Circuit: " + human(secondaryCircuit.state) + (secondaryCircuit.state === "open" ? " · cooldown " + Number(secondaryCircuit.cooldownSeconds || 0) + "s" : ""));
         row("WORKERS AI", human(providers.workersAi), "Fallback: " + (providers.workersAiFallbackEnabled ? "explicitly enabled" : "disabled"));
-        row("CAPACITY PROTECTION", human(capacity.state), "Configuration only — no live capacity probe was run.");
-        row("INFERENCE QUEUE", human(queue.state), "Configured — live database/queue health not checked.");
+        const capacityLimits = capacity.limits || {};
+        row("CAPACITY PROTECTION", human(capacity.state), "Limits: " + Number(capacityLimits.userPerMinute || 0) + " requests/user/min · " + Number(capacityLimits.userPerDay || 0) + " requests/user/day · " + Number(capacityLimits.globalPerMinute || 0) + " requests globally/min. Configuration only — no live capacity probe was run.");
+        const queueLimits = queue.limits || {};
+        row("INFERENCE QUEUE", human(queue.state), "Configured — live database/queue health not checked. Limits: " + Number(queueLimits.concurrentSlots || 0) + " concurrent slots · " + Number(queueLimits.maximumWaiting || 0) + " waiting · " + Number(queueLimits.maximumQueuedPerAccount || 0) queued/account.");
         const checked = data.checkedAt ? new Date(data.checkedAt) : null;
         summary.textContent = "Configuration snapshot · " + (checked && !Number.isNaN(checked.getTime()) ? checked.toLocaleString() : "timestamp unavailable") + " · " + String(data.scope || "safe status");
       } catch (error) {
