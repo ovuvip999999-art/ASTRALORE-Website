@@ -57,6 +57,43 @@ test("fails over from the primary private endpoint to a separately configured pr
   assert.equal(result.provider, "astra-secondary-private");
 });
 
+test("uses Groq after private endpoints fail and keeps the API key server-side", async () => {
+  const calls = [];
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "private-secret",
+      ASTRA_GROQ_API_KEY: "groq-secret"
+    },
+    input: { messages, max_tokens: 96 },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, authorization: options.headers.Authorization, body: JSON.parse(options.body) });
+      if (url.includes("primary")) return new Response("unavailable", { status: 503 });
+      return jsonReply("Groq response");
+    }
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, "https://api.groq.com/openai/v1/chat/completions");
+  assert.equal(calls[1].authorization, "Bearer groq-secret");
+  assert.equal(calls[1].body.model, "openai/gpt-oss-20b");
+  assert.equal(calls[1].body.max_tokens, 96);
+  assert.equal(result.response, "Groq response");
+  assert.equal(result.provider, "groq-free");
+});
+
+test("uses Groq as the selected provider when no private endpoint is configured", async () => {
+  const result = await runAstraModel({
+    env: { ASTRA_GROQ_API_KEY: "groq-secret", ASTRA_GROQ_MODEL: "openai/gpt-oss-20b" },
+    input: { messages },
+    fetchImpl: async url => {
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      return jsonReply("Groq direct response");
+    }
+  });
+  assert.equal(result.response, "Groq direct response");
+  assert.equal(result.provider, "groq-free");
+});
+
 test("does not silently fall back to Workers AI when a private endpoint fails", async () => {
   let workersCalled = false;
   await assert.rejects(runAstraModel({
@@ -71,7 +108,7 @@ test("does not silently fall back to Workers AI when a private endpoint fails", 
   assert.equal(workersCalled, false);
 });
 
-test("uses Workers AI as a fallback only when explicitly enabled alongside private providers", async () => {
+test("uses Workers AI only when explicitly enabled", async () => {
   let workersCalled = false;
   const result = await runAstraModel({
     env: {
@@ -88,16 +125,13 @@ test("uses Workers AI as a fallback only when explicitly enabled alongside priva
   assert.equal(result.provider, "cloudflare-workers-ai");
 });
 
-test("uses Workers AI in legacy development mode when no private endpoint is configured", async () => {
-  let model, request;
-  const result = await runAstraModel({
-    env: { AI: { run: async (id, body) => { model = id; request = body; return { response: "fallback" }; } } },
+test("does not use Workers AI implicitly when it is the only configured binding", async () => {
+  let workersCalled = false;
+  await assert.rejects(runAstraModel({
+    env: { AI: { run: async () => { workersCalled = true; return { response: "fallback" }; } } },
     input: { messages }
-  });
-  assert.equal(model, "@cf/google/gemma-4-26b-a4b-it");
-  assert.deepEqual(request.messages, messages);
-  assert.equal(result.response, "fallback");
-  assert.equal(result.provider, "cloudflare-workers-ai");
+  }), error => error.code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED");
+  assert.equal(workersCalled, false);
 });
 
 test("fails closed when a configured endpoint has no secret", async () => {
@@ -127,11 +161,13 @@ test("aggregates provider HTTP errors without exposing response bodies", async (
   );
 });
 
-test("reports whether any model provider is available", () => {
+test("reports whether an explicitly enabled model provider is available", () => {
   assert.equal(hasAstraModelProvider({}), false);
-  assert.equal(hasAstraModelProvider({ AI: { run() {} } }), true);
+  assert.equal(hasAstraModelProvider({ AI: { run() {} } }), false);
+  assert.equal(hasAstraModelProvider({ AI: { run() {} }, ASTRA_ALLOW_WORKERS_AI_FALLBACK: true }), true);
   assert.equal(hasAstraModelProvider({ ASTRA_LLM_API_URL: "https://models.example.test" }), true);
   assert.equal(hasAstraModelProvider({ ASTRA_LLM_FALLBACK_API_URL: "https://backup.example.test" }), true);
+  assert.equal(hasAstraModelProvider({ ASTRA_GROQ_API_KEY: "groq-secret" }), true);
 });
 
 test("exposes provider status without exposing endpoint credentials", () => {
@@ -140,6 +176,7 @@ test("exposes provider status without exposing endpoint credentials", () => {
     ASTRA_LLM_API_KEY: "never-expose-this",
     ASTRA_LLM_FALLBACK_API_URL: "https://backup.example.test",
     ASTRA_LLM_FALLBACK_API_KEY: "also-secret",
+    ASTRA_GROQ_API_KEY: "groq-secret",
     ASTRA_ALLOW_WORKERS_AI_FALLBACK: true,
     AI: { run() {} }
   });
@@ -148,12 +185,15 @@ test("exposes provider status without exposing endpoint credentials", () => {
     primaryCircuit: { state: "closed", cooldownSeconds: 0 },
     secondary: "configured",
     secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
+    groq: "configured",
+    groqCircuit: { state: "closed", cooldownSeconds: 0 },
     workersAi: "configured",
     workersAiFallbackEnabled: true,
     providerMode: "private-first"
   });
   assert.equal(JSON.stringify(status).includes("never-expose-this"), false);
   assert.equal(JSON.stringify(status).includes("secret-host"), false);
+  assert.equal(JSON.stringify(status).includes("groq-secret"), false);
 });
 
 test("streams private endpoint responses without buffering", async () => {
@@ -186,7 +226,7 @@ test("fails over to the secondary endpoint when the primary cannot start a strea
   const calls = [];
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"backup"}}]}\\n\\n'));
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"backup"}}]}\n\n'));
       controller.close();
     }
   });
@@ -209,7 +249,27 @@ test("fails over to the secondary endpoint when the primary cannot start a strea
   assert.match(await new Response(result).text(), /backup/);
 });
 
-test("preserves Workers AI streaming response bodies in legacy development mode", async () => {
+test("streams Groq responses without buffering", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"groq-stream"}}]}\n\n'));
+      controller.close();
+    }
+  });
+  const result = await runAstraModel({
+    env: { ASTRA_GROQ_API_KEY: "groq-secret" },
+    input: { messages, stream: true },
+    fetchImpl: async (url, options) => {
+      assert.equal(url, "https://api.groq.com/openai/v1/chat/completions");
+      assert.equal(JSON.parse(options.body).stream, true);
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  assert.equal(result instanceof ReadableStream, true);
+  assert.match(await new Response(result).text(), /groq-stream/);
+});
+
+test("preserves Workers AI streaming response bodies only after explicit opt-in", async () => {
   const stream = new ReadableStream({
     start(controller) {
       controller.enqueue(new TextEncoder().encode("worker-stream"));
@@ -217,13 +277,12 @@ test("preserves Workers AI streaming response bodies in legacy development mode"
     }
   });
   const result = await runAstraModel({
-    env: { AI: { run: async () => stream } },
+    env: { ASTRA_ALLOW_WORKERS_AI_FALLBACK: true, AI: { run: async () => stream } },
     input: { messages, stream: true }
   });
   assert.equal(result, stream);
   assert.equal(await new Response(result).text(), "worker-stream");
 });
-
 
 test("opens a provider circuit after repeated transient failures and skips it during cooldown", async () => {
   resetAstraProviderCircuits();
@@ -266,7 +325,6 @@ test("does not open a provider circuit for authentication errors", async () => {
   resetAstraProviderCircuits();
 });
 
-
 test("reports an open provider circuit without leaking endpoint configuration", async () => {
   resetAstraProviderCircuits();
   const env = {
@@ -283,4 +341,21 @@ test("reports an open provider circuit without leaking endpoint configuration", 
   assert.equal(JSON.stringify(status).includes("private-host"), false);
   assert.equal(JSON.stringify(status).includes("never-return-this"), false);
   resetAstraProviderCircuits();
+});
+
+test("opens Groq circuit on repeated rate limiting and skips it during cooldown", async () => {
+  let calls = 0;
+  const env = { ASTRA_GROQ_API_KEY: "groq-secret" };
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response("rate limited", { status: 429 });
+  };
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  }
+  assert.equal(calls, 2);
+  assert.equal(getAstraModelProviderStatus(env).groqCircuit.state, "open");
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.providerErrors[0].code === "ASTRA_PROVIDER_CIRCUIT_OPEN");
+  assert.equal(calls, 2);
 });
