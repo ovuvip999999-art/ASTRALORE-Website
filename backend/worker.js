@@ -1100,6 +1100,40 @@ export default {
       });
     }
 
+    if (requestUrl.pathname === "/ai/diagnostics") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view Neural Core diagnostics." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+
+      const supabaseConfigured = typeof env?.SUPABASE_URL === "string" &&
+        /^https:\/\//i.test(env.SUPABASE_URL) &&
+        typeof env?.SUPABASE_ANON_KEY === "string" &&
+        env.SUPABASE_ANON_KEY.length > 10;
+      return json({
+        apiVersion: "astra-neural-core-diagnostics-v1",
+        checkedAt: new Date().toISOString(),
+        scope: "configuration-only; live services not probed",
+        providers: getAstraModelProviderStatus(env),
+        capacityProtection: {
+          state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+          limits: ASTRA_AI_CAPACITY_LIMITS
+        },
+        inferenceQueue: {
+          state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+          limits: ASTRA_AI_INFERENCE_QUEUE
+        },
+        notes: [
+          "Provider circuit state is local to this Worker isolate.",
+          "Capacity and queue states describe configuration only; database and queue health were not probed.",
+          "No prompts, responses, endpoint URLs, or credentials are returned."
+        ]
+      }, 200, origin);
+    }
+
     const buildArtifactRoute = requestUrl.pathname.match(/^\/agent\/build-artifacts\/(\d+)\/(\d+)\/download$/);
     if (buildArtifactRoute) {
       if (request.method !== "GET") return json({error:"Method not allowed."},405,origin);
