@@ -133,6 +133,17 @@ export function inspectAndroidKotlinConsistency(files) {
   return issues;
 }
 
+export function normalizeAndroidTestResourceReferences(files) {
+  if (!Array.isArray(files)) return files;
+  return files.map(file => {
+    if (file?.path !== "app/src/test/java/com/astralore/generated/MainActivityTest.kt" ||
+        typeof file.content !== "string") return file;
+    // Android's content root is a framework-owned view ID, not an app resource.
+    // Tests should use it rather than assuming an app layout declares main_container.
+    return { ...file, content: file.content.replace(/\bR\.id\.main_container\b/g, "android.R.id.content") };
+  });
+}
+
 export function validateAndroidProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 5 || files.length > MAX_FILES) {
     throw validationError("INVALID_FILE_COUNT", "The project must contain between 5 and 30 source files.");
@@ -252,7 +263,7 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       ].join("\n");
     }
   }
-  const packageNormalizedFiles = normalizeAndroidKotlinPackages(parsed.files);
+  const packageNormalizedFiles = normalizeAndroidTestResourceReferences(normalizeAndroidKotlinPackages(parsed.files));
   const validated = validateAndroidProjectFiles(packageNormalizedFiles);
   return {
     ok: true,
