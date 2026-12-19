@@ -4,6 +4,10 @@ on:
   push:
     branches:
       - feature/astra-universal-execution-core
+      - feature/astra-project-diagnostics
+  pull_request:
+    branches:
+      - feature/astra-core-ai-memory
   workflow_dispatch:
 
 permissions:

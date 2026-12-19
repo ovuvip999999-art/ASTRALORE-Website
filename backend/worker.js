@@ -1217,8 +1217,30 @@ export default {
         });
         return json(result, result.ok ? 200 : 422, origin);
       } catch (error) {
-        console.error("ASTRA project creation failed", String(error?.message || error).slice(0, 160));
-        return json({ error: "ASTRA could not safely create this project. No generated code was executed." }, 503, origin);
+        const detail = String(error?.message || error || "unknown").slice(0, 240);
+        let diagnosticCode = "PROJECT_GENERATION_FAILED";
+        let userMessage = "ASTRA could not complete project generation. No project was saved and no generated code was executed.";
+        if (/JSON|unexpected|unterminated|property name|position \\d+/i.test(detail)) {
+          diagnosticCode = "GENERATOR_RETURNED_INVALID_JSON";
+          userMessage = "The AI generator returned an incomplete or invalid project manifest. Try a shorter request; no project was saved.";
+        } else if (/missing|required|must contain|must declare|must target|must expose|must use|invalid, duplicate|oversized/i.test(detail)) {
+          diagnosticCode = "PROJECT_VALIDATION_FAILED";
+          userMessage = "The generated project did not pass ASTRA's source-file validation. No project was saved.";
+        } else if (/inference|capacity|queue|slot|timeout|rate.?limit|429|503/i.test(detail)) {
+          diagnosticCode = "AI_CAPACITY_OR_INFERENCE_ERROR";
+          userMessage = "ASTRA's AI generation service is temporarily unavailable or at capacity. No project was saved; please retry shortly.";
+        } else if (/too large|limit|length/i.test(detail)) {
+          diagnosticCode = "GENERATOR_OUTPUT_LIMIT";
+          userMessage = "The generated project exceeded ASTRA's safe output limits. Try requesting a smaller first version.";
+        }
+        const diagnosticId = crypto.randomUUID();
+        console.error("ASTRA project creation failed", JSON.stringify({
+          diagnosticId, diagnosticCode, message: detail
+        }));
+        return json({
+          ok: false, error: userMessage, diagnosticCode, diagnosticId,
+          safety: "No generated code was executed."
+        }, 503, origin);
       }
     }
 
