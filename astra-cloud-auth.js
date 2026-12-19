@@ -39,9 +39,10 @@
     password.autocomplete = authenticated ? "off" : "current-password";
     if (user) email.value = user.email || "";
     if (authenticated && dialog.open) dialog.close();
-    if (!authenticated && !dialog.open && typeof dialog.showModal === "function") {
-      showStatus("Sign in or create an account before using ASTRA.");
-      dialog.showModal();
+    if (!authenticated && !dialog.open) {
+      // Keep the page's sign-in and read-only diagnostics controls reachable.
+      // The account dialog opens only when the user chooses SIGN IN.
+      showStatus("Sign in or create an account to use your cloud account features.");
     }
   }
 
