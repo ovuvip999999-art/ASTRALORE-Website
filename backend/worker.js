@@ -1188,7 +1188,9 @@ export default {
               };
 
               const runTextStage = async ({ system, user, maxTokens, stage }) => {
-                for (let attempt = 0; attempt < 2; attempt++) {
+                const maxAttempts = 4;
+                const retryDelaysMs = [1200, 2500, 5000];
+                for (let attempt = 0; attempt < maxAttempts; attempt++) {
                   let response;
                   try {
                     response = await runAstraAiWithInferenceSlot({
@@ -1196,22 +1198,31 @@ export default {
                       run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
                         messages: [
                           { role: "system", content: system },
-                          { role: "user", content: user + (attempt ? "\nReturn a shorter complete file. Do not stop mid-file." : "") }
+                          { role: "user", content: user + (attempt ? "\nRetry: return a shorter complete file. Do not stop mid-file." : "") }
                         ],
                         max_tokens: maxTokens, temperature: 0.1, stream: false,
                         chat_template_kwargs: { enable_thinking: false }
                       })
                     });
-                  } catch {
-                    if (attempt === 0) continue;
-                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this source file.");
+                  } catch (error) {
+                    console.warn("ASTRA Android source inference attempt failed", {
+                      stage,
+                      attempt: attempt + 1,
+                      errorName: String(error?.name || "Error").slice(0, 80),
+                      errorMessage: String(error?.message || "Unknown inference error").slice(0, 180)
+                    });
+                    if (attempt < maxAttempts - 1) {
+                      await new Promise(resolve => setTimeout(resolve, retryDelaysMs[attempt]));
+                      continue;
+                    }
+                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this source file after four attempts.");
                   }
                   let content = extractReply(response).trim();
                   const fenced = content.match(/^\`\`\`(?:[A-Za-z0-9_-]+)?\s*\n([\s\S]*?)\n\`\`\`\s*$/);
                   if (fenced) content = fenced[1].trim();
                   if (content && content.length <= 24000) return content;
                 }
-                throw stageFailure(stage, "INVALID_STAGE_TEXT", "The AI response did not contain one complete source file within the safe size limit after one retry.");
+                throw stageFailure(stage, "INVALID_STAGE_TEXT", "The AI response did not contain one complete source file within the safe size limit after four attempts.");
               };
 
               // Stage 1: plan app architecture; ASTRA owns the mandatory build/test file list.
