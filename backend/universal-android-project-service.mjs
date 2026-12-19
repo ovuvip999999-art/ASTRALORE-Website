@@ -9,6 +9,11 @@ const REQUIRED_FILES = [
   "app/src/main/java"
 ];
 
+function validationError(code, message) {
+  const error = new TypeError(message);
+  error.validationIssue = { code, message };
+  return error;
+}
 function validPath(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 300 &&
     /^[A-Za-z0-9._/-]+$/.test(value) &&
@@ -18,29 +23,29 @@ function validPath(value) {
 }
 function parseJsonObject(raw) {
   if (typeof raw !== "string" || raw.length > 1200000) {
-    throw new TypeError("The generated Android project response is invalid or too large.");
+    throw validationError("INVALID_GENERATOR_RESPONSE", "The generator response was missing, invalid, or exceeded the response-size limit.");
   }
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The Android project generator returned no JSON manifest.");
+  if (start < 0 || end <= start) throw validationError("MISSING_JSON_MANIFEST", "The generator did not return a JSON project manifest.");
   let parsed;
   try {
     parsed = JSON.parse(raw.slice(start, end + 1));
   } catch (error) {
     const detail = String(error?.message || error);
     if (end < raw.length - 1 || /unexpected end|unterminated|end of json/i.test(detail)) {
-      throw new Error("The Android project manifest was truncated before the JSON object was complete.");
+      throw validationError("TRUNCATED_JSON_MANIFEST", "The generated project manifest was incomplete.");
     }
-    throw new Error("The Android project generator returned malformed JSON: " + detail.slice(0, 160));
+    throw validationError("MALFORMED_JSON_MANIFEST", "The generated project manifest was not valid JSON.");
   }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new TypeError("The Android project manifest must be an object.");
+    throw validationError("INVALID_MANIFEST_SHAPE", "The project manifest must be a JSON object.");
   }
   return parsed;
 }
 export function validateAndroidProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 5 || files.length > MAX_FILES) {
-    throw new TypeError("The Android project must contain between 5 and 30 source files.");
+    throw validationError("INVALID_FILE_COUNT", "The project must contain between 5 and 30 source files.");
   }
   const seen = new Set();
   let totalCharacters = 0;
@@ -49,50 +54,50 @@ export function validateAndroidProjectFiles(files) {
         !validPath(file.path) || typeof file.content !== "string" ||
         !file.content.length || file.content.length > MAX_FILE_CHARS ||
         file.content.includes("\0") || seen.has(file.path)) {
-      throw new TypeError("The Android project contains an invalid, duplicate, empty, or oversized file.");
+      throw validationError("INVALID_SOURCE_FILE", "A source file has an invalid path, duplicate path, empty content, or exceeds the per-file limit.");
     }
     if (/\.(?:jar|apk|aab|keystore|jks|png|jpe?g|webp|gif)$/i.test(file.path)) {
-      throw new TypeError("Binary assets and signing credentials cannot be generated in the text manifest.");
+      throw validationError("DISALLOWED_BINARY_OR_SIGNING_FILE", "The manifest contains a binary asset or signing-credential file, which is not accepted.");
     }
     if (/^gradle\/wrapper\//i.test(file.path)) {
-      throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
+      throw validationError("DISALLOWED_GRADLE_WRAPPER", "Generated Gradle wrapper files are not accepted.");
     }
     if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|api[_-]?secret|api[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
-      throw new TypeError("The project appears to contain a hard-coded secret.");
+      throw validationError("POSSIBLE_HARDCODED_SECRET", "A source file appears to contain a hard-coded credential or secret.");
     }
     seen.add(file.path);
     totalCharacters += file.content.length;
     return { path: file.path, content: file.content };
   });
-  if (totalCharacters > MAX_TOTAL_CHARS) throw new TypeError("The Android project exceeds the total source limit.");
+  if (totalCharacters > MAX_TOTAL_CHARS) throw validationError("TOTAL_SOURCE_LIMIT_EXCEEDED", "The project exceeds the total source-character limit.");
   for (const required of REQUIRED_FILES.slice(0, 4)) {
-    if (!seen.has(required)) throw new TypeError("The Android project is missing required build file: " + required);
+    if (!seen.has(required)) throw validationError("MISSING_REQUIRED_BUILD_FILE", "A required Gradle or Android build file is missing: " + required);
   }
   if (!normalized.some(file => file.path.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"))) {
-    throw new TypeError("The Android project is missing its Kotlin MainActivity.");
+    throw validationError("MISSING_MAIN_ACTIVITY", "The project is missing app/src/main/java/.../MainActivity.kt.");
   }
   if (!normalized.some(file => file.path.startsWith("app/src/test/java/") && file.path.endsWith("Test.kt"))) {
-    throw new TypeError("The Android project is missing a Kotlin unit test.");
+    throw validationError("MISSING_KOTLIN_UNIT_TEST", "The project is missing a Kotlin unit test under app/src/test/java/.");
   }
   const rootGradle = normalized.find(file => file.path === "build.gradle.kts")?.content || "";
   if (!rootGradle.includes('id("com.android.application") version "8.7.3"') ||
       !rootGradle.includes('id("org.jetbrains.kotlin.android") version "2.0.21"')) {
-    throw new TypeError("The Android project must use the pinned Android Gradle Plugin and Kotlin versions.");
+    throw validationError("UNSUPPORTED_BUILD_PLUGIN_VERSIONS", "The root Gradle file must declare the pinned Android Gradle Plugin 8.7.3 and Kotlin 2.0.21 versions.");
   }
   const appGradle = normalized.find(file => file.path === "app/build.gradle.kts")?.content || "";
   if (!/compileSdk\s*=\s*35/.test(appGradle) || !/minSdk\s*=\s*23/.test(appGradle)) {
-    throw new TypeError("The Android project must target the pinned Android SDK configuration.");
+    throw validationError("UNSUPPORTED_ANDROID_SDK_CONFIGURATION", "The app Gradle file must set compileSdk 35 and minSdk 23.");
   }
   if (!/testImplementation\s*\(?\s*["']junit:junit:4\.13\.2/.test(appGradle)) {
-    throw new TypeError("The Android project must declare the pinned JUnit unit-test dependency.");
+    throw validationError("MISSING_JUNIT_DEPENDENCY", "The app Gradle file must declare JUnit 4.13.2 as a test dependency.");
   }
   const manifest = normalized.find(file => file.path === "app/src/main/AndroidManifest.xml")?.content || "";
   if (!manifest.includes("android:exported=\"true\"") || !manifest.includes("android.intent.action.MAIN") ||
       !manifest.includes("android.intent.category.LAUNCHER")) {
-    throw new TypeError("The Android manifest must expose a valid launcher activity.");
+    throw validationError("INVALID_LAUNCHER_ACTIVITY", "AndroidManifest.xml must declare an exported MAIN/LAUNCHER activity.");
   }
   if (!normalized.some(file => file.path.startsWith("app/src/main/res/values/") && file.path.endsWith("strings.xml"))) {
-    throw new TypeError("The Android project is missing its application strings resource.");
+    throw validationError("MISSING_STRINGS_RESOURCE", "The project is missing app/src/main/res/values/strings.xml.");
   }
   return {
     files: normalized,
