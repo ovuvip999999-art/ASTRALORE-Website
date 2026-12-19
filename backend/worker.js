@@ -1386,7 +1386,7 @@ export default {
         for (const tool of registry.describe({ includeDisabled: true })) {
           if (!available.some(item => item.id === tool.id)) registry.setEnabled(tool.id, false);
         }
-        if (!env.AI) return json({ error: "ASTRA's project planner is unavailable. No project was created." }, 503, origin);
+        if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's project planner is unavailable. No project was created." }, 503, origin);
         const result = await createStaticProjectArtifact({
           request: projectRequest,
           context: { userId: user.id },
@@ -1563,7 +1563,7 @@ export default {
         if (!diagnostics.available || !diagnostics.logs) {
           return json({ error: "The failed build did not provide usable diagnostics. ASTRA cannot safely propose a repair." }, 422, origin);
         }
-        if (!env.AI) return json({ error: "ASTRA's repair model is unavailable. The original project remains unchanged." }, 503, origin);
+        if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's repair model is unavailable. The original project remains unchanged." }, 503, origin);
         const repaired = await createAndroidProjectProposal({
           request: message,
           generateProject: async () => {
@@ -1771,7 +1771,7 @@ export default {
         const availableActions = registry.describe();
         if (!availableActions.length) return json({ handled: false }, 200, origin);
         const connectedAccountEmail = typeof connectedAccount?.account_label === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(connectedAccount.account_label.trim()) ? connectedAccount.account_label.trim() : "";
-        if (!env.AI) return json({ handled: true, reply: "ASTRA's action-planning service is temporarily unavailable. No connected-app action was executed." }, 503, origin);
+        if (!hasAstraModelProvider(env)) return json({ handled: true, reply: "ASTRA's action-planning service is temporarily unavailable. No connected-app action was executed." }, 503, origin);
         const catalog = availableActions.map(({ id, appId, name, description, inputDescription, sideEffect, permissions }) => ({ id, appId, name, description, input: inputDescription, sideEffect, permissions }));
         const deterministicPlan = createDeterministicGitHubIssuePlan(message, registry);
         let requestedSteps;
@@ -2474,7 +2474,7 @@ export default {
       }
     }
 
-    if (!env.AI) return json({ error: "ASTRA's free AI service is not enabled on this Worker yet." }, 503, origin);
+    if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's free AI service is not enabled on this Worker yet." }, 503, origin);
 
     const messageReferencesDocument = /\\b(?:file|document|attachment|uploaded|spreadsheet|pdf|docx|csv|txt|markdown|worksheet|code in|this code|that code)\\b/i.test(message);
     const browserHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
