@@ -69,3 +69,31 @@ test("rejects an upload that would overwrite an existing repository file", async
   }), /overwrite existing files/);
   assert.equal(calls.some(call => call.url.endsWith("/git/blobs")), false);
 });
+
+
+test("allows an atomic repair commit to update existing project files only", async () => {
+  const { fetchImpl, calls } = fakeFetch({ collision: true });
+  const result = await commitGitHubProjectFiles({
+    accessToken: "x".repeat(32), repositoryFullName: "owner/repo",
+    branch: "feature/generated-demo", projectPath: "demo",
+    files: [{ path: "index.html", content: "<h1>repaired</h1>" }],
+    allowOverwrite: true,
+    commitMessage: "ASTRA: repair generated project",
+    fetchImpl
+  });
+  assert.equal(result.status, "project_committed");
+  const commitCall = calls.find(call => call.url.endsWith("/git/commits"));
+  assert.equal(commitCall.body.message, "ASTRA: repair generated project");
+});
+
+test("repair commits cannot add new paths", async () => {
+  const { fetchImpl, calls } = fakeFetch({ collision: false });
+  await assert.rejects(() => commitGitHubProjectFiles({
+    accessToken: "x".repeat(32), repositoryFullName: "owner/repo",
+    branch: "feature/generated-demo", projectPath: "demo",
+    files: [{ path: "new-file.txt", content: "not allowed in repair" }],
+    allowOverwrite: true,
+    fetchImpl
+  }), /existing project files only/);
+  assert.equal(calls.some(call => call.url.endsWith("/git/blobs")), false);
+});
