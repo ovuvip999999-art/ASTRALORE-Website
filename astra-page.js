@@ -2323,6 +2323,18 @@
       else if(result.ok)p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Verify the results in the connected apps.";
       else {const failed=result.results?.find(item=>!item.ok);p.textContent="ASTRA stopped safely: "+(failed?.error||"a plan step did not complete")+". Later steps were not run.";}
       card.appendChild(p);
+      if(result?.ok&&Array.isArray(result.results)&&typeof window.ASTRA?.downloadBuildArtifact==="function"){
+        result.results.forEach(item=>{
+          const output=item?.output;
+          if(item?.action!=="github_list_build_artifacts"||!Array.isArray(output?.artifacts))return;
+          output.artifacts.filter(artifact=>artifact&&artifact.expired!==true&&Number.isSafeInteger(artifact.id)&&typeof artifact.downloadPath==="string").forEach(artifact=>{
+            const button=document.createElement("button");button.type="button";button.textContent="DOWNLOAD · "+String(artifact.name||"BUILD ARTIFACT").slice(0,80);
+            button.style.cssText="display:block;margin-top:8px;padding:9px 12px;border-radius:8px;cursor:pointer";
+            button.addEventListener("click",async()=>{button.disabled=true;button.textContent="PREPARING DOWNLOAD…";try{await window.ASTRA.downloadBuildArtifact({repositoryFullName:output.repository,runId:output.runId,artifactId:artifact.id,downloadPath:artifact.downloadPath,fileName:artifact.name});button.textContent="DOWNLOAD STARTED";}catch(error){button.disabled=false;button.textContent="DOWNLOAD FAILED · RETRY";const note=document.createElement("p");note.textContent=error.message||"Artifact download failed.";card.appendChild(note);}});
+            card.appendChild(button);
+          });
+        });
+      }
     }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved plan failed. Check Connected Apps for status.";card.appendChild(p);});
   }
 
@@ -3631,9 +3643,19 @@
       const list = document.createElement("div");
       list.className = "astra-plugin-permissions";
       for (const item of connector.actions || []) {
-        const row = document.createElement("span");
-        row.className = "astra-marketplace-no-permissions";
-        row.textContent = (item.enabled ? "Enabled · " : "Disabled · ") + item.name + (item.sideEffect ? " · approval required" : "");
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:6px 0";
+        const label = document.createElement("span");
+        label.className = "astra-marketplace-no-permissions";
+        label.textContent = item.name + (item.sideEffect ? " · approval required" : "");
+        const toggle = document.createElement("button");
+        toggle.type = "button";
+        toggle.className = "astra-plugin-save";
+        toggle.dataset.agentActionToggle = item.id;
+        toggle.dataset.connectorId = connector.id;
+        toggle.textContent = item.enabled ? "DISABLE" : "ENABLE";
+        toggle.setAttribute("aria-label", (item.enabled ? "Disable " : "Enable ") + item.name);
+        row.append(label,toggle);
         list.appendChild(row);
       }
       if (!list.childElementCount) {
@@ -3702,6 +3724,29 @@
   connectedSearch?.addEventListener("input", () => renderConnectedConnectorCatalog(connectedConnectorCatalog));
   if (connectedAppsRefresh) connectedAppsRefresh.addEventListener("click", refreshConnectedApps);
   if (connectedAppsList) connectedAppsList.addEventListener("click", async event => {
+    const actionToggle = event.target.closest("[data-agent-action-toggle]");
+    if (actionToggle) {
+      const actionId = actionToggle.dataset.agentActionToggle;
+      const providerId = actionToggle.dataset.connectorId;
+      const connector = connectedConnectorCatalog.find(item=>item.id===providerId);
+      const action = connector?.actions?.find(item=>item.id===actionId);
+      if (!action || !/^[a-z][a-z0-9_]{1,47}$/.test(actionId || "")) return;
+      actionToggle.disabled = true;
+      try {
+        const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+        const token = session?.data?.session?.access_token;
+        if (!token) throw new Error("Sign in to manage connected-app permissions.");
+        const response = await fetch(new URL("/plugins",API_URL).href,{method:"POST",headers:{"Accept":"application/json","Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({toolId:action.id,enabled:!action.enabled,grantedPermissions:action.enabled?[]:action.permissions})});
+        const payload = await response.json().catch(()=>({}));
+        if (!response.ok) throw new Error(payload.error||"Could not update this action permission.");
+        await refreshConnectedApps();
+        if (connectedAppsStatus) connectedAppsStatus.textContent = (action.enabled?"ACTION DISABLED · ":"ACTION ENABLED · ")+action.name;
+      } catch(error) {
+        if (connectedAppsStatus) connectedAppsStatus.textContent = error.message||"ACTION PERMISSION UPDATE FAILED";
+        actionToggle.disabled = false;
+      }
+      return;
+    }
     const button = event.target.closest("[data-connector-action]");
     if (!button) return;
     const provider = button.dataset.connectorId;

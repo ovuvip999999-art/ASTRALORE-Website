@@ -113,3 +113,19 @@ test("captures sanitized HTML 403 edge diagnostics without scripts or secrets",a
   return error.code==="GITHUB_API_FORBIDDEN_GENERIC";
  });
 });
+
+test("dispatches only allowlisted GitHub Actions workflows from feature branches",async()=>{
+ const {dispatchGitHubBuild}=await import("./github-oauth.mjs");
+ let call;
+ const result=await dispatchGitHubBuild({accessToken:token,repositoryFullName:"owner/private",target:"android",ref:"feature/demo",projectPath:"android",fetchImpl:async(url,init)=>{call={url:String(url),init};return new Response(null,{status:204});}});
+ assert.equal(result.status,"build_dispatched");assert.match(call.url,/astra-android-build.yml\/dispatches$/);
+ assert.equal(call.init.method,"POST");assert.deepEqual(JSON.parse(call.init.body),{ref:"feature/demo",inputs:{ref:"feature/demo",project_path:"android"}});
+ await assert.rejects(()=>dispatchGitHubBuild({accessToken:token,repositoryFullName:"owner/private",target:"android",ref:"main",projectPath:"android",fetchImpl:async()=>new Response(null,{status:204})}),/invalid/i);
+});
+test("lists build runs and exposes artifact metadata without leaking signed download URLs",async()=>{
+ const {listGitHubBuildRuns,listGitHubBuildArtifacts}=await import("./github-oauth.mjs");
+ const runs=await listGitHubBuildRuns({accessToken:token,repositoryFullName:"owner/private",target:"node",ref:"feature/demo",fetchImpl:async url=>{assert.match(String(url),/astra-node-build.yml\/runs/);return response({workflow_runs:[{id:22,status:"completed",conclusion:"success",head_branch:"feature/demo",html_url:"https://github.com/owner/private/actions/runs/22"}]});}});
+ assert.equal(runs.runs[0].id,22);assert.equal(runs.runs[0].conclusion,"success");
+ const artifacts=await listGitHubBuildArtifacts({accessToken:token,repositoryFullName:"owner/private",runId:22,fetchImpl:async url=>{assert.match(String(url),/actions\/runs\/22\/artifacts/);return response({artifacts:[{id:9,name:"astra-node-build",size_in_bytes:100,expired:false,expires_at:"2026-12-22T00:00:00Z"}]});}});
+ assert.equal(artifacts.artifacts[0].id,9);assert.match(artifacts.artifacts[0].downloadPageUrl,/actions\/runs\/22$/);
+});

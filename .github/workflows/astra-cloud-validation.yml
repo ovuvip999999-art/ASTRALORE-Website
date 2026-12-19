@@ -103,6 +103,9 @@ jobs:
           node --check backend/plugin-management.mjs
           node --check backend/connected-apps.mjs
           node --check backend/google-oauth.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
+          node --check astra-agent-approval.js
           node --check backend/google-api.mjs
           node --check backend/local-tools.mjs
           node --check backend/web-search.mjs

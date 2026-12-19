@@ -242,6 +242,60 @@ export async function updateGitHubFile({accessToken,repositoryFullName,path,cont
   return {status:"file_updated",repository:repo,path:file,branch,commitSha:data.commit.sha,url:safeText(data.content.html_url,500)};
 }
 
+
+const BUILD_WORKFLOWS = Object.freeze({
+  node: "astra-node-build.yml",
+  android: "astra-android-build.yml",
+  windows: "astra-windows-desktop-build.yml"
+});
+function validBuildRef(value) {
+  return typeof value==="string" && value.length<=240 &&
+    /^[A-Za-z0-9._/-]+$/.test(value) && !["main","master"].includes(value) &&
+    !value.startsWith("/") && !value.endsWith("/") && !value.includes("..") && !value.includes("//");
+}
+function validBuildPath(value) {
+  return typeof value==="string" && value.length>0 && value.length<=300 &&
+    /^[A-Za-z0-9._/-]+$/.test(value) && !value.startsWith("/") &&
+    !value.endsWith("/") && !value.includes("..") && !value.includes("//");
+}
+export async function dispatchGitHubBuild({accessToken,repositoryFullName,target,ref,projectPath,fetchImpl=fetch,signal}) {
+  const repo=repository(repositoryFullName), workflow=BUILD_WORKFLOWS[target];
+  if(!validToken(accessToken)||!repo||!workflow||!validBuildRef(ref)||!validBuildPath(projectPath))
+    throw new Error("Build dispatch details are invalid. Use a feature branch and a safe project path.");
+  const endpoint=API+"/repos/"+repo+"/actions/workflows/"+workflow+"/dispatches";
+  const response=await fetchImpl(endpoint,{method:"POST",headers:headers(accessToken,{"Content-Type":"application/json"}),body:JSON.stringify({ref,inputs:{ref,project_path:projectPath}}),...(signal?{signal}:{})});
+  if(response.status!==204) {
+    const raw=await response.text().catch(()=>"");
+    const error=new Error("GitHub did not accept the build workflow dispatch.");
+    error.httpStatus=response.status;
+    error.code=response.status===403||response.status===404?"GITHUB_ACTIONS_PERMISSION_REQUIRED":"GITHUB_BUILD_DISPATCH_FAILED";
+    error.detail=safeText(raw,240);
+    throw error;
+  }
+  return {status:"build_dispatched",repository:repo,target,workflow,ref,projectPath,runLookupUrl:"https://github.com/"+repo+"/actions/workflows/"+workflow};
+}
+export async function listGitHubBuildRuns({accessToken,repositoryFullName,target,ref,fetchImpl=fetch,signal,perPage=5}) {
+  const repo=repository(repositoryFullName),workflow=BUILD_WORKFLOWS[target];
+  if(!validToken(accessToken)||!repo||!workflow||!validBuildRef(ref)) throw new Error("Build run lookup details are invalid.");
+  const url=API+"/repos/"+repo+"/actions/workflows/"+workflow+"/runs?"+new URLSearchParams({branch:ref,event:"workflow_dispatch",per_page:String(Math.min(Math.max(perPage||5,1),10))});
+  const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
+  return {repository:repo,target,workflow,runs:(Array.isArray(data.workflow_runs)?data.workflow_runs:[]).map(run=>({
+    id:run.id,status:safeText(run.status,30),conclusion:safeText(run.conclusion,30),name:safeText(run.name,120),
+    headBranch:safeText(run.head_branch,240),createdAt:safeText(run.created_at,40),updatedAt:safeText(run.updated_at,40),
+    htmlUrl:safeText(run.html_url,500),runNumber:run.run_number
+  }))};
+}
+export async function listGitHubBuildArtifacts({accessToken,repositoryFullName,runId,fetchImpl=fetch,signal}) {
+  const repo=repository(repositoryFullName);
+  if(!validToken(accessToken)||!repo||!Number.isSafeInteger(runId)||runId<1) throw new Error("Build artifact lookup details are invalid.");
+  const data=await fetchImpl(API+"/repos/"+repo+"/actions/runs/"+runId+"/artifacts?per_page=20",{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
+  return {repository:repo,runId,artifacts:(Array.isArray(data.artifacts)?data.artifacts:[]).map(item=>({
+    id:item.id,name:safeText(item.name,120),sizeInBytes:Number.isSafeInteger(item.size_in_bytes)?item.size_in_bytes:0,
+    expired:item.expired===true,expiresAt:safeText(item.expires_at,40),
+    downloadPageUrl:"https://github.com/"+repo+"/actions/runs/"+runId,downloadPath:"/agent/build-artifacts/"+runId+"/"+item.id+"/download?repository="+encodeURIComponent(repo)
+  }))};
+}
+
 export async function revokeGitHubToken({clientId,clientSecret,accessToken,fetchImpl=fetch}) {
  if(typeof clientId!=="string"||!clientId||typeof clientSecret!=="string"||!clientSecret||!validToken(accessToken))throw new Error("GitHub revocation configuration or token is invalid.");
  const basic=btoa(clientId+":"+clientSecret);
