@@ -44,7 +44,7 @@ test("generates a proposal only after manifest validation", async () => {
   });
   assert.equal(proposal.ok, true);
   assert.equal(proposal.execution, "awaiting-explicit-build-approval");
-  assert.equal(proposal.artifact.files.length, 6);
+  assert.equal(proposal.artifact.files.length, 7);
 });
 
 test("rejects malformed generator output", async () => {
