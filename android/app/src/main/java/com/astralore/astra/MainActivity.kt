@@ -54,7 +54,7 @@ class MainActivity : Activity() {
         private const val STORAGE_PREFS = "astra_storage_bank"
         private const val STORAGE_TREE_URI = "tree_uri"
         private const val STORAGE_MAX_FILE_BYTES = 70_000_000L
-        private const val ASTRA_ORIGIN = "https://feature-astra-creative-skill.astralore-aeb.pages.dev"
+        private const val ASTRA_ORIGIN = "https://feature-astra-core-ai-memory.astralore-aeb.pages.dev"
     }
 
     @SuppressLint("SetJavaScriptEnabled")
