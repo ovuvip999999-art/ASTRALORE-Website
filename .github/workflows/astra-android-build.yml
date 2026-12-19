@@ -69,7 +69,7 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon --stacktrace assembleDebug
           mkdir -p "$RUNNER_TEMP/astra-output"
-          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp --parents {} "$RUNNER_TEMP/astra-output/" \\;
+          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp --parents {} "$RUNNER_TEMP/astra-output/" \;
           test -n "$(find "$RUNNER_TEMP/astra-output" -name '*.apk' -print -quit)"
       - uses: actions/upload-artifact@v4
         with:
