@@ -2286,6 +2286,28 @@
   }
 
   async function requestChatAgentPlan(message) {
+    const staticProjectIntent = /\\b(create|make|build|generate|write)\\b/i.test(message) &&
+      /\\b(website|web site|webpage|web page|landing page|static site|html page|frontend)\\b/i.test(message);
+    if (staticProjectIntent) {
+      const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+      const token = session?.data?.session?.access_token;
+      if (!token) return { handled: true, reply: "Sign in before asking ASTRA to create a downloadable project." };
+      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/create-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ message: String(message || "").slice(0, 4000) })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok !== true) {
+        return { handled: true, reply: result.error || "ASTRA could not safely create this static project. No generated code was executed." };
+      }
+      const count = result.artifact?.summary?.fileCount || 0;
+      return {
+        handled: true,
+        reply: "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
+        projectArtifact: result.artifact
+      };
+    }
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-6,-1);
@@ -2607,6 +2629,36 @@
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
       if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
+      if(data.projectArtifact && Array.isArray(data.projectArtifact.files)) {
+        const content = answerBubble.querySelector(".astra-message-content") || answerBubble;
+        const section = document.createElement("section");
+        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
+        const heading = document.createElement("strong");
+        heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
+        section.appendChild(heading);
+        for (const file of data.projectArtifact.files) {
+          if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
+          const row = document.createElement("p");
+          row.style.cssText = "margin:8px 0;font-size:13px";
+          const link = document.createElement("a");
+          const blob = new Blob([file.content], { type: "text/plain;charset=utf-8" });
+          const objectUrl = URL.createObjectURL(blob);
+          link.href = objectUrl;
+          link.download = file.path.split("/").pop() || "project-file.txt";
+          link.textContent = "Download " + file.path;
+          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 30000), { once: true });
+          row.appendChild(link);
+          section.appendChild(row);
+        }
+        if (Array.isArray(data.projectArtifact.warnings) && data.projectArtifact.warnings.length) {
+          const warning = document.createElement("p");
+          warning.textContent = "Static validation warnings: " + data.projectArtifact.warnings.length + ". Check local file references before using the site.";
+          warning.style.cssText = "font-size:12px;opacity:.8";
+          section.appendChild(warning);
+        }
+        content.appendChild(section);
+      }
       const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
       answerBubble.dataset.astraLogId = logId;
       saveAstraLog({
