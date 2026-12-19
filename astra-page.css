@@ -865,7 +865,8 @@ html, body { height:100%; overflow:hidden; }
 .topbar-actions .memory-open-button { padding:9px 12px; font-size:9px; white-space:nowrap; }
 .danger-action { border-color:rgba(226,139,157,.4)!important; color:#efb0bd!important; }
 .danger-action:hover { background:rgba(190,72,100,.18)!important; }
-.astra-auth-required .astra-app { filter:blur(2px); pointer-events:none; user-select:none; }
+/* Signed-out users can still use the interface; gated actions prompt for sign-in. */
+.astra-auth-required .astra-app { filter:none; pointer-events:auto; user-select:auto; }
 .astra-auth-required .astra-memory-dialog[open] { pointer-events:auto; }
 .astra-auth-required .astra-memory-dialog[open]::backdrop { background:rgba(3,4,14,.88); backdrop-filter:blur(10px); }
 .astra-auth-form button:focus-visible,.memory-open-button:focus-visible,.astra-composer button:focus-visible { outline:2px solid #c6b4ff; outline-offset:3px; }
