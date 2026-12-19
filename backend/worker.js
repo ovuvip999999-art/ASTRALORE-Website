@@ -1159,7 +1159,7 @@ export default {
                 return error;
               };
               const classifyInferenceFailure = error => {
-                const code = String(error?.code || "");
+                const code = String(error?.code || error?.cause?.code || "");
                 const status = Number(error?.status || error?.statusCode || 0);
                 if (code.startsWith("INFERENCE_QUEUE")) {
                   if (status === 404) return { code: "INFERENCE_QUEUE_RPC_MISSING", message: "The preview Supabase database returned HTTP 404 for an ASTRA inference-queue RPC. The preview queue migration or RPC name is missing." };
@@ -1167,10 +1167,14 @@ export default {
                   if (status === 429) return { code: "INFERENCE_QUEUE_RATE_LIMITED", message: "Preview Supabase rate-limited the ASTRA inference queue (HTTP 429)." };
                   return { code: "INFERENCE_QUEUE_UNAVAILABLE", message: "ASTRA could not reach its preview Supabase inference queue" + (status ? " (HTTP " + status + ")" : "") + "." };
                 }
-                if (status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_CAPACITY", message: "Cloudflare Workers AI is temporarily at capacity. ASTRA will retry; no project files were saved." };
+                if (code === "3036") return { code: "WORKERS_AI_DAILY_QUOTA_EXHAUSTED", message: "The Cloudflare Workers AI free daily allocation has been used. ASTRA can resume when the allowance resets; no paid upgrade is required for this code change." };
+                if (code === "3040" || status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_CAPACITY", message: "Cloudflare Workers AI is temporarily at capacity. ASTRA will retry; no project files were saved." };
+                if (code === "5035") return { code: "WORKERS_AI_PLAN_RESTRICTION", message: "Cloudflare reports that the selected AI model requires a Workers Paid plan. ASTRA will not switch to a paid service automatically." };
+                if (code === "5028" || status === 410) return { code: "WORKERS_AI_MODEL_DEPRECATED", message: "Cloudflare reports that the configured Workers AI model has been deprecated." };
+                if (code === "5007" || code === "3042" || status === 404) return { code: "WORKERS_AI_MODEL_INVALID", message: "Cloudflare could not find the configured Workers AI model. Verify the model identifier in the preview Worker." };
                 if (status === 403) return { code: "WORKERS_AI_ACCESS_DENIED", message: "Cloudflare Workers AI rejected this model request (HTTP 403). Check the preview AI binding and account access." };
-                if (status === 404 || status === 410) return { code: "WORKERS_AI_MODEL_UNAVAILABLE", message: "The configured Cloudflare Workers AI model was not found or is unavailable (HTTP " + status + ")." };
-                return { code: "WORKERS_AI_INFERENCE_FAILED", message: "Cloudflare Workers AI did not complete the request" + (status ? " (HTTP " + status + ")" : "") + ". Check the preview AI binding and model response." };
+                if (status === 408 || code === "3007" || code === "3008") return { code: "WORKERS_AI_TIMEOUT", message: "Cloudflare Workers AI timed out or aborted the model request. No project files were saved." };
+                return { code: "WORKERS_AI_INFERENCE_FAILED", message: "Cloudflare Workers AI did not complete the request" + (status ? " (HTTP " + status + ")" : code ? " (provider code " + code + ")" : "") + ". Check the preview AI binding and model response." };
               };
               const runJsonStage = async ({ system, user, maxTokens, stage }) => {
                 let parsed = null;
