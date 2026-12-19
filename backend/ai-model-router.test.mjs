@@ -72,7 +72,7 @@ test("reports whether any model provider is available", () => {
 });
 
 test("preserves OpenAI-compatible SSE streams from the private model endpoint", async () => {
-  const streamText = 'data: {"choices":[{"delta":{"content":"ASTRA"}}]}\\n\\ndata: [DONE]\\n\\n';
+  const streamText = 'data: {"choices":[{"delta":{"content":"ASTRA"}}]}\n\ndata: [DONE]\n\n';
   const result = await runAstraModel({
     env: {
       ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions",
