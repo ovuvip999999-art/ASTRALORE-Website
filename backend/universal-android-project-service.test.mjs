@@ -111,7 +111,8 @@ test("leaves third-party and Android imports unchanged during package normalizat
   assert.match(normalized[4].content, /import android\.os\.Bundle/);
   assert.match(normalized[4].content, /import androidx\.appcompat\.app\.AppCompatActivity/);
 });
-\n
+
+
 test("rejects duplicate app declarations, invalid Kotlin modifiers and manual Android R classes", () => {
   const duplicate = validFiles();
   duplicate.push({ path: "app/src/main/java/com/astra/fitness/Models.kt", content: "package com.astra.fitness\ndata class Workout(val id: String)" });
