@@ -47,7 +47,12 @@ jobs:
           $candidate = Join-Path $env:GITHUB_WORKSPACE $env:PROJECT_PATH
           $resolved = (Resolve-Path -LiteralPath $candidate).Path
           if (-not $resolved.StartsWith($env:GITHUB_WORKSPACE, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Project path escaped workspace.' }
-          $project = Get-ChildItem -LiteralPath $resolved -File -Include *.sln,*.csproj | Select-Object -First 1
+          if (Test-Path -LiteralPath $resolved -PathType Leaf) {
+            $project = Get-Item -LiteralPath $resolved
+            if ($project.Extension -notin @('.sln','.csproj')) { throw 'Project file must be a .sln or .csproj.' }
+          } else {
+            $project = Get-ChildItem -LiteralPath $resolved -File | Where-Object { $_.Extension -in @('.sln','.csproj') } | Select-Object -First 1
+          }
           if (-not $project) { throw 'No .sln or .csproj found at project path.' }
           dotnet publish $project.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "$env:RUNNER_TEMP\astra-output"
           if (-not (Get-ChildItem "$env:RUNNER_TEMP\astra-output" -File)) { throw 'Publish output is empty.' }
