@@ -262,3 +262,31 @@ test("preserves safe provider diagnostics when an action handler fails", async (
     httpStatus: 403
   });
 });
+
+
+test("preserves provider diagnostics through the complete plan executor", async () => {
+  const registry = createAgentActionRegistry({ timeoutMs: 1000 });
+  registry.register({
+    id: "github_read_file", appId: "github", name: "Read GitHub file",
+    description: "Reads a repository file.", permissions: ["account.read", "network.read"],
+    enabled: true, sideEffect: false, connectionRequired: true, outputClassification: "private",
+    validateInput: input => input && input.path === "package.json" ? { path: input.path } : null,
+    handler: async () => {
+      const error = new Error("GitHub API request failed.");
+      error.code = "GITHUB_API_HTTP_404";
+      error.httpStatus = 404;
+      throw error;
+    }
+  });
+  const result = await executeAgentPlan({ steps: [
+    { action: "github_read_file", input: { path: "package.json" } }
+  ] }, registry, {
+    connectedApps: ["github"],
+    permissionsForAction: () => ["account.read", "network.read"]
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.results[0].diagnostic, {
+    code: "GITHUB_API_HTTP_404",
+    httpStatus: 404
+  });
+});
