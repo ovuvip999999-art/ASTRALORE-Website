@@ -140,7 +140,7 @@ export function normalizeAndroidTestResourceReferences(files) {
         typeof file.content !== "string") return file;
     // Android's content root is a framework-owned view ID, not an app resource.
     // Tests should use it rather than assuming an app layout declares main_container.
-    return { ...file, content: file.content.replace(/\\bR\\.id\\.main_container\\b/g, "android.R.id.content") };
+    return { ...file, content: file.content.replace(/\bR\.id\.main_container\b/g, "android.R.id.content") };
   });
 }
 
