@@ -204,3 +204,18 @@ test("fails over to the secondary endpoint when the primary cannot start a strea
   assert.equal(result instanceof ReadableStream, true);
   assert.match(await new Response(result).text(), /backup/);
 });
+
+test("preserves Workers AI streaming response bodies in legacy development mode", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("worker-stream"));
+      controller.close();
+    }
+  });
+  const result = await runAstraModel({
+    env: { AI: { run: async () => stream } },
+    input: { messages, stream: true }
+  });
+  assert.equal(result, stream);
+  assert.equal(await new Response(result).text(), "worker-stream");
+});
