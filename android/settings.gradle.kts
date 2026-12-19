@@ -15,4 +15,5 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "ASTRA"
-include(":app")
+include(":app", ":battleground")
+project(":battleground").projectDir = file("../battleground")
