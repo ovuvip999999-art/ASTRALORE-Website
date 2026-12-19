@@ -2353,7 +2353,7 @@
         reply: "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
         projectArtifact: result.artifact,
         buildProposal: result.buildProposal || null,
-        projectRequest: String(message || "").slice(0, 4000)
+        projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
       };
     }
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
