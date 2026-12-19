@@ -1154,8 +1154,23 @@ export default {
             generateProject: async ({ request: userRequest }) => {
               const stageFailure = (stage, code, message) => {
                 const error = new Error(message);
+                error.code = code;
                 error.generationDiagnostic = { stage, code, message };
                 return error;
+              };
+              const classifyInferenceFailure = error => {
+                const code = String(error?.code || "");
+                const status = Number(error?.status || error?.statusCode || 0);
+                if (code.startsWith("INFERENCE_QUEUE")) {
+                  if (status === 404) return { code: "INFERENCE_QUEUE_RPC_MISSING", message: "The preview Supabase database returned HTTP 404 for an ASTRA inference-queue RPC. The preview queue migration or RPC name is missing." };
+                  if (status === 401 || status === 403) return { code: "INFERENCE_QUEUE_PERMISSION_DENIED", message: "Preview Supabase rejected the ASTRA inference-queue RPC (HTTP " + status + "). Check preview database grants and the signed-in session." };
+                  if (status === 429) return { code: "INFERENCE_QUEUE_RATE_LIMITED", message: "Preview Supabase rate-limited the ASTRA inference queue (HTTP 429)." };
+                  return { code: "INFERENCE_QUEUE_UNAVAILABLE", message: "ASTRA could not reach its preview Supabase inference queue" + (status ? " (HTTP " + status + ")" : "") + "." };
+                }
+                if (status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_CAPACITY", message: "Cloudflare Workers AI is temporarily at capacity. ASTRA will retry; no project files were saved." };
+                if (status === 403) return { code: "WORKERS_AI_ACCESS_DENIED", message: "Cloudflare Workers AI rejected this model request (HTTP 403). Check the preview AI binding and account access." };
+                if (status === 404 || status === 410) return { code: "WORKERS_AI_MODEL_UNAVAILABLE", message: "The configured Cloudflare Workers AI model was not found or is unavailable (HTTP " + status + ")." };
+                return { code: "WORKERS_AI_INFERENCE_FAILED", message: "Cloudflare Workers AI did not complete the request" + (status ? " (HTTP " + status + ")" : "") + ". Check the preview AI binding and model response." };
               };
               const runJsonStage = async ({ system, user, maxTokens, stage }) => {
                 let parsed = null;
@@ -1174,9 +1189,9 @@ export default {
                       })
                     });
                   } catch (error) {
+                    const failure = classifyInferenceFailure(error);
                     console.warn("ASTRA Android planning inference attempt failed", {
-                      stage,
-                      attempt: attempt + 1,
+                      stage, attempt: attempt + 1, failureCode: failure.code,
                       errorName: String(error?.name || "Error").slice(0, 80),
                       errorCode: String(error?.code || error?.status || "").slice(0, 80),
                       errorMessage: String(error?.message || "Unknown inference error")
@@ -1189,7 +1204,7 @@ export default {
                       await new Promise(resolve => setTimeout(resolve, 1500));
                       continue;
                     }
-                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this generation stage.");
+                    throw stageFailure(stage, failure.code, failure.message);
                   }
                   const raw = extractReply(planned);
                   const first = raw.indexOf("{");
@@ -1221,17 +1236,22 @@ export default {
                       })
                     });
                   } catch (error) {
+                    const failure = classifyInferenceFailure(error);
                     console.warn("ASTRA Android source inference attempt failed", {
-                      stage,
-                      attempt: attempt + 1,
+                      stage, attempt: attempt + 1, failureCode: failure.code,
                       errorName: String(error?.name || "Error").slice(0, 80),
-                      errorMessage: String(error?.message || "Unknown inference error").slice(0, 180)
+                      errorCode: String(error?.code || error?.status || "").slice(0, 80),
+                      errorMessage: String(error?.message || "Unknown inference error")
+                        .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+                        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+                        .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+                        .slice(0, 180)
                     });
                     if (attempt < maxAttempts - 1) {
                       await new Promise(resolve => setTimeout(resolve, retryDelaysMs[attempt]));
                       continue;
                     }
-                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this source file after four attempts.");
+                    throw stageFailure(stage, failure.code, failure.message);
                   }
                   let content = extractReply(response).trim();
                   const fenced = content.match(/^\`\`\`(?:[A-Za-z0-9_-]+)?\s*\n([\s\S]*?)\n\`\`\`\s*$/);
