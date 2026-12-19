@@ -68,10 +68,17 @@ export function createUniversalCreationPipeline({
         return { ok: false, stage: "request", error: "Project request is invalid." };
       }
       const trace = [];
+      let activeStage = "pipeline";
       const step = async (name, operation) => {
-        const result = await timeout(operation(), timeoutMs, name);
-        trace.push({ stage: name, ok: true });
-        return result;
+        activeStage = name;
+        try {
+          const result = await timeout(operation(), timeoutMs, name);
+          trace.push({ stage: name, ok: true });
+          return result;
+        } catch (error) {
+          trace.push({ stage: name, ok: false });
+          throw error;
+        }
       };
       try {
         const catalog = await step("discover", () => discoverTools({ request, context }));
@@ -126,8 +133,7 @@ export function createUniversalCreationPipeline({
         }
         return { ok: true, stage: "complete", trace, results, verification };
       } catch (error) {
-        const failed = trace.length ? trace[trace.length - 1].stage : "pipeline";
-        trace.push({ stage: failed, ok: false });
+        const failed = activeStage;
         let recovery = null;
         if (typeof recoverProject === "function") {
           try { recovery = await timeout(recoverProject({ request, failedStage: failed, trace, context }), timeoutMs, "Recovery"); }
