@@ -177,3 +177,30 @@ test("streams private endpoint responses without buffering", async () => {
   const text = await new Response(result).text();
   assert.match(text, /hello/);
 });
+
+test("fails over to the secondary endpoint when the primary cannot start a stream", async () => {
+  const calls = [];
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"backup"}}]}\\n\\n'));
+      controller.close();
+    }
+  });
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "primary-secret",
+      ASTRA_LLM_FALLBACK_API_URL: "https://secondary.example.test/v1/chat/completions",
+      ASTRA_LLM_FALLBACK_API_KEY: "secondary-secret"
+    },
+    input: { messages, stream: true },
+    fetchImpl: async url => {
+      calls.push(url);
+      if (url.includes("primary")) return new Response("unavailable", { status: 503 });
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result instanceof ReadableStream, true);
+  assert.match(await new Response(result).text(), /backup/);
+});
