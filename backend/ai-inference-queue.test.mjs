@@ -41,7 +41,8 @@ test("fails closed when the queue RPC is unavailable", async () => {
     env, authorization: "Bearer user-jwt",
     fetchImpl: async () => new Response("missing", { status: 404 })
   });
-  assert.equal(result.status, 503);
+  assert.equal(result.status, 404);
+  assert.equal(result.code, "INFERENCE_QUEUE_RPC_FAILED");
 });
 
 test("renews and releases only through authenticated owner RPCs", async () => {
