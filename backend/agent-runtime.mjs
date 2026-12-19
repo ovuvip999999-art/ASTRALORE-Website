@@ -156,6 +156,9 @@ export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
           userId: context.userId || null,
           appId: action.appId,
           actionId: action.id,
+          intent: typeof context.intent === "string" ? context.intent.slice(0, 40) : "connected_app",
+          workflow: typeof context.workflow === "string" ? context.workflow.slice(0, 40) : "connected_app",
+          agentRoles: Array.isArray(context.agentRoles) ? context.agentRoles.filter(role => typeof role === "string").slice(0, 8) : [],
           idempotencyKey: action.sideEffect ? context.idempotencyKey : null
         })),
         new Promise((_, reject) => {
