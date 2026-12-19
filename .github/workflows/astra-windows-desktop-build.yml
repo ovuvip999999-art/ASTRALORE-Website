@@ -1,0 +1,64 @@
+name: ASTRA Isolated Windows Desktop Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Feature branch containing the .NET desktop project (never main)
+        required: true
+        type: string
+      project_path:
+        description: Repository-relative path to a .sln or .csproj
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-windows-${{ inputs.ref }}-${{ inputs.project_path }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - name: Validate requested source
+        shell: pwsh
+        env:
+          SOURCE_REF: ${{ inputs.ref }}
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          if ($env:SOURCE_REF -in @('main','master') -or $env:SOURCE_REF -notmatch '^[A-Za-z0-9._/-]{1,240}$' -or $env:SOURCE_REF.Contains('..') -or $env:SOURCE_REF.StartsWith('/') -or $env:SOURCE_REF.Contains('//')) { throw 'Unsafe source ref.' }
+          if ($env:PROJECT_PATH -notmatch '^[A-Za-z0-9._/-]{1,300}$' -or $env:PROJECT_PATH.Contains('..') -or $env:PROJECT_PATH.StartsWith('/') -or $env:PROJECT_PATH.Contains('//')) { throw 'Unsafe project path.' }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+      - name: Publish Windows application
+        shell: pwsh
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          $candidate = Join-Path $env:GITHUB_WORKSPACE $env:PROJECT_PATH
+          $resolved = (Resolve-Path -LiteralPath $candidate).Path
+          if (-not $resolved.StartsWith($env:GITHUB_WORKSPACE, [System.StringComparison]::OrdinalIgnoreCase)) { throw 'Project path escaped workspace.' }
+          if (Test-Path -LiteralPath $resolved -PathType Leaf) {
+            $project = Get-Item -LiteralPath $resolved
+            if ($project.Extension -notin @('.sln','.csproj')) { throw 'Project file must be a .sln or .csproj.' }
+          } else {
+            $project = Get-ChildItem -LiteralPath $resolved -File | Where-Object { $_.Extension -in @('.sln','.csproj') } | Select-Object -First 1
+          }
+          if (-not $project) { throw 'No .sln or .csproj found at project path.' }
+          dotnet publish $project.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o "$env:RUNNER_TEMP\astra-output"
+          if (-not (Get-ChildItem "$env:RUNNER_TEMP\astra-output" -File)) { throw 'Publish output is empty.' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astra-windows-desktop
+          path: ${{ runner.temp }}/astra-output/
+          if-no-files-found: error
+          retention-days: 3
