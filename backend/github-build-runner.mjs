@@ -119,6 +119,46 @@ export async function listUniversalBuildRuns({
   };
 }
 
+export async function fetchUniversalBuildDiagnostics({
+  accessToken, repositoryFullName, runId, fetchImpl = fetch, signal
+} = {}) {
+  if (!Number.isSafeInteger(runId) || runId <= 0 || typeof fetchImpl !== "function") {
+    throw new TypeError("Build diagnostic lookup details are invalid.");
+  }
+  const root = repoRoot(repositoryFullName);
+  const jobsData = await fetchImpl(root + "/actions/runs/" + runId + "/jobs?per_page=10", {
+    headers: requestHeaders(accessToken), ...(signal ? { signal } : {})
+  }).then(readJson);
+  const jobs = Array.isArray(jobsData.jobs) ? jobsData.jobs : [];
+  const job = jobs.find(item => item && item.conclusion === "failure") || jobs[0];
+  if (!job || !Number.isSafeInteger(job.id)) {
+    return { available: false, job: null, failedSteps: [], logs: "" };
+  }
+  const response = await fetchImpl(root + "/actions/jobs/" + job.id + "/logs", {
+    headers: requestHeaders(accessToken), redirect: "follow",
+    ...(signal ? { signal } : {})
+  });
+  if (!response.ok) throw new Error("GitHub did not provide build diagnostics.");
+  const raw = await response.text();
+  const logs = raw.slice(-50000)
+    .replace(/(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[REDACTED_TOKEN]")
+    .replace(/(Bearer\s+)[A-Za-z0-9._~+/-]{20,}/gi, "$1[REDACTED]");
+  const steps = Array.isArray(job.steps) ? job.steps : [];
+  return {
+    available: Boolean(logs.trim()),
+    job: {
+      id: job.id,
+      name: typeof job.name === "string" ? job.name.slice(0, 120) : "Build",
+      conclusion: typeof job.conclusion === "string" ? job.conclusion : null
+    },
+    failedSteps: steps.filter(step => step && step.conclusion === "failure").slice(0, 8).map(step => ({
+      name: typeof step.name === "string" ? step.name.slice(0, 160) : "Build step",
+      number: Number.isSafeInteger(step.number) ? step.number : null
+    })),
+    logs
+  };
+}
+
 export async function listUniversalBuildArtifacts({
   accessToken, repositoryFullName, runId, expectedArtifact,
   fetchImpl = fetch, signal
