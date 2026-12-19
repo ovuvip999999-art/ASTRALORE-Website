@@ -100,3 +100,19 @@ test("blocks side effects when approval service is missing", async () => {
   assert.equal(result.ok, false);
   assert.match(result.error, /Approval service is unavailable/);
 });
+
+test("requires explicit build and test stages before writing project files", async () => {
+  for (const steps of [
+    [{ kind: "write_files", files: [{ path: "index.html", content: "<h1>Hi</h1>" }] }],
+    [
+      { kind: "write_files", files: [{ path: "index.html", content: "<h1>Hi</h1>" }] },
+      { kind: "build" }
+    ]
+  ]) {
+    const { pipeline, calls } = harness({ planProject: async () => ({ steps }) });
+    const result = await pipeline.run("Create a static website");
+    assert.equal(result.ok, false);
+    assert.match(result.error, /explicit build and test stages/);
+    assert.equal(calls.includes("workspace"), false);
+  }
+});
