@@ -292,7 +292,7 @@ export async function listGitHubBuildArtifacts({accessToken,repositoryFullName,r
   return {repository:repo,runId,artifacts:(Array.isArray(data.artifacts)?data.artifacts:[]).map(item=>({
     id:item.id,name:safeText(item.name,120),sizeInBytes:Number.isSafeInteger(item.size_in_bytes)?item.size_in_bytes:0,
     expired:item.expired===true,expiresAt:safeText(item.expires_at,40),
-    downloadPageUrl:"https://github.com/"+repo+"/actions/runs/"+runId
+    downloadPageUrl:"https://github.com/"+repo+"/actions/runs/"+runId,downloadPath:"/agent/build-artifacts/"+runId+"/"+item.id+"/download?repository="+encodeURIComponent(repo)
   }))};
 }
 
