@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, normalizeAndroidTestResourceReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -143,4 +143,17 @@ test("rejects Kotlin references to view IDs absent from supplied XML", () => {
   const files = validFiles();
   files[4].content += "\nfun bind(view: android.view.View) { view.findViewById<android.view.View>(R.id.missingButton) }";
   assert.throws(() => validateAndroidProjectFiles(files), error => error.validationIssue?.code === "MISSING_ANDROID_VIEW_ID");
+});
+
+
+test("normalizes the conventional test main_container reference to Android's guaranteed content root", () => {
+  const files = validFiles();
+  files.push({
+    path: "app/src/test/java/com/astralore/generated/MainActivityTest.kt",
+    content: "package com.astralore.generated\\nimport org.junit.Test\\nclass MainActivityTest { fun checksRoot() = R.id.main_container }"
+  });
+  const normalized = normalizeAndroidTestResourceReferences(files);
+  assert.match(normalized.at(-1).content, /android\\.R\\.id\\.content/);
+  assert.doesNotMatch(normalized.at(-1).content, /R\\.id\\.main_container/);
+  assert.equal(normalized[4].content, files[4].content);
 });
