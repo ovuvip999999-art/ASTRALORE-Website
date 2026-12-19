@@ -647,3 +647,17 @@ python notebook_image_experiment.py --manifest /path/to/model-manifest.json --mo
 The command uses a fixed benign space-science prompt (no arbitrary prompt input before moderation exists) and is bounded to one 512×512 PNG, 20 inference steps and one seed. It verifies the artifact manifest before loading, uses the existing local-only SD3.5 adapter, decodes the output, checks dimensions, and writes a digest/runtime metadata file. The owner-review flag is an explicit confirmation, not a substitute for actual review.
 
 This manual output has **no moderation pass and no private-storage upload**. Keep it local and unpublished. It is not a completed ASTRA job and does not justify enabling the website's image/video buttons. If the notebook runtime is incompatible or the free GPU session is unavailable, stop; do not weaken runtime, checksum, license, moderation, or production gates.
+
+
+## Self-hosted text LLM runtime (llama.cpp)
+
+The text-inference runtime is separate from the image/video scaffold above. It uses the official [llama.cpp](https://github.com/ggml-org/llama.cpp) server image and its OpenAI-compatible `/v1/chat/completions` endpoint.
+
+Files in this directory:
+
+- `docker-compose.yml`: CPU server, bound to host loopback only.
+- `docker-compose.gpu.yml`: optional NVIDIA CUDA override.
+- `.env.example`: non-secret configuration template.
+- `smoke-test.mjs`: authenticated end-to-end text-generation check.
+
+Follow the steps in `backend/model-server/README-LLAMA-CPP.md` for setup, model placement, server start, smoke test, and Preview Worker connection. This server requires a compatible GGUF model and sufficient host RAM/VRAM. It is not deployed or running as part of this repository change.

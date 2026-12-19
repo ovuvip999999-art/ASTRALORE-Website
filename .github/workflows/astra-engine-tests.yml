@@ -32,6 +32,7 @@ jobs:
         run: |
           node --check backend/worker.js
           node --check backend/ai-model-router.mjs
+          node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
