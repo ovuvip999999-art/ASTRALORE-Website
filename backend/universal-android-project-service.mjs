@@ -117,6 +117,19 @@ export async function createAndroidProjectProposal({ request, generateProject } 
     outputSchema: { files: [{ path: "relative/project/path", content: "complete text file content" }] }
   });
   const parsed = parseJsonObject(generated);
+  // Enforce the runner's pinned Android toolchain deterministically instead of
+  // relying on the model to reproduce exact plugin version declarations.
+  if (Array.isArray(parsed.files)) {
+    const rootBuildFile = parsed.files.find(file => file && file.path === "build.gradle.kts");
+    if (rootBuildFile && typeof rootBuildFile.content === "string") {
+      rootBuildFile.content = [
+        'plugins {',
+        '    id("com.android.application") version "8.7.3" apply false',
+        '    id("org.jetbrains.kotlin.android") version "2.0.21" apply false',
+        '}'
+      ].join("\\n");
+    }
+  }
   const validated = validateAndroidProjectFiles(parsed.files);
   return {
     ok: true,
