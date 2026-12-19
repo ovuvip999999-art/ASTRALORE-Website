@@ -1,66 +1,57 @@
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const REQUEST_TIMEOUT_MS = 120000;
 
-function configuredEndpoint(env) {
-  const raw = typeof env?.ASTRA_LLM_API_URL === "string" ? env.ASTRA_LLM_API_URL.trim() : "";
+function readEndpoint(env, prefix, label) {
+  const raw = typeof env?.[prefix + "_API_URL"] === "string" ? env[prefix + "_API_URL"].trim() : "";
   if (!raw) return null;
   let url;
-  try { url = new URL(raw); } catch { throw new Error("ASTRA_LLM_API_URL must be a valid HTTPS chat-completions endpoint."); }
+  try { url = new URL(raw); }
+  catch { throw new Error(label + " API URL must be a valid HTTPS chat-completions endpoint."); }
   if (url.protocol !== "https:" || url.username || url.password) {
-    throw new Error("ASTRA's external model endpoint must use HTTPS and must not embed credentials in its URL.");
+    throw new Error(label + " endpoint must use HTTPS and must not embed credentials in its URL.");
   }
-  if (!env?.ASTRA_LLM_API_KEY || typeof env.ASTRA_LLM_API_KEY !== "string") {
-    throw new Error("ASTRA_LLM_API_KEY is required when an external model endpoint is configured.");
+  const apiKey = env?.[prefix + "_API_KEY"];
+  if (typeof apiKey !== "string" || !apiKey.trim()) {
+    throw new Error(prefix + "_API_KEY is required when " + prefix + "_API_URL is configured.");
   }
-  return url.toString();
+  return {
+    url: url.toString(),
+    apiKey,
+    model: typeof env?.[prefix + "_MODEL"] === "string" && env[prefix + "_MODEL"].trim()
+      ? env[prefix + "_MODEL"].trim()
+      : null,
+    provider: prefix === "ASTRA_LLM" ? "astra-primary-private" : "astra-secondary-private"
+  };
 }
 
-/**
- * Provider-neutral inference adapter for ASTRA. A private OpenAI-compatible
- * endpoint takes precedence; Workers AI remains a temporary development fallback.
- */
-export async function runAstraModel({
-  env,
-  model = DEFAULT_CLOUDFLARE_MODEL,
-  input,
-  fetchImpl = fetch
-}) {
-  const endpoint = configuredEndpoint(env);
-  if (!endpoint) {
-    if (typeof env?.AI?.run !== "function") {
-      const error = new Error("No ASTRA model provider is configured. Configure the private ASTRA model endpoint or the development AI binding.");
-      error.code = "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED";
-      error.status = 503;
-      throw error;
-    }
-    return env.AI.run(model, input);
-  }
-
-  const requestBody = {
-    model: typeof env.ASTRA_LLM_MODEL === "string" && env.ASTRA_LLM_MODEL.trim()
-      ? env.ASTRA_LLM_MODEL.trim()
-      : model,
+function buildRequestBody(input, model) {
+  return {
+    model,
     messages: Array.isArray(input?.messages) ? input.messages : [],
     max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
     temperature: Number.isFinite(input?.temperature) ? input.temperature : 0.1,
     stream: input?.stream === true
   };
+}
 
+async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl) {
+  const body = buildRequestBody(input, endpoint.model || defaultModel);
   let response;
   try {
-    response = await fetchImpl(endpoint, {
+    response = await fetchImpl(endpoint.url, {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + env.ASTRA_LLM_API_KEY,
+        Authorization: "Bearer " + endpoint.apiKey,
         "Content-Type": "application/json",
-        Accept: requestBody.stream ? "text/event-stream" : "application/json"
+        Accept: body.stream ? "text/event-stream" : "application/json"
       },
-      body: JSON.stringify(requestBody),
+      body: JSON.stringify(body),
       signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(120000)
+        ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
         : undefined
     });
   } catch (cause) {
-    const error = new Error("ASTRA's configured model endpoint could not be reached.");
+    const error = new Error("ASTRA's " + endpoint.provider + " model endpoint could not be reached.");
     error.code = "ASTRA_MODEL_ENDPOINT_UNREACHABLE";
     error.status = 503;
     error.cause = cause;
@@ -68,13 +59,12 @@ export async function runAstraModel({
   }
 
   if (!response.ok) {
-    const raw = await response.text();
-    const error = new Error("ASTRA model endpoint returned HTTP " + response.status + ".");
+    const error = new Error("ASTRA's " + endpoint.provider + " endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
     throw error;
   }
-  if (requestBody.stream) {
+  if (body.stream) {
     if (!response.body) {
       const error = new Error("ASTRA model endpoint returned no streaming body.");
       error.code = "ASTRA_MODEL_ENDPOINT_EMPTY_STREAM";
@@ -84,9 +74,8 @@ export async function runAstraModel({
     return response.body;
   }
 
-  const raw = await response.text();
   let payload;
-  try { payload = JSON.parse(raw); }
+  try { payload = await response.json(); }
   catch {
     const error = new Error("ASTRA model endpoint returned invalid JSON.");
     error.code = "ASTRA_MODEL_ENDPOINT_INVALID_JSON";
@@ -102,18 +91,87 @@ export async function runAstraModel({
     error.status = 502;
     throw error;
   }
-  return { response: content, provider: "astra-private-endpoint", model: payload?.model || requestBody.model };
+  return { response: content, provider: endpoint.provider, model: payload?.model || body.model };
+}
+
+/**
+ * Provider-neutral inference adapter.
+ * ASTRA-owned private endpoints are tried first. A second independently hosted
+ * endpoint can fail over the primary. Workers AI is used only when explicitly
+ * enabled as a fallback, or when no private endpoint is configured (legacy dev).
+ */
+export async function runAstraModel({
+  env,
+  model = DEFAULT_CLOUDFLARE_MODEL,
+  input,
+  fetchImpl = fetch
+}) {
+  const primary = readEndpoint(env, "ASTRA_LLM", "ASTRA primary");
+  const secondary = readEndpoint(env, "ASTRA_LLM_FALLBACK", "ASTRA secondary");
+  const endpoints = [primary, secondary].filter(Boolean);
+  const errors = [];
+
+  for (const endpoint of endpoints) {
+    try {
+      return await callPrivateEndpoint(endpoint, input, model, fetchImpl);
+    } catch (error) {
+      errors.push({ provider: endpoint.provider, code: error?.code || "ASTRA_MODEL_PROVIDER_ERROR", status: error?.status || 503 });
+      if (input?.stream === true) break;
+    }
+  }
+
+  const allowWorkersFallback = env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
+    env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true";
+  const shouldUseWorkers = typeof env?.AI?.run === "function" &&
+    (endpoints.length === 0 || allowWorkersFallback);
+
+  if (shouldUseWorkers) {
+    try {
+      const result = await env.AI.run(model, input);
+      return { ...result, provider: "cloudflare-workers-ai", model };
+    } catch (error) {
+      errors.push({ provider: "cloudflare-workers-ai", code: error?.code || "WORKERS_AI_PROVIDER_ERROR", status: error?.status || 503 });
+    }
+  }
+
+  if (errors.length) {
+    const error = new Error("All configured ASTRA model providers failed. No request was sent to an unconfigured provider.");
+    error.code = "ASTRA_ALL_MODEL_PROVIDERS_FAILED";
+    error.status = 503;
+    error.providerErrors = errors;
+    throw error;
+  }
+
+  const error = new Error("No ASTRA model provider is configured. Configure an ASTRA private model endpoint or a development AI binding.");
+  error.code = "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED";
+  error.status = 503;
+  throw error;
 }
 
 export function hasAstraModelProvider(env) {
   return Boolean(
     (typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()) ||
+    (typeof env?.ASTRA_LLM_FALLBACK_API_URL === "string" && env.ASTRA_LLM_FALLBACK_API_URL.trim()) ||
     typeof env?.AI?.run === "function"
   );
 }
 
-
 /** Call signature compatible with the existing Workers AI binding. */
 export function runAstraModelCall(env, model, input, options = {}) {
   return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch });
+}
+
+/** Safe operational view: never returns endpoint URLs, API keys, or user data. */
+export function getAstraModelProviderStatus(env) {
+  const primaryConfigured = Boolean(env?.ASTRA_LLM_API_URL);
+  const secondaryConfigured = Boolean(env?.ASTRA_LLM_FALLBACK_API_URL);
+  const workersConfigured = typeof env?.AI?.run === "function";
+  return {
+    primary: primaryConfigured ? "configured" : "not-configured",
+    secondary: secondaryConfigured ? "configured" : "not-configured",
+    workersAi: workersConfigured ? "available" : "unavailable",
+    workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
+      env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
+    providerMode: primaryConfigured || secondaryConfigured ? "private-first" : workersConfigured ? "development-fallback" : "unconfigured"
+  };
 }
