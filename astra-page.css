@@ -3473,3 +3473,12 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
   position: relative;
   z-index: 20;
 }
+
+
+/* Signed-out lock: keep only account entry and read-only diagnostics reachable. */
+.astra-auth-required #astraDiagnosticsButton,
+.astra-auth-required #astraAccountButton {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 30;
+}
