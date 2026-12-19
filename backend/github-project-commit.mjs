@@ -47,8 +47,8 @@ async function githubJson(response) {
 
 /**
  * Adds a complete generated project to one feature-branch commit.
- * Existing paths are rejected, so a generated project cannot silently
- * overwrite files already present in the selected repository directory.
+ * Existing paths are rejected by default. A recovery caller may explicitly
+ * update existing project paths only, never add paths or overwrite unrelated files.
  */
 export async function commitGitHubProjectFiles({
   accessToken,
