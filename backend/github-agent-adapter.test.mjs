@@ -71,3 +71,15 @@ test("registers build dispatch as an approval-gated write and run/artifact looku
  assert.equal(actions.find(a=>a.id==="github_list_build_runs").sideEffect,false);
  assert.equal(registry.validate("github_list_build_artifacts",{repositoryFullName:"owner/repo",runId:42}).ok,true);
 });
+
+test("dispatching a build cannot execute without exact single-use approval",async()=>{
+ const registry=createAgentActionRegistry(),h=handlers();
+ registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_dispatch_build"])});
+ const input={repositoryFullName:"owner/repo",target:"node",ref:"feature/app",projectPath:"web"};
+ const context={permissions:["account.write","network.write"],connectedApps:["github"],userId:"user-1",idempotencyKey:"build-key-1234567890"};
+ const denied=await registry.execute("github_dispatch_build",input,context);
+ assert.equal(denied.ok,false);
+ const approved=await registry.execute("github_dispatch_build",input,{...context,verifyApproval:async()=>true});
+ assert.equal(approved.ok,true);
+ assert.equal(approved.output.name,"dispatchBuild");
+});
