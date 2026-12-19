@@ -46,7 +46,7 @@ export function validateAndroidProjectFiles(files) {
     if (/\.(?:jar|apk|aab|keystore|jks|png|jpe?g|webp|gif)$/i.test(file.path)) {
       throw new TypeError("Binary assets and signing credentials cannot be generated in the text manifest.");
     }
-    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\\nexec gradle \\"$@\\"\\n") {
+    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\nexec gradle \"$@\"\n") {
       throw new TypeError("The Android runner accepts only its fixed, safe Gradle launcher shim.");
     }
     if (/^(?:gradlew\.bat|gradle\/wrapper\/)/i.test(file.path)) {
