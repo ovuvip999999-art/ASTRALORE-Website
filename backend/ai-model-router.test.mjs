@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { hasAstraModelProvider, runAstraModel } from "./ai-model-router.mjs";
+import { hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
 
@@ -69,4 +69,31 @@ test("reports whether any model provider is available", () => {
   assert.equal(hasAstraModelProvider({}), false);
   assert.equal(hasAstraModelProvider({ AI: { run() {} } }), true);
   assert.equal(hasAstraModelProvider({ ASTRA_LLM_API_URL: "https://models.example.test" }), true);
+});
+
+
+test("streams private endpoint responses without buffering", async () => {
+  let sentBody;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"hello"}}]}\\n\\n'));
+      controller.close();
+    }
+  });
+  const result = await runAstraModelCall({
+    ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "server-secret",
+    ASTRA_LLM_MODEL: "astra-coder"
+  }, "@cf/google/gemma-4-26b-a4b-it", {
+    messages, stream: true, max_tokens: 64
+  }, {
+    fetchImpl: async (_url, options) => {
+      sentBody = JSON.parse(options.body);
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  assert.equal(sentBody.stream, true);
+  assert.equal(result instanceof ReadableStream, true);
+  const text = await new Response(result).text();
+  assert.match(text, /hello/);
 });
