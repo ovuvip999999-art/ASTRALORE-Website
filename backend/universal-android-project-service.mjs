@@ -97,7 +97,7 @@ export function inspectAndroidKotlinConsistency(files) {
     if (match) {
       const folder = match[1].split("-")[0];
       if (folder === "values") {
-        for (const value of file.content.matchAll(/<(string|color|style|dimen|bool|integer|array|plurals)\\s+name=["']([A-Za-z_][A-Za-z0-9_]*)["']/g)) {
+        for (const value of file.content.matchAll(/<(string|color|style|dimen|bool|integer|array|plurals)\s+name=["']([A-Za-z_][A-Za-z0-9_]*)["']/g)) {
           resourceNames.add(value[1] + "/" + value[2]);
         }
       } else {
