@@ -9,15 +9,16 @@ document.querySelectorAll('[data-character]').forEach(b=>b.addEventListener('cli
 document.querySelectorAll('[data-weapon]').forEach(b=>b.addEventListener('click',()=>select('[data-weapon]',b,()=>weapon=b.dataset.weapon)));
 document.querySelectorAll('[data-map]').forEach(b=>b.addEventListener('click',()=>select('[data-map]',b,()=>map=b.dataset.map)));
 function select(selector,b,fn){document.querySelectorAll(selector).forEach(x=>x.classList.remove('active'));b.classList.add('active');fn();}
+window.startBattleground=start;
 $('#play').addEventListener('click',start);
-$('#exit').addEventListener('click',()=>{running=false;cancelAnimationFrame(raf);game.classList.add('hidden');lobby.classList.remove('hidden');});
-function start(){lobby.classList.add('hidden');game.classList.remove('hidden');player={x:0,y:0,hp:100,angle:0};score=0;shots=[];bots=[];
+$('#exit').addEventListener('click',()=>{running=false;cancelAnimationFrame(raf);game.classList.add('hidden');game.style.display='none';lobby.classList.remove('hidden');lobby.style.display='block';});
+function start(){if(running)return;try{if(!ctx)throw new Error('Canvas is unavailable');lobby.classList.add('hidden');lobby.style.display='none';game.classList.remove('hidden');game.style.display='block';player={x:0,y:0,hp:100,angle:0};score=0;shots=[];bots=[];
  const n=mode==='royale'?11:8;
  for(let i=0;i<n;i++){const a=i*Math.PI*2/n,r=190+Math.random()*100;bots.push({x:Math.cos(a)*r,y:Math.sin(a)*r,hp:100,team:mode==='tdm'&&i%2===0?'ally':'rival',phase:Math.random()*8,speed:25+Math.random()*18});}
  $('#modeLabel').textContent=mode==='royale'?'BATTLE ROYALE':'TEAM DEATHMATCH';
  $('#toast').textContent='TRAINING MATCH · '+character.toUpperCase()+' · '+weapon.toUpperCase();
- resize();running=true;last=performance.now();raf=requestAnimationFrame(loop);
-}
+ resize();running=true;last=performance.now();raf=requestAnimationFrame(loop);}catch(err){running=false;lobby.classList.remove('hidden');lobby.style.display='block';game.classList.add('hidden');game.style.display='none';const msg='COULD NOT START MATCH: '+(err&&err.message?err.message:'Unknown error');$('#loading').textContent=msg;$('#loading').style.display='block';setTimeout(()=>$('#loading').style.display='none',5000);}}
+
 function resize(){const d=Math.min(devicePixelRatio||1,2);canvas.width=Math.floor(innerWidth*d);canvas.height=Math.floor(innerHeight*d);canvas.style.width=innerWidth+'px';canvas.style.height=innerHeight+'px';ctx.setTransform(d,0,0,d,0,0);}
 addEventListener('resize',resize);
 function loop(now){if(!running)return;const dt=Math.min((now-last)/1000,.04);last=now;update(dt);draw();raf=requestAnimationFrame(loop);}
