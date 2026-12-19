@@ -1664,13 +1664,18 @@ export default {
           files: repaired.artifact.files, allowOverwrite: true,
           commitMessage: "ASTRA: repair generated Android project"
         });
-        const build = await dispatchUniversalBuild({
-          accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
-          target: "android", branch: repairBranch, projectPath: body.projectPath
+        const queueJob = await enqueueApkBuildJob(env, {
+          userId: user.id,
+          repository: "ovuvip999999-art/ASTRALORE-Website",
+          branch: repairBranch,
+          projectPath: body.projectPath,
+          sourceCommitSha: committed.commitSha,
+          idempotencyKey: approval.nonce
         });
         return json({
-          ok: true, status: "repair_dispatched", branch: repairBranch,
-          projectPath: body.projectPath, commit: committed, build,
+          ok: true, status: queueJob.status || "queued", branch: repairBranch,
+          projectPath: body.projectPath, commit: committed,
+          queueJob: { id: queueJob.id, status: queueJob.status || "queued", acceptedAt: queueJob.created_at || null },
           warnings: repaired.artifact.warnings
         }, 202, origin);
       } catch (error) {
