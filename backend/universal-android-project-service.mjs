@@ -150,7 +150,7 @@ export function normalizeAndroidNavigationIdReferences(files) {
       if (!id) continue;
       const labels = [];
       for (const attr of ["title", "text", "contentDescription"]) {
-        const value = tag.match(new RegExp("(?:android:)?" + attr + "=[\\"']([^\\"']+)[\\"']"))?.[1];
+        const value = tag.match(new RegExp('(?:android:)?' + attr + '="([^"]+)"'))?.[1] || tag.match(new RegExp("(?:android:)?" + attr + "='([^']+)'"))?.[1];
         if (!value) continue;
         const stringRef = value.match(/^@string\/([A-Za-z_][A-Za-z0-9_]*)$/);
         labels.push((stringRef ? stringValues.get(stringRef[1]) || stringRef[1] : value).toLowerCase());
