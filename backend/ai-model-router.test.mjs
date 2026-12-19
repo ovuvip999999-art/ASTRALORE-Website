@@ -143,7 +143,9 @@ test("exposes provider status without exposing endpoint credentials", () => {
   });
   assert.deepEqual(status, {
     primary: "configured",
+    primaryCircuit: { state: "closed", cooldownSeconds: 0 },
     secondary: "configured",
+    secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
     workersAi: "available",
     workersAiFallbackEnabled: true,
     providerMode: "private-first"
@@ -259,5 +261,24 @@ test("does not open a provider circuit for authentication errors", async () => {
     await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
   }
   assert.equal(calls, 3);
+  resetAstraProviderCircuits();
+});
+
+
+test("reports an open provider circuit without leaking endpoint configuration", async () => {
+  resetAstraProviderCircuits();
+  const env = {
+    ASTRA_LLM_API_URL: "https://private-host.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "never-return-this"
+  };
+  const fetchImpl = async () => new Response("offline", { status: 503 });
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  }
+  const status = getAstraModelProviderStatus(env);
+  assert.equal(status.primaryCircuit.state, "open");
+  assert.ok(status.primaryCircuit.cooldownSeconds > 0);
+  assert.equal(JSON.stringify(status).includes("private-host"), false);
+  assert.equal(JSON.stringify(status).includes("never-return-this"), false);
   resetAstraProviderCircuits();
 });
