@@ -1235,8 +1235,7 @@ export default {
         }
         const diagnosticId = crypto.randomUUID();
         console.error("ASTRA project creation failed", JSON.stringify({
-          diagnosticId, diagnosticCode, message: detail,
-          target: typeof target === "object" ? target.id : "unknown"
+          diagnosticId, diagnosticCode, message: detail
         }));
         return json({
           ok: false, error: userMessage, diagnosticCode, diagnosticId,
