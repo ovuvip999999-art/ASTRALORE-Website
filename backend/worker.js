@@ -1984,6 +1984,7 @@ export default {
         if (raw.length > 24000) return json({ error: "The agent plan is too large." }, 413, origin);
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
+      const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message : "connected app action");
       let executionStage = "load_plugin_preferences";
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
@@ -2016,6 +2017,9 @@ export default {
         executionStage = "execute_plan";
         const result = await executeAgentPlan(body.plan, registry, {
           userId: user.id,
+          intent: selectedIntentRoute.intent,
+          workflow: selectedIntentRoute.workflow,
+          agentRoles: selectedIntentRoute.agents,
           connectedApps,
           permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || pluginSettings.grantsByTool[actionId] || [],
           approvalForStep: approvalContext.approvalForStep,
