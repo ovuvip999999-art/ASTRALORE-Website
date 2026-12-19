@@ -65,7 +65,7 @@ test("queries Google Search Grounding and Tavily in parallel and labels source p
   const result = await searchWeb("latest science news", fetchImpl, null, { GOOGLE_GEMINI_API_KEY: "server-secret" });
   assert.equal(calls.length, 2);
   assert.equal(result.status, "available");
-  assert.deepEqual(result.providers, { google_search: "available", tavily: "available" });
+  assert.deepEqual(result.providers, { google_search: "available", tavily: "available", searxng: "not_configured" });
   assert.equal(result.results.length, 3);
   assert.deepEqual(result.results.map(item => item.provider), ["Google Search", "Google Search", "Tavily"]);
   assert.equal(result.results[0].url, "https://nasa.gov/news/1");
@@ -89,7 +89,7 @@ test("uses Tavily keyless mode when Google grounding credentials are absent", as
   });
   assert.equal(calls, 1);
   assert.equal(result.status, "available");
-  assert.deepEqual(result.providers, { google_search: "not_configured", tavily: "available" });
+  assert.deepEqual(result.providers, { google_search: "not_configured", tavily: "available", searxng: "not_configured" });
   assert.equal(result.results[0].provider, "Tavily");
 });
 
@@ -183,6 +183,68 @@ test("returns no fresh stories rather than passing through undated or stale resu
   assert.equal(result.researchSummary, undefined);
 });
 
+
+
+test("adds SearXNG, OpenAlex, Crossref and Europe PMC as independent optional research sources", async () => {
+  const calls = [];
+  const result = await searchWeb("Find peer reviewed research papers about photosynthesis", async (url, options) => {
+    const parsed = new URL(String(url));
+    calls.push(parsed);
+    if (parsed.hostname === "api.tavily.com") return jsonResponse({ results: [
+      { title: "General overview", url: "https://example.org/overview", content: "A general overview of the topic." }
+    ] });
+    if (parsed.hostname === "search.example.org") return jsonResponse({ results: [
+      { title: "Independent web result", url: "https://example.net/result", content: "A separate web result." }
+    ] });
+    if (parsed.hostname === "api.openalex.org") return jsonResponse({ results: [{
+      id: "https://openalex.org/W123",
+      title: "Photosynthesis research",
+      publication_date: "2024-05-01",
+      authorships: [{ author: { display_name: "A. Researcher" } }],
+      abstract_inverted_index: { Plants: [0], "convert": [1], "light": [2], energy: [3] }
+    }] });
+    if (parsed.hostname === "api.crossref.org") return jsonResponse({ message: { items: [{
+      DOI: "10.5555/example.1",
+      URL: "https://doi.org/10.5555/example.1",
+      title: ["A peer reviewed photosynthesis paper"],
+      author: [{ given: "B.", family: "Scientist" }],
+      published: { "date-parts": [[2023, 8, 1]] },
+      abstract: "<jats:p>Research abstract text.</jats:p>"
+    }] } });
+    if (parsed.hostname === "www.ebi.ac.uk") return jsonResponse({ resultList: { result: [{
+      title: "Plant science biomedical record",
+      pmcid: "PMC123456",
+      authorString: "C. Botanist",
+      firstPublicationDate: "2022-02-01",
+      abstractText: "A biomedical literature abstract."
+    }] } });
+    throw new Error("Unexpected provider " + parsed.hostname);
+  }, null, { ASTRA_SEARXNG_URL: "https://search.example.org/search" });
+  assert.equal(result.status, "available");
+  assert.equal(result.providers.openalex, "available");
+  assert.equal(result.providers.crossref, "available");
+  assert.equal(result.providers.europe_pmc, "available");
+  assert.equal(result.providers.searxng, "available");
+  assert.deepEqual(new Set(result.results.map(item => item.provider)), new Set(["Tavily", "SearXNG", "OpenAlex", "Crossref", "Europe PMC"]));
+  assert.ok(calls.some(url => url.hostname === "api.openalex.org"));
+  assert.ok(calls.some(url => url.hostname === "api.crossref.org"));
+  assert.ok(calls.some(url => url.hostname === "www.ebi.ac.uk"));
+  assert.ok(result.results.some(item => item.content.includes("Plants convert light energy")));
+});
+
+test("rejects insecure or credential-bearing SearXNG endpoint configuration", async () => {
+  let calls = 0;
+  const result = await searchWeb("latest astronomy news", async (url) => {
+    calls++;
+    if (String(url).includes("api.tavily.com")) return jsonResponse({ results: [
+      { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt.", published_date: recentDate() }
+    ] });
+    throw new Error("Unexpected request");
+  }, null, { ASTRA_SEARXNG_URL: "https://127.0.0.1:8080/search" });
+  assert.equal(result.status, "available");
+  assert.equal(result.providers.searxng, "unavailable");
+  assert.equal(calls, 1);
+});
 
 test("does not apply news-date filtering to the physics term electric current", async () => {
   let tavilyBody;
