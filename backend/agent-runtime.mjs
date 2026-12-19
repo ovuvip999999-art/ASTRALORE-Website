@@ -345,7 +345,10 @@ export async function executeAgentPlan(plan, registry, {
   verifyApproval,
   idempotencyKeyForStep,
   verifyDataHandoff,
-  userId = null
+  userId = null,
+  intent = "connected_app",
+  workflow = "connected_app",
+  agentRoles = ["integration"]
 } = {}) {
   const validated = validateAgentPlan(plan, registry);
   if (!validated.ok) return validated;
@@ -389,6 +392,9 @@ export async function executeAgentPlan(plan, registry, {
       permissions: Array.isArray(permissions) ? permissions : [],
       connectedApps,
       userId,
+      intent,
+      workflow,
+      agentRoles: Array.isArray(agentRoles) ? agentRoles.slice(0, 8) : [],
       approval: typeof approvalForStep === "function" ? approvalForStep(index, step.action, resolved.value) : null,
       verifyApproval: actionInfo?.sideEffect ? verifyApproval : undefined,
       idempotencyKey: actionInfo?.sideEffect && typeof idempotencyKeyForStep === "function"
@@ -412,6 +418,7 @@ export async function executeAgentPlan(plan, registry, {
   }
   return {
     ok: results.length === validated.steps.length && results.every(result => result.ok),
+    intentRoute: { intent, workflow, agentRoles: Array.isArray(agentRoles) ? agentRoles.slice(0, 8) : [] },
     results
   };
 }
