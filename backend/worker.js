@@ -35,6 +35,7 @@ import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAnd
 import { commitGitHubProjectFiles } from "./github-project-commit.mjs";
 import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuildRuns, fetchUniversalBuildDiagnostics, getSupportedBuildWorkflow } from "./github-build-runner.mjs";
 import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
+import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -912,6 +913,56 @@ async function getGitHubAccessToken(env,userId,requiredScope,{forceRefresh=false
     throw error;
   }
 }
+async function dispatchPendingApkBuildJobs(env, maxJobs = 5) {
+  const results = [];
+  const dispatcherId = "astra-preview-dispatcher-" + crypto.randomUUID();
+  for (let index = 0; index < Math.max(1, Math.min(10, maxJobs)); index++) {
+    let job;
+    try { job = await claimNextApkBuildJob(env, dispatcherId); }
+    catch (error) {
+      console.error("ASTRA APK queue claim failed", String(error?.code || "QUEUE_ERROR"));
+      break;
+    }
+    if (!job) break;
+    const leaseToken = job.dispatch_lease_token;
+    try {
+      const accessToken = await getGitHubAccessToken(env, job.user_id, "repo");
+      const existing = await listUniversalBuildRuns({
+        accessToken, repositoryFullName: job.repository,
+        workflow: "astra-android-build.yml", branch: job.branch
+      });
+      // Recover an accepted dispatch whose database acknowledgement was lost.
+      let run = existing.runs.find(item => item.headSha === job.source_commit_sha) || null;
+      if (!run) {
+        await dispatchUniversalBuild({
+          accessToken, repositoryFullName: job.repository, target: "android",
+          branch: job.branch, projectPath: job.project_path
+        });
+        const afterDispatch = await listUniversalBuildRuns({
+          accessToken, repositoryFullName: job.repository,
+          workflow: "astra-android-build.yml", branch: job.branch
+        });
+        run = afterDispatch.runs.find(item => item.headSha === job.source_commit_sha) || null;
+      }
+      const acknowledged = await markApkBuildDispatched(env, job.id, leaseToken, run);
+      results.push({ id: job.id, status: acknowledged ? "dispatched" : "lease_lost", runId: run?.id || null });
+    } catch (error) {
+      const rawCode = String(error?.code || "");
+      const errorCode = /^[A-Z][A-Z0-9_]{1,63}$/.test(rawCode) ? rawCode : "GITHUB_DISPATCH_ERROR";
+      try {
+        const retryable = !["GITHUB_SCOPE_MISSING", "GITHUB_NOT_CONNECTED", "GITHUB_RECONNECT_REQUIRED"].includes(errorCode);
+        const status = await failApkBuildDispatch(env, job.id, leaseToken, errorCode, retryable);
+        results.push({ id: job.id, status, errorCode });
+      } catch (queueError) {
+        console.error("ASTRA APK dispatch failure could not be persisted", job.id, String(queueError?.message || queueError).slice(0, 100));
+        results.push({ id: job.id, status: "acknowledgement_failed" });
+      }
+      console.warn("ASTRA APK build dispatch attempt failed", job.id, errorCode);
+    }
+  }
+  return results;
+}
+
 function createGitHubToolHandlers(env,userId) {
   const run=async(scope,operation,signal)=>{
     const call=async(forceRefresh=false)=>{
@@ -1492,14 +1543,24 @@ export default {
           accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
           branch, projectPath, files
         });
-        const build = await dispatchUniversalBuild({
-          accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
-          target: "android", branch, projectPath
+        const queueJob = await enqueueApkBuildJob(env, {
+          userId: user.id,
+          repository: "ovuvip999999-art/ASTRALORE-Website",
+          branch,
+          projectPath,
+          sourceCommitSha: committed.commitSha,
+          idempotencyKey: approval.nonce
         });
         return json({
-          ok: true, status: "build_dispatched", target: "android",
+          ok: true, status: queueJob.status || "queued", target: "android",
           branch, projectPath, commit: committed,
-          build, statusEndpoint: "/agent/build-status?target=android&branch=" + encodeURIComponent(branch)
+          queueJob: {
+            id: queueJob.id,
+            status: queueJob.status || "queued",
+            position: null,
+            acceptedAt: queueJob.created_at || null
+          },
+          statusEndpoint: "/agent/build-status?target=android&branch=" + encodeURIComponent(branch)
         }, 202, origin);
       } catch (error) {
         const code = String(error?.code || "");
@@ -1697,13 +1758,27 @@ export default {
         return json({ error: "That build does not belong to this account or is not supported." }, 403, origin);
       }
       try {
+        const queueJob = target === "android"
+          ? await findUserApkBuildJob(env, user.id, branch).catch(() => null)
+          : null;
+        if (queueJob && ["queued", "dispatching"].includes(queueJob.status)) {
+          return json({
+            ok: true, status: queueJob.status === "dispatching" ? "queued" : queueJob.status,
+            queueJob: { id: queueJob.id, status: queueJob.status, attempts: queueJob.attempts, acceptedAt: queueJob.created_at },
+            run: null, artifact: null, verified: false,
+            message: "Your APK request is safely stored and waiting for an isolated build runner."
+          }, 200, origin);
+        }
+        if (queueJob?.status === "failed") {
+          return json({ ok: true, status: "failed", queueJob: { id: queueJob.id, status: queueJob.status, errorCode: queueJob.error_code }, run: null, artifact: null, verified: false, message: "The APK could not be dispatched. The source project is preserved." }, 200, origin);
+        }
         const token = await getGitHubAccessToken(env, user.id, "repo");
         const runs = await listUniversalBuildRuns({
           accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
           workflow: workflow.file, branch
         });
         const latest = runs.runs[0] || null;
-        if (!latest) return json({ ok: true, status: "queued", run: null, artifact: null }, 200, origin);
+        if (!latest) return json({ ok: true, status: queueJob?.status || "queued", queueJob: queueJob ? { id: queueJob.id, status: queueJob.status } : null, run: null, artifact: null }, 200, origin);
         let artifact = null;
         if (latest.status === "completed" && latest.conclusion === "success") {
           const found = await listUniversalBuildArtifacts({
@@ -1712,8 +1787,16 @@ export default {
           });
           artifact = found.artifact;
         }
+        const normalizedStatus = latest.status === "completed"
+          ? (latest.conclusion === "success" && artifact ? "succeeded" : "failed")
+          : latest.status === "in_progress" || latest.status === "queued" ? "running" : "dispatched";
+        if (queueJob && ["dispatched", "running"].includes(queueJob.status)) {
+          await updateApkBuildStatus(env, queueJob.id, user.id, normalizedStatus, latest,
+            normalizedStatus === "failed" ? (latest.conclusion === "success" ? "APK_ARTIFACT_MISSING" : "BUILD_FAILED") : null).catch(() => false);
+        }
         return json({
-          ok: true, status: latest.status, conclusion: latest.conclusion,
+          ok: true, status: normalizedStatus, conclusion: latest.conclusion,
+          queueJob: queueJob ? { id: queueJob.id, status: normalizedStatus } : null,
           run: latest, artifact,
           verified: Boolean(artifact && artifact.sizeBytes > 0),
           apkSignatureVerified: Boolean(target === "android" && artifact && latest.status === "completed" && latest.conclusion === "success"),
@@ -3080,5 +3163,10 @@ export default {
         }).catch(() => false);
       }
     }
+  },
+  async scheduled(controller, env, ctx) {
+    const task = dispatchPendingApkBuildJobs(env, 5);
+    if (ctx?.waitUntil) ctx.waitUntil(task);
+    else await task;
   }
 };
