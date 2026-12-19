@@ -1310,6 +1310,14 @@ export default {
         if (!repaired.ok || !Array.isArray(repaired.artifact?.files)) {
           return json({ error: "ASTRA could not produce a valid repaired project. The original branch and source remain available." }, 422, origin);
         }
+        const originalByPath = new Map(originalFiles.map(file => [file.path, file.content]));
+        if (repaired.artifact.files.length !== originalFiles.length ||
+            repaired.artifact.files.some(file => !originalByPath.has(file.path))) {
+          return json({ error: "ASTRA's repair changed the project file manifest. The original branch and source remain unchanged." }, 422, origin);
+        }
+        if (repaired.artifact.files.every(file => originalByPath.get(file.path) === file.content)) {
+          return json({ error: "ASTRA could not identify a safe source correction from the available diagnostics. The original branch and logs were preserved." }, 422, origin);
+        }
         const repairBranch = branch + "-repair";
         await createGitHubBranch({
           accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
@@ -1390,6 +1398,7 @@ export default {
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
             "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Access-Control-Expose-Headers": "X-ASTRA-SHA256, Content-Disposition",
             "Vary": "Origin"
           }
         });
