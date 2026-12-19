@@ -1173,8 +1173,22 @@ export default {
                         chat_template_kwargs: { enable_thinking: false }
                       })
                     });
-                  } catch {
-                    if (attempt === 0) continue;
+                  } catch (error) {
+                    console.warn("ASTRA Android planning inference attempt failed", {
+                      stage,
+                      attempt: attempt + 1,
+                      errorName: String(error?.name || "Error").slice(0, 80),
+                      errorCode: String(error?.code || error?.status || "").slice(0, 80),
+                      errorMessage: String(error?.message || "Unknown inference error")
+                        .replace(/https?:\/\/\S+/gi, "[redacted-url]")
+                        .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+                        .replace(/(api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "$1=[redacted]")
+                        .slice(0, 240)
+                    });
+                    if (attempt === 0) {
+                      await new Promise(resolve => setTimeout(resolve, 1500));
+                      continue;
+                    }
                     throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this generation stage.");
                   }
                   const raw = extractReply(planned);
