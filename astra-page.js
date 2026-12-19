@@ -2350,7 +2350,7 @@
       const count = result.artifact?.summary?.fileCount || 0;
       return {
         handled: true,
-        reply: "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
+        reply: result.buildProposal ? "I generated and validated the Android project source (" + count + " files). Review the files, then explicitly approve the isolated APK build below. Cloud services still need your own authorized project credentials." : "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
         projectArtifact: result.artifact,
         buildProposal: result.buildProposal || null,
         projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
@@ -2814,7 +2814,7 @@
         }
         if (Array.isArray(data.projectArtifact.warnings) && data.projectArtifact.warnings.length) {
           const warning = document.createElement("p");
-          warning.textContent = "Static validation warnings: " + data.projectArtifact.warnings.length + ". Check local file references before using the site.";
+          warning.textContent = "Project warnings: " + data.projectArtifact.warnings.length + ". Review these before using the generated project.";
           warning.style.cssText = "font-size:12px;opacity:.8";
           section.appendChild(warning);
         }
