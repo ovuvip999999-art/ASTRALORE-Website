@@ -2333,7 +2333,7 @@
 
   async function requestChatAgentPlan(message) {
     const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
-      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android app|apk|mobile app)\b/i.test(message);
+      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
     if (staticProjectIntent) {
       const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
       const token = session?.data?.session?.access_token;
