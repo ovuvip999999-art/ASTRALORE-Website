@@ -1199,6 +1199,9 @@ export default {
         if (target.status === "needs_target" || target.status === "ambiguous_target") {
           return json({ ok: false, targetSelection: target, error: "ASTRA needs one clear target platform before generating the project." }, 422, origin);
         }
+        if (!["android", "web"].includes(target.id)) {
+          return json({ ok: false, targetSelection: target, error: "This target is recognized but its dedicated build pipeline is not connected yet. No project was created." }, 422, origin);
+        }
         if (target.id === "android") {
           generationPhase = "android_source_generation";
           if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's Android project generator is unavailable. Configure a model provider before creating a project." }, 503, origin);
@@ -1984,7 +1987,7 @@ export default {
         if (raw.length > 24000) return json({ error: "The agent plan is too large." }, 413, origin);
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
-      const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message : "connected app action");
+      const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message : "connect to a connected app");
       let executionStage = "load_plugin_preferences";
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
@@ -3009,6 +3012,7 @@ export default {
                 }
               }
               emit({ type: "done", metadata: {
+                intentRoute: { intent: intentRoute.intent, workflow: intentRoute.workflow, agents: intentRoute.agents, capabilities: intentRoute.capabilities, approval: intentRoute.approval },
                 activity: toolActivity,
                 complete,
                 continuationAvailable: !complete,
@@ -3146,6 +3150,7 @@ export default {
 
       return json({
         reply,
+        intentRoute: { intent: intentRoute.intent, workflow: intentRoute.workflow, agents: intentRoute.agents, capabilities: intentRoute.capabilities, approval: intentRoute.approval },
         complete,
         continuationAvailable: !complete,
         responseLimitReached: reply.length >= maxReplyChars,
