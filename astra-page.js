@@ -330,7 +330,7 @@
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again to download this APK.");
               const query = new URLSearchParams({ target: "android", branch: data.savedBuild.branch, runId: String(data.savedBuild.runId) });
-              const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/build-download?" + query.toString(), { headers: { "Authorization": "Bearer " + token } });
+              const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/build-download?" + query.toString(), { headers: { "Authorization": "Bearer " + token } });
               if (!response.ok) {
                 const failure = await response.json().catch(() => ({}));
                 throw new Error(failure.error || "The saved APK is no longer available.");
