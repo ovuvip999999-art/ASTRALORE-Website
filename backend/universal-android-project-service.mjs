@@ -101,4 +101,59 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 8).map(item => String(item).slice(0, 240)) : []
     }
   };
+}    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\nexec gradle \"$@\"\n") {
+      throw new TypeError("The Android runner accepts only its fixed, safe Gradle launcher shim.");
+    }
+    if (/^(?:gradlew\.bat|gradle\/wrapper\/)/i.test(file.path)) {
+      throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
+    }
+    if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
+      throw new TypeError("The project appears to contain a hard-coded secret.");
+    }
+    seen.add(file.path);
+    totalCharacters += file.content.length;
+    return { path: file.path, content: file.content };
+  });
+  if (totalCharacters > MAX_TOTAL_CHARS) throw new TypeError("The Android project exceeds the total source limit.");
+  for (const required of REQUIRED_FILES.slice(0, 4)) {
+    if (!seen.has(required)) throw new TypeError("The Android project is missing required build file: " + required);
+  }
+  if (!normalized.some(file => file.path.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"))) {
+    throw new TypeError("The Android project is missing its Kotlin MainActivity.");
+  }
+  if (!normalized.some(file => file.path.startsWith("app/src/main/res/values/") && file.path.endsWith("strings.xml"))) {
+    throw new TypeError("The Android project is missing its application strings resource.");
+  }
+  return {
+    files: normalized,
+    fileCount: normalized.length,
+    totalCharacters,
+    entry: "app/src/main/AndroidManifest.xml"
+  };
+}
+
+export async function createAndroidProjectProposal({ request, generateProject } = {}) {
+  if (typeof request !== "string" || !request.trim() || request.length > 4000 ||
+      typeof generateProject !== "function") {
+    throw new TypeError("A valid Android project request and generator are required.");
+  }
+  const generated = await generateProject({
+    request: request.trim(),
+    outputSchema: { files: [{ path: "relative/project/path", content: "complete text file content" }] }
+  });
+  const parsed = parseJsonObject(generated);
+  const validated = validateAndroidProjectFiles(parsed.files);
+  return {
+    ok: true,
+    platform: "android",
+    mode: "android-source-project",
+    execution: "awaiting-explicit-build-approval",
+    artifact: {
+      name: "astra-android-project",
+      entry: validated.entry,
+      files: validated.files,
+      summary: { fileCount: validated.fileCount, totalCharacters: validated.totalCharacters },
+      warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 8).map(item => String(item).slice(0, 240)) : []
+    }
+  };
 }
