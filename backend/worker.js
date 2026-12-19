@@ -24,7 +24,7 @@ import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } f
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
-import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue } from "./github-oauth.mjs";
+import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue, createGitHubBranch, createGitHubFile, updateGitHubFile } from "./github-oauth.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
@@ -926,7 +926,10 @@ function createGitHubToolHandlers(env,userId) {
     readFile:(input,signal)=>run("repo",token=>readGitHubFile({accessToken:token,...input,signal}),signal),
     searchIssues:(input,signal)=>run("repo",token=>searchGitHubIssues({accessToken:token,...input,signal}),signal),
     createIssue:(input,signal)=>run("repo",token=>createGitHubIssue({accessToken:token,...input,signal}),signal),
-    commentIssue:(input,signal)=>run("repo",token=>commentGitHubIssue({accessToken:token,...input,signal}),signal)
+    commentIssue:(input,signal)=>run("repo",token=>commentGitHubIssue({accessToken:token,...input,signal}),signal),
+    createBranch:(input,signal)=>run("repo",token=>createGitHubBranch({accessToken:token,...input,signal}),signal),
+    createFile:(input,signal)=>run("repo",token=>createGitHubFile({accessToken:token,...input,signal}),signal),
+    updateFile:(input,signal)=>run("repo",token=>updateGitHubFile({accessToken:token,...input,signal}),signal)
   };
 }
 

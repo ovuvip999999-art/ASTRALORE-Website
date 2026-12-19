@@ -158,6 +158,90 @@ export async function commentGitHubIssue({accessToken,repositoryFullName,issueNu
   return {status:"comment_created",repository:repo,issueNumber,url:safeText(data.html_url,500)};
 }
 
+
+function validGitRef(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 240 &&
+    !value.startsWith("/") && !value.endsWith("/") && !value.includes("//") &&
+    !value.includes("..") && !value.includes("@{") &&
+    !Array.from(value).some(char => char.charCodeAt(0) <= 0x20 || char.charCodeAt(0) === 0x7f || " ~^:?*[]\\\\".includes(char));
+}
+function validRepositoryPath(value) {
+  return typeof value === "string" && value.length > 0 && value.length <= 500 &&
+    !value.startsWith("/") && !value.endsWith("/") &&
+    value.split("/").every(part => part && part !== "." && part !== "..");
+}
+function encodeUtf8Base64(value) {
+  const bytes = new TextEncoder().encode(value);
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 0x8000));
+  }
+  return btoa(binary);
+}
+export async function createGitHubBranch({accessToken,repositoryFullName,branchName,baseBranch,fetchImpl=fetch,signal}) {
+  const repo = repository(repositoryFullName);
+  if (!repo || !validGitRef(branchName) || !validGitRef(baseBranch) || branchName === baseBranch) {
+    throw new Error("GitHub repository and branch names are invalid.");
+  }
+  const root = API + "/repos/" + repo.split("/").map(encodeURIComponent).join("/");
+  const baseRef = await fetchImpl(root + "/git/ref/heads/" + baseBranch.split("/").map(encodeURIComponent).join("/"), {
+    headers: headers(accessToken), ...(signal ? {signal} : {})
+  }).then(githubJson);
+  const baseSha = baseRef?.object?.sha;
+  if (typeof baseSha !== "string" || !/^[0-9a-f]{40}$/i.test(baseSha)) {
+    throw new Error("GitHub did not return a valid base commit.");
+  }
+  const created = await fetchImpl(root + "/git/refs", {
+    method: "POST",
+    headers: headers(accessToken, {"Content-Type":"application/json"}),
+    body: JSON.stringify({ref:"refs/heads/" + branchName, sha:baseSha}),
+    ...(signal ? {signal} : {})
+  }).then(githubJson);
+  if (created?.ref !== "refs/heads/" + branchName || created?.object?.sha !== baseSha) {
+    throw new Error("GitHub did not confirm branch creation.");
+  }
+  return {status:"branch_created",repository:repo,branch:branchName,baseBranch,commitSha:baseSha};
+}
+export async function createGitHubFile({accessToken,repositoryFullName,path,content,branch,fetchImpl=fetch,signal}) {
+  const repo = repository(repositoryFullName), file = safeText(path,500);
+  if (!repo || !validRepositoryPath(file) || typeof content !== "string" ||
+      !content.length || content.length > 40000 || !validGitRef(branch)) {
+    throw new Error("GitHub file creation details are invalid or exceed the safe limit.");
+  }
+  const endpoint = API + "/repos/" + repo.split("/").map(encodeURIComponent).join("/") +
+    "/contents/" + file.split("/").map(encodeURIComponent).join("/");
+  const data = await fetchImpl(endpoint, {
+    method:"PUT",
+    headers:headers(accessToken,{"Content-Type":"application/json"}),
+    body:JSON.stringify({message:"ASTRA: create " + file,content:encodeUtf8Base64(content),branch}),
+    ...(signal ? {signal} : {})
+  }).then(githubJson);
+  if (typeof data?.commit?.sha !== "string" || typeof data?.content?.path !== "string") {
+    throw new Error("GitHub did not confirm file creation.");
+  }
+  return {status:"file_created",repository:repo,path:file,branch,commitSha:data.commit.sha,url:safeText(data.content.html_url,500)};
+}
+export async function updateGitHubFile({accessToken,repositoryFullName,path,content,branch,sha,fetchImpl=fetch,signal}) {
+  const repo = repository(repositoryFullName), file = safeText(path,500);
+  if (!repo || !validRepositoryPath(file) || typeof content !== "string" ||
+      !content.length || content.length > 40000 || !validGitRef(branch) ||
+      typeof sha !== "string" || !/^[0-9a-f]{40}$/i.test(sha)) {
+    throw new Error("GitHub file update details are invalid or exceed the safe limit.");
+  }
+  const endpoint = API + "/repos/" + repo.split("/").map(encodeURIComponent).join("/") +
+    "/contents/" + file.split("/").map(encodeURIComponent).join("/");
+  const data = await fetchImpl(endpoint, {
+    method:"PUT",
+    headers:headers(accessToken,{"Content-Type":"application/json"}),
+    body:JSON.stringify({message:"ASTRA: update " + file,content:encodeUtf8Base64(content),branch,sha}),
+    ...(signal ? {signal} : {})
+  }).then(githubJson);
+  if (typeof data?.commit?.sha !== "string" || typeof data?.content?.path !== "string") {
+    throw new Error("GitHub did not confirm file update.");
+  }
+  return {status:"file_updated",repository:repo,path:file,branch,commitSha:data.commit.sha,url:safeText(data.content.html_url,500)};
+}
+
 export async function revokeGitHubToken({clientId,clientSecret,accessToken,fetchImpl=fetch}) {
  if(typeof clientId!=="string"||!clientId||typeof clientSecret!=="string"||!clientSecret||!validToken(accessToken))throw new Error("GitHub revocation configuration or token is invalid.");
  const basic=btoa(clientId+":"+clientSecret);
