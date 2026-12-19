@@ -11,7 +11,7 @@ function validConfig(env) {
 
 async function rpc({ env, authorization, name, body, fetchImpl }) {
   if (!validConfig(env) || typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
-    return { ok: false, error: "ASTRA inference queue is not configured." };
+    return { ok: false, code: "INFERENCE_QUEUE_NOT_CONFIGURED", error: "ASTRA inference queue is not configured." };
   }
   try {
     const response = await fetchImpl(
@@ -28,11 +28,25 @@ async function rpc({ env, authorization, name, body, fetchImpl }) {
         redirect: "follow"
       }
     );
-    if (!response.ok) return { ok: false, error: "ASTRA inference queue is temporarily unavailable." };
-    const data = await response.json();
+    if (!response.ok) return {
+      ok: false,
+      code: "INFERENCE_QUEUE_RPC_FAILED",
+      status: response.status,
+      error: "ASTRA inference queue RPC failed."
+    };
+    let data;
+    try { data = await response.json(); }
+    catch {
+      return { ok: false, code: "INFERENCE_QUEUE_INVALID_RESPONSE", status: response.status, error: "ASTRA inference queue returned invalid JSON." };
+    }
     return { ok: true, data: Array.isArray(data) ? data[0] : data };
-  } catch {
-    return { ok: false, error: "ASTRA inference queue is temporarily unavailable." };
+  } catch (error) {
+    return {
+      ok: false,
+      code: "INFERENCE_QUEUE_NETWORK_ERROR",
+      errorName: String(error?.name || "Error").slice(0, 80),
+      error: "ASTRA inference queue network request failed."
+    };
   }
 }
 
@@ -50,18 +64,22 @@ export async function acquireAstraAiInferenceSlot({
     });
     if (!result.ok || !result.data || typeof result.data.granted !== "boolean") {
       await releaseAstraAiInferenceSlot({ env, authorization, requestId, fetchImpl }).catch(() => {});
-      return { allowed: false, status: 503, error: result.error || "ASTRA inference queue returned an invalid response." };
+      return {
+        allowed: false, status: result.status || 503,
+        code: result.code || "INFERENCE_QUEUE_INVALID_RESPONSE",
+        error: result.error || "ASTRA inference queue returned an invalid response."
+      };
     }
     if (result.data.granted === true && typeof result.data.lease_token === "string") {
       return { allowed: true, requestId, leaseToken: result.data.lease_token };
     }
     if (result.data.full === true) {
-      return { allowed: false, status: 429, error: "ASTRA's inference queue is full. Please retry shortly.", retryAfterSeconds: 5 };
+      return { allowed: false, status: 429, code: "INFERENCE_QUEUE_FULL", error: "ASTRA's inference queue is full. Please retry shortly.", retryAfterSeconds: 5 };
     }
     await sleep(POLL_INTERVAL_MS);
   }
   await releaseAstraAiInferenceSlot({ env, authorization, requestId, fetchImpl });
-  return { allowed: false, status: 429, error: "ASTRA is busy. Your request reached the waiting limit; please retry shortly.", retryAfterSeconds: 5 };
+  return { allowed: false, status: 429, code: "INFERENCE_QUEUE_WAIT_LIMIT", error: "ASTRA is busy. Your request reached the waiting limit; please retry shortly.", retryAfterSeconds: 5 };
 }
 
 export async function renewAstraAiInferenceSlot({ env, authorization, requestId, leaseToken, fetchImpl = fetch }) {
