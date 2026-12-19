@@ -1,0 +1,69 @@
+<resources>
+    <string name="app_name">FitTrack</string>
+
+    <!-- Authentication -->
+    <string name="login_title">Welcome Back</string>
+    <string name="login_subtitle">Please sign in to continue</string>
+    <string name="register_title">Create Account</string>
+    <string name="register_subtitle">Join the FitTrack community</string>
+    <string name="email_label">Email Address</string>
+    <string name="password_label">Password</string>
+    <string name="confirm_password_label">Confirm Password</string>
+    <string name="btn_login">Login</string>
+    <string name="btn_register">Register</string>
+    <string name="btn_already_have_account">Don\'t have an account? Register</string>
+    <string name="btn_back">Back</string>
+    <string name="error_invalid_credentials">Invalid email or password</string>
+    <string name="error_empty_fields">Please fill in all fields</string>
+    <string name="error_password_mismatch">Passwords do not match</string>
+
+    <!-- Profile -->
+    <string name="profile_title">My Profile</string>
+    <string name="edit_profile">Edit Profile</string>
+    <string name="user_name">Name</string>
+    <string name="user_age">Age</string>
+    <string name="user_weight">Weight (kg)</string>
+    <string name="user_height">Height (cm)</string>
+    <string name="user_goal">Fitness Goal</string>
+    <string name="goal_weight_loss">Weight Loss</string>
+    <string name="goal_muscle_gain">Muscle Gain</string>
+    <string name="goal_maintenance">Maintenance</string>
+    <string name="btn_save_profile">Save Changes</string>
+    <string name="btn_logout">Logout</string>
+
+    <!-- Workouts -->
+    <string name="dashboard_title">Dashboard</string>
+    <string name="workout_title">Log Workout</string>
+    <string name="workout_history">Workout History</string>
+    <string name="workout_type">Workout Type</string>
+    <string name="workout_duration">Duration (minutes)</string>
+    <string name="workout_intensity">Intensity</string>
+    <string name="intensity_low">Low</string>
+    <string name="intensity_medium">Medium</string>
+    <string name="intensity_high">High</string>
+    <string name="btn_add_workout">Add Workout</string>
+    <string name="btn_save_workout">Save Session</string>
+    <string name="workout_type_cardio">Cardio</string>
+    <string name="workout_type_strength">Strength Training</string>
+    <string name="workout_type_flexibility">Flexibility</string>
+    <string name="workout_type_other">Other</string>
+
+    <!-- Progress & Stats -->
+    <string name="stats_title">Your Progress</string>
+    <string name="stats_summary">Weekly Summary</string>
+    <string name="total_workouts">Total Workouts</string>
+    <string name="total_minutes">Total Minutes</string>
+    <string name="avg_intensity">Avg. Intensity</string>
+    <string name="no_data_found">No workout data available yet.</string>
+    <string name="chart_label_duration">Duration</string>
+    <string name="chart_label_calories">Estimated Calories</string>
+
+    <!-- Common UI -->
+    <string name="hint_email">example@email.com</string>
+    <string name="hint_password">Enter password</string>
+    <string name="hint_name">Enter your name</string>
+    <string name="hint_duration">e.g. 45</string>
+    <string name="snackbar_success_save">Data saved successfully!</string>
+    <string name="snackbar_error_save">Failed to save data.</string>
+    <string name="snackbar_logout_confirm">Are you sure you want to logout?</string>
+</resources>
