@@ -3074,9 +3074,14 @@ export default {
               }});
               controller.close();
             } catch (error) {
-              console.error("ASTRA streamed model generation failed", String(error?.message || error).slice(0, 180));
+              const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
+              const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted/i.test(providerMessage);
+              console.error("ASTRA streamed model generation failed", providerMessage);
               try { await activeModelReader?.cancel(error); } catch {}
-              try { emit({ type: "error", error: "ASTRA's AI response timed out or was interrupted. Please retry." }); } catch {}
+              const userError = quotaExhausted
+                ? "ASTRA's Workers AI free daily allocation is exhausted. Please try again after Cloudflare's daily reset. No paid upgrade or provider switch was made."
+                : "ASTRA's AI response timed out or was interrupted. Please retry.";
+              try { emit({ type: "error", error: userError }); } catch {}
               try { controller.close(); } catch {}
             } finally {
               if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
