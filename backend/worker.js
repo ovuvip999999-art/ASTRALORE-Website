@@ -16,8 +16,8 @@ import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tool
 import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
-import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
-import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
+import { consumeAstraAiCapacity, ASTRA_AI_CAPACITY_LIMITS } from "./ai-request-guard.mjs";
+import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
@@ -1116,7 +1116,17 @@ export default {
         apiVersion: "astra-neural-core-diagnostics-v1",
         checkedAt: new Date().toISOString(),
         scope: "configuration-only; live services not probed",
-        providers: getAstraModelProviderStatus(env),
+        providers: {
+          providerMode: typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()
+            ? "private-endpoint"
+            : typeof env?.AI?.run === "function" ? "workers-ai" : "unconfigured",
+          primary: typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim() ? "configured" : "not-configured",
+          secondary: "not-configured",
+          workersAi: typeof env?.AI?.run === "function" ? "configured" : "not-configured",
+          workersAiFallbackEnabled: false,
+          primaryCircuit: { state: "not-reported-by-preview-worker-build", cooldownSeconds: 0 },
+          secondaryCircuit: { state: "not-reported-by-preview-worker-build", cooldownSeconds: 0 }
+        },
         capacityProtection: {
           state: supabaseConfigured ? "configured-not-probed" : "not-configured",
           limits: ASTRA_AI_CAPACITY_LIMITS
