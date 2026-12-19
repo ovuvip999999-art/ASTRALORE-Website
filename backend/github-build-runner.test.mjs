@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  dispatchUniversalBuild, getSupportedBuildWorkflow,
+  dispatchUniversalBuild, fetchUniversalBuildDiagnostics, getSupportedBuildWorkflow,
   listUniversalBuildArtifacts, listUniversalBuildRuns
 } from "./github-build-runner.mjs";
 
@@ -91,4 +91,29 @@ test("does not treat absent or empty artifacts as ready", async () => {
     fetchImpl: async () => response(200, { artifacts: [] })
   });
   assert.equal(result.ready, false);
+});
+
+
+test("fetches bounded failure diagnostics and redacts access tokens", async () => {
+  let calls = 0;
+  const result = await fetchUniversalBuildDiagnostics({
+    accessToken: base.accessToken,
+    repositoryFullName: base.repositoryFullName,
+    runId: 456,
+    fetchImpl: async url => {
+      calls++;
+      if (String(url).includes("/jobs?")) {
+        return response(200, { jobs: [{
+          id: 99, name: "build", conclusion: "failure",
+          steps: [{ name: "Compile", number: 4, conclusion: "failure" }]
+        }] });
+      }
+      return { ok: true, status: 200, text: async () => "compile failed ghp_abcdefghijklmnopqrstuvwxyz0123456789" };
+    }
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.available, true);
+  assert.equal(result.failedSteps[0].name, "Compile");
+  assert.equal(result.logs.includes("ghp_abcdefghijklmnopqrstuvwxyz0123456789"), false);
+  assert.equal(result.logs.includes("[REDACTED_TOKEN]"), true);
 });
