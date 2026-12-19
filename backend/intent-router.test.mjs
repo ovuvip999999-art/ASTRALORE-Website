@@ -1,0 +1,61 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { classifyAstraIntent, getAstraIntentRoute } from "./intent-router.mjs";
+
+test("routes ordinary conversation directly without starting agents", () => {
+  const result = classifyAstraIntent("Hey ASTRA, how are you?");
+  assert.equal(result.intent, "chat");
+  assert.equal(result.workflow, "direct");
+  assert.deepEqual(result.agents, []);
+  assert.equal(result.execution, "plan_only");
+});
+
+test("routes explicit Android APK creation to the full Android workflow", () => {
+  const result = classifyAstraIntent("Build me a complete Android app and generate its APK");
+  assert.equal(result.intent, "android_apk");
+  assert.ok(result.agents.includes("android_build"));
+  assert.ok(result.capabilities.includes("isolated_build_worker"));
+});
+
+test("does not force a normal research request through project creation", () => {
+  const result = classifyAstraIntent("Research open source AI models and compare their licenses");
+  assert.equal(result.intent, "research");
+  assert.equal(result.workflow, "research");
+  assert.equal(result.capabilities.includes("android_sdk"), false);
+});
+
+test("routes code debugging to coding and testing only", () => {
+  const result = classifyAstraIntent("Debug this Python function and fix the error");
+  assert.equal(result.intent, "code_help");
+  assert.deepEqual(result.agents, ["coding", "testing"]);
+});
+
+test("routes website creation separately from Android APK creation", () => {
+  const result = classifyAstraIntent("Create a full-stack website for my school club");
+  assert.equal(result.intent, "software_project");
+  assert.equal(result.capabilities.includes("android_sdk"), false);
+});
+
+test("connected account actions remain explicitly approval-gated", () => {
+  const result = classifyAstraIntent("Create a GitHub issue in my repository");
+  assert.equal(result.intent, "connected_app");
+  assert.equal(result.approval, "explicit_per_action");
+});
+
+test("invalid and oversized requests fail closed", () => {
+  assert.equal(classifyAstraIntent("").ok, false);
+  assert.equal(classifyAstraIntent("x".repeat(8001)).ok, false);
+  assert.equal(classifyAstraIntent(null).ok, false);
+});
+
+test("route catalog returns copies and rejects unknown routes", () => {
+  const route = getAstraIntentRoute("android_apk");
+  route.agents.push("untrusted");
+  assert.equal(getAstraIntentRoute("android_apk").agents.includes("untrusted"), false);
+  assert.equal(getAstraIntentRoute("made_up"), null);
+});
+
+test("image creation is routed only when the user explicitly asks to create an image", () => {
+  assert.equal(classifyAstraIntent("Create an image of a red panda").intent, "image_creation");
+  assert.equal(classifyAstraIntent("Explain how image compression works").intent, "chat");
+});
