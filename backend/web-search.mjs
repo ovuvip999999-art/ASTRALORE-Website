@@ -202,6 +202,102 @@ async function searchTavily(query, fetchImpl, signal, freshness = null) {
   }
 }
 
+
+function getScholarlyAbstract(invertedIndex) {
+  if (!invertedIndex || typeof invertedIndex !== "object") return "";
+  const words = [];
+  for (const [word, positions] of Object.entries(invertedIndex)) {
+    if (!Array.isArray(positions)) continue;
+    for (const position of positions) {
+      if (Number.isInteger(position) && position >= 0 && position < 12000) words[position] = word;
+    }
+  }
+  return words.filter(Boolean).join(" ").slice(0, 1200);
+}
+
+function isScholarlyQuery(query) {
+  return /\\b(research|stud(y|ies)|paper|papers|journal|academic|scholarly|scientific literature|meta.analysis|systematic review|peer.review|publication|doi|preprint|arxiv|citation|literature review)\\b/i.test(query);
+}
+
+async function searchSearxng(query, fetchImpl, signal, env) {
+  const configured = typeof env?.ASTRA_SEARXNG_URL === "string" ? env.ASTRA_SEARXNG_URL.trim() : "";
+  if (!configured) return { status: "not_configured", results: [] };
+  try {
+    const endpoint = new URL(configured);
+    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) {
+      return { status: "unavailable", reason: "invalid_configuration", results: [] };
+    }
+    endpoint.searchParams.set("q", query);
+    endpoint.searchParams.set("format", "json");
+    const response = await fetchImpl(endpoint.href, {
+      headers: { Accept: "application/json" },
+      signal: signal || AbortSignal.timeout(7000)
+    });
+    if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
+    const payload = await response.json();
+    const results = Array.isArray(payload?.results) ? payload.results.slice(0, 8).map(item =>
+      normalizeResult({ title: item?.title, url: item?.url, content: item?.content || item?.snippet, publishedDate: item?.publishedDate || item?.published_date }, "SearXNG")
+    ).filter(Boolean) : [];
+    return { status: results.length ? "available" : "empty", results };
+  } catch (error) {
+    return { status: "unavailable", reason: error?.name === "AbortError" || error?.name === "TimeoutError" ? "timeout" : "network_error", results: [] };
+  }
+}
+
+async function searchOpenAlex(query, fetchImpl, signal) {
+  try {
+    const endpoint = new URL("https://api.openalex.org/works");
+    endpoint.searchParams.set("search", query);
+    endpoint.searchParams.set("per-page", "6");
+    endpoint.searchParams.set("select", "id,doi,title,publication_date,authorships,abstract_inverted_index");
+    const response = await fetchImpl(endpoint.href, { headers: { Accept: "application/json" }, signal: signal || AbortSignal.timeout(7000) });
+    if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
+    const payload = await response.json();
+    const results = Array.isArray(payload?.results) ? payload.results.slice(0, 6).map(item => {
+      const authors = Array.isArray(item?.authorships) ? item.authorships.slice(0, 3).map(author => author?.author?.display_name).filter(Boolean).join(", ") : "";
+      const abstract = getScholarlyAbstract(item?.abstract_inverted_index);
+      const url = item?.doi || item?.id;
+      return normalizeResult({
+        title: item?.title,
+        url,
+        content: [abstract, authors ? "Authors: " + authors : "", item?.publication_date ? "Published: " + item.publication_date : "Indexed scholarly work."].filter(Boolean).join(" · "),
+        publishedDate: item?.publication_date
+      }, "OpenAlex");
+    }).filter(Boolean) : [];
+    return { status: results.length ? "available" : "empty", results };
+  } catch (error) {
+    return { status: "unavailable", reason: error?.name === "AbortError" || error?.name === "TimeoutError" ? "timeout" : "network_error", results: [] };
+  }
+}
+
+async function searchCrossref(query, fetchImpl, signal) {
+  try {
+    const endpoint = new URL("https://api.crossref.org/works");
+    endpoint.searchParams.set("query", query);
+    endpoint.searchParams.set("rows", "6");
+    endpoint.searchParams.set("select", "DOI,title,author,published,published-print,published-online,abstract,URL");
+    const response = await fetchImpl(endpoint.href, { headers: { Accept: "application/json" }, signal: signal || AbortSignal.timeout(7000) });
+    if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
+    const payload = await response.json();
+    const items = payload?.message?.items;
+    const results = Array.isArray(items) ? items.slice(0, 6).map(item => {
+      const authors = Array.isArray(item?.author) ? item.author.slice(0, 3).map(author => [author?.given, author?.family].filter(Boolean).join(" ")).filter(Boolean).join(", ") : "";
+      const dateParts = item?.published?.['date-parts']?.[0] || item?.['published-print']?.['date-parts']?.[0] || item?.['published-online']?.['date-parts']?.[0];
+      const publishedDate = Array.isArray(dateParts) ? dateParts.map((part, index) => index === 0 ? String(part).padStart(4, "0") : String(part).padStart(2, "0")).join("-") : null;
+      const abstract = typeof item?.abstract === "string" ? item.abstract.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 1200) : "";
+      return normalizeResult({
+        title: Array.isArray(item?.title) ? item.title[0] : item?.title,
+        url: item?.URL || (item?.DOI ? "https://doi.org/" + item.DOI : ""),
+        content: [abstract, authors ? "Authors: " + authors : "", publishedDate ? "Published: " + publishedDate : "Crossref scholarly metadata."].filter(Boolean).join(" · "),
+        publishedDate
+      }, "Crossref");
+    }).filter(Boolean) : [];
+    return { status: results.length ? "available" : "empty", results };
+  } catch (error) {
+    return { status: "unavailable", reason: error?.name === "AbortError" || error?.name === "TimeoutError" ? "timeout" : "network_error", results: [] };
+  }
+}
+
 function mergeResearchResults(groups, freshness = null) {
   const seenUrls = new Set();
   const domainCounts = new Map();
@@ -226,17 +322,35 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
   }
 
   const freshness = getFreshnessWindow(normalized);
-  const [google, tavily] = await Promise.all([
-    searchGoogleGrounded(normalized, fetchImpl, signal, env),
-    searchTavily(normalized, fetchImpl, signal, freshness)
-  ]);
-  const results = mergeResearchResults([google, tavily], freshness);
-  const providers = { google_search: google.status, tavily: tavily.status };
+  const scholarly = isScholarlyQuery(normalized);
+  const tasks = [
+    ["google_search", searchGoogleGrounded(normalized, fetchImpl, signal, env)],
+    ["tavily", searchTavily(normalized, fetchImpl, signal, freshness)],
+    ["searxng", searchSearxng(normalized, fetchImpl, signal, env)]
+  ];
+  if (scholarly) {
+    tasks.push(["openalex", searchOpenAlex(normalized, fetchImpl, signal)]);
+    tasks.push(["crossref", searchCrossref(normalized, fetchImpl, signal)]);
+  }
+  const settled = await Promise.all(tasks.map(async ([name, promise]) => [name, await promise]));
+  const providerResults = Object.fromEntries(settled.map(([name, result]) => [name, result]));
+  const activeGroups = settled.map(([, result]) => result).filter(result => result.status !== "not_configured");
+  const results = mergeResearchResults(activeGroups, freshness);
+  const providers = Object.fromEntries(settled.map(([name, result]) => [name, result.status]));
+  const google = providerResults.google_search;
   const searchSuggestionsHtml = typeof google.searchSuggestionsHtml === "string" ? google.searchSuggestionsHtml : "";
   const researchSummary = typeof google.researchSummary === "string" ? google.researchSummary.slice(0, 5000) : "";
-  if (results.length) return { status: "available", reason: null, providers, researchSummary: freshness ? "" : researchSummary, searchSuggestionsHtml: freshness ? "" : searchSuggestionsHtml, freshness: freshness ? { days: freshness.days, enforced: true } : null, results };
+  if (results.length) return {
+    status: "available",
+    reason: null,
+    providers,
+    researchSummary: freshness ? "" : researchSummary,
+    searchSuggestionsHtml: freshness ? "" : searchSuggestionsHtml,
+    freshness: freshness ? { days: freshness.days, enforced: true } : null,
+    results
+  };
 
-  const failures = [google, tavily].filter(item => item.status === "unavailable");
+  const failures = activeGroups.filter(item => item.status === "unavailable");
   const reason = failures.some(item => item.reason === "rate_limited") ? "rate_limited"
     : failures.some(item => item.reason === "timeout") ? "timeout"
       : failures.some(item => item.reason === "network_error") ? "network_error"
