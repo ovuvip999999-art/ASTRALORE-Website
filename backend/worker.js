@@ -1041,6 +1041,41 @@ export default {
       });
     }
 
+    const buildArtifactRoute = requestUrl.pathname.match(/^\\/agent\\/build-artifacts\\/(\\d+)\\/(\\d+)\\/download$/);
+    if (buildArtifactRoute) {
+      if (request.method !== "GET") return json({error:"Method not allowed."},405,origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({error:"Sign in to download this build artifact."},401,origin);
+      let user;
+      try { user = await getAuthenticatedUser(request,env); } catch { return json({error:"Account verification is temporarily unavailable."},503,origin); }
+      if (!user) return json({error:"Your ASTRA session is invalid or expired."},401,origin);
+      const repositoryFullName = requestUrl.searchParams.get("repository") || "";
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(repositoryFullName)) return json({error:"A valid repository is required."},400,origin);
+      const runId = Number(buildArtifactRoute[1]), artifactId = Number(buildArtifactRoute[2]);
+      if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(artifactId) || artifactId < 1) return json({error:"Build artifact identifiers are invalid."},400,origin);
+      try {
+        const token = await getGitHubAccessToken(env,user.id,"repo");
+        const root = "https://api.github.com/repos/" + repositoryFullName;
+        const apiHeaders = {Authorization:"Bearer "+token,Accept:"application/vnd.github+json","X-GitHub-Api-Version":"2022-11-28","User-Agent":"ASTRA/1.0 (GitHub integration)"};
+        const listing = await fetch(root+"/actions/runs/"+runId+"/artifacts?per_page=100",{headers:apiHeaders});
+        if (!listing.ok) return json({error:"ASTRA could not verify the build artifact."},502,origin);
+        const payload = await listing.json();
+        const artifact = Array.isArray(payload.artifacts) ? payload.artifacts.find(item=>item.id===artifactId) : null;
+        if (!artifact || artifact.expired === true) return json({error:"This build artifact is unavailable or has expired."},404,origin);
+        const download = await fetch(root+"/actions/artifacts/"+artifactId+"/zip",{headers:apiHeaders,redirect:"follow"});
+        if (!download.ok || !download.body) return json({error:"GitHub could not provide the build artifact."},502,origin);
+        const safeName = String(artifact.name || "astra-build").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,100) || "astra-build";
+        return new Response(download.body,{status:200,headers:{
+          "Access-Control-Allow-Origin":origin,"Vary":"Origin","Content-Type":"application/zip",
+          "Content-Disposition":'attachment; filename="'+safeName+'.zip"',
+          "Cache-Control":"private, no-store","X-Content-Type-Options":"nosniff"
+        }});
+      } catch (error) {
+        console.error("ASTRA build artifact download failed",String(error?.code||error?.message||error).slice(0,100));
+        return json({error:"ASTRA could not download this build artifact."},502,origin);
+      }
+    }
+
     const genericConnectionRoute = requestUrl.pathname.match(/^[/]connections[/]([a-z][a-z0-9_-]{1,47})[/](start|status|disconnect)$/);
     if (genericConnectionRoute) {
       const operation = genericConnectionRoute[2];
