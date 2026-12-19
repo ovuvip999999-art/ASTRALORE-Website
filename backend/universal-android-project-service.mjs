@@ -68,6 +68,60 @@ export function normalizeAndroidKotlinPackages(files) {
   });
 }
 
+
+export function inspectAndroidKotlinConsistency(files) {
+  const kotlinFiles = files.filter(file => file.path.endsWith(".kt"));
+  const declarations = new Map();
+  const issues = [];
+  for (const file of kotlinFiles) {
+    const source = file.content;
+    if (/\bconst\s+const\s+(?:val|var)\b/.test(source)) {
+      issues.push({ code: "INVALID_KOTLIN_DECLARATION", message: file.path + " contains a duplicated const modifier." });
+    }
+    if (/\b(?:object|class)\s+R\s*\{/.test(source)) {
+      issues.push({ code: "GENERATED_ANDROID_R_REDECLARATION", message: file.path + " declares R manually; Android generates this class." });
+    }
+    const pattern = /^(?:(?:data|sealed|enum|annotation)\s+)?(class|interface|object|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/gm;
+    for (const match of source.matchAll(pattern)) {
+      const name = match[2];
+      const previous = declarations.get(name);
+      if (previous) issues.push({ code: "DUPLICATE_KOTLIN_DECLARATION", message: name + " is declared in both " + previous + " and " + file.path + "." });
+      else declarations.set(name, file.path);
+    }
+  }
+  const resourceFiles = files.filter(file => file.path.startsWith("app/src/main/res/"));
+  const resourceNames = new Set();
+  const layoutIds = new Set();
+  for (const file of resourceFiles) {
+    const match = file.path.match(/^app\/src\/main\/res\/([^/]+)\/([^/]+)\.xml$/);
+    if (match) {
+      const folder = match[1].split("-")[0];
+      if (folder === "values") {
+        for (const value of file.content.matchAll(/<(string|color|style|dimen|bool|integer|array|plurals)\s+name=["']([A-Za-z_][A-Za-z0-9_]*)["']/g)) {
+          resourceNames.add(value[1] + "/" + value[2]);
+        }
+      } else {
+        resourceNames.add(folder + "/" + match[2]);
+      }
+    }
+    if (/\.xml$/.test(file.path)) {
+      for (const id of file.content.matchAll(/@\+id\/([A-Za-z_][A-Za-z0-9_]*)/g)) layoutIds.add(id[1]);
+    }
+  }
+  for (const file of kotlinFiles) {
+    for (const ref of file.content.matchAll(/R\.id\.([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      if (!layoutIds.has(ref[1])) issues.push({ code: "MISSING_ANDROID_VIEW_ID", message: file.path + " references R.id." + ref[1] + " but no supplied XML declares that ID." });
+    }
+  }
+  for (const file of files.filter(item => item.path.endsWith(".xml"))) {
+    for (const ref of file.content.matchAll(/@(?:string|color|drawable|mipmap|style)\/([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      const type = ref[0].slice(1, ref[0].indexOf("/"));
+      if (!resourceNames.has(type + "/" + ref[1])) issues.push({ code: "MISSING_ANDROID_RESOURCE", message: file.path + " references missing @" + type + "/" + ref[1] + "." });
+    }
+  }
+  return issues;
+}
+
 export function validateAndroidProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 5 || files.length > MAX_FILES) {
     throw validationError("INVALID_FILE_COUNT", "The project must contain between 5 and 30 source files.");
@@ -150,6 +204,11 @@ export function validateAndroidProjectFiles(files) {
         throw validationError("MISSING_INTERNAL_KOTLIN_DEPENDENCY", "A Kotlin source file imports an app declaration that is missing from the generated project.");
       }
     }
+  }
+  const consistencyIssues = inspectAndroidKotlinConsistency(normalized);
+  if (consistencyIssues.length) {
+    const first = consistencyIssues[0];
+    throw validationError(first.code, first.message);
   }
   return {
     files: normalized,
