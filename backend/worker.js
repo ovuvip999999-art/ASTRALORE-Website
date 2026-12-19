@@ -33,6 +33,7 @@ import { resolveUniversalProjectTarget } from "./universal-project-target.mjs";
 import { createAndroidProjectProposal, validateAndroidProjectFiles } from "./universal-android-project-service.mjs";
 import { commitGitHubProjectFiles } from "./github-project-commit.mjs";
 import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuildRuns, getSupportedBuildWorkflow } from "./github-build-runner.mjs";
+import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -1232,6 +1233,66 @@ export default {
         return json({ error: code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub in ASTRA Connected Apps before building an APK." :
           code === "GITHUB_SCOPE_MISSING" ? "Reconnect GitHub and grant repository access before building." :
           "ASTRA could not start the isolated Android build. No production deployment was performed." }, status, origin);
+      }
+    }
+
+    if (requestUrl.pathname === "/agent/build-download") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to download the APK." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session has expired. Sign in again." }, 401, origin);
+      const target = requestUrl.searchParams.get("target") || "";
+      const branch = requestUrl.searchParams.get("branch") || "";
+      const runId = Number(requestUrl.searchParams.get("runId"));
+      const workflow = getSupportedBuildWorkflow(target);
+      if (target !== "android" || !workflow ||
+          !branch.startsWith("astra-project/" + user.id.slice(0, 8) + "-") ||
+          !Number.isSafeInteger(runId) || runId <= 0) {
+        return json({ error: "That APK download does not belong to this account or is invalid." }, 403, origin);
+      }
+      try {
+        const token = await getGitHubAccessToken(env, user.id, "repo");
+        const runs = await listUniversalBuildRuns({
+          accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+          workflow: workflow.file, branch
+        });
+        const run = runs.runs.find(item => item.id === runId);
+        if (!run || run.status !== "completed" || run.conclusion !== "success") {
+          return json({ error: "The Android build has not completed successfully." }, 409, origin);
+        }
+        const found = await listUniversalBuildArtifacts({
+          accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+          runId, expectedArtifact: workflow.artifact
+        });
+        if (!found.ready || !found.artifact) return json({ error: "The expected APK artifact was not found or has expired." }, 404, origin);
+        const archiveResponse = await fetch(found.artifact.archiveDownloadUrl, {
+          headers: { Authorization: "Bearer " + token, Accept: "application/vnd.github+json" },
+          redirect: "follow"
+        });
+        if (!archiveResponse.ok) return json({ error: "GitHub could not provide the verified APK artifact." }, 502, origin);
+        const archiveLength = Number(archiveResponse.headers.get("content-length") || 0);
+        if (archiveLength > 100 * 1024 * 1024) return json({ error: "The APK artifact exceeds ASTRA's download limit." }, 413, origin);
+        const archive = new Uint8Array(await archiveResponse.arrayBuffer());
+        const extracted = await extractApkFromArtifactZip(archive);
+        return new Response(extracted.bytes, {
+          status: 200,
+          headers: {
+            "Content-Type": "application/vnd.android.package-archive",
+            "Content-Disposition": "attachment; filename=\"" + extracted.filename.replace(/[^A-Za-z0-9._-]/g, "_") + "\"",
+            "Content-Length": String(extracted.sizeBytes),
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Vary": "Origin"
+          }
+        });
+      } catch (error) {
+        console.error("ASTRA APK artifact verification failed", String(error?.message || error).slice(0, 120));
+        return json({ error: "ASTRA could not verify and extract the APK from the build artifact." }, 503, origin);
       }
     }
 
