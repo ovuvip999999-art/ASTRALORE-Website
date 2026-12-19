@@ -402,7 +402,10 @@ export async function executeAgentPlan(plan, registry, {
       ok: result.ok,
       ...(result.ok
         ? { output: result.output, outputClassification: result.outputClassification }
-        : { error: result.error })
+        : {
+          error: result.error,
+          ...(result.diagnostic ? { diagnostic: result.diagnostic } : {})
+        })
     });
     results[index].stepIndex = index;
     if (!result.ok) break;
