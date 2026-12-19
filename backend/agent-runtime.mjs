@@ -175,8 +175,10 @@ export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
         output,
         outputClassification: action.outputClassification
       };
-    } catch {
-      return { ok: false, error: "Agent action failed or timed out." };
+    } catch (error) {
+      const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_ACTION_FAILED";
+      const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
+      return { ok: false, error: "Agent action failed or timed out.", diagnostic: { code, ...(httpStatus ? { httpStatus } : {}) } };
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
     }

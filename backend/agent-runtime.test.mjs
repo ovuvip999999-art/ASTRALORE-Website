@@ -233,3 +233,32 @@ test("rejects forward, private-object, and unsafe result references", () => {
   ] };
   assert.equal(validateAgentPlan(objectReference, registry).ok, false);
 });
+
+
+test("preserves safe provider diagnostics when an action handler fails", async () => {
+  const registry = createAgentActionRegistry({ timeoutMs: 1000 });
+  registry.register({
+    id: "github_dispatch_build", appId: "github", name: "Dispatch build",
+    description: "Starts an isolated build.", permissions: ["account.write", "network.write"],
+    enabled: true, sideEffect: true, connectionRequired: true, outputClassification: "private",
+    validateInput: input => input && input.ref === "feature/test" ? { ref: input.ref } : null,
+    handler: async () => {
+      const error = new Error("GitHub rejected workflow dispatch.");
+      error.code = "GITHUB_ACTIONS_PERMISSION_REQUIRED";
+      error.httpStatus = 403;
+      throw error;
+    }
+  });
+  const result = await registry.execute("github_dispatch_build", { ref: "feature/test" }, {
+    permissions: ["account.write", "network.write"],
+    connectedApps: ["github"],
+    approval: { approved: true },
+    idempotencyKey: "0123456789abcdef",
+    verifyApproval: async () => true
+  });
+  assert.equal(result.ok, false);
+  assert.deepEqual(result.diagnostic, {
+    code: "GITHUB_ACTIONS_PERMISSION_REQUIRED",
+    httpStatus: 403
+  });
+});
