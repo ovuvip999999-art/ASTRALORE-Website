@@ -1151,28 +1151,27 @@ export default {
             request: projectRequest,
             generateProject: async ({ request: userRequest }) => {
               const runJsonStage = async ({ system, user, maxTokens, stage }) => {
-                const planned = await runAstraAiWithInferenceSlot({
-                  env, authorization,
-                  run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-                    messages: [
-                      { role: "system", content: system },
-                      { role: "user", content: user }
-                    ],
-                    max_tokens: maxTokens, temperature: 0.1, stream: false,
-                    chat_template_kwargs: { enable_thinking: false }
-                  })
-                });
-                const raw = extractReply(planned);
-                const first = raw.indexOf("{");
-                const last = raw.lastIndexOf("}");
-                if (first < 0 || last <= first) {
-                  throw new Error(stage + " returned incomplete JSON.");
+                for (let attempt = 0; attempt < 2; attempt++) {
+                  const planned = await runAstraAiWithInferenceSlot({
+                    env, authorization,
+                    run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                      messages: [
+                        { role: "system", content: system },
+                        { role: "user", content: user + (attempt ? "\\nReturn a shorter response if needed, but include the complete valid JSON object." : "") }
+                      ],
+                      max_tokens: maxTokens, temperature: 0.1, stream: false,
+                      chat_template_kwargs: { enable_thinking: false }
+                    })
+                  });
+                  const raw = extractReply(planned);
+                  const first = raw.indexOf("{");
+                  const last = raw.lastIndexOf("}");
+                  if (first >= 0 && last > first) {
+                    try { return JSON.parse(raw.slice(first, last + 1)); }
+                    catch { /* retry this bounded stage once */ }
+                  }
                 }
-                try {
-                  return JSON.parse(raw.slice(first, last + 1));
-                } catch {
-                  throw new Error(stage + " returned malformed or truncated JSON.");
-                }
+                throw new Error(stage + " returned incomplete or malformed JSON after one retry.");
               };
 
               // Stage 1: plan a compact, bounded project manifest without source bodies.
@@ -1214,7 +1213,7 @@ export default {
                     "\nGenerate exactly these files:\n" + JSON.stringify(batchPaths)
                 });
                 if (!Array.isArray(batch.files) || batch.files.length !== batchPaths.length) {
-                  throw new Error("Android source batch did not return every requested file.");
+                  throw new Error("Android source batch JSON did not return every requested file.");
                 }
                 for (let i = 0; i < batchPaths.length; i++) {
                   const file = batch.files[i];
