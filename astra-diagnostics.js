@@ -4,14 +4,17 @@
 
   const start = () => {
     const sidebarControls = document.querySelector(".sidebar-controls");
-    if (!sidebarControls || document.getElementById("astraDiagnosticsButton")) return;
+    if (!sidebarControls) return;
 
-    const button = document.createElement("button");
-    button.type = "button";
-    button.id = "astraDiagnosticsButton";
-    button.className = "memory-open-button sidebar-control-button";
-    button.textContent = "◈ NEURAL CORE STATUS";
-    sidebarControls.appendChild(button);
+    let button = document.getElementById("astraDiagnosticsButton");
+    if (!button) {
+      button = document.createElement("button");
+      button.type = "button";
+      button.id = "astraDiagnosticsButton";
+      button.className = "memory-open-button sidebar-control-button";
+      button.textContent = "◈ NEURAL CORE STATUS";
+      sidebarControls.appendChild(button);
+    }
 
     const dialog = document.createElement("dialog");
     dialog.id = "astraDiagnosticsDialog";
