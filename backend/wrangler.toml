@@ -30,3 +30,6 @@ SUPABASE_ANON_KEY = "sb_publishable_7QxF_6stO4EcHcqYrKAHPg_hlKOA87p"
 ASTRA_CREATIVE_ENABLED = "false"
 ASTRA_VIDEO_ENABLED = "false"
 ASTRA_MODEL_ASSISTED_TOOL_PLANNING = "false"
+
+[env.preview.triggers]
+crons = ["*/1 * * * *"]
