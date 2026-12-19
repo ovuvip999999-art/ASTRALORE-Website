@@ -99,6 +99,33 @@ export function validateAndroidProjectFiles(files) {
   if (!normalized.some(file => file.path.startsWith("app/src/main/res/values/") && file.path.endsWith("strings.xml"))) {
     throw validationError("MISSING_STRINGS_RESOURCE", "The project is missing app/src/main/res/values/strings.xml.");
   }
+  // Catch unresolved imports within the generated app before a project is saved.
+  const kotlinFiles = normalized.filter(file => file.path.endsWith(".kt"));
+  const packageDeclarations = new Map();
+  for (const file of kotlinFiles) {
+    const packageName = file.content.match(/^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1];
+    if (!packageName) continue;
+    const declarations = packageDeclarations.get(packageName) || new Set();
+    for (const match of file.content.matchAll(/\b(?:class|interface|object|typealias|fun|val|var)\s+([A-Za-z_][A-Za-z0-9_]*)/g)) {
+      declarations.add(match[1]);
+    }
+    packageDeclarations.set(packageName, declarations);
+  }
+  const projectRoots = new Set([...packageDeclarations.keys()].map(name => name.split(".").slice(0, 3).join(".")));
+  for (const file of kotlinFiles) {
+    for (const match of file.content.matchAll(/^\s*import\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\s+as\s+[A-Za-z_][A-Za-z0-9_]*)?\s*$/gm)) {
+      const imported = match[1];
+      if (imported.endsWith(".*")) continue;
+      const symbol = imported.slice(imported.lastIndexOf(".") + 1);
+      if (symbol === "R" || symbol === "BuildConfig") continue;
+      const importedPackage = imported.slice(0, imported.lastIndexOf("."));
+      const belongsToProject = [...projectRoots].some(root => imported === root || imported.startsWith(root + "."));
+      if (!belongsToProject) continue;
+      if (!packageDeclarations.get(importedPackage)?.has(symbol)) {
+        throw validationError("MISSING_INTERNAL_KOTLIN_DEPENDENCY", "A Kotlin source file imports an app declaration that is missing from the generated project.");
+      }
+    }
+  }
   return {
     files: normalized,
     fileCount: normalized.length,

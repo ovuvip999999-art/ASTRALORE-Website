@@ -53,3 +53,25 @@ test("rejects malformed generator output", async () => {
     generateProject: async () => "not json"
   }));
 });
+
+test("rejects unresolved imports between generated Kotlin source files", () => {
+  const files = validFiles();
+  files[4].content = "package com.astra.fitness\nimport com.astra.fitness.data.UserEntity\nclass MainActivity";
+  let error;
+  try {
+    validateAndroidProjectFiles(files);
+  } catch (caught) {
+    error = caught;
+  }
+  assert.equal(error?.validationIssue?.code, "MISSING_INTERNAL_KOTLIN_DEPENDENCY");
+});
+
+test("accepts internal imports when the referenced Kotlin declaration is present", () => {
+  const files = validFiles();
+  files[4].content = "package com.astra.fitness\nimport com.astra.fitness.data.UserEntity\nclass MainActivity";
+  files.push({
+    path: "app/src/main/java/com/astra/fitness/data/UserEntity.kt",
+    content: "package com.astra.fitness.data\ndata class UserEntity(val id: String)"
+  });
+  assert.equal(validateAndroidProjectFiles(files).fileCount, 8);
+});
