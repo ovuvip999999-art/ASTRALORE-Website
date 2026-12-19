@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       project_path:
-        description: Repository-relative directory containing gradlew
+        description: Repository-relative directory containing app/build.gradle.kts
         required: true
         type: string
 
@@ -56,9 +56,14 @@ jobs:
           set -euo pipefail
           cd "$PROJECT_PATH"
           gradle --no-daemon --stacktrace assembleDebug
+          APK="$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)"
+          test -n "$APK"
+          BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          test -x "$BUILD_TOOLS_DIR/apksigner"
+          "$BUILD_TOOLS_DIR/apksigner" verify --verbose "$APK"
           mkdir -p "$RUNNER_TEMP/astra-output"
-          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp --parents {} "$RUNNER_TEMP/astra-output/" \;
-          test -n "$(find "$RUNNER_TEMP/astra-output" -name '*.apk' -print -quit)"
+          cp --parents "$APK" "$RUNNER_TEMP/astra-output/"
+          sha256sum "$APK" | awk '{print $1}' > "$RUNNER_TEMP/astra-output/apk.sha256"
       - uses: actions/upload-artifact@v4
         with:
           name: astra-android-apk
