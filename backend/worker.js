@@ -1041,7 +1041,7 @@ export default {
       });
     }
 
-    const buildArtifactRoute = requestUrl.pathname.match(/^\\/agent\\/build-artifacts\\/(\\d+)\\/(\\d+)\\/download$/);
+    const buildArtifactRoute = requestUrl.pathname.match(/^\/agent\/build-artifacts\/(\d+)\/(\d+)\/download$/);
     if (buildArtifactRoute) {
       if (request.method !== "GET") return json({error:"Method not allowed."},405,origin);
       const authorization = request.headers.get("Authorization") || "";
