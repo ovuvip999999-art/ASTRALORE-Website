@@ -6,16 +6,17 @@ function validFiles() {
   return [
     { path: "settings.gradle.kts", content: "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\nrootProject.name = \"FitnessApp\"\ninclude(\":app\")" },
     { path: "build.gradle.kts", content: "plugins { id(\"com.android.application\") version \"8.7.3\" apply false; id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false }" },
-    { path: "app/build.gradle.kts", content: "plugins { id(\"com.android.application\"); id(\"org.jetbrains.kotlin.android\") }\nandroid { namespace = \"com.astra.fitness\"; compileSdk = 35; defaultConfig { applicationId = \"com.astra.fitness\"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = \"1.0\" } }" },
+    { path: "app/build.gradle.kts", content: "plugins { id(\"com.android.application\"); id(\"org.jetbrains.kotlin.android\") }\nandroid { namespace = \"com.astra.fitness\"; compileSdk = 35; defaultConfig { applicationId = \"com.astra.fitness\"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = \"1.0\" } }\n dependencies { testImplementation(\"junit:junit:4.13.2\") }" },
     { path: "app/src/main/AndroidManifest.xml", content: "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:label=\"Fitness\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>" },
     { path: "app/src/main/java/com/astra/fitness/MainActivity.kt", content: "package com.astra.fitness\nclass MainActivity" },
     { path: "app/src/main/res/values/strings.xml", content: "<resources><string name=\"app_name\">Fitness</string></resources>" }
+    { path: "app/src/test/java/com/astra/fitness/FitnessLogicTest.kt", content: "package com.astra.fitness\nimport org.junit.Test\nimport org.junit.Assert.assertEquals\nclass FitnessLogicTest { @Test fun sampleMathWorks() { assertEquals(4, 2 + 2) } }" },
   ];
 }
 
 test("validates a complete minimal Android source manifest", () => {
   const result = validateAndroidProjectFiles(validFiles());
-  assert.equal(result.fileCount, 6);
+  assert.equal(result.fileCount, 7);
   assert.equal(result.entry, "app/src/main/AndroidManifest.xml");
 });
 
