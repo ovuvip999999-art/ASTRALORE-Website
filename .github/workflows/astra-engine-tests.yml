@@ -1,0 +1,46 @@
+name: ASTRA Universal Creation Engine Tests
+
+on:
+  push:
+    branches:
+      - feature/astra-universal-execution-core
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-engine-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  unit-and-syntax:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check worker and frontend syntax
+        run: |
+          node --check backend/worker.js
+          node --check astra-page.js
+          node --check backend/github-build-runner.mjs
+          node --check backend/github-project-commit.mjs
+          node --check backend/universal-project-target.mjs
+          node --check backend/universal-android-project-service.mjs
+          node --check backend/zip-apk-extract.mjs
+      - name: Run universal creation engine tests
+        run: |
+          node --test \
+            backend/universal-project-target.test.mjs \
+            backend/github-project-commit.test.mjs \
+            backend/github-build-runner.test.mjs \
+            backend/universal-android-project-service.test.mjs \
+            backend/zip-apk-extract.test.mjs \
+            backend/universal-creation-pipeline.test.mjs \
+            backend/universal-static-project-service.test.mjs \
+            backend/restricted-static-project-runner.test.mjs
