@@ -1050,7 +1050,7 @@ export default {
       try { user = await getAuthenticatedUser(request,env); } catch { return json({error:"Account verification is temporarily unavailable."},503,origin); }
       if (!user) return json({error:"Your ASTRA session is invalid or expired."},401,origin);
       const repositoryFullName = requestUrl.searchParams.get("repository") || "";
-      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(repositoryFullName)) return json({error:"A valid repository is required."},400,origin);
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(repositoryFullName)) return json({error:"A valid repository is required."},400,origin);
       const runId = Number(buildArtifactRoute[1]), artifactId = Number(buildArtifactRoute[2]);
       if (!Number.isSafeInteger(runId) || runId < 1 || !Number.isSafeInteger(artifactId) || artifactId < 1) return json({error:"Build artifact identifiers are invalid."},400,origin);
       try {
