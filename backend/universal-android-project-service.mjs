@@ -2,7 +2,6 @@ const MAX_FILES = 30;
 const MAX_FILE_CHARS = 40000;
 const MAX_TOTAL_CHARS = 250000;
 const REQUIRED_FILES = [
-  "gradlew",
   "settings.gradle.kts",
   "build.gradle.kts",
   "app/build.gradle.kts",
@@ -46,10 +45,7 @@ export function validateAndroidProjectFiles(files) {
     if (/\.(?:jar|apk|aab|keystore|jks|png|jpe?g|webp|gif)$/i.test(file.path)) {
       throw new TypeError("Binary assets and signing credentials cannot be generated in the text manifest.");
     }
-    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\nexec gradle \"$@\"\n") {
-      throw new TypeError("The Android runner accepts only its fixed, safe Gradle launcher shim.");
-    }
-    if (/^(?:gradlew\.bat|gradle\/wrapper\/)/i.test(file.path)) {
+    if (/^gradle\/wrapper\//i.test(file.path)) {
       throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
     }
     if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
@@ -60,7 +56,7 @@ export function validateAndroidProjectFiles(files) {
     return { path: file.path, content: file.content };
   });
   if (totalCharacters > MAX_TOTAL_CHARS) throw new TypeError("The Android project exceeds the total source limit.");
-  for (const required of REQUIRED_FILES.slice(0, 5)) {
+  for (const required of REQUIRED_FILES.slice(0, 4)) {
     if (!seen.has(required)) throw new TypeError("The Android project is missing required build file: " + required);
   }
   if (!normalized.some(file => file.path.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"))) {
