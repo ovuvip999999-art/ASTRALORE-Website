@@ -223,7 +223,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     primaryCircuit: circuitStatus("astra-primary-private"),
     secondary: secondaryConfigured ? "configured" : "not-configured",
     secondaryCircuit: circuitStatus("astra-secondary-private"),
-    workersAi: workersConfigured ? "available" : "unavailable",
+    workersAi: workersConfigured ? "configured" : "not-configured",
     workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
       env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
     providerMode: primaryConfigured || secondaryConfigured ? "private-first" : workersConfigured ? "development-fallback" : "unconfigured"
