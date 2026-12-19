@@ -56,12 +56,16 @@ export async function commitGitHubProjectFiles({
   branch,
   projectPath,
   files,
+  allowOverwrite = false,
+  commitMessage = "ASTRA: add generated project",
   fetchImpl = fetch,
   signal
 } = {}) {
   if (typeof accessToken !== "string" || accessToken.length < 20 ||
       !safeRepository(repositoryFullName) || !safeRef(branch) ||
       !safePath(projectPath) || !Array.isArray(files) ||
+      typeof allowOverwrite !== "boolean" || typeof commitMessage !== "string" ||
+      !commitMessage.trim() || commitMessage.length > 120 ||
       files.length < 1 || files.length > MAX_FILES ||
       typeof fetchImpl !== "function") {
     throw new TypeError("Project commit details are invalid or exceed the safe limits.");
@@ -100,8 +104,11 @@ export async function commitGitHubProjectFiles({
   }
   const existing = new Set(tree.tree.filter(item => item && typeof item.path === "string").map(item => item.path));
   const collisions = normalized.filter(file => existing.has(file.path)).map(file => file.path);
-  if (collisions.length) {
+  if (!allowOverwrite && collisions.length) {
     throw new Error("Project upload would overwrite existing files: " + collisions.slice(0, 3).join(", "));
+  }
+  if (allowOverwrite && normalized.some(file => !existing.has(file.path))) {
+    throw new Error("A repair commit may update existing project files only.");
   }
 
   const entries = [];
@@ -132,7 +139,7 @@ export async function commitGitHubProjectFiles({
     method: "POST",
     headers: headers(accessToken, { "Content-Type": "application/json" }),
     body: JSON.stringify({
-      message: "ASTRA: add generated project",
+      message: commitMessage,
       tree: nextTree.sha,
       parents: [parentSha]
     }),
