@@ -156,6 +156,9 @@ export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
           userId: context.userId || null,
           appId: action.appId,
           actionId: action.id,
+          intent: typeof context.intent === "string" ? context.intent.slice(0, 40) : "connected_app",
+          workflow: typeof context.workflow === "string" ? context.workflow.slice(0, 40) : "connected_app",
+          agentRoles: Array.isArray(context.agentRoles) ? context.agentRoles.filter(role => typeof role === "string").slice(0, 8) : [],
           idempotencyKey: action.sideEffect ? context.idempotencyKey : null
         })),
         new Promise((_, reject) => {
@@ -345,7 +348,10 @@ export async function executeAgentPlan(plan, registry, {
   verifyApproval,
   idempotencyKeyForStep,
   verifyDataHandoff,
-  userId = null
+  userId = null,
+  intent = "connected_app",
+  workflow = "connected_app",
+  agentRoles = ["integration"]
 } = {}) {
   const validated = validateAgentPlan(plan, registry);
   if (!validated.ok) return validated;
@@ -389,6 +395,9 @@ export async function executeAgentPlan(plan, registry, {
       permissions: Array.isArray(permissions) ? permissions : [],
       connectedApps,
       userId,
+      intent,
+      workflow,
+      agentRoles: Array.isArray(agentRoles) ? agentRoles.slice(0, 8) : [],
       approval: typeof approvalForStep === "function" ? approvalForStep(index, step.action, resolved.value) : null,
       verifyApproval: actionInfo?.sideEffect ? verifyApproval : undefined,
       idempotencyKey: actionInfo?.sideEffect && typeof idempotencyKeyForStep === "function"
@@ -412,6 +421,7 @@ export async function executeAgentPlan(plan, registry, {
   }
   return {
     ok: results.length === validated.steps.length && results.every(result => result.ok),
+    intentRoute: { intent, workflow, agentRoles: Array.isArray(agentRoles) ? agentRoles.slice(0, 8) : [] },
     results
   };
 }
