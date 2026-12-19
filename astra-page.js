@@ -21,6 +21,52 @@
   let currentActivityItems = [];
   let currentLogId = null;
 
+  function createAstraProjectZip(files) {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[n] = c >>> 0;
+    }
+    const crc32 = bytes => {
+      let crc = 0xffffffff;
+      for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+    const chunks = [], central = [];
+    let offset = 0;
+    const stamp = new Date();
+    const dosTime = (stamp.getHours() << 11) | (stamp.getMinutes() << 5) | Math.floor(stamp.getSeconds() / 2);
+    const dosDate = ((Math.max(1980, stamp.getFullYear()) - 1980) << 9) | ((stamp.getMonth() + 1) << 5) | stamp.getDate();
+    for (const file of files) {
+      if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
+      const name = encoder.encode(file.path), data = encoder.encode(file.content), crc = crc32(data);
+      const local = new Uint8Array(30 + name.length), lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+      lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
+      local.set(name, 30); chunks.push(local, data);
+      const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+      entry.set(name, 46); central.push(entry);
+      offset += local.length + data.length;
+    }
+    const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+    return new Blob([...chunks, ...central, end], { type: "application/zip" });
+  }
+
   function readAstraLogs() {
     try {
       const value = JSON.parse(localStorage.getItem(ASTRA_LOGS_KEY) || "[]");
@@ -2636,6 +2682,20 @@
         const heading = document.createElement("strong");
         heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
         section.appendChild(heading);
+        const zipButton = document.createElement("button");
+        zipButton.type = "button";
+        zipButton.textContent = "Download complete project (.zip)";
+        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+        zipButton.addEventListener("click", () => {
+          const archive = createAstraProjectZip(data.projectArtifact.files);
+          const archiveUrl = URL.createObjectURL(archive);
+          const download = document.createElement("a");
+          download.href = archiveUrl;
+          download.download = "astra-project.zip";
+          download.click();
+          setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
+        });
+        section.appendChild(zipButton);
         for (const file of data.projectArtifact.files) {
           if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
           const row = document.createElement("p");
@@ -2644,7 +2704,7 @@
           const blob = new Blob([file.content], { type: "text/plain;charset=utf-8" });
           const objectUrl = URL.createObjectURL(blob);
           link.href = objectUrl;
-          link.download = file.path.split("/").pop() || "project-file.txt";
+          link.download = file.path.split("/").join("__") || "project-file.txt";
           link.textContent = "Download " + file.path;
           link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
           link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 30000), { once: true });
