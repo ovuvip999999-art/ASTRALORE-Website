@@ -31,6 +31,7 @@ jobs:
       - name: Check worker and frontend syntax
         run: |
           node --check backend/worker.js
+          node --check backend/ai-model-router.mjs
           node --check astra-page.js
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
@@ -40,6 +41,7 @@ jobs:
       - name: Run universal creation engine tests
         run: |
           node --test \
+            backend/ai-model-router.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/github-project-commit.test.mjs \
             backend/github-build-runner.test.mjs \

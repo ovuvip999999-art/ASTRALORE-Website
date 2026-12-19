@@ -19,6 +19,7 @@ import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-a
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
+import { hasAstraModelProvider, runAstraModel } from "./ai-model-router.mjs";
 import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
@@ -1148,7 +1149,7 @@ export default {
         }
         if (target.id === "android") {
           generationPhase = "android_source_generation";
-          if (!env.AI) return json({ error: "ASTRA's Android project generator is unavailable. No project was created." }, 503, origin);
+          if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's Android project generator is unavailable. Configure a model provider before creating a project." }, 503, origin);
           const proposal = await createAndroidProjectProposal({
             request: projectRequest,
             generateProject: async ({ request: userRequest }) => {
@@ -1167,7 +1168,8 @@ export default {
                   if (status === 429) return { code: "INFERENCE_QUEUE_RATE_LIMITED", message: "Preview Supabase rate-limited the ASTRA inference queue (HTTP 429)." };
                   return { code: "INFERENCE_QUEUE_UNAVAILABLE", message: "ASTRA could not reach its preview Supabase inference queue" + (status ? " (HTTP " + status + ")" : "") + "." };
                 }
-                if (code === "3036") return { code: "WORKERS_AI_DAILY_QUOTA_EXHAUSTED", message: "The Cloudflare Workers AI free daily allocation has been used. ASTRA can resume when the allowance resets; no paid upgrade is required for this code change." };
+                if (code === "4006" || code === "3036" || /4006.*daily free allocation/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_DAILY_QUOTA_EXHAUSTED", message: "The Cloudflare Workers AI free daily allocation has been used. Configure ASTRA's private model endpoint or wait for the allowance reset; ASTRA will not enable paid billing." };
+                if (code.startsWith("ASTRA_MODEL_ENDPOINT_") || code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED") return { code, message: String(error?.message || "ASTRA's configured private model endpoint failed.").slice(0, 240) };
                 if (code === "3040" || status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_CAPACITY", message: "Cloudflare Workers AI is temporarily at capacity. ASTRA will retry; no project files were saved." };
                 if (code === "5035") return { code: "WORKERS_AI_PLAN_RESTRICTION", message: "Cloudflare reports that the selected AI model requires a Workers Paid plan. ASTRA will not switch to a paid service automatically." };
                 if (code === "5028" || status === 410) return { code: "WORKERS_AI_MODEL_DEPRECATED", message: "Cloudflare reports that the configured Workers AI model has been deprecated." };
@@ -1183,14 +1185,14 @@ export default {
                   try {
                     planned = await runAstraAiWithInferenceSlot({
                       env, authorization,
-                      run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                      run: () => runAstraModel({ env, input: {
                         messages: [
                           { role: "system", content: system },
                           { role: "user", content: user + (attempt ? "\\nReturn a shorter response if needed, but include the complete valid JSON object." : "") }
                         ],
                         max_tokens: maxTokens, temperature: 0.1, stream: false,
                         chat_template_kwargs: { enable_thinking: false }
-                      })
+                      } })
                     });
                   } catch (error) {
                     const failure = classifyInferenceFailure(error);
@@ -1230,14 +1232,14 @@ export default {
                   try {
                     response = await runAstraAiWithInferenceSlot({
                       env, authorization,
-                      run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                      run: () => runAstraModel({ env, input: {
                         messages: [
                           { role: "system", content: system },
                           { role: "user", content: user + (attempt ? "\nRetry: return a shorter complete file. Do not stop mid-file." : "") }
                         ],
                         max_tokens: maxTokens, temperature: 0.1, stream: false,
                         chat_template_kwargs: { enable_thinking: false }
-                      })
+                      } })
                     });
                   } catch (error) {
                     const failure = classifyInferenceFailure(error);
