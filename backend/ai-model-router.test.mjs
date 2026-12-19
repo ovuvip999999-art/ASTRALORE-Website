@@ -148,7 +148,7 @@ test("exposes provider status without exposing endpoint credentials", () => {
     primaryCircuit: { state: "closed", cooldownSeconds: 0 },
     secondary: "configured",
     secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
-    workersAi: "available",
+    workersAi: "configured",
     workersAiFallbackEnabled: true,
     providerMode: "private-first"
   });
