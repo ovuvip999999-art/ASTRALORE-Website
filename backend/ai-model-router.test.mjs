@@ -1,8 +1,10 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { getAstraModelProviderStatus, hasAstraModelProvider, resetAstraProviderCircuits, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
+
+beforeEach(() => resetAstraProviderCircuits());
 const jsonReply = content => new Response(JSON.stringify({
   model: "test-model",
   choices: [{ message: { role: "assistant", content } }]
