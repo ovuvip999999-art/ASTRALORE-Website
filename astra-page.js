@@ -2323,6 +2323,18 @@
       else if(result.ok)p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Verify the results in the connected apps.";
       else {const failed=result.results?.find(item=>!item.ok);p.textContent="ASTRA stopped safely: "+(failed?.error||"a plan step did not complete")+". Later steps were not run.";}
       card.appendChild(p);
+      if(result?.ok&&Array.isArray(result.results)&&typeof window.ASTRA?.downloadBuildArtifact==="function"){
+        result.results.forEach(item=>{
+          const output=item?.output;
+          if(item?.action!=="github_list_build_artifacts"||!Array.isArray(output?.artifacts))return;
+          output.artifacts.filter(artifact=>artifact&&artifact.expired!==true&&Number.isSafeInteger(artifact.id)&&typeof artifact.downloadPath==="string").forEach(artifact=>{
+            const button=document.createElement("button");button.type="button";button.textContent="DOWNLOAD · "+String(artifact.name||"BUILD ARTIFACT").slice(0,80);
+            button.style.cssText="display:block;margin-top:8px;padding:9px 12px;border-radius:8px;cursor:pointer";
+            button.addEventListener("click",async()=>{button.disabled=true;button.textContent="PREPARING DOWNLOAD…";try{await window.ASTRA.downloadBuildArtifact({repositoryFullName:output.repository,runId:output.runId,artifactId:artifact.id,downloadPath:artifact.downloadPath,fileName:artifact.name});button.textContent="DOWNLOAD STARTED";}catch(error){button.disabled=false;button.textContent="DOWNLOAD FAILED · RETRY";const note=document.createElement("p");note.textContent=error.message||"Artifact download failed.";card.appendChild(note);}});
+            card.appendChild(button);
+          });
+        });
+      }
     }).catch(error=>{const p=document.createElement("p");p.textContent=error.message||"The approved plan failed. Check Connected Apps for status.";card.appendChild(p);});
   }
 
