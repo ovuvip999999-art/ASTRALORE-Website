@@ -2,6 +2,7 @@ const MAX_FILES = 30;
 const MAX_FILE_CHARS = 40000;
 const MAX_TOTAL_CHARS = 250000;
 const REQUIRED_FILES = [
+  "gradlew",
   "settings.gradle.kts",
   "build.gradle.kts",
   "app/build.gradle.kts",
@@ -45,8 +46,11 @@ export function validateAndroidProjectFiles(files) {
     if (/\.(?:jar|apk|aab|keystore|jks|png|jpe?g|webp|gif)$/i.test(file.path)) {
       throw new TypeError("Binary assets and signing credentials cannot be generated in the text manifest.");
     }
-    if (/^(?:gradlew(?:\.bat)?|gradle\/wrapper\/)/i.test(file.path)) {
-      throw new TypeError("The isolated runner supplies Gradle; generated wrapper files are not accepted.");
+    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\\nexec gradle \\"$@\\"\\n") {
+      throw new TypeError("The Android runner accepts only its fixed, safe Gradle launcher shim.");
+    }
+    if (/^(?:gradlew\.bat|gradle\/wrapper\/)/i.test(file.path)) {
+      throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
     }
     if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
       throw new TypeError("The project appears to contain a hard-coded secret.");
