@@ -32,7 +32,6 @@ test("fails closed when the durable limiter is unavailable", async () => {
   });
   assert.equal(result.allowed, false);
   assert.equal(result.status, 503);
-  assert.equal(result.code, "AI_CAPACITY_RPC_FAILED");
   assert.equal(result.code, "AI_CAPACITY_NETWORK_ERROR");
 });
 
@@ -44,6 +43,7 @@ test("fails closed on a missing RPC migration or invalid response", async () => 
   });
   assert.equal(result.allowed, false);
   assert.equal(result.status, 503);
+  assert.equal(result.code, "AI_CAPACITY_RPC_FAILED");
 });
 
 test("returns bounded retry information for account and global overload", async () => {
