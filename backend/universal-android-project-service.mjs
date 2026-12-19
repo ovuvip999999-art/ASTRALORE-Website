@@ -48,7 +48,7 @@ export function validateAndroidProjectFiles(files) {
     if (/^gradle\/wrapper\//i.test(file.path)) {
       throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
     }
-    if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
+    if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|api[_-]?secret|api[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
       throw new TypeError("The project appears to contain a hard-coded secret.");
     }
     seen.add(file.path);
