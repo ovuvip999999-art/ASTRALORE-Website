@@ -109,6 +109,17 @@ export async function createAndroidProjectProposal({ request, generateProject } 
     platform: "android",
     mode: "android-source-project",
     execution: "awaiting-explicit-build-approval",
+    plan: {
+      requirements: Array.isArray(parsed.requirements)
+        ? parsed.requirements.slice(0, 16).map(item => String(item).slice(0, 240))
+        : [request.trim().slice(0, 240)],
+      architecture: parsed.architecture && typeof parsed.architecture === "object" && !Array.isArray(parsed.architecture)
+        ? Object.fromEntries(Object.entries(parsed.architecture).slice(0, 12).map(([key, value]) => [String(key).slice(0, 60), String(value).slice(0, 240)]))
+        : { platform: "Android", language: "Kotlin", build: "Gradle Kotlin DSL", test: "JUnit unit tests" },
+      integrations: Array.isArray(parsed.integrations)
+        ? parsed.integrations.slice(0, 8).map(item => String(item).slice(0, 240))
+        : ["Cloud integrations require the user's own authorized project credentials."]
+    },
     artifact: {
       name: "astra-android-project",
       entry: validated.entry,
