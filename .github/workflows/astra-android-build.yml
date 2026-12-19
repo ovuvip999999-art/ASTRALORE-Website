@@ -111,7 +111,7 @@ jobs:
                           break
               if closing is None:
                   raise SystemExit("dependency repositories block is incomplete")
-              source = source[:closing] + '    maven { url = uri("https://jitpack.io") }\\n' + source[closing:]
+              source = source[:closing] + '    maven { url = uri("https://jitpack.io") }\n' + source[closing:]
               settings.write_text(source, encoding="utf-8")
           PY
           gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
