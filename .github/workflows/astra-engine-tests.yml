@@ -38,6 +38,7 @@ jobs:
           node --check backend/model-server/benchmark.mjs
           node --check backend/model-server/smoke-test.test.mjs
           node --check astra-page.js
+          node --check astra-diagnostics.js
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
           node --check backend/universal-project-target.mjs
