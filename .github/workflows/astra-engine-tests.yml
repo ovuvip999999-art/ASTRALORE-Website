@@ -5,9 +5,11 @@ on:
     branches:
       - feature/astra-universal-execution-core
       - feature/astra-project-diagnostics
+      - feature/astra-groq-inference-adapter
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - feature/astra-neural-core-foundation
   workflow_dispatch:
 
 permissions:

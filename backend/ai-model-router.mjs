@@ -1,4 +1,6 @@
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const DEFAULT_GROQ_MODEL = "openai/gpt-oss-20b";
+const GROQ_CHAT_COMPLETIONS_URL = "https://api.groq.com/openai/v1/chat/completions";
 const REQUEST_TIMEOUT_MS = 120000;
 
 const CIRCUIT_FAILURE_THRESHOLD = 2;
@@ -58,6 +60,19 @@ function readEndpoint(env, prefix, label) {
       ? env[prefix + "_MODEL"].trim()
       : null,
     provider: prefix === "ASTRA_LLM" ? "astra-primary-private" : "astra-secondary-private"
+  };
+}
+
+function readGroqEndpoint(env) {
+  const apiKey = typeof env?.ASTRA_GROQ_API_KEY === "string" ? env.ASTRA_GROQ_API_KEY.trim() : "";
+  if (!apiKey) return null;
+  return {
+    url: GROQ_CHAT_COMPLETIONS_URL,
+    apiKey,
+    model: typeof env?.ASTRA_GROQ_MODEL === "string" && env.ASTRA_GROQ_MODEL.trim()
+      ? env.ASTRA_GROQ_MODEL.trim()
+      : DEFAULT_GROQ_MODEL,
+    provider: "groq-free"
   };
 }
 
@@ -133,9 +148,8 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl) {
 
 /**
  * Provider-neutral inference adapter.
- * ASTRA-owned private endpoints are tried first. A second independently hosted
- * endpoint can fail over the primary. Workers AI is used only when explicitly
- * enabled as a fallback, or when no private endpoint is configured (legacy dev).
+ * Order: ASTRA-owned private primary, private secondary, optional Groq free tier,
+ * then Workers AI only when explicitly opted in. No provider is silently enabled.
  */
 export async function runAstraModel({
   env,
@@ -145,7 +159,8 @@ export async function runAstraModel({
 }) {
   const primary = readEndpoint(env, "ASTRA_LLM", "ASTRA primary");
   const secondary = readEndpoint(env, "ASTRA_LLM_FALLBACK", "ASTRA secondary");
-  const endpoints = [primary, secondary].filter(Boolean);
+  const groq = readGroqEndpoint(env);
+  const endpoints = [primary, secondary, groq].filter(Boolean);
   const errors = [];
 
   for (const endpoint of endpoints) {
@@ -165,10 +180,9 @@ export async function runAstraModel({
 
   const allowWorkersFallback = env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
     env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true";
-  const shouldUseWorkers = typeof env?.AI?.run === "function" &&
-    (endpoints.length === 0 || allowWorkersFallback);
 
-  if (shouldUseWorkers) {
+  // Workers AI is never selected implicitly, including when no other provider exists.
+  if (allowWorkersFallback && typeof env?.AI?.run === "function") {
     try {
       const result = await env.AI.run(model, input);
       if (input?.stream === true) return result;
@@ -186,17 +200,20 @@ export async function runAstraModel({
     throw error;
   }
 
-  const error = new Error("No ASTRA model provider is configured. Configure an ASTRA private model endpoint or a development AI binding.");
+  const error = new Error("No ASTRA model provider is configured. Configure a private model endpoint or ASTRA_GROQ_API_KEY. Workers AI requires explicit opt-in.");
   error.code = "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED";
   error.status = 503;
   throw error;
 }
 
 export function hasAstraModelProvider(env) {
+  const allowWorkersFallback = env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
+    env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true";
   return Boolean(
     (typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()) ||
     (typeof env?.ASTRA_LLM_FALLBACK_API_URL === "string" && env.ASTRA_LLM_FALLBACK_API_URL.trim()) ||
-    typeof env?.AI?.run === "function"
+    (typeof env?.ASTRA_GROQ_API_KEY === "string" && env.ASTRA_GROQ_API_KEY.trim()) ||
+    (allowWorkersFallback && typeof env?.AI?.run === "function")
   );
 }
 
@@ -209,7 +226,10 @@ export function runAstraModelCall(env, model, input, options = {}) {
 export function getAstraModelProviderStatus(env, now = Date.now()) {
   const primaryConfigured = Boolean(env?.ASTRA_LLM_API_URL);
   const secondaryConfigured = Boolean(env?.ASTRA_LLM_FALLBACK_API_URL);
+  const groqConfigured = typeof env?.ASTRA_GROQ_API_KEY === "string" && Boolean(env.ASTRA_GROQ_API_KEY.trim());
   const workersConfigured = typeof env?.AI?.run === "function";
+  const workersFallbackEnabled = env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
+    env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true";
   const circuitStatus = provider => {
     const state = providerCircuits.get(provider);
     const remainingMs = Math.max(0, Number(state?.openUntil || 0) - now);
@@ -218,14 +238,22 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
       cooldownSeconds: Math.ceil(remainingMs / 1000)
     };
   };
+  const providerMode = primaryConfigured || secondaryConfigured
+    ? "private-first"
+    : groqConfigured
+      ? "groq-free"
+      : workersConfigured && workersFallbackEnabled
+        ? "workers-ai-explicit-fallback"
+        : "unconfigured";
   return {
     primary: primaryConfigured ? "configured" : "not-configured",
     primaryCircuit: circuitStatus("astra-primary-private"),
     secondary: secondaryConfigured ? "configured" : "not-configured",
     secondaryCircuit: circuitStatus("astra-secondary-private"),
+    groq: groqConfigured ? "configured" : "not-configured",
+    groqCircuit: circuitStatus("groq-free"),
     workersAi: workersConfigured ? "configured" : "not-configured",
-    workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
-      env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
-    providerMode: primaryConfigured || secondaryConfigured ? "private-first" : workersConfigured ? "development-fallback" : "unconfigured"
+    workersAiFallbackEnabled: workersFallbackEnabled,
+    providerMode
   };
 }
