@@ -1,6 +1,43 @@
 const DEFAULT_CLOUDFLARE_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const REQUEST_TIMEOUT_MS = 120000;
 
+const CIRCUIT_FAILURE_THRESHOLD = 2;
+const CIRCUIT_COOLDOWN_MS = 30_000;
+const providerCircuits = new Map();
+
+function circuitFor(provider) {
+  let state = providerCircuits.get(provider);
+  if (!state) {
+    state = { failures: 0, openUntil: 0 };
+    providerCircuits.set(provider, state);
+  }
+  return state;
+}
+
+function providerCircuitOpen(provider, now = Date.now()) {
+  return circuitFor(provider).openUntil > now;
+}
+
+function recordProviderSuccess(provider) {
+  providerCircuits.set(provider, { failures: 0, openUntil: 0 });
+}
+
+function recordProviderFailure(provider, error, now = Date.now()) {
+  const status = Number(error?.status || 0);
+  // Authentication/configuration errors need operator correction, not cooldown retries.
+  if (!(status === 429 || status >= 500 || !status)) return;
+  const state = circuitFor(provider);
+  state.failures += 1;
+  if (state.failures >= CIRCUIT_FAILURE_THRESHOLD) {
+    state.openUntil = now + CIRCUIT_COOLDOWN_MS;
+  }
+}
+
+/** Test/diagnostic hook; returns no credentials or endpoint data. */
+export function resetAstraProviderCircuits() {
+  providerCircuits.clear();
+}
+
 function readEndpoint(env, prefix, label) {
   const raw = typeof env?.[prefix + "_API_URL"] === "string" ? env[prefix + "_API_URL"].trim() : "";
   if (!raw) return null;
@@ -112,9 +149,16 @@ export async function runAstraModel({
   const errors = [];
 
   for (const endpoint of endpoints) {
+    if (providerCircuitOpen(endpoint.provider)) {
+      errors.push({ provider: endpoint.provider, code: "ASTRA_PROVIDER_CIRCUIT_OPEN", status: 503 });
+      continue;
+    }
     try {
-      return await callPrivateEndpoint(endpoint, input, model, fetchImpl);
+      const result = await callPrivateEndpoint(endpoint, input, model, fetchImpl);
+      recordProviderSuccess(endpoint.provider);
+      return result;
     } catch (error) {
+      recordProviderFailure(endpoint.provider, error);
       errors.push({ provider: endpoint.provider, code: error?.code || "ASTRA_MODEL_PROVIDER_ERROR", status: error?.status || 503 });
     }
   }
