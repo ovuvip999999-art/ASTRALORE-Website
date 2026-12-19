@@ -4,10 +4,8 @@
 
   const start = () => {
     const sidebarControls = document.querySelector(".sidebar-controls");
-    if (!sidebarControls) return;
-
     let button = document.getElementById("astraDiagnosticsButton");
-    if (!button) {
+    if (!button && sidebarControls) {
       button = document.createElement("button");
       button.type = "button";
       button.id = "astraDiagnosticsButton";
@@ -15,6 +13,7 @@
       button.textContent = "◈ NEURAL CORE STATUS";
       sidebarControls.appendChild(button);
     }
+    if (!button || document.getElementById("astraDiagnosticsDialog")) return;
 
     const dialog = document.createElement("dialog");
     dialog.id = "astraDiagnosticsDialog";
