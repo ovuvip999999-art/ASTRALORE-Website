@@ -65,6 +65,11 @@ export function validateAndroidProjectFiles(files) {
   if (!normalized.some(file => file.path.startsWith("app/src/test/java/") && file.path.endsWith("Test.kt"))) {
     throw new TypeError("The Android project is missing a Kotlin unit test.");
   }
+  const rootGradle = normalized.find(file => file.path === "build.gradle.kts")?.content || "";
+  if (!/com\\.android\\.application["']?\\)?\\s+version\\s+["']8\\.7\\.3/.test(rootGradle) ||
+      !/org\\.jetbrains\\.kotlin\\.android["']?\\)?\\s+version\\s+["']2\\.0\\.21/.test(rootGradle)) {
+    throw new TypeError("The Android project must use the pinned Android Gradle Plugin and Kotlin versions.");
+  }
   const appGradle = normalized.find(file => file.path === "app/build.gradle.kts")?.content || "";
   if (!/testImplementation\s*\(?\s*["']junit:junit:4\.13\.2/.test(appGradle)) {
     throw new TypeError("The Android project must declare the pinned JUnit unit-test dependency.");
