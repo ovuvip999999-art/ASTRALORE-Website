@@ -139,6 +139,8 @@ export async function fetchUniversalBuildDiagnostics({
     ...(signal ? { signal } : {})
   });
   if (!response.ok) throw new Error("GitHub did not provide build diagnostics.");
+  const contentLength = Number(response.headers?.get?.("content-length") || 0);
+  if (contentLength > 1000000) throw new Error("Build diagnostics exceed the safe size limit.");
   const raw = await response.text();
   const logs = raw.slice(-50000)
     .replace(/(gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[REDACTED_TOKEN]")
