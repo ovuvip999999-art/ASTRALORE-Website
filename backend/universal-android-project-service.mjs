@@ -182,7 +182,8 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       ].join("\n");
     }
   }
-  const packageNormalizedFiles = normalizeAndroidKotlinPackages(parsed.files);\n  const validated = validateAndroidProjectFiles(packageNormalizedFiles);
+  const packageNormalizedFiles = normalizeAndroidKotlinPackages(parsed.files);
+  const validated = validateAndroidProjectFiles(packageNormalizedFiles);
   return {
     ok: true,
     platform: "android",
