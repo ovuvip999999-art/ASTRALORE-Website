@@ -102,7 +102,7 @@
 
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
-        const content = bubble.querySelector(".astra-message-content") || answerBubble;
+        const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
         section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
         const heading = document.createElement("strong");
@@ -151,7 +151,7 @@
           setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
         });
         section.appendChild(zipButton);
-        if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken) {
+        if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken && (!Number.isFinite(data.buildProposal.expiresAt) || data.buildProposal.expiresAt > Date.now())) {
           const buildNote = document.createElement("p");
           buildNote.textContent = "Android source is ready. Approval creates a development branch and starts an isolated APK build. ASTRA may make one bounded repair attempt if the build fails. No production deployment will occur.";
           buildNote.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
@@ -310,6 +310,12 @@
           });
           section.appendChild(buildButton);
           section.appendChild(buildStatus);
+        }
+        if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken && Number.isFinite(data.buildProposal.expiresAt) && data.buildProposal.expiresAt <= Date.now()) {
+          const expiredNote = document.createElement("p");
+          expiredNote.textContent = "Your generated source and download links were restored. This build approval has expired; ask ASTRA to prepare a fresh build approval when you're ready.";
+          expiredNote.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
+          section.appendChild(expiredNote);
         }
         if (data.savedBuild?.verified && data.savedBuild?.runId && data.savedBuild?.branch) {
           const savedApkButton = document.createElement("button");
