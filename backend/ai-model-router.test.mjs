@@ -17,7 +17,7 @@ test("prefers a configured private OpenAI-compatible endpoint", async () => {
       captured = { url, options, body: JSON.parse(options.body) };
       return new Response(JSON.stringify({
         model: "astra-coder-v1",
-        choices: [{ message: { role: "assistant", content: "{\\"ok\\":true}" } }]
+        choices: [{ message: { role: "assistant", content: '{"ok":true}' } }]
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
   });
@@ -25,7 +25,7 @@ test("prefers a configured private OpenAI-compatible endpoint", async () => {
   assert.equal(captured.options.headers.Authorization, "Bearer server-secret");
   assert.equal(captured.body.model, "astra-coder");
   assert.equal(captured.body.max_tokens, 900);
-  assert.equal(result.response, "{\\"ok\\":true}");
+  assert.equal(result.response, '{"ok":true}');
   assert.equal(result.provider, "astra-private-endpoint");
 });
 
