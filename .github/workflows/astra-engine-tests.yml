@@ -32,6 +32,8 @@ jobs:
         run: |
           node --check backend/worker.js
           node --check backend/ai-model-router.mjs
+          node --check backend/ai-request-guard.mjs
+          node --check backend/ai-inference-queue.mjs
           node --check backend/model-server/smoke-test.mjs
           node --check backend/model-server/benchmark.mjs
           node --check backend/model-server/smoke-test.test.mjs
@@ -44,6 +46,7 @@ jobs:
       - name: Run universal creation engine tests
         run: |
           node --test backend/model-server/smoke-test.test.mjs
+          node --test backend/ai-request-guard.test.mjs backend/ai-inference-queue.test.mjs backend/ai-inference-runner.test.mjs
           node --test \
             backend/ai-model-router.test.mjs \
             backend/universal-project-target.test.mjs \
