@@ -271,6 +271,34 @@ async function searchOpenAlex(query, fetchImpl, signal) {
   }
 }
 
+async function searchEuropePmc(query, fetchImpl, signal) {
+  try {
+    const endpoint = new URL("https://www.ebi.ac.uk/europepmc/webservices/rest/search");
+    endpoint.searchParams.set("query", query);
+    endpoint.searchParams.set("format", "json");
+    endpoint.searchParams.set("pageSize", "6");
+    endpoint.searchParams.set("resultType", "core");
+    const response = await fetchImpl(endpoint.href, { headers: { Accept: "application/json" }, signal: signal || AbortSignal.timeout(7000) });
+    if (!response.ok) return { status: "unavailable", reason: response.status === 429 ? "rate_limited" : "provider_error", results: [] };
+    const payload = await response.json();
+    const items = payload?.resultList?.result;
+    const results = Array.isArray(items) ? items.slice(0, 6).map(item => {
+      const url = item?.pmcid ? "https://europepmc.org/articles/" + item.pmcid
+        : item?.doi ? "https://doi.org/" + item.doi
+          : item?.pmid ? "https://pubmed.ncbi.nlm.nih.gov/" + item.pmid + "/" : "";
+      return normalizeResult({
+        title: item?.title,
+        url,
+        content: [typeof item?.abstractText === "string" ? item.abstractText.slice(0, 1200) : "", item?.authorString ? "Authors: " + item.authorString.slice(0, 300) : "", item?.firstPublicationDate ? "Published: " + item.firstPublicationDate : "Biomedical literature index record."].filter(Boolean).join(" · "),
+        publishedDate: item?.firstPublicationDate
+      }, "Europe PMC");
+    }).filter(Boolean) : [];
+    return { status: results.length ? "available" : "empty", results };
+  } catch (error) {
+    return { status: "unavailable", reason: error?.name === "AbortError" || error?.name === "TimeoutError" ? "timeout" : "network_error", results: [] };
+  }
+}
+
 async function searchCrossref(query, fetchImpl, signal) {
   try {
     const endpoint = new URL("https://api.crossref.org/works");
@@ -332,6 +360,7 @@ export async function searchWeb(query, fetchImpl = fetch, signal = null, env = {
   if (scholarly) {
     tasks.push(["openalex", searchOpenAlex(normalized, fetchImpl, signal)]);
     tasks.push(["crossref", searchCrossref(normalized, fetchImpl, signal)]);
+    tasks.push(["europe_pmc", searchEuropePmc(normalized, fetchImpl, signal)]);
   }
   const settled = await Promise.all(tasks.map(async ([name, promise]) => [name, await promise]));
   const providerResults = Object.fromEntries(settled.map(([name, result]) => [name, result]));
