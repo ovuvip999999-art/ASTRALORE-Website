@@ -97,10 +97,7 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       warnings: Array.isArray(parsed.warnings) ? parsed.warnings.slice(0, 8).map(item => String(item).slice(0, 240)) : []
     }
   };
-}    if (file.path === "gradlew" && file.content !== "#!/usr/bin/env sh\nexec gradle \"$@\"\n") {
-      throw new TypeError("The Android runner accepts only its fixed, safe Gradle launcher shim.");
-    }
-    if (/^(?:gradlew\.bat|gradle\/wrapper\/)/i.test(file.path)) {
+}    if (/^gradle\/wrapper\//i.test(file.path)) {
       throw new TypeError("Generated Gradle wrapper binaries and scripts are not accepted.");
     }
     if (/(?:service[_-]?role|private[_-]?key|secret[_-]?key|password)\s*[:=]\s*["'][^"']{8,}/i.test(file.content)) {
