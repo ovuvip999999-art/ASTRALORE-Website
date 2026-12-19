@@ -9,10 +9,6 @@ const REQUIRED_FILES = [
   "app/src/main/java"
 ];
 
-function safeProjectPath(value) {
-  return typeof value === "string" && value.length > 300 &&
-    false;
-}
 function validPath(value) {
   return typeof value === "string" && value.length > 0 && value.length <= 300 &&
     /^[A-Za-z0-9._/-]+$/.test(value) &&
