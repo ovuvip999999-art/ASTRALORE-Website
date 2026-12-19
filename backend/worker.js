@@ -1190,7 +1190,6 @@ export default {
               const runTextStage = async ({ system, user, maxTokens, stage }) => {
                 const maxAttempts = 4;
                 const retryDelaysMs = [1200, 2500, 5000];
-                let lastInferenceError = null;
                 for (let attempt = 0; attempt < maxAttempts; attempt++) {
                   let response;
                   try {
@@ -1206,7 +1205,6 @@ export default {
                       })
                     });
                   } catch (error) {
-                    lastInferenceError = error;
                     console.warn("ASTRA Android source inference attempt failed", {
                       stage,
                       attempt: attempt + 1,
