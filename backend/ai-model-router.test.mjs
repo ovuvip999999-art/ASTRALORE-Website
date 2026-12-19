@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getAstraModelProviderStatus, hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { getAstraModelProviderStatus, hasAstraModelProvider, resetAstraProviderCircuits, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
 const jsonReply = content => new Response(JSON.stringify({
@@ -218,4 +218,46 @@ test("preserves Workers AI streaming response bodies in legacy development mode"
   });
   assert.equal(result, stream);
   assert.equal(await new Response(result).text(), "worker-stream");
+});
+
+
+test("opens a provider circuit after repeated transient failures and skips it during cooldown", async () => {
+  resetAstraProviderCircuits();
+  let calls = 0;
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response("temporarily unavailable", { status: 503 });
+  };
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+  assert.equal(calls, 2);
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.providerErrors[0].code === "ASTRA_PROVIDER_CIRCUIT_OPEN");
+  assert.equal(calls, 2);
+  resetAstraProviderCircuits();
+});
+
+test("does not open a provider circuit for authentication errors", async () => {
+  resetAstraProviderCircuits();
+  let calls = 0;
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response("unauthorized", { status: 401 });
+  };
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  }
+  assert.equal(calls, 3);
+  resetAstraProviderCircuits();
 });
