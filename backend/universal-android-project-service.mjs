@@ -1,4 +1,12 @@
 const MAX_FILES = 30;
+export const MAX_ANDROID_GENERATION_FILES = 12;
+
+export function normalizeAndroidGenerationPaths(filePaths, requiredPaths, isSafePath) {
+  const extras = Array.isArray(filePaths) && typeof isSafePath === "function"
+    ? filePaths.filter(path => isSafePath(path) && !requiredPaths.includes(path))
+    : [];
+  return [...requiredPaths, ...[...new Set(extras)].slice(0, Math.max(0, MAX_ANDROID_GENERATION_FILES - requiredPaths.length))];
+}
 const MAX_FILE_CHARS = 40000;
 const MAX_TOTAL_CHARS = 250000;
 const REQUIRED_FILES = [
