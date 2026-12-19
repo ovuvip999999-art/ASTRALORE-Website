@@ -73,9 +73,9 @@ export function formatAndroidViewIdInventory(files) {
   const ids = new Set();
   for (const file of Array.isArray(files) ? files : []) {
     if (!file?.path?.startsWith("app/src/main/res/") || !file.path.endsWith(".xml") || typeof file.content !== "string") continue;
-    for (const match of file.content.matchAll(/@\\+id\\/([A-Za-z_][A-Za-z0-9_]*)/g)) ids.add(match[1]);
+    for (const match of file.content.matchAll(/@\+id\/([A-Za-z_][A-Za-z0-9_]*)/g)) ids.add(match[1]);
   }
-  return ids.size ? [...ids].sort().map(id => "R.id." + id).join("\\n") : "No Android view IDs have been generated yet.";
+  return ids.size ? [...ids].sort().map(id => "R.id." + id).join("\n") : "No Android view IDs have been generated yet.";
 }
 
 export function formatAndroidKotlinDeclarationInventory(files) {
