@@ -62,6 +62,13 @@ export function validateAndroidProjectFiles(files) {
   if (!normalized.some(file => file.path.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"))) {
     throw new TypeError("The Android project is missing its Kotlin MainActivity.");
   }
+  if (!normalized.some(file => file.path.startsWith("app/src/test/java/") && file.path.endsWith("Test.kt"))) {
+    throw new TypeError("The Android project is missing a Kotlin unit test.");
+  }
+  const appGradle = normalized.find(file => file.path === "app/build.gradle.kts")?.content || "";
+  if (!/testImplementation\s*\(?\s*["']junit:junit:4\.13\.2/.test(appGradle)) {
+    throw new TypeError("The Android project must declare the pinned JUnit unit-test dependency.");
+  }
   if (!normalized.some(file => file.path.startsWith("app/src/main/res/values/") && file.path.endsWith("strings.xml"))) {
     throw new TypeError("The Android project is missing its application strings resource.");
   }
