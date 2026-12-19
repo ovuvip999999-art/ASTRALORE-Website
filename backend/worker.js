@@ -1220,7 +1220,7 @@ export default {
         const detail = String(error?.message || error || "unknown").slice(0, 240);
         let diagnosticCode = "PROJECT_GENERATION_FAILED";
         let userMessage = "ASTRA could not complete project generation. No project was saved and no generated code was executed.";
-        if (/no JSON manifest|JSON|unexpected end|unterminated/i.test(detail)) {
+        if (/JSON|unexpected|unterminated|property name|position \\d+/i.test(detail)) {
           diagnosticCode = "GENERATOR_RETURNED_INVALID_JSON";
           userMessage = "The AI generator returned an incomplete or invalid project manifest. Try a shorter request; no project was saved.";
         } else if (/missing|required|must contain|must declare|must target|must expose|must use|invalid, duplicate|oversized/i.test(detail)) {
