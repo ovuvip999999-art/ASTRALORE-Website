@@ -1,0 +1,84 @@
+const MAX_REQUEST_LENGTH = 8000;
+
+const ROUTES = Object.freeze({
+  chat: { workflow: "direct", agents: [], capabilities: [], approval: "none" },
+  research: { workflow: "research", agents: ["research"], capabilities: ["web_research"], approval: "before_external_write" },
+  code_help: { workflow: "coding", agents: ["coding", "testing"], capabilities: ["code_analysis"], approval: "before_external_write" },
+  software_project: { workflow: "project", agents: ["architecture", "ui", "coding", "testing"], capabilities: ["workspace", "build", "test"], approval: "before_external_write" },
+  android_apk: { workflow: "android_build", agents: ["architecture", "ui", "coding", "android_build", "testing", "debugging"], capabilities: ["workspace", "android_sdk", "gradle", "isolated_build_worker", "artifact_store"], approval: "before_external_write" },
+  connected_app: { workflow: "connected_app", agents: ["integration"], capabilities: ["connected_apps"], approval: "explicit_per_action" },
+  data_analysis: { workflow: "analysis", agents: ["analysis"], capabilities: ["document_or_data_reader"], approval: "before_external_write" },
+  image_creation: { workflow: "creative", agents: ["creative"], capabilities: ["image_generation"], approval: "provider_policy" }
+});
+
+function has(text, pattern) { return pattern.test(text); }
+
+/**
+ * Deterministic first-pass intent router. It selects the smallest workflow
+ * matching the user's explicit request; it never executes tools or grants
+ * permissions. The caller may ask a model to refine the plan after routing.
+ */
+export function classifyAstraIntent(request) {
+  if (typeof request !== "string") return invalid("Request must be text.");
+  const text = request.trim();
+  if (!text || text.length > MAX_REQUEST_LENGTH) return invalid("Request is empty or too long.");
+  const value = text.toLowerCase();
+
+  let intent = "chat";
+  let confidence = 0.55;
+  let reason = "No explicit task requiring a specialized workflow was detected.";
+
+  if (has(value, /\b(apk|android app|android application|installable android|build (?:me )?(?:an? )?android)\b/i) &&
+      has(value, /\b(build|create|make|generate|develop|compile|package|turn into)\b/i)) {
+    intent = "android_apk"; confidence = 0.99; reason = "Explicit Android application or APK creation request.";
+  } else if (has(value, /\b(build|create|make|develop|generate)\b/i) &&
+      has(value, /\b(website|web app|web application|full[- ]stack app|software|game|desktop app|application|saas)\b/i)) {
+    intent = "software_project"; confidence = 0.94; reason = "Explicit request to create a software project.";
+  } else if (has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
+      has(value, /\b(github|gitlab|gmail|email|calendar|google drive|notion|slack|trello|linear|supabase|cloudflare|connected app|repository|pull request)\b/i)) {
+    intent = "connected_app"; confidence = 0.93; reason = "Request targets an external account, service, or connected application.";
+  } else if (has(value, /\b(research|investigate|find sources|compare sources|literature review|deep search|look up|latest information|what does the research say)\b/i)) {
+    intent = "research"; confidence = 0.9; reason = "Request explicitly asks for research or source discovery.";
+  } else if (has(value, /\b(debug|fix|repair|refactor|explain|review|write|complete|optimize)\b/i) &&
+      has(value, /\b(code|bug|error|function|class|script|program|typescript|javascript|python|sql|stack trace)\b/i)) {
+    intent = "code_help"; confidence = 0.9; reason = "Request concerns a code artifact or programming problem.";
+  } else if (has(value, /\b(analy[sz]e|summari[sz]e|extract|inspect|calculate|compute)\b/i) &&
+      has(value, /\b(pdf|document|spreadsheet|csv|dataset|table|report|numbers|data)\b/i)) {
+    intent = "data_analysis"; confidence = 0.88; reason = "Request asks to analyze a document or structured data.";
+  } else if (has(value, /\b(generate|create|draw|design|render|illustrate)\b/i) &&
+      has(value, /\b(image|picture|illustration|artwork|wallpaper|poster)\b/i)) {
+    intent = "image_creation"; confidence = 0.9; reason = "Explicit image-generation request.";
+  }
+
+  const route = ROUTES[intent];
+  const complexity = intent === "chat" ? "small" :
+    ["research", "code_help", "data_analysis", "image_creation"].includes(intent) ? "medium" :
+    intent === "software_project" ? "large" : "large";
+  return Object.freeze({
+    ok: true,
+    intent,
+    workflow: route.workflow,
+    complexity,
+    confidence,
+    reason,
+    agents: [...route.agents],
+    capabilities: [...route.capabilities],
+    approval: route.approval,
+    requiresClarification: false,
+    execution: "plan_only"
+  });
+}
+
+function invalid(error) {
+  return Object.freeze({
+    ok: false, intent: "chat", workflow: "direct", complexity: "small",
+    confidence: 1, reason: error, agents: [], capabilities: [],
+    approval: "none", requiresClarification: true, execution: "blocked"
+  });
+}
+
+export function getAstraIntentRoute(intent) {
+  const route = ROUTES[intent];
+  if (!route) return null;
+  return { workflow: route.workflow, agents: [...route.agents], capabilities: [...route.capabilities], approval: route.approval };
+}
