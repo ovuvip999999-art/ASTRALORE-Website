@@ -7,6 +7,8 @@ services:
     command:
       - --model
       - ${ASTRA_VLLM_MODEL:?Set ASTRA_VLLM_MODEL to the reviewed model repository}
+      - --revision
+      - ${ASTRA_VLLM_MODEL_REVISION:?Set ASTRA_VLLM_MODEL_REVISION to an immutable model commit}
       - --served-model-name
       - ${ASTRA_MODEL_ALIAS:-astra-text-model}
       - --host
