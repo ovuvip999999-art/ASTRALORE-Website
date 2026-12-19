@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -74,4 +74,16 @@ test("accepts internal imports when the referenced Kotlin declaration is present
     content: "package com.astra.fitness.data\ndata class UserEntity(val id: String)"
   });
   assert.equal(validateAndroidProjectFiles(files).fileCount, 8);
+});
+
+
+test("bounds Android generation to twelve source calls while retaining required paths", () => {
+  const required = ["settings.gradle.kts", "build.gradle.kts", "app/build.gradle.kts", "app/src/main/AndroidManifest.xml", "app/src/main/java/com/astralore/generated/MainActivity.kt", "app/src/main/res/values/strings.xml", "app/src/test/java/com/astralore/generated/MainActivityTest.kt"];
+  const extras = Array.from({ length: 12 }, (_, index) => `app/src/main/java/com/astralore/generated/Feature${index}.kt`);
+  const safe = value => typeof value === "string" && value.endsWith(".kt") && !value.includes("..");
+  const normalized = normalizeAndroidGenerationPaths([...required, ...extras], required, safe);
+  assert.equal(MAX_ANDROID_GENERATION_FILES, 12);
+  assert.equal(normalized.length, 12);
+  assert.deepEqual(normalized.slice(0, required.length), required);
+  assert.equal(new Set(normalized).size, normalized.length);
 });
