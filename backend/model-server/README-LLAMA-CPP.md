@@ -138,3 +138,20 @@ global health registry: Cloudflare may run multiple isolates and their breaker
 state is not shared or durable. Keep the existing Postgres-backed global
 capacity limiter and inference queue as the cross-request admission controls.
 No prompt or response content is stored by the breaker.
+
+
+## Authenticated Neural Core diagnostics
+
+The preview Worker exposes `GET /ai/diagnostics` for signed-in users. Send the
+normal ASTRA session bearer token in the `Authorization` header. The response
+contains provider configuration and local circuit state, configured capacity
+limits, and whether the Supabase-backed queue/limiter are configured. It does
+not expose provider URLs, API keys, prompts, or responses.
+
+This endpoint is a configuration diagnostic, not a synthetic inference test:
+the queue and capacity sections intentionally report `configured-not-probed`
+rather than claiming the database is healthy. Provider circuit state is local
+to one Worker isolate and is not a global health signal. Capacity denials and
+queue failures also return stable machine-readable error codes so the client
+can distinguish account/global limits from missing configuration, RPC failure,
+and queue saturation.
