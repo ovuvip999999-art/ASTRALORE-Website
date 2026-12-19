@@ -1394,6 +1394,11 @@ export default {
           ...(generationDiagnostic ? { generationDiagnostic } : {}),
           failureStage: generationPhase,
           failureType: String(error?.name || "Error").slice(0, 80),
+          failureMessage: detail
+            .replace(/https?:\/\/\S+/gi, "[url redacted]")
+            .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+            .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "[credential redacted]")
+            .slice(0, 240),
           safety: "No generated code was executed."
         }, 503, origin);
       }
