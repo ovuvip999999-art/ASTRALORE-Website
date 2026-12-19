@@ -25,6 +25,7 @@ export async function runAstraAiWithInferenceSlot({
   if (!slot.allowed) {
     const error = new Error(slot.error || "ASTRA inference queue is temporarily unavailable.");
     error.status = slot.status || 503;
+    error.code = slot.code || "INFERENCE_QUEUE_UNAVAILABLE";
     error.retryAfterSeconds = slot.retryAfterSeconds || 5;
     throw error;
   }
