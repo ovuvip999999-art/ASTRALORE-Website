@@ -81,7 +81,7 @@ export function inspectAndroidKotlinConsistency(files) {
     if (/\b(?:object|class)\s+R\s*\{/.test(source)) {
       issues.push({ code: "GENERATED_ANDROID_R_REDECLARATION", message: file.path + " declares R manually; Android generates this class." });
     }
-    const pattern = /^\s*(?:(?:data|sealed|enum|annotation)\s+)?(class|interface|object|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/gm;
+    const pattern = /^(?:(?:data|sealed|enum|annotation)\s+)?(class|interface|object|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/gm;
     for (const match of source.matchAll(pattern)) {
       const name = match[2];
       const previous = declarations.get(name);
