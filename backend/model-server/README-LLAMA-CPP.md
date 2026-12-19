@@ -7,7 +7,7 @@ This directory provides two serving profiles:
 - **llama.cpp** for local CPU/GPU experiments and GGUF models.
 - **vLLM** for a dedicated NVIDIA GPU inference pool intended for higher-throughput multi-user serving.
 
-Neither profile includes model weights. No model is downloaded automatically, and no production endpoint is configured by these files.
+Neither profile includes model weights. No model is downloaded automatically, and no production endpoint is configured by these files. See `TEXT-MODEL-SELECTION.md` for the current evaluation-only model candidates.
 
 ## 1. Local llama.cpp server
 
@@ -74,11 +74,11 @@ The GPU profile has a separate context, thread, parallel-slot, and GPU-layer con
 For dedicated NVIDIA GPU hosts, `docker-compose.vllm.yml` provides a separate OpenAI-compatible vLLM profile. It requires:
 
 - A reviewed vLLM image pinned by immutable digest in `ASTRA_VLLM_IMAGE`.
-- A reviewed model repository in `ASTRA_VLLM_MODEL`.
+- A reviewed model repository in `ASTRA_VLLM_MODEL` and immutable commit in `ASTRA_VLLM_MODEL_REVISION`.
 - An approved NVIDIA GPU host with sufficient VRAM.
 - `ASTRA_LLM_API_KEY` and a stable `ASTRA_MODEL_ALIAS`.
 
-It binds to loopback port 8081 by default. Do not expose this port publicly. Put it behind authenticated TLS, network restrictions, rate limits, and monitoring before connecting a remote Worker.
+It binds to loopback port 8081 by default. Do not expose this port publicly. Put it behind authenticated TLS, network restrictions, rate limits, and monitoring before connecting a remote Worker. Important: vLLM API-key authentication protects its `/v1`, `/v2`, `/inference`, and `/cohere` routes, but other routes such as `/invocations` can expose inference without that API-key check. The reverse proxy must use an explicit path allowlist for the ASTRA-required `/v1/chat/completions` and `/v1/models` routes, and deny `/invocations` plus every unneeded route. Keep the service bound to loopback until this is enforced.
 
 vLLM publishes an OpenAI-compatible server and official container deployment documentation: https://docs.vllm.ai/en/latest/deployment/docker/
 
