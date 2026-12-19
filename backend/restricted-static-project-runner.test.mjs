@@ -31,7 +31,11 @@ test("rejects inline scripts, event handlers and javascript URLs", () => {
   for (const content of [
     '<html><script>alert(1)</script></html>',
     '<html><button onclick="run()">Run</button></html>',
-    '<html><a href="javascript:run()">Run</a></html>'
+    '<html><a href="javascript:run()">Run</a></html>',
+    '<html><a href=javascript:run()>Run</a></html>',
+    '<html><script src=https://example.com/evil.js></script></html>',
+    '<html><script src=//example.com/evil.js></script></html>',
+    '<html><script src=app.js></html>'
   ]) assert.throws(() => runner.stage({ files: [{ path: "index.html", content }] }));
 });
 
