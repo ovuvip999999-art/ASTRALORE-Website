@@ -46,10 +46,9 @@ jobs:
           java-version: "17"
       - name: Install Android SDK packages
         shell: bash
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
         run: |
           set -euo pipefail
+          : "${ANDROID_HOME:?ANDROID_HOME is not set on this runner}"
           SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
           test -x "$SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null
