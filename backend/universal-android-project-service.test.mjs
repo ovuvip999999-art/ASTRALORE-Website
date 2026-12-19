@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, normalizeAndroidTestResourceReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, normalizeAndroidTestResourceReferences, normalizeAndroidNavigationIdReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -156,4 +156,28 @@ test("normalizes the conventional test main_container reference to Android's gua
   assert.match(normalized.at(-1).content, /android\.R\.id\.content/);
   assert.doesNotMatch(normalized.at(-1).content, /R\.id\.main_container/);
   assert.equal(normalized[4].content, files[4].content);
+});
+
+test("normalizes missing navigation IDs to the uniquely labeled supplied menu item", () => {
+  const files = validFiles();
+  files[4].content += "\nfun openDashboard() = R.id.nav_dashboard";
+  files.push(
+    { path: "app/src/main/res/menu/bottom_nav_menu.xml", content: '<menu xmlns:android="http://schemas.android.com/apk/res/android"><item android:id="@+id/nav_home" android:title="@string/dashboard" /></menu>' },
+    { path: "app/src/main/res/values/navigation_strings.xml", content: '<resources><string name="dashboard">Dashboard</string></resources>' }
+  );
+  const normalized = normalizeAndroidNavigationIdReferences(files);
+  assert.match(normalized[4].content, /R\.id\.nav_home/);
+  assert.doesNotMatch(normalized[4].content, /R\.id\.nav_dashboard/);
+  assert.equal(validateAndroidProjectFiles(normalized).fileCount, 9);
+});
+
+test("does not guess a navigation ID when the XML label is ambiguous", () => {
+  const files = validFiles();
+  files[4].content += "\nfun openDashboard() = R.id.nav_dashboard";
+  files.push(
+    { path: "app/src/main/res/menu/first.xml", content: '<menu><item android:id="@+id/nav_home" android:title="Dashboard" /></menu>' },
+    { path: "app/src/main/res/menu/second.xml", content: '<menu><item android:id="@+id/nav_overview" android:title="Dashboard" /></menu>' }
+  );
+  const normalized = normalizeAndroidNavigationIdReferences(files);
+  assert.match(normalized[4].content, /R\.id\.nav_dashboard/);
 });
