@@ -133,6 +133,56 @@ export function inspectAndroidKotlinConsistency(files) {
   return issues;
 }
 
+export function normalizeAndroidNavigationIdReferences(files) {
+  if (!Array.isArray(files)) return files;
+  const xmlFiles = files.filter(file => file.path.startsWith("app/src/main/res/") && file.path.endsWith(".xml"));
+  const stringValues = new Map();
+  for (const file of xmlFiles.filter(item => /\/values[^/]*\//.test(item.path))) {
+    for (const match of file.content.matchAll(/<string\\s+name=["']([A-Za-z_][A-Za-z0-9_]*)["'][^>]*>([\\s\\S]*?)<\\/string>/g)) {
+      stringValues.set(match[1], match[2].replace(/<[^>]+>/g, "").replace(/&amp;/g, "&").trim().toLowerCase());
+    }
+  }
+  const idByLabel = new Map();
+  for (const file of xmlFiles) {
+    const tags = file.content.match(/<(?:item|[A-Za-z][A-Za-z0-9_.]*)\\b[^>]*>/g) || [];
+    for (const tag of tags) {
+      const id = tag.match(/(?:android:)?id=["']@\\+id\\/([A-Za-z_][A-Za-z0-9_]*)["']/)?.[1];
+      if (!id) continue;
+      const labels = [];
+      for (const attr of ["title", "text", "contentDescription"]) {
+        const value = tag.match(new RegExp("(?:android:)?" + attr + "=[\\"']([^\\"']+)[\\"']"))?.[1];
+        if (!value) continue;
+        const stringRef = value.match(/^@string\\/([A-Za-z_][A-Za-z0-9_]*)$/);
+        labels.push((stringRef ? stringValues.get(stringRef[1]) || stringRef[1] : value).toLowerCase());
+      }
+      for (const label of labels) {
+        const normalized = label.replace(/[^a-z0-9]+/g, " ").trim();
+        for (const word of normalized.split(/\\s+/).filter(Boolean)) {
+          const existing = idByLabel.get(word) || new Set();
+          existing.add(id);
+          idByLabel.set(word, existing);
+        }
+      }
+    }
+  }
+  return files.map(file => {
+    if (!file.path.endsWith(".kt") || typeof file.content !== "string") return file;
+    let content = file.content;
+    const declaredIds = new Set(xmlFiles.flatMap(item => [...item.content.matchAll(/@\\+id\\/([A-Za-z_][A-Za-z0-9_]*)/g)].map(match => match[1])));
+    for (const match of [...content.matchAll(/R\\.id\\.(nav_[A-Za-z_][A-Za-z0-9_]*)/g)]) {
+      const missingId = match[1];
+      if (declaredIds.has(missingId)) continue;
+      const screen = missingId.slice(4).toLowerCase();
+      const candidates = idByLabel.get(screen);
+      if (candidates?.size === 1) {
+        const replacement = [...candidates][0];
+        content = content.replace(new RegExp("R\\\\.id\\\\." + missingId + "\\b", "g"), "R.id." + replacement);
+      }
+    }
+    return { ...file, content };
+  });
+}
+
 export function normalizeAndroidTestResourceReferences(files) {
   if (!Array.isArray(files)) return files;
   return files.map(file => {
@@ -263,7 +313,7 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       ].join("\n");
     }
   }
-  const packageNormalizedFiles = normalizeAndroidTestResourceReferences(normalizeAndroidKotlinPackages(parsed.files));
+  const packageNormalizedFiles = normalizeAndroidNavigationIdReferences(normalizeAndroidTestResourceReferences(normalizeAndroidKotlinPackages(parsed.files)));
   const validated = validateAndroidProjectFiles(packageNormalizedFiles);
   return {
     ok: true,
