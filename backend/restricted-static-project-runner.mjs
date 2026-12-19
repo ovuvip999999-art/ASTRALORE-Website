@@ -57,10 +57,11 @@ export function createRestrictedStaticProjectRunner() {
       for (const file of files) {
         if (extension(file.path) !== ".html") continue;
         const html = file.content;
-        if (/<script\b(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?<\/script\s*>/i.test(html) ||
+        if (/<script\b(?![^>]*\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))[^>]*>/i.test(html) ||
+            /<script\b[^>]*\bsrc\s*=\s*(?:"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*'|(?:https?:)?\/\/[^\s>]+)/i.test(html) ||
             /\son[a-z]+\s*=/i.test(html) ||
-            /(?:href|src)\s*=\s*["']\s*javascript:/i.test(html)) {
-          throw new TypeError("Static HTML contains inline executable code or event handlers.");
+            /(?:href|src)\s*=\s*(?:"\s*javascript:|'\s*javascript:|javascript:[^\s>]+)/i.test(html)) {
+          throw new TypeError("Static HTML contains inline executable code, remote scripts, or event handlers.");
         }
         const refs = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"'\s]+)["']/gi)].map(match => match[1]);
         for (const ref of refs) {
