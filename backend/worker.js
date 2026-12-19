@@ -1150,28 +1150,41 @@ export default {
           const proposal = await createAndroidProjectProposal({
             request: projectRequest,
             generateProject: async ({ request: userRequest }) => {
+              const stageFailure = (stage, code, message) => {
+                const error = new Error(message);
+                error.generationDiagnostic = { stage, code, message };
+                return error;
+              };
               const runJsonStage = async ({ system, user, maxTokens, stage }) => {
+                let parsed = null;
                 for (let attempt = 0; attempt < 2; attempt++) {
-                  const planned = await runAstraAiWithInferenceSlot({
-                    env, authorization,
-                    run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
-                      messages: [
-                        { role: "system", content: system },
-                        { role: "user", content: user + (attempt ? "\\nReturn a shorter response if needed, but include the complete valid JSON object." : "") }
-                      ],
-                      max_tokens: maxTokens, temperature: 0.1, stream: false,
-                      chat_template_kwargs: { enable_thinking: false }
-                    })
-                  });
+                  let planned;
+                  try {
+                    planned = await runAstraAiWithInferenceSlot({
+                      env, authorization,
+                      run: () => env.AI.run("@cf/google/gemma-4-26b-a4b-it", {
+                        messages: [
+                          { role: "system", content: system },
+                          { role: "user", content: user + (attempt ? "\\nReturn a shorter response if needed, but include the complete valid JSON object." : "") }
+                        ],
+                        max_tokens: maxTokens, temperature: 0.1, stream: false,
+                        chat_template_kwargs: { enable_thinking: false }
+                      })
+                    });
+                  } catch {
+                    if (attempt === 0) continue;
+                    throw stageFailure(stage, "MODEL_INFERENCE_FAILED", "The AI model call did not complete for this generation stage.");
+                  }
                   const raw = extractReply(planned);
                   const first = raw.indexOf("{");
                   const last = raw.lastIndexOf("}");
                   if (first >= 0 && last > first) {
-                    try { return JSON.parse(raw.slice(first, last + 1)); }
+                    try { parsed = JSON.parse(raw.slice(first, last + 1)); }
                     catch { /* retry this bounded stage once */ }
                   }
+                  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
                 }
-                throw new Error(stage + " returned incomplete or malformed JSON after one retry.");
+                throw stageFailure(stage, "INVALID_STAGE_JSON", "The AI response was not complete valid JSON after one retry.");
               };
 
               // Stage 1: plan a compact, bounded project manifest without source bodies.
@@ -1196,7 +1209,7 @@ export default {
                     path.startsWith("/") || path.includes("..") || path.includes("//")) ||
                   new Set(plan.filePaths).size !== plan.filePaths.length ||
                   requiredPaths.some(path => !plan.filePaths.includes(path))) {
-                throw new Error("Android project plan did not contain a valid bounded file list.");
+                throw stageFailure("PLANNING", "INVALID_PROJECT_PLAN", "The planning stage did not return the required safe file list.");
               }
 
               // Stage 2: generate at most two complete files per model response.
@@ -1213,13 +1226,13 @@ export default {
                     "\nGenerate exactly these files:\n" + JSON.stringify(batchPaths)
                 });
                 if (!Array.isArray(batch.files) || batch.files.length !== batchPaths.length) {
-                  throw new Error("Android source batch JSON did not return every requested file.");
+                  throw stageFailure("FILE_BATCH_" + (Math.floor(offset / 2) + 1), "INCOMPLETE_FILE_BATCH", "The source-generation stage did not return every requested file.");
                 }
                 for (let i = 0; i < batchPaths.length; i++) {
                   const file = batch.files[i];
                   if (!file || file.path !== batchPaths[i] || typeof file.content !== "string" ||
                       !file.content.trim() || file.content.length > 24000) {
-                    throw new Error("Android source batch returned a missing, mismatched, or oversized file.");
+                    throw stageFailure("FILE_BATCH_" + (Math.floor(offset / 2) + 1), "INVALID_GENERATED_FILE", "The source-generation stage returned a missing, mismatched, empty, or oversized file.");
                   }
                   files.push({ path: file.path, content: file.content });
                 }
@@ -1305,8 +1318,13 @@ export default {
           userMessage = "The generated project exceeded ASTRA's safe output limits. Try requesting a smaller first version.";
         }
         const diagnosticId = crypto.randomUUID();
+        const generationDiagnostic = error?.generationDiagnostic &&
+          typeof error.generationDiagnostic.stage === "string" &&
+          typeof error.generationDiagnostic.code === "string"
+          ? error.generationDiagnostic
+          : undefined;
         console.error("ASTRA project creation failed", JSON.stringify({
-          diagnosticId, diagnosticCode, message: detail
+          diagnosticId, diagnosticCode, generationDiagnostic, message: detail
         }));
         const validationIssue = diagnosticCode === "PROJECT_VALIDATION_FAILED"
           ? (error?.validationIssue || {
@@ -1317,6 +1335,7 @@ export default {
         return json({
           ok: false, error: userMessage, diagnosticCode, diagnosticId,
           ...(validationIssue ? { validationIssue } : {}),
+          ...(generationDiagnostic ? { generationDiagnostic } : {}),
           safety: "No generated code was executed."
         }, 503, origin);
       }
