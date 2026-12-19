@@ -1324,7 +1324,18 @@ export default {
           verifyApproval: approvalContext.verifyApproval,
           idempotencyKeyForStep: approvalContext.idempotencyKeyForStep
         });
-        return json(result, result.ok ? 200 : 400, origin);
+        if (result.ok) return json(result, 200, origin);
+        const failedStep = Array.isArray(result.results) ? result.results.find(item => item && item.ok === false) : null;
+        const stepDiagnostic = failedStep?.diagnostic && typeof failedStep.diagnostic.code === "string"
+          ? { stage: "execute_plan", code: failedStep.diagnostic.code,
+              ...(Number.isInteger(failedStep.diagnostic.httpStatus) ? { httpStatus: failedStep.diagnostic.httpStatus } : {}) }
+          : { stage: "execute_plan", code: "AGENT_ACTION_FAILED" };
+        return json({
+          ...result,
+          error: "ASTRA could not execute the approved plan. Diagnostic: " + stepDiagnostic.code +
+            (stepDiagnostic.httpStatus ? " (HTTP " + stepDiagnostic.httpStatus + ")." : "."),
+          diagnostic: stepDiagnostic
+        }, 400, origin);
       } catch (error) {
         const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_EXECUTION_ERROR";
         const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
