@@ -66,13 +66,21 @@ export function validateAndroidProjectFiles(files) {
     throw new TypeError("The Android project is missing a Kotlin unit test.");
   }
   const rootGradle = normalized.find(file => file.path === "build.gradle.kts")?.content || "";
-  if (!/com\\.android\\.application["']?\\)?\\s+version\\s+["']8\\.7\\.3/.test(rootGradle) ||
-      !/org\\.jetbrains\\.kotlin\\.android["']?\\)?\\s+version\\s+["']2\\.0\\.21/.test(rootGradle)) {
+  if (!rootGradle.includes('id("com.android.application") version "8.7.3"') ||
+      !rootGradle.includes('id("org.jetbrains.kotlin.android") version "2.0.21"')) {
     throw new TypeError("The Android project must use the pinned Android Gradle Plugin and Kotlin versions.");
   }
   const appGradle = normalized.find(file => file.path === "app/build.gradle.kts")?.content || "";
+  if (!/compileSdk\s*=\s*35/.test(appGradle) || !/minSdk\s*=\s*23/.test(appGradle)) {
+    throw new TypeError("The Android project must target the pinned Android SDK configuration.");
+  }
   if (!/testImplementation\s*\(?\s*["']junit:junit:4\.13\.2/.test(appGradle)) {
     throw new TypeError("The Android project must declare the pinned JUnit unit-test dependency.");
+  }
+  const manifest = normalized.find(file => file.path === "app/src/main/AndroidManifest.xml")?.content || "";
+  if (!manifest.includes("android:exported=\"true\"") || !manifest.includes("android.intent.action.MAIN") ||
+      !manifest.includes("android.intent.category.LAUNCHER")) {
+    throw new TypeError("The Android manifest must expose a valid launcher activity.");
   }
   if (!normalized.some(file => file.path.startsWith("app/src/main/res/values/") && file.path.endsWith("strings.xml"))) {
     throw new TypeError("The Android project is missing its application strings resource.");
