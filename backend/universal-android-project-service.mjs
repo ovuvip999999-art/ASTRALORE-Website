@@ -51,6 +51,23 @@ function parseJsonObject(raw) {
   }
   return parsed;
 }
+export function normalizeAndroidKotlinPackages(files) {
+  if (!Array.isArray(files)) return files;
+  const main = files.find(file => file?.path?.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"));
+  const canonicalPackage = main?.content?.match(/^\\s*package\\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1];
+  if (!canonicalPackage) return files;
+  const projectRoots = new Set([canonicalPackage.split(".").slice(0, 3).join(".")]);
+  return files.map(file => {
+    if (!file || typeof file.content !== "string" || !file.path.endsWith(".kt")) return file;
+    let content = file.content.replace(/^\\s*package\\s+[A-Za-z_][A-Za-z0-9_.]*/m, "package " + canonicalPackage);
+    content = content.replace(/^\\s*import\\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\\s+as\\s+[A-Za-z_][A-Za-z0-9_]*)?\\s*\\n/gm, (line, imported) => {
+      const belongsToProject = [...projectRoots].some(root => imported === root || imported.startsWith(root + "."));
+      return belongsToProject ? "" : line;
+    });
+    return { ...file, content };
+  });
+}
+
 export function validateAndroidProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 5 || files.length > MAX_FILES) {
     throw validationError("INVALID_FILE_COUNT", "The project must contain between 5 and 30 source files.");
@@ -165,7 +182,7 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       ].join("\n");
     }
   }
-  const validated = validateAndroidProjectFiles(parsed.files);
+  const packageNormalizedFiles = normalizeAndroidKotlinPackages(parsed.files);\n  const validated = validateAndroidProjectFiles(packageNormalizedFiles);
   return {
     ok: true,
     platform: "android",
