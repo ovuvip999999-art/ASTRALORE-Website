@@ -87,15 +87,15 @@
   }
 
   async function downloadBuildArtifact(input) {
-    if (!input || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(input.repositoryFullName || "") ||
+    if (!input || !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(input.repositoryFullName || "") ||
         !Number.isSafeInteger(input.runId) || input.runId < 1 || !Number.isSafeInteger(input.artifactId) || input.artifactId < 1 ||
-        typeof input.downloadPath !== "string" || !/^\\/agent\\/build-artifacts\\/\\d+\\/\\d+\\/download\\?repository=/.test(input.downloadPath)) {
+        typeof input.downloadPath !== "string" || !/^\/agent\/build-artifacts\/\d+\/\d+\/download\?repository=/.test(input.downloadPath)) {
       throw new Error("Build artifact details are invalid.");
     }
     if (!window.ASTRASupabase?.auth || !apiUrl) throw new Error("Sign in to ASTRA before downloading this artifact.");
     const {data,error}=await window.ASTRASupabase.auth.getSession();
     if(error||!data.session?.access_token) throw new Error("Your ASTRA session has expired. Sign in again.");
-    const response=await fetch(apiUrl.replace(/\\/+$/,"")+input.downloadPath,{headers:{Authorization:"Bearer "+data.session.access_token}});
+    const response=await fetch(apiUrl.replace(/\/+$/,"")+input.downloadPath,{headers:{Authorization:"Bearer "+data.session.access_token}});
     if(!response.ok) { const result=await response.json().catch(()=>({})); throw new Error(result.error||"ASTRA could not download this build artifact."); }
     const blob=await response.blob();
     const objectUrl=URL.createObjectURL(blob);
