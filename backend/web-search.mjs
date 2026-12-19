@@ -39,7 +39,7 @@ function classifySource(domain) {
   const host = String(domain || "").toLowerCase().replace(/^www\./, "");
   const primary = /(^|\.)(gov|gov\.uk|europa\.eu|who\.int|un\.org|nature\.com|science\.org|cell\.com|arxiv\.org|acm\.org|ieee\.org)$/.test(host) ||
     /(^|\.)(openai\.com|anthropic\.com|deepmind\.google|blog\.google|googleblog\.com|google\.com|nvidia\.com|microsoft\.com|meta\.com|apple\.com|amazon\.com|aws\.amazon\.com|huggingface\.co|cohere\.com|mistral\.ai|x\.ai)$/.test(host);
-  const researchIndex = /(^|\.)(openalex\.org|crossref\.org|doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|europepmc\.org)$/.test(host);
+  const researchIndex = /(^|\.)(openalex\.org|crossref\.org|doi\.org|pubmed\.ncbi\.nlm\.nih\.gov|europepmc\.org|ebi\.ac\.uk)$/.test(host);
   const established = /(^|\.)(reuters\.com|apnews\.com|bbc\.com|bbc\.co\.uk|ft\.com|bloomberg\.com|wsj\.com|nytimes\.com|theverge\.com|techcrunch\.com|cnbc\.com|theguardian\.com|economist\.com|wired\.com)$/.test(host);
   return primary ? "primary" : researchIndex ? "research_index" : established ? "established_reporting" : "other";
 }
@@ -228,11 +228,11 @@ async function searchSearxng(query, fetchImpl, signal, env) {
     const host = endpoint.hostname.toLowerCase();
     const isPrivateHost = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
       host.endsWith(".internal") || host.includes(":") ||
-      /^(10|127|169\\.254|192\\.168)\\./.test(host) ||
-      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) ||
-      /^(0|100\\.64|192\\.0\\.0)\\./.test(host);
+      /^(10|127|169\.254|192\.168)\./.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(host) ||
+      /^(0|100\.64|192\.0\.0)\./.test(host);
     if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash ||
-        isPrivateHost || /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host)) {
+        isPrivateHost || /^(?:\\d{1,3}\.){3}\\d{1,3}$/.test(host)) {
       return { status: "unavailable", reason: "invalid_configuration", results: [] };
     }
     endpoint.searchParams.set("q", query);
