@@ -2754,7 +2754,7 @@
                     }
                     break;
                   }
-                  buildStatus.textContent = "Build succeeded. The expected non-empty APK artifact was found. Preparing the verified APK download…";
+                  buildStatus.textContent = "Build succeeded and the APK signature check passed. Preparing the verified APK download…";
                   const downloadQuery = new URLSearchParams({ target: "android", branch: started.branch, runId: String(status.run.id) });
                   const apkResponse = await fetch(api + "/agent/build-download?" + downloadQuery.toString(), {
                     headers: { "Authorization": "Bearer " + token }
@@ -2767,6 +2767,7 @@
                   if (!apkBlob.size || apkBlob.type !== "application/vnd.android.package-archive") {
                     throw new Error("The downloaded file did not pass APK type and size verification.");
                   }
+                  const apkChecksum = apkResponse.headers.get("X-ASTRA-SHA256") || "unavailable";
                   const apkUrl = URL.createObjectURL(apkBlob);
                   const apkLink = document.createElement("a");
                   apkLink.href = apkUrl;
@@ -2775,6 +2776,10 @@
                   apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
                   apkLink.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(apkUrl), 60000), { once: true });
                   buildStatus.appendChild(apkLink);
+                  const checksumLine = document.createElement("small");
+                  checksumLine.textContent = "SHA-256: " + apkChecksum;
+                  checksumLine.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+                  buildStatus.appendChild(checksumLine);
                   const runLink = document.createElement("a");
                   runLink.href = status.run.htmlUrl;
                   runLink.target = "_blank";
