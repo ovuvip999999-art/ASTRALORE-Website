@@ -1237,8 +1237,15 @@ export default {
         console.error("ASTRA project creation failed", JSON.stringify({
           diagnosticId, diagnosticCode, message: detail
         }));
+        const validationIssue = diagnosticCode === "PROJECT_VALIDATION_FAILED"
+          ? (error?.validationIssue || {
+              code: "VALIDATION_RULE_FAILED",
+              message: "A project source-file validation rule was not met. The project was not saved."
+            })
+          : undefined;
         return json({
           ok: false, error: userMessage, diagnosticCode, diagnosticId,
+          ...(validationIssue ? { validationIssue } : {}),
           safety: "No generated code was executed."
         }, 503, origin);
       }
