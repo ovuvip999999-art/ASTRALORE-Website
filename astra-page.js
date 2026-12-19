@@ -2286,13 +2286,13 @@
   }
 
   async function requestChatAgentPlan(message) {
-    const staticProjectIntent = /\\b(create|make|build|generate|write)\\b/i.test(message) &&
-      /\\b(website|web site|webpage|web page|landing page|static site|html page|frontend)\\b/i.test(message);
+    const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
+      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend)\b/i.test(message);
     if (staticProjectIntent) {
       const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
       const token = session?.data?.session?.access_token;
       if (!token) return { handled: true, reply: "Sign in before asking ASTRA to create a downloadable project." };
-      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/create-project", {
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
         body: JSON.stringify({ message: String(message || "").slice(0, 4000) })
