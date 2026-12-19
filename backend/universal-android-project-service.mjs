@@ -205,6 +205,11 @@ export function validateAndroidProjectFiles(files) {
       }
     }
   }
+  const consistencyIssues = inspectAndroidKotlinConsistency(normalized);
+  if (consistencyIssues.length) {
+    const first = consistencyIssues[0];
+    throw validationError(first.code, first.message);
+  }
   return {
     files: normalized,
     fileCount: normalized.length,
