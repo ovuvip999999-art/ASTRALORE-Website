@@ -94,7 +94,16 @@ export function inspectAndroidKotlinConsistency(files) {
   const layoutIds = new Set();
   for (const file of resourceFiles) {
     const match = file.path.match(/^app\/src\/main\/res\/([^/]+)\/([^/]+)\.xml$/);
-    if (match) resourceNames.add(match[1].split("-")[0] + "/" + match[2]);
+    if (match) {
+      const folder = match[1].split("-")[0];
+      if (folder === "values") {
+        for (const value of file.content.matchAll(/<(string|color|style|dimen|bool|integer|array|plurals)\\s+name=["']([A-Za-z_][A-Za-z0-9_]*)["']/g)) {
+          resourceNames.add(value[1] + "/" + value[2]);
+        }
+      } else {
+        resourceNames.add(folder + "/" + match[2]);
+      }
+    }
     if (/\.xml$/.test(file.path)) {
       for (const id of file.content.matchAll(/@\+id\/([A-Za-z_][A-Za-z0-9_]*)/g)) layoutIds.add(id[1]);
     }
