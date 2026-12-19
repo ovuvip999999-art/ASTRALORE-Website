@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, normalizeAndroidTestResourceReferences, normalizeAndroidNavigationIdReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, normalizeAndroidTestResourceReferences, normalizeAndroidNavigationIdReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -180,4 +180,16 @@ test("does not guess a navigation ID when the XML label is ambiguous", () => {
   );
   const normalized = normalizeAndroidNavigationIdReferences(files);
   assert.match(normalized[4].content, /R\.id\.nav_dashboard/);
+});
+
+
+test("formats declared Android view IDs from already generated XML resources", () => {
+  const inventory = formatAndroidViewIdInventory([
+    { path: "app/src/main/res/layout/fragment_dashboard.xml", content: '<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"><TextView android:id="@+id/tv_total_workouts" /></LinearLayout>' },
+    { path: "app/src/main/res/menu/bottom_nav_menu.xml", content: '<menu><item android:id="@+id/nav_dashboard" /></menu>' },
+    { path: "app/src/main/java/com/astra/fitness/MainActivity.kt", content: "R.id.ignored" }
+  ]);
+  assert.match(inventory, /R\\.id\\.tv_total_workouts/);
+  assert.match(inventory, /R\\.id\\.nav_dashboard/);
+  assert.doesNotMatch(inventory, /ignored/);
 });
