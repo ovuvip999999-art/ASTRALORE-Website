@@ -1,6 +1,6 @@
 services:
   astra-model-server:
-    image: ghcr.io/ggml-org/llama.cpp:server
+    image: ${ASTRA_LLAMA_CPP_IMAGE:-ghcr.io/ggml-org/llama.cpp:server}
     container_name: astra-model-server
     restart: unless-stopped
     command:
@@ -10,16 +10,27 @@ services:
       - 0.0.0.0
       - --port
       - "8080"
-      - -c
+      - --ctx-size
       - ${ASTRA_CONTEXT_SIZE:-4096}
+      - --threads
+      - ${ASTRA_CPU_THREADS:-4}
+      - --parallel
+      - ${ASTRA_PARALLEL_SLOTS:-1}
       - --n-gpu-layers
       - "0"
+      - --alias
+      - ${ASTRA_MODEL_ALIAS:-astra-text-model}
       - --api-key
       - ${ASTRA_LLM_API_KEY:?Set ASTRA_LLM_API_KEY in .env}
+      - --jinja
+      - --no-webui
     volumes:
       - ./models:/models:ro
     ports:
-      # Keep the inference server private to this host. Put an authenticated
-      # TLS reverse proxy in front before connecting a remote ASTRA Worker.
+      # Local-only by default. Never publish the raw model server directly.
       - "127.0.0.1:8080:8080"
     stop_grace_period: 60s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL

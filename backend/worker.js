@@ -16,10 +16,10 @@ import { searchGitlabProjects, searchNpmPackages } from "./public-developer-tool
 import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatasets, searchHuggingFaceModels } from "./research-catalog-tools.mjs";
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
-import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
-import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
+import { consumeAstraAiCapacity, ASTRA_AI_CAPACITY_LIMITS } from "./ai-request-guard.mjs";
+import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
-import { hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { getAstraModelProviderStatus, hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
@@ -1098,6 +1098,40 @@ export default {
           "Vary": "Origin"
         }
       });
+    }
+
+    if (requestUrl.pathname === "/ai/diagnostics") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view Neural Core diagnostics." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+
+      const supabaseConfigured = typeof env?.SUPABASE_URL === "string" &&
+        /^https:\/\//i.test(env.SUPABASE_URL) &&
+        typeof env?.SUPABASE_ANON_KEY === "string" &&
+        env.SUPABASE_ANON_KEY.length > 10;
+      return json({
+        apiVersion: "astra-neural-core-diagnostics-v1",
+        checkedAt: new Date().toISOString(),
+        scope: "configuration-only; live services not probed",
+        providers: getAstraModelProviderStatus(env),
+        capacityProtection: {
+          state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+          limits: ASTRA_AI_CAPACITY_LIMITS
+        },
+        inferenceQueue: {
+          state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+          limits: ASTRA_AI_INFERENCE_QUEUE
+        },
+        notes: [
+          "Provider circuit state is local to this Worker isolate.",
+          "Capacity and queue states describe configuration only; database and queue health were not probed.",
+          "No prompts, responses, endpoint URLs, or credentials are returned."
+        ]
+      }, 200, origin);
     }
 
     const buildArtifactRoute = requestUrl.pathname.match(/^\/agent\/build-artifacts\/(\d+)\/(\d+)\/download$/);
@@ -2179,6 +2213,47 @@ export default {
           enabled: env.ASTRA_CREATIVE_ENABLED === "true"
         }, 200, origin);
       }
+      if (pathname === "/ai/diagnostics") {
+        const authorization = request.headers.get("Authorization") || "";
+        if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view ASTRA diagnostics." }, 401, origin);
+        let user;
+        try { user = await getAuthenticatedUser(request, env); }
+        catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+        if (!user) return json({ error: "Your session is invalid or expired." }, 401, origin);
+        const supabaseConfigured = typeof env.SUPABASE_URL === "string" &&
+          /^https:\/\//i.test(env.SUPABASE_URL) &&
+          typeof env.SUPABASE_ANON_KEY === "string" && env.SUPABASE_ANON_KEY.length > 10;
+        return new Response(JSON.stringify({
+          apiVersion: "astra-neural-core-diagnostics-v1",
+          checkedAt: new Date().toISOString(),
+          scope: "configuration-and-local-circuit-state",
+          providers: getAstraModelProviderStatus(env),
+          capacityProtection: {
+            state: supabaseConfigured ? "configured" : "not-configured",
+            limits: ASTRA_AI_CAPACITY_LIMITS
+          },
+          inferenceQueue: {
+            state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+            limits: ASTRA_AI_INFERENCE_QUEUE
+          },
+          notes: [
+            "Provider circuit state is local to this Worker isolate.",
+            "Configured Workers AI binding does not guarantee remaining quota or live provider availability.",
+            "Queue and capacity states report configuration, not live database health.",
+            "No prompts, responses, endpoint URLs, or credentials are included."
+          ]
+        }), {
+          status: 200,
+          headers: {
+            "Content-Type": "application/json; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": origin,
+            "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+            "Access-Control-Allow-Headers": "Content-Type, Authorization",
+            "Vary": "Origin"
+          }
+        });
+      }
       return json({ error: "Method not allowed." }, 405, origin);
     }
 
@@ -2296,6 +2371,7 @@ export default {
       if (capacity.status === 429) {
         return new Response(JSON.stringify({
           error: capacity.error,
+          code: capacity.code,
           retryAfterSeconds: capacity.retryAfterSeconds,
           scope: capacity.scope
         }), {
@@ -2311,7 +2387,7 @@ export default {
           }
         });
       }
-      return json({ error: capacity.error }, 503, origin);
+      return json({ error: capacity.error, code: capacity.code, ...(capacity.upstreamStatus ? { upstreamStatus: capacity.upstreamStatus } : {}) }, 503, origin);
     }
 
     // Job creation must use the natural-language chat path above, which enforces

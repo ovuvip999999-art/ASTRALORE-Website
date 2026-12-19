@@ -865,7 +865,8 @@ html, body { height:100%; overflow:hidden; }
 .topbar-actions .memory-open-button { padding:9px 12px; font-size:9px; white-space:nowrap; }
 .danger-action { border-color:rgba(226,139,157,.4)!important; color:#efb0bd!important; }
 .danger-action:hover { background:rgba(190,72,100,.18)!important; }
-.astra-auth-required .astra-app { filter:blur(2px); pointer-events:none; user-select:none; }
+/* Signed-out users can still use the interface; gated actions prompt for sign-in. */
+.astra-auth-required .astra-app { filter:none; pointer-events:auto; user-select:auto; }
 .astra-auth-required .astra-memory-dialog[open] { pointer-events:auto; }
 .astra-auth-required .astra-memory-dialog[open]::backdrop { background:rgba(3,4,14,.88); backdrop-filter:blur(10px); }
 .astra-auth-form button:focus-visible,.memory-open-button:focus-visible,.astra-composer button:focus-visible { outline:2px solid #c6b4ff; outline-offset:3px; }
@@ -3464,3 +3465,21 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 #astraConnectedAppsDialog .astra-auth-actions button{border:1px solid #ffffff2c;border-radius:999px;padding:9px 14px;background:#f3f3f3;color:#111;font-weight:650;font-size:11px;cursor:pointer}
 #astraConnectedAppsDialog .astra-auth-actions button[hidden]{display:none}
 @media(max-width:680px){.astra-plugins-list{grid-template-columns:1fr}.astra-marketplace-card{grid-template-columns:40px minmax(0,1fr)}.astra-marketplace-icon{width:38px;height:38px}.astra-marketplace-controls{grid-column:2;justify-content:flex-start;flex-wrap:wrap}.astra-marketplace-section-title span{display:none}}
+
+
+/* Neural Core diagnostics must remain reachable before sign-in so it can
+   explain that authentication is required instead of appearing dead. */
+.astra-auth-required #astraDiagnosticsButton {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 20;
+}
+
+
+/* Signed-out lock: keep only account entry and read-only diagnostics reachable. */
+.astra-auth-required #astraDiagnosticsButton,
+.astra-auth-required #astraAccountButton {
+  pointer-events: auto !important;
+  position: relative;
+  z-index: 30;
+}

@@ -17,7 +17,7 @@ test("uses authenticated Supabase RPC for atomic account and global capacity", a
       return new Response(JSON.stringify({ allowed: true }), { status: 200 });
     }
   });
-  assert.deepEqual(result, { allowed: true });
+  assert.deepEqual(result, { allowed: true, code: "AI_CAPACITY_GRANTED" });
   assert.equal(captured.url, "https://project.supabase.co/rest/v1/rpc/astra_consume_ai_request_capacity");
   assert.equal(captured.options.method, "POST");
   assert.equal(captured.options.headers.Authorization, "Bearer user-jwt");
@@ -32,6 +32,7 @@ test("fails closed when the durable limiter is unavailable", async () => {
   });
   assert.equal(result.allowed, false);
   assert.equal(result.status, 503);
+  assert.equal(result.code, "AI_CAPACITY_NETWORK_ERROR");
 });
 
 test("fails closed on a missing RPC migration or invalid response", async () => {
@@ -42,6 +43,7 @@ test("fails closed on a missing RPC migration or invalid response", async () => 
   });
   assert.equal(result.allowed, false);
   assert.equal(result.status, 503);
+  assert.equal(result.code, "AI_CAPACITY_RPC_FAILED");
 });
 
 test("returns bounded retry information for account and global overload", async () => {
@@ -54,6 +56,7 @@ test("returns bounded retry information for account and global overload", async 
       }), { status: 200 })
     });
     assert.equal(result.status, 429);
+    assert.equal(result.code, scope === "global" ? "AI_CAPACITY_GLOBAL_LIMIT" : "AI_CAPACITY_ACCOUNT_LIMIT");
     assert.equal(result.scope, scope);
     assert.equal(result.retryAfterSeconds, 86400);
   }
