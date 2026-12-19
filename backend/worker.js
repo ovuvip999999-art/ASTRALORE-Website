@@ -24,7 +24,7 @@ import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } f
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
 import { registerGoogleAgentActions } from "./google-agent-adapter.mjs";
 import { registerGitHubAgentActions } from "./github-agent-adapter.mjs";
-import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue, createGitHubBranch, createGitHubFile, updateGitHubFile } from "./github-oauth.mjs";
+import { buildGitHubAuthorizationUrl, exchangeGitHubAuthorizationCode, fetchGitHubAccount, refreshGitHubAccessToken, revokeGitHubToken, listGitHubRepositories, getGitHubRepository, readGitHubFile, searchGitHubIssues, createGitHubIssue, commentGitHubIssue, createGitHubBranch, createGitHubFile, updateGitHubFile, dispatchGitHubBuild, listGitHubBuildRuns, listGitHubBuildArtifacts } from "./github-oauth.mjs";
 import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
@@ -929,7 +929,10 @@ function createGitHubToolHandlers(env,userId) {
     commentIssue:(input,signal)=>run("repo",token=>commentGitHubIssue({accessToken:token,...input,signal}),signal),
     createBranch:(input,signal)=>run("repo",token=>createGitHubBranch({accessToken:token,...input,signal}),signal),
     createFile:(input,signal)=>run("repo",token=>createGitHubFile({accessToken:token,...input,signal}),signal),
-    updateFile:(input,signal)=>run("repo",token=>updateGitHubFile({accessToken:token,...input,signal}),signal)
+    updateFile:(input,signal)=>run("repo",token=>updateGitHubFile({accessToken:token,...input,signal}),signal),
+    dispatchBuild:(input,signal)=>run("repo",token=>dispatchGitHubBuild({accessToken:token,...input,signal}),signal),
+    listBuildRuns:(input,signal)=>run("repo",token=>listGitHubBuildRuns({accessToken:token,...input,signal}),signal),
+    listBuildArtifacts:(input,signal)=>run("repo",token=>listGitHubBuildArtifacts({accessToken:token,...input,signal}),signal)
   };
 }
 
