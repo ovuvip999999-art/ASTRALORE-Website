@@ -2204,6 +2204,7 @@ export default {
           },
           notes: [
             "Provider circuit state is local to this Worker isolate.",
+            "Configured Workers AI binding does not guarantee remaining quota or live provider availability.",
             "Queue and capacity states report configuration, not live database health.",
             "No prompts, responses, endpoint URLs, or credentials are included."
           ]
