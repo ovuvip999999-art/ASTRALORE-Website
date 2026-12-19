@@ -54,14 +54,14 @@ function parseJsonObject(raw) {
 export function normalizeAndroidKotlinPackages(files) {
   if (!Array.isArray(files)) return files;
   const main = files.find(file => file?.path?.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"));
-  const canonicalPackage = main?.content?.match(/^\\s*package\\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1];
+  const canonicalPackage = main?.content?.match(/^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1];
   if (!canonicalPackage) return files;
-  const projectRoots = new Set([canonicalPackage.split(".").slice(0, 3).join(".")]);
+  const projectRoot = canonicalPackage.split(".").slice(0, 3).join(".");
   return files.map(file => {
     if (!file || typeof file.content !== "string" || !file.path.endsWith(".kt")) return file;
-    let content = file.content.replace(/^\\s*package\\s+[A-Za-z_][A-Za-z0-9_.]*/m, "package " + canonicalPackage);
-    content = content.replace(/^\\s*import\\s+([A-Za-z_][A-Za-z0-9_.]*)(?:\\s+as\\s+[A-Za-z_][A-Za-z0-9_]*)?\\s*\\n/gm, (line, imported) => {
-      const belongsToProject = [...projectRoots].some(root => imported === root || imported.startsWith(root + "."));
+    let content = file.content.replace(/^\s*package\s+[A-Za-z_][A-Za-z0-9_.]*/m, "package " + canonicalPackage);
+    content = content.replace(/^[ \t]*import[ \t]+([A-Za-z_][A-Za-z0-9_.]*)(?:[ \t]+as[ \t]+[A-Za-z_][A-Za-z0-9_]*)?[ \t]*;?[ \t]*$/gm, (line, imported) => {
+      const belongsToProject = imported === projectRoot || imported.startsWith(projectRoot + ".");
       return belongsToProject ? "" : line;
     });
     return { ...file, content };
