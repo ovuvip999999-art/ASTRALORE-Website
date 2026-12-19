@@ -1136,6 +1136,7 @@ export default {
           }, env.ASTRA_OAUTH_STATE_SECRET);
           return json({
             ...proposal,
+            projectRequest,
             buildProposal: {
               target: "android",
               requiresExplicitApproval: true,
@@ -1145,6 +1146,7 @@ export default {
             }
           }, 200, origin);
         }
+        if (target.id !== "web") return json({ ok: false, error: "This platform is registered but its complete generation/build adapter is not connected yet. ASTRA will not label a static ZIP as a native application." }, 422, origin);
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
         const registry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(registry, preferences);
@@ -1207,7 +1209,7 @@ export default {
           return json({ error: "The project approval is invalid, expired, or does not match these exact files. Generate a fresh project proposal." }, 403, origin);
         }
         const token = await getGitHubAccessToken(env, user.id, "repo");
-        const suffix = Date.now().toString(36);
+        const suffix = approval.nonce.slice(0, 12);
         const branch = "astra-project/" + user.id.slice(0, 8) + "-" + suffix;
         const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36) || "android-app";
         const projectPath = "generated/" + slug + "-" + suffix;
