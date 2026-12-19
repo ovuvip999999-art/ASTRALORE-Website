@@ -55,7 +55,7 @@ jobs:
         run: |
           set -euo pipefail
           cd "$PROJECT_PATH"
-          gradle --no-daemon --stacktrace assembleDebug
+          gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
           APK="$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)"
           test -n "$APK"
           BUILD_TOOLS_DIR="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
