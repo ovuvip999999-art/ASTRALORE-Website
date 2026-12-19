@@ -1,7 +1,7 @@
 const MAX_FILES = 40;
 const MAX_FILE_CHARS = 40000;
 const MAX_TOTAL_CHARS = 250000;
-const SAFE_PATH = /^(?!\\/)(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))(?!.*[\\\\:*?"<>|])(?:[A-Za-z0-9_.@+-]+\\/)*[A-Za-z0-9_.@+-]+$/;
+const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))(?!.*[\\:*?"<>|])(?:[A-Za-z0-9_.@+-]+\/)*[A-Za-z0-9_.@+-]+$/;
 const ALLOWED_EXTENSIONS = new Set([".html", ".css", ".js", ".mjs", ".json", ".svg", ".txt", ".md"]);
 
 function plainRecord(value) {
@@ -21,10 +21,10 @@ function normalizePath(path) {
   return path;
 }
 function localReferenceExists(reference, files) {
-  if (!reference || /^(?:[a-z]+:|\\/\\/|#|data:)/i.test(reference)) return true;
+  if (!reference || /^(?:[a-z]+:|\/\/|#|data:)/i.test(reference)) return true;
   const clean = reference.split(/[?#]/, 1)[0];
   if (!clean) return true;
-  return files.has(clean.replace(/^\\.\\//, ""));
+  return files.has(clean.replace(/^\.\//, ""));
 }
 
 /**
@@ -42,7 +42,7 @@ export function createRestrictedStaticProjectRunner() {
       let total = 0;
       const files = manifest.files.map(file => {
         if (!plainRecord(file) || typeof file.content !== "string" ||
-            file.content.length > MAX_FILE_CHARS || file.content.includes("\\0")) {
+            file.content.length > MAX_FILE_CHARS || file.content.includes("\0")) {
           throw new TypeError("Project file content is invalid or too large.");
         }
         const path = normalizePath(file.path);
@@ -57,15 +57,15 @@ export function createRestrictedStaticProjectRunner() {
       for (const file of files) {
         if (extension(file.path) !== ".html") continue;
         const html = file.content;
-        if (/<script\\b(?![^>]*\\bsrc\\s*=)[^>]*>[\\s\\S]*?<\\/script\\s*>/i.test(html) ||
-            /\\son[a-z]+\\s*=/i.test(html) ||
-            /(?:href|src)\\s*=\\s*["']\\s*javascript:/i.test(html)) {
+        if (/<script\b(?![^>]*\bsrc\s*=)[^>]*>[\s\S]*?<\/script\s*>/i.test(html) ||
+            /\son[a-z]+\s*=/i.test(html) ||
+            /(?:href|src)\s*=\s*["']\s*javascript:/i.test(html)) {
           throw new TypeError("Static HTML contains inline executable code or event handlers.");
         }
-        const refs = [...html.matchAll(/\\b(?:src|href)\\s*=\\s*["']([^"'\\s]+)["']/gi)].map(match => match[1]);
+        const refs = [...html.matchAll(/\b(?:src|href)\s*=\s*["']([^"'\s]+)["']/gi)].map(match => match[1]);
         for (const ref of refs) {
-          if (/^(?:https?:|mailto:|tel:|#|data:|\\/\\/)/i.test(ref)) {
-            if (/^https?:/i.test(ref) && /\\.(?:js|mjs)(?:[?#]|$)/i.test(ref)) {
+          if (/^(?:https?:|mailto:|tel:|#|data:|\/\/)/i.test(ref)) {
+            if (/^https?:/i.test(ref) && /\.(?:js|mjs)(?:[?#]|$)/i.test(ref)) {
               throw new TypeError("Remote executable scripts are not allowed in static projects.");
             }
             continue;
