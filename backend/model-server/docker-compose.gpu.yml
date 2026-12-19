@@ -1,6 +1,6 @@
 services:
   astra-model-server:
-    image: ghcr.io/ggml-org/llama.cpp:server-cuda
+    image: ${ASTRA_LLAMA_CPP_GPU_IMAGE:-ghcr.io/ggml-org/llama.cpp:server-cuda}
     command:
       - -m
       - /models/${ASTRA_MODEL_FILE:?Set ASTRA_MODEL_FILE in .env}
@@ -8,12 +8,20 @@ services:
       - 0.0.0.0
       - --port
       - "8080"
-      - -c
+      - --ctx-size
       - ${ASTRA_CONTEXT_SIZE:-8192}
+      - --threads
+      - ${ASTRA_CPU_THREADS:-8}
+      - --parallel
+      - ${ASTRA_PARALLEL_SLOTS:-2}
       - --n-gpu-layers
       - ${ASTRA_GPU_LAYERS:-99}
+      - --alias
+      - ${ASTRA_MODEL_ALIAS:-astra-text-model}
       - --api-key
       - ${ASTRA_LLM_API_KEY:?Set ASTRA_LLM_API_KEY in .env}
+      - --jinja
+      - --no-webui
     deploy:
       resources:
         reservations:
