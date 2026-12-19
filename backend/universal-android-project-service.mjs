@@ -73,11 +73,11 @@ export function formatAndroidKotlinDeclarationInventory(files) {
   const entries = [];
   for (const file of Array.isArray(files) ? files : []) {
     if (!file?.path?.endsWith(".kt") || typeof file.content !== "string") continue;
-    const packageName = file.content.match(/^\\s*package\\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1] || "(default package)";
-    const names = [...file.content.matchAll(/^(?:(?:public|internal|protected|private)\\s+)?(?:(?:data|sealed|enum|annotation)\\s+)?(class|interface|object|typealias)\\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map(match => match[2]);
+    const packageName = file.content.match(/^\s*package\s+([A-Za-z_][A-Za-z0-9_.]*)/m)?.[1] || "(default package)";
+    const names = [...file.content.matchAll(/^(?:(?:public|internal|protected|private)\s+)?(?:(?:data|sealed|enum|annotation)\s+)?(class|interface|object|typealias)\s+([A-Za-z_][A-Za-z0-9_]*)/gm)].map(match => match[2]);
     if (names.length) entries.push(file.path + " [" + packageName + "]: " + [...new Set(names)].join(", "));
   }
-  return entries.length ? entries.join("\\n") : "No Kotlin declarations have been generated yet.";
+  return entries.length ? entries.join("\n") : "No Kotlin declarations have been generated yet.";
 }
 
 export function inspectAndroidKotlinConsistency(files) {
