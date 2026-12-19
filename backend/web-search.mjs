@@ -216,7 +216,7 @@ function getScholarlyAbstract(invertedIndex) {
 }
 
 function isScholarlyQuery(query) {
-  return /\\b(research|stud(y|ies)|paper|papers|journal|academic|scholarly|scientific literature|meta.analysis|systematic review|peer.review|publication|doi|preprint|arxiv|citation|literature review)\\b/i.test(query);
+  return /\b(research|stud(y|ies)|paper|papers|journal|academic|scholarly|scientific literature|meta.analysis|systematic review|peer.review|publication|doi|preprint|arxiv|citation|literature review)\b/i.test(query);
 }
 
 async function searchSearxng(query, fetchImpl, signal, env) {
@@ -284,7 +284,7 @@ async function searchCrossref(query, fetchImpl, signal) {
       const authors = Array.isArray(item?.author) ? item.author.slice(0, 3).map(author => [author?.given, author?.family].filter(Boolean).join(" ")).filter(Boolean).join(", ") : "";
       const dateParts = item?.published?.['date-parts']?.[0] || item?.['published-print']?.['date-parts']?.[0] || item?.['published-online']?.['date-parts']?.[0];
       const publishedDate = Array.isArray(dateParts) ? dateParts.map((part, index) => index === 0 ? String(part).padStart(4, "0") : String(part).padStart(2, "0")).join("-") : null;
-      const abstract = typeof item?.abstract === "string" ? item.abstract.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 1200) : "";
+      const abstract = typeof item?.abstract === "string" ? item.abstract.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 1200) : "";
       return normalizeResult({
         title: Array.isArray(item?.title) ? item.title[0] : item?.title,
         url: item?.URL || (item?.DOI ? "https://doi.org/" + item.DOI : ""),
