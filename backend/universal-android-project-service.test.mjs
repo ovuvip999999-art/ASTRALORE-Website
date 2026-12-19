@@ -4,6 +4,7 @@ import { createAndroidProjectProposal, validateAndroidProjectFiles } from "./uni
 
 function validFiles() {
   return [
+    { path: "gradlew", content: "#!/usr/bin/env sh\\nexec gradle \\"$@\\"\\n" },
     { path: "settings.gradle.kts", content: "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\nrootProject.name = \"FitnessApp\"\ninclude(\":app\")" },
     { path: "build.gradle.kts", content: "plugins { id(\"com.android.application\") version \"8.7.3\" apply false; id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false }" },
     { path: "app/build.gradle.kts", content: "plugins { id(\"com.android.application\"); id(\"org.jetbrains.kotlin.android\") }\nandroid { namespace = \"com.astra.fitness\"; compileSdk = 35; defaultConfig { applicationId = \"com.astra.fitness\"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = \"1.0\" } }" },
@@ -15,7 +16,7 @@ function validFiles() {
 
 test("validates a complete minimal Android source manifest", () => {
   const result = validateAndroidProjectFiles(validFiles());
-  assert.equal(result.fileCount, 6);
+  assert.equal(result.fileCount, 7);
   assert.equal(result.entry, "app/src/main/AndroidManifest.xml");
 });
 
@@ -32,7 +33,7 @@ test("rejects traversal, duplicate paths, oversized files and secrets", () => {
 
 test("rejects incomplete Android projects and generated Gradle wrappers", () => {
   assert.throws(() => validateAndroidProjectFiles(validFiles().slice(0, 4)));
-  const wrapper = validFiles(); wrapper.push({ path: "gradlew", content: "#!/bin/sh" });
+  const wrapper = validFiles(); wrapper[0].content = "#!/bin/sh";
   assert.throws(() => validateAndroidProjectFiles(wrapper));
 });
 
