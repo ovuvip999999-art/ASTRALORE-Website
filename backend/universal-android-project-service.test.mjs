@@ -1,0 +1,55 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createAndroidProjectProposal, validateAndroidProjectFiles } from "./universal-android-project-service.mjs";
+
+function validFiles() {
+  return [
+    { path: "settings.gradle.kts", content: "pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\nrootProject.name = \"FitnessApp\"\ninclude(\":app\")" },
+    { path: "build.gradle.kts", content: "plugins { id(\"com.android.application\") version \"8.7.3\" apply false; id(\"org.jetbrains.kotlin.android\") version \"2.0.21\" apply false }" },
+    { path: "app/build.gradle.kts", content: "plugins { id(\"com.android.application\"); id(\"org.jetbrains.kotlin.android\") }\nandroid { namespace = \"com.astra.fitness\"; compileSdk = 35; defaultConfig { applicationId = \"com.astra.fitness\"; minSdk = 23; targetSdk = 35; versionCode = 1; versionName = \"1.0\" } }\n dependencies { testImplementation(\"junit:junit:4.13.2\") }" },
+    { path: "app/src/main/AndroidManifest.xml", content: "<manifest xmlns:android=\"http://schemas.android.com/apk/res/android\"><application android:label=\"Fitness\"><activity android:name=\".MainActivity\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity></application></manifest>" },
+    { path: "app/src/main/java/com/astra/fitness/MainActivity.kt", content: "package com.astra.fitness\nclass MainActivity" },
+    { path: "app/src/main/res/values/strings.xml", content: "<resources><string name=\"app_name\">Fitness</string></resources>" },
+    { path: "app/src/test/java/com/astra/fitness/FitnessLogicTest.kt", content: "package com.astra.fitness\nimport org.junit.Test\nimport org.junit.Assert.assertEquals\nclass FitnessLogicTest { @Test fun sampleMathWorks() { assertEquals(4, 2 + 2) } }" },
+  ];
+}
+
+test("validates a complete minimal Android source manifest", () => {
+  const result = validateAndroidProjectFiles(validFiles());
+  assert.equal(result.fileCount, 7);
+  assert.equal(result.entry, "app/src/main/AndroidManifest.xml");
+});
+
+test("rejects traversal, duplicate paths, oversized files and secrets", () => {
+  const traversal = validFiles(); traversal[5].path = "../strings.xml";
+  assert.throws(() => validateAndroidProjectFiles(traversal));
+  const duplicate = validFiles(); duplicate[5].path = duplicate[4].path;
+  assert.throws(() => validateAndroidProjectFiles(duplicate));
+  const secret = validFiles(); secret[5].content = "API_SECRET=\"this-is-a-long-private-key-value\"";
+  assert.throws(() => validateAndroidProjectFiles(secret));
+  const large = validFiles(); large[5].content = "x".repeat(40001);
+  assert.throws(() => validateAndroidProjectFiles(large));
+});
+
+test("rejects incomplete Android projects and generated Gradle wrapper binaries", () => {
+  assert.throws(() => validateAndroidProjectFiles(validFiles().slice(0, 4)));
+  const wrapper = validFiles(); wrapper.push({ path: "gradle/wrapper/gradle-wrapper.jar", content: "binary" });
+  assert.throws(() => validateAndroidProjectFiles(wrapper));
+});
+
+test("generates a proposal only after manifest validation", async () => {
+  const proposal = await createAndroidProjectProposal({
+    request: "Build a workout tracker",
+    generateProject: async () => JSON.stringify({ files: validFiles() })
+  });
+  assert.equal(proposal.ok, true);
+  assert.equal(proposal.execution, "awaiting-explicit-build-approval");
+  assert.equal(proposal.artifact.files.length, 7);
+});
+
+test("rejects malformed generator output", async () => {
+  await assert.rejects(createAndroidProjectProposal({
+    request: "Build app",
+    generateProject: async () => "not json"
+  }));
+});

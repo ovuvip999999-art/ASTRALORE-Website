@@ -21,6 +21,52 @@
   let currentActivityItems = [];
   let currentLogId = null;
 
+  function createAstraProjectZip(files) {
+    const encoder = new TextEncoder();
+    const crcTable = new Uint32Array(256);
+    for (let n = 0; n < 256; n++) {
+      let c = n;
+      for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+      crcTable[n] = c >>> 0;
+    }
+    const crc32 = bytes => {
+      let crc = 0xffffffff;
+      for (const byte of bytes) crc = crcTable[(crc ^ byte) & 0xff] ^ (crc >>> 8);
+      return (crc ^ 0xffffffff) >>> 0;
+    };
+    const chunks = [], central = [];
+    let offset = 0;
+    const stamp = new Date();
+    const dosTime = (stamp.getHours() << 11) | (stamp.getMinutes() << 5) | Math.floor(stamp.getSeconds() / 2);
+    const dosDate = ((Math.max(1980, stamp.getFullYear()) - 1980) << 9) | ((stamp.getMonth() + 1) << 5) | stamp.getDate();
+    for (const file of files) {
+      if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
+      const name = encoder.encode(file.path), data = encoder.encode(file.content), crc = crc32(data);
+      const local = new Uint8Array(30 + name.length), lv = new DataView(local.buffer);
+      lv.setUint32(0, 0x04034b50, true); lv.setUint16(4, 20, true);
+      lv.setUint16(6, 0x0800, true); lv.setUint16(8, 0, true);
+      lv.setUint16(10, dosTime, true); lv.setUint16(12, dosDate, true);
+      lv.setUint32(14, crc, true); lv.setUint32(18, data.length, true);
+      lv.setUint32(22, data.length, true); lv.setUint16(26, name.length, true);
+      local.set(name, 30); chunks.push(local, data);
+      const entry = new Uint8Array(46 + name.length), cv = new DataView(entry.buffer);
+      cv.setUint32(0, 0x02014b50, true); cv.setUint16(4, 20, true);
+      cv.setUint16(6, 20, true); cv.setUint16(8, 0x0800, true);
+      cv.setUint16(10, 0, true); cv.setUint16(12, dosTime, true);
+      cv.setUint16(14, dosDate, true); cv.setUint32(16, crc, true);
+      cv.setUint32(20, data.length, true); cv.setUint32(24, data.length, true);
+      cv.setUint16(28, name.length, true); cv.setUint32(42, offset, true);
+      entry.set(name, 46); central.push(entry);
+      offset += local.length + data.length;
+    }
+    const centralSize = central.reduce((sum, part) => sum + part.length, 0);
+    const end = new Uint8Array(22), ev = new DataView(end.buffer);
+    ev.setUint32(0, 0x06054b50, true);
+    ev.setUint16(8, central.length, true); ev.setUint16(10, central.length, true);
+    ev.setUint32(12, centralSize, true); ev.setUint32(16, offset, true);
+    return new Blob([...chunks, ...central, end], { type: "application/zip" });
+  }
+
   function readAstraLogs() {
     try {
       const value = JSON.parse(localStorage.getItem(ASTRA_LOGS_KEY) || "[]");
@@ -2286,6 +2332,31 @@
   }
 
   async function requestChatAgentPlan(message) {
+    const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
+      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
+    if (staticProjectIntent) {
+      const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+      const token = session?.data?.session?.access_token;
+      if (!token) return { handled: true, reply: "Sign in before asking ASTRA to create a downloadable project." };
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ message: String(message || "").slice(0, 4000) })
+      });
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok || result.ok !== true) {
+        return { handled: true, reply: result.error || "ASTRA could not safely create this static project. No generated code was executed." };
+      }
+      const count = result.artifact?.summary?.fileCount || 0;
+      return {
+        handled: true,
+        reply: result.buildProposal ? "I generated and validated the Android project source (" + count + " files). Review the files, then explicitly approve the isolated APK build below. Cloud services still need your own authorized project credentials." : "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
+        projectArtifact: result.artifact,
+        projectPlan: result.plan || null,
+        buildProposal: result.buildProposal || null,
+        projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
+      };
+    }
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-6,-1);
@@ -2619,6 +2690,231 @@
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
       if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
+      if(data.projectArtifact && Array.isArray(data.projectArtifact.files)) {
+        const content = answerBubble.querySelector(".astra-message-content") || answerBubble;
+        const section = document.createElement("section");
+        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
+        const heading = document.createElement("strong");
+        heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
+        section.appendChild(heading);
+        if (data.projectPlan && typeof data.projectPlan === "object") {
+          const plan = document.createElement("div");
+          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
+          const planTitle = document.createElement("strong");
+          planTitle.textContent = "UNDERSTANDING & ARCHITECTURE";
+          plan.appendChild(planTitle);
+          const requirements = Array.isArray(data.projectPlan.requirements) ? data.projectPlan.requirements : [];
+          for (const item of requirements.slice(0, 12)) {
+            const line = document.createElement("p");
+            line.textContent = "• " + String(item).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          const architecture = data.projectPlan.architecture && typeof data.projectPlan.architecture === "object" ? data.projectPlan.architecture : {};
+          for (const [key, value] of Object.entries(architecture).slice(0, 10)) {
+            const line = document.createElement("p");
+            line.textContent = String(key) + ": " + String(value).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          const integrations = Array.isArray(data.projectPlan.integrations) ? data.projectPlan.integrations : [];
+          for (const item of integrations.slice(0, 6)) {
+            const line = document.createElement("p");
+            line.textContent = "Integration: " + String(item).slice(0, 220);
+            line.style.margin = "5px 0";
+            plan.appendChild(line);
+          }
+          section.appendChild(plan);
+        }
+        const zipButton = document.createElement("button");
+        zipButton.type = "button";
+        zipButton.textContent = "Download complete project (.zip)";
+        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+        zipButton.addEventListener("click", () => {
+          const archive = createAstraProjectZip(data.projectArtifact.files);
+          const archiveUrl = URL.createObjectURL(archive);
+          const download = document.createElement("a");
+          download.href = archiveUrl;
+          download.download = "astra-project.zip";
+          download.click();
+          setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
+        });
+        section.appendChild(zipButton);
+        if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken) {
+          const buildNote = document.createElement("p");
+          buildNote.textContent = "Android source is ready. Approval creates a development branch and starts an isolated APK build. ASTRA may make one bounded repair attempt if the build fails. No production deployment will occur.";
+          buildNote.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
+          section.appendChild(buildNote);
+          const buildButton = document.createElement("button");
+          buildButton.type = "button";
+          buildButton.textContent = "Approve build + one repair attempt";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          const buildStatus = document.createElement("p");
+          buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
+          buildButton.addEventListener("click", async () => {
+            buildButton.disabled = true;
+            buildButton.textContent = "Starting isolated build…";
+            buildStatus.textContent = "Checking your signed-in session and GitHub connection…";
+            try {
+              const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+              const token = session?.data?.session?.access_token;
+              if (!token) throw new Error("Sign in again before starting the APK build.");
+              const api = API_URL.replace(/\/+$/, "");
+              const startedResponse = await fetch(api + "/agent/build-project", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({
+                  message: data.projectRequest || "",
+                  files: data.projectArtifact.files,
+                  approvalToken: data.buildProposal.approvalToken
+                })
+              });
+              const started = await startedResponse.json().catch(() => ({}));
+              if (!startedResponse.ok || started.ok !== true) throw new Error(started.error || "ASTRA could not start the isolated build.");
+              let activeBranch = started.branch;
+              let recoveryAttempted = false;
+              let finished = false;
+              let latestRun = null;
+              for (let attempt = 0; attempt < 72; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                const query = new URLSearchParams({ target: "android", branch: activeBranch });
+                const statusResponse = await fetch(api + "/agent/build-status?" + query.toString(), {
+                  headers: { "Authorization": "Bearer " + token }
+                });
+                const status = await statusResponse.json().catch(() => ({}));
+                if (!statusResponse.ok) throw new Error(status.error || "ASTRA could not check the build status.");
+                latestRun = status.run || latestRun;
+                if (status.status === "completed") {
+                  if (status.conclusion !== "success" && !recoveryAttempted && status.run?.id) {
+                    recoveryAttempted = true;
+                    buildStatus.textContent = "The first build failed. ASTRA is reading the build diagnostics and attempting one bounded source repair…";
+                    const recoveryResponse = await fetch(api + "/agent/build-recover", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                      body: JSON.stringify({
+                        message: data.projectRequest || "",
+                        originalFiles: data.projectArtifact.files,
+                        approvalToken: data.buildProposal.approvalToken,
+                        branch: activeBranch,
+                        projectPath: started.projectPath,
+                        runId: status.run.id
+                      })
+                    });
+                    const recovery = await recoveryResponse.json().catch(() => ({}));
+                    if (!recoveryResponse.ok || recovery.ok !== true) {
+                      finished = true;
+                      buildStatus.textContent = recovery.error || "ASTRA could not safely repair this build. The original source and logs are preserved.";
+                      if (status.run?.htmlUrl) {
+                        const failedLink = document.createElement("a");
+                        failedLink.href = status.run.htmlUrl;
+                        failedLink.target = "_blank";
+                        failedLink.rel = "noopener noreferrer";
+                        failedLink.textContent = "Open failed build logs";
+                        buildStatus.appendChild(document.createTextNode(" "));
+                        buildStatus.appendChild(failedLink);
+                      }
+                      break;
+                    }
+                    activeBranch = recovery.branch;
+                    buildStatus.textContent = "ASTRA committed one bounded repair to " + activeBranch + ". Rebuilding and rerunning unit tests…";
+                    continue;
+                  }
+                  finished = true;
+                  if (status.conclusion !== "success" || !status.verified || !status.run?.id) {
+                    buildStatus.textContent = "Build finished with status: " + (status.conclusion || "unknown") + ". ASTRA did not mark an APK as verified.";
+                    if (status.run?.htmlUrl) {
+                      const logLink = document.createElement("a");
+                      logLink.href = status.run.htmlUrl;
+                      logLink.target = "_blank";
+                      logLink.rel = "noopener noreferrer";
+                      logLink.textContent = "Open isolated build logs";
+                      buildStatus.appendChild(document.createTextNode(" "));
+                      buildStatus.appendChild(logLink);
+                    }
+                    break;
+                  }
+                  buildStatus.textContent = "Build succeeded and the APK signature check passed. Preparing the verified APK download…";
+                  const downloadQuery = new URLSearchParams({ target: "android", branch: activeBranch, runId: String(status.run.id) });
+                  const apkResponse = await fetch(api + "/agent/build-download?" + downloadQuery.toString(), {
+                    headers: { "Authorization": "Bearer " + token }
+                  });
+                  if (!apkResponse.ok) {
+                    const failure = await apkResponse.json().catch(() => ({}));
+                    throw new Error(failure.error || "The APK download could not be verified.");
+                  }
+                  const apkBlob = await apkResponse.blob();
+                  if (!apkBlob.size || apkBlob.type !== "application/vnd.android.package-archive") {
+                    throw new Error("The downloaded file did not pass APK type and size verification.");
+                  }
+                  const apkChecksum = apkResponse.headers.get("X-ASTRA-SHA256") || "unavailable";
+                  const apkUrl = URL.createObjectURL(apkBlob);
+                  const apkLink = document.createElement("a");
+                  apkLink.href = apkUrl;
+                  apkLink.download = "ASTRA-Android-App.apk";
+                  apkLink.textContent = "Download verified APK (" + (apkBlob.size / 1024 / 1024).toFixed(2) + " MB)";
+                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+                  apkLink.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(apkUrl), 60000), { once: true });
+                  buildStatus.appendChild(apkLink);
+                  const checksumLine = document.createElement("small");
+                  checksumLine.textContent = "SHA-256: " + apkChecksum;
+                  checksumLine.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+                  buildStatus.appendChild(checksumLine);
+                  const runLink = document.createElement("a");
+                  runLink.href = status.run.htmlUrl;
+                  runLink.target = "_blank";
+                  runLink.rel = "noopener noreferrer";
+                  runLink.textContent = "View successful build and logs";
+                  runLink.style.cssText = "display:block;margin-top:8px";
+                  buildStatus.appendChild(runLink);
+                  break;
+                }
+                buildStatus.textContent = "Isolated Android build is " + (status.status || "queued") + "… (" + (attempt + 1) + "/72)";
+              }
+              if (!finished) {
+                buildStatus.textContent = "The build is still running. Your source remains on the development branch.";
+                if (latestRun?.htmlUrl) {
+                  const pendingLink = document.createElement("a");
+                  pendingLink.href = latestRun.htmlUrl;
+                  pendingLink.target = "_blank";
+                  pendingLink.rel = "noopener noreferrer";
+                  pendingLink.textContent = "Open current build status";
+                  buildStatus.appendChild(document.createTextNode(" "));
+                  buildStatus.appendChild(pendingLink);
+                }
+              }
+              buildButton.textContent = "Build request submitted";
+            } catch (error) {
+              buildStatus.textContent = String(error?.message || "The APK build could not be started.");
+              buildButton.disabled = false;
+              buildButton.textContent = "Retry APK build";
+            }
+          });
+          section.appendChild(buildButton);
+          section.appendChild(buildStatus);
+        }
+        for (const file of data.projectArtifact.files) {
+          if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
+          const row = document.createElement("p");
+          row.style.cssText = "margin:8px 0;font-size:13px";
+          const link = document.createElement("a");
+          const blob = new Blob([file.content], { type: "text/plain;charset=utf-8" });
+          const objectUrl = URL.createObjectURL(blob);
+          link.href = objectUrl;
+          link.download = file.path.split("/").join("__") || "project-file.txt";
+          link.textContent = "Download " + file.path;
+          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 30000), { once: true });
+          row.appendChild(link);
+          section.appendChild(row);
+        }
+        if (Array.isArray(data.projectArtifact.warnings) && data.projectArtifact.warnings.length) {
+          const warning = document.createElement("p");
+          warning.textContent = "Project warnings: " + data.projectArtifact.warnings.length + ". Review these before using the generated project.";
+          warning.style.cssText = "font-size:12px;opacity:.8";
+          section.appendChild(warning);
+        }
+        content.appendChild(section);
+      }
       const logId = (crypto.randomUUID ? crypto.randomUUID() : "log-" + Date.now() + "-" + Math.random().toString(16).slice(2));
       answerBubble.dataset.astraLogId = logId;
       saveAstraLog({
