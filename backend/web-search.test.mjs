@@ -185,7 +185,7 @@ test("returns no fresh stories rather than passing through undated or stale resu
 
 
 
-test("adds SearXNG, OpenAlex and Crossref as independent optional research sources", async () => {
+test("adds SearXNG, OpenAlex, Crossref and Europe PMC as independent optional research sources", async () => {
   const calls = [];
   const result = await searchWeb("Find peer reviewed research papers about photosynthesis", async (url, options) => {
     const parsed = new URL(String(url));
@@ -237,7 +237,7 @@ test("rejects insecure or credential-bearing SearXNG endpoint configuration", as
   const result = await searchWeb("latest astronomy news", async (url) => {
     calls++;
     if (String(url).includes("api.tavily.com")) return jsonResponse({ results: [
-      { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt." }
+      { title: "Astronomy", url: "https://example.org/space", content: "A useful excerpt.", published_date: recentDate() }
     ] });
     throw new Error("Unexpected request");
   }, null, { ASTRA_SEARXNG_URL: "https://127.0.0.1:8080/search" });
