@@ -87,6 +87,9 @@ ASTRA should combine its reasoning, memory, research, connected apps, tools, pro
 - The universal creation pipeline and static-project source generation exist as foundations.
 - The atomic GitHub project-file commit helper exists on the current development PR branch; it must be wired into an approval-gated user workflow before being treated as an end-user capability.
 - Isolated Node.js, Android, and Windows build workflows exist.
-- The target resolver is an initial platform-selection component; it is not yet wired into end-to-end project generation or artifact delivery.
+- Android requests now have a source-generation proposal, strict manifest validation, signed per-user build approval, feature-branch commit, isolated Gradle build dispatch, build-status polling, APK signature verification, and an authenticated APK extraction/download route. This path still requires live verification in ASTRA with a connected GitHub account and an actual generated project.
+- Android cloud services are scaffolding-only until the user authorizes and supplies their own service project credentials; ASTRA must never reuse its own Supabase service-role credentials inside a generated app.
+- Node.js and Windows target adapters have build workflows but are not yet wired to complete generation/approval/artifact-delivery paths.
+- The target resolver selects platform targets; a registry entry alone does not count as end-to-end support.
 - The current static website path is not equivalent to the full universal creation promise.
 - Keep this document updated when real end-to-end capabilities are implemented and verified. Do not mark roadmap items complete based only on code being added.
