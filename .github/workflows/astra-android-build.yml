@@ -114,6 +114,12 @@ jobs:
               source = source[:closing] + '    maven { url = uri("https://jitpack.io") }\n' + source[closing:]
               settings.write_text(source, encoding="utf-8")
           PY
+          # Normalize a known malformed MPAndroidChart coordinate from generated projects.
+          # The correct JitPack group is com.github.PhilJay, not github.com/PhilJay.
+          APP_GRADLE="app/build.gradle.kts"
+          if [[ -f "$APP_GRADLE" ]]; then
+            sed -i 's/github\\.com\\/PhilJay:MPAndroidChart/com.github.PhilJay:MPAndroidChart/g' "$APP_GRADLE"
+          fi
           gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
           APK="$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)"
           test -n "$APK"
