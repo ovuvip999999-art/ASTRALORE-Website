@@ -12,7 +12,7 @@ ASTRA research must not depend on one search engine, one vendor, or one AI provi
 - OpenAlex: free scholarly works index, queried for academic/research intent.
 - Crossref: free scholarly DOI and publication metadata, queried for academic/research intent.
 
-OpenAlex and Crossref are not general web search engines. They add research-paper coverage where appropriate. They do not replace primary papers or official publisher pages. Index records are labelled `research_index`, not `primary`.
+OpenAlex and Crossref are not general web search engines. They add research-paper coverage where appropriate. Europe PMC is strongest for biomedical and life-sciences literature. They do not replace primary papers or official publisher pages. Index records are labelled `research_index`, not `primary`.
 
 ## Routing and evidence rules
 
@@ -29,7 +29,7 @@ OpenAlex and Crossref are not general web search engines. They add research-pape
 
 - Provider credentials remain in Worker secrets/variables, never in browser code or committed files.
 - Search providers receive only the explicit query, not private conversation history, uploaded documents, or account data.
-- OpenAlex and Crossref are public APIs and do not require a paid ASTRA subscription. Respect their published service policies and rate limits.
+- OpenAlex, Crossref, and Europe PMC are public APIs and do not require a paid ASTRA subscription. Respect their published service policies and rate limits.
 - SearXNG requires an operator-provisioned HTTPS instance; this code does not create or host one.
 - No paid provider, billing account, or production deployment is created by this change. Provider availability, free tiers, and terms can change.
 
