@@ -114,21 +114,21 @@ test("leaves third-party and Android imports unchanged during package normalizat
 \n
 test("rejects duplicate app declarations, invalid Kotlin modifiers and manual Android R classes", () => {
   const duplicate = validFiles();
-  duplicate.push({ path: "app/src/main/java/com/astra/fitness/Models.kt", content: "package com.astra.fitness\\ndata class Workout(val id: String)" });
-  duplicate[4].content += "\\ndata class Workout(val id: String)";
+  duplicate.push({ path: "app/src/main/java/com/astra/fitness/Models.kt", content: "package com.astra.fitness\ndata class Workout(val id: String)" });
+  duplicate[4].content += "\ndata class Workout(val id: String)";
   assert.throws(() => validateAndroidProjectFiles(duplicate), error => error.validationIssue?.code === "DUPLICATE_KOTLIN_DECLARATION");
 
   const invalid = validFiles();
-  invalid[4].content += "\\nconst const val nav_progress = 1";
+  invalid[4].content += "\nconst const val nav_progress = 1";
   assert.throws(() => validateAndroidProjectFiles(invalid), error => error.validationIssue?.code === "INVALID_KOTLIN_DECLARATION");
 
   const manualR = validFiles();
-  manualR[4].content += "\\nobject R { object id { const val nav_home = 1 } }";
+  manualR[4].content += "\nobject R { object id { const val nav_home = 1 } }";
   assert.throws(() => validateAndroidProjectFiles(manualR), error => error.validationIssue?.code === "GENERATED_ANDROID_R_REDECLARATION");
 });
 
 test("rejects Kotlin references to view IDs absent from supplied XML", () => {
   const files = validFiles();
-  files[4].content += "\\nfun bind(view: android.view.View) { view.findViewById<android.view.View>(R.id.missingButton) }";
+  files[4].content += "\nfun bind(view: android.view.View) { view.findViewById<android.view.View>(R.id.missingButton) }";
   assert.throws(() => validateAndroidProjectFiles(files), error => error.validationIssue?.code === "MISSING_ANDROID_VIEW_ID");
 });
