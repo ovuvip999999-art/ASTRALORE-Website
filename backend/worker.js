@@ -37,6 +37,7 @@ import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuild
 import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
+import { classifyAstraIntent } from "./intent-router.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -2187,6 +2188,7 @@ export default {
     const rawMessage = typeof body.message === "string" ? body.message : "";
     if (rawMessage.length > 80000) return json({ error: "Your message exceeds ASTRA’s 80,000-character limit." }, 413, origin);
     const message = rawMessage.trim();
+    const intentRoute = classifyAstraIntent(message);
     // A standalone greeting starts a fresh conversational intent: do not revive
     // an old attachment or unrelated history just because the conversation has one.
     const standaloneGreeting = /^(?:hi|hello|hey|hiya|howdy|good morning|good afternoon|good evening)[!.?,\s]*$/i.test(message);
@@ -2660,7 +2662,7 @@ export default {
     const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
     const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
     const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
-    const webSearchRequested = Boolean(message && shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch));
+    const webSearchRequested = Boolean(message && (intentRoute.intent === "research" || (shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch))));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
       query: message
@@ -2820,6 +2822,8 @@ export default {
       : userText;
     const messages = [
       { role: "system", content: ASTRA_INSTRUCTIONS +
+        "\\n\\nDYNAMIC TASK ROUTE (deterministic first pass): " + JSON.stringify({ intent: intentRoute.intent, workflow: intentRoute.workflow, agents: intentRoute.agents, capabilities: intentRoute.capabilities, approval: intentRoute.approval }) +
+        ". Use only this workflow and the smallest necessary capabilities. For research, use the available research/web tools and cite sources. For software or Android project creation, use the existing project proposal/build endpoints and preserve approval gates; do not claim a build exists until an artifact is verified. Agent names are role hints, not proof that separate workers are running. Never bypass connector permissions or approvals." +
         "\\n\\nRUNTIME CLOCK (authoritative): " + new Date().toISOString() +
         "; browser timezone: " + (typeof body.timeZone === "string" && /^[A-Za-z_+-]+(?:\/[A-Za-z0-9_+-]+)+$/.test(body.timeZone) ? body.timeZone : "not supplied") +
         ". Use this date/time for all relative date expressions. Never substitute a remembered or guessed date." +
