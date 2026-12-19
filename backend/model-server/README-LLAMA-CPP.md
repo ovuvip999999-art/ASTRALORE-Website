@@ -121,3 +121,20 @@ For lakhs of registered users, capacity must be calculated from peak simultaneou
 ## Current status
 
 The serving configuration and test tools are code foundations. They do not provision a GPU, download weights, create a public endpoint, configure Preview secrets, or mean an ASTRA-owned model is already online. The first live milestone is one local authenticated inference request; the next is connecting a separately hosted endpoint to Preview without touching production.
+
+
+## Provider circuit breaker
+
+The Neural Core router now opens a short, per-Worker-isolate circuit after two
+consecutive transient failures (HTTP 429, HTTP 5xx, or network/unknown failures)
+for a private provider. While open, that isolate skips the provider for 30
+seconds and can continue to the separately configured secondary endpoint.
+A successful response resets that provider's failure state. Authentication and
+other ordinary 4xx errors do not trip the circuit because they require
+configuration or operator action.
+
+This in-memory breaker is deliberately a fast local protection layer, not a
+global health registry: Cloudflare may run multiple isolates and their breaker
+state is not shared or durable. Keep the existing Postgres-backed global
+capacity limiter and inference queue as the cross-request admission controls.
+No prompt or response content is stored by the breaker.
