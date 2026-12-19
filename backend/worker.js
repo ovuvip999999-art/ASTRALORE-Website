@@ -1192,7 +1192,7 @@ export default {
               ];
               if (!Array.isArray(plan.filePaths) || plan.filePaths.length < 7 || plan.filePaths.length > 12 ||
                   plan.filePaths.some(path => typeof path !== "string" ||
-                    !/^[A-Za-z0-9._/-]+\\.(?:kt|xml|kts|json|txt)$/.test(path) ||
+                    !/^[A-Za-z0-9._/-]+\.(?:kt|xml|kts|json|txt)$/.test(path) ||
                     path.startsWith("/") || path.includes("..") || path.includes("//")) ||
                   new Set(plan.filePaths).size !== plan.filePaths.length ||
                   requiredPaths.some(path => !plan.filePaths.includes(path))) {
