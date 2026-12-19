@@ -127,6 +127,7 @@ export async function runAstraModel({
   if (shouldUseWorkers) {
     try {
       const result = await env.AI.run(model, input);
+      if (input?.stream === true) return result;
       return { ...result, provider: "cloudflare-workers-ai", model };
     } catch (error) {
       errors.push({ provider: "cloudflare-workers-ai", code: error?.code || "WORKERS_AI_PROVIDER_ERROR", status: error?.status || 503 });
