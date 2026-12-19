@@ -9,6 +9,7 @@ on:
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - feature/astra-neural-core-foundation
   workflow_dispatch:
 
 permissions:
