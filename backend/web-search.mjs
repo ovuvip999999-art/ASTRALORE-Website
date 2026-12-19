@@ -225,7 +225,14 @@ async function searchSearxng(query, fetchImpl, signal, env) {
   if (!configured) return { status: "not_configured", results: [] };
   try {
     const endpoint = new URL(configured);
-    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash) {
+    const host = endpoint.hostname.toLowerCase();
+    const isPrivateHost = host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") ||
+      host.endsWith(".internal") || host.includes(":") ||
+      /^(10|127|169\\.254|192\\.168)\\./.test(host) ||
+      /^172\\.(1[6-9]|2[0-9]|3[01])\\./.test(host) ||
+      /^(0|100\\.64|192\\.0\\.0)\\./.test(host);
+    if (endpoint.protocol !== "https:" || endpoint.username || endpoint.password || endpoint.hash ||
+        isPrivateHost || /^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(host)) {
       return { status: "unavailable", reason: "invalid_configuration", results: [] };
     }
     endpoint.searchParams.set("q", query);
