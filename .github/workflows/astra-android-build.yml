@@ -1,0 +1,71 @@
+name: ASTRA Isolated Android APK Build
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Feature branch containing the Android project (never main)
+        required: true
+        type: string
+      project_path:
+        description: Repository-relative Android project directory
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: astra-android-${{ inputs.ref }}-${{ inputs.project_path }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Validate requested source
+        shell: bash
+        env:
+          SOURCE_REF: ${{ inputs.ref }}
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          set -euo pipefail
+          [[ "$SOURCE_REF" != "main" && "$SOURCE_REF" != "master" ]]
+          [[ "$SOURCE_REF" =~ ^[A-Za-z0-9._/-]{1,240}$ ]]
+          [[ "$SOURCE_REF" != *".."* && "$SOURCE_REF" != /* && "$SOURCE_REF" != *"//"* ]]
+          [[ "$PROJECT_PATH" =~ ^[A-Za-z0-9._/-]{1,300}$ ]]
+          [[ "$PROJECT_PATH" != *".."* && "$PROJECT_PATH" != /* && "$PROJECT_PATH" != *"//"* ]]
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 35
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+      - name: Build debug APK
+        shell: bash
+        env:
+          PROJECT_PATH: ${{ inputs.project_path }}
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_PATH"
+          test -f gradlew
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace assembleDebug
+          mkdir -p "$RUNNER_TEMP/astra-output"
+          find . -type f -path '*/build/outputs/apk/*/*.apk' -exec cp --parents {} "$RUNNER_TEMP/astra-output/" \\;
+          test -n "$(find "$RUNNER_TEMP/astra-output" -name '*.apk' -print -quit)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: astra-android-apk
+          path: ${{ runner.temp }}/astra-output/
+          if-no-files-found: error
+          retention-days: 3
