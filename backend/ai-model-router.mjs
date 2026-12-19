@@ -116,7 +116,6 @@ export async function runAstraModel({
       return await callPrivateEndpoint(endpoint, input, model, fetchImpl);
     } catch (error) {
       errors.push({ provider: endpoint.provider, code: error?.code || "ASTRA_MODEL_PROVIDER_ERROR", status: error?.status || 503 });
-      if (input?.stream === true) break;
     }
   }
 
