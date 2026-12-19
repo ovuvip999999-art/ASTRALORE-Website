@@ -57,7 +57,8 @@ export function createRestrictedStaticProjectRunner() {
       for (const file of files) {
         if (extension(file.path) !== ".html") continue;
         const html = file.content;
-        if (/<script\b(?![^>]*\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))[^>]*>/i.test(html) ||
+        if ((html.match(/<script\b/gi) || []).length !== (html.match(/<\/script\s*>/gi) || []).length ||
+            /<script\b(?![^>]*\bsrc\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+))[^>]*>/i.test(html) ||
             /<script\b[^>]*\bsrc\s*=\s*(?:"(?:https?:)?\/\/[^"]*"|'(?:https?:)?\/\/[^']*'|(?:https?:)?\/\/[^\s>]+)/i.test(html) ||
             /\son[a-z]+\s*=/i.test(html) ||
             /(?:href|src)\s*=\s*(?:"\s*javascript:|'\s*javascript:|javascript:[^\s>]+)/i.test(html)) {
