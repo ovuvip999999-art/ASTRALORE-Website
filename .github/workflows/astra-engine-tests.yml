@@ -41,7 +41,7 @@ jobs:
       - name: Run universal creation engine tests
         run: |
           node --test \
-            backend/ai-model-router.test.mjs \\
+            backend/ai-model-router.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/github-project-commit.test.mjs \
             backend/github-build-runner.test.mjs \
