@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -86,4 +86,28 @@ test("bounds Android generation to twelve source calls while retaining required 
   assert.equal(normalized.length, 12);
   assert.deepEqual(normalized.slice(0, required.length), required);
   assert.equal(new Set(normalized).size, normalized.length);
+});
+
+
+
+test("normalizes consolidated Kotlin declarations to the MainActivity package and removes self-imports", () => {
+  const files = validFiles();
+  files[4].content = "package com.astra.fitness\nimport com.astra.fitness.data.UserEntity\nclass MainActivity";
+  files.push({
+    path: "app/src/main/java/com/astra/fitness/data/UserEntity.kt",
+    content: "package com.astra.fitness.data\ndata class UserEntity(val id: String)"
+  });
+  const normalized = normalizeAndroidKotlinPackages(files);
+  assert.match(normalized[4].content, /^package com\.astra\.fitness/m);
+  assert.doesNotMatch(normalized[4].content, /^import com\.astra\.fitness\./m);
+  assert.match(normalized[7].content, /^package com\.astra\.fitness/m);
+  assert.equal(validateAndroidProjectFiles(normalized).fileCount, 8);
+});
+
+test("leaves third-party and Android imports unchanged during package normalization", () => {
+  const files = validFiles();
+  files[4].content = "package com.astra.fitness\nimport android.os.Bundle\nimport androidx.appcompat.app.AppCompatActivity\nclass MainActivity";
+  const normalized = normalizeAndroidKotlinPackages(files);
+  assert.match(normalized[4].content, /import android\.os\.Bundle/);
+  assert.match(normalized[4].content, /import androidx\.appcompat\.app\.AppCompatActivity/);
 });
