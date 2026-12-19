@@ -211,15 +211,24 @@ test("adds SearXNG, OpenAlex and Crossref as independent optional research sourc
       published: { "date-parts": [[2023, 8, 1]] },
       abstract: "<jats:p>Research abstract text.</jats:p>"
     }] } });
+    if (parsed.hostname === "www.ebi.ac.uk") return jsonResponse({ resultList: { result: [{
+      title: "Plant science biomedical record",
+      pmcid: "PMC123456",
+      authorString: "C. Botanist",
+      firstPublicationDate: "2022-02-01",
+      abstractText: "A biomedical literature abstract."
+    }] } });
     throw new Error("Unexpected provider " + parsed.hostname);
   }, null, { ASTRA_SEARXNG_URL: "https://search.example.org/search" });
   assert.equal(result.status, "available");
   assert.equal(result.providers.openalex, "available");
   assert.equal(result.providers.crossref, "available");
+  assert.equal(result.providers.europe_pmc, "available");
   assert.equal(result.providers.searxng, "available");
-  assert.deepEqual(new Set(result.results.map(item => item.provider)), new Set(["Tavily", "SearXNG", "OpenAlex", "Crossref"]));
+  assert.deepEqual(new Set(result.results.map(item => item.provider)), new Set(["Tavily", "SearXNG", "OpenAlex", "Crossref", "Europe PMC"]));
   assert.ok(calls.some(url => url.hostname === "api.openalex.org"));
   assert.ok(calls.some(url => url.hostname === "api.crossref.org"));
+  assert.ok(calls.some(url => url.hostname === "www.ebi.ac.uk"));
   assert.ok(result.results.some(item => item.content.includes("Plants convert light energy")));
 });
 
