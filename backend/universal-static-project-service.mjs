@@ -31,10 +31,23 @@ export async function createStaticProjectArtifact({
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => catalog.map(tool => ({
       id: tool.id, name: tool.name, description: tool.description,
-      sideEffect: false
+      sideEffect: false,
+      execute: async (input) => {
+        const validation = registry.validate(tool.id, input);
+        if (!validation.ok) throw new Error("A discovered read-only tool rejected its input.");
+        const result = await registry.execute(tool.id, validation.input, {
+          permissions: permissionsForTool(tool.id), approved: false,
+          userId: context.userId, requestId: context.requestId
+        });
+        if (!result.ok) throw new Error(result.error || "Read-only tool failed.");
+        return result.output;
+      }
     })),
     planProject: async ({ request: userRequest, tools }) => {
-      const response = await generatePlan({ request: userRequest, tools });
+      const response = await generatePlan({
+        request: userRequest,
+        tools: tools.map(({ id, name, description }) => ({ id, name, description }))
+      });
       return parseModelJson(response);
     },
     createWorkspace: async () => ({
