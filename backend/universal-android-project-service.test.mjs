@@ -57,8 +57,13 @@ test("rejects malformed generator output", async () => {
 test("rejects unresolved imports between generated Kotlin source files", () => {
   const files = validFiles();
   files[4].content = "package com.astra.fitness\nimport com.astra.fitness.data.UserEntity\nclass MainActivity";
-  const error = assert.throws(() => validateAndroidProjectFiles(files));
-  assert.equal(error.validationIssue.code, "MISSING_INTERNAL_KOTLIN_DEPENDENCY");
+  let error;
+  try {
+    validateAndroidProjectFiles(files);
+  } catch (caught) {
+    error = caught;
+  }
+  assert.equal(error?.validationIssue?.code, "MISSING_INTERNAL_KOTLIN_DEPENDENCY");
 });
 
 test("accepts internal imports when the referenced Kotlin declaration is present", () => {
