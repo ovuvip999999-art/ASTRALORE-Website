@@ -84,6 +84,9 @@ test("stops safely and invokes recovery when build or verification fails", async
   });
   const result = await pipeline.run("Build a project");
   assert.equal(result.ok, false);
+  assert.equal(result.stage, "build");
+  assert.equal(result.trace.at(-1).stage, "build");
+  assert.equal(result.trace.at(-1).ok, false);
   assert.equal(recovered, true);
   assert.deepEqual(result.recovery, { ok: true, message: "cleaned staging" });
 });
