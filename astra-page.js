@@ -2698,6 +2698,105 @@
           setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
         });
         section.appendChild(zipButton);
+        if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken) {
+          const buildNote = document.createElement("p");
+          buildNote.textContent = "Android source is ready. Starting the isolated APK build will create a new feature branch in the connected ASTRA GitHub repository. No production deployment will occur.";
+          buildNote.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
+          section.appendChild(buildNote);
+          const buildButton = document.createElement("button");
+          buildButton.type = "button";
+          buildButton.textContent = "Approve and build Android APK";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          const buildStatus = document.createElement("p");
+          buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
+          buildButton.addEventListener("click", async () => {
+            buildButton.disabled = true;
+            buildButton.textContent = "Starting isolated build…";
+            buildStatus.textContent = "Checking your signed-in session and GitHub connection…";
+            try {
+              const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
+              const token = session?.data?.session?.access_token;
+              if (!token) throw new Error("Sign in again before starting the APK build.");
+              const api = API_URL.replace(/\/+$/, "");
+              const startedResponse = await fetch(api + "/agent/build-project", {
+                method: "POST",
+                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({
+                  message: data.projectRequest || "",
+                  files: data.projectArtifact.files,
+                  approvalToken: data.buildProposal.approvalToken
+                })
+              });
+              const started = await startedResponse.json().catch(() => ({}));
+              if (!startedResponse.ok || started.ok !== true) throw new Error(started.error || "ASTRA could not start the isolated build.");
+              buildStatus.textContent = "Source committed to " + started.branch + ". Waiting for the isolated Android builder…";
+              const query = new URLSearchParams({ target: "android", branch: started.branch });
+              let finished = false;
+              for (let attempt = 0; attempt < 36; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                const statusResponse = await fetch(api + "/agent/build-status?" + query.toString(), {
+                  headers: { "Authorization": "Bearer " + token }
+                });
+                const status = await statusResponse.json().catch(() => ({}));
+                if (!statusResponse.ok) throw new Error(status.error || "ASTRA could not check the build status.");
+                if (status.status === "completed") {
+                  finished = true;
+                  if (status.conclusion !== "success" || !status.verified || !status.run?.id) {
+                    buildStatus.textContent = "Build finished with status: " + (status.conclusion || "unknown") + ". Open the run log to inspect the failure.";
+                    if (status.run?.htmlUrl) {
+                      const logLink = document.createElement("a");
+                      logLink.href = status.run.htmlUrl;
+                      logLink.target = "_blank";
+                      logLink.rel = "noopener noreferrer";
+                      logLink.textContent = "Open isolated build logs";
+                      buildStatus.appendChild(document.createTextNode(" "));
+                      buildStatus.appendChild(logLink);
+                    }
+                    break;
+                  }
+                  buildStatus.textContent = "Build succeeded. The expected non-empty APK artifact was found. Preparing the verified APK download…";
+                  const downloadQuery = new URLSearchParams({ target: "android", branch: started.branch, runId: String(status.run.id) });
+                  const apkResponse = await fetch(api + "/agent/build-download?" + downloadQuery.toString(), {
+                    headers: { "Authorization": "Bearer " + token }
+                  });
+                  if (!apkResponse.ok) {
+                    const failure = await apkResponse.json().catch(() => ({}));
+                    throw new Error(failure.error || "The APK download could not be verified.");
+                  }
+                  const apkBlob = await apkResponse.blob();
+                  if (!apkBlob.size || apkBlob.type !== "application/vnd.android.package-archive") {
+                    throw new Error("The downloaded file did not pass APK type and size verification.");
+                  }
+                  const apkUrl = URL.createObjectURL(apkBlob);
+                  const apkLink = document.createElement("a");
+                  apkLink.href = apkUrl;
+                  apkLink.download = "ASTRA-Android-App.apk";
+                  apkLink.textContent = "Download verified APK (" + (apkBlob.size / 1024 / 1024).toFixed(2) + " MB)";
+                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+                  apkLink.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(apkUrl), 60000), { once: true });
+                  buildStatus.appendChild(apkLink);
+                  const runLink = document.createElement("a");
+                  runLink.href = status.run.htmlUrl;
+                  runLink.target = "_blank";
+                  runLink.rel = "noopener noreferrer";
+                  runLink.textContent = "View successful build and logs";
+                  runLink.style.cssText = "display:block;margin-top:8px";
+                  buildStatus.appendChild(runLink);
+                  break;
+                }
+                buildStatus.textContent = "Isolated Android build is " + (status.status || "queued") + "… (" + (attempt + 1) + "/36)";
+              }
+              if (!finished) buildStatus.textContent = "The build is still running. Your source is committed safely; use the GitHub Actions run link from the branch to check later.";
+              buildButton.textContent = "Build request submitted";
+            } catch (error) {
+              buildStatus.textContent = String(error?.message || "The APK build could not be started.");
+              buildButton.disabled = false;
+              buildButton.textContent = "Retry APK build";
+            }
+          });
+          section.appendChild(buildButton);
+          section.appendChild(buildStatus);
+        }
         for (const file of data.projectArtifact.files) {
           if (!file || typeof file.path !== "string" || typeof file.content !== "string") continue;
           const row = document.createElement("p");
