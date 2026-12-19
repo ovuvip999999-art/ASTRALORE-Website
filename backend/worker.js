@@ -1286,11 +1286,14 @@ export default {
         if (raw.length > 24000) return json({ error: "The agent plan is too large." }, 413, origin);
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
+      let executionStage = "load_plugin_preferences";
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
+        executionStage = "load_connected_apps";
         const preferenceMap = new Map(preferences.map(row => [row.tool_id, row]));
         const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=in.(google,github)&status=eq.active&limit=10");
         const connectedApps = Array.isArray(connectedRows) ? [...new Set(connectedRows.map(row => row.provider_id))] : [];
+        executionStage = "register_actions";
         const registry = createAgentActionRegistry();
         const enabledActions = new Set(preferences.filter(row => row.enabled === true &&
           Array.isArray(row.granted_permissions) &&
@@ -1300,6 +1303,7 @@ export default {
         const pluginRegistry = createAstraAgentToolRegistry(env, user.id);
         const pluginSettings = applyPluginPreferences(pluginRegistry, preferences);
         registerPluginToolActions(registry, pluginRegistry, pluginSettings.grantsByTool);
+        executionStage = "validate_approval_envelopes";
         const envelopeValidation = validateAgentApprovalEnvelopes(body.approvals, body.plan, registry.describe());
         if (!envelopeValidation.ok) return json({ error: envelopeValidation.error }, 400, origin);
         const approvalStore = envelopeValidation.approvals.length
@@ -1311,6 +1315,7 @@ export default {
           approvals: envelopeValidation.approvals,
           verifyAndConsume: verifyAndConsumeAgentApproval
         });
+        executionStage = "execute_plan";
         const result = await executeAgentPlan(body.plan, registry, {
           userId: user.id,
           connectedApps,
@@ -1321,8 +1326,14 @@ export default {
         });
         return json(result, result.ok ? 200 : 400, origin);
       } catch (error) {
-        console.error("ASTRA agent execution failed", String(error?.message || error).slice(0, 120));
-        return json({ error: "ASTRA could not safely execute this agent plan. No unregistered action was run." }, 503, origin);
+        const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_EXECUTION_ERROR";
+        const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
+        const diagnostic = { stage: executionStage, code, ...(httpStatus ? { httpStatus } : {}) };
+        console.error("ASTRA agent execution failed", JSON.stringify(diagnostic), String(error?.message || error).slice(0, 180));
+        return json({
+          error: "ASTRA could not safely execute this agent plan. No unregistered action was run.",
+          diagnostic
+        }, 503, origin);
       }
     }
 
