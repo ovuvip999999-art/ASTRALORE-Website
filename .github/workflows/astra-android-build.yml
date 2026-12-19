@@ -83,6 +83,37 @@ jobs:
           if ! grep -qE "^android\\.useAndroidX=true$" gradle.properties; then
             printf "\\nandroid.useAndroidX=true\\n" >> gradle.properties
           fi
+          # Generated projects may use MPAndroidChart from JitPack; add the repository
+          # to dependencyResolutionManagement without changing the preserved source branch.
+          python3 - <<'PY'
+          from pathlib import Path
+
+          settings = Path("settings.gradle.kts")
+          source = settings.read_text(encoding="utf-8")
+          if "https://jitpack.io" not in source:
+              marker = "dependencyResolutionManagement"
+              start = source.find(marker)
+              if start < 0:
+                  raise SystemExit("dependencyResolutionManagement block is missing")
+              repo_marker = source.find("repositories", start)
+              opening = source.find("{", repo_marker)
+              if repo_marker < 0 or opening < 0:
+                  raise SystemExit("dependency repositories block is missing")
+              depth = 0
+              closing = None
+              for index in range(opening, len(source)):
+                  if source[index] == "{":
+                      depth += 1
+                  elif source[index] == "}":
+                      depth -= 1
+                      if depth == 0:
+                          closing = index
+                          break
+              if closing is None:
+                  raise SystemExit("dependency repositories block is incomplete")
+              source = source[:closing] + '    maven { url = uri("https://jitpack.io") }\\n' + source[closing:]
+              settings.write_text(source, encoding="utf-8")
+          PY
           gradle --no-daemon --stacktrace testDebugUnitTest assembleDebug
           APK="$(find . -type f -path '*/build/outputs/apk/*/*.apk' -print -quit)"
           test -n "$APK"
