@@ -60,7 +60,7 @@ export function validateAndroidProjectFiles(files) {
     return { path: file.path, content: file.content };
   });
   if (totalCharacters > MAX_TOTAL_CHARS) throw new TypeError("The Android project exceeds the total source limit.");
-  for (const required of REQUIRED_FILES.slice(0, 4)) {
+  for (const required of REQUIRED_FILES.slice(0, 5)) {
     if (!seen.has(required)) throw new TypeError("The Android project is missing required build file: " + required);
   }
   if (!normalized.some(file => file.path.startsWith("app/src/main/java/") && file.path.endsWith("MainActivity.kt"))) {
