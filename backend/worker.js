@@ -1279,12 +1279,15 @@ export default {
         if (archiveLength > 100 * 1024 * 1024) return json({ error: "The APK artifact exceeds ASTRA's download limit." }, 413, origin);
         const archive = new Uint8Array(await archiveResponse.arrayBuffer());
         const extracted = await extractApkFromArtifactZip(archive);
+        const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", extracted.bytes));
+        const sha256 = [...digest].map(value => value.toString(16).padStart(2, "0")).join("");
         return new Response(extracted.bytes, {
           status: 200,
           headers: {
             "Content-Type": "application/vnd.android.package-archive",
             "Content-Disposition": "attachment; filename=\"" + extracted.filename.replace(/[^A-Za-z0-9._-]/g, "_") + "\"",
             "Content-Length": String(extracted.sizeBytes),
+            "X-ASTRA-SHA256": sha256,
             "Cache-Control": "no-store",
             "Access-Control-Allow-Origin": origin,
             "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
