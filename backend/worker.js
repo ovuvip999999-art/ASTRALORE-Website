@@ -1228,13 +1228,14 @@ export default {
                 : [];
               plan.filePaths = [...requiredPaths, ...[...new Set(proposedExtras)].slice(0, 5)];
 
-              // Stage 2: generate at most two complete files per model response.
+              // Stage 2: generate one complete file per response to keep large Kotlin files
+              // below the model's JSON-output limit; each file has its own bounded retry.
               const files = [];
-              for (let offset = 0; offset < plan.filePaths.length; offset += 2) {
-                const batchPaths = plan.filePaths.slice(offset, offset + 2);
+              for (let offset = 0; offset < plan.filePaths.length; offset += 1) {
+                const batchPaths = plan.filePaths.slice(offset, offset + 1);
                 const batch = await runJsonStage({
-                  stage: "Android source batch " + (Math.floor(offset / 2) + 1),
-                  maxTokens: 3800,
+                  stage: "Android source batch " + (offset + 1),
+                  maxTokens: 6000,
                   system: "You are ASTRA's Android source-file generator. Return JSON only with shape {files:[{path:string,content:string}]}. Generate complete, coherent, buildable Kotlin/Android source and configuration files for the supplied exact paths. Return exactly one file for every requested path, with exact path spelling and non-empty complete text content. Never omit, rename, duplicate, or add paths. Use Android Views, Kotlin, Gradle Kotlin DSL, compileSdk 35, minSdk 23, JUnit 4.13.2, and the pinned plugin declarations when applicable; ASTRA will normalize the root build.gradle.kts. The manifest must declare an exported MAIN/LAUNCHER activity. Include all imports and referenced resources. Keep each file concise (under 20,000 characters). Do not include Markdown fences, binary data, secrets, real credentials, remote executable scripts, or Gradle wrapper files. For requested cloud integrations, use empty configuration placeholders and clearly document the user's setup requirement. Implement the user's requested app honestly, with accessible UI and local persistence where appropriate. Do not invent successful external integrations.",
                   user: "Application request:\n" + userRequest +
                     "\nArchitecture:\n" + JSON.stringify(plan.architecture || {}) +
