@@ -93,7 +93,7 @@ export function createUniversalCreationPipeline({
           else normalized.push(item);
         }
         const writes = normalized.some(item => item.kind === "write_files");
-        const consequential = normalized.some(item => item.kind === "tool" && item.sideEffect === true);
+        const consequential = normalized.some(item => item.kind === "tool" && catalog.find(tool => tool.id === item.toolId)?.sideEffect === true);
         if (consequential) {
           if (typeof requestApproval !== "function") throw new Error("Approval service is unavailable; consequential actions are blocked.");
           const approved = await step("approval", () => requestApproval({
