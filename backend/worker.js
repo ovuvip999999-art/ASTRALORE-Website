@@ -1267,6 +1267,13 @@ export default {
         if (!approval || approval.providerId !== "astra-project-build" || approval.userId !== user.id || approval.manifestHash !== manifestHash) {
           return json({ error: "The original project approval is invalid or expired. Generate a fresh project proposal." }, 403, origin);
         }
+        const suffix = approval.nonce.slice(0, 12);
+        const expectedBranch = "astra-project/" + user.id.slice(0, 8) + "-" + suffix;
+        const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 36) || "android-app";
+        const expectedProjectPath = "generated/" + slug + "-" + suffix;
+        if (branch !== expectedBranch || body.projectPath !== expectedProjectPath) {
+          return json({ error: "The recovery branch or project path does not match the signed build approval." }, 403, origin);
+        }
         const token = await getGitHubAccessToken(env, user.id, "repo");
         const runs = await listUniversalBuildRuns({
           accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
