@@ -23,7 +23,16 @@ function parseJsonObject(raw) {
   const start = raw.indexOf("{");
   const end = raw.lastIndexOf("}");
   if (start < 0 || end <= start) throw new Error("The Android project generator returned no JSON manifest.");
-  const parsed = JSON.parse(raw.slice(start, end + 1));
+  let parsed;
+  try {
+    parsed = JSON.parse(raw.slice(start, end + 1));
+  } catch (error) {
+    const detail = String(error?.message || error);
+    if (end < raw.length - 1 || /unexpected end|unterminated|end of json/i.test(detail)) {
+      throw new Error("The Android project manifest was truncated before the JSON object was complete.");
+    }
+    throw new Error("The Android project generator returned malformed JSON: " + detail.slice(0, 160));
+  }
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
     throw new TypeError("The Android project manifest must be an object.");
   }
