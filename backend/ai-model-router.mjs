@@ -73,7 +73,6 @@ export async function runAstraModel({
     const error = new Error("ASTRA model endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
-    error.providerMessage = raw.slice(0, 400).replace(/https?:\\/\\/\\S+/gi, "[redacted-url]");
     throw error;
   }
 
