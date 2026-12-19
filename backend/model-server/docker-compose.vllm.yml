@@ -1,0 +1,45 @@
+services:
+  astra-vllm:
+    # Require an immutable image reference; do not deploy a floating :latest tag.
+    image: ${ASTRA_VLLM_IMAGE:?Set ASTRA_VLLM_IMAGE to a reviewed version and immutable digest}
+    container_name: astra-vllm
+    restart: unless-stopped
+    command:
+      - --model
+      - ${ASTRA_VLLM_MODEL:?Set ASTRA_VLLM_MODEL to the reviewed model repository}
+      - --served-model-name
+      - ${ASTRA_MODEL_ALIAS:-astra-text-model}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --api-key
+      - ${ASTRA_LLM_API_KEY:?Set ASTRA_LLM_API_KEY}
+      - --max-model-len
+      - ${ASTRA_VLLM_MAX_MODEL_LEN:-8192}
+      - --max-num-seqs
+      - ${ASTRA_VLLM_MAX_NUM_SEQS:-8}
+      - --gpu-memory-utilization
+      - ${ASTRA_VLLM_GPU_MEMORY_UTILIZATION:-0.85}
+      - --disable-log-requests
+    environment:
+      HF_HOME: /models/huggingface
+      HF_TOKEN: ${HF_TOKEN:-}
+    volumes:
+      - ./vllm-cache:/models/huggingface
+    ports:
+      # Keep the server private; terminate TLS and enforce network access upstream.
+      - "127.0.0.1:8081:8000"
+    ipc: host
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    stop_grace_period: 90s
