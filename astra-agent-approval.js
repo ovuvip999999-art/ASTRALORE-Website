@@ -145,7 +145,7 @@
     if(!window.ASTRASupabase?.auth||!apiUrl)throw new Error("Sign in and connect to ASTRA before executing actions.");
     const {data,error}=await window.ASTRASupabase.auth.getSession();
     if(error||!data.session?.access_token)throw new Error("Your ASTRA session has expired. Sign in again.");
-    const response=await fetch(apiUrl.replace(/\/+$/,"")+"/agent/execute",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({plan:input.plan,approvals:approval.approvals})});
+    const response=await fetch(apiUrl.replace(/\/+$/,"")+"/agent/execute",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({plan:input.plan,approvals:approval.approvals,message:typeof input.message==="string"?input.message.slice(0,8000):""})});
     const result=await response.json().catch(()=>({}));
     if(!response.ok)throw new Error(result.error||"ASTRA could not execute the approved plan.");
     return result;
