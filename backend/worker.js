@@ -86,7 +86,7 @@ The other video archive entries currently have placeholder titles. Do not invent
 
 function shouldAttemptMemoryExtraction(message) {
   if (typeof message !== "string" || message.trim().length < 12) return false;
-  return /\\b(remember|i prefer|i like|i love|i dislike|my project|i am working on|i'm working on|my goal|from now on|i decided|i usually|i always|i don't want|please keep in mind)\\b/i.test(message);
+  return /\b(remember|i prefer|i like|i love|i dislike|my project|i am working on|i'm working on|my goal|from now on|i decided|i usually|i always|i don't want|please keep in mind)\b/i.test(message);
 }
 
 const ASTRA_INSTRUCTIONS = `You are ASTRA, the general-purpose AI assistant of ASTRALORE.
@@ -2674,7 +2674,7 @@ export default {
 
     if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's free AI service is not enabled on this Worker yet." }, 503, origin);
 
-    const messageReferencesDocument = /\\b(?:file|document|attachment|uploaded|spreadsheet|pdf|docx|csv|txt|markdown|worksheet|code in|this code|that code)\\b/i.test(message);
+    const messageReferencesDocument = /\b(?:file|document|attachment|uploaded|spreadsheet|pdf|docx|csv|txt|markdown|worksheet|code in|this code|that code)\b/i.test(message);
     const browserHistory = Array.isArray(body.history) ? body.history.slice(-12) : [];
     const explicitFollowUpFromBrowser = isFollowUpMessage(message, browserHistory);
     let documentSource = "NO_DOCUMENT";
@@ -2769,7 +2769,7 @@ export default {
     const initialToolIntents = createDeterministicToolPlan({ searchRequested: false, query: message }).steps;
     const googleReadRequested = initialToolIntents.some(step => ["gmail_search", "calendar_events"].includes(step.tool));
     const githubReadRequested = initialToolIntents.some(step => ["github_repo_search", "github_repo_details"].includes(step.tool));
-    const explicitWebSearch = /\\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\\b/i.test(message);
+    const explicitWebSearch = /\b(search (?:the )?web|search online|look (?:it|this|that) up|find online|check online|browse (?:the )?web|verify online|research online)\b/i.test(message);
     const webSearchRequested = Boolean(message && (intentRoute.intent === "research" || (shouldSearchWeb(message) && ((!googleReadRequested && !githubReadRequested) || explicitWebSearch))));
     const detectedToolPlan = createDeterministicToolPlan({
       searchRequested: webSearchRequested,
