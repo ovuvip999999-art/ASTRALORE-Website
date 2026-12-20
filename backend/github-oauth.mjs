@@ -165,10 +165,12 @@ export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fe
   if(selectedRef)url.searchParams.set("ref",selectedRef);
   const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})})
     .then(response=>githubJson(response,"GET /contents/"+file));
-  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>12000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
+  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>16000)throw new Error("GitHub file is not a supported text file or exceeds the 10 KB read limit.");
   const binary=atob(data.content.replace(/\s/g,""));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-  if(bytes.length>5000)throw new Error("GitHub file exceeds the 40 KB read limit.");
+  // Keep the decoded file below the agent runtime output budget while allowing
+  // normal source files such as intent-router.mjs (which exceeds 5 KB).
+  if(bytes.length>10000)throw new Error("GitHub file exceeds the 10 KB read limit.");
   return {repository:repo,path:file,sha:safeText(data.sha,80),size:bytes.length,content:new TextDecoder("utf-8",{fatal:false}).decode(bytes),htmlUrl:safeText(data.html_url,500)};
 }
 export async function searchGitHubIssues({accessToken,repositoryFullName,query,fetchImpl=fetch,signal,perPage=8}) {
