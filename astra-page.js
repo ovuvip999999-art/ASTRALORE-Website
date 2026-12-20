@@ -2956,7 +2956,7 @@
       return row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
-    addWorkStep("context", "Checking conversation context and available tools", "active");
+    addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
     activityPanel.append(workHeading, workList);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
@@ -3082,6 +3082,7 @@
           addWorkStep("plan", "Preparing an approved action plan", "completed");
         }
       } else {
+        addWorkStep("context", "Checking conversation context and available tools", "active");
         data=await askAstra(message,attachmentForSend,partial=>{
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
