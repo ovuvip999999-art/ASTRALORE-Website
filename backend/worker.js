@@ -1929,7 +1929,18 @@ export default {
             (!action.connectionRequired || connectedProviders.has(action.appId)));
         }
         const availableActions = registry.describe();
-        if (!availableActions.length) return json({ handled: false }, 200, origin);
+        if (!availableActions.length) {
+          if (/\\b(github|repository|repo|pull request)\\b/i.test(message)) {
+            const githubConnected = connectedProviders.has("github");
+            return json({
+              handled: true,
+              reply: githubConnected
+                ? "GitHub is connected, but ASTRA has no GitHub read actions enabled for this account. Open Plugins, enable the GitHub repository read tools, and grant the requested account.read and network.read permissions. Then retry; no repository was changed."
+                : "GitHub is not connected to this ASTRA account. Open Connected Apps and connect GitHub, then retry. No repository was changed."
+            }, 200, origin);
+          }
+          return json({ handled: false }, 200, origin);
+        }
         const connectedAccountEmail = typeof connectedAccount?.account_label === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(connectedAccount.account_label.trim()) ? connectedAccount.account_label.trim() : "";
         if (!hasAstraModelProvider(env)) return json({ handled: true, reply: "ASTRA's action-planning service is temporarily unavailable. No connected-app action was executed." }, 503, origin);
         const catalog = availableActions.map(({ id, appId, name, description, inputDescription, sideEffect, permissions }) => ({ id, appId, name, description, input: inputDescription, sideEffect, permissions }));
@@ -2148,8 +2159,23 @@ export default {
             const granted = Array.isArray(preference?.granted_permissions) ? preference.granted_permissions : [];
             registry.setEnabled(action.id, preference?.enabled === true && action.permissions.every(permission => granted.includes(permission)));
           }
+          // Explain missing per-action grants before generic plan validation so
+          // the user can repair the exact permission instead of seeing a vague failure.
+          for (const step of body.plan.steps) {
+            const action = registry.describe({ includeDisabled: true }).find(item => item.id === step?.action);
+            if (!action || !["google", "github"].includes(action.appId)) continue;
+            const preference = preferenceByAction.get(action.id);
+            if (preference?.enabled !== true) {
+              return json({ error: "Enable " + action.name + " in ASTRA Plugins before approving this plan. No action was executed." }, 403, origin);
+            }
+            const granted = Array.isArray(preference.granted_permissions) ? preference.granted_permissions : [];
+            const missing = action.permissions.filter(permission => !granted.includes(permission));
+            if (missing.length) {
+              return json({ error: "Grant the required " + missing.join(" and ") + " permission(s) to " + action.name + " in ASTRA Plugins, then retry. No action was executed." }, 403, origin);
+            }
+          }
           const validated = validateAgentPlan(body.plan, registry);
-          if (!validated.ok || validated.steps.length !== body.plan.steps.length) return json({ error: "The proposed plan is no longer valid or enabled." }, 400, origin);
+          if (!validated.ok || validated.steps.length !== body.plan.steps.length) return json({ error: "The proposed plan is invalid. Refresh the plan and retry; no action was executed." }, 400, origin);
           const connectedRows = await oauthDb(env, "astra_oauth_token_vault?select=provider_id&user_id=eq." + encodeURIComponent(user.id) + "&provider_id=in.(google,github)&status=eq.active&limit=10");
           const connectedApps = Array.isArray(connectedRows) ? [...new Set(connectedRows.map(row => row.provider_id))] : [];
           const approvalsNeeded = [];
