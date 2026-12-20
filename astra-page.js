@@ -474,7 +474,7 @@
               const session = await window.ASTRASupabase?.auth?.getSession?.();
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again before starting the build.");
-              const api = API_URL.replace(/\\/+$/, "");
+              const api = API_URL.replace(/\/+$/, "");
               const startedResponse = await fetch(api + "/agent/build-project", {
                 method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
                 body: JSON.stringify({ target: "node", message: data.projectRequest || "", files: data.projectArtifact.files, approvalToken: data.buildProposal.approvalToken })
