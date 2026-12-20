@@ -48,7 +48,9 @@ async function githubJson(response, endpoint="unknown") {
     try { responseHost=new URL(response.url).hostname; } catch {}
     const html=isHtml?htmlDiagnostics(rawBody):{htmlTitle:"",htmlText:""};
     error.githubDiagnostics={
-      endpoint:safeText(endpoint,40),
+      endpoint:safeText(endpoint,180),
+      resourcePath:(()=>{try{return safeText(new URL(response.url).pathname,300);}catch{return "";}})(),
+      requestedRef:(()=>{try{return safeText(new URL(response.url).searchParams.get("ref")||"",240);}catch{return "";}})(),
       contentType,
       responseHost:safeText(responseHost,100),
       server:safeText(response.headers?.get?.("server")||"",100),
@@ -158,8 +160,11 @@ export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fe
   const repo=repository(repositoryFullName),file=safeText(path,500);
   if(!repo||!file||file.startsWith("/")||file.split("/").some(part=>!part||part==="."||part===".."))throw new Error("Repository file path is invalid.");
   const url=new URL(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/")+"/contents/"+file.split("/").map(encodeURIComponent).join("/"));
-  if(typeof ref==="string"&&ref.trim())url.searchParams.set("ref",safeText(ref,120));
-  const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
+  const selectedRef=typeof ref==="string"&&ref.trim()?safeText(ref.trim(),240):"";
+  if(selectedRef&&!validGitRef(selectedRef))throw new Error("The requested GitHub file ref is invalid.");
+  if(selectedRef)url.searchParams.set("ref",selectedRef);
+  const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})})
+    .then(response=>githubJson(response,"GET /contents/"+file));
   if(data.type!=="file"||typeof data.content!=="string"||data.content.length>12000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
   const binary=atob(data.content.replace(/\s/g,""));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
