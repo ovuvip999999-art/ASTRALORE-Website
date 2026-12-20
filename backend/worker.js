@@ -1900,7 +1900,9 @@ export default {
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,3200)).join("\n").slice(-9000);
       const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
       const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|calculate|compute|arithmetic|math|analyze|analyse|text analysis|web|internet|online|research|workflow|connected app)\b/i;
-      const latestHasIntent = actionVerb.test(message) && appOrResource.test(message);
+      const codingProjectIntent = actionVerb.test(message) &&
+        /\\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\\b/i.test(message);
+      const latestHasIntent = (actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent;
       const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
       const priorActionContext = clarificationPending && isShortClarification && history.some(item => item.role === "user" && actionVerb.test(item.content) && appOrResource.test(item.content));
@@ -1929,6 +1931,13 @@ export default {
             (!action.connectionRequired || connectedProviders.has(action.appId)));
         }
         const availableActions = registry.describe();
+        if (codingProjectIntent && !connectedProviders.has("github")) {
+          return json({ handled: true, reply: "To work on your website or app inside your own codebase, first open Connected Apps and connect GitHub. ASTRA will then inspect your repositories, ask you to choose a repository and an existing branch, and work through approved GitHub actions. No standalone project will be generated and no repository will be changed before approval." }, 200, origin);
+        }
+        if (codingProjectIntent && connectedProviders.has("github") &&
+            !availableActions.some(action => action.appId === "github")) {
+          return json({ handled: true, reply: "GitHub is connected, but its repository and code-editing actions are not enabled. Open Plugins, enable the GitHub repository read/write tools, and grant the permissions you want ASTRA to use. ASTRA will show each write/build action for approval." }, 200, origin);
+        }
         if (!availableActions.length) {
           if (/\b(github|repository|repo|pull request)\b/i.test(message)) {
             const githubConnected = connectedProviders.has("github");
@@ -1954,7 +1963,21 @@ export default {
         const deterministicRepositoryPlan = repositoryInspection && repositoryMatch && repositoryReadAction
           ? { steps: [{ action: "github_get_repository", input: { repositoryFullName: repositoryMatch[1] } }] }
           : null;
-        const deterministicPlan = deterministicRepositoryPlan || createDeterministicGitHubIssuePlan(message, registry);
+        const hasRepositoryDetailsContext = history.some(item => item.role === "assistant" &&
+          /GITHUB REPOSITORY DETAILS/i.test(item.content));
+        const codingRepositoryAction = codingProjectIntent
+          ? (!repositoryMatch
+              ? registry.describe().find(action => action.id === "github_list_repositories")
+              : !hasRepositoryDetailsContext
+                ? registry.describe().find(action => action.id === "github_get_repository")
+                : null)
+          : null;
+        const deterministicCodingPlan = codingRepositoryAction
+          ? { steps: [{ action: codingRepositoryAction.id, input: repositoryMatch
+              ? { repositoryFullName: repositoryMatch[1] }
+              : { perPage: 20 } }] }
+          : null;
+        const deterministicPlan = deterministicCodingPlan || deterministicRepositoryPlan || createDeterministicGitHubIssuePlan(message, registry);
         let requestedSteps;
         if (deterministicPlan) {
           requestedSteps = deterministicPlan.steps;
