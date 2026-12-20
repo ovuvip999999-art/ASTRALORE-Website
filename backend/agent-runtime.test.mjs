@@ -292,3 +292,37 @@ test("preserves provider diagnostics through the complete plan executor", async 
     httpStatus: 404
   });
 });
+
+test("preserves exact GitHub file path and branch ref through plan diagnostics", async () => {
+  const registry = createAgentActionRegistry({ timeoutMs: 1000 });
+  registry.register({
+    id: "github_read_file", appId: "github", name: "Read GitHub file",
+    description: "Reads a repository file.", permissions: ["account.read", "network.read"],
+    enabled: true, sideEffect: false, connectionRequired: true, outputClassification: "private",
+    validateInput: input => input && input.path === "backend/worker.js"
+      ? { path: input.path, ref: "preview/astra-neural-core-integration-2026-12-20" }
+      : null,
+    handler: async () => {
+      const error = new Error("GitHub API request failed.");
+      error.code = "GITHUB_API_HTTP_404";
+      error.httpStatus = 404;
+      error.githubDiagnostics = {
+        endpoint: "GET /contents/backend/worker.js",
+        resourcePath: "/repos/owner/repo/contents/backend/worker.js",
+        requestedRef: "preview/astra-neural-core-integration-2026-12-20",
+        responseHost: "api.github.com",
+        message: "Not Found"
+      };
+      throw error;
+    }
+  });
+  const result = await executeAgentPlan({ steps: [
+    { action: "github_read_file", input: { path: "backend/worker.js" } }
+  ] }, registry, {
+    connectedApps: ["github"],
+    permissionsForAction: () => ["account.read", "network.read"]
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.results[0].diagnostic.provider.resourcePath, "/repos/owner/repo/contents/backend/worker.js");
+  assert.equal(result.results[0].diagnostic.provider.requestedRef, "preview/astra-neural-core-integration-2026-12-20");
+});
