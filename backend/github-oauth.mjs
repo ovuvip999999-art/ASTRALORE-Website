@@ -119,21 +119,19 @@ export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal
   const rows=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
   return {repositories:(Array.isArray(rows)?rows:[]).slice(0,count).map(repo=>({id:repo.id,fullName:safeText(repo.full_name,200),name:safeText(repo.name,100),private:repo.private===true,defaultBranch:safeText(repo.default_branch,100),description:safeText(repo.description,240),htmlUrl:safeText(repo.html_url,500),permissions:repo.permissions&&typeof repo.permissions==="object"?{pull:repo.permissions.pull===true,push:repo.permissions.push===true,admin:repo.permissions.admin===true}:null}))};
 }
-export async function getGitHubRepository({accessToken,repositoryFullName,fetchImpl=fetch,signal}) {
+export async function getGitHubRepository({accessToken,repositoryFullName,fetchImpl=fetch,signal,branchPage=1}) {
   const repo=repository(repositoryFullName);if(!repo)throw new Error("A valid owner/repository name is required.");
+  const page=Number.isInteger(branchPage)?Math.min(Math.max(branchPage,1),100):1;
+  const pageSize=20;
   const endpoint=API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/");
   const data=await fetchImpl(endpoint,{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /repos"));
-  let branches=[];
+  let branches=[],hasMoreBranches=false,branchListingAvailable=true;
   try {
-    for(let page=1;page<=3;page++){
-      const branchRows=await fetchImpl(endpoint+"/branches?"+new URLSearchParams({per_page:"100",page:String(page)}),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches"));
-      if(!Array.isArray(branchRows)||!branchRows.length)break;
-      branches.push(...branchRows.map(item=>safeText(item?.name,120)).filter(Boolean));
-      if(branchRows.length<100)break;
-    }
-    branches=[...new Set(branches)].slice(0,300);
-  } catch { /* Repository metadata remains useful if branch listing is unavailable. */ }
-  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),branches,htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
+    const branchRows=await fetchImpl(endpoint+"/branches?"+new URLSearchParams({per_page:String(pageSize),page:String(page)}),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches"));
+    branches=Array.isArray(branchRows)?[...new Set(branchRows.map(item=>safeText(item?.name,120)).filter(Boolean))]:[];
+    hasMoreBranches=Array.isArray(branchRows)&&branchRows.length===pageSize;
+  } catch { branchListingAvailable=false; /* Repository metadata remains useful if branch listing is unavailable. */ }
+  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),branches,branchPage:page,branchPageSize:pageSize,hasMoreBranches,branchListingAvailable,htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
 }
 export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fetchImpl=fetch,signal}) {
   const repo=repository(repositoryFullName),file=safeText(path,500);
