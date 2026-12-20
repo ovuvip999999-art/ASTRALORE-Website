@@ -29,7 +29,8 @@ function recordProviderFailure(provider, error, now = Date.now()) {
   const state = circuitFor(provider);
   state.failures += 1;
   if (state.failures >= CIRCUIT_FAILURE_THRESHOLD) {
-    state.openUntil = now + CIRCUIT_COOLDOWN_MS;
+    const backoffMs = Math.min(300_000, CIRCUIT_COOLDOWN_MS * (2 ** Math.min(4, state.failures - CIRCUIT_FAILURE_THRESHOLD)));
+    state.openUntil = now + Math.max(backoffMs, Number(error?.retryAfterMs) || 0);
   }
 }
 
@@ -99,6 +100,12 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl) {
     const error = new Error("ASTRA's " + endpoint.provider + " endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
+    const retryAfter = response.headers.get("retry-after");
+    if (retryAfter) {
+      const seconds = Number(retryAfter);
+      const dateDelay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - Date.now();
+      if (Number.isFinite(dateDelay) && dateDelay > 0) error.retryAfterMs = Math.min(300_000, dateDelay);
+    }
     throw error;
   }
   if (body.stream) {
