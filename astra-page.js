@@ -2700,36 +2700,15 @@
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
       /\b(read-only|read only|diagnostic|inspect|branches|branch names|repository metadata|read the file)\b/i.test(message);
-    const staticProjectIntent = !githubReadOnlyIntent &&
-      /\b(create|make|build|generate|write)\b/i.test(message) &&
-      /\b(website|web site|webpage|web page|web app|web application|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
-    if (staticProjectIntent) {
-      const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
-      const token = session?.data?.session?.access_token;
-      if (!token) return { handled: true, reply: "Sign in before asking ASTRA to create a downloadable project." };
-      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-        body: JSON.stringify({ message: String(message || "").slice(0, 4000) })
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.ok !== true) {
-        return { handled: true, reply: result.error || "ASTRA could not safely create this static project. No generated code was executed." };
-      }
-      const count = result.artifact?.summary?.fileCount || 0;
-      return {
-        handled: true,
-        reply: result.buildProposal ? "I generated and validated the Android project source (" + count + " files). Review the files, then explicitly approve the isolated APK build below. Cloud services still need your own authorized project credentials." : "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
-        projectArtifact: result.artifact,
-        projectPlan: result.plan || null,
-        buildProposal: result.buildProposal || null,
-        projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
-      };
-    }
+    // Coding requests now use the connected-repository agent. ASTRA must inspect and edit
+    // the user's authorized GitHub project rather than silently generating a standalone ZIP.
+    const codingProjectIntent = !githubReadOnlyIntent &&
+      /\\b(create|make|build|generate|write|implement|develop)\\b/i.test(message) &&
+      /\\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\\b/i.test(message);
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-2,-1);
-    const latestHasIntent=actionVerb.test(message)&&appOrResource.test(message);
+    const latestHasIntent=(actionVerb.test(message)&&appOrResource.test(message))||codingProjectIntent;
     const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
     const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
     const priorIntent=awaitingDetails&&isShortClarification&&recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&actionVerb.test(item.content)&&appOrResource.test(item.content));
