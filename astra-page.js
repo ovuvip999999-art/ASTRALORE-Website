@@ -3251,7 +3251,8 @@
       }
       const plannedChatAction=builderHandled ? null : await requestChatAgentPlan(message);
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
-      if (builderHandled) { /* project proposal is already in data */ }\n      else if(plannedChatAction?.handled) {
+      if (builderHandled) { /* project proposal is already in data */ }
+      else if(plannedChatAction?.handled) {
         data={...plannedChatAction,activity:[]};
         if (plannedChatAction.actionProposal) {
           addWorkStep("plan", "Preparing an approved action plan", "completed");
