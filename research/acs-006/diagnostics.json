@@ -1,0 +1,4862 @@
+[
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6250.991058349609,
+        "feature_extraction": 4082.241439819336,
+        "lookup_and_hash": 2931900,
+        "cache_write": 5720300
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 11530.413818359375,
+        "lookup": 2829975.0,
+        "write": 6439200
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 5587.030792236328,
+        "lookup_including_hash": 2596600.0,
+        "cache_write": null,
+        "context_features": 4254.752731323242
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 522.6703990589489,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 11008.890533447266,
+        "feature_extraction": 7768.984603881836,
+        "lookup_and_hash": 2986900,
+        "cache_write": 6277700
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 8909.765625,
+        "lookup": 2750575.0,
+        "write": 6554500
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 8938.981628417969,
+        "lookup_including_hash": 2453100.0,
+        "cache_write": null,
+        "context_features": 5006.2255859375
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 835.028076171875,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 10144.309997558594,
+        "lookup": 2528125.0,
+        "write": 6923600
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6257.934951782227,
+        "feature_extraction": 3483.095169067383,
+        "lookup_and_hash": 2328200,
+        "cache_write": 6904900
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 10037.506484985352,
+        "lookup_including_hash": 3182600.0,
+        "cache_write": null,
+        "context_features": 5306.977844238281
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 934.8492709073154,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 10810.31723022461,
+        "feature_extraction": 6477.630233764648,
+        "lookup_and_hash": 2444400,
+        "cache_write": 7367600
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 7904.13818359375,
+        "lookup_including_hash": 2380500.0,
+        "cache_write": null,
+        "context_features": 4574.018859863281
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 736.865234375,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 11656.169128417969,
+        "lookup": 4664325.0,
+        "write": 10896300
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 6915.766906738281,
+        "lookup_including_hash": 2262400.0,
+        "cache_write": null,
+        "context_features": 4085.5484008789062
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 644.3353826349432,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 8754.783630371094,
+        "lookup": 2519050.0,
+        "write": 6861500
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6308.340072631836,
+        "feature_extraction": 3856.289291381836,
+        "lookup_and_hash": 2675700,
+        "cache_write": 6696600
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 20150.282287597656,
+        "feature_extraction": 6644.866561889648,
+        "lookup_and_hash": 2358400,
+        "cache_write": 7682700
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 10318.043899536133,
+        "lookup": 2358350.0,
+        "write": 6754450.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 8911.687469482422,
+        "lookup_including_hash": 3134800.0,
+        "cache_write": null,
+        "context_features": 4784.480667114258
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 831.7196932705966,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6117.829513549805,
+        "feature_extraction": 3801.290512084961,
+        "lookup_and_hash": 2483500,
+        "cache_write": 6150200
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 17970.094680786133,
+        "lookup": 2838175.0,
+        "write": 6326700.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 7504.488754272461,
+        "lookup_including_hash": 2500000.0,
+        "cache_write": null,
+        "context_features": 4558.412551879883
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 697.513788396662,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 14365.780639648438,
+        "lookup": 2694875.0,
+        "write": 7877825.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6217.489242553711,
+        "feature_extraction": 3894.2611694335938,
+        "lookup_and_hash": 2943600,
+        "cache_write": 5899400
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 6505.054473876953,
+        "lookup_including_hash": 2890300.0,
+        "cache_write": null,
+        "context_features": 3801.591110229492
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 612.7338756214489,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 7243.539047241211,
+        "feature_extraction": 4327.542877197266,
+        "lookup_and_hash": 2371000,
+        "cache_write": 6066400
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 10121.496200561523,
+        "lookup_including_hash": 3158800.0,
+        "cache_write": null,
+        "context_features": 5626.539611816406
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 941.9995394620029,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 12547.068405151367,
+        "lookup": 2727100.0,
+        "write": 6696950.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 10346.6064453125,
+        "lookup_including_hash": 2462800.0,
+        "cache_write": null,
+        "context_features": 6095.137786865234
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 966.2553267045455,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 10840.016555786133,
+        "lookup": 2376725.0,
+        "write": 6598775.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 5746.662902832031,
+        "feature_extraction": 3652.3040771484375,
+        "lookup_and_hash": 2432500,
+        "cache_write": 5719000
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 6270.977783203125,
+        "feature_extraction": 3586.429977416992,
+        "lookup_and_hash": 2676500,
+        "cache_write": 7481000
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 10566.765594482422,
+        "lookup": 2488225.0,
+        "write": 6344975.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 13940.653991699219,
+        "lookup_including_hash": 3996600.0,
+        "cache_write": null,
+        "context_features": 8137.444686889648
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 1295.8368474786932,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 7494.570159912109,
+        "feature_extraction": 4020.5833435058594,
+        "lookup_and_hash": 2742600,
+        "cache_write": 8795100
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 19159.665298461914,
+        "lookup": 3804275.0,
+        "write": 8190625.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 5701.264190673828,
+        "lookup_including_hash": 2573300.0,
+        "cache_write": null,
+        "context_features": 3831.891632080078
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 539.5471746271307,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 11068.660736083984,
+        "lookup": 2856275.0,
+        "write": 7982050.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 18502.164459228516,
+        "feature_extraction": 9240.120697021484,
+        "lookup_and_hash": 3140200,
+        "cache_write": 9159100
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 20109.478759765625,
+        "lookup_including_hash": 4083700.0,
+        "cache_write": null,
+        "context_features": 11339.23454284668
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 1940.542879971591,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 11826.377487182617,
+        "feature_extraction": 6346.723937988281,
+        "lookup_and_hash": 5204800,
+        "cache_write": 8548800
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 13478.082656860352,
+        "lookup_including_hash": 2548400.0,
+        "cache_write": null,
+        "context_features": 7215.875625610352
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 1248.8585038618608,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 20002.44140625,
+        "lookup": 3992400.0,
+        "write": 14789825.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 10430.514907836914,
+        "lookup_including_hash": 2825600.0,
+        "cache_write": null,
+        "context_features": 5646.649932861328
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 973.3957464044745,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 11988.793563842773,
+        "lookup": 2780100.0,
+        "write": 6854325.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 9280.680847167969,
+        "feature_extraction": 5490.762710571289,
+        "lookup_and_hash": 2641600,
+        "cache_write": 6558400
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 10002.13851928711,
+        "feature_extraction": 6616.888809204102,
+        "lookup_and_hash": 2443200,
+        "cache_write": 6767100
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 13409.325790405273,
+        "lookup": 2544300.0,
+        "write": 7415125.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 6262.348175048828,
+        "lookup_including_hash": 5002500.0,
+        "cache_write": null,
+        "context_features": 3739.842987060547
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 583.3149303089489,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 9031.269836425781,
+        "feature_extraction": 5767.884826660156,
+        "lookup_and_hash": 2685500,
+        "cache_write": 6244600
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 12870.558166503906,
+        "lookup": 2749100.0,
+        "write": 7180875.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 6154.143524169922,
+        "lookup_including_hash": 2752200.0,
+        "cache_write": null,
+        "context_features": 4846.808242797852
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 576.2598211115057,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 9395.263671875,
+        "lookup": 2561675.0,
+        "write": 6133350.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 8764.603424072266,
+        "feature_extraction": 5084.17854309082,
+        "lookup_and_hash": 2731200,
+        "cache_write": 7174600
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 6049.721527099609,
+        "lookup_including_hash": 2622900.0,
+        "cache_write": null,
+        "context_features": 3742.6559448242188
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 566.6329123757102,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 13765.839004516602,
+        "feature_extraction": 8825.67138671875,
+        "lookup_and_hash": 2438500,
+        "cache_write": 6633400
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 10000.585556030273,
+        "lookup_including_hash": 2878100.0,
+        "cache_write": null,
+        "context_features": 5539.466094970703
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 921.2830977006392,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 24213.845443725586,
+        "lookup": 3020100.0,
+        "write": 6612475.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 16586.508178710938,
+        "lookup_including_hash": 3436100.0,
+        "cache_write": null,
+        "context_features": 10198.613357543945
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 1537.7585671164773,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 9159.333801269531,
+        "lookup": 2537375.0,
+        "write": 5970725.0
+      }
+    }
+  },
+  {
+    "computation": "cheap",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 8543.474960327148,
+        "feature_extraction": 4671.205139160156,
+        "lookup_and_hash": 2883100,
+        "cache_write": 8372700
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 667145.129776001,
+        "feature_extraction": 3824.613571166992,
+        "lookup_and_hash": 2276400,
+        "cache_write": 6885900
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1078937.3260498047,
+        "lookup": 2676075.0,
+        "write": 6322100
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 730986.926651001,
+        "lookup_including_hash": 2705100.0,
+        "cache_write": null,
+        "context_features": 4187.813949584961
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 68077.20323042436,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 695154.61769104,
+        "feature_extraction": 4157.630157470703,
+        "lookup_and_hash": 2679800,
+        "cache_write": 6618400
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 946719.7311401367,
+        "lookup": 2476575.0,
+        "write": 6113000
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 716964.7087097168,
+        "lookup_including_hash": 3085500.0,
+        "cache_write": null,
+        "context_features": 4187.017822265625
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 67268.44954057173,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 831493.1884765625,
+        "lookup": 2651500.0,
+        "write": 6653700
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1303089.9494171143,
+        "feature_extraction": 12274.869537353516,
+        "lookup_and_hash": 4699200,
+        "cache_write": 10907500
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1101620.9720611572,
+        "lookup_including_hash": 3473100.0,
+        "cache_write": null,
+        "context_features": 12358.62922668457
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 98541.936007413,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 771531.9538116455,
+        "feature_extraction": 5945.863723754883,
+        "lookup_and_hash": 3232600,
+        "cache_write": 8100100
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 795267.227935791,
+        "lookup_including_hash": 2816100.0,
+        "cache_write": null,
+        "context_features": 5243.363952636719
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 76383.90641645952,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1584426.1322021484,
+        "lookup": 3893875.0,
+        "write": 9339800
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1665916.4031982422,
+        "lookup_including_hash": 4848300.0,
+        "cache_write": null,
+        "context_features": 9776.217269897461
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 150017.13978160513,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 1,
+      "misses": 1,
+      "hit_rate": 0.5,
+      "actions": {
+        "reuse": 1,
+        "recompute": 1,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1641040.542602539,
+        "lookup": 4947825.0,
+        "write": 11416100
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1683056.7455291748,
+        "feature_extraction": 11209.447479248047,
+        "lookup_and_hash": 4227400,
+        "cache_write": 10273000
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1705758.5258483887,
+        "feature_extraction": 9049.036026000977,
+        "lookup_and_hash": 4717000,
+        "cache_write": 10361100
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 962530.0918579102,
+        "lookup": 4206100.0,
+        "write": 9586075.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 832974.2458343506,
+        "lookup_including_hash": 2400300.0,
+        "cache_write": null,
+        "context_features": 4921.783828735352
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 74418.09040416371,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 644150.1438140869,
+        "feature_extraction": 4777.583694458008,
+        "lookup_and_hash": 2247700,
+        "cache_write": 6173100
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 998430.2307128906,
+        "lookup": 2869500.0,
+        "write": 6796550.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 664486.7771148682,
+        "lookup_including_hash": 2235300.0,
+        "cache_write": null,
+        "context_features": 4753.591156005859
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 60737.79116543857,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1023760.1993560791,
+        "lookup": 3047975.0,
+        "write": 7598450.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 692310.3424072266,
+        "feature_extraction": 4660.981369018555,
+        "lookup_and_hash": 2998800,
+        "cache_write": 6771300
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1151636.5325927734,
+        "lookup_including_hash": 2717200.0,
+        "cache_write": null,
+        "context_features": 9161.857223510742
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 101425.64031427557,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1001141.7789459229,
+        "feature_extraction": 7967.632675170898,
+        "lookup_and_hash": 3004000,
+        "cache_write": 8109900
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 792028.3798217773,
+        "lookup_including_hash": 4198600.0,
+        "cache_write": null,
+        "context_features": 6703.142547607422
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 74697.37937233665,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1355877.7351379395,
+        "lookup": 11520950.0,
+        "write": 11071525.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 815807.5561523438,
+        "lookup_including_hash": 6299200.0,
+        "cache_write": null,
+        "context_features": 8460.981369018555
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 74285.76438210228,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 845763.6539459229,
+        "lookup": 2661400.0,
+        "write": 8816250.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1217557.0846557617,
+        "feature_extraction": 18487.15705871582,
+        "lookup_and_hash": 4477700,
+        "cache_write": 9426000
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1287941.9921875,
+        "feature_extraction": 9730.009078979492,
+        "lookup_and_hash": 2778100,
+        "cache_write": 7339000
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 889857.4249267578,
+        "lookup": 3582650.0,
+        "write": 9902800.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1131134.6405029297,
+        "lookup_including_hash": 3103500.0,
+        "cache_write": null,
+        "context_features": 11815.140151977539
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 72601.16854580966,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 733826.6624450684,
+        "feature_extraction": 8161.139297485352,
+        "lookup_and_hash": 3152400,
+        "cache_write": 6787300
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1198036.135482788,
+        "lookup": 3407800.0,
+        "write": 9673750.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1234856.341934204,
+        "lookup_including_hash": 4721900.0,
+        "cache_write": null,
+        "context_features": 14942.213821411133
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 102912.88993141869,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 849045.8019256592,
+        "lookup": 2861975.0,
+        "write": 6431025.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 617124.2073059082,
+        "feature_extraction": 3914.534378051758,
+        "lookup_and_hash": 2694000,
+        "cache_write": 7125300
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 744160.8173370361,
+        "lookup_including_hash": 2979000.0,
+        "cache_write": null,
+        "context_features": 4615.388107299805
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 71561.91725297408,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 777515.5132293701,
+        "feature_extraction": 5085.341262817383,
+        "lookup_and_hash": 3550800,
+        "cache_write": 7372600
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 670098.8719940186,
+        "lookup_including_hash": 2770800.0,
+        "cache_write": null,
+        "context_features": 3626.831817626953
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 62078.65115079013,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1002659.9361419678,
+        "lookup": 3185925.0,
+        "write": 6492700.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1046672.4060058594,
+        "lookup_including_hash": 3675300.0,
+        "cache_write": null,
+        "context_features": 7085.052490234375
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 87687.56436434659,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 819084.2777252197,
+        "lookup": 2769900.0,
+        "write": 7078250.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 891332.6637268066,
+        "feature_extraction": 5445.041275024414,
+        "lookup_and_hash": 2643000,
+        "cache_write": 6702200
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 663948.2364654541,
+        "feature_extraction": 4179.801559448242,
+        "lookup_and_hash": 2254100,
+        "cache_write": 6112400
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1028454.5467376709,
+        "lookup": 3018025.0,
+        "write": 61979850.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1432161.7046356201,
+        "lookup_including_hash": 6685100.0,
+        "cache_write": null,
+        "context_features": 13713.570785522461
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 130595.35813765092,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 860584.4058990479,
+        "feature_extraction": 5658.296585083008,
+        "lookup_and_hash": 3390900,
+        "cache_write": 6569100
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1143203.5331726074,
+        "lookup": 2704050.0,
+        "write": 6287350.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 929894.7868347168,
+        "lookup_including_hash": 3340800.0,
+        "cache_write": null,
+        "context_features": 5572.576904296875
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 82966.03476784447,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 794204.7222137451,
+        "lookup": 3939775.0,
+        "write": 6334325.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1070086.9422912598,
+        "feature_extraction": 17539.105987548828,
+        "lookup_and_hash": 3372700,
+        "cache_write": 7779400
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1018303.6933898926,
+        "lookup_including_hash": 4053600.0,
+        "cache_write": null,
+        "context_features": 32108.163452148438
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 87197.41738059305,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 1189882.420349121,
+        "feature_extraction": 19123.810958862305,
+        "lookup_and_hash": 2543600,
+        "cache_write": 8780000
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 1042163.2389068604,
+        "lookup_including_hash": 3451200.0,
+        "cache_write": null,
+        "context_features": 7730.590438842773
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 94098.57441295277,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 1032812.8032684326,
+        "lookup": 2642125.0,
+        "write": 6566375.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 1,
+      "probe_coverage": 0.1,
+      "cache_hits": 0,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 9,
+      "admissions": 0,
+      "admission_skips": 1,
+      "global_hit_probability_estimate": 0.09090909090909091,
+      "cost_estimates_ns": {
+        "compute": 645247.2255706787,
+        "lookup_including_hash": 3347500.0,
+        "cache_write": null,
+        "context_features": 3682.6908111572266
+      },
+      "contexts_observed": 1,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.09090909090909091,
+      "last_expected_lookup_value_ns": 58993.60309947621,
+      "last_expected_admission_value_ns": 0.0
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 750838.0779266357,
+        "lookup": 2788575.0,
+        "write": 5743325.0
+      }
+    }
+  },
+  {
+    "computation": "medium",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 644856.3697814941,
+        "feature_extraction": 4056.6513061523438,
+        "lookup_and_hash": 2612900,
+        "cache_write": 5739300
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 60380899.12071228,
+        "feature_extraction": 8232.441711425781,
+        "lookup_and_hash": 3659100,
+        "cache_write": 8614100
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 9,
+      "misses": 1,
+      "hit_rate": 0.9,
+      "actions": {
+        "reuse": 9,
+        "recompute": 1,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 62916000,
+        "lookup": 1474305.1013946533,
+        "write": 7153500
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 9,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.9,
+      "reuse_rate_over_all_requests": 0.9,
+      "no_probe_requests": 0,
+      "admissions": 1,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.5,
+      "cost_estimates_ns": {
+        "compute": 53466200.0,
+        "lookup_including_hash": 936844.5671081543,
+        "cache_write": 6207200.0,
+        "context_features": 5487.562561035156
+      },
+      "contexts_observed": 1,
+      "last_decision": "reuse",
+      "last_expected_hit_probability": 0.4736842105263158,
+      "last_expected_lookup_value_ns": 25326094.736842107,
+      "last_expected_admission_value_ns": 36943345.45454545
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 58860581.76841736,
+        "feature_extraction": 8774.999237060547,
+        "lookup_and_hash": 2618300,
+        "cache_write": 13173100
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 9,
+      "misses": 1,
+      "hit_rate": 0.9,
+      "actions": {
+        "reuse": 9,
+        "recompute": 1,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 53334500,
+        "lookup": 1154743.4432983398,
+        "write": 7851900
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 9,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.9,
+      "reuse_rate_over_all_requests": 0.9,
+      "no_probe_requests": 0,
+      "admissions": 1,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.5,
+      "cost_estimates_ns": {
+        "compute": 59184700.0,
+        "lookup_including_hash": 1636230.0674438477,
+        "cache_write": 9136400.0,
+        "context_features": 10906.558990478516
+      },
+      "contexts_observed": 1,
+      "last_decision": "reuse",
+      "last_expected_hit_probability": 0.4736842105263158,
+      "last_expected_lookup_value_ns": 28034857.894736845,
+      "last_expected_admission_value_ns": 41014472.72727273
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 9,
+      "misses": 1,
+      "hit_rate": 0.9,
+      "actions": {
+        "reuse": 9,
+        "recompute": 1,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 70100700,
+        "lookup": 1565738.3895874023,
+        "write": 8209100
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 58565395.724487305,
+        "feature_extraction": 9404.398727416992,
+        "lookup_and_hash": 4054900,
+        "cache_write": 11353900
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 9,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.9,
+      "reuse_rate_over_all_requests": 0.9,
+      "no_probe_requests": 0,
+      "admissions": 1,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.5,
+      "cost_estimates_ns": {
+        "compute": 60796500.0,
+        "lookup_including_hash": 937408.0291748047,
+        "cache_write": 8789400.0,
+        "context_features": 5864.800262451172
+      },
+      "contexts_observed": 1,
+      "last_decision": "reuse",
+      "last_expected_hit_probability": 0.4736842105263158,
+      "last_expected_lookup_value_ns": 28798342.10526316,
+      "last_expected_admission_value_ns": 42087709.09090909
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 68352456.02226257,
+        "feature_extraction": 11264.665603637695,
+        "lookup_and_hash": 2787300,
+        "cache_write": 7456300
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 9,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.9,
+      "reuse_rate_over_all_requests": 0.9,
+      "no_probe_requests": 0,
+      "admissions": 1,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.5,
+      "cost_estimates_ns": {
+        "compute": 60303300.0,
+        "lookup_including_hash": 1112920.5963134766,
+        "cache_write": 6156400.0,
+        "context_features": 6746.623229980469
+      },
+      "contexts_observed": 1,
+      "last_decision": "reuse",
+      "last_expected_hit_probability": 0.4736842105263158,
+      "last_expected_lookup_value_ns": 28564721.05263158,
+      "last_expected_admission_value_ns": 42027345.45454545
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 9,
+      "misses": 1,
+      "hit_rate": 0.9,
+      "actions": {
+        "reuse": 9,
+        "recompute": 1,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 55724000,
+        "lookup": 1121167.1241760254,
+        "write": 7517300
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 9,
+      "cache_misses": 1,
+      "cache_hit_rate_when_probed": 0.9,
+      "reuse_rate_over_all_requests": 0.9,
+      "no_probe_requests": 0,
+      "admissions": 1,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.5,
+      "cost_estimates_ns": {
+        "compute": 107210600.0,
+        "lookup_including_hash": 1242207.912826538,
+        "cache_write": 9980700.0,
+        "context_features": 8312.281799316406
+      },
+      "contexts_observed": 1,
+      "last_decision": "reuse",
+      "last_expected_hit_probability": 0.4736842105263158,
+      "last_expected_lookup_value_ns": 50783968.421052635,
+      "last_expected_admission_value_ns": 75531418.18181819
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 9,
+      "misses": 1,
+      "hit_rate": 0.9,
+      "actions": {
+        "reuse": 9,
+        "recompute": 1,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 55283900,
+        "lookup": 1159477.396774292,
+        "write": 7628900
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "repeated",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 1,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 1,
+        "recompute_no_probe": 9
+      },
+      "estimated_costs_ns": {
+        "compute": 54145529.89349365,
+        "feature_extraction": 9298.481369018555,
+        "lookup_and_hash": 2600800,
+        "cache_write": 8200000
+      },
+      "contexts_observed": 1
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 52507006.34307861,
+        "feature_extraction": 9160.069274902344,
+        "lookup_and_hash": 3056500.0,
+        "cache_write": 7116725.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 5,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 5,
+        "recompute_no_probe": 5
+      },
+      "estimated_costs_ns": {
+        "compute": 61910739.14260864,
+        "lookup": 2569223.828125,
+        "write": 7563119.921875
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 0,
+      "cache_misses": 10,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 0,
+      "admissions": 10,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05,
+      "cost_estimates_ns": {
+        "compute": 66670082.971191406,
+        "lookup_including_hash": 2888654.9869537354,
+        "cache_write": 7708568.769454956,
+        "context_features": 16548.471450805664
+      },
+      "contexts_observed": 10,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.05263157894736842,
+      "last_expected_lookup_value_ns": 3743561.962890625,
+      "last_expected_admission_value_ns": 25512571.19369507
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 57717953.0040741,
+        "feature_extraction": 9671.954727172852,
+        "lookup_and_hash": 3200450.0,
+        "cache_write": 8936250.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 6,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 6,
+        "recompute_no_probe": 4
+      },
+      "estimated_costs_ns": {
+        "compute": 50550955.85632324,
+        "lookup": 2475781.93359375,
+        "write": 6847692.67578125
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 8,
+      "probe_coverage": 0.8,
+      "cache_hits": 0,
+      "cache_misses": 8,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 2,
+      "admissions": 8,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05555555555555555,
+      "cost_estimates_ns": {
+        "compute": 55825014.70222473,
+        "lookup_including_hash": 3347445.4956054688,
+        "cache_write": 7947326.861572266,
+        "context_features": 11832.703399658203
+      },
+      "contexts_observed": 8,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.05555555555555555,
+      "last_expected_lookup_value_ns": 3198317.7557203504,
+      "last_expected_admission_value_ns": 23214243.24815538
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 5,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 5,
+        "recompute_no_probe": 5
+      },
+      "estimated_costs_ns": {
+        "compute": 61292176.11732483,
+        "lookup": 4023126.953125,
+        "write": 10219484.375
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 46412753.40652466,
+        "feature_extraction": 7976.787567138672,
+        "lookup_and_hash": 2630025.0,
+        "cache_write": 6291925.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 7,
+      "probe_coverage": 0.7,
+      "cache_hits": 0,
+      "cache_misses": 7,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 3,
+      "admissions": 7,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.058823529411764705,
+      "cost_estimates_ns": {
+        "compute": 47658269.7303772,
+        "lookup_including_hash": 3011907.9345703125,
+        "cache_write": 6780344.82421875,
+        "context_features": 10161.506271362305
+      },
+      "contexts_observed": 7,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.058823529411764705,
+      "last_expected_lookup_value_ns": 2869821.155323702,
+      "last_expected_admission_value_ns": 21957510.21369485
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 51649762.16583252,
+        "feature_extraction": 7740.044403076172,
+        "lookup_and_hash": 2365000.0,
+        "cache_write": 5998075.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 8,
+      "probe_coverage": 0.8,
+      "cache_hits": 0,
+      "cache_misses": 8,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 2,
+      "admissions": 8,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05555555555555555,
+      "cost_estimates_ns": {
+        "compute": 76712364.17312622,
+        "lookup_including_hash": 4250548.33984375,
+        "cache_write": 7740695.208740234,
+        "context_features": 13031.980895996094
+      },
+      "contexts_observed": 8,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.05555555555555555,
+      "last_expected_lookup_value_ns": 4609458.457268609,
+      "last_expected_admission_value_ns": 34986535.06266276
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 7,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 7,
+        "recompute_no_probe": 3
+      },
+      "estimated_costs_ns": {
+        "compute": 73014478.37791443,
+        "lookup": 2698041.4306640625,
+        "write": 8647607.543945312
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 0,
+      "cache_misses": 10,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 0,
+      "admissions": 10,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05,
+      "cost_estimates_ns": {
+        "compute": 65608533.49151611,
+        "lookup_including_hash": 2835266.619873047,
+        "cache_write": 7014033.428955078,
+        "context_features": 14245.304489135742
+      },
+      "contexts_observed": 10,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.05263157894736842,
+      "last_expected_lookup_value_ns": 3232795.3327379725,
+      "last_expected_admission_value_ns": 25109306.748657227
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 6,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 6,
+        "recompute_no_probe": 4
+      },
+      "estimated_costs_ns": {
+        "compute": 48925439.01062012,
+        "lookup": 2539290.72265625,
+        "write": 9390265.33203125
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "slight_change",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 50390466.526412964,
+        "feature_extraction": 8451.820373535156,
+        "lookup_and_hash": 4431450.0,
+        "cache_write": 8369925.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 3,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 3,
+        "recompute_no_probe": 7
+      },
+      "estimated_costs_ns": {
+        "compute": 105985757.02400208,
+        "feature_extraction": 17382.406997680664,
+        "lookup_and_hash": 3051206.25,
+        "cache_write": 8027775.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 8,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 8,
+        "recompute_no_probe": 2
+      },
+      "estimated_costs_ns": {
+        "compute": 94149765.54641724,
+        "lookup": 3766015.5151367188,
+        "write": 10136583.087158203
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 0,
+      "cache_misses": 10,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 0,
+      "admissions": 10,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05,
+      "cost_estimates_ns": {
+        "compute": 107058475.8178711,
+        "lookup_including_hash": 4230122.700881958,
+        "cache_write": 10557871.76322937,
+        "context_features": 17507.61375427246
+      },
+      "contexts_observed": 10,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.05263157894736842,
+      "last_expected_lookup_value_ns": 5654296.548622533,
+      "last_expected_admission_value_ns": 41131341.246795654
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 47653486.20681763,
+        "feature_extraction": 7717.597198486328,
+        "lookup_and_hash": 2575100.0,
+        "cache_write": 6415775.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 5,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 5,
+        "recompute_no_probe": 5
+      },
+      "estimated_costs_ns": {
+        "compute": 55630267.86231995,
+        "lookup": 2942805.078125,
+        "write": 10426902.734375
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 9,
+      "probe_coverage": 0.9,
+      "cache_hits": 0,
+      "cache_misses": 9,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 1,
+      "admissions": 9,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05263157894736842,
+      "cost_estimates_ns": {
+        "compute": 54262446.84448242,
+        "lookup_including_hash": 2501513.104248047,
+        "cache_write": 6803870.216369629,
+        "context_features": 12238.081741333008
+      },
+      "contexts_observed": 9,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.05263157894736842,
+      "last_expected_lookup_value_ns": 2816380.4803145556,
+      "last_expected_admission_value_ns": 21477775.167043585
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 7,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 7,
+        "recompute_no_probe": 3
+      },
+      "estimated_costs_ns": {
+        "compute": 52857093.73092651,
+        "lookup": 2530068.017578125,
+        "write": 6665422.2412109375
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 47568072.396469116,
+        "feature_extraction": 10023.84147644043,
+        "lookup_and_hash": 3195975.0,
+        "cache_write": 6315875.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 7,
+      "probe_coverage": 0.7,
+      "cache_hits": 0,
+      "cache_misses": 7,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 3,
+      "admissions": 7,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.058823529411764705,
+      "cost_estimates_ns": {
+        "compute": 49266933.411026,
+        "lookup_including_hash": 2676756.93359375,
+        "cache_write": 6062544.7021484375,
+        "context_features": 8722.41096496582
+      },
+      "contexts_observed": 7,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.058823529411764705,
+      "last_expected_lookup_value_ns": 2995620.267531451,
+      "last_expected_admission_value_ns": 22492815.705422793
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 47469759.381866455,
+        "feature_extraction": 6925.880813598633,
+        "lookup_and_hash": 2744025.0,
+        "cache_write": 5792725.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 8,
+      "probe_coverage": 0.8,
+      "cache_hits": 0,
+      "cache_misses": 8,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 2,
+      "admissions": 8,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.05555555555555555,
+      "cost_estimates_ns": {
+        "compute": 50681496.16661072,
+        "lookup_including_hash": 2576948.291015625,
+        "cache_write": 6033697.216796875,
+        "context_features": 10002.303695678711
+      },
+      "contexts_observed": 8,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.05555555555555555,
+      "last_expected_lookup_value_ns": 2704336.7530822754,
+      "last_expected_admission_value_ns": 20453881.6813151
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 5,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 5,
+        "recompute_no_probe": 5
+      },
+      "estimated_costs_ns": {
+        "compute": 44728510.61668396,
+        "lookup": 2503104.296875,
+        "write": 8489126.5625
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 7,
+      "probe_coverage": 0.7,
+      "cache_hits": 0,
+      "cache_misses": 7,
+      "cache_hit_rate_when_probed": 0.0,
+      "reuse_rate_over_all_requests": 0.0,
+      "no_probe_requests": 3,
+      "admissions": 7,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.058823529411764705,
+      "cost_estimates_ns": {
+        "compute": 46050635.21537781,
+        "lookup_including_hash": 2402585.4736328125,
+        "cache_write": 6426664.0380859375,
+        "context_features": 8808.203506469727
+      },
+      "contexts_observed": 7,
+      "last_decision": "recompute_no_probe",
+      "last_expected_hit_probability": 0.058823529411764705,
+      "last_expected_lookup_value_ns": 2729816.4874806125,
+      "last_expected_admission_value_ns": 20902693.61213235
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 0,
+      "misses": 7,
+      "hit_rate": 0.0,
+      "actions": {
+        "reuse": 0,
+        "recompute": 7,
+        "recompute_no_probe": 3
+      },
+      "estimated_costs_ns": {
+        "compute": 58957713.57841492,
+        "lookup": 2340178.0029296875,
+        "write": 7253768.26171875
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "unique",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 54832118.61419678,
+        "feature_extraction": 7776.349639892578,
+        "lookup_and_hash": 2824925.0,
+        "cache_write": 8239600.0
+      },
+      "contexts_observed": 10
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 47868578.704833984,
+        "feature_extraction": 10972.217178344727,
+        "lookup_and_hash": 3408025.0,
+        "cache_write": 7171825.0
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 4,
+      "misses": 6,
+      "hit_rate": 0.4,
+      "actions": {
+        "reuse": 4,
+        "recompute": 6,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 54220406.34765625,
+        "lookup": 2211316.1693573,
+        "write": 8316510.7421875
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 1,
+    "seed": 42,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 4,
+      "cache_misses": 6,
+      "cache_hit_rate_when_probed": 0.4,
+      "reuse_rate_over_all_requests": 0.4,
+      "no_probe_requests": 0,
+      "admissions": 6,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.25,
+      "cost_estimates_ns": {
+        "compute": 49212785.44921875,
+        "lookup_including_hash": 2250412.607574463,
+        "cache_write": 6833279.78515625,
+        "context_features": 12208.935546875
+      },
+      "contexts_observed": 6,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.2631578947368421,
+      "last_expected_lookup_value_ns": 12139328.227796052,
+      "last_expected_admission_value_ns": 93924745.68328857
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 49993357.49206543,
+        "feature_extraction": 7890.318298339844,
+        "lookup_and_hash": 2555025.0,
+        "cache_write": 9508225.0
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 4,
+      "misses": 6,
+      "hit_rate": 0.4,
+      "actions": {
+        "reuse": 4,
+        "recompute": 6,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 56906758.0078125,
+        "lookup": 2166447.0703125,
+        "write": 6329438.96484375
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 2,
+    "seed": 43,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 4,
+      "cache_misses": 6,
+      "cache_hit_rate_when_probed": 0.4,
+      "reuse_rate_over_all_requests": 0.4,
+      "no_probe_requests": 0,
+      "admissions": 6,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.25,
+      "cost_estimates_ns": {
+        "compute": 61515186.42578125,
+        "lookup_including_hash": 2141113.812637329,
+        "cache_write": 6841771.38671875,
+        "context_features": 13028.784561157227
+      },
+      "contexts_observed": 6,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.2631578947368421,
+      "last_expected_lookup_value_ns": 16581451.377467105,
+      "last_expected_admission_value_ns": 118748145.22628784
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 4,
+      "misses": 6,
+      "hit_rate": 0.4,
+      "actions": {
+        "reuse": 4,
+        "recompute": 6,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 65196326.85546875,
+        "lookup": 2429719.992828369,
+        "write": 8228509.5703125
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 53030243.839645386,
+        "feature_extraction": 10575.213241577148,
+        "lookup_and_hash": 2925400.0,
+        "cache_write": 10433200.0
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 3,
+    "seed": 44,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 4,
+      "cache_misses": 6,
+      "cache_hit_rate_when_probed": 0.4,
+      "reuse_rate_over_all_requests": 0.4,
+      "no_probe_requests": 0,
+      "admissions": 6,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.25,
+      "cost_estimates_ns": {
+        "compute": 79273682.421875,
+        "lookup_including_hash": 4960426.861190796,
+        "cache_write": 10466282.2265625,
+        "context_features": 13971.251678466797
+      },
+      "contexts_observed": 6,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.2631578947368421,
+      "last_expected_lookup_value_ns": 17963862.253289472,
+      "last_expected_admission_value_ns": 148626511.1213684
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 54911750.74234009,
+        "feature_extraction": 8391.337585449219,
+        "lookup_and_hash": 2648700.0,
+        "cache_write": 7559500.0
+      },
+      "contexts_observed": 6
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 4,
+      "cache_misses": 6,
+      "cache_hit_rate_when_probed": 0.4,
+      "reuse_rate_over_all_requests": 0.4,
+      "no_probe_requests": 0,
+      "admissions": 6,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.25,
+      "cost_estimates_ns": {
+        "compute": 62647402.734375,
+        "lookup_including_hash": 3043539.5683288574,
+        "cache_write": 7500904.1015625,
+        "context_features": 13742.049026489258
+      },
+      "contexts_observed": 6,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.2631578947368421,
+      "last_expected_lookup_value_ns": 16820281.66118421,
+      "last_expected_admission_value_ns": 119207726.33209229
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 4,
+    "seed": 45,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 4,
+      "misses": 6,
+      "hit_rate": 0.4,
+      "actions": {
+        "reuse": 4,
+        "recompute": 6,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 53716727.1484375,
+        "lookup": 2540022.5646972656,
+        "write": 7753525.09765625
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v3",
+    "diagnostics": {
+      "strategy": "ca_acs_v3",
+      "requests": 10,
+      "probes": 10,
+      "probe_coverage": 1.0,
+      "cache_hits": 4,
+      "cache_misses": 6,
+      "cache_hit_rate_when_probed": 0.4,
+      "reuse_rate_over_all_requests": 0.4,
+      "no_probe_requests": 0,
+      "admissions": 6,
+      "admission_skips": 0,
+      "global_hit_probability_estimate": 0.25,
+      "cost_estimates_ns": {
+        "compute": 56448933.984375,
+        "lookup_including_hash": 2138491.781616211,
+        "cache_write": 6522470.703125,
+        "context_features": 9566.336822509766
+      },
+      "contexts_observed": 6,
+      "last_decision": "recompute_and_admit",
+      "last_expected_hit_probability": 0.2631578947368421,
+      "last_expected_lookup_value_ns": 15978854.029605262,
+      "last_expected_admission_value_ns": 108620884.40551758
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "probability_adaptive_acs",
+    "diagnostics": {
+      "policy": "probability_adaptive_acs",
+      "requests": 10,
+      "hits": 4,
+      "misses": 6,
+      "hit_rate": 0.4,
+      "actions": {
+        "reuse": 4,
+        "recompute": 6,
+        "recompute_no_probe": 0
+      },
+      "estimated_costs_ns": {
+        "compute": 53972548.828125,
+        "lookup": 2372411.0820770264,
+        "write": 6845933.49609375
+      }
+    }
+  },
+  {
+    "computation": "expensive",
+    "scenario": "drift",
+    "repeat": 5,
+    "seed": 46,
+    "strategy": "ca_acs_v2",
+    "diagnostics": {
+      "policy": "ca_acs_v2",
+      "requests": 10,
+      "hits": 0,
+      "misses": 2,
+      "hit_rate": 0.0,
+      "actions": {
+        "recompute_after_miss": 2,
+        "recompute_no_probe": 8
+      },
+      "estimated_costs_ns": {
+        "compute": 52928082.51571655,
+        "feature_extraction": 7483.343887329102,
+        "lookup_and_hash": 3672625.0,
+        "cache_write": 9698300.0
+      },
+      "contexts_observed": 6
+    }
+  }
+]
