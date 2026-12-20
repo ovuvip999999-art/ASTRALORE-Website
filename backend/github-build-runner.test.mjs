@@ -19,6 +19,8 @@ const base = {
 test("maps supported build targets to fixed workflow and artifact names", () => {
   assert.equal(getSupportedBuildWorkflow("android").file, "astra-android-build.yml");
   assert.equal(getSupportedBuildWorkflow("android").artifact, "astra-android-apk");
+  assert.equal(getSupportedBuildWorkflow("node").file, "astra-node-build.yml");
+  assert.equal(getSupportedBuildWorkflow("node").artifact, "astra-node-build");
   assert.equal(getSupportedBuildWorkflow("unknown"), null);
 });
 
@@ -40,6 +42,17 @@ test("dispatches only the fixed Android workflow with the feature branch and pro
   });
 });
 
+test("dispatches Node projects to the dedicated isolated Node workflow", async () => {
+  let captured;
+  const result = await dispatchUniversalBuild({
+    ...base, target: "node", branch: "astra-project/user-node-test",
+    projectPath: "generated/node-api",
+    fetchImpl: async (url, init) => { captured = { url, init }; return response(204); }
+  });
+  assert.equal(result.workflow, "astra-node-build.yml");
+  assert.equal(result.expectedArtifact, "astra-node-build");
+  assert.equal(captured.url.endsWith("/actions/workflows/astra-node-build.yml/dispatches"), true);
+});
 test("rejects production branches, unsupported targets and unsafe project paths before network", async () => {
   let called = false;
   const fetchImpl = async () => { called = true; return response(204); };
