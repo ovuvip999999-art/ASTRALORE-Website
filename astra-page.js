@@ -2702,7 +2702,7 @@
       /\b(read-only|read only|diagnostic|inspect|branches|branch names|repository metadata|read the file)\b/i.test(message);
     const staticProjectIntent = !githubReadOnlyIntent &&
       /\b(create|make|build|generate|write)\b/i.test(message) &&
-      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
+      /\b(website|web site|webpage|web page|web app|web application|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
     if (staticProjectIntent) {
       const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
       const token = session?.data?.session?.access_token;
