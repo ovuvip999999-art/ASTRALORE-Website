@@ -132,6 +132,10 @@ export function createUniversalCreationPipeline({
         }
         const verification = await step("verify", () => verifyProject({ workspace, results, context }));
         if (!record(verification) || verification.ok !== true) {
+          // The adapter call completed, but semantic verification failed.
+          // Reflect that distinction in the trace instead of reporting verify: ok.
+          const verificationTrace = trace[trace.length - 1];
+          if (verificationTrace?.stage === "verify") verificationTrace.ok = false;
           throw new Error(typeof verification?.error === "string" ? verification.error : "Project verification did not pass.");
         }
         return { ok: true, stage: "complete", trace, results, verification };
