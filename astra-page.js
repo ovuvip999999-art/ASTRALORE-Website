@@ -491,9 +491,9 @@
                 const result = await statusResponse.json().catch(() => ({}));
                 if (!statusResponse.ok) throw new Error(result.error || "ASTRA could not read the build status.");
                 saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, runId: result.run?.id || null, htmlUrl: result.run?.htmlUrl || "", status: result.status || "running", conclusion: result.conclusion || null, verified: Boolean(result.verified && result.conclusion === "success") } });
-                if (result.status === "completed") {
+                if (result.status === "succeeded" || result.status === "failed") {
                   finished = true;
-                  if (result.conclusion !== "success" || !result.verified || !result.run?.id) {
+                  if (result.status !== "succeeded" || result.conclusion !== "success" || !result.verified || !result.run?.id) {
                     buildStatus.textContent = "Build finished: " + (result.conclusion || "unknown") + ". The artifact was not marked verified.";
                   } else {
                     buildStatus.textContent = "Build and tests passed. Preparing the verified project artifact…";
