@@ -147,6 +147,7 @@ export async function runAstraModel({
   const selectedModel = selectAstraModelForTask(env, taskProfile, model);
   const primary = readEndpoint(env, "ASTRA_LLM", "ASTRA primary");
   const secondary = readEndpoint(env, "ASTRA_LLM_FALLBACK", "ASTRA secondary");
+  if (primary && selectedModel !== model) primary.model = selectedModel;
   const endpoints = [primary, secondary].filter(Boolean);
   const errors = [];
 
