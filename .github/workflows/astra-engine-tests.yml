@@ -42,6 +42,7 @@ jobs:
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
           node --check backend/universal-project-target.mjs
+          node --check backend/node-project-service.mjs
           node --check backend/universal-android-project-service.mjs
           node --check backend/agent-runtime.mjs
           node --check backend/github-oauth.mjs
@@ -60,6 +61,7 @@ jobs:
             backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
             backend/universal-project-target.test.mjs \
+            backend/node-project-service.test.mjs \
             backend/github-project-commit.test.mjs \
             backend/github-build-runner.test.mjs \
             backend/universal-android-project-service.test.mjs \
