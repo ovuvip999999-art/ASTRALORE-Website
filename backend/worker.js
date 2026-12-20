@@ -3192,7 +3192,28 @@ export default {
     }
 
     const planExecution = await executeToolPlan(toolPlan, toolRegistry, {
-      permissionsForTool: toolId => pluginSettings.grantsByTool[toolId] || []
+      permissionsForTool: toolId => pluginSettings.grantsByTool[toolId] || [],
+      onStep: async stepEvent => {
+        const status = stepEvent.status === "started" ? "started" : stepEvent.status === "succeeded" ? "succeeded" : "failed";
+        const eventType = status === "started" ? "agent_plan_started" : status === "succeeded" ? "agent_plan_completed" : "agent_plan_failed";
+        try {
+          await recordAstraLiveOperation({
+            supabaseUrl: env.SUPABASE_URL,
+            serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+            userId: authenticatedUser.id,
+            eventType,
+            component: "chat_tools",
+            status,
+            details: {
+              intent: intentRoute.intent,
+              workflow: intentRoute.workflow,
+              actions: [{ id: stepEvent.tool, ok: status === "succeeded" }]
+            }
+          });
+        } catch (eventError) {
+          console.warn("ASTRA chat tool progress event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+        }
+      }
     });
     const webSearchCall = planExecution.results?.find(result => result.tool === "web_search");
     const localToolContext = (planExecution.results || [])
