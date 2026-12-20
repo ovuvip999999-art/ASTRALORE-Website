@@ -149,7 +149,8 @@ export function validateToolPlan(plan, registry) {
  */
 export async function executeToolPlan(plan, registry, {
   permissions = [],
-  permissionsForTool
+  permissionsForTool,
+  onStep = null
 } = {}) {
   const validated = validateToolPlan(plan, registry);
   if (!validated.ok) return validated;
@@ -162,6 +163,9 @@ export async function executeToolPlan(plan, registry, {
       results.push({ tool: step.tool, ok: false, error: "A previous tool result could not be safely handed to this step." });
       break;
     }
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, tool: step.tool, status: "started" }); } catch {}
+    }
     const toolPermissions = typeof permissionsForTool === "function"
       ? permissionsForTool(step.tool)
       : permissions;
@@ -169,6 +173,9 @@ export async function executeToolPlan(plan, registry, {
       permissions: Array.isArray(toolPermissions) ? toolPermissions : []
     });
     results.push({ tool: step.tool, ...result });
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, tool: step.tool, status: result.ok ? "succeeded" : "failed" }); } catch {}
+    }
     if (!result.ok) break;
   }
   return { ok: results.every(result => result.ok), results };
