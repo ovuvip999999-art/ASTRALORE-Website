@@ -353,8 +353,14 @@
     const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
     if (nativeAvailable && typeof window.AstraNativeVoice.speak === "function") {
       try {
+        let nativeConfirmed = false;
+        const fallbackToBrowser = () => {
+          if (nativeConfirmed || !voiceConversation) return;
+          nativeConfirmed = true;
+          speakWithBrowser(spoken, speechPreferences);
+        };
         setButton("ASTRA IS SPEAKING", true);
-        setStatus("ASTRA IS SPEAKING");
+        setStatus("ASTRA IS CONNECTING");
         if (typeof window.AstraNativeVoice.setSpeechParameters === "function") {
           window.AstraNativeVoice.setSpeechParameters(speechPreferences.speechRate ?? 0.97, speechPreferences.speechPitch ?? 0.94);
         }
@@ -363,7 +369,22 @@
         }
         applyResponseLanguage();
         const nativeResult = window.AstraNativeVoice.speak(spoken.slice(0, 12000));
-        if (nativeResult && typeof nativeResult.catch === "function") nativeResult.catch(() => speakWithBrowser(spoken, speechPreferences));
+        if (nativeResult && typeof nativeResult.then === "function") {
+          nativeResult.catch(fallbackToBrowser);
+        } else {
+          // Some Android bridges return void even when the native TTS engine
+          // silently fails. Give its status event a short chance to confirm
+          // playback, then use browser speech rather than leaving the call mute.
+          window.setTimeout(fallbackToBrowser, 1800);
+        }
+        const confirmNativePlayback = event => {
+          if (/ASTRA IS SPEAKING/i.test(String(event.detail?.message || ""))) {
+            nativeConfirmed = true;
+            document.removeEventListener("astra:native-voice-status", confirmNativePlayback);
+          }
+        };
+        document.addEventListener("astra:native-voice-status", confirmNativePlayback);
+        window.setTimeout(() => document.removeEventListener("astra:native-voice-status", confirmNativePlayback), 5000);
         return;
       } catch (error) {
         console.warn("ASTRA native speech failed; using browser speech", error);
