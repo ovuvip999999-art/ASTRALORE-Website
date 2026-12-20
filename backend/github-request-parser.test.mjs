@@ -32,3 +32,19 @@ test("rejects invalid explicit branch refs instead of silently dropping them", (
     "Read backend/worker.js from owner/repo on branch feature//bad"
   ), null);
 });
+
+
+test("extracts repository and branch from multi-file inspection requests without mistaking file paths for repositories", async () => {
+  const { parseExplicitGitHubRepositoryContext } = await import("./github-request-parser.mjs");
+  assert.deepEqual(parseExplicitGitHubRepositoryContext(
+    "Inspect backend/intent-router.mjs and backend/intent-router.test.mjs in ovuvip999999-art/ASTRALORE-Website, branch preview/astra-neural-core-integration-2026-12-20. Explain the routing."
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    ref: "preview/astra-neural-core-integration-2026-12-20"
+  });
+});
+
+test("does not treat a source path as a repository context", async () => {
+  const { parseExplicitGitHubRepositoryContext } = await import("./github-request-parser.mjs");
+  assert.equal(parseExplicitGitHubRepositoryContext("Inspect backend/intent-router.mjs and backend/intent-router.test.mjs"), null);
+});
