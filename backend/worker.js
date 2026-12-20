@@ -39,7 +39,7 @@ import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 import { classifyAstraIntent } from "./intent-router.mjs";
-import { parseExplicitGitHubFileRead, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
+import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -1898,7 +1898,8 @@ export default {
       try { const raw = await request.text(); if (raw.length > 18000) return json({ handled: true, reply: "That request is too long to turn into an action." }, 413, origin); body = JSON.parse(raw); }
       catch { return json({ handled: true, reply: "ASTRA could not read that action request. Please try again." }, 400, origin); }
       const message = typeof body.message === "string" ? body.message.trim().slice(0, 8000) : "";
-      const explicitGitHubFileRead = parseExplicitGitHubFileRead(message);
+      const explicitGitHubFileReads = parseExplicitGitHubFileReads(message);
+      const explicitGitHubFileRead = explicitGitHubFileReads ? null : parseExplicitGitHubFileRead(message);
       const explicitGitHubRepository = parseExplicitGitHubRepositoryContext(message);
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,3200)).join("\n").slice(-9000);
@@ -1977,9 +1978,11 @@ export default {
         const explicitBranchRef = explicitBranchMatch?.[1]?.trim() || "";
         const repositoryReadAction = registry.describe().find(action => action.id === "github_get_repository");
         const fileReadAction = registry.describe().find(action => action.id === "github_read_file");
-        const deterministicFileReadPlan = explicitGitHubFileRead && fileReadAction
-          ? { steps: [{ action: "github_read_file", input: explicitGitHubFileRead }] }
-          : null;
+        const deterministicFileReadPlan = explicitGitHubFileReads && fileReadAction
+          ? { steps: explicitGitHubFileReads.files.map(input => ({ action: "github_read_file", input })) }
+          : explicitGitHubFileRead && fileReadAction
+            ? { steps: [{ action: "github_read_file", input: explicitGitHubFileRead }] }
+            : null;
         const deterministicRepositoryPlan = repositoryInspection && repositoryMatch && repositoryReadAction
           ? { steps: [{ action: "github_get_repository", input: { repositoryFullName: repositoryMatch[1] } }] }
           : null;
