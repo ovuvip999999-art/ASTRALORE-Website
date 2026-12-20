@@ -56,6 +56,22 @@ test("reads repository metadata, verified branch names, and bounded UTF-8 file c
  assert.equal(file.content,"hey");
  await assert.rejects(()=>readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",fetchImpl:async()=>response({})}),/path is invalid/i);
 });
+test("reads source files larger than 5 KB within the bounded 10 KB limit",async()=>{
+ const source="export const source = \""+("x".repeat(6000))+"\";";
+ const file=await readGitHubFile({
+  accessToken:token,repositoryFullName:"owner/private",path:"backend/intent-router.mjs",
+  ref:"preview/astra-neural-core-integration-2026-12-20",
+  fetchImpl:async url=>{
+   const parsed=new URL(String(url));
+   assert.equal(parsed.searchParams.get("ref"),"preview/astra-neural-core-integration-2026-12-20");
+   return response({type:"file",sha:"d".repeat(40),size:source.length,content:btoa(source),html_url:"https://github.com/owner/private/blob/preview/backend/intent-router.mjs"});
+  }
+ });
+ assert.equal(file.content,source);
+ assert.ok(file.size>5000);
+ assert.ok(file.size<=10000);
+});
+
 test("paginates repository branches in bounded pages",async()=>{
  const calls=[];
  const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",branchPage:2,fetchImpl:async url=>{calls.push(String(url));const parsed=new URL(String(url));return parsed.pathname.endsWith("/branches")?response([{name:"feature/21"},{name:"feature/22"}]):response({full_name:"owner/project",private:false,default_branch:"main"});}});
