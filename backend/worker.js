@@ -2145,7 +2145,8 @@ export default {
         const failedStep = Array.isArray(result.results) ? result.results.find(item => item && item.ok === false) : null;
         const stepDiagnostic = failedStep?.diagnostic && typeof failedStep.diagnostic.code === "string"
           ? { stage: "execute_plan", code: failedStep.diagnostic.code,
-              ...(Number.isInteger(failedStep.diagnostic.httpStatus) ? { httpStatus: failedStep.diagnostic.httpStatus } : {}) }
+              ...(Number.isInteger(failedStep.diagnostic.httpStatus) ? { httpStatus: failedStep.diagnostic.httpStatus } : {}),
+              ...(failedStep.diagnostic.provider && typeof failedStep.diagnostic.provider === "object" ? { provider: failedStep.diagnostic.provider } : {}) }
           : { stage: "execute_plan", code: "AGENT_ACTION_FAILED" };
         return json({
           ...result,
