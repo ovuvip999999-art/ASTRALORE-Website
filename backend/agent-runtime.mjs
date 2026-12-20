@@ -181,7 +181,9 @@ export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
     } catch (error) {
       const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_ACTION_FAILED";
       const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
-      return { ok: false, error: "Agent action failed or timed out.", diagnostic: { code, ...(httpStatus ? { httpStatus } : {}) } };
+      const provider = error?.githubDiagnostics && typeof error.githubDiagnostics === "object" ? error.githubDiagnostics : null;
+      const safeProvider = provider ? Object.fromEntries(["endpoint","responseHost","bodyType","message","htmlTitle","htmlText","requestId"].filter(key => typeof provider[key] === "string" && provider[key].length > 0).map(key => [key, provider[key].slice(0, 180)])) : null;
+      return { ok: false, error: "Agent action failed or timed out.", diagnostic: { code, ...(httpStatus ? { httpStatus } : {}), ...(safeProvider && Object.keys(safeProvider).length ? { provider: safeProvider } : {}) } };
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
     }
