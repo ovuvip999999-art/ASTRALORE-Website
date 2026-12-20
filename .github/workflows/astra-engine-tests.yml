@@ -50,6 +50,7 @@ jobs:
           node --check backend/agent-tool-adapter.mjs
           node --check backend/tool-planner.mjs
           node --check backend/intent-router.mjs
+          node --check backend/github-request-parser.mjs
           node --check backend/live-operations.mjs
           node --check backend/zip-apk-extract.mjs
       - name: Run universal creation and agent orchestration tests
@@ -78,5 +79,6 @@ jobs:
             backend/plugin-management.test.mjs \
             backend/google-agent-adapter.test.mjs \
             backend/github-agent-adapter.test.mjs \
-            backend/github-oauth.test.mjs
+            backend/github-oauth.test.mjs \
+            backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
