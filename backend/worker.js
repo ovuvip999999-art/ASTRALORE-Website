@@ -20,7 +20,7 @@ import { consumeAstraAiCapacity, ASTRA_AI_CAPACITY_LIMITS } from "./ai-request-g
 import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runNovaCommand } from "./nova-acs011.js";
-import { getAstraModelProviderStatus, hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
@@ -1113,22 +1113,49 @@ export default {
         /^https:\/\//i.test(env.SUPABASE_URL) &&
         typeof env?.SUPABASE_ANON_KEY === "string" &&
         env.SUPABASE_ANON_KEY.length > 10;
+      const providerHealth = await probeAstraModelProviders(env);
+      let databaseHealth = { state: "not-configured" };
+      if (supabaseConfigured) {
+        try {
+          const databaseUrl = String(env.SUPABASE_URL).replace(/\/+$/, "") + "/rest/v1/";
+          const databaseResponse = await fetch(databaseUrl, {
+            method: "GET",
+            headers: {
+              apikey: env.SUPABASE_ANON_KEY,
+              Authorization: authorization,
+              Accept: "application/openapi+json"
+            },
+            redirect: "manual",
+            signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(3500) : undefined
+          });
+          databaseHealth = {
+            state: databaseResponse.ok ? "reachable" : databaseResponse.status === 401 || databaseResponse.status === 403 ? "permission-error" : "unavailable",
+            httpStatus: databaseResponse.status
+          };
+        } catch (error) {
+          databaseHealth = { state: error?.name === "TimeoutError" ? "timeout" : "unreachable" };
+        }
+      }
       return json({
-        apiVersion: "astra-neural-core-diagnostics-v1",
+        apiVersion: "astra-neural-core-diagnostics-v2",
         checkedAt: new Date().toISOString(),
-        scope: "configuration-only; live services not probed",
+        scope: "live reachability checks; no model inference or queue mutation",
         providers: getAstraModelProviderStatus(env),
+        providerHealth,
+        databaseHealth,
         capacityProtection: {
           state: supabaseConfigured ? "configured-not-probed" : "not-configured",
           limits: ASTRA_AI_CAPACITY_LIMITS
         },
         inferenceQueue: {
-          state: supabaseConfigured ? "configured-not-probed" : "not-configured",
+          state: supabaseConfigured ? "configured-not-independently-probed" : "not-configured",
           limits: ASTRA_AI_INFERENCE_QUEUE
         },
         notes: [
-          "Provider circuit state is local to this Worker isolate.",
-          "Capacity and queue states describe configuration only; database and queue health were not probed.",
+          "Private provider checks use HEAD only; no prompts, tokens, or API credentials are sent.",
+          "Workers AI is configuration-only; no billable inference health probe is run.",
+          "Database check verifies authenticated REST API reachability only.",
+          "Queue RPC health is not independently probed; no queue slot is acquired or modified.",
           "No prompts, responses, endpoint URLs, or credentials are returned."
         ]
       }, 200, origin);
