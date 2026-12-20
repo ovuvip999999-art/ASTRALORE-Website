@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#100b20">
+  <title>ASTRA Software Builder</title>
+  <link rel="stylesheet" href="software-builder.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="astra-config.js"></script>
+  <script type="module" src="software-builder.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="index.html"><span class="mark">✦</span> ASTRALORE <span class="muted">/ ASTRA BUILDER</span></a>
+    <a class="back" href="website-studio.html">Website Studio ↗</a>
+  </header>
+  <main class="shell">
+    <section class="intro">
+      <p class="eyebrow">ASTRA SOFTWARE BUILDER · MILESTONE 1</p>
+      <h1>Build real Node.js projects.</h1>
+      <p>Describe the application. ASTRA will generate a multi-file project, validate its manifest, and prepare an isolated build. Nothing is committed or executed until you approve it.</p>
+    </section>
+    <section class="panel">
+      <label for="project-request">What should ASTRA build?</label>
+      <textarea id="project-request" rows="5" maxlength="2000" placeholder="Example: Build a task manager API with Express, CRUD endpoints, input validation, and automated tests."></textarea>
+      <div class="actions">
+        <button id="generate" class="primary">Generate project proposal</button>
+        <span id="status" role="status" aria-live="polite">Sign in to ASTRA before generating a project.</span>
+      </div>
+    </section>
+    <section id="proposal" class="panel hidden" aria-live="polite">
+      <div class="section-head">
+        <div><p class="eyebrow">PROJECT PROPOSAL</p><h2 id="project-name">Project</h2></div>
+        <span id="file-count" class="count"></span>
+      </div>
+      <p id="proposal-summary" class="muted"></p>
+      <div id="files" class="files"></div>
+      <div class="approval">
+        <p>Review the generated file list. Approval commits these exact files to a new feature branch and starts an isolated GitHub Actions build. It does not deploy the application.</p>
+        <button id="approve-build" class="primary">Approve &amp; start isolated build</button>
+      </div>
+    </section>
+    <section id="build-panel" class="panel hidden" aria-live="polite">
+      <div class="section-head">
+        <div><p class="eyebrow">ISOLATED BUILD</p><h2 id="build-status">Waiting</h2></div>
+        <button id="refresh-status" class="secondary">Refresh status</button>
+      </div>
+      <p id="build-message" class="muted"></p>
+      <p id="build-branch" class="small"></p>
+      <a id="actions-link" class="external hidden" target="_blank" rel="noopener noreferrer">Open GitHub Actions run ↗</a>
+      <div class="download-row">
+        <button id="download-artifact" class="primary hidden">Download build artifact ZIP</button>
+        <span id="checksum" class="small"></span>
+      </div>
+    </section>
+    <section class="footnote">
+      <strong>Safety and limits</strong>
+      <ul>
+        <li>Generated projects are limited to 40 files and 250 KB of source.</li>
+        <li>Only allowlisted build and test commands are accepted.</li>
+        <li>Dependency lifecycle scripts are disabled during installation.</li>
+        <li>Builds run on temporary GitHub-hosted runners with read-only repository permissions and no deployment secrets.</li>
+        <li>This first milestone builds and tests Node.js projects; it does not host a live server.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>
