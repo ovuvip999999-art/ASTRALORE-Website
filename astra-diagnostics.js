@@ -108,7 +108,7 @@
         const queueLimits = queue.limits || {};
         row("INFERENCE QUEUE", human(queue.state), "Queue RPC is not independently probed to avoid acquiring or changing a slot. Limits: " + Number(queueLimits.concurrentSlots || 0) + " concurrent slots · " + Number(queueLimits.maximumWaiting || 0) + " waiting · " + Number(queueLimits.maximumQueuedPerAccount || 0) + " queued/account.");
         const checked = data.checkedAt ? new Date(data.checkedAt) : null;
-        summary.textContent = "Configuration snapshot · " + (checked && !Number.isNaN(checked.getTime()) ? checked.toLocaleString() : "timestamp unavailable") + " · " + String(data.scope || "safe status");
+        summary.textContent = "Neural Core check · " + (checked && !Number.isNaN(checked.getTime()) ? checked.toLocaleString() : "timestamp unavailable") + " · " + String(data.scope || "safe status");
       } catch (error) {
         summary.textContent = String(error?.message || "Could not load diagnostics.");
       } finally {
