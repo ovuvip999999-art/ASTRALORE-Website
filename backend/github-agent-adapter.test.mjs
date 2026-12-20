@@ -20,6 +20,15 @@ test("validates repository names, file paths and bounded issue input",()=>{
  assert.equal(registry.validate("github_create_issue",{repositoryFullName:"owner/repo",title:"bad\ntitle"}).ok,false);
  assert.equal(registry.validate("github_comment_issue",{repositoryFullName:"owner/repo",issueNumber:0,body:"hello"}).ok,false);
 });
+test("bounds repository detail branch pages to twenty entries",()=>{
+ const registry=createAgentActionRegistry(),h=handlers();
+ registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_get_repository"])});
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo"}).ok,true);
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",branchPage:2}).ok,true);
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",branchPage:101}).ok,false);
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",branchPage:1.5}).ok,false);
+});
+
 test("requires declared write permissions for GitHub mutations",()=>{
  const registry=createAgentActionRegistry(),h=handlers();registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_create_issue"])});
  const action=registry.describe({includeDisabled:true}).find(x=>x.id==="github_create_issue");
