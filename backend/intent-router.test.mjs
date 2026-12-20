@@ -59,3 +59,24 @@ test("image creation is routed only when the user explicitly asks to create an i
   assert.equal(classifyAstraIntent("Create an image of a red panda").intent, "image_creation");
   assert.equal(classifyAstraIntent("Explain how image compression works").intent, "chat");
 });
+
+test("routes repository coding-agent diagnosis to coding before generic research", () => {
+  const result = classifyAstraIntent(
+    "Investigate why github_read_file fails with AGENT_ACTION_FAILED; inspect the action adapter, runtime dispatch, and tests."
+  );
+  assert.equal(result.intent, "code_help");
+  assert.equal(result.workflow, "coding");
+  assert.deepEqual(result.agents, ["coding", "testing"]);
+});
+
+test("keeps ordinary GitHub file reads in the connected-app workflow", () => {
+  const result = classifyAstraIntent("Read backend/worker.js from my GitHub repository");
+  assert.equal(result.intent, "connected_app");
+  assert.equal(result.workflow, "connected_app");
+});
+
+test("keeps ordinary GitHub issue creation approval-gated", () => {
+  const result = classifyAstraIntent("Create a GitHub issue in my repository");
+  assert.equal(result.intent, "connected_app");
+  assert.equal(result.approval, "explicit_per_action");
+});
