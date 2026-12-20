@@ -2387,7 +2387,28 @@ export default {
           permissionsForAction: actionId => preferenceMap.get(actionId)?.granted_permissions || pluginSettings.grantsByTool[actionId] || [],
           approvalForStep: approvalContext.approvalForStep,
           verifyApproval: approvalContext.verifyApproval,
-          idempotencyKeyForStep: approvalContext.idempotencyKeyForStep
+          idempotencyKeyForStep: approvalContext.idempotencyKeyForStep,
+          onStep: async stepEvent => {
+            const status = stepEvent.status === "started" ? "started" : stepEvent.status === "succeeded" ? "succeeded" : "failed";
+            const eventType = status === "started" ? "agent_plan_started" : status === "succeeded" ? "agent_plan_completed" : "agent_plan_failed";
+            try {
+              await recordAstraLiveOperation({
+                supabaseUrl: env.SUPABASE_URL,
+                serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+                userId: user.id,
+                eventType,
+                component: "agent_runtime",
+                status,
+                details: {
+                  intent: selectedIntentRoute.intent,
+                  workflow: selectedIntentRoute.workflow,
+                  actions: [{ id: stepEvent.action, ok: status === "succeeded" }]
+                }
+              });
+            } catch (eventError) {
+              console.warn("ASTRA per-step progress event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+            }
+          }
         });
         const failedStep = Array.isArray(result.results) ? result.results.find(item => item && item.ok === false) : null;
         try {
