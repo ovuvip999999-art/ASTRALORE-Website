@@ -131,9 +131,9 @@
 
   function isExplicitNodeBuildRequest(message) {
     const value = String(message || "").trim();
-    return /\\b(?:build|create|generate|make|develop)\\b/i.test(value) &&
-      /\\b(?:node(?:\\.js)?|javascript\\s+(?:app|application|project)|server[- ]side\\s+app|cli\\s+app)\\b/i.test(value) &&
-      !/\\b(?:how\\s+to|what\\s+is|explain|teach\\s+me|example\\s+of)\\b/i.test(value);
+    return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
+      /\b(?:node(?:\.js)?|javascript\s+(?:app|application|project)|server[- ]side\s+app|cli\s+app)\b/i.test(value) &&
+      !/\b(?:how\s+to|what\s+is|explain|teach\s+me|example\s+of)\b/i.test(value);
   }
 
   async function createNodeProjectInChat(message, onStage) {
@@ -141,7 +141,7 @@
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before creating a software project.");
     onStage?.("Planning the Node.js project", "active");
-    const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/create-project", {
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
       body: JSON.stringify({ message })
