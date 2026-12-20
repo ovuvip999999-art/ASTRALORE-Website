@@ -246,6 +246,7 @@ test("preserves safe provider diagnostics when an action handler fails", async (
       const error = new Error("GitHub rejected workflow dispatch.");
       error.code = "GITHUB_ACTIONS_PERMISSION_REQUIRED";
       error.httpStatus = 403;
+      error.githubDiagnostics = { endpoint: "GET /repos", responseHost: "api.github.com", bodyType: "json_error_message", message: "Not Found", ignored: "do-not-expose" };
       throw error;
     }
   });
@@ -259,7 +260,8 @@ test("preserves safe provider diagnostics when an action handler fails", async (
   assert.equal(result.ok, false);
   assert.deepEqual(result.diagnostic, {
     code: "GITHUB_ACTIONS_PERMISSION_REQUIRED",
-    httpStatus: 403
+    httpStatus: 403,
+    provider: { endpoint: "GET /repos", responseHost: "api.github.com", bodyType: "json_error_message", message: "Not Found" }
   });
 });
 
