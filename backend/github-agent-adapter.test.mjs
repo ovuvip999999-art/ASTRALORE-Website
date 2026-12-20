@@ -29,6 +29,13 @@ test("bounds repository detail branch pages to twenty entries",()=>{
  assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",branchPage:1.5}).ok,false);
 });
 
+test("accepts a specific branch ref for verified repository inventory",()=>{
+ const registry=createAgentActionRegistry(),h=handlers();
+ registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_get_repository"])});
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",ref:"feature/astra-core"}).ok,true);
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",ref:"bad ref"}).ok,false);
+ assert.equal(registry.validate("github_get_repository",{repositoryFullName:"owner/repo",ref:"../main"}).ok,false);
+});
 test("requires declared write permissions for GitHub mutations",()=>{
  const registry=createAgentActionRegistry(),h=handlers();registerGitHubAgentActions(registry,{handlers:h,enabledActions:new Set(["github_create_issue"])});
  const action=registry.describe({includeDisabled:true}).find(x=>x.id==="github_create_issue");
