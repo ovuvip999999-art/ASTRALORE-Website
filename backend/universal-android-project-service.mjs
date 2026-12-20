@@ -185,7 +185,7 @@ export function normalizeAndroidNavigationIdReferences(files) {
       const candidates = idByLabel.get(screen);
       if (candidates?.size === 1) {
         const replacement = [...candidates][0];
-        content = content.replace(new RegExp("R\\.id\\." + missingId + "\b", "g"), "R.id." + replacement);
+        content = content.replace(new RegExp("R\\.id\\." + missingId + "\\b", "g"), "R.id." + replacement);
       }
     }
     return { ...file, content };
