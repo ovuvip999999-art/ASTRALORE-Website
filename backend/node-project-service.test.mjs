@@ -29,7 +29,7 @@ test("rejects lifecycle hooks and arbitrary package scripts", () => {
   }
 });
 test("rejects mutable and non-registry dependency references", () => {
-  for (const version of ["*", "latest", "github:owner/repo", "https://example.invalid/pkg.tgz"]) {
+  for (const version of ["*", "latest", "^4.21.2", "~4.21.2", "github:owner/repo", "https://example.invalid/pkg.tgz"]) {
     const files = valid.files.map(file => file.path === "package.json" ? { ...file, content: JSON.stringify({ name: "astra-demo", version: "1.0.0", dependencies: { sample: version } }) } : file);
     assert.equal(validateNodeProjectFiles({ files }).ok, false);
   }
