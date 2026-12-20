@@ -2932,20 +2932,47 @@
     const typing = addMessage("Connecting to ASTRA…", "bot");
     typing.classList.add("astra-message-loading");
     const activityPanel = document.createElement("div");
-    activityPanel.className = "astra-activity-panel";
+    activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
-    activityPanel.textContent = "Connecting to ASTRA";
+    const workHeading = document.createElement("strong");
+    workHeading.textContent = "ASTRA IS WORKING";
+    const workList = document.createElement("ol");
+    workList.className = "astra-live-work-steps";
+    const workRows = new Map();
+    const addWorkStep = (id, label, state = "active") => {
+      let row = workRows.get(id);
+      if (!row) {
+        row = document.createElement("li");
+        row.dataset.step = id;
+        const name = document.createElement("span");
+        name.textContent = label;
+        const marker = document.createElement("small");
+        row.append(name, marker);
+        workList.appendChild(row);
+        workRows.set(id, { row, marker });
+      }
+      row.dataset.state = state;
+      workRows.get(id).marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      return row;
+    };
+    addWorkStep("understanding", "Understanding your request", "completed");
+    addWorkStep("context", "Checking conversation context and available tools", "active");
+    activityPanel.append(workHeading, workList);
+    const toolActivityList = document.createElement("div");
+    toolActivityList.className = "astra-live-work-tools";
     typing.appendChild(activityPanel);
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
-      activityPanel.replaceChildren();
+      addWorkStep("context", "Checking conversation context and available tools", "completed");
+      toolActivityList.replaceChildren();
       const heading = document.createElement("strong");
-      heading.textContent = "ACTIVITY";
-      activityPanel.appendChild(heading);
+      heading.textContent = "TOOLS ACTUALLY USED";
+      toolActivityList.appendChild(heading);
       if (!Array.isArray(items) || !items.length) {
         const line = document.createElement("div");
         line.textContent = "No external tools used for this answer.";
         activityPanel.appendChild(line);
+        activityPanel.appendChild(toolActivityList);
         return;
       }
       items.forEach(item => {
@@ -3019,11 +3046,20 @@
           link.textContent = String(source.title || "Source").slice(0, 180) + (source.provider ? " · " + String(source.provider).slice(0, 40) : "");
           row.appendChild(link);
         });
-        activityPanel.appendChild(row);
+        toolActivityList.appendChild(row);
       });
+      activityPanel.appendChild(toolActivityList);
     };
     const setActivityPhase = message => {
-      activityPanel.textContent = message;
+      if (/Generating response/i.test(message)) {
+        addWorkStep("context", "Checking conversation context and available tools", "completed");
+        addWorkStep("response", "Generating ASTRA's response", "active");
+      } else if (/Response received/i.test(message)) {
+        for (const [id, entry] of workRows) {
+          entry.row.dataset.state = "completed";
+          entry.marker.textContent = "DONE";
+        }
+      }
     };
 
     // These values are also needed by the catch handler. Keep them in the
