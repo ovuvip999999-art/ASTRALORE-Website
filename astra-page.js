@@ -2770,7 +2770,13 @@
               ...(branches.length?branches:["  (No branch names returned.)"]),
               "More branches available: "+(output.hasMoreBranches===true?"yes":"no"),
               ...(output.hasMoreBranches===true?["Next page: "+String((Number.isInteger(output.branchPage)?output.branchPage:1)+1)]:[]),
-              "Branch listing available: "+(output.branchListingAvailable===false?"no":"yes")
+              "Branch listing available: "+(output.branchListingAvailable===false?"no":"yes"),
+              ...(output.ref?["Requested branch: "+String(output.ref),"Exact branch verified: "+(output.refVerified===true?"yes":"no")]:[]),
+              ...(output.ref?["Recursive file inventory: "+(output.treeAvailable===true?"available":"unavailable")]:[]),
+              ...(output.ref&&output.treeAvailable===true?[
+                "Tracked files"+(output.treeTruncated===true?" (first 40; inventory truncated)":"")+":",
+                ...(Array.isArray(output.filePaths)&&output.filePaths.length?output.filePaths.slice(0,40).map(path=>"  - "+String(path).slice(0,180)):["  (No tracked file paths returned.)"])
+              ]:output.ref?["File inventory could not be retrieved for this branch."]:[])
             ];
             contextEntries.push(details.join("\n"));
           }
