@@ -2739,7 +2739,7 @@
     });
     content.appendChild(card);
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
-    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(async result=>{
+    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card,message:proposal.message}).then(async result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");
       if(!result){p.textContent="Cancelled. No connected-app action was executed.";removeAstraActionProposal(archiveId);}
       else if(result.ok){p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";removeAstraActionProposal(archiveId);}
@@ -3109,6 +3109,7 @@
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
       if(data.actionProposal) {
         const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
+        data.actionProposal.message=String(message||"").slice(0,8000);
         saveAstraActionProposal(actionProposalId,data.actionProposal);
         renderChatActionProposal(answerBubble,data.actionProposal,actionProposalId);
       }
