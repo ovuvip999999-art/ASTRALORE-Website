@@ -39,7 +39,7 @@ import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 import { classifyAstraIntent } from "./intent-router.mjs";
-import { parseExplicitGitHubFileRead } from "./github-request-parser.mjs";
+import { parseExplicitGitHubFileRead, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
 
 const ALLOWED_ORIGINS = new Set([
@@ -1899,6 +1899,7 @@ export default {
       catch { return json({ handled: true, reply: "ASTRA could not read that action request. Please try again." }, 400, origin); }
       const message = typeof body.message === "string" ? body.message.trim().slice(0, 8000) : "";
       const explicitGitHubFileRead = parseExplicitGitHubFileRead(message);
+      const explicitGitHubRepository = parseExplicitGitHubRepositoryContext(message);
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,3200)).join("\n").slice(-9000);
       const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
@@ -1996,7 +1997,7 @@ export default {
           : null;
         const deterministicCodingPlan = codingRepositoryAction
           ? { steps: [{ action: codingRepositoryAction.id, input: repositoryMatch
-              ? { repositoryFullName: repositoryMatch[1] }
+              ? { repositoryFullName: repositoryMatch[1], ...(explicitGitHubRepository?.ref ? { ref: explicitGitHubRepository.ref } : {}) }
               : { perPage: 20 } }] }
           : null;
         const deterministicPlan = deterministicFileReadPlan || deterministicRepositoryInspectionPlan || deterministicCodingPlan || deterministicRepositoryPlan || createDeterministicGitHubIssuePlan(message, registry);
