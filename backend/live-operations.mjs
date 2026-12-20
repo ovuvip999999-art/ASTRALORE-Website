@@ -8,7 +8,7 @@ const MAX_DETAILS_BYTES = 2048;
 
 function safeString(value, max = 120) {
   return typeof value === "string"
-    ? value.replace(/[\\x00-\\x1f\\x7f]/g, " ").trim().slice(0, max)
+    ? value.replace(/[\x00-\x1f\x7f]/g, " ").trim().slice(0, max)
     : "";
 }
 
@@ -41,8 +41,8 @@ function serviceHeaders(key, extra = {}) {
 }
 
 function validateConfig({ supabaseUrl, serviceRoleKey, userId }) {
-  const base = typeof supabaseUrl === "string" ? supabaseUrl.replace(/\\/+$/, "") : "";
-  if (!/^https:\\/\\//i.test(base) || typeof serviceRoleKey !== "string" ||
+  const base = typeof supabaseUrl === "string" ? supabaseUrl.replace(/\/+$/, "") : "";
+  if (!/^https:\/\//i.test(base) || typeof serviceRoleKey !== "string" ||
       serviceRoleKey.length < 32 || typeof userId !== "string" ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId)) {
     throw new Error("Live Operations storage is not configured.");
