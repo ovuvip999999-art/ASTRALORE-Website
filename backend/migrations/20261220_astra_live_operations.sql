@@ -34,7 +34,7 @@ returns trigger
 language plpgsql
 security definer
 set search_path = ''
-as $
+as $$
 begin
   delete from public.astra_live_operations_events
   where id in (
