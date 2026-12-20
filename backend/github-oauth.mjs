@@ -15,10 +15,12 @@ export async function getGitHubRepository({accessToken,repositoryFullName,fetchI
   const selectedRef=typeof ref==="string"&&ref.trim()?safeText(ref.trim(),240):"";
   if(selectedRef){
     if(!validGitRef(selectedRef))throw new Error("The requested GitHub branch name is invalid.");
-    await fetchImpl(endpoint+"/branches/"+encodeURIComponent(selectedRef),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches/{branch}"));
+    const branchInfo=await fetchImpl(endpoint+"/branches/"+encodeURIComponent(selectedRef),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches/{branch}"));
+    const commitSha=branchInfo?.commit?.sha;
+    if(typeof commitSha!=="string"||!/^[0-9a-f]{40}$/i.test(commitSha))throw new Error("GitHub did not return a valid commit SHA for the requested branch.");
     refVerified=true;
     try{
-      const tree=await fetchImpl(endpoint+"/git/trees/"+encodeURIComponent(selectedRef)+"?recursive=1",{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/trees"));
+      const tree=await fetchImpl(endpoint+"/git/trees/"+commitSha+"?recursive=1",{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/trees"));
       const entries=Array.isArray(tree.tree)?tree.tree:[];
       const files=entries.filter(item=>item&&item.type==="blob"&&typeof item.path==="string");
       filePaths=files.slice(0,40).map(item=>safeText(item.path,180)).filter(Boolean);
