@@ -25,7 +25,8 @@ begin
     raise exception 'Client roles must not read the service-only Live Operations table';
   end if;
   if not has_table_privilege('service_role', 'public.astra_live_operations_events', 'select') or
-     not has_table_privilege('service_role', 'public.astra_live_operations_events', 'insert') then
+     not has_table_privilege('service_role', 'public.astra_live_operations_events', 'insert') or
+     not has_table_privilege('service_role', 'public.astra_live_operations_events', 'delete') then
     raise exception 'Service role must be able to read and write Live Operations events';
   end if;
 end
