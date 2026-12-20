@@ -43,6 +43,11 @@ export function classifyAstraIntent(request) {
       has(value, /\b(action|adapter|agent|api|bug|code|connector|dispatch|error|execution|file|function|integration|plan|runtime|schema|stack trace|test|tool)\b/i)
     ) {
     intent = "code_help"; confidence = 0.97; reason = "Explicit debugging or code investigation targets a repository, connector, or coding-agent implementation.";
+  } else if (
+      has(value, /\b(?:read|open|fetch|retrieve)\s+(?:the\s+)?(?:file\s+)?[`'"]?(?:[a-z0-9_.-]+\/)+[a-z0-9_.-]+[`'"]?/i) &&
+      has(value, /\b(?:from|in)\s+[a-z0-9_.-]+\/[a-z0-9_.-]+\b/i)
+    ) {
+    intent = "code_help"; confidence = 0.98; reason = "Explicit source-file read from a named GitHub repository is part of the coding workflow.";
   } else if (has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
       has(value, /\b(github|gitlab|gmail|email|calendar|google drive|notion|slack|trello|linear|supabase|cloudflare|connected app|repository|pull request)\b/i)) {
     intent = "connected_app"; confidence = 0.93; reason = "Request targets an external account, service, or connected application.";
