@@ -353,10 +353,10 @@
     const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
     if (nativeAvailable && typeof window.AstraNativeVoice.speak === "function") {
       try {
-        let nativeConfirmed = false;
+        let nativeAudioConfirmed = false;
         const fallbackToBrowser = () => {
-          if (nativeConfirmed || !voiceConversation) return;
-          nativeConfirmed = true;
+          if (nativeAudioConfirmed || !voiceConversation) return;
+          nativeAudioConfirmed = true;
           speakWithBrowser(spoken, speechPreferences);
         };
         setButton("ASTRA IS SPEAKING", true);
@@ -368,17 +368,24 @@
           window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
         }
         applyResponseLanguage();
+        // A UI status such as "ASTRA IS SPEAKING" is not proof that audio
+        // reached the device speakers. Suppress fallback only on explicit audio confirmation.
         const confirmNativePlayback = event => {
-          if (/ASTRA IS SPEAKING/i.test(String(event.detail?.message || ""))) {
-            nativeConfirmed = true;
+          if (event.detail?.audioStarted === true) {
+            nativeAudioConfirmed = true;
             document.removeEventListener("astra:native-voice-status", confirmNativePlayback);
           }
         };
         document.addEventListener("astra:native-voice-status", confirmNativePlayback);
         const nativeResult = window.AstraNativeVoice.speak(spoken.slice(0, 12000));
-        if (nativeResult && typeof nativeResult.catch === "function") nativeResult.catch(fallbackToBrowser);
-        // Some Android bridges return void or resolve without reporting that
-        // audio actually began. Fall back unless the native status event confirms it.
+        if (nativeResult && typeof nativeResult.then === "function") {
+          nativeResult.then(result => {
+            if (result === true || result?.audioStarted === true) nativeAudioConfirmed = true;
+          }).catch(fallbackToBrowser);
+        } else if (nativeResult === true) {
+          nativeAudioConfirmed = true;
+        }
+        // If the bridge only updates the visible status, browser TTS takes over.
         window.setTimeout(fallbackToBrowser, 1800);
         window.setTimeout(() => document.removeEventListener("astra:native-voice-status", confirmNativePlayback), 5000);
         return;
