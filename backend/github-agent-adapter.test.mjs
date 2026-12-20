@@ -41,6 +41,11 @@ test("registers branch and file creation actions as approval-gated writes",()=>{
  assert.equal(registry.validate("github_update_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:"feature/new",sha:"a".repeat(40),content:"export default 2;"}).ok,true);
  assert.equal(registry.validate("github_create_file",{repositoryFullName:"owner/repo",path:"../secret",branch:"feature/new",content:"bad"}).ok,false);
  assert.equal(registry.validate("github_update_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:"feature/new",sha:"stale",content:"bad"}).ok,false);
+ for(const protectedBranch of ["main","master","production","prod"]){
+  assert.equal(registry.validate("github_create_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:protectedBranch,content:"bad"}).ok,false);
+  assert.equal(registry.validate("github_update_file",{repositoryFullName:"owner/repo",path:"src/new.js",branch:protectedBranch,sha:"a".repeat(40),content:"bad"}).ok,false);
+  assert.equal(registry.validate("github_create_branch",{repositoryFullName:"owner/repo",branchName:protectedBranch,baseBranch:"main"}).ok,false);
+ }
 });
 
 test("builds a deterministic approval proposal from explicit GitHub issue fields",()=>{
