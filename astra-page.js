@@ -2772,7 +2772,7 @@
               ...(output.hasMoreBranches===true?["Next page: "+String((Number.isInteger(output.branchPage)?output.branchPage:1)+1)]:[]),
               "Branch listing available: "+(output.branchListingAvailable===false?"no":"yes")
             ];
-            contextEntries.push(details.join("\\n"));
+            contextEntries.push(details.join("\n"));
           }
         }
         const contextText=contextEntries.join("\n\n---\n\n").slice(0,9000);
