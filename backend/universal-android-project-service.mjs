@@ -185,7 +185,7 @@ export function normalizeAndroidNavigationIdReferences(files) {
       const candidates = idByLabel.get(screen);
       if (candidates?.size === 1) {
         const replacement = [...candidates][0];
-        content = content.replace(new RegExp("R\\.id\\." + missingId + "\\b", "g"), "R.id." + replacement);
+        content = content.replace(new RegExp("R\\.id\\." + missingId + "\b", "g"), "R.id." + replacement);
       }
     }
     return { ...file, content };
@@ -207,11 +207,11 @@ export function normalizeAndroidLauncherIconReferences(files) {
   if (!Array.isArray(files)) return files;
   const manifestPath = "app/src/main/AndroidManifest.xml";
   const manifest = files.find(file => file?.path === manifestPath && typeof file.content === "string");
-  if (!manifest || !/@mipmap\\/ic_launcher\\b/.test(manifest.content)) return files;
+  if (!manifest || !/@mipmap\/ic_launcher\b/.test(manifest.content)) return files;
   const iconPath = "app/src/main/res/drawable/ic_launcher.xml";
   const existing = files.some(file => file?.path === iconPath);
   const normalized = files.map(file => file?.path === manifestPath
-    ? { ...file, content: file.content.replace(/@mipmap\\/ic_launcher\\b/g, "@drawable/ic_launcher") }
+    ? { ...file, content: file.content.replace(/@mipmap\/ic_launcher\b/g, "@drawable/ic_launcher") }
     : file);
   if (!existing) normalized.push({
     path: iconPath,
