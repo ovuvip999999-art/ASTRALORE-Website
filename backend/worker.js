@@ -2141,6 +2141,7 @@ export default {
       } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
       const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message.slice(0, 8000) : "connect to a connected app");
       let executionStage = "load_plugin_preferences";
+      let operationStartedAt = null;
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
         executionStage = "load_connected_apps";
@@ -2170,7 +2171,7 @@ export default {
           verifyAndConsume: verifyAndConsumeAgentApproval
         });
         executionStage = "execute_plan";
-        const operationStartedAt = Date.now();
+        operationStartedAt = Date.now();
         const operationDetails = {
           intent: selectedIntentRoute.intent,
           workflow: selectedIntentRoute.workflow,
@@ -2237,7 +2238,7 @@ export default {
           diagnostic: stepDiagnostic
         }, 400, origin);
       } catch (error) {
-        if (typeof operationStartedAt !== "undefined" && Number.isFinite(operationStartedAt)) {
+        if (Number.isFinite(operationStartedAt)) {
           try {
             await recordAstraLiveOperation({
               supabaseUrl: env.SUPABASE_URL,
