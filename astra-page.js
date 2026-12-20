@@ -82,6 +82,35 @@
     return String(conversationId || "local") + "::assistant::" + String(sequence);
   }
 
+  const ASTRA_ACTION_PROPOSALS_KEY = "astralore.astra.action-proposals.v1";
+  function readAstraActionProposals() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(ASTRA_ACTION_PROPOSALS_KEY) || "[]");
+      return Array.isArray(rows) ? rows.filter(row => row && typeof row.id === "string").slice(0, 20) : [];
+    } catch { return []; }
+  }
+  function saveAstraActionProposal(id, proposal) {
+    if (!id || !proposal?.plan || !Array.isArray(proposal.plan.steps) || !Array.isArray(proposal.steps)) return false;
+    const record = { id, proposal: { plan: proposal.plan, steps: proposal.steps }, updatedAt: new Date().toISOString() };
+    try {
+      const rows = readAstraActionProposals().filter(row => row.id !== id);
+      localStorage.setItem(ASTRA_ACTION_PROPOSALS_KEY, JSON.stringify([record, ...rows].slice(0, 20)));
+      return true;
+    } catch (error) {
+      console.warn("ASTRA pending action plan could not be saved", error);
+      return false;
+    }
+  }
+  function loadAstraActionProposal(id) {
+    return readAstraActionProposals().find(row => row.id === id) || null;
+  }
+  function removeAstraActionProposal(id) {
+    if (!id) return;
+    try {
+      localStorage.setItem(ASTRA_ACTION_PROPOSALS_KEY, JSON.stringify(readAstraActionProposals().filter(row => row.id !== id)));
+    } catch {}
+  }
+
   function saveAstraProjectArchive(id, patch) {
     if (!id || !patch || typeof patch !== "object") return false;
     const records = readAstraProjectArchives();
@@ -1374,6 +1403,8 @@
       const archiveId = projectArchiveId(cloudConversation?.id || currentConversationKey(), index);
       const archivedProject = loadAstraProjectArchive(archiveId);
       if (archivedProject) renderProjectArtifactPanel(bubble, archivedProject, archiveId);
+      const archivedActionProposal = loadAstraActionProposal(archiveId);
+      if (archivedActionProposal?.proposal) renderChatActionProposal(bubble, archivedActionProposal.proposal, archiveId);
     }
   }
 
@@ -2707,10 +2738,11 @@
     if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
     return result;
   }
-  function renderChatActionProposal(bubble,proposal) {
+  function renderChatActionProposal(bubble,proposal,archiveId=null) {
     if(!bubble||!proposal||!proposal.plan||!Array.isArray(proposal.plan.steps)||!Array.isArray(proposal.steps)||proposal.steps.length<1||proposal.steps.length>5)return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
     card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    if(archiveId)card.dataset.actionProposalId=archiveId;
     const heading=document.createElement("strong");heading.textContent="ASTRA ACTION PLAN · "+proposal.steps.length+" STEP"+(proposal.steps.length===1?"":"S");
     const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
     card.append(heading,description);
@@ -2725,8 +2757,8 @@
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
     window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");
-      if(!result)p.textContent="Cancelled. No connected-app action was executed.";
-      else if(result.ok)p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";
+      if(!result){p.textContent="Cancelled. No connected-app action was executed.";removeAstraActionProposal(archiveId);}
+      else if(result.ok){p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";removeAstraActionProposal(archiveId);}
       else {const failed=result.results?.find(item=>!item.ok);p.textContent="ASTRA stopped safely: "+(failed?.error||"a plan step did not complete")+". Later steps were not run.";}
       card.appendChild(p);
       if(result?.ok&&Array.isArray(result.results)){
@@ -3046,7 +3078,11 @@
       typing.remove();
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
-      if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
+      if(data.actionProposal) {
+        const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
+        saveAstraActionProposal(actionProposalId,data.actionProposal);
+        renderChatActionProposal(answerBubble,data.actionProposal,actionProposalId);
+      }
       if (data.projectArtifact && Array.isArray(data.projectArtifact.files)) {
         const archiveId = projectArchiveId(cloudConversation?.id || currentConversationKey(), history.length);
         const saved = saveAstraProjectArchive(archiveId, {
