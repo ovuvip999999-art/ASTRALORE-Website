@@ -56,6 +56,13 @@ test("reads repository metadata, verified branch names, and bounded UTF-8 file c
  assert.equal(file.content,"hey");
  await assert.rejects(()=>readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",fetchImpl:async()=>response({})}),/path is invalid/i);
 });
+test("paginates repository branches in bounded pages",async()=>{
+ const calls=[];
+ const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",branchPage:2,fetchImpl:async url=>{calls.push(String(url));const parsed=new URL(String(url));return parsed.pathname.endsWith("/branches")?response([{name:"feature/21"},{name:"feature/22"}]):response({full_name:"owner/project",private:false,default_branch:"main"});}});
+ assert.equal(calls.length,2);assert.match(calls[1],/per_page=20/);assert.match(calls[1],/page=2/);
+ assert.deepEqual(result.branches,["feature/21","feature/22"]);assert.equal(result.branchPage,2);assert.equal(result.branchPageSize,20);assert.equal(result.hasMoreBranches,false);assert.equal(result.branchListingAvailable,true);
+});
+
 test("searches issues in a fixed repository scope",async()=>{
  let requested="";const result=await searchGitHubIssues({accessToken:token,repositoryFullName:"owner/private",query:"bug",fetchImpl:async url=>{requested=String(url);return response({total_count:1,items:[{number:3,title:"Bug",state:"open",html_url:"https://github.com/owner/private/issues/3"}]});}});
  assert.match(requested,/repo%3Aowner%2Fprivate/);assert.equal(result.issues[0].number,3);
