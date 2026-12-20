@@ -27,7 +27,7 @@
       </div>
       <p id="astraDiagnosticsSummary" role="status" aria-live="polite" style="color:#c5bfd8;font-size:13px;line-height:1.6">Sign in to inspect ASTRA's configured AI providers and capacity controls.</p>
       <div id="astraDiagnosticsContent" style="display:grid;gap:10px"></div>
-      <p style="margin:16px 0 0;padding:11px;border:1px solid #51436f;border-radius:10px;color:#c5bfd8;font-size:11px;line-height:1.6">This panel reports configuration and per-isolate circuit state only. It does not run a live model, database, queue, or capacity probe. No prompts, responses, endpoint URLs, or credentials are displayed.</p>
+      <p style="margin:16px 0 0;padding:11px;border:1px solid #51436f;border-radius:10px;color:#c5bfd8;font-size:11px;line-height:1.6">This panel runs safe reachability checks only: private providers receive HEAD requests and Supabase receives an authenticated REST root request. It does not run model inference or mutate the queue. Queue RPC and capacity remain configuration-only. No prompts, responses, endpoint URLs, or credentials are displayed.</p>
       <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:15px">
         <button type="button" id="astraDiagnosticsRefresh" style="border:1px solid #8065b5;border-radius:9px;background:#66508f;color:white;padding:9px 13px">REFRESH STATUS</button>
       </div>`;
@@ -59,6 +59,12 @@
     const human = value => value === "configured" ? "Configured" :
       value === "not-configured" ? "Not configured" :
       value === "configured-not-probed" ? "Configured — live health not checked" :
+      value === "configured-not-independently-probed" ? "Configured — queue not independently probed" :
+      value === "reachable" ? "Reachable" :
+      value === "unreachable" ? "Unreachable" :
+      value === "timeout" ? "Timed out" :
+      value === "unavailable" ? "Unavailable" :
+      value === "permission-error" ? "Permission error" :
       String(value || "Unknown");
 
     async function loadDiagnostics() {
@@ -90,11 +96,17 @@
         row("PROVIDER MODE", human(providers.providerMode));
         row("PRIMARY PRIVATE PROVIDER", human(providers.primary), "Circuit: " + human(primaryCircuit.state) + (primaryCircuit.state === "open" ? " · cooldown " + Number(primaryCircuit.cooldownSeconds || 0) + "s" : ""));
         row("SECONDARY PRIVATE PROVIDER", human(providers.secondary), "Circuit: " + human(secondaryCircuit.state) + (secondaryCircuit.state === "open" ? " · cooldown " + Number(secondaryCircuit.cooldownSeconds || 0) + "s" : ""));
-        row("WORKERS AI", human(providers.workersAi), "Fallback: " + (providers.workersAiFallbackEnabled ? "explicitly enabled" : "disabled"));
+        row("WORKERS AI", human(providers.workersAi), "Fallback: " + (providers.workersAiFallbackEnabled ? "explicitly enabled" : "disabled") + ". No live inference probe is run.");
+        const routing = providers.modelRouting || {};
+        row("TASK-AWARE MODEL ROUTING", "Deterministic classifier active", "Specialist model IDs configured: fast " + Boolean(routing.fastConfigured) + " · reasoning " + Boolean(routing.reasoningConfigured) + " · coding " + Boolean(routing.codingConfigured) + " · research " + Boolean(routing.researchConfigured) + ". Unconfigured profiles keep the existing model.");
+        const providerHealth = data.providerHealth || {};
+        row("PRIMARY PROVIDER REACHABILITY", human(providerHealth.primary?.state), providerHealth.primary?.httpStatus ? "HTTP " + providerHealth.primary.httpStatus + " · HEAD reachability only" : "No prompt or model inference was sent.");
+        row("SECONDARY PROVIDER REACHABILITY", human(providerHealth.secondary?.state), providerHealth.secondary?.httpStatus ? "HTTP " + providerHealth.secondary.httpStatus + " · HEAD reachability only" : "No prompt or model inference was sent.");
+        row("DATABASE REST REACHABILITY", human(data.databaseHealth?.state), data.databaseHealth?.httpStatus ? "HTTP " + data.databaseHealth.httpStatus : "No database credentials or endpoint details displayed.");
         const capacityLimits = capacity.limits || {};
         row("CAPACITY PROTECTION", human(capacity.state), "Limits: " + Number(capacityLimits.userPerMinute || 0) + " requests/user/min · " + Number(capacityLimits.userPerDay || 0) + " requests/user/day · " + Number(capacityLimits.globalPerMinute || 0) + " requests globally/min. Configuration only — no live capacity probe was run.");
         const queueLimits = queue.limits || {};
-        row("INFERENCE QUEUE", human(queue.state), "Configured — live database/queue health not checked. Limits: " + Number(queueLimits.concurrentSlots || 0) + " concurrent slots · " + Number(queueLimits.maximumWaiting || 0) + " waiting · " + Number(queueLimits.maximumQueuedPerAccount || 0) + " queued/account.");
+        row("INFERENCE QUEUE", human(queue.state), "Queue RPC is not independently probed to avoid acquiring or changing a slot. Limits: " + Number(queueLimits.concurrentSlots || 0) + " concurrent slots · " + Number(queueLimits.maximumWaiting || 0) + " waiting · " + Number(queueLimits.maximumQueuedPerAccount || 0) + " queued/account.");
         const checked = data.checkedAt ? new Date(data.checkedAt) : null;
         summary.textContent = "Configuration snapshot · " + (checked && !Number.isNaN(checked.getTime()) ? checked.toLocaleString() : "timestamp unavailable") + " · " + String(data.scope || "safe status");
       } catch (error) {
