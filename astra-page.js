@@ -1745,7 +1745,7 @@
     }
   }
 
-  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null) {
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null, onProgress = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -1785,7 +1785,33 @@
     } else if (!signedIn && window.ASTRAMemory) {
       requestMemories = window.ASTRAMemory.getMemories().map(item => item.text);
     }
-    const response = await fetch(API_URL, {
+    const progressStartedAt = Date.now() - 1500;
+    const seenProgressEvents = new Set();
+    let progressPollBusy = false;
+    const pollChatProgress = async () => {
+      if (progressPollBusy || typeof onProgress !== "function" || !accessToken) return;
+      progressPollBusy = true;
+      try {
+        const feed = await fetch(API_URL.replace(/\/+$/, "") + "/operations/events?limit=30", {
+          headers: { "Authorization": "Bearer " + accessToken, "Accept": "application/json" },
+          cache: "no-store"
+        });
+        if (!feed.ok) return;
+        const payload = await feed.json().catch(() => ({}));
+        for (const event of (Array.isArray(payload.events) ? payload.events : []).reverse()) {
+          const createdAt = Date.parse(event.createdAt || "");
+          if (!event.id || seenProgressEvents.has(event.id) || !Number.isFinite(createdAt) || createdAt < progressStartedAt) continue;
+          if (event.component !== "chat_tools" || !["agent_plan_started","agent_plan_completed","agent_plan_failed"].includes(event.eventType)) continue;
+          seenProgressEvents.add(event.id);
+          try { onProgress(event); } catch {}
+        }
+      } catch {} finally { progressPollBusy = false; }
+    };
+    const progressTimer = typeof window.setInterval === "function"
+      ? window.setInterval(pollChatProgress, 1100) : null;
+    let response;
+    try {
+      response = await fetch(API_URL, {
       method: "POST",
       signal,
       headers: {
@@ -1807,7 +1833,11 @@
         conversationId: cloudConversation?.id || null,
         stream: requestStreaming
       })
-    });
+      });
+    } finally {
+      if (progressTimer !== null) window.clearInterval(progressTimer);
+      await pollChatProgress();
+    }
 
     let data = {};
     if (response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
