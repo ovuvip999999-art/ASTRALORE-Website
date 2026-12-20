@@ -34,11 +34,17 @@
       top.className = "astra-live-operation-top";
       const heading = document.createElement("strong");
       const labels = {
-        agent_plan_started: "Agent operation started",
-        agent_plan_completed: "Agent operation completed",
-        agent_plan_failed: "Agent operation failed"
+        agent_plan_started: "Operation started",
+        agent_plan_completed: "Operation completed",
+        agent_plan_failed: "Operation failed"
       };
-      heading.textContent = labels[event.eventType] || "ASTRA operation";
+      const workflowLabels = {
+        node_project_generation: "Node.js project generation",
+        node_project_build: "Node.js project build"
+      };
+      const workflowName = workflowLabels[event.details?.workflow] || "";
+      heading.textContent = (event.component === "software_builder" && workflowName ? workflowName : "ASTRA agent operation") +
+        (event.status === "started" ? " · started" : event.status === "failed" ? " · failed" : " · completed");
       const state = document.createElement("span");
       state.className = "astra-live-operation-state " + (event.status === "failed" ? "is-failed" : event.status === "succeeded" ? "is-success" : "is-running");
       state.textContent = event.status === "succeeded" ? "COMPLETED" : event.status === "failed" ? "FAILED" : "RUNNING";
