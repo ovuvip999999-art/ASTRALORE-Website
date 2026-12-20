@@ -12,9 +12,8 @@ export function parseExplicitGitHubFileRead(message) {
   const ref = branchMatch?.[1]?.replace(/[.,;:!?]+$/, "") || "";
   if (ref && (ref.length > 120 || ref.startsWith("/") || ref.endsWith("/") || ref.includes("..") || ref.includes("//") || /[ ~^:?*\[\]\\]/.test(ref))) return null;
 
-  const explicitRepository = message.match(/\b(?:from|in)\s+[`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})/i);
-  const candidates = [...message.matchAll(/\b([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})\b/g)];
-  const repositoryFullName = explicitRepository?.[1] ||
+  const explicitRepository = message.match(/\b(?:from|in|(?:same\s+)?repository)\s+[\`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})/i);
+  const repositoryFullName = explicitRepository?.[1];
     candidates.map(match => match[1]).find(candidate => candidate !== path && candidate !== ref);
   if (!repositoryFullName || !OWNER_REPO.test(repositoryFullName)) return null;
 
@@ -30,7 +29,7 @@ export function parseExplicitGitHubFileRead(message) {
  */
 export function parseExplicitGitHubRepositoryContext(message) {
   if (typeof message !== "string" || message.length > 8000) return null;
-  const repositoryMatch = message.match(/\b(?:from|in)\s+[\`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})[\`'"]?/i);
+  const repositoryMatch = message.match(/\b(?:from|in|(?:same\s+)?repository)\s+[\`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})[\`'"]?/i);
   if (!repositoryMatch) return null;
   const repositoryFullName = repositoryMatch[1];
   if (!OWNER_REPO.test(repositoryFullName)) return null;
