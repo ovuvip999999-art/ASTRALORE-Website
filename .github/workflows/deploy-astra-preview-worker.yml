@@ -6,6 +6,7 @@ on:
     # not overwrite its Supabase project bindings with stale configuration.
     branches:
       - preview/astra-all-updates-2026-12-20
+      - preview/astra-neural-core-integration-2026-12-20
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
