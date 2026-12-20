@@ -14,7 +14,6 @@ export function parseExplicitGitHubFileRead(message) {
 
   const explicitRepository = message.match(/\b(?:from\s+(?:the\s+)?(?:same\s+)?repository|in|repository)\s+[\`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})/i);
   const repositoryFullName = explicitRepository?.[1];
-    candidates.map(match => match[1]).find(candidate => candidate !== path && candidate !== ref);
   if (!repositoryFullName || !OWNER_REPO.test(repositoryFullName)) return null;
 
   return { repositoryFullName, path, ...(ref ? { ref } : {}) };
