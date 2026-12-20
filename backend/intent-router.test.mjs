@@ -69,8 +69,22 @@ test("routes repository coding-agent diagnosis to coding before generic research
   assert.deepEqual(result.agents, ["coding", "testing"]);
 });
 
+test("routes an explicitly named GitHub source-file read through the coding workflow", () => {
+  const result = classifyAstraIntent("Read backend/intent-router.mjs from ovuvip999999-art/ASTRALORE-Website on branch preview/astra-neural-core-integration-2026-12-20");
+  assert.equal(result.intent, "code_help");
+  assert.equal(result.workflow, "coding");
+  assert.deepEqual(result.agents, ["coding", "testing"]);
+  assert.equal(result.approval, "before_external_write");
+});
+
 test("keeps ordinary GitHub file reads in the connected-app workflow", () => {
   const result = classifyAstraIntent("Read backend/worker.js from my GitHub repository");
+  assert.equal(result.intent, "connected_app");
+  assert.equal(result.workflow, "connected_app");
+});
+
+test("keeps repository-list requests in the connected-app workflow", () => {
+  const result = classifyAstraIntent("Read my GitHub repositories");
   assert.equal(result.intent, "connected_app");
   assert.equal(result.workflow, "connected_app");
 });
