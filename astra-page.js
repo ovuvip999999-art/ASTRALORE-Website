@@ -2696,7 +2696,12 @@
   }
 
   async function requestChatAgentPlan(message) {
-    const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
+    // Route read-only GitHub diagnostics to the connected-app planner.
+    // "Do not create files" must never accidentally trigger project generation.
+    const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
+      /\b(read-only|read only|diagnostic|inspect|branches|branch names|repository metadata|read the file)\b/i.test(message);
+    const staticProjectIntent = !githubReadOnlyIntent &&
+      /\b(create|make|build|generate|write)\b/i.test(message) &&
       /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
     if (staticProjectIntent) {
       const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
