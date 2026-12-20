@@ -1930,7 +1930,7 @@ export default {
         }
         const availableActions = registry.describe();
         if (!availableActions.length) {
-          if (/\\b(github|repository|repo|pull request)\\b/i.test(message)) {
+          if (/\b(github|repository|repo|pull request)\b/i.test(message)) {
             const githubConnected = connectedProviders.has("github");
             return json({
               handled: true,
