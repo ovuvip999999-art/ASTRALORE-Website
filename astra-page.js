@@ -2707,7 +2707,7 @@
       /\\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\\b/i.test(message);
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
-    const recent=history.slice(-2,-1);
+    const recent=history.slice(-6);
     const latestHasIntent=(actionVerb.test(message)&&appOrResource.test(message))||codingProjectIntent;
     const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
     const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
