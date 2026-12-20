@@ -1268,7 +1268,7 @@ export default {
         if (target.status === "needs_target" || target.status === "ambiguous_target") {
           return json({ ok: false, targetSelection: target, error: "ASTRA needs one clear target platform before generating the project." }, 422, origin);
         }
-        if (!["android", "web"].includes(target.id)) {
+        if (!["android", "web", "node"].includes(target.id)) {
           return json({ ok: false, targetSelection: target, error: "This target is recognized but its dedicated build pipeline is not connected yet. No project was created." }, 422, origin);
         }
         if (target.id === "android") {
