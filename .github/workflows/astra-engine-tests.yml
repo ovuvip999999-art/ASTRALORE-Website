@@ -10,7 +10,7 @@ on:
   pull_request:
     branches:
       - feature/astra-core-ai-memory
-  workflow_dispatch:
+  workflow_dispatch
 
 permissions:
   contents: read
@@ -42,8 +42,14 @@ jobs:
           node --check backend/github-project-commit.mjs
           node --check backend/universal-project-target.mjs
           node --check backend/universal-android-project-service.mjs
+          node --check backend/agent-runtime.mjs
+          node --check backend/agent-connectors.mjs
+          node --check backend/agent-connector-catalog.mjs
+          node --check backend/agent-tool-adapter.mjs
+          node --check backend/tool-planner.mjs
+          node --check backend/intent-router.mjs
           node --check backend/zip-apk-extract.mjs
-      - name: Run universal creation engine tests
+      - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
             backend/nova-acs011.test.mjs \
@@ -55,4 +61,17 @@ jobs:
             backend/zip-apk-extract.test.mjs \
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
-            backend/restricted-static-project-runner.test.mjs
+            backend/restricted-static-project-runner.test.mjs \
+            backend/agent-runtime.test.mjs \
+            backend/agent-intent-orchestration.test.mjs \
+            backend/agent-approval-execution.test.mjs \
+            backend/agent-approvals.test.mjs \
+            backend/agent-connection-registry.test.mjs \
+            backend/agent-connector-catalog.test.mjs \
+            backend/agent-connectors.test.mjs \
+            backend/agent-tool-adapter.test.mjs \
+            backend/tool-planner.test.mjs \
+            backend/intent-router.test.mjs \
+            backend/plugin-management.test.mjs \
+            backend/google-agent-adapter.test.mjs \
+            backend/github-agent-adapter.test.mjs
