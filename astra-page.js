@@ -2739,7 +2739,36 @@
     });
     content.appendChild(card);
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
-    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card,message:proposal.message}).then(async result=>{
+    const liveProgress = document.createElement("section");
+    liveProgress.className = "astra-inline-work-progress";
+    liveProgress.setAttribute("aria-live", "polite");
+    const liveHeading = document.createElement("strong");
+    liveHeading.textContent = "LIVE WORK";
+    const liveList = document.createElement("ol");
+    liveProgress.append(liveHeading, liveList);
+    card.appendChild(liveProgress);
+    const progressRows = new Map();
+    proposal.steps.forEach((step, index) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = String(step.actionName || step.actionId || "Agent action");
+      const state = document.createElement("small");
+      state.textContent = "Waiting for approval";
+      row.append(name, state);
+      liveList.appendChild(row);
+      progressRows.set(step.actionId, { row, state, index });
+    });
+    const updateLiveProgress = event => {
+      const action = Array.isArray(event?.details?.actions) ? event.details.actions[0] : null;
+      if (!action?.id) return;
+      const entry = progressRows.get(action.id);
+      if (!entry) return;
+      entry.row.dataset.state = event.status || "started";
+      entry.state.textContent = event.status === "started" ? "In progress" :
+        event.status === "succeeded" ? "Completed" :
+        event.status === "failed" ? "Failed" : "Waiting";
+    };
+    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card,message:proposal.message,onProgress:updateLiveProgress}).then(async result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");
       if(!result){p.textContent="Cancelled. No connected-app action was executed.";removeAstraActionProposal(archiveId);}
       else if(result.ok){p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";removeAstraActionProposal(archiveId);}
