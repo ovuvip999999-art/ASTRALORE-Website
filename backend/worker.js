@@ -17,6 +17,7 @@ import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-a
 import { consumeAstraAiCapacity } from "./ai-request-guard.mjs";
 import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
+import { runNovaCommand } from "./nova-acs011.js";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -874,6 +875,41 @@ export default {
     if (queueAction) {
       const result = await forwardQueueAction(queueAction, { env, authorization });
       return json(result.body, result.status, origin);
+    }
+
+    // Explicit NOVA commands run only after ASTRA authentication and capacity checks.
+    // The engine accepts deterministic registered computations, never model replies.
+    if (message.startsWith("NOVA:") && !image && !document && !documentAction && !creativeAction) {
+      try {
+        const nova = await runNovaCommand(message, env);
+        if (nova) {
+          if (body.stream === true) {
+            const encoder = new TextEncoder();
+            const stream = new ReadableStream({
+              start(controller) {
+                controller.enqueue(encoder.encode("data: " + JSON.stringify({ type: "token", text: nova.reply }) + "\n\n"));
+                controller.enqueue(encoder.encode("data: " + JSON.stringify({ type: "done", metadata: { nova: nova.metadata } }) + "\n\n"));
+                controller.close();
+              }
+            });
+            return new Response(stream, {
+              status: 200,
+              headers: {
+                "Content-Type": "text/event-stream; charset=utf-8",
+                "Cache-Control": "no-cache, no-transform",
+                "Access-Control-Allow-Origin": origin,
+                "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+                "Access-Control-Allow-Headers": "Content-Type, Authorization",
+                "Vary": "Origin"
+              }
+            });
+          }
+          return json({ reply: nova.reply, nova: nova.metadata }, 200, origin);
+        }
+      } catch (error) {
+        console.error("ASTRA NOVA ACS-011 request failed", String(error?.message || error).slice(0, 180));
+        return json({ error: "NOVA could not complete this deterministic computation. Please retry or send NOVA: status." }, 503, origin);
+      }
     }
 
     // Natural-language image requests are classified separately from ordinary chat.
