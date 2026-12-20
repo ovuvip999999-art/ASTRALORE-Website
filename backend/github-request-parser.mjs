@@ -52,8 +52,8 @@ export function parseExplicitGitHubFileReads(message) {
     FILE_PATH.test(path) &&
     path.length <= 500 &&
     !path.split("/").some(part => part === "." || part === "..")
-  ))].slice(0, 5);
-  if (paths.length < 2) return null;
+  ))];
+  if (paths.length < 2 || paths.length > 5) return null;
   return {
     repositoryFullName: repositoryContext.repositoryFullName,
     ...(repositoryContext.ref ? { ref: repositoryContext.ref } : {}),
