@@ -109,16 +109,7 @@
       </div>
     </aside>
 
-  <dialog id="astraLiveOperationsDialog" class="astra-live-operations-dialog" aria-labelledby="astraLiveOperationsTitle">
-    <div class="astra-live-operations-header">
-      <div><span class="memory-dialog-kicker">ASTRALORE INTELLIGENCE · ACTIVITY STREAM</span><h2 id="astraLiveOperationsTitle">LIVE OPERATIONS</h2><p id="astraLiveOperationsStatus" role="status" aria-live="polite">Connect to ASTRA to load your activity.</p></div>
-      <button type="button" id="astraLiveOperationsClose" aria-label="Close Live Operations">×</button>
-    </div>
-    <div id="astraLiveOperationsList" class="astra-live-operations-list" aria-live="polite"><p class="astra-live-operations-empty">Your recent ASTRA operations will appear here.</p></div>
-    <div class="astra-live-operations-footer"><span>Private to your signed-in ASTRA account</span><button type="button" id="astraLiveOperationsRefresh">REFRESH</button></div>
-  </dialog>
-
-  <dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
+<dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
     <div class="all-conversations-header">
       <div><span class="all-conversations-kicker">ASTRALORE · YOUR HISTORY</span><h2 id="astraAllConversationsTitle">All conversations</h2><p>Open any previous chat and continue where you left off.</p></div>
       <button type="button" class="all-conversations-close" id="astraAllConversationsClose" aria-label="Close conversations">×</button>
@@ -138,7 +129,6 @@
 
         <div class="topbar-actions">
           <button type="button" id="astraDocumentEditorButton" class="document-editor-open">EDIT DOCUMENT</button>
-          <button type="button" id="astraLiveOperationsButton" class="document-editor-open" aria-haspopup="dialog">LIVE OPERATIONS</button>
           <div class="connection-status">
             <i></i>
             <span id="astraStatus">CONNECTING</span>
@@ -474,7 +464,6 @@
   <script src="astra-config.js"></script>
   <script src="astra-cloud-auth.js"></script>
   <script src="astra-agent-approval.js"></script>
-  <script src="astra-live-operations.js?v=1.0"></script>
   <script src="astra-cloud-store.js?v=2.0"></script>
   <script src="astra-skills.js"></script>
   <script src="astra-creative-studio.js"></script>
