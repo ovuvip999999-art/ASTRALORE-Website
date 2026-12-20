@@ -368,15 +368,6 @@
           window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
         }
         applyResponseLanguage();
-        const nativeResult = window.AstraNativeVoice.speak(spoken.slice(0, 12000));
-        if (nativeResult && typeof nativeResult.then === "function") {
-          nativeResult.catch(fallbackToBrowser);
-        } else {
-          // Some Android bridges return void even when the native TTS engine
-          // silently fails. Give its status event a short chance to confirm
-          // playback, then use browser speech rather than leaving the call mute.
-          window.setTimeout(fallbackToBrowser, 1800);
-        }
         const confirmNativePlayback = event => {
           if (/ASTRA IS SPEAKING/i.test(String(event.detail?.message || ""))) {
             nativeConfirmed = true;
@@ -384,6 +375,11 @@
           }
         };
         document.addEventListener("astra:native-voice-status", confirmNativePlayback);
+        const nativeResult = window.AstraNativeVoice.speak(spoken.slice(0, 12000));
+        if (nativeResult && typeof nativeResult.catch === "function") nativeResult.catch(fallbackToBrowser);
+        // Some Android bridges return void or resolve without reporting that
+        // audio actually began. Fall back unless the native status event confirms it.
+        window.setTimeout(fallbackToBrowser, 1800);
         window.setTimeout(() => document.removeEventListener("astra:native-voice-status", confirmNativePlayback), 5000);
         return;
       } catch (error) {
