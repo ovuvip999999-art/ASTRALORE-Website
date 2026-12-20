@@ -63,6 +63,13 @@ test("paginates repository branches in bounded pages",async()=>{
  assert.deepEqual(result.branches,["feature/21","feature/22"]);assert.equal(result.branchPage,2);assert.equal(result.branchPageSize,20);assert.equal(result.hasMoreBranches,false);assert.equal(result.branchListingAvailable,true);
 });
 
+test("reports whether another branch page exists using GitHub pagination headers",async()=>{
+ const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",fetchImpl:async url=>String(url).endsWith("/branches?per_page=20&page=1")
+  ?new Response(JSON.stringify([{name:"main"}]),{status:200,headers:{"Content-Type":"application/json","Link":"<https://api.github.com/repos/owner/project/branches?per_page=20&page=2>; rel=\"next\""}})
+  :response({full_name:"owner/project",private:false,default_branch:"main"})});
+ assert.equal(result.hasMoreBranches,true);
+});
+
 test("searches issues in a fixed repository scope",async()=>{
  let requested="";const result=await searchGitHubIssues({accessToken:token,repositoryFullName:"owner/private",query:"bug",fetchImpl:async url=>{requested=String(url);return response({total_count:1,items:[{number:3,title:"Bug",state:"open",html_url:"https://github.com/owner/private/issues/3"}]});}});
  assert.match(requested,/repo%3Aowner%2Fprivate/);assert.equal(result.issues[0].number,3);
