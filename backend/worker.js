@@ -2112,7 +2112,7 @@ export default {
         if (raw.length > 24000) return json({ error: "The agent plan is too large." }, 413, origin);
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid agent plan." }, 400, origin); }
-      const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message : "connect to a connected app");
+      const selectedIntentRoute = classifyAstraIntent(typeof body.message === "string" ? body.message.slice(0, 8000) : "connect to a connected app");
       let executionStage = "load_plugin_preferences";
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
