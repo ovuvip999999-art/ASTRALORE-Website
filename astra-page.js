@@ -2739,7 +2739,7 @@
     });
     content.appendChild(card);
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
-    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(result=>{
+    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(async result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");
       if(!result){p.textContent="Cancelled. No connected-app action was executed.";removeAstraActionProposal(archiveId);}
       else if(result.ok){p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";removeAstraActionProposal(archiveId);}
@@ -2764,7 +2764,30 @@
           const contextBubble=addMessage(contextText,"bot");
           const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
           if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
+          const contextSequence=history.length;
           history.push({role:"assistant",content:contextText});
+          let contextPersisted=false;
+          if(window.ASTRACloud&&cloudReady&&cloudConversation?.id){
+            try{
+              await window.ASTRACloud.appendMessages(cloudConversation,[
+                {role:"assistant",content:contextText,sequence_no:contextSequence}
+              ]);
+              await refreshCloudArchive();
+              contextPersisted=true;
+            }catch(saveError){
+              console.warn("ASTRA GitHub repository context cloud save failed",saveError);
+            }
+          }
+          if(window.ASTRAMemory){
+            const localSaved=window.ASTRAMemory.saveCurrentMessages(history)===true;
+            contextPersisted=contextPersisted||localSaved;
+          }
+          if(!contextPersisted){
+            const persistenceNotice=document.createElement("p");
+            persistenceNotice.textContent="Repository results are visible now, but ASTRA could not save them to this conversation. Keep this chat open and retry the repository inspection.";
+            persistenceNotice.setAttribute("role","status");
+            card.appendChild(persistenceNotice);
+          }
         }
       }
       if(result?.ok&&Array.isArray(result.results)&&typeof window.ASTRA?.downloadBuildArtifact==="function"){
