@@ -70,3 +70,25 @@ test("does not treat a source path as a repository context", async () => {
   const { parseExplicitGitHubRepositoryContext } = await import("./github-request-parser.mjs");
   assert.equal(parseExplicitGitHubRepositoryContext("Inspect backend/intent-router.mjs and backend/intent-router.test.mjs"), null);
 });
+
+test("parses a bounded multi-file GitHub read batch without dropping requested paths", async () => {
+  const { parseExplicitGitHubFileReads } = await import("./github-request-parser.mjs");
+  assert.deepEqual(parseExplicitGitHubFileReads(
+    "Inspect backend/intent-router.mjs and backend/intent-router.test.mjs in ovuvip999999-art/ASTRALORE-Website, branch preview/astra-neural-core-integration-2026-12-20."
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    ref: "preview/astra-neural-core-integration-2026-12-20",
+    files: [
+      { repositoryFullName: "ovuvip999999-art/ASTRALORE-Website", path: "backend/intent-router.mjs", ref: "preview/astra-neural-core-integration-2026-12-20" },
+      { repositoryFullName: "ovuvip999999-art/ASTRALORE-Website", path: "backend/intent-router.test.mjs", ref: "preview/astra-neural-core-integration-2026-12-20" }
+    ]
+  });
+});
+
+test("does not create a multi-file batch from a single-file request", async () => {
+  const { parseExplicitGitHubFileReads } = await import("./github-request-parser.mjs");
+  assert.equal(parseExplicitGitHubFileReads(
+    "Read backend/intent-router.mjs from ovuvip999999-art/ASTRALORE-Website on branch preview/astra-neural-core-integration-2026-12-20."
+  ), null);
+});
+
