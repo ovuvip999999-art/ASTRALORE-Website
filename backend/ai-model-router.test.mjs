@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { getAstraModelProviderStatus, hasAstraModelProvider, resetAstraProviderCircuits, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { classifyAstraModelTask, getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, resetAstraProviderCircuits, runAstraModel, runAstraModelCall, selectAstraModelForTask } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
 
@@ -150,6 +150,7 @@ test("exposes provider status without exposing endpoint credentials", () => {
     secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
     workersAi: "configured",
     workersAiFallbackEnabled: true,
+    modelRouting: { fastConfigured: false, reasoningConfigured: false, codingConfigured: false, researchConfigured: false },
     providerMode: "private-first"
   });
   assert.equal(JSON.stringify(status).includes("never-expose-this"), false);
@@ -283,4 +284,32 @@ test("reports an open provider circuit without leaking endpoint configuration", 
   assert.equal(JSON.stringify(status).includes("private-host"), false);
   assert.equal(JSON.stringify(status).includes("never-return-this"), false);
   resetAstraProviderCircuits();
+});
+
+
+test("classifies task complexity without another model call", () => {
+  assert.deepEqual(classifyAstraModelTask({ messages: [{ role: "user", content: "Hi" }] }), { task: "fast", complexity: "low" });
+  assert.deepEqual(classifyAstraModelTask({ messages: [{ role: "user", content: "Debug this JavaScript function" }] }), { task: "coding", complexity: "high" });
+  assert.deepEqual(classifyAstraModelTask({ messages: [{ role: "user", content: "Research latest sources about battery technology" }] }), { task: "research", complexity: "high" });
+});
+
+test("uses an explicitly configured specialist model and otherwise preserves the existing model", () => {
+  assert.equal(selectAstraModelForTask({ ASTRA_LLM_MODEL_FAST: "fast-model" }, { task: "fast" }, "default"), "fast-model");
+  assert.equal(selectAstraModelForTask({}, { task: "fast" }, "default"), "default");
+});
+
+test("probes configured endpoints without sending prompts or credentials", async () => {
+  const calls = [];
+  const status = await probeAstraModelProviders({
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    AI: { run() {} }
+  }, { fetchImpl: async (url, options) => {
+    calls.push({ url, options });
+    return new Response(null, { status: 405 });
+  }});
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].options.method, "HEAD");
+  assert.equal(status.primary.state, "reachable");
+  assert.equal(status.secondary.state, "not-configured");
+  assert.equal(status.workersAi.state, "configured-not-probed");
 });
