@@ -39,6 +39,7 @@ import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 import { classifyAstraIntent } from "./intent-router.mjs";
+import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -2098,6 +2099,32 @@ export default {
       }
     }
 
+    if (requestUrl.pathname === "/operations/events") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view Live Operations." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      if (typeof env.SUPABASE_SERVICE_ROLE_KEY !== "string" || env.SUPABASE_SERVICE_ROLE_KEY.length < 32) {
+        return json({ error: "Live Operations storage is not configured for this environment." }, 503, origin);
+      }
+      try {
+        const limitValue = Number(requestUrl.searchParams.get("limit") || 50);
+        const result = await listAstraLiveOperations({
+          supabaseUrl: env.SUPABASE_URL,
+          serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+          userId: user.id,
+          limit: Number.isInteger(limitValue) ? limitValue : 50
+        });
+        return json({ ok: true, ...result }, 200, origin);
+      } catch (error) {
+        console.warn("ASTRA Live Operations feed unavailable", String(error?.message || error).slice(0, 120));
+        return json({ error: "Live Operations events are temporarily unavailable." }, 503, origin);
+      }
+    }
+
     if (requestUrl.pathname === "/agent/execute") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       const authorization = request.headers.get("Authorization") || "";
@@ -2143,6 +2170,28 @@ export default {
           verifyAndConsume: verifyAndConsumeAgentApproval
         });
         executionStage = "execute_plan";
+        const operationStartedAt = Date.now();
+        const operationDetails = {
+          intent: selectedIntentRoute.intent,
+          workflow: selectedIntentRoute.workflow,
+          actions: body.plan.steps.slice(0, 8).map(step => ({
+            id: typeof step?.action === "string" ? step.action : "",
+            ok: false
+          }))
+        };
+        try {
+          await recordAstraLiveOperation({
+            supabaseUrl: env.SUPABASE_URL,
+            serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+            userId: user.id,
+            eventType: "agent_plan_started",
+            component: "agent_runtime",
+            status: "started",
+            details: { intent: operationDetails.intent, workflow: operationDetails.workflow, actions: operationDetails.actions }
+          });
+        } catch (eventError) {
+          console.warn("ASTRA Live Operations start event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+        }
         const result = await executeAgentPlan(body.plan, registry, {
           userId: user.id,
           intent: selectedIntentRoute.intent,
@@ -2154,8 +2203,28 @@ export default {
           verifyApproval: approvalContext.verifyApproval,
           idempotencyKeyForStep: approvalContext.idempotencyKeyForStep
         });
-        if (result.ok) return json(result, 200, origin);
         const failedStep = Array.isArray(result.results) ? result.results.find(item => item && item.ok === false) : null;
+        try {
+          await recordAstraLiveOperation({
+            supabaseUrl: env.SUPABASE_URL,
+            serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+            userId: user.id,
+            eventType: result.ok ? "agent_plan_completed" : "agent_plan_failed",
+            component: "agent_runtime",
+            status: result.ok ? "succeeded" : "failed",
+            durationMs: Math.min(600000, Math.max(0, Date.now() - operationStartedAt)),
+            details: {
+              intent: selectedIntentRoute.intent,
+              workflow: selectedIntentRoute.workflow,
+              actions: Array.isArray(result.results) ? result.results.map(item => ({ id: item.action, ok: item.ok })) : [],
+              ...(failedStep?.action ? { failedAction: failedStep.action } : {}),
+              ...(typeof failedStep?.diagnostic?.code === "string" ? { diagnosticCode: failedStep.diagnostic.code } : {})
+            }
+          });
+        } catch (eventError) {
+          console.warn("ASTRA Live Operations completion event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+        }
+        if (result.ok) return json(result, 200, origin);
         const stepDiagnostic = failedStep?.diagnostic && typeof failedStep.diagnostic.code === "string"
           ? { stage: "execute_plan", code: failedStep.diagnostic.code,
               ...(Number.isInteger(failedStep.diagnostic.httpStatus) ? { httpStatus: failedStep.diagnostic.httpStatus } : {}),
@@ -2168,6 +2237,22 @@ export default {
           diagnostic: stepDiagnostic
         }, 400, origin);
       } catch (error) {
+        if (typeof operationStartedAt !== "undefined" && Number.isFinite(operationStartedAt)) {
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL,
+              serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id,
+              eventType: "agent_plan_failed",
+              component: "agent_runtime",
+              status: "failed",
+              durationMs: Math.min(600000, Math.max(0, Date.now() - operationStartedAt)),
+              details: { intent: selectedIntentRoute.intent, workflow: selectedIntentRoute.workflow, diagnosticCode: typeof error?.code === "string" ? error.code : "AGENT_EXECUTION_ERROR" }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Live Operations failure event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
+        }
         const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_EXECUTION_ERROR";
         const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
         const diagnostic = { stage: executionStage, code, ...(httpStatus ? { httpStatus } : {}) };
