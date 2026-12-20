@@ -28,6 +28,8 @@ export async function createStaticProjectArtifact({
   const toolAdapters = new Map(catalog.map(tool => [tool.id, tool]));
   const runner = createRestrictedStaticProjectRunner();
   let staged = null;
+  let buildPassed = false;
+  let testPassed = false;
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => catalog.map(tool => ({
       id: tool.id, name: tool.name, description: tool.description,
@@ -48,7 +50,14 @@ export async function createStaticProjectArtifact({
         request: userRequest,
         tools: tools.map(({ id, name, description }) => ({ id, name, description }))
       });
-      return parseModelJson(response);
+      const plan = parseModelJson(response);
+      const kinds = Array.isArray(plan.steps) ? plan.steps.map(item => item?.kind) : [];
+      if (kinds.filter(kind => kind === "write_files").length !== 1 ||
+          kinds.filter(kind => kind === "build").length !== 1 ||
+          kinds.filter(kind => kind === "test").length !== 1) {
+        throw new Error("The static project plan must include one source-file, build, and test step. No project was saved.");
+      }
+      return plan;
     },
     createWorkspace: async () => ({
       files: [],
@@ -59,14 +68,18 @@ export async function createStaticProjectArtifact({
     }),
     buildProject: async ({ workspace }) => {
       staged = runner.stage({ files: workspace.files });
+      buildPassed = true;
       return { ok: true, mode: staged.mode, fileCount: staged.summary.fileCount };
     },
     testProject: async ({ workspace }) => {
       if (!staged || staged.files.length !== workspace.files.length) throw new Error("Static staging verification failed.");
+      testPassed = true;
       return { ok: true, checks: ["manifest-limits", "file-types", "html-safety", "local-references"], warnings: staged.warnings.length };
     },
     verifyProject: async ({ workspace, results }) => ({
-      ok: Boolean(staged && workspace.files.length > 0 && results.some(item => item?.ok === true)),
+      ok: Boolean(staged && workspace.files.length > 0 &&
+        staged.files.length === workspace.files.length && buildPassed && testPassed &&
+        results.some(item => item?.checks?.includes("manifest-limits"))),
       artifactReady: Boolean(staged),
       fileCount: workspace.files.length
     }),
