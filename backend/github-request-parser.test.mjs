@@ -21,6 +21,17 @@ test("parses an unquoted file path and repository without requiring a branch", (
   });
 });
 
+
+test("parses a file read when the repository is introduced as the same repository", () => {
+  assert.deepEqual(parseExplicitGitHubFileRead(
+    "Read backend/intent-router.test.mjs from the same repository `ovuvip999999-art/ASTRALORE-Website` on branch `preview/astra-neural-core-integration-2026-12-20`."
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    path: "backend/intent-router.test.mjs",
+    ref: "preview/astra-neural-core-integration-2026-12-20"
+  });
+});
+
 test("rejects requests without an explicit repository or with unsafe paths", () => {
   assert.equal(parseExplicitGitHubFileRead("Read backend/worker.js"), null);
   assert.equal(parseExplicitGitHubFileRead("Read ../secrets.txt from owner/repo"), null);
@@ -38,6 +49,17 @@ test("extracts repository and branch from multi-file inspection requests without
   const { parseExplicitGitHubRepositoryContext } = await import("./github-request-parser.mjs");
   assert.deepEqual(parseExplicitGitHubRepositoryContext(
     "Inspect backend/intent-router.mjs and backend/intent-router.test.mjs in ovuvip999999-art/ASTRALORE-Website, branch preview/astra-neural-core-integration-2026-12-20. Explain the routing."
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    ref: "preview/astra-neural-core-integration-2026-12-20"
+  });
+});
+
+
+test("extracts a repository introduced by the phrase same repository", async () => {
+  const { parseExplicitGitHubRepositoryContext } = await import("./github-request-parser.mjs");
+  assert.deepEqual(parseExplicitGitHubRepositoryContext(
+    "Read backend/intent-router.test.mjs from the same repository `ovuvip999999-art/ASTRALORE-Website` on branch `preview/astra-neural-core-integration-2026-12-20`."
   ), {
     repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
     ref: "preview/astra-neural-core-integration-2026-12-20"
