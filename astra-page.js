@@ -2756,7 +2756,23 @@
           }else if(item.action==="github_list_repositories"&&Array.isArray(output.repositories)){
             contextEntries.push("CONNECTED GITHUB REPOSITORIES\n"+output.repositories.slice(0,20).map(repo=>String(repo.fullName||repo.name||"repository")+" · default branch: "+String(repo.defaultBranch||"unknown")+" · "+(repo.permissions?.push?"write access":"read access")).join("\n"));
           }else if(item.action==="github_get_repository"){
-            contextEntries.push("GITHUB REPOSITORY DETAILS\n"+JSON.stringify(output,null,2).slice(0,2500));
+            const branches=Array.isArray(output.branches)?output.branches.slice(0,20).map(name=>"  - "+String(name).slice(0,120)):[];
+            const permissions=output.permissions&&typeof output.permissions==="object"?output.permissions:{};
+            const details=[
+              "GITHUB REPOSITORY DETAILS",
+              "Repository: "+String(output.fullName||"unknown"),
+              "Visibility: "+(output.private===true?"Private":"Public"),
+              "Default branch: "+String(output.defaultBranch||"unknown"),
+              "Description: "+String(output.description||"(none)"),
+              "Permissions: "+["read="+(permissions.pull===true),"write="+(permissions.push===true),"admin="+(permissions.admin===true)].join(", "),
+              "Branch page: "+String(Number.isInteger(output.branchPage)?output.branchPage:1)+" · "+String(branches.length)+" branches shown",
+              "Branches:",
+              ...(branches.length?branches:["  (No branch names returned.)"]),
+              "More branches available: "+(output.hasMoreBranches===true?"yes":"no"),
+              ...(output.hasMoreBranches===true?["Next page: "+String((Number.isInteger(output.branchPage)?output.branchPage:1)+1)]:[]),
+              "Branch listing available: "+(output.branchListingAvailable===false?"no":"yes")
+            ];
+            contextEntries.push(details.join("\\n"));
           }
         }
         const contextText=contextEntries.join("\n\n---\n\n").slice(0,9000);
