@@ -1907,9 +1907,11 @@ export default {
       const repositoryInspectionIntent = /\b(inspect|analy[sz]e|review|audit|explore)\b/i.test(message) &&
         /\b(repository|repo|codebase)\b/i.test(message) &&
         /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
+      const explicitRepositoryInspectionIntent = Boolean(explicitGitHubRepository) &&
+        /\b(inspect|analy[sz]e|review|audit|explore|read|open|fetch|retrieve)\b/i.test(message);
       const codingProjectIntent = (actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
-        repositoryInspectionIntent;
+        repositoryInspectionIntent || explicitRepositoryInspectionIntent;
       const latestHasIntent = (actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent;
       const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
