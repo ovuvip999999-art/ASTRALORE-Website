@@ -43,6 +43,8 @@ jobs:
           node --check backend/universal-project-target.mjs
           node --check backend/universal-android-project-service.mjs
           node --check backend/agent-runtime.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
           node --check backend/agent-connectors.mjs
           node --check backend/agent-connector-catalog.mjs
           node --check backend/agent-tool-adapter.mjs
@@ -74,4 +76,5 @@ jobs:
             backend/intent-router.test.mjs \
             backend/plugin-management.test.mjs \
             backend/google-agent-adapter.test.mjs \
-            backend/github-agent-adapter.test.mjs
+            backend/github-agent-adapter.test.mjs \
+            backend/github-oauth.test.mjs
