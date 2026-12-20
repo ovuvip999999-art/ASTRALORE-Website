@@ -326,3 +326,27 @@ test("preserves exact GitHub file path and branch ref through plan diagnostics",
   assert.equal(result.results[0].diagnostic.provider.resourcePath, "/repos/owner/repo/contents/backend/worker.js");
   assert.equal(result.results[0].diagnostic.provider.requestedRef, "preview/astra-neural-core-integration-2026-12-20");
 });
+
+
+test("emits actual start and completion events for each executed agent step", async () => {
+  const registry = makeRegistry();
+  const progress = [];
+  const result = await executeAgentPlan({
+    steps: [{ action: "google_read_profile", input: {} }]
+  }, registry, {
+    connectedApps: ["google"],
+    permissionsForAction: () => ["account.read"],
+    onStep: async event => { progress.push(event); }
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(progress.map(event => ({
+    action: event.action,
+    appId: event.appId,
+    status: event.status,
+    stepIndex: event.stepIndex,
+    totalSteps: event.totalSteps
+  })), [
+    { action: "google_read_profile", appId: "google", status: "started", stepIndex: 0, totalSteps: 1 },
+    { action: "google_read_profile", appId: "google", status: "succeeded", stepIndex: 0, totalSteps: 1 }
+  ]);
+});
