@@ -477,3 +477,25 @@ test("deterministically selects model-card analysis for an explicitly named Hugg
     { tool: "huggingface_model_card_analyze", input: { modelId: "biohub/ESMFold2" } }
   ]);
 });
+
+
+test("emits start and completion callbacks around each actual tool execution", async () => {
+  const { registry } = registryWithTools();
+  const events = [];
+  const result = await executeToolPlan({
+    steps: [{ tool: "web_search", input: { query: "astronomy news" } }]
+  }, registry, {
+    permissions: ["network.read"],
+    onStep: async event => { events.push(event); }
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(events.map(event => ({
+    tool: event.tool,
+    status: event.status,
+    stepIndex: event.stepIndex,
+    totalSteps: event.totalSteps
+  })), [
+    { tool: "web_search", status: "started", stepIndex: 0, totalSteps: 1 },
+    { tool: "web_search", status: "succeeded", stepIndex: 0, totalSteps: 1 }
+  ]);
+});
