@@ -3073,9 +3073,15 @@
       let firstTokenMs = null;
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
       let data;
+      addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       const plannedChatAction=await requestChatAgentPlan(message);
-      if(plannedChatAction?.handled) data={...plannedChatAction,activity:[]};
-      else {
+      addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
+      if(plannedChatAction?.handled) {
+        data={...plannedChatAction,activity:[]};
+        if (plannedChatAction.actionProposal) {
+          addWorkStep("plan", "Preparing an approved action plan", "completed");
+        }
+      } else {
         data=await askAstra(message,attachmentForSend,partial=>{
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
