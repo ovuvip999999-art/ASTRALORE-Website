@@ -3,12 +3,17 @@ set -euo pipefail
 
 : "${PGPASSWORD:?PGPASSWORD is required}"
 psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
-create schema auth;
-create table auth.users (id uuid primary key);
-create role anon;
-create role authenticated;
-create role service_role bypassrls;
-insert into auth.users (id) values ('123e4567-e89b-42d3-a456-426614174000');
+create schema if not exists auth;
+create table if not exists auth.users (id uuid primary key);
+do $
+begin
+  if not exists (select 1 from pg_roles where rolname = 'anon') then create role anon; end if;
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') then create role authenticated; end if;
+  if not exists (select 1 from pg_roles where rolname = 'service_role') then create role service_role bypassrls; end if;
+end
+$;
+insert into auth.users (id) values ('123e4567-e89b-42d3-a456-426614174000')
+on conflict (id) do nothing;
 SQL
 
 psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
