@@ -143,6 +143,8 @@ export async function runAstraModel({
   input,
   fetchImpl = fetch
 }) {
+  const taskProfile = classifyAstraModelTask(input);
+  const selectedModel = selectAstraModelForTask(env, taskProfile, model);
   const primary = readEndpoint(env, "ASTRA_LLM", "ASTRA primary");
   const secondary = readEndpoint(env, "ASTRA_LLM_FALLBACK", "ASTRA secondary");
   const endpoints = [primary, secondary].filter(Boolean);
@@ -154,7 +156,7 @@ export async function runAstraModel({
       continue;
     }
     try {
-      const result = await callPrivateEndpoint(endpoint, input, model, fetchImpl);
+      const result = await callPrivateEndpoint(endpoint, input, selectedModel, fetchImpl);
       recordProviderSuccess(endpoint.provider);
       return result;
     } catch (error) {
@@ -170,9 +172,9 @@ export async function runAstraModel({
 
   if (shouldUseWorkers) {
     try {
-      const result = await env.AI.run(model, input);
+      const result = await env.AI.run(selectedModel, input);
       if (input?.stream === true) return result;
-      return { ...result, provider: "cloudflare-workers-ai", model };
+      return { ...result, provider: "cloudflare-workers-ai", model: selectedModel };
     } catch (error) {
       errors.push({ provider: "cloudflare-workers-ai", code: error?.code || "WORKERS_AI_PROVIDER_ERROR", status: error?.status || 503 });
     }
@@ -226,6 +228,74 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     workersAi: workersConfigured ? "configured" : "not-configured",
     workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
       env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
+    modelRouting: {
+      fastConfigured: Boolean(env?.ASTRA_LLM_MODEL_FAST),
+      reasoningConfigured: Boolean(env?.ASTRA_LLM_MODEL_REASONING),
+      codingConfigured: Boolean(env?.ASTRA_LLM_MODEL_CODE),
+      researchConfigured: Boolean(env?.ASTRA_LLM_MODEL_RESEARCH)
+    },
     providerMode: primaryConfigured || secondaryConfigured ? "private-first" : workersConfigured ? "development-fallback" : "unconfigured"
   };
+}
+
+
+/** Deterministic, zero-inference task classification. It never grants tools or permissions. */
+export function classifyAstraModelTask(input) {
+  const messages = Array.isArray(input?.messages) ? input.messages : [];
+  const lastUser = [...messages].reverse().find(item => item?.role === "user");
+  const raw = typeof lastUser?.content === "string" ? lastUser.content : "";
+  const value = raw.toLowerCase();
+  if (/\\b(search|research|latest|sources|citations|compare studies|literature review|news)\\b/.test(value)) {
+    return Object.freeze({ task: "research", complexity: "high" });
+  }
+  if (/\\b(code|debug|refactor|function|typescript|javascript|python|sql|stack trace|compile|test suite)\\b/.test(value)) {
+    return Object.freeze({ task: "coding", complexity: "high" });
+  }
+  if (/\\b(prove|derive|analy[sz]e deeply|step by step|architecture|trade[- ]?offs|evaluate|design a system|reason through)\\b/.test(value) ||
+      raw.length > 2400) {
+    return Object.freeze({ task: "reasoning", complexity: "high" });
+  }
+  if (raw.length < 500 && /^(hi|hello|hey|thanks|thank you|ok|okay|yes|no|good morning|good night)[!. ]*$/i.test(raw.trim())) {
+    return Object.freeze({ task: "fast", complexity: "low" });
+  }
+  return Object.freeze({ task: "general", complexity: raw.length > 1200 ? "high" : "medium" });
+}
+
+/** Specialized model IDs are opt-in; absent configuration preserves the caller's existing model. */
+export function selectAstraModelForTask(env, profile, defaultModel = DEFAULT_CLOUDFLARE_MODEL) {
+  const key = profile?.task === "research" ? "ASTRA_LLM_MODEL_RESEARCH" :
+    profile?.task === "coding" ? "ASTRA_LLM_MODEL_CODE" :
+    profile?.task === "reasoning" ? "ASTRA_LLM_MODEL_REASONING" :
+    profile?.task === "fast" ? "ASTRA_LLM_MODEL_FAST" : "";
+  const configured = key && typeof env?.[key] === "string" ? env[key].trim() : "";
+  return configured || defaultModel;
+}
+
+/** Non-generative reachability check. HEAD may be unsupported; any HTTP response proves the host was reached. */
+export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeoutMs = 3500 } = {}) {
+  const entries = [
+    ["primary", env?.ASTRA_LLM_API_URL],
+    ["secondary", env?.ASTRA_LLM_FALLBACK_API_URL]
+  ];
+  const results = {};
+  for (const [name, raw] of entries) {
+    if (typeof raw !== "string" || !raw.trim()) {
+      results[name] = { state: "not-configured" };
+      continue;
+    }
+    try {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" || url.username || url.password) throw new Error("invalid endpoint");
+      const response = await fetchImpl(url.toString(), {
+        method: "HEAD",
+        redirect: "manual",
+        signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined
+      });
+      results[name] = { state: response.status < 500 ? "reachable" : "unavailable", httpStatus: response.status };
+    } catch (error) {
+      results[name] = { state: error?.name === "TimeoutError" ? "timeout" : "unreachable" };
+    }
+  }
+  results.workersAi = { state: typeof env?.AI?.run === "function" ? "configured-not-probed" : "not-configured" };
+  return results;
 }
