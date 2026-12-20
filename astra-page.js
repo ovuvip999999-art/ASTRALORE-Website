@@ -3091,6 +3091,27 @@
         }
       }
     };
+    const updateWorkProgress = event => {
+      const action = Array.isArray(event?.details?.actions) ? event.details.actions[0] : null;
+      if (!action?.id) return;
+      const toolNames = {
+        web_search: "Searching the web",
+        github_repo_search: "Searching GitHub repositories",
+        github_repo_details: "Inspecting GitHub repository",
+        gmail_search: "Searching Gmail",
+        calendar_events: "Checking Google Calendar",
+        calculator: "Running calculation",
+        text_analyze: "Analyzing text",
+        npm_package_search: "Searching npm packages",
+        gitlab_project_search: "Searching GitLab projects",
+        arxiv_paper_search: "Searching research papers",
+        huggingface_model_search: "Searching AI models",
+        huggingface_dataset_search: "Searching AI datasets"
+      };
+      const label = toolNames[action.id] || ("Running " + action.id.replaceAll("_", " "));
+      const state = event.status === "started" ? "active" : event.status === "succeeded" ? "completed" : "failed";
+      addWorkStep("tool:" + action.id, label, state);
+    };
 
     // These values are also needed by the catch handler. Keep them in the
     // function scope so a failed network/model request can be shown to the user.
@@ -3119,7 +3140,7 @@
         renderAnswer(typingContent, partial);
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      },showActivity,activeRequestController.signal);
+      },showActivity,activeRequestController.signal,updateWorkProgress);
       }
       const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
