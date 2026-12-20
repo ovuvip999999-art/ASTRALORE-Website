@@ -141,7 +141,10 @@ export async function getGitHubRepository({accessToken,repositoryFullName,fetchI
     if(typeof commitSha!=="string"||!/^[0-9a-f]{40}$/i.test(commitSha))throw new Error("GitHub did not return a valid commit SHA for the requested branch.");
     refVerified=true;
     try{
-      const tree=await fetchImpl(endpoint+"/git/trees/"+commitSha+"?recursive=1",{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/trees"));
+      const commit=await fetchImpl(endpoint+"/git/commits/"+commitSha,{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/commits"));
+      const treeSha=commit?.tree?.sha;
+      if(typeof treeSha!=="string"||!/^[0-9a-f]{40}$/i.test(treeSha))throw new Error("GitHub did not return a valid tree SHA for the requested branch.");
+      const tree=await fetchImpl(endpoint+"/git/trees/"+treeSha+"?recursive=1",{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/trees"));
       const entries=Array.isArray(tree.tree)?tree.tree:[];
       const files=entries.filter(item=>item&&item.type==="blob"&&typeof item.path==="string");
       filePaths=files.slice(0,40).map(item=>safeText(item.path,180)).filter(Boolean);
