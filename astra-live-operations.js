@@ -40,7 +40,7 @@
       };
       const workflowLabels = {
         node_project_generation: "Node.js project generation",
-        node_project_build: "Node.js project build"
+        node_project_build: "Node.js build request"
       };
       const workflowName = workflowLabels[event.details?.workflow] || "";
       heading.textContent = (event.component === "software_builder" && workflowName ? workflowName : "ASTRA agent operation") +
