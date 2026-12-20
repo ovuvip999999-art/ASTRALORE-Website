@@ -353,7 +353,8 @@ export async function executeAgentPlan(plan, registry, {
   userId = null,
   intent = "connected_app",
   workflow = "connected_app",
-  agentRoles = ["integration"]
+  agentRoles = ["integration"],
+  onStep = null
 } = {}) {
   const validated = validateAgentPlan(plan, registry);
   if (!validated.ok) return validated;
@@ -390,6 +391,9 @@ export async function executeAgentPlan(plan, registry, {
     }
 
     const actionInfo = registry.describe().find(action => action.id === step.action);
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, action: step.action, appId: actionInfo?.appId || null, status: "started" }); } catch {}
+    }
     const permissions = typeof permissionsForAction === "function"
       ? permissionsForAction(step.action)
       : [];
@@ -419,6 +423,9 @@ export async function executeAgentPlan(plan, registry, {
         })
     });
     results[index].stepIndex = index;
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, action: step.action, appId: actionInfo?.appId || null, status: result.ok ? "succeeded" : "failed" }); } catch {}
+    }
     if (!result.ok) break;
   }
   return {
