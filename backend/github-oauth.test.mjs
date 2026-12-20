@@ -159,3 +159,28 @@ test("lists build runs and exposes artifact metadata without leaking signed down
  const artifacts=await listGitHubBuildArtifacts({accessToken:token,repositoryFullName:"owner/private",runId:22,fetchImpl:async url=>{assert.match(String(url),/actions\/runs\/22\/artifacts/);return response({artifacts:[{id:9,name:"astra-node-build",size_in_bytes:100,expired:false,expires_at:"2026-12-22T00:00:00Z"}]});}});
  assert.equal(artifacts.artifacts[0].id,9);assert.match(artifacts.artifacts[0].downloadPageUrl,/actions\/runs\/22$/);
 });
+
+test("preserves slash-containing branch refs and reports the exact file-read 404 target",async()=>{
+ const expectedRef="preview/astra-neural-core-integration-2026-12-20";
+ let requestedUrl="";
+ const notFound={
+  ok:false,status:404,
+  url:"https://api.github.com/repos/owner/project/contents/backend/worker.js?ref=preview%2Fastra-neural-core-integration-2026-12-20",
+  headers:new Headers({"Content-Type":"application/json","X-GitHub-Request-Id":"READ404:TRACE"}),
+  text:async()=>JSON.stringify({message:"Not Found"})
+ };
+ await assert.rejects(()=>readGitHubFile({
+  accessToken:token,repositoryFullName:"owner/project",path:"backend/worker.js",ref:expectedRef,
+  fetchImpl:async url=>{requestedUrl=String(url);return notFound;}
+ }),error=>{
+  const parsed=new URL(requestedUrl);
+  assert.equal(parsed.searchParams.get("ref"),expectedRef);
+  assert.equal(error.code,"GITHUB_API_HTTP_404");
+  assert.equal(error.httpStatus,404);
+  assert.equal(error.githubDiagnostics.endpoint,"GET /contents/backend/worker.js");
+  assert.match(error.githubDiagnostics.resourcePath,/contents\\/backend\\/worker\\.js$/);
+  assert.equal(error.githubDiagnostics.requestedRef,expectedRef);
+  assert.equal(error.githubDiagnostics.requestId,"READ404:TRACE");
+  return true;
+ });
+});
