@@ -31,6 +31,7 @@ import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
+import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { resolveUniversalProjectTarget } from "./universal-project-target.mjs";
 import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 import { commitGitHubProjectFiles } from "./github-project-commit.mjs";
