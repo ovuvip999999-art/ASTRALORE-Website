@@ -1,0 +1,34 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseExplicitGitHubFileRead } from "./github-request-parser.mjs";
+
+test("parses a path-first GitHub file read with repository and slash-containing branch", () => {
+  assert.deepEqual(parseExplicitGitHubFileRead(
+    "Read `backend/intent-router.mjs` from `ovuvip999999-art/ASTRALORE-Website` on branch `preview/astra-neural-core-integration-2026-12-20`."
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    path: "backend/intent-router.mjs",
+    ref: "preview/astra-neural-core-integration-2026-12-20"
+  });
+});
+
+test("parses an unquoted file path and repository without requiring a branch", () => {
+  assert.deepEqual(parseExplicitGitHubFileRead(
+    "Read backend/worker.js from ovuvip999999-art/ASTRALORE-Website"
+  ), {
+    repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+    path: "backend/worker.js"
+  });
+});
+
+test("rejects requests without an explicit repository or with unsafe paths", () => {
+  assert.equal(parseExplicitGitHubFileRead("Read backend/worker.js"), null);
+  assert.equal(parseExplicitGitHubFileRead("Read ../secrets.txt from owner/repo"), null);
+  assert.equal(parseExplicitGitHubFileRead("Explain backend/worker.js from owner/repo"), null);
+});
+
+test("rejects invalid explicit branch refs instead of silently dropping them", () => {
+  assert.equal(parseExplicitGitHubFileRead(
+    "Read backend/worker.js from owner/repo on branch feature//bad"
+  ), null);
+});
