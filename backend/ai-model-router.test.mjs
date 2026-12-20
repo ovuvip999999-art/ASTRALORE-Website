@@ -1,8 +1,14 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { hasAstraModelProvider, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { getAstraModelProviderStatus, hasAstraModelProvider, resetAstraProviderCircuits, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
+
+beforeEach(() => resetAstraProviderCircuits());
+const jsonReply = content => new Response(JSON.stringify({
+  model: "test-model",
+  choices: [{ message: { role: "assistant", content } }]
+}), { status: 200, headers: { "Content-Type": "application/json" } });
 
 test("prefers a configured private OpenAI-compatible endpoint", async () => {
   let captured;
@@ -15,10 +21,7 @@ test("prefers a configured private OpenAI-compatible endpoint", async () => {
     input: { messages, max_tokens: 900, temperature: 0.2, stream: false },
     fetchImpl: async (url, options) => {
       captured = { url, options, body: JSON.parse(options.body) };
-      return new Response(JSON.stringify({
-        model: "astra-coder-v1",
-        choices: [{ message: { role: "assistant", content: '{"ok":true}' } }]
-      }), { status: 200, headers: { "Content-Type": "application/json" } });
+      return jsonReply('{"ok":true}');
     }
   });
   assert.equal(captured.url, "https://models.example.test/v1/chat/completions");
@@ -26,10 +29,66 @@ test("prefers a configured private OpenAI-compatible endpoint", async () => {
   assert.equal(captured.body.model, "astra-coder");
   assert.equal(captured.body.max_tokens, 900);
   assert.equal(result.response, '{"ok":true}');
-  assert.equal(result.provider, "astra-private-endpoint");
+  assert.equal(result.provider, "astra-primary-private");
 });
 
-test("uses Workers AI only when no private endpoint is configured", async () => {
+test("fails over from the primary private endpoint to a separately configured private endpoint", async () => {
+  const calls = [];
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "primary-secret",
+      ASTRA_LLM_FALLBACK_API_URL: "https://secondary.example.test/v1/chat/completions",
+      ASTRA_LLM_FALLBACK_API_KEY: "secondary-secret",
+      ASTRA_LLM_FALLBACK_MODEL: "secondary-model"
+    },
+    input: { messages },
+    fetchImpl: async (url, options) => {
+      calls.push({ url, authorization: options.headers.Authorization, model: JSON.parse(options.body).model });
+      if (url.includes("primary")) return new Response("unavailable", { status: 503 });
+      return jsonReply("secondary response");
+    }
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].authorization, "Bearer primary-secret");
+  assert.equal(calls[1].authorization, "Bearer secondary-secret");
+  assert.equal(calls[1].model, "secondary-model");
+  assert.equal(result.response, "secondary response");
+  assert.equal(result.provider, "astra-secondary-private");
+});
+
+test("does not silently fall back to Workers AI when a private endpoint fails", async () => {
+  let workersCalled = false;
+  await assert.rejects(runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "private-secret",
+      AI: { run: async () => { workersCalled = true; return { response: "cloud" }; } }
+    },
+    input: { messages },
+    fetchImpl: async () => new Response("unavailable", { status: 429 })
+  }), error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+  assert.equal(workersCalled, false);
+});
+
+test("uses Workers AI as a fallback only when explicitly enabled alongside private providers", async () => {
+  let workersCalled = false;
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "private-secret",
+      ASTRA_ALLOW_WORKERS_AI_FALLBACK: "true",
+      AI: { run: async () => { workersCalled = true; return { response: "cloud fallback" }; } }
+    },
+    input: { messages },
+    fetchImpl: async () => new Response("unavailable", { status: 503 })
+  });
+  assert.equal(workersCalled, true);
+  assert.equal(result.response, "cloud fallback");
+  assert.equal(result.provider, "cloudflare-workers-ai");
+});
+
+test("uses Workers AI in legacy development mode when no private endpoint is configured", async () => {
   let model, request;
   const result = await runAstraModel({
     env: { AI: { run: async (id, body) => { model = id; request = body; return { response: "fallback" }; } } },
@@ -38,9 +97,10 @@ test("uses Workers AI only when no private endpoint is configured", async () => 
   assert.equal(model, "@cf/google/gemma-4-26b-a4b-it");
   assert.deepEqual(request.messages, messages);
   assert.equal(result.response, "fallback");
+  assert.equal(result.provider, "cloudflare-workers-ai");
 });
 
-test("fails closed when endpoint is configured without its secret", async () => {
+test("fails closed when a configured endpoint has no secret", async () => {
   await assert.rejects(
     runAstraModel({ env: { ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions" }, input: { messages } }),
     /ASTRA_LLM_API_KEY is required/
@@ -54,14 +114,16 @@ test("rejects non-HTTPS endpoints", async () => {
   );
 });
 
-test("reports provider HTTP errors without exposing response bodies", async () => {
+test("aggregates provider HTTP errors without exposing response bodies", async () => {
   await assert.rejects(
     runAstraModel({
       env: { ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions", ASTRA_LLM_API_KEY: "x" },
       input: { messages },
-      fetchImpl: async () => new Response("quota detail", { status: 429 })
+      fetchImpl: async () => new Response("sensitive quota detail", { status: 429 })
     }),
-    error => error.code === "ASTRA_MODEL_ENDPOINT_HTTP_429" && error.status === 429 && !error.message.includes("quota detail")
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.providerErrors[0].code === "ASTRA_MODEL_ENDPOINT_HTTP_429" &&
+      !error.message.includes("sensitive quota detail")
   );
 });
 
@@ -69,14 +131,36 @@ test("reports whether any model provider is available", () => {
   assert.equal(hasAstraModelProvider({}), false);
   assert.equal(hasAstraModelProvider({ AI: { run() {} } }), true);
   assert.equal(hasAstraModelProvider({ ASTRA_LLM_API_URL: "https://models.example.test" }), true);
+  assert.equal(hasAstraModelProvider({ ASTRA_LLM_FALLBACK_API_URL: "https://backup.example.test" }), true);
 });
 
+test("exposes provider status without exposing endpoint credentials", () => {
+  const status = getAstraModelProviderStatus({
+    ASTRA_LLM_API_URL: "https://secret-host.example.test",
+    ASTRA_LLM_API_KEY: "never-expose-this",
+    ASTRA_LLM_FALLBACK_API_URL: "https://backup.example.test",
+    ASTRA_LLM_FALLBACK_API_KEY: "also-secret",
+    ASTRA_ALLOW_WORKERS_AI_FALLBACK: true,
+    AI: { run() {} }
+  });
+  assert.deepEqual(status, {
+    primary: "configured",
+    primaryCircuit: { state: "closed", cooldownSeconds: 0 },
+    secondary: "configured",
+    secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
+    workersAi: "configured",
+    workersAiFallbackEnabled: true,
+    providerMode: "private-first"
+  });
+  assert.equal(JSON.stringify(status).includes("never-expose-this"), false);
+  assert.equal(JSON.stringify(status).includes("secret-host"), false);
+});
 
 test("streams private endpoint responses without buffering", async () => {
   let sentBody;
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"hello"}}]}\\n\\n'));
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"hello"}}]}\n\n'));
       controller.close();
     }
   });
@@ -96,4 +180,107 @@ test("streams private endpoint responses without buffering", async () => {
   assert.equal(result instanceof ReadableStream, true);
   const text = await new Response(result).text();
   assert.match(text, /hello/);
+});
+
+test("fails over to the secondary endpoint when the primary cannot start a stream", async () => {
+  const calls = [];
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"backup"}}]}\\n\\n'));
+      controller.close();
+    }
+  });
+  const result = await runAstraModel({
+    env: {
+      ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+      ASTRA_LLM_API_KEY: "primary-secret",
+      ASTRA_LLM_FALLBACK_API_URL: "https://secondary.example.test/v1/chat/completions",
+      ASTRA_LLM_FALLBACK_API_KEY: "secondary-secret"
+    },
+    input: { messages, stream: true },
+    fetchImpl: async url => {
+      calls.push(url);
+      if (url.includes("primary")) return new Response("unavailable", { status: 503 });
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  assert.equal(calls.length, 2);
+  assert.equal(result instanceof ReadableStream, true);
+  assert.match(await new Response(result).text(), /backup/);
+});
+
+test("preserves Workers AI streaming response bodies in legacy development mode", async () => {
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode("worker-stream"));
+      controller.close();
+    }
+  });
+  const result = await runAstraModel({
+    env: { AI: { run: async () => stream } },
+    input: { messages, stream: true }
+  });
+  assert.equal(result, stream);
+  assert.equal(await new Response(result).text(), "worker-stream");
+});
+
+
+test("opens a provider circuit after repeated transient failures and skips it during cooldown", async () => {
+  resetAstraProviderCircuits();
+  let calls = 0;
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response("temporarily unavailable", { status: 503 });
+  };
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+  assert.equal(calls, 2);
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.providerErrors[0].code === "ASTRA_PROVIDER_CIRCUIT_OPEN");
+  assert.equal(calls, 2);
+  resetAstraProviderCircuits();
+});
+
+test("does not open a provider circuit for authentication errors", async () => {
+  resetAstraProviderCircuits();
+  let calls = 0;
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => {
+    calls += 1;
+    return new Response("unauthorized", { status: 401 });
+  };
+  for (let i = 0; i < 3; i++) {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  }
+  assert.equal(calls, 3);
+  resetAstraProviderCircuits();
+});
+
+
+test("reports an open provider circuit without leaking endpoint configuration", async () => {
+  resetAstraProviderCircuits();
+  const env = {
+    ASTRA_LLM_API_URL: "https://private-host.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "never-return-this"
+  };
+  const fetchImpl = async () => new Response("offline", { status: 503 });
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  }
+  const status = getAstraModelProviderStatus(env);
+  assert.equal(status.primaryCircuit.state, "open");
+  assert.ok(status.primaryCircuit.cooldownSeconds > 0);
+  assert.equal(JSON.stringify(status).includes("private-host"), false);
+  assert.equal(JSON.stringify(status).includes("never-return-this"), false);
+  resetAstraProviderCircuits();
 });
