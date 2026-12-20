@@ -74,7 +74,7 @@ test("verifies an explicitly selected branch and returns a bounded recursive fil
  const calls=[];
  const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",ref:"feature/demo",fetchImpl:async(url)=>{
   const value=String(url);calls.push(value);const parsed=new URL(value);
-  if(parsed.pathname.endsWith("/branches/feature%2Fdemo"))return response({name:"feature/demo"});
+  if(parsed.pathname.endsWith("/branches/feature%2Fdemo"))return response({name:"feature/demo",commit:{sha:"a".repeat(40)}});
   if(parsed.pathname.endsWith("/git/trees/feature%2Fdemo"))return response({tree:[{type:"tree",path:"src"},{type:"blob",path:"src/index.js"},{type:"blob",path:"package.json"}]});
   if(parsed.pathname.endsWith("/branches"))return response([{name:"main"}]);
   return response({full_name:"owner/project",private:false,default_branch:"main"});
@@ -82,7 +82,7 @@ test("verifies an explicitly selected branch and returns a bounded recursive fil
  assert.equal(result.ref,"feature/demo");assert.equal(result.refVerified,true);assert.equal(result.treeAvailable,true);
  assert.deepEqual(result.filePaths,["src/index.js","package.json"]);assert.equal(result.treeTruncated,false);
  assert.ok(calls.some(url=>url.includes("/branches/feature%2Fdemo")));
- assert.ok(calls.some(url=>url.includes("/git/trees/feature%2Fdemo?recursive=1")));
+ assert.ok(calls.some(url=>url.includes("/git/trees/"+"a".repeat(40)+"?recursive=1")));
  await assert.rejects(()=>getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",ref:"bad ref",fetchImpl:async()=>response({})}),/branch name is invalid/i);
 });
 test("searches issues in a fixed repository scope",async()=>{
