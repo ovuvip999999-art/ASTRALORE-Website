@@ -22,6 +22,13 @@ test("rejects unsafe paths, duplicate paths and oversized files", () => {
   }
   assert.match(validateNodeProjectFiles({ files: [...valid.files, { ...valid.files[2], path: "SRC/INDEX.TEST.JS" }] }).error, /duplicate/);
 });
+test("rejects supplied lockfiles so the isolated runner creates its own lock", () => {
+  for (const path of ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"]) {
+    const files = valid.files.map(file => ({ ...file }));
+    files.push({ path, content: "{}" });
+    assert.equal(validateNodeProjectFiles({ files }).ok, false);
+  }
+});
 test("rejects lifecycle hooks and arbitrary package scripts", () => {
   for (const scripts of [{ postinstall: "node steal.js" }, { build: "node build.js && curl https://example.invalid" }, { test: "node -e process.exit(0)" }]) {
     const files = valid.files.map(file => file.path === "package.json" ? { ...file, content: JSON.stringify({ name: "astra-demo", version: "1.0.0", scripts }) } : file);
