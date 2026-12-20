@@ -37,3 +37,29 @@ export function parseExplicitGitHubRepositoryContext(message) {
   if (ref && (ref.length > 120 || ref.startsWith("/") || ref.endsWith("/") || ref.includes("..") || ref.includes("//") || /[ ~^:?*\[\]\\]/.test(ref))) return null;
   return { repositoryFullName, ...(ref ? { ref } : {}) };
 }
+
+/**
+ * Extracts an explicit bounded batch of source files from one repository
+ * request. Used for multi-file reviews so the deterministic single-file path
+ * cannot silently discard the remaining requested files.
+ */
+export function parseExplicitGitHubFileReads(message) {
+  const repositoryContext = parseExplicitGitHubRepositoryContext(message);
+  if (!repositoryContext || typeof message !== "string" || message.length > 8000) return null;
+  const matches = [...message.matchAll(/\b((?:[A-Za-z0-9_.-]+\/)+[A-Za-z0-9_.-]+\.[A-Za-z0-9]{1,12})\b/g)];
+  const paths = [...new Set(matches.map(match => match[1]).filter(path =>
+    path !== repositoryContext.repositoryFullName &&
+    FILE_PATH.test(path) &&
+    path.length <= 500 &&
+    !path.split("/").some(part => part === "." || part === "..")
+  ))].slice(0, 5);
+  if (paths.length < 2) return null;
+  return {
+    repositoryFullName: repositoryContext.repositoryFullName,
+    ...(repositoryContext.ref ? { ref: repositoryContext.ref } : {}),
+    files: paths.map(path => ({ repositoryFullName: repositoryContext.repositoryFullName, path,
+      ...(repositoryContext.ref ? { ref: repositoryContext.ref } : {})
+    }))
+  };
+}
+
