@@ -36,7 +36,7 @@ export function classifyAstraIntent(request) {
     intent = "software_project"; confidence = 0.94; reason = "Explicit request to create a software project.";
   } else if (
       has(value, /\b(debug|fix|repair|refactor|review|inspect|investigate|trace|diagnose|troubleshoot)\b/i) &&
-      has(value, /\b(github|gitlab|repository|pull request|codebase|source code|coding agent|connected app)\b/i) &&
+      has(value, /\b(github(?:[_-]|\b)|gitlab|repository|pull request|codebase|source code|coding agent|connected app)\b/i) &&
       has(value, /\b(action|adapter|agent|api|bug|code|connector|dispatch|error|execution|file|function|integration|plan|runtime|schema|stack trace|test|tool)\b/i)
     ) {
     intent = "code_help"; confidence = 0.97; reason = "Explicit debugging or code investigation targets a repository, connector, or coding-agent implementation.";
