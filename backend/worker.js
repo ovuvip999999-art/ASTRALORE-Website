@@ -1968,7 +1968,9 @@ export default {
           /read-only diagnostic test/i.test(message);
         const repositoryMatch = explicitGitHubFileRead
           ? { 1: explicitGitHubFileRead.repositoryFullName }
-          : message.match(/\b([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})\b/);
+          : explicitGitHubRepository
+            ? { 1: explicitGitHubRepository.repositoryFullName }
+            : message.match(/\b([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})\b/);
         const explicitBranchMatch = message.match(/^\s*(?:target|selected|existing|feature)\s+branch\s*:\s*`?([^\r\n`]+?)`?\s*$/im);
         const explicitBranchRef = explicitBranchMatch?.[1]?.trim() || "";
         const repositoryReadAction = registry.describe().find(action => action.id === "github_get_repository");
