@@ -38,6 +38,7 @@ jobs:
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
           node --check website-studio.js
+          node --check software-builder.js
           node --check astra-diagnostics.js
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
