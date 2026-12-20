@@ -1,0 +1,36 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { validateNodeProjectFiles } from "./node-project-service.mjs";
+const valid = { files: [
+  { path: "package.json", content: JSON.stringify({ name: "astra-demo", version: "1.0.0", scripts: { build: "tsc --noEmit", test: "node --test" }, dependencies: { express: "4.21.2" } }) },
+  { path: "src/index.js", content: "export const app = true;" },
+  { path: "src/index.test.js", content: "import test from 'node:test';" }
+]};
+test("accepts bounded Node projects with allowlisted scripts", () => {
+  const result = validateNodeProjectFiles(valid);
+  assert.equal(result.ok, true); assert.equal(result.project.name, "astra-demo");
+  assert.equal(result.project.hasBuildScript, true); assert.equal(result.project.hasTestScript, true);
+});
+test("requires package.json and a recognizable entry point", () => {
+  assert.equal(validateNodeProjectFiles({ files: [{ path: "src/index.js", content: "x" }] }).ok, false);
+  const result = validateNodeProjectFiles({ files: [{ path: "package.json", content: '{"name":"x","version":"1.0.0"}' }, { path: "README.md", content: "x" }] });
+  assert.match(result.error, /entry file/);
+});
+test("rejects unsafe paths, duplicate paths and oversized files", () => {
+  for (const file of [{ path: "../package.json", content: "{}" }, { path: "src/index.exe", content: "x" }, { path: "src/index.js", content: "x".repeat(40001) }]) {
+    assert.equal(validateNodeProjectFiles({ files: [valid.files[0], file] }).ok, false);
+  }
+  assert.match(validateNodeProjectFiles({ files: [...valid.files, { ...valid.files[2], path: "SRC/INDEX.TEST.JS" }] }).error, /duplicate/);
+});
+test("rejects lifecycle hooks and arbitrary package scripts", () => {
+  for (const scripts of [{ postinstall: "node steal.js" }, { build: "node build.js && curl https://example.invalid" }, { test: "node -e process.exit(0)" }]) {
+    const files = valid.files.map(file => file.path === "package.json" ? { ...file, content: JSON.stringify({ name: "astra-demo", version: "1.0.0", scripts }) } : file);
+    assert.equal(validateNodeProjectFiles({ files }).ok, false);
+  }
+});
+test("rejects mutable and non-registry dependency references", () => {
+  for (const version of ["*", "latest", "github:owner/repo", "https://example.invalid/pkg.tgz"]) {
+    const files = valid.files.map(file => file.path === "package.json" ? { ...file, content: JSON.stringify({ name: "astra-demo", version: "1.0.0", dependencies: { sample: version } }) } : file);
+    assert.equal(validateNodeProjectFiles({ files }).ok, false);
+  }
+});
