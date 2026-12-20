@@ -121,8 +121,14 @@ export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal
 }
 export async function getGitHubRepository({accessToken,repositoryFullName,fetchImpl=fetch,signal}) {
   const repo=repository(repositoryFullName);if(!repo)throw new Error("A valid owner/repository name is required.");
-  const data=await fetchImpl(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/"),{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
-  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
+  const endpoint=API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/");
+  const data=await fetchImpl(endpoint,{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /repos"));
+  let branches=[];
+  try {
+    const branchRows=await fetchImpl(endpoint+"/branches?"+new URLSearchParams({per_page:"100"}),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches"));
+    if(Array.isArray(branchRows)) branches=branchRows.map(item=>safeText(item?.name,120)).filter(Boolean).slice(0,100);
+  } catch { /* Repository metadata remains useful if branch listing is unavailable. */ }
+  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),branches,htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
 }
 export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fetchImpl=fetch,signal}) {
   const repo=repository(repositoryFullName),file=safeText(path,500);
