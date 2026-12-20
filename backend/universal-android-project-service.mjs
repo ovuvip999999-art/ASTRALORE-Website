@@ -203,6 +203,23 @@ export function normalizeAndroidTestResourceReferences(files) {
   });
 }
 
+export function normalizeAndroidLauncherIconReferences(files) {
+  if (!Array.isArray(files)) return files;
+  const manifestPath = "app/src/main/AndroidManifest.xml";
+  const manifest = files.find(file => file?.path === manifestPath && typeof file.content === "string");
+  if (!manifest || !/@mipmap\\/ic_launcher\\b/.test(manifest.content)) return files;
+  const iconPath = "app/src/main/res/drawable/ic_launcher.xml";
+  const existing = files.some(file => file?.path === iconPath);
+  const normalized = files.map(file => file?.path === manifestPath
+    ? { ...file, content: file.content.replace(/@mipmap\\/ic_launcher\\b/g, "@drawable/ic_launcher") }
+    : file);
+  if (!existing) normalized.push({
+    path: iconPath,
+    content: '<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48"><path android:fillColor="#6750A4" android:pathData="M24,2A22,22 0,1 0,24 46A22,22 0,1 0,24 2"/><path android:fillColor="#FFFFFF" android:pathData="M13,15h22v4H13zM13,22h22v4H13zM13,29h15v4H13z"/></vector>'
+  });
+  return normalized;
+}
+
 export function validateAndroidProjectFiles(files) {
   if (!Array.isArray(files) || files.length < 5 || files.length > MAX_FILES) {
     throw validationError("INVALID_FILE_COUNT", "The project must contain between 5 and 30 source files.");
@@ -322,7 +339,7 @@ export async function createAndroidProjectProposal({ request, generateProject } 
       ].join("\n");
     }
   }
-  const packageNormalizedFiles = normalizeAndroidNavigationIdReferences(normalizeAndroidTestResourceReferences(normalizeAndroidKotlinPackages(parsed.files)));
+  const packageNormalizedFiles = normalizeAndroidLauncherIconReferences(normalizeAndroidNavigationIdReferences(normalizeAndroidTestResourceReferences(normalizeAndroidKotlinPackages(parsed.files))));
   const validated = validateAndroidProjectFiles(packageNormalizedFiles);
   return {
     ok: true,
