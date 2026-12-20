@@ -38,7 +38,7 @@ function validatePackageJson(content) {
     for (const [name, version] of Object.entries(pkg[key] || {})) {
       if (!/^(?:@[a-z0-9_.-]+\/)?[a-z0-9_.-]+$/i.test(name) ||
           typeof version !== "string" || !version.trim() ||
-          /^(?:\*|latest|next|https?:|git\+|github:|file:|workspace:)/i.test(version.trim())) {
+          typeof version !== "string" || !/^\\d+\\.\\d+\\.\\d+(?:-[0-9A-Za-z.-]+)?$/.test(version.trim())) {
         return { ok: false, error: "Dependencies must use explicit registry package versions, not mutable or remote references." };
       }
     }
