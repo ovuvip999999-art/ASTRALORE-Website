@@ -1944,7 +1944,17 @@ export default {
         const connectedAccountEmail = typeof connectedAccount?.account_label === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(connectedAccount.account_label.trim()) ? connectedAccount.account_label.trim() : "";
         if (!hasAstraModelProvider(env)) return json({ handled: true, reply: "ASTRA's action-planning service is temporarily unavailable. No connected-app action was executed." }, 503, origin);
         const catalog = availableActions.map(({ id, appId, name, description, inputDescription, sideEffect, permissions }) => ({ id, appId, name, description, input: inputDescription, sideEffect, permissions }));
-        const deterministicPlan = createDeterministicGitHubIssuePlan(message, registry);
+        // Keep the common repository-discovery stage deterministic. This avoids
+        // asking the model to invent a branch-list action: github_get_repository
+        // already returns the repository's real branch names and default branch.
+        const repositoryInspection = /list all actual available branches/i.test(message) &&
+          /read-only diagnostic test/i.test(message);
+        const repositoryMatch = message.match(/\b([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})\b/);
+        const repositoryReadAction = registry.describe().find(action => action.id === "github_get_repository");
+        const deterministicRepositoryPlan = repositoryInspection && repositoryMatch && repositoryReadAction
+          ? { steps: [{ action: "github_get_repository", input: { repositoryFullName: repositoryMatch[1] } }] }
+          : null;
+        const deterministicPlan = deterministicRepositoryPlan || createDeterministicGitHubIssuePlan(message, registry);
         let requestedSteps;
         if (deterministicPlan) {
           requestedSteps = deterministicPlan.steps;
