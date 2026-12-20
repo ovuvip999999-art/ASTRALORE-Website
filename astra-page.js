@@ -2703,8 +2703,8 @@
     // Coding requests now use the connected-repository agent. ASTRA must inspect and edit
     // the user's authorized GitHub project rather than silently generating a standalone ZIP.
     const codingProjectIntent = !githubReadOnlyIntent &&
-      /\\b(create|make|build|generate|write|implement|develop)\\b/i.test(message) &&
-      /\\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\\b/i.test(message);
+      /\b(create|make|build|generate|write|implement|develop)\b/i.test(message) &&
+      /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message);
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-6);
