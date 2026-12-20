@@ -2692,7 +2692,7 @@
     }
     const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
-    const recent=history.slice(-3,-1);
+    const recent=history.slice(-2,-1);
     const latestHasIntent=actionVerb.test(message)&&appOrResource.test(message);
     const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
     const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
@@ -2700,7 +2700,7 @@
     if(!latestHasIntent&&!priorIntent) return null;
     const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
     if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
-    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,3200)}))})});
+    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,9000)}))})});
     const result=await response.json().catch(()=>({}));
     if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
     return result;
@@ -2729,22 +2729,24 @@
       card.appendChild(p);
       if(result?.ok&&Array.isArray(result.results)){
         const githubContext=result.results.filter(item=>item?.appId==="github"&&item.ok&&item.output&&typeof item.output==="object");
+        const contextEntries=[];
         for(const item of githubContext){
           const output=item.output;
-          let contextText="";
           if(item.action==="github_read_file"&&typeof output.content==="string"){
-            contextText="GITHUB FILE CONTEXT · "+String(output.repository||"repository")+"/"+String(output.path||"file")+"\nBRANCH/REF: "+String(proposal.steps.find(step=>step.actionId===item.action)?.actionInput?.ref||"not specified")+"\nCURRENT BLOB SHA: "+String(output.sha||"unavailable")+"\n\n"+output.content;
+            const step=proposal.steps.find(candidate=>candidate.actionId===item.action&&candidate.actionInput?.path===output.path);
+            contextEntries.push("GITHUB FILE CONTEXT · "+String(output.repository||"repository")+"/"+String(output.path||"file")+"\nBRANCH/REF: "+String(step?.actionInput?.ref||"not specified")+"\nCURRENT BLOB SHA: "+String(output.sha||"unavailable")+"\n\n"+output.content);
           }else if(item.action==="github_list_repositories"&&Array.isArray(output.repositories)){
-            contextText="CONNECTED GITHUB REPOSITORIES\n"+output.repositories.slice(0,20).map(repo=>String(repo.fullName||repo.name||"repository")+" · default branch: "+String(repo.defaultBranch||"unknown")+" · "+(repo.permissions?.push?"write access":"read access")).join("\n");
+            contextEntries.push("CONNECTED GITHUB REPOSITORIES\n"+output.repositories.slice(0,20).map(repo=>String(repo.fullName||repo.name||"repository")+" · default branch: "+String(repo.defaultBranch||"unknown")+" · "+(repo.permissions?.push?"write access":"read access")).join("\n"));
           }else if(item.action==="github_get_repository"){
-            contextText="GITHUB REPOSITORY DETAILS\n"+JSON.stringify(output,null,2).slice(0,3500);
+            contextEntries.push("GITHUB REPOSITORY DETAILS\n"+JSON.stringify(output,null,2).slice(0,2500));
           }
-          if(contextText){
-            const contextBubble=addMessage(contextText,"bot");
-            const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
-            if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:420px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
-            history.push({role:"assistant",content:contextText.slice(0,5000)});
-          }
+        }
+        const contextText=contextEntries.join("\n\n---\n\n").slice(0,9000);
+        if(contextText){
+          const contextBubble=addMessage(contextText,"bot");
+          const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
+          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
+          history.push({role:"assistant",content:contextText});
         }
       }
       if(result?.ok&&Array.isArray(result.results)&&typeof window.ASTRA?.downloadBuildArtifact==="function"){
