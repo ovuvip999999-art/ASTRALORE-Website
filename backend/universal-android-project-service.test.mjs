@@ -201,7 +201,7 @@ test("repairs a missing default launcher mipmap reference with a local vector dr
   const normalized = normalizeAndroidLauncherIconReferences(files);
   const manifest = normalized.find(file => file.path === "app/src/main/AndroidManifest.xml");
   const icon = normalized.find(file => file.path === "app/src/main/res/drawable/ic_launcher.xml");
-  assert.match(manifest.content, /@drawable\\/ic_launcher/);
+  assert.match(manifest.content, /@drawable\/ic_launcher/);
   assert.ok(icon);
   assert.match(icon.content, /<vector/);
   assert.equal(validateAndroidProjectFiles(normalized).fileCount, 8);
