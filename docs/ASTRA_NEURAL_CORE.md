@@ -42,3 +42,12 @@ Do not train a foundation model from scratch as the first milestone. Start with 
 ## Current implementation boundary
 
 This milestone adds primary/secondary private endpoint routing, explicit Workers AI fallback opt-in, safe provider error aggregation, and a non-secret provider status helper. It does not provision GPU machines, download model weights, configure DNS/TLS, or claim that an ASTRA-owned model is already online. Those are deployment steps after the model and hosting capacity are selected.
+
+
+## Neural Core intelligence and diagnostics upgrade
+
+The task classifier is deterministic and makes no extra model call. It labels requests as fast, general, research, coding, or reasoning. Specialist model selection is opt-in through `ASTRA_LLM_MODEL_FAST`, `ASTRA_LLM_MODEL_REASONING`, `ASTRA_LLM_MODEL_CODE`, and `ASTRA_LLM_MODEL_RESEARCH`; if a profile is not configured, the existing model identifier is preserved. These identifiers must refer to models already supported by the configured provider. No provider is provisioned automatically.
+
+Transient provider failures continue through the primary/secondary circuit-breaker path. Workers AI remains opt-in after private-provider failures. The diagnostics endpoint performs bounded, non-generative reachability checks: private endpoints receive HEAD requests; Supabase receives an authenticated REST-root GET; Workers AI is not invoked. Queue RPC health is not independently probed because the current queue API has no read-only health RPC and acquiring a slot would mutate queue state. Capacity and queue remain configuration-only until a dedicated read-only health RPC is added.
+
+Performance safeguards: task classification uses local deterministic rules, no extra inference; provider checks are only run when the user refreshes diagnostics; all probes have short timeouts; no prompts, endpoint URLs, API keys, or model responses are exposed by diagnostics.
