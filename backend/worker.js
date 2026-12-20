@@ -1902,7 +1902,7 @@ export default {
       const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|calculate|compute|arithmetic|math|analyze|analyse|text analysis|web|internet|online|research|workflow|connected app)\b/i;
       const repositoryInspectionIntent = /\b(inspect|analy[sz]e|review|audit|explore)\b/i.test(message) &&
         /\b(repository|repo|codebase)\b/i.test(message) &&
-        /\b(coding agent|source|files|tests|ci|configuration|structure)\b/i.test(message);
+        /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
       const codingProjectIntent = (actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
         repositoryInspectionIntent;
