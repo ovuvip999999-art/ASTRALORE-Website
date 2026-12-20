@@ -1898,13 +1898,15 @@ export default {
       const message = typeof body.message === "string" ? body.message.trim().slice(0, 8000) : "";
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,3200)).join("\n").slice(-9000);
-      const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
+      const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
       const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|calculate|compute|arithmetic|math|analyze|analyse|text analysis|web|internet|online|research|workflow|connected app)\b/i;
       const latestHasIntent = actionVerb.test(message) && appOrResource.test(message);
       const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
       const priorActionContext = clarificationPending && isShortClarification && history.some(item => item.role === "user" && actionVerb.test(item.content) && appOrResource.test(item.content));
-      if (!latestHasIntent && !priorActionContext) return json({ handled: false }, 200, origin);
+      const hasGitHubCodeContext = history.some(item => item.role === "assistant" && item.content.startsWith("GITHUB FILE CONTEXT"));
+      const codeFollowUp = hasGitHubCodeContext && actionVerb.test(message);
+      if (!latestHasIntent && !priorActionContext && !codeFollowUp) return json({ handled: false }, 200, origin);
       if (/\b(send|deliver)\b.{0,50}\b(email|e-?mail|mail)\b/i.test(message)) return json({ handled: true, reply: "I can prepare a Gmail draft for you to review, but I will not send email. Ask me to draft it instead." }, 200, origin);
       try {
         const preferences = await loadUserPluginPreferences(env, authorization, user.id);
