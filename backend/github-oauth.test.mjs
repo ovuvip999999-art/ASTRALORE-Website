@@ -50,8 +50,8 @@ test("lists private repositories and returns bounded metadata",async()=>{
 });
 test("reads repository metadata, verified branch names, and bounded UTF-8 file contents",async()=>{
  const repoCalls=[];
- const repo=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/private",fetchImpl:async url=>{repoCalls.push(String(url));return String(url).endsWith("/branches?per_page=100")?response([{name:"main"},{name:"feature/demo"}]):response({full_name:"owner/private",private:true,default_branch:"main"});}});
- assert.equal(repo.private,true);assert.equal(repo.defaultBranch,"main");assert.deepEqual(repo.branches,["main","feature/demo"]);assert.equal(repoCalls.length,2);
+ const repo=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/private",fetchImpl:async url=>{repoCalls.push(String(url));const parsed=new URL(String(url));return parsed.pathname.endsWith("/branches")?response(parsed.searchParams.get("page")==="1"?[{name:"main"},{name:"feature/demo"}]:[]):response({full_name:"owner/private",private:true,default_branch:"main"});}});
+ assert.equal(repo.private,true);assert.equal(repo.defaultBranch,"main");assert.deepEqual(repo.branches,["main","feature/demo"]);assert.equal(repoCalls.length,3);
  const file=await readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/index.js",fetchImpl:async()=>response({type:"file",sha:"abc",size:3,content:btoa("hey"),html_url:"https://github.com/owner/private/blob/main/src/index.js"})});
  assert.equal(file.content,"hey");
  await assert.rejects(()=>readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",fetchImpl:async()=>response({})}),/path is invalid/i);
