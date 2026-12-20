@@ -22,6 +22,7 @@ export function parseExplicitGitHubFileRead(message) {
 }
 
 
+
 /**
  * Extracts an explicitly named repository context from repository-inspection
  * requests that mention several file paths. File paths must never be mistaken
@@ -29,12 +30,12 @@ export function parseExplicitGitHubFileRead(message) {
  */
 export function parseExplicitGitHubRepositoryContext(message) {
   if (typeof message !== "string" || message.length > 8000) return null;
-  const repositoryMatch = message.match(/\\b(?:from|in)\\s+[`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})[`'"]?/i);
+  const repositoryMatch = message.match(/\b(?:from|in)\s+[\`'"]?([A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98})[\`'"]?/i);
   if (!repositoryMatch) return null;
   const repositoryFullName = repositoryMatch[1];
   if (!OWNER_REPO.test(repositoryFullName)) return null;
-  const branchMatch = message.match(/\\b(?:on\\s+)?branch\\s*[:=]?\\s*[`'"]?([A-Za-z0-9][A-Za-z0-9._/-]{0,239})/i);
+  const branchMatch = message.match(/\b(?:on\s+)?branch\s*[:=]?\s*[\`'"]?([A-Za-z0-9][A-Za-z0-9._/-]{0,239})/i);
   const ref = branchMatch?.[1]?.replace(/[.,;:!?]+$/, "") || "";
-  if (ref && (ref.length > 120 || ref.startsWith("/") || ref.endsWith("/") || ref.includes("..") || ref.includes("//") || /[ ~^:?*\\[\\]\\\\]/.test(ref))) return null;
+  if (ref && (ref.length > 120 || ref.startsWith("/") || ref.endsWith("/") || ref.includes("..") || ref.includes("//") || /[ ~^:?*\[\]\\]/.test(ref))) return null;
   return { repositoryFullName, ...(ref ? { ref } : {}) };
 }
