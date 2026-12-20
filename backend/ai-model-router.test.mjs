@@ -323,3 +323,37 @@ test("routes a task to its explicitly configured specialist model", async () => 
   });
   assert.equal(usedModel, "specialist-coder");
 });
+
+
+test("increases transient provider cooldown with bounded exponential backoff", async () => {
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => new Response("temporarily unavailable", { status: 503 });
+  const originalNow = Date.now;
+  const start = originalNow();
+  try {
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+    Date.now = () => start + 31_000;
+    await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+    const status = getAstraModelProviderStatus(env, start + 31_000);
+    assert.equal(status.primaryCircuit.state, "open");
+    assert.ok(status.primaryCircuit.cooldownSeconds >= 59);
+  } finally {
+    Date.now = originalNow;
+  }
+});
+
+test("honors a bounded Retry-After response header for provider throttling", async () => {
+  const env = {
+    ASTRA_LLM_API_URL: "https://primary.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "private-secret"
+  };
+  const fetchImpl = async () => new Response("rate limited", { status: 429, headers: { "Retry-After": "90" } });
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  await assert.rejects(runAstraModel({ env, input: { messages }, fetchImpl }));
+  const status = getAstraModelProviderStatus(env);
+  assert.ok(status.primaryCircuit.cooldownSeconds >= 89);
+});
