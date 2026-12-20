@@ -246,13 +246,13 @@ export function classifyAstraModelTask(input) {
   const lastUser = [...messages].reverse().find(item => item?.role === "user");
   const raw = typeof lastUser?.content === "string" ? lastUser.content : "";
   const value = raw.toLowerCase();
-  if (/\\b(search|research|latest|sources|citations|compare studies|literature review|news)\\b/.test(value)) {
+  if (/\b(search|research|latest|sources|citations|compare studies|literature review|news)\b/.test(value)) {
     return Object.freeze({ task: "research", complexity: "high" });
   }
-  if (/\\b(code|debug|refactor|function|typescript|javascript|python|sql|stack trace|compile|test suite)\\b/.test(value)) {
+  if (/\b(code|debug|refactor|function|typescript|javascript|python|sql|stack trace|compile|test suite)\b/.test(value)) {
     return Object.freeze({ task: "coding", complexity: "high" });
   }
-  if (/\\b(prove|derive|analy[sz]e deeply|step by step|architecture|trade[- ]?offs|evaluate|design a system|reason through)\\b/.test(value) ||
+  if (/\b(prove|derive|analy[sz]e deeply|step by step|architecture|trade[- ]?offs|evaluate|design a system|reason through)\b/.test(value) ||
       raw.length > 2400) {
     return Object.freeze({ task: "reasoning", complexity: "high" });
   }
