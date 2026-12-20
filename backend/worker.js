@@ -1893,7 +1893,7 @@ export default {
       try { user = await getAuthenticatedUser(request, env); } catch { return json({ handled: true, reply: "ASTRA could not verify your account right now. Please retry." }, 503, origin); }
       if (!user) return json({ handled: true, reply: "Your ASTRA session has expired. Sign in again." }, 401, origin);
       let body;
-      try { const raw = await request.text(); if (raw.length > 12000) return json({ handled: true, reply: "That request is too long to turn into an action." }, 413, origin); body = JSON.parse(raw); }
+      try { const raw = await request.text(); if (raw.length > 18000) return json({ handled: true, reply: "That request is too long to turn into an action." }, 413, origin); body = JSON.parse(raw); }
       catch { return json({ handled: true, reply: "ASTRA could not read that action request. Please try again." }, 400, origin); }
       const message = typeof body.message === "string" ? body.message.trim().slice(0, 8000) : "";
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
