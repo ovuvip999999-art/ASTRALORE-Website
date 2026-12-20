@@ -3084,7 +3084,7 @@ export default {
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
               let memoryUpdates = [];
-              if (!streamCancelled) {
+              if (!streamCancelled && shouldAttemptMemoryExtraction(message)) {
                 try {
                   const extraction = await withTimeout(
                     runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
@@ -3219,7 +3219,7 @@ export default {
       }
 
       let memoryUpdates = [];
-      try {
+      if (shouldAttemptMemoryExtraction(message)) try {
         const extraction = await runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
           messages: [
             {
