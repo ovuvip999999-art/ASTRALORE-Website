@@ -1503,6 +1503,16 @@ export default {
         if (target.id === "node") {
           generationPhase = "node_source_generation";
           if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's Node project generator is unavailable. No project was created." }, 503, origin);
+          const nodeGenerationStartedAt = Date.now();
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_started", component: "software_builder",
+              status: "started", details: { intent: "software_builder", workflow: "node_project_generation" }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node generation start event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
           const generated = await runAstraAiWithInferenceSlot({
             env, authorization,
             run: () => runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
@@ -1527,6 +1537,16 @@ export default {
             throw error;
           }
           const files = validated.project.files;
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_completed", component: "software_builder",
+              status: "succeeded", durationMs: Math.min(600000, Date.now() - nodeGenerationStartedAt),
+              details: { intent: "software_builder", workflow: "node_project_generation", actions: [{ id: "generate_node_project", ok: true }] }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node generation completion event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
           const manifestHashBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ message: projectRequest, files }))));
           const manifestHash = [...manifestHashBytes].map(value => value.toString(16).padStart(2, "0")).join("");
           const nonce = [...crypto.getRandomValues(new Uint8Array(24))].map(value => value.toString(16).padStart(2, "0")).join("");
@@ -1578,6 +1598,20 @@ export default {
         });
         return json(result, result.ok ? 200 : 422, origin);
       } catch (error) {
+        if (generationPhase === "node_source_generation") {
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_failed", component: "software_builder",
+              status: "failed", details: {
+                intent: "software_builder", workflow: "node_project_generation",
+                diagnosticCode: typeof error?.validationIssue?.code === "string" ? error.validationIssue.code : "NODE_PROJECT_GENERATION_FAILED"
+              }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node generation failure event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
+        }
         const detail = String(error?.message || error || "unknown").slice(0, 240);
         let diagnosticCode = "PROJECT_GENERATION_FAILED";
         let userMessage = "ASTRA could not complete project generation. No project was saved and no generated code was executed.";
@@ -1641,6 +1675,7 @@ export default {
         if (raw.length > 320000) return json({ error: "The Android project manifest is too large." }, 413, origin);
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid Android build approval request." }, 400, origin); }
+      let nodeBuildStartedAt = null;
       try {
         if (body.target === "node") {
           const validated = validateNodeProjectFiles({ files: body.files });
@@ -1653,6 +1688,16 @@ export default {
           const approval = await verifyOAuthState(body.approvalToken, env.ASTRA_OAUTH_STATE_SECRET);
           if (!approval || approval.providerId !== "astra-node-project-build" || approval.userId !== user.id || approval.manifestHash !== manifestHash) {
             return json({ error: "The Node project approval is invalid, expired, or does not match these exact files. Generate a fresh proposal." }, 403, origin);
+          }
+          nodeBuildStartedAt = Date.now();
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_started", component: "software_builder",
+              status: "started", details: { intent: "software_builder", workflow: "node_project_build" }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node build start event was not persisted", String(eventError?.message || eventError).slice(0, 100));
           }
           const token = await getGitHubAccessToken(env, user.id, "repo");
           const suffix = approval.nonce.slice(0, 12);
@@ -1671,6 +1716,16 @@ export default {
             accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
             target: "node", branch: branchName, projectPath
           });
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_completed", component: "software_builder",
+              status: "succeeded", durationMs: Math.min(600000, Date.now() - nodeBuildStartedAt),
+              details: { intent: "software_builder", workflow: "node_project_build", actions: [{ id: "dispatch_node_build", ok: true }] }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node build dispatch event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
           return json({
             ok: true, status: dispatched.status, target: "node", branch: branchName,
             projectPath, commit: committed,
@@ -1718,6 +1773,18 @@ export default {
           statusEndpoint: "/agent/build-status?target=android&branch=" + encodeURIComponent(branch)
         }, 202, origin);
       } catch (error) {
+        if (nodeBuildStartedAt !== null) {
+          try {
+            await recordAstraLiveOperation({
+              supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
+              userId: user.id, eventType: "agent_plan_failed", component: "software_builder",
+              status: "failed", durationMs: Math.min(600000, Date.now() - nodeBuildStartedAt),
+              details: { intent: "software_builder", workflow: "node_project_build", diagnosticCode: "NODE_BUILD_DISPATCH_FAILED" }
+            });
+          } catch (eventError) {
+            console.warn("ASTRA Node build failure event was not persisted", String(eventError?.message || eventError).slice(0, 100));
+          }
+        }
         const code = String(error?.code || "");
         const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
           code === "GITHUB_SCOPE_MISSING" ? 403 : 422;
