@@ -178,7 +178,7 @@ test("preserves slash-containing branch refs and reports the exact file-read 404
   assert.equal(error.code,"GITHUB_API_HTTP_404");
   assert.equal(error.httpStatus,404);
   assert.equal(error.githubDiagnostics.endpoint,"GET /contents/backend/worker.js");
-  assert.match(error.githubDiagnostics.resourcePath,/contents\\/backend\\/worker\\.js$/);
+  assert.ok(error.githubDiagnostics.resourcePath.endsWith("/contents/backend/worker.js"));
   assert.equal(error.githubDiagnostics.requestedRef,expectedRef);
   assert.equal(error.githubDiagnostics.requestId,"READ404:TRACE");
   return true;
