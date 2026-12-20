@@ -1842,7 +1842,7 @@ export default {
     if (requestUrl.pathname === "/agent/build-download") {
       if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
       const authorization = request.headers.get("Authorization") || "";
-      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to download the APK." }, 401, origin);
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to download the build artifact." }, 401, origin);
       let user;
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is unavailable." }, 503, origin); }
@@ -1851,10 +1851,10 @@ export default {
       const branch = requestUrl.searchParams.get("branch") || "";
       const runId = Number(requestUrl.searchParams.get("runId"));
       const workflow = getSupportedBuildWorkflow(target);
-      if (target !== "android" || !workflow ||
+      if (!["android", "node"].includes(target) || !workflow ||
           !branch.startsWith("astra-project/" + user.id.slice(0, 8) + "-") ||
           !Number.isSafeInteger(runId) || runId <= 0) {
-        return json({ error: "That APK download does not belong to this account or is invalid." }, 403, origin);
+        return json({ error: "That build download does not belong to this account or is invalid." }, 403, origin);
       }
       try {
         const token = await getGitHubAccessToken(env, user.id, "repo");
@@ -1879,6 +1879,25 @@ export default {
         const archiveLength = Number(archiveResponse.headers.get("content-length") || 0);
         if (archiveLength > 100 * 1024 * 1024) return json({ error: "The APK artifact exceeds ASTRA's download limit." }, 413, origin);
         const archive = new Uint8Array(await archiveResponse.arrayBuffer());
+        if (target === "node") {
+          const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", archive));
+          const sha256 = [...digest].map(value => value.toString(16).padStart(2, "0")).join("");
+          return new Response(archive, {
+            status: 200,
+            headers: {
+              "Content-Type": "application/zip",
+              "Content-Disposition": "attachment; filename=\"astra-node-build-artifacts.zip\"",
+              "Content-Length": String(archive.byteLength),
+              "X-ASTRA-SHA256": sha256,
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": origin,
+              "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+              "Access-Control-Allow-Headers": "Content-Type, Authorization",
+              "Access-Control-Expose-Headers": "X-ASTRA-SHA256, Content-Disposition",
+              "Vary": "Origin"
+            }
+          });
+        }
         const extracted = await extractApkFromArtifactZip(archive);
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", extracted.bytes));
         const sha256 = [...digest].map(value => value.toString(16).padStart(2, "0")).join("");
