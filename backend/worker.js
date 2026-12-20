@@ -1642,6 +1642,43 @@ export default {
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid Android build approval request." }, 400, origin); }
       try {
+        if (body.target === "node") {
+          const validated = validateNodeProjectFiles({ files: body.files });
+          if (!validated.ok) return json({ error: validated.error }, 422, origin);
+          const files = validated.project.files;
+          const message = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
+          if (!message || typeof body.approvalToken !== "string") return json({ error: "The approved Node project details are incomplete." }, 400, origin);
+          const digestBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ message, files }))));
+          const manifestHash = [...digestBytes].map(value => value.toString(16).padStart(2, "0")).join("");
+          const approval = await verifyOAuthState(body.approvalToken, env.ASTRA_OAUTH_STATE_SECRET);
+          if (!approval || approval.providerId !== "astra-node-project-build" || approval.userId !== user.id || approval.manifestHash !== manifestHash) {
+            return json({ error: "The Node project approval is invalid, expired, or does not match these exact files. Generate a fresh proposal." }, 403, origin);
+          }
+          const token = await getGitHubAccessToken(env, user.id, "repo");
+          const suffix = approval.nonce.slice(0, 12);
+          const branchName = "astra-project/" + user.id.slice(0, 8) + "-node-" + suffix;
+          const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "node-app";
+          const projectPath = "generated/node-" + slug + "-" + suffix;
+          await createGitHubBranch({
+            accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+            branchName, baseBranch: "feature/astra-universal-execution-core"
+          });
+          const committed = await commitGitHubProjectFiles({
+            accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+            branch: branchName, projectPath, files
+          });
+          const dispatched = await dispatchUniversalBuild({
+            accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
+            target: "node", branch: branchName, projectPath
+          });
+          return json({
+            ok: true, status: dispatched.status, target: "node", branch: branchName,
+            projectPath, commit: committed,
+            build: { workflow: dispatched.workflow, expectedArtifact: dispatched.expectedArtifact },
+            statusEndpoint: "/agent/build-status?target=node&branch=" + encodeURIComponent(branchName),
+            downloadEndpoint: "/agent/build-download?target=node&branch=" + encodeURIComponent(branchName) + "&runId="
+          }, 202, origin);
+        }
         const files = validateAndroidProjectFiles(body.files).files;
         const message = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
         if (!message || typeof body.approvalToken !== "string") return json({ error: "The approved project details are incomplete." }, 400, origin);
