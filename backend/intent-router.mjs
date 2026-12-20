@@ -29,9 +29,9 @@ export function classifyAstraIntent(request) {
   let reason = "No explicit task requiring a specialized workflow was detected.";
 
   if (has(value, /github[_-]read[_-]file|agent_action_failed/i) &&
-      has(value, /\\b(debug|fix|repair|review|inspect|investigate|trace|diagnose|troubleshoot)\\b/i)) {
+      has(value, /\b(debug|fix|repair|review|inspect|investigate|trace|diagnose|troubleshoot)\b/i)) {
     intent = "code_help"; confidence = 0.99; reason = "Explicit GitHub file-action failure or connected coding-agent debugging request.";
-  } else if (has(value, /\\b(apk|android app|android application|installable android|build (?:me )?(?:an? )?android)\\b/i) &&
+  } else if (has(value, /\b(apk|android app|android application|installable android|build (?:me )?(?:an? )?android)\b/i) &&
       has(value, /\b(build|create|make|generate|develop|compile|package|turn into)\b/i)) {
     intent = "android_apk"; confidence = 0.99; reason = "Explicit Android application or APK creation request.";
   } else if (has(value, /\b(build|create|make|develop|generate)\b/i) &&
