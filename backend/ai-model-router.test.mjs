@@ -313,3 +313,13 @@ test("probes configured endpoints without sending prompts or credentials", async
   assert.equal(status.secondary.state, "not-configured");
   assert.equal(status.workersAi.state, "configured-not-probed");
 });
+
+
+test("routes a task to its explicitly configured specialist model", async () => {
+  let usedModel;
+  await runAstraModel({
+    env: { ASTRA_LLM_MODEL_CODE: "specialist-coder", AI: { run: async (id) => { usedModel = id; return { response: "ok" }; } } },
+    input: { messages: [{ role: "user", content: "Debug this JavaScript function" }] }
+  });
+  assert.equal(usedModel, "specialist-coder");
+});
