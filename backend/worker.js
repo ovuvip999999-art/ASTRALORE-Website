@@ -84,6 +84,11 @@ VERIFIED CHANNEL VIDEO:
 The other video archive entries currently have placeholder titles. Do not invent their subjects, titles, or links. Only recommend the verified Venus Short when relevant.
 `;
 
+function shouldAttemptMemoryExtraction(message) {
+  if (typeof message !== "string" || message.trim().length < 12) return false;
+  return /\\b(remember|i prefer|i like|i love|i dislike|my project|i am working on|i'm working on|my goal|from now on|i decided|i usually|i always|i don't want|please keep in mind)\\b/i.test(message);
+}
+
 const ASTRA_INSTRUCTIONS = `You are ASTRA, the general-purpose AI assistant of ASTRALORE.
 
 CURRENT DATE AND TIME — AUTHORITATIVE RUNTIME CONTEXT
