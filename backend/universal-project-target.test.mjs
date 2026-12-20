@@ -35,3 +35,10 @@ test("rejects unsupported and conflicting explicit targets", () => {
   assert.throws(() => resolveUniversalProjectTarget({ request: "Build an Android app", target: "windows" }));
   assert.throws(() => resolveUniversalProjectTarget({ request: "" }));
 });
+
+test("recognizes explicit web-app requests without confusing them with native mobile apps", () => {
+  const result = resolveUniversalProjectTarget({ request: "Create a responsive web app calculator." });
+  assert.equal(result.id, "web");
+  assert.equal(result.execution, "static-validation-only");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a native Android calculator app." }).id, "android");
+});
