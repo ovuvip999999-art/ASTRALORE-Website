@@ -9,6 +9,8 @@ on:
       - "astra-page.js"
       - "astra-page.css"
       - "backend/migrations/20261210_astra_live_workspace.sql"
+      - "backend/migrations/20261220_astra_live_operations.sql"
+      - ".github/scripts/test-astra-live-operations-migration.sh"
       - ".github/workflows/astra-workspace-tests.yml"
   pull_request:
     paths:
@@ -80,3 +82,7 @@ jobs:
         env:
           PGPASSWORD: postgres
         run: bash .github/scripts/test-astra-workspace-migration.sh
+      - name: Validate Live Operations migration and retention policy
+        env:
+          PGPASSWORD: postgres
+        run: bash .github/scripts/test-astra-live-operations-migration.sh
