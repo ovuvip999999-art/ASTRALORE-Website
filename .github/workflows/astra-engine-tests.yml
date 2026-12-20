@@ -5,6 +5,7 @@ on:
     branches:
       - feature/astra-universal-execution-core
       - feature/astra-project-diagnostics
+      - preview/astra-all-updates-2026-12-20
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -32,6 +33,7 @@ jobs:
         run: |
           node --check backend/worker.js
           node --check backend/ai-model-router.mjs
+          node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
           node --check backend/github-build-runner.mjs
@@ -42,6 +44,7 @@ jobs:
       - name: Run universal creation engine tests
         run: |
           node --test \
+            backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/github-project-commit.test.mjs \
