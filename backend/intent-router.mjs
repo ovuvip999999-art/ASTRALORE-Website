@@ -4,6 +4,7 @@ const ROUTES = Object.freeze({
   chat: { workflow: "direct", agents: [], capabilities: [], approval: "none" },
   research: { workflow: "research", agents: ["research"], capabilities: ["web_research"], approval: "before_external_write" },
   code_help: { workflow: "coding", agents: ["coding", "testing"], capabilities: ["code_analysis"], approval: "before_external_write" },
+  file_creation: { workflow: "local_create", agents: ["creator", "validator"], capabilities: ["local_file_generation", "source_validation", "artifact_packaging"], approval: "none" },
   software_project: { workflow: "project", agents: ["architecture", "ui", "coding", "testing"], capabilities: ["workspace", "build", "test"], approval: "before_external_write" },
   android_apk: { workflow: "android_build", agents: ["architecture", "ui", "coding", "android_build", "testing", "debugging"], capabilities: ["workspace", "android_sdk", "gradle", "isolated_build_worker", "artifact_store"], approval: "before_external_write" },
   connected_app: { workflow: "connected_app", agents: ["integration"], capabilities: ["connected_apps"], approval: "explicit_per_action" },
@@ -16,7 +17,7 @@ function has(text, pattern) { return pattern.test(text); }
 /**
  * Deterministic first-pass intent router. It selects the smallest workflow
  * matching the user's explicit request; it never executes tools or grants
- * permissions. The caller may ask a model to refine the plan after routing.
+ * permissions. Local artifact creation never implies a connected-app action.
  */
 export function classifyAstraIntent(request) {
   if (typeof request !== "string") return invalid("Request must be text.");
@@ -50,7 +51,13 @@ export function classifyAstraIntent(request) {
     intent = "code_help"; confidence = 0.98; reason = "Explicit source-file read from a named GitHub repository is part of the coding workflow.";
   } else if (has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
       has(value, /\b(github|gitlab|gmail|email|calendar|google drive|notion|slack|trello|linear|supabase|cloudflare|connected app|repository|pull request)\b/i)) {
-    intent = "connected_app"; confidence = 0.93; reason = "Request targets an external account, service, or connected application.";
+    intent = "connected_app"; confidence = 0.93; reason = "Request explicitly targets an external account, service, or connected application.";
+  } else if (
+      has(value, /\b(create|make|generate|write|export|prepare|build)\b/i) &&
+      has(value, /\b(html file|css file|javascript file|typescript file|python file|script file|pdf|docx?|word document|spreadsheet|xlsx|csv file|powerpoint|pptx|markdown file|text file|json file|xml file|svg file|downloadable file|source file)\b/i) &&
+      !has(value, /\b(in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion)\b/i)
+    ) {
+    intent = "file_creation"; confidence = 0.96; reason = "A self-contained downloadable artifact can be generated locally without external account access.";
   } else if (has(value, /\b(research|investigate|find sources|compare sources|literature review|deep search|look up|latest information|what does the research say)\b/i)) {
     intent = "research"; confidence = 0.9; reason = "Request explicitly asks for research or source discovery.";
   } else if (has(value, /\b(debug|fix|repair|refactor|explain|review|write|complete|optimize)\b/i) &&
@@ -66,20 +73,11 @@ export function classifyAstraIntent(request) {
 
   const route = ROUTES[intent];
   const complexity = intent === "chat" ? "small" :
-    ["research", "code_help", "data_analysis", "image_creation"].includes(intent) ? "medium" :
-    intent === "software_project" ? "large" : "large";
+    ["research", "code_help", "data_analysis", "image_creation", "file_creation"].includes(intent) ? "medium" : "large";
   return Object.freeze({
-    ok: true,
-    intent,
-    workflow: route.workflow,
-    complexity,
-    confidence,
-    reason,
-    agents: [...route.agents],
-    capabilities: [...route.capabilities],
-    approval: route.approval,
-    requiresClarification: false,
-    execution: "plan_only"
+    ok: true, intent, workflow: route.workflow, complexity, confidence, reason,
+    agents: [...route.agents], capabilities: [...route.capabilities],
+    approval: route.approval, requiresClarification: false, execution: "plan_only"
   });
 }
 
