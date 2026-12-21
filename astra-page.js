@@ -169,6 +169,37 @@
     };
   }
 
+  async function createLocalArtifactInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create downloadable files.");
+    onStage?.("Generating your files locally", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-artifact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "local-artifact-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate these files.");
+    }
+    onStage?.("Validating file types, paths and source content", "completed");
+    return {
+      reply: "I've created **" + String(data.artifact.name || "your files") +
+        "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+      projectArtifact: {
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalCharacters || 0,
+        warnings: data.artifact.warnings || [],
+        entry: ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
   function isExplicitNodeBuildRequest(message) {
     const value = String(message || "").trim();
     return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
@@ -3401,6 +3432,18 @@
           builderHandled = true;
         } catch (builderError) {
           addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      if (!attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your downloadable files", "active");
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
           throw builderError;
         }
       }
