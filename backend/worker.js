@@ -31,6 +31,7 @@ import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
+import { createLocalArtifactService } from "./local-artifact-service.mjs";
 import { validateNodeProjectFiles, createNodeProjectBranchName } from "./node-project-service.mjs";
 import { resolveUniversalProjectTarget } from "./universal-project-target.mjs";
 import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
@@ -1266,6 +1267,56 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+
+    if (requestUrl.pathname === "/agent/create-artifact") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in before asking ASTRA to create files." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "ASTRA could not verify your account. No files were created." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session has expired. Sign in again." }, 401, origin);
+      let body;
+      try {
+        const raw = await request.text();
+        if (raw.length > 10000) return json({ error: "That file request is too large." }, 413, origin);
+        body = JSON.parse(raw);
+      } catch { return json({ error: "ASTRA could not read that file request." }, 400, origin); }
+      const artifactRequest = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
+      if (!artifactRequest) return json({ error: "Describe the files you want ASTRA to create." }, 400, origin);
+      if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's file generator is unavailable. No files were created." }, 503, origin);
+      try {
+        const generated = await runAstraAiWithInferenceSlot({
+          env, authorization,
+          run: () => runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
+            messages: [
+              { role: "system", content: "You are ASTRA's local file creator. Do not use or request GitHub, connected apps, plugins, package managers, network tools, or external services. Return JSON only: {name:string,files:[{path:string,content:string}]}. Create 1-20 complete text/source files, each at most 40 KB and total at most 250 KB. Supported extensions: html, css, js, mjs, ts, tsx, jsx, json, svg, txt, md, py, sql, csv, xml, yml, yaml, toml. No binaries, hidden files, .env files, credentials, secrets, shell scripts, or executable commands. JSON must parse. CSV rows must have consistent columns. HTML must not contain inline scripts, inline event handlers, or javascript: URLs. Return complete file contents only." },
+              { role: "user", content: "Create these files locally: " + artifactRequest }
+            ],
+            max_tokens: 6500, temperature: 0.15, stream: false,
+            chat_template_kwargs: { enable_thinking: false }
+          })
+        });
+        const raw = extractReply(generated).trim();
+        const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
+        if (first < 0 || last <= first) throw new Error("The file generator did not return a complete JSON manifest.");
+        let manifest;
+        try { manifest = JSON.parse(raw.slice(first, last + 1)); }
+        catch { throw new Error("The file generator returned invalid JSON."); }
+        const artifact = await createLocalArtifactService().create({
+          request: artifactRequest, files: manifest.files
+        });
+        return json({
+          ok: true, mode: artifact.mode, execution: artifact.execution,
+          artifact: { ...artifact.artifact, name: String(manifest.name || "astra-local-artifact").slice(0, 80) },
+          safety: "Files were generated and validated as text. No generated code was executed and no external account was accessed."
+        }, 200, origin);
+      } catch (error) {
+        const detail = String(error?.message || error || "unknown").slice(0, 220);
+        console.error("ASTRA local artifact generation failed", detail);
+        return json({ ok: false, error: "ASTRA could not create these files: " + detail, safety: "No generated code was executed." }, 422, origin);
+      }
     }
 
     if (requestUrl.pathname === "/agent/create-project") {
