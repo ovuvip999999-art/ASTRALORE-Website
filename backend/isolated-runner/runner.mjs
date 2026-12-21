@@ -218,6 +218,7 @@ export function createRunnerServer(env, dependencies = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
   const required = ["ASTRA_RUNNER_TOKEN", "ASTRA_RUNNER_IMAGE", "ASTRA_CALLBACK_HOSTS"];
   for (const key of required) if (!process.env[key]) throw new Error("Missing required setting: " + key);
+  if (!/@sha256:[a-f0-9]{64}$/.test(process.env.ASTRA_RUNNER_IMAGE)) throw new Error("ASTRA_RUNNER_IMAGE must use an immutable digest.");
   const runtime = spawnSync("docker", ["info", "--format", "{{json .Runtimes}}"], { encoding: "utf8", timeout: 10_000 });
   if (runtime.status !== 0) throw new Error("Docker Engine is not available.");
   let runtimes; try { runtimes = JSON.parse(runtime.stdout || "{}"); } catch { throw new Error("Docker runtime inventory is invalid."); }
