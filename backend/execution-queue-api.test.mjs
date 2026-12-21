@@ -11,7 +11,7 @@ test("stores validated static source manifests privately and records only metada
  const artifact=await createAstraExecutionArtifact(env,user.id,{target:"web",toolchain:"static-web",files:[{path:"index.html",content:"<!doctype html><html><head></head><body>Hello</body></html>"}]},async(url,options)=>{
   calls.push({url,options});
   if(url.includes("/storage/v1/object/"))return json({});
-  return json([{id:"22222222-2222-4222-8222-222222222222"}],201);
+  const metadata=JSON.parse(options.body)[0]; return json([{id:metadata.id}],201);
  });
  assert.equal(artifact.target,"web");assert.equal(artifact.status,"ready");
  assert.match(calls[0].url,/astra-execution-sources\//);
