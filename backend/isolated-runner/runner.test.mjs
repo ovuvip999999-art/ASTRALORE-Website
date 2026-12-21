@@ -66,7 +66,7 @@ test("Docker execution uses gVisor, no network, read-only root and bounded resou
   assert.ok(args.includes("--pids-limit=64"));
   assert.ok(args.includes("--cap-drop=ALL"));
   assert.ok(args.includes("--security-opt=no-new-privileges"));
-  assert.ok(args.includes("--pull=never") === false);
+  assert.ok(args.includes("--pull=never"));
   assert.ok(args.some(value => value.includes("dst=/input,readonly")));
   assert.ok(args.some(value => value.startsWith("/workspace:rw")));
   assert.ok(!args.some(value => value.includes("SUPABASE_SERVICE_ROLE_KEY")));
