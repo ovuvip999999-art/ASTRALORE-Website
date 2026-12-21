@@ -1699,7 +1699,7 @@ export default {
           } catch (eventError) {
             console.warn("ASTRA Node build start event was not persisted", String(eventError?.message || eventError).slice(0, 100));
           }
-          const token = await getGitHubAccessToken(env, user.id, "repo");
+          const token = await getGitHubAccessToken(env, user.id, "workflow");
           const suffix = approval.nonce.slice(0, 12);
           const branchName = "astra-project/" + user.id.slice(0, 8) + "-node-" + suffix;
           const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "node-app";
@@ -1787,11 +1787,14 @@ export default {
         }
         const code = String(error?.code || "");
         const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
-          code === "GITHUB_SCOPE_MISSING" ? 403 : 422;
-        console.error("ASTRA isolated Android build dispatch failed", code || "PROJECT_BUILD_ERROR", String(error?.message || error).slice(0, 120));
-        return json({ error: code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub in ASTRA Connected Apps before building an APK." :
-          code === "GITHUB_SCOPE_MISSING" ? "Reconnect GitHub and grant repository access before building." :
-          "ASTRA could not start the isolated Android build. No production deployment was performed." }, status, origin);
+          code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" ? 403 : 422;
+        console.error("ASTRA isolated project build dispatch failed", JSON.stringify({ code: code || "PROJECT_BUILD_ERROR", httpStatus: error?.httpStatus || null, detail: String(error?.detail || error?.message || error).slice(0, 160) }));
+        const userMessage = code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub in ASTRA Connected Apps before starting this build." :
+          code === "GITHUB_RECONNECT_REQUIRED" ? "Reconnect GitHub in ASTRA Connected Apps, then approve the build again." :
+          code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" ? "GitHub denied the workflow dispatch. Reconnect GitHub in ASTRA Connected Apps and approve the requested workflow access." :
+          code === "GITHUB_BUILD_NOT_FOUND" ? "GitHub could not find the Node.js build workflow on the repository default branch. No production deployment was performed." :
+          "ASTRA could not start the isolated project build. The development files are preserved; no production deployment was performed.";
+        return json({ error: userMessage, diagnosticCode: code || "PROJECT_BUILD_ERROR" }, status, origin);
       }
     }
 
