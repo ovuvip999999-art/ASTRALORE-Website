@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { cp, readdir } from "node:fs/promises";
+import { cp } from "node:fs/promises";
 
 const task = process.argv[2];
 if (!["build", "test"].includes(task)) {
