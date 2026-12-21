@@ -60,6 +60,7 @@ begin
  or p_idempotency_key is null or char_length(p_idempotency_key) not between 8 and 128 then
   raise exception 'Invalid ASTRA execution job' using errcode='22023';
  end if;
+ perform pg_advisory_xact_lock(0,10080);
  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,0));
  select * into v_job from public.astra_execution_jobs where user_id=p_user_id and idempotency_key=p_idempotency_key for update;
  if found then
