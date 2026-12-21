@@ -60,6 +60,17 @@ export function getSupportedBuildWorkflow(target) {
   return item ? { target, ...item } : null;
 }
 
+async function resolveWorkflowId(root, workflow, accessToken, fetchImpl, signal) {
+  const data = await fetchImpl(root + "/actions/workflows/" +
+    encodeURIComponent(workflow.file), {
+    headers: requestHeaders(accessToken), ...(signal ? { signal } : {})
+  }).then(readJson);
+  if (!Number.isSafeInteger(data.id) || data.state !== "active") {
+    throw new Error("GitHub's registered build workflow is unavailable or inactive.");
+  }
+  return data.id;
+}
+
 export async function dispatchUniversalBuild({
   accessToken, repositoryFullName, target, branch, projectPath,
   fetchImpl = fetch, signal
@@ -70,8 +81,9 @@ export async function dispatchUniversalBuild({
     throw new TypeError("The requested isolated build is invalid or unsupported.");
   }
   const root = repoRoot(repositoryFullName);
+  const workflowId = await resolveWorkflowId(root, workflow, accessToken, fetchImpl, signal);
   const response = await fetchImpl(root + "/actions/workflows/" +
-    encodeURIComponent(workflow.file) + "/dispatches", {
+    workflowId + "/dispatches", {
     method: "POST",
     headers: requestHeaders(accessToken, { "Content-Type": "application/json" }),
     body: JSON.stringify({ ref: branch, inputs: { ref: branch, project_path: projectPath } }),
@@ -101,9 +113,11 @@ export async function listUniversalBuildRuns({
     throw new TypeError("Build-run lookup details are invalid.");
   }
   const root = repoRoot(repositoryFullName);
+  const workflowConfig = Object.values(WORKFLOWS).find(item => item.file === workflow);
+  const workflowId = await resolveWorkflowId(root, workflowConfig, accessToken, fetchImpl, signal);
   const query = new URLSearchParams({ branch, event: "workflow_dispatch", per_page: "10" });
   const data = await fetchImpl(root + "/actions/workflows/" +
-    encodeURIComponent(workflow) + "/runs?" + query, {
+    workflowId + "/runs?" + query, {
     headers: requestHeaders(accessToken), ...(signal ? { signal } : {})
   }).then(readJson);
   const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
