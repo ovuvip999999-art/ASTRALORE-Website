@@ -3082,20 +3082,21 @@
     workList.className = "astra-live-work-steps";
     const workRows = new Map();
     const addWorkStep = (id, label, state = "active") => {
-      let row = workRows.get(id);
-      if (!row) {
-        row = document.createElement("li");
+      let entry = workRows.get(id);
+      if (!entry) {
+        const row = document.createElement("li");
         row.dataset.step = id;
         const name = document.createElement("span");
         name.textContent = label;
         const marker = document.createElement("small");
         row.append(name, marker);
         workList.appendChild(row);
-        workRows.set(id, { row, marker });
+        entry = { row, marker };
+        workRows.set(id, entry);
       }
-      row.dataset.state = state;
-      workRows.get(id).marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
-      return row;
+      entry.row.dataset.state = state;
+      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      return entry.row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
