@@ -1,12 +1,12 @@
 import { spawnSync } from "node:child_process";
-import { cp } from "node:fs/promises";
+import { cp, readdir } from "node:fs/promises";
 
 const task = process.argv[2];
 if (!["build", "test"].includes(task)) {
   process.stderr.write("Unsupported task type\n");
   process.exit(2);
 }
-await cp("/input", "/workspace", { recursive: true, errorOnExist: true });
+for (const name of await readdir("/input")) await cp("/input/" + name, "/workspace/" + name, { recursive: true, errorOnExist: true });
 const script = task === "build" ? "build" : "test";
 const result = spawnSync("npm", ["run", script], {
   cwd: "/workspace",
