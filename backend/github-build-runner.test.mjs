@@ -29,13 +29,16 @@ test("dispatches only the fixed Android workflow with the feature branch and pro
   const result = await dispatchUniversalBuild({
     ...base,
     fetchImpl: async (url, init) => {
+      if (String(url).includes("/actions/workflows/") && !String(url).endsWith("/dispatches")) {
+        return response(200, { id: 99, state: "active" });
+      }
       captured = { url, init };
       return response(204);
     }
   });
   assert.equal(result.status, "build_dispatched");
   assert.equal(captured.init.method, "POST");
-  assert.equal(captured.url.endsWith("/actions/workflows/astra-android-build.yml/dispatches"), true);
+  assert.equal(captured.url.endsWith("/actions/workflows/99/dispatches"), true);
   assert.deepEqual(JSON.parse(captured.init.body), {
     ref: "astra-project-test",
     inputs: { ref: "astra-project-test", project_path: "generated/fitness-app" }
@@ -47,11 +50,17 @@ test("dispatches Node projects to the dedicated isolated Node workflow", async (
   const result = await dispatchUniversalBuild({
     ...base, target: "node", branch: "astra-project/user-node-test",
     projectPath: "generated/node-api",
-    fetchImpl: async (url, init) => { captured = { url, init }; return response(204); }
+    fetchImpl: async (url, init) => {
+      if (String(url).includes("/actions/workflows/") && !String(url).endsWith("/dispatches")) {
+        return response(200, { id: 462373977, state: "active" });
+      }
+      captured = { url, init };
+      return response(204);
+    }
   });
   assert.equal(result.workflow, "astra-node-build-v2.yml");
   assert.equal(result.expectedArtifact, "astra-node-build");
-  assert.equal(captured.url.endsWith("/actions/workflows/astra-node-build-v2.yml/dispatches"), true);
+  assert.equal(captured.url.endsWith("/actions/workflows/462373977/dispatches"), true);
 });
 test("rejects production branches, unsupported targets and unsafe project paths before network", async () => {
   let called = false;
@@ -68,7 +77,9 @@ test("lists workflow runs with bounded normalized fields", async () => {
     repositoryFullName: base.repositoryFullName,
     workflow: "astra-android-build.yml",
     branch: base.branch,
-    fetchImpl: async () => response(200, { workflow_runs: [{
+    fetchImpl: async url => String(url).includes("/actions/workflows/") && !String(url).includes("/runs?")
+      ? response(200, { id: 99, state: "active" })
+      : response(200, { workflow_runs: [{
       id: 123, status: "completed", conclusion: "success",
       html_url: "https://github.com/owner/repo/actions/runs/123",
       head_sha: "a".repeat(40), created_at: "2026-12-19T00:00:00Z"
