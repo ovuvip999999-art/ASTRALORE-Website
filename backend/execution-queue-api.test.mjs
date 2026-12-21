@@ -55,6 +55,6 @@ test("cancels only through the service-role owner-scoped RPC",async()=>{
 });
 test("rejects malformed request JSON",async()=>{
  const request=new Request("https://worker.example/agent/execution-jobs",{method:"POST",body:"{"});
- const response=await handleAstraExecutionQueueRequest({request,env,user});
+ const response=await handleAstraExecutionQueueRequest({request,env:{...env,ASTRA_EXECUTION_RUNNER_READY:"true"},user});
  assert.equal(response.status,400);
 });
