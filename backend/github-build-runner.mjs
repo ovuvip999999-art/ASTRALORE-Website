@@ -123,19 +123,28 @@ export async function listUniversalBuildRuns({
   const root = repoRoot(repositoryFullName);
   const workflowConfig = Object.values(WORKFLOWS).find(item => item.file === workflow);
   const workflowId = await resolveWorkflowId(root, workflowConfig, accessToken, fetchImpl, signal);
-  const event = workflow === "astra-node-build-v2.yml" ? "repository_dispatch" : "workflow_dispatch";
-  const query = new URLSearchParams({ branch, event, per_page: "10" });
+  const isNodeRepositoryDispatch = workflow === "astra-node-build-v2.yml";
+  const event = isNodeRepositoryDispatch ? "repository_dispatch" : "workflow_dispatch";
+  // repository_dispatch runs are attributed to the workflow's default branch by GitHub.
+  // Identify the generated project using the run-name set from client_payload.ref instead.
+  const query = new URLSearchParams({ event, per_page: isNodeRepositoryDispatch ? "100" : "10" });
+  if (!isNodeRepositoryDispatch) query.set("branch", branch);
   const data = await fetchImpl(root + "/actions/workflows/" +
     workflowId + "/runs?" + query, {
     headers: requestHeaders(accessToken), ...(signal ? { signal } : {})
   }).then(readJson);
-  const runs = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  const allRuns = Array.isArray(data.workflow_runs) ? data.workflow_runs : [];
+  const expectedDisplayTitle = "ASTRA Node build · " + branch;
+  const runs = isNodeRepositoryDispatch
+    ? allRuns.filter(run => run && run.display_title === expectedDisplayTitle)
+    : allRuns;
   return {
     runs: runs.slice(0, 10).map(run => ({
       id: Number.isSafeInteger(run.id) ? run.id : null,
       status: typeof run.status === "string" ? run.status : "unknown",
       conclusion: typeof run.conclusion === "string" ? run.conclusion : null,
       htmlUrl: typeof run.html_url === "string" ? run.html_url : null,
+      displayTitle: typeof run.display_title === "string" ? run.display_title : null,
       headSha: typeof run.head_sha === "string" ? run.head_sha : null,
       createdAt: typeof run.created_at === "string" ? run.created_at : null,
       updatedAt: typeof run.updated_at === "string" ? run.updated_at : null
