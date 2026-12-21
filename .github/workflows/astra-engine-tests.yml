@@ -109,3 +109,42 @@ jobs:
             backend/github-oauth.test.mjs \
             backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
+
+  gvisor-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install gVisor runsc runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e '.runsc'
+      - name: Build isolated runner image
+        run: docker build --pull -t astra-runner:ci backend/isolated-runner
+      - name: Run real gVisor build smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs build
+      - name: Run real gVisor test smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs test
