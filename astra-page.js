@@ -162,6 +162,100 @@
     };
   }
 
+  async function resumeNodeBuildTracking(section, archiveId, savedBuild) {
+    if (!section || !archiveId || !savedBuild?.branch || section.dataset.nodeBuildRecovery === "active") return;
+    section.dataset.nodeBuildRecovery = "active";
+    const statusLine = document.createElement("p");
+    statusLine.style.cssText = "font-size:13px;white-space:pre-wrap;margin:10px 0";
+    statusLine.textContent = "Restoring Node.js build status from GitHub…";
+    section.appendChild(statusLine);
+    const api = API_URL.replace(/\\/+$/, "");
+    const appendRunLink = run => {
+      if (!run?.htmlUrl) return;
+      const link = document.createElement("a");
+      link.href = run.htmlUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open GitHub build logs";
+      link.style.cssText = "display:block;margin-top:8px";
+      statusLine.appendChild(document.createTextNode(" "));
+      statusLine.appendChild(link);
+    };
+    const appendVerifiedDownload = async (token, run) => {
+      if (!run?.id) throw new Error("GitHub completed the build but did not return a run ID.");
+      statusLine.textContent = "Build and tests passed. Verifying and restoring the ZIP artifact…";
+      const query = new URLSearchParams({ target: "node", branch: savedBuild.branch, runId: String(run.id) });
+      const response = await fetch(api + "/agent/build-download?" + query.toString(), {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error || "The verified project ZIP is not available yet.");
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("The verified project ZIP was empty.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "astra-node-project-build.zip";
+      link.textContent = "Download verified build artifact";
+      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+      link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
+      statusLine.appendChild(link);
+      const checksum = document.createElement("small");
+      checksum.textContent = "SHA-256: " + (response.headers.get("X-ASTRA-SHA256") || "unavailable");
+      checksum.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+      statusLine.appendChild(checksum);
+      appendRunLink(run);
+    };
+    try {
+      const session = await window.ASTRASupabase?.auth?.getSession?.();
+      const token = session?.data?.session?.access_token;
+      if (!token) {
+        statusLine.textContent = "Sign in to ASTRA to restore this build's live status and verified ZIP.";
+        section.dataset.nodeBuildRecovery = "needs-auth";
+        return;
+      }
+      for (let attempt = 0; attempt < 120; attempt++) {
+        if (!section.isConnected) return;
+        const query = new URLSearchParams({ target: "node", branch: savedBuild.branch });
+        const response = await fetch(api + "/agent/build-status?" + query.toString(), {
+          headers: { "Authorization": "Bearer " + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "ASTRA could not restore the GitHub build status.");
+        const run = result.run || null;
+        const nextBuild = {
+          ...savedBuild,
+          target: "node",
+          runId: run?.id || savedBuild.runId || null,
+          htmlUrl: run?.htmlUrl || savedBuild.htmlUrl || "",
+          status: result.status || savedBuild.status || "running",
+          conclusion: result.conclusion || null,
+          verified: Boolean(result.verified && result.conclusion === "success")
+        };
+        saveAstraProjectArchive(archiveId, { savedBuild: nextBuild });
+        if (result.status === "succeeded" || result.status === "failed" || result.status === "completed") {
+          const succeeded = (result.status === "succeeded" || result.status === "completed") &&
+            result.conclusion === "success" && result.verified && run?.id;
+          if (succeeded) {
+            await appendVerifiedDownload(token, run);
+          } else {
+            statusLine.textContent = "Build finished: " + (result.conclusion || "unsuccessful") + ". The source remains saved on its development branch.";
+            appendRunLink(run);
+          }
+          return;
+        }
+        statusLine.textContent = "Node.js build is " + (result.status || "queued") + "… ASTRA will keep checking automatically.";
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+      statusLine.textContent = "The build is still running. Its branch and tracking details are saved; reopen this chat to resume checking.";
+    } catch (error) {
+      statusLine.textContent = "Build tracking paused: " + String(error?.message || "status unavailable");
+      section.dataset.nodeBuildRecovery = "needs-retry";
+    }
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
@@ -170,6 +264,9 @@
         const heading = document.createElement("strong");
         heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
         section.appendChild(heading);
+        if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
+          resumeNodeBuildTracking(section, archiveId, data.savedBuild);
+        }
         if (data.projectPlan && typeof data.projectPlan === "object") {
           const plan = document.createElement("div");
           plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
