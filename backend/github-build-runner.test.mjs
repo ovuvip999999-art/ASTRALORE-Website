@@ -93,6 +93,34 @@ test("lists workflow runs with bounded normalized fields", async () => {
   assert.equal(result.runs[0].conclusion, "success");
 });
 
+
+test("finds Node repository_dispatch runs by the generated project branch, not GitHub's default-branch attribution", async () => {
+  let runsUrl = "";
+  const result = await listUniversalBuildRuns({
+    accessToken: base.accessToken,
+    repositoryFullName: base.repositoryFullName,
+    workflow: "astra-node-build-v2.yml",
+    branch: "astra-project/user-node-unique",
+    fetchImpl: async url => {
+      const value = String(url);
+      if (value.includes("/actions/workflows/") && !value.includes("/runs?")) {
+        return response(200, { id: 462373977, state: "active" });
+      }
+      runsUrl = value;
+      return response(200, { workflow_runs: [
+        { id: 999, display_title: "ASTRA Node build · astra-project/another-user", status: "completed", conclusion: "success" },
+        { id: 123, display_title: "ASTRA Node build · astra-project/user-node-unique", status: "completed", conclusion: "success",
+          html_url: "https://github.com/owner/repo/actions/runs/123", head_sha: "b".repeat(40) }
+      ] });
+    }
+  });
+  assert.equal(new URL(runsUrl).searchParams.get("branch"), null);
+  assert.equal(new URL(runsUrl).searchParams.get("event"), "repository_dispatch");
+  assert.equal(result.runs.length, 1);
+  assert.equal(result.runs[0].id, 123);
+  assert.equal(result.runs[0].displayTitle, "ASTRA Node build · astra-project/user-node-unique");
+});
+
 test("returns only the expected non-expired non-empty build artifact", async () => {
   const result = await listUniversalBuildArtifacts({
     accessToken: base.accessToken,
