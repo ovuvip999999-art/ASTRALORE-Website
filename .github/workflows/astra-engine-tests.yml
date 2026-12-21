@@ -11,6 +11,7 @@ on:
       - feature/astra-distributed-execution-core
       - feature/astra-durable-execution-queue
       - feature/astra-isolated-execution-runner
+      - feature/astra-isolated-runner-preview
   pull_request:
     branches:
       - feature/astra-core-ai-memory
