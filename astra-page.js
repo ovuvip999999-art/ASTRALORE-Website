@@ -169,6 +169,37 @@
     };
   }
 
+  async function createLocalArtifactInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create downloadable files.");
+    onStage?.("Generating your files locally", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-artifact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "local-artifact-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate these files.");
+    }
+    onStage?.("Validating file types, paths and source content", "completed");
+    return {
+      reply: "I've created **" + String(data.artifact.name || "your files") +
+        "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+      projectArtifact: {
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalCharacters || 0,
+        warnings: data.artifact.warnings || [],
+        entry: ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
   function isExplicitNodeBuildRequest(message) {
     const value = String(message || "").trim();
     return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
@@ -350,6 +381,22 @@
           setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
         });
         section.appendChild(zipButton);
+        const fileList = document.createElement("ul");
+        fileList.style.cssText = "margin:8px 0;padding-left:20px;font-size:13px;line-height:1.7";
+        data.projectArtifact.files.slice(0, 40).forEach(file => {
+          const item = document.createElement("li");
+          const link = document.createElement("a");
+          const blob = new Blob([String(file.content || "")], { type: file.mimeType || "text/plain;charset=utf-8" });
+          const fileUrl = URL.createObjectURL(blob);
+          link.href = fileUrl;
+          link.download = String(file.path || "astra-file.txt").split("/").pop();
+          link.textContent = String(file.path || "Generated file");
+          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(fileUrl), 30000), { once: true });
+          item.appendChild(link);
+          fileList.appendChild(item);
+        });
+        section.appendChild(fileList);
         if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken && (!Number.isFinite(data.buildProposal.expiresAt) || data.buildProposal.expiresAt > Date.now())) {
           const buildNote = document.createElement("p");
           buildNote.textContent = "Android source is ready. Approval creates a development branch and starts an isolated APK build. ASTRA may make one bounded repair attempt if the build fails. No production deployment will occur.";
@@ -2980,9 +3027,18 @@
     }
   }
 
+  function isStandaloneLocalArtifactRequest(message) {
+    const value = String(message || "").trim();
+    const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value);
+    const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value);
+    const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
+    return asksToCreate && namesArtifact && !explicitlyExternal && !asksForExplanation;
+  }
+
   async function requestChatAgentPlan(message) {
-    // Standalone website generation belongs to the static project creator, not GitHub discovery.
-    if (isExplicitStaticWebBuildRequest(message)) return null;
+    // Self-contained artifact creation must not be converted into connected-app actions.
+    if (isExplicitStaticWebBuildRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
@@ -3392,6 +3448,18 @@
           builderHandled = true;
         } catch (builderError) {
           addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      if (!attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your downloadable files", "active");
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
           throw builderError;
         }
       }

@@ -7,9 +7,11 @@ on:
       - feature/astra-project-diagnostics
       - preview/astra-all-updates-2026-12-20
       - preview/astra-neural-core-integration-2026-12-20
+      - feature/astra-local-first-creation-engine
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - preview/astra-neural-core-integration-2026-12-20
   workflow_dispatch:
 
 permissions:
@@ -58,6 +60,7 @@ jobs:
           node --check backend/github-request-parser.mjs
           node --check backend/live-operations.mjs
           node --check backend/zip-apk-extract.mjs
+          node --check backend/local-artifact-service.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -71,6 +74,7 @@ jobs:
             backend/zip-apk-extract.test.mjs \
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
+            backend/local-artifact-service.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
