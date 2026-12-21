@@ -2980,9 +2980,18 @@
     }
   }
 
+  function isStandaloneLocalArtifactRequest(message) {
+    const value = String(message || "").trim();
+    const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value);
+    const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|pdf|docx?|word document|spreadsheet|xlsx|csv file|powerpoint|pptx|markdown file|text file|json file|xml file|svg file|downloadable file|source file)\b/i.test(value);
+    const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
+    return asksToCreate && namesArtifact && !explicitlyExternal && !asksForExplanation;
+  }
+
   async function requestChatAgentPlan(message) {
-    // Standalone website generation belongs to the static project creator, not GitHub discovery.
-    if (isExplicitStaticWebBuildRequest(message)) return null;
+    // Self-contained artifact creation must not be converted into connected-app actions.
+    if (isExplicitStaticWebBuildRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
