@@ -18,7 +18,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: astra-node-v2-${{ inputs.ref }}-${{ inputs.project_path }}
+  group: astra-node-v2-${{ github.event.inputs.ref || github.event.client_payload.ref }}-${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
   cancel-in-progress: false
 
 jobs:
@@ -40,7 +40,7 @@ jobs:
           [[ "$PROJECT_PATH" != *".."* && "$PROJECT_PATH" != /* && "$PROJECT_PATH" != *"//"* ]]
       - uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.ref }}
+          ref: ${{ github.event.inputs.ref || github.event.client_payload.ref }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -48,7 +48,7 @@ jobs:
       - name: Install dependencies without lifecycle scripts
         shell: bash
         env:
-          PROJECT_PATH: ${{ inputs.project_path }}
+          PROJECT_PATH: ${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
         run: |
           set -euo pipefail
           cd "$PROJECT_PATH"
@@ -58,7 +58,7 @@ jobs:
       - name: Validate source syntax
         shell: bash
         env:
-          PROJECT_PATH: ${{ inputs.project_path }}
+          PROJECT_PATH: ${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
         run: |
           set -euo pipefail
           cd "$PROJECT_PATH"
@@ -68,7 +68,7 @@ jobs:
       - name: Run build and automated tests
         shell: bash
         env:
-          PROJECT_PATH: ${{ inputs.project_path }}
+          PROJECT_PATH: ${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
         run: |
           set -euo pipefail
           cd "$PROJECT_PATH"
@@ -77,7 +77,7 @@ jobs:
       - name: Package project
         shell: bash
         env:
-          PROJECT_PATH: ${{ inputs.project_path }}
+          PROJECT_PATH: ${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
           RUNNER_TEMP: ${{ runner.temp }}
         run: |
           set -euo pipefail
