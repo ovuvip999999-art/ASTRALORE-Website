@@ -43,6 +43,7 @@ async function readJson(response) {
   if (!response.ok) {
     const error = new Error("GitHub build API request failed (HTTP " + response.status + ").");
     error.httpStatus = response.status;
+    error.detail = typeof data.message === "string" ? data.message.slice(0, 180) : "";
     error.code = response.status === 403 ? "GITHUB_BUILD_FORBIDDEN" :
       response.status === 404 ? "GITHUB_BUILD_NOT_FOUND" : "GITHUB_BUILD_API_ERROR";
     throw error;
