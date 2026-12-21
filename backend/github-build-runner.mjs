@@ -1,7 +1,7 @@
 const API = "https://api.github.com";
 const API_VERSION = "2022-11-28";
 const WORKFLOWS = Object.freeze({
-  node: Object.freeze({ file: "astra-node-build.yml", artifact: "astra-node-build" }),
+  node: Object.freeze({ file: "astra-node-build-v2.yml", artifact: "astra-node-build" }),
   android: Object.freeze({ file: "astra-android-build.yml", artifact: "astra-android-apk" }),
   windows: Object.freeze({ file: "astra-windows-desktop-build.yml", artifact: "astra-windows-desktop" })
 });
