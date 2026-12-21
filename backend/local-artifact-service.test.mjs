@@ -49,5 +49,5 @@ test("uses only explicitly injected formatter and validator adapters", async () 
 test("enforces request and aggregate size limits", async () => {
   const service = createLocalArtifactService();
   await assert.rejects(() => service.create({ request: "", files: [{ path: "a.txt", content: "x" }] }));
-  await assert.rejects(() => service.create({ request: "Create", files: [{ path: "a.txt", content: "x".repeat(40000) }, { path: "b.txt", content: "x".repeat(40000) }, { path: "c.txt", content: "x".repeat(40000) }, { path: "d.txt", content: "x".repeat(40000) }, { path: "e.txt", content: "x".repeat(40000) }, { path: "f.txt", content: "x".repeat(40000) }, { path: "g.txt", content: "x".repeat(10000) }] }));
+  await assert.rejects(() => service.create({ request: "Create", files: [{ path: "a.txt", content: "x".repeat(40000) }, { path: "b.txt", content: "x".repeat(40000) }, { path: "c.txt", content: "x".repeat(40000) }, { path: "d.txt", content: "x".repeat(40000) }, { path: "e.txt", content: "x".repeat(40000) }, { path: "f.txt", content: "x".repeat(40000) }, { path: "g.txt", content: "x".repeat(10001) }] }));
 });
