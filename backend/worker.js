@@ -1807,9 +1807,9 @@ export default {
         const diagnosticId = crypto.randomUUID();
         const rawDetail = String(error?.detail || error?.message || error || "Unknown error");
         const safeDetail = rawDetail
-          .replace(/https?:\\/\\/\\S+/gi, "[url redacted]")
-          .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-          .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, "[credential redacted]")
+          .replace(/https?:\/\/\S+/gi, "[url redacted]")
+          .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+          .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "[credential redacted]")
           .slice(0, 220);
         const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
           code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" || code === "GITHUB_API_FORBIDDEN" ? 403 :
