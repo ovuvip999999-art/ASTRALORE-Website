@@ -51,7 +51,7 @@ test("dispatches Node projects to the dedicated isolated Node workflow", async (
   });
   assert.equal(result.workflow, "astra-node-build-v2.yml");
   assert.equal(result.expectedArtifact, "astra-node-build");
-  assert.equal(captured.url.endsWith("/actions/workflows/astra-node-build.yml/dispatches"), true);
+  assert.equal(captured.url.endsWith("/actions/workflows/astra-node-build-v2.yml/dispatches"), true);
 });
 test("rejects production branches, unsupported targets and unsafe project paths before network", async () => {
   let called = false;
