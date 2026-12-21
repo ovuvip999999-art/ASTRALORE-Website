@@ -90,6 +90,8 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
    const artifacts=await dbRequest(env,"astra_execution_artifacts?"+new URLSearchParams({select:"id,manifest_sha256,target,toolchain,status",id:"eq."+body.artifactId,user_id:"eq."+user.id,limit:"1"}),{},fetchImpl);
    const artifact=Array.isArray(artifacts)?artifacts[0]:null;
    if(!artifact||artifact.status!=="ready")return json({error:"Source artifact was not found for this account."},404);
+   if(artifact.target!=="node"||artifact.toolchain!=="node22"||!["build","test"].includes(body.taskType))
+    return json({error:"This runner currently supports Node 22 build and test jobs only."},422);
    const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:body.taskType,idempotencyKey:body.idempotencyKey,
     payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifest_sha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
    return json({ok:true,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
