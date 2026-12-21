@@ -10,7 +10,7 @@ function validToken(value) { return typeof value === "string" && value.length >=
 export function buildGitHubAuthorizationUrl({clientId,redirectUri,state,codeChallenge}) {
   if (![clientId,redirectUri,state,codeChallenge].every(v=>typeof v==="string"&&v.length)) throw new Error("GitHub OAuth configuration is incomplete.");
   const url=new URL(AUTHORIZE);
-  url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,scope:"repo read:user user:email",state,code_challenge:codeChallenge,code_challenge_method:"S256"}).toString();
+  url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,scope:"repo read:user user:email workflow",state,code_challenge:codeChallenge,code_challenge_method:"S256"}).toString();
   return url.toString();
 }
 export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,clientSecret,redirectUri,fetchImpl=fetch}) {
@@ -19,7 +19,7 @@ export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,cl
   if(!response.ok||data.error) { const error=new Error("GitHub authorization token exchange failed.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"token_exchange_failed";throw error; }
   if(!validToken(data.access_token)) throw new Error("GitHub did not return a valid access token.");
   const scopes=typeof data.scope==="string"?data.scope.split(/[ ,]+/).filter(Boolean):[];
-  if(!scopes.includes("repo")||!scopes.includes("read:user")) {const error=new Error("GitHub returned an insufficient scope set.");error.code="scope_mismatch";throw error;}
+  if(!scopes.includes("repo")||!scopes.includes("read:user")||!scopes.includes("workflow")) {const error=new Error("GitHub returned an insufficient scope set.");error.code="scope_mismatch";throw error;}
   return {access_token:data.access_token,token_type:"Bearer",scope:scopes.join(" "),expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):null,refresh_token:validToken(data.refresh_token)?data.refresh_token:null,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
 }
 function htmlDiagnostics(raw) {
@@ -94,7 +94,7 @@ export async function refreshGitHubAccessToken({refreshToken,clientId,clientSecr
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.error){const error=new Error("GitHub refresh token was rejected.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"refresh_failed";throw error;}
  if(!validToken(data.access_token)||!validToken(data.refresh_token))throw new Error("GitHub returned an incomplete refreshed-token response.");
- return {access_token:data.access_token,refresh_token:data.refresh_token,token_type:"Bearer",scope:typeof data.scope==="string"?data.scope:"repo read:user user:email",expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):28800,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
+ return {access_token:data.access_token,refresh_token:data.refresh_token,token_type:"Bearer",scope:typeof data.scope==="string"?data.scope:"repo read:user user:email workflow",expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):28800,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
 }
 export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is invalid.");
