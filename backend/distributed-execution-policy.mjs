@@ -19,6 +19,11 @@ function boundedInteger(value, fallback, min, max) {
   return Number.isInteger(parsed) && parsed >= min && parsed <= max ? parsed : fallback;
 }
 
+function usageCount(value) {
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= 0 ? Math.min(parsed, 100000000) : 0;
+}
+
 /**
  * Resolve execution placement without starting work.
  *
@@ -51,28 +56,28 @@ export function createAstraExecutionPolicy(config = {}) {
       if (!enabled) return Object.freeze({ accepted: false, lane: "rejected", code: "EXECUTION_QUEUE_DISABLED" });
       if (!runnerReady) return Object.freeze({ accepted: false, lane: "rejected", code: "ISOLATED_RUNNER_UNAVAILABLE" });
 
-      const pendingUser = boundedInteger(usage.pendingUser, 0, 0, 1000000);
-      const activeUser = boundedInteger(usage.activeUser, 0, 0, 1000000);
-      const pendingGlobal = boundedInteger(usage.pendingGlobal, 0, 0, 100000000);
-      const activeGlobal = boundedInteger(usage.activeGlobal, 0, 0, 1000000);
-      const activeBrowser = boundedInteger(usage.activeBrowser, 0, 0, 1000000);
+      const pendingUser = usageCount(usage.pendingUser);
+      const activeUser = usageCount(usage.activeUser);
+      const pendingGlobal = usageCount(usage.pendingGlobal);
+      const activeGlobal = usageCount(usage.activeGlobal);
+      const activeBrowser = usageCount(usage.activeBrowser);
 
       if (pendingUser >= limits.maxPendingPerUser) {
         return Object.freeze({ accepted: false, lane: "rejected", code: "USER_QUEUE_LIMIT" });
-      }
-      if (activeUser >= limits.maxActivePerUser) {
-        return Object.freeze({ accepted: false, lane: "rejected", code: "USER_CONCURRENCY_LIMIT" });
       }
       if (pendingGlobal >= limits.maxPendingGlobal) {
         return Object.freeze({ accepted: false, lane: "rejected", code: "GLOBAL_QUEUE_BACKPRESSURE" });
       }
       if (activeGlobal >= limits.maxActiveGlobal) {
-        return Object.freeze({ accepted: false, lane: "queued", code: "GLOBAL_CAPACITY_BUSY", resourceClass: task.resourceClass });
+        return Object.freeze({ accepted: true, lane: "queued", deferred: true, code: "GLOBAL_CAPACITY_BUSY", resourceClass: task.resourceClass, isolated: true });
+      }
+      if (activeUser >= limits.maxActivePerUser) {
+        return Object.freeze({ accepted: true, lane: "queued", deferred: true, code: "USER_CONCURRENCY_BUSY", resourceClass: task.resourceClass, isolated: true });
       }
       if (task.resourceClass === "browser" && activeBrowser >= limits.maxActiveBrowser) {
-        return Object.freeze({ accepted: false, lane: "queued", code: "BROWSER_CAPACITY_BUSY", resourceClass: task.resourceClass });
+        return Object.freeze({ accepted: true, lane: "queued", deferred: true, code: "BROWSER_CAPACITY_BUSY", resourceClass: task.resourceClass, isolated: true });
       }
-      return Object.freeze({ accepted: true, lane: "queued", resourceClass: task.resourceClass, isolated: true });
+      return Object.freeze({ accepted: true, lane: "queued", deferred: false, resourceClass: task.resourceClass, isolated: true });
     }
   });
 }
