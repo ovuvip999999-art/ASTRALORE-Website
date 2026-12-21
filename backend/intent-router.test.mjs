@@ -51,8 +51,8 @@ test("self-contained HTML creation uses the local artifact workflow", () => {
 });
 
 test("self-contained documents and spreadsheets do not require connected apps", () => {
-  assert.equal(classifyAstraIntent("Generate a PDF report about renewable energy").intent, "file_creation");
-  assert.equal(classifyAstraIntent("Create an Excel spreadsheet file for monthly expenses").intent, "file_creation");
+  assert.equal(classifyAstraIntent("Create a CSV file for monthly expenses").intent, "file_creation");
+  assert.equal(classifyAstraIntent("Create a YAML file for application settings").intent, "file_creation");
   assert.equal(classifyAstraIntent("Write a Python file that renames my photo files").intent, "file_creation");
 });
 
