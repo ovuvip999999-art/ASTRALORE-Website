@@ -35,6 +35,12 @@ export function classifyAstraIntent(request) {
   } else if (has(value, /\b(apk|android app|android application|installable android|build (?:me )?(?:an? )?android)\b/i) &&
       has(value, /\b(build|create|make|generate|develop|compile|package|turn into)\b/i)) {
     intent = "android_apk"; confidence = 0.99; reason = "Explicit Android application or APK creation request.";
+  } else if (
+      has(value, /\b(create|make|generate|write|export|prepare|build)\b/i) &&
+      has(value, /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i) &&
+      !has(value, /\b(in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion)\b/i)
+    ) {
+    intent = "file_creation"; confidence = 0.96; reason = "A self-contained downloadable artifact can be generated locally without external account access.";
   } else if (has(value, /\b(build|create|make|develop|generate)\b/i) &&
       has(value, /\b(website|web app|web application|full[- ]stack app|software|game|desktop app|application|saas)\b/i)) {
     intent = "software_project"; confidence = 0.94; reason = "Explicit request to create a software project.";
@@ -52,12 +58,7 @@ export function classifyAstraIntent(request) {
   } else if (has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
       has(value, /\b(github|gitlab|gmail|email|calendar|google drive|notion|slack|trello|linear|supabase|cloudflare|connected app|repository|pull request)\b/i)) {
     intent = "connected_app"; confidence = 0.93; reason = "Request explicitly targets an external account, service, or connected application.";
-  } else if (
-      has(value, /\b(create|make|generate|write|export|prepare|build)\b/i) &&
-      has(value, /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i) &&
-      !has(value, /\b(in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion)\b/i)
-    ) {
-    intent = "file_creation"; confidence = 0.96; reason = "A self-contained downloadable artifact can be generated locally without external account access.";
+
   } else if (has(value, /\b(research|investigate|find sources|compare sources|literature review|deep search|look up|latest information|what does the research say)\b/i)) {
     intent = "research"; confidence = 0.9; reason = "Request explicitly asks for research or source discovery.";
   } else if (has(value, /\b(debug|fix|repair|refactor|explain|review|write|complete|optimize)\b/i) &&
