@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
@@ -65,7 +65,7 @@ export function buildDockerArgs({ workspace, image, taskType, jobId }) {
     throw new TypeError("Runner requires a digest-pinned image and a private temporary workspace.");
   }
   return [
-    "run", "--rm", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
+    "run", "--rm", "--pull=never", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
     "--memory=512m", "--memory-swap=512m", "--cpus=1", "--pids-limit=64",
     "--user=10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "--ulimit=nofile=256:256", "--ulimit=nproc=64:64",
