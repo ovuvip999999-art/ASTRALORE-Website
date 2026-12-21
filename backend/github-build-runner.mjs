@@ -82,11 +82,19 @@ export async function dispatchUniversalBuild({
   }
   const root = repoRoot(repositoryFullName);
   const workflowId = await resolveWorkflowId(root, workflow, accessToken, fetchImpl, signal);
-  const response = await fetchImpl(root + "/actions/workflows/" +
-    workflowId + "/dispatches", {
+  const dispatchUrl = target === "node"
+    ? root + "/dispatches"
+    : root + "/actions/workflows/" + workflowId + "/dispatches";
+  const dispatchBody = target === "node"
+    ? {
+        event_type: "astra-node-build",
+        client_payload: { ref: branch, project_path: projectPath }
+      }
+    : { ref: branch, inputs: { ref: branch, project_path: projectPath } };
+  const response = await fetchImpl(dispatchUrl, {
     method: "POST",
     headers: requestHeaders(accessToken, { "Content-Type": "application/json" }),
-    body: JSON.stringify({ ref: branch, inputs: { ref: branch, project_path: projectPath } }),
+    body: JSON.stringify(dispatchBody),
     ...(signal ? { signal } : {})
   });
   if (response.status !== 204) {
@@ -115,7 +123,8 @@ export async function listUniversalBuildRuns({
   const root = repoRoot(repositoryFullName);
   const workflowConfig = Object.values(WORKFLOWS).find(item => item.file === workflow);
   const workflowId = await resolveWorkflowId(root, workflowConfig, accessToken, fetchImpl, signal);
-  const query = new URLSearchParams({ branch, event: "workflow_dispatch", per_page: "10" });
+  const event = workflow === "astra-node-build-v2.yml" ? "repository_dispatch" : "workflow_dispatch";
+  const query = new URLSearchParams({ branch, event, per_page: "10" });
   const data = await fetchImpl(root + "/actions/workflows/" +
     workflowId + "/runs?" + query, {
     headers: requestHeaders(accessToken), ...(signal ? { signal } : {})
