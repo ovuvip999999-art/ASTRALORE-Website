@@ -5,12 +5,12 @@ const token="gho_"+("x".repeat(40));
 function response(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});}
 test("builds least-required GitHub OAuth URL with PKCE and explicit scopes",()=>{
  const url=new URL(buildGitHubAuthorizationUrl({clientId:"client",redirectUri:"https://worker.example/oauth/github/callback",state:"signed",codeChallenge:"challenge"}));
- assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("scope"),"repo read:user user:email");assert.equal(url.searchParams.get("code_challenge_method"),"S256");
+ assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("scope"),"repo read:user user:email workflow");assert.equal(url.searchParams.get("code_challenge_method"),"S256");
 });
 test("exchanges OAuth code and rejects missing repository scope",async()=>{
- const result=await exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user"})});
+ const result=await exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user workflow"})});
  assert.equal(result.access_token,token);assert.ok(result.scope.includes("repo"));
- await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user"})}),/insufficient scope/i);
+ await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user workflow"})}),/insufficient scope/i);\n await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user"})}),/insufficient scope/i);
 });
 test("verifies GitHub identity using numeric account id and login",async()=>{
  const calls=[];const account=await fetchGitHubAccount(token,async (url,options)=>{calls.push({url:String(url),headers:options.headers});return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
