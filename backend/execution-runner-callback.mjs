@@ -1,0 +1,34 @@
+import { heartbeatAstraExecutionJob, finishAstraExecutionJob, failAstraExecutionJob } from "./distributed-execution-queue.mjs";
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+function equalSecret(a,b){
+ if(typeof a!=="string"||typeof b!=="string")return false;
+ let diff=a.length^b.length;const n=Math.max(a.length,b.length);
+ for(let i=0;i<n;i++)diff|=(a.charCodeAt(i%Math.max(1,a.length))||0)^(b.charCodeAt(i%Math.max(1,b.length))||0);
+ return diff===0;
+}
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});}
+export async function handleAstraExecutionRunnerCallback({request,env,jobId,action,fetchImpl=fetch}={}){
+ if(request.method!=="POST")return json({error:"Method not allowed."},405);
+ if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")return json({error:"Runner callbacks are disabled."},503);
+ const token=String(request.headers.get("Authorization")||"").replace(/^Bearer /,"");
+ if(!equalSecret(token,env.ASTRA_EXECUTION_RUNNER_TOKEN))return json({error:"Unauthorized runner callback."},401);
+ if(!UUID.test(jobId||"")||!["heartbeat","complete","fail"].includes(action))return json({error:"Invalid runner callback."},400);
+ let body;try{const raw=await request.text();if(raw.length>10000)return json({error:"Callback payload too large."},413);body=JSON.parse(raw);}catch{return json({error:"Invalid callback JSON."},400);}
+ if(!UUID.test(body?.leaseToken||""))return json({error:"Invalid runner lease."},400);
+ try{
+  if(action==="heartbeat"){
+   const ok=await heartbeatAstraExecutionJob(env,jobId,body.leaseToken,Number.isInteger(body.leaseSeconds)?body.leaseSeconds:120,fetchImpl);
+   return ok?json({ok:true}):json({error:"Lease expired or no longer owned by this runner."},409);
+  }
+  if(action==="complete"){
+   const summary=typeof body.summary==="string"?body.summary.slice(0,1000):"Execution completed.";
+   const checks=Array.isArray(body.checks)?body.checks.slice(0,20).map(x=>String(x).slice(0,100)):[];
+   const durationMs=Number.isInteger(body.durationMs)?Math.max(0,Math.min(600000,body.durationMs)):0;
+   const ok=await finishAstraExecutionJob(env,jobId,body.leaseToken,{summary,checks,durationMs},fetchImpl);
+   return ok?json({ok:true}):json({error:"Job lease was lost or cancellation was requested."},409);
+  }
+  if(typeof body.errorCode!=="string"||!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.errorCode))return json({error:"Invalid runner error code."},400);
+  const status=await failAstraExecutionJob(env,jobId,body.leaseToken,body.errorCode,body.retryable===true,fetchImpl);
+  return status==="lease_lost"?json({error:"Job lease was lost."},409):json({ok:true,status});
+ }catch{return json({error:"Runner callback could not be persisted."},503);}
+}
