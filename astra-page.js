@@ -129,6 +129,46 @@
     return readAstraProjectArchives().find(item => item.id === id) || null;
   }
 
+  function isExplicitStaticWebBuildRequest(message) {
+    const value = String(message || "").trim();
+    const creation = /\\b(?:build|create|generate|make|develop)\\b/i.test(value);
+    const webTarget = /\\b(?:website|web site|webpage|web page|landing page|static site|html site|html website|frontend)\\b/i.test(value);
+    const repoTarget = /\\b(?:in my (?:github )?repo(?:sitory)?|inside (?:the )?repo(?:sitory)?|existing codebase|existing project|specific repo(?:sitory)?|github repo(?:sitory)?|branch\\s*:|pull request)\\b/i.test(value);
+    return creation && webTarget && !repoTarget &&
+      !/\\b(?:how to|what is|explain|teach me|example of)\\b/i.test(value);
+  }
+
+  async function createStaticWebProjectInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
+    onStage?.("Planning the website structure", "active");
+    const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/create-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message, target: "web" })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate the website files.");
+    }
+    onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
+    return {
+      reply: "I've created **" + String(data.artifact.name || "your website") +
+        "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+      projectArtifact: {
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalBytes || 0,
+        warnings: data.artifact.warnings || [],
+        entry: data.artifact.entry || ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
   function isExplicitNodeBuildRequest(message) {
     const value = String(message || "").trim();
     return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
@@ -2941,6 +2981,8 @@
   }
 
   async function requestChatAgentPlan(message) {
+    // Standalone website generation belongs to the static project creator, not GitHub discovery.
+    if (isExplicitStaticWebBuildRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
@@ -3342,6 +3384,17 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
+      if (!attachmentForSend && isExplicitStaticWebBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your HTML website project", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Website files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
       if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your Node.js software project", "active");
