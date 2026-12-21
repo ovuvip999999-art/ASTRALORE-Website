@@ -1,0 +1,117 @@
+import { validateNodeProjectFiles } from "./node-project-service.mjs";
+import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
+import { enqueueAstraExecutionJob, cancelAstraExecutionJob } from "./distributed-execution-queue.mjs";
+
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const SHA=/^[a-f0-9]{64}$/;
+const MAX_BODY=320000;
+function storageConfig(env){
+ const baseUrl=String(env?.SUPABASE_URL||"").replace(/\/+$/,""),key=env?.SUPABASE_SERVICE_ROLE_KEY;
+ if(!/^https:\/\//i.test(baseUrl)||typeof key!=="string"||key.length<32) throw new Error("Private execution storage is not configured.");
+ return {baseUrl,key};
+}
+function headers(key,extra={}){return {apikey:key,Authorization:"Bearer "+key,Accept:"application/json",...extra};}
+async function readJson(request,max=MAX_BODY){
+ const raw=await request.text();if(raw.length>max)throw Object.assign(new Error("Request body is too large."),{status:413});
+ try{return JSON.parse(raw);}catch{throw Object.assign(new Error("Request body must be valid JSON."),{status:400});}
+}
+function json(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store"}});}
+async function dbRequest(env,path,init={},fetchImpl=fetch){
+ const {baseUrl,key}=storageConfig(env);
+ const response=await fetchImpl(baseUrl+"/rest/v1/"+path,{...init,headers:headers(key,init.headers||{})});
+ if(!response.ok)throw new Error("Execution metadata storage failed ("+response.status+").");
+ if(response.status===204)return [];
+ const raw=await response.text();return raw?JSON.parse(raw):[];
+}
+async function sha256(value){
+ const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+ return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
+}
+function artifactValidation(body){
+ if(!body||!Array.isArray(body.files)||body.files.length<1||body.files.length>40)throw Object.assign(new Error("Provide between 1 and 40 project files."),{status:400});
+ if(body.target==="node"){
+  const checked=validateNodeProjectFiles({files:body.files});
+  if(!checked.ok)throw Object.assign(new Error(checked.error),{status:422});
+  if(body.toolchain!=="node22")throw Object.assign(new Error("This Node execution lane currently supports only the pinned Node 22 toolchain."),{status:422});
+  return {files:checked.project.files,target:"node",toolchain:"node22",fileCount:checked.project.files.length};
+ }
+ if(body.target==="web"){
+  if(body.toolchain!=="static-web")throw Object.assign(new Error("Static web projects require the static-web toolchain."),{status:422});
+  const staged=createRestrictedStaticProjectRunner().stage({files:body.files});
+  return {files:staged.files,target:"web",toolchain:"static-web",fileCount:staged.files.length};
+ }
+ throw Object.assign(new Error("Unsupported execution artifact target."),{status:422});
+}
+export async function createAstraExecutionArtifact(env,userId,body,fetchImpl=fetch){
+ if(!UUID.test(userId||""))throw new TypeError("Invalid signed-in account.");
+ const checked=artifactValidation(body);
+ const manifest=JSON.stringify({version:1,target:checked.target,toolchain:checked.toolchain,files:checked.files});
+ const bytes=new TextEncoder().encode(manifest);
+ if(bytes.byteLength<1||bytes.byteLength>250000)throw Object.assign(new Error("Project source exceeds the 250 KB artifact limit."),{status:413});
+ const digest=await sha256(manifest),id=crypto.randomUUID(),path=userId+"/"+id+".json";
+ const {baseUrl,key}=storageConfig(env);
+ const upload=await fetchImpl(baseUrl+"/storage/v1/object/astra-execution-sources/"+path,{
+  method:"POST",headers:headers(key,{"Content-Type":"application/json","x-upsert":"false"}),body:bytes
+ });
+ if(!upload.ok)throw new Error("Private source artifact upload failed ("+upload.status+").");
+ try{
+  const rows=await dbRequest(env,"astra_execution_artifacts",{method:"POST",headers:{"Content-Type":"application/json",Prefer:"return=representation"},
+   body:JSON.stringify([{id,user_id:userId,object_path:path,manifest_sha256:digest,byte_size:bytes.byteLength,file_count:checked.fileCount,target:checked.target,toolchain:checked.toolchain}])},fetchImpl);
+  const row=Array.isArray(rows)?rows[0]:rows;
+  if(!row?.id)throw new Error("Artifact metadata was not persisted.");
+  return {id:row.id,manifestSha256:digest,byteSize:bytes.byteLength,fileCount:checked.fileCount,target:checked.target,toolchain:checked.toolchain,status:"ready"};
+ }catch(error){
+  try{await fetchImpl(baseUrl+"/storage/v1/object/astra-execution-sources/"+path,{method:"DELETE",headers:headers(key)});}catch{}
+  throw error;
+ }
+}
+async function listJobs(env,userId,jobId=null,limit=20,fetchImpl=fetch){
+ if(!UUID.test(userId||""))throw new TypeError("Invalid signed-in account.");
+ const params=new URLSearchParams({select:"id,artifact_id,task_type,resource_class,status,attempts,max_attempts,result,error_code,last_error_code,created_at,updated_at,completed_at",user_id:"eq."+userId,order:"created_at.desc",limit:String(limit)});
+ if(jobId)params.set("id","eq."+jobId);
+ return dbRequest(env,"astra_execution_jobs?"+params.toString(),{},fetchImpl);
+}
+export async function handleAstraExecutionQueueRequest({request,env,user,fetchImpl=fetch}={}){
+ const url=new URL(request.url),path=url.pathname;
+ try{
+  if(path==="/agent/execution-artifacts"&&request.method==="POST"){
+   if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true")return json({error:"ASTRA's isolated execution queue is not enabled yet. Your source files were not uploaded."},503);
+   const body=await readJson(request);
+   const artifact=await createAstraExecutionArtifact(env,user.id,body,fetchImpl);
+   return json({ok:true,artifact,safety:"Source files were validated and stored privately. They were not executed."},201);
+  }
+  if(path==="/agent/execution-jobs"&&request.method==="POST"){
+   if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")
+    return json({error:"ASTRA build/test execution is temporarily unavailable because an isolated runner is not ready. No code was executed."},503);
+   const body=await readJson(request,8000);
+   if(!UUID.test(body?.artifactId||"")||!["build","test","browser_test"].includes(body?.taskType)||
+      typeof body?.idempotencyKey!=="string"||body.idempotencyKey.length<8||body.idempotencyKey.length>128)
+    return json({error:"Invalid execution job request."},400);
+   const artifacts=await dbRequest(env,"astra_execution_artifacts?"+new URLSearchParams({select:"id,manifest_sha256,target,toolchain,status",id:"eq."+body.artifactId,user_id:"eq."+user.id,limit:"1"}),{},fetchImpl);
+   const artifact=Array.isArray(artifacts)?artifacts[0]:null;
+   if(!artifact||artifact.status!=="ready")return json({error:"Source artifact was not found for this account."},404);
+   const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:body.taskType,idempotencyKey:body.idempotencyKey,
+    payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifest_sha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
+   return json({ok:true,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
+  }
+  if(path==="/agent/execution-jobs"&&request.method==="GET"){
+   const raw=Number(url.searchParams.get("limit")||20),limit=Number.isInteger(raw)?Math.max(1,Math.min(50,raw)):20;
+   return json({jobs:await listJobs(env,user.id,null,limit,fetchImpl)});
+  }
+  const match=path.match(/^\/agent\/execution-jobs\/([0-9a-f-]{36})$/i);
+  if(match&&request.method==="GET"){
+   if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
+   const rows=await listJobs(env,user.id,match[1],1,fetchImpl);
+   return rows.length?json({job:rows[0]}):json({error:"Execution job not found."},404);
+  }
+  if(match&&request.method==="DELETE"){
+   if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
+   const cancelled=await cancelAstraExecutionJob(env,match[1],user.id,fetchImpl);
+   return cancelled?json({ok:true,cancellationRequested:true}):json({error:"Job was not found or is already finished."},409);
+  }
+  return null;
+ }catch(error){
+  const status=Number.isInteger(error?.status)?error.status:503;
+  return json({error:status===503?"ASTRA execution queue is temporarily unavailable.":String(error?.message||"Invalid request").slice(0,240)},status);
+ }
+}

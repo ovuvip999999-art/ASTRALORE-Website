@@ -43,6 +43,9 @@ import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
 import { classifyAstraIntent } from "./intent-router.mjs";
 import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
+import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
+import { dispatchNextAstraExecutionJob } from "./execution-runner-dispatcher.mjs";
+import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1114,6 +1117,10 @@ export default {
     if (request.method === "GET" && requestUrl.pathname === "/oauth/github/callback") {
       return handleGitHubOAuthCallback(request, env);
     }
+    const runnerCallback = requestUrl.pathname.match(/^\/internal\/execution-jobs\/([0-9a-f-]{36})\/(heartbeat|complete|fail)$/i);
+    if (runnerCallback) {
+      return handleAstraExecutionRunnerCallback({ request, env, jobId: runnerCallback[1], action: runnerCallback[2].toLowerCase() });
+    }
     const origin = request.headers.get("Origin") || "";
     if (!isAllowedOrigin(origin)) {
       return new Response("Origin not allowed", { status: 403 });
@@ -1267,6 +1274,28 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+
+    if (requestUrl.pathname === "/agent/execution-artifacts" ||
+        requestUrl.pathname === "/agent/execution-jobs" ||
+        /^\/agent\/execution-jobs\/[0-9a-f-]{36}$/i.test(requestUrl.pathname)) {
+      if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use ASTRA's execution queue." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      const response = await handleAstraExecutionQueueRequest({ request, env, user });
+      if (response) {
+        const headers = new Headers(response.headers);
+        headers.set("Access-Control-Allow-Origin", origin);
+        headers.set("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS");
+        headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+        headers.set("Vary", "Origin");
+        return new Response(response.body, { status: response.status, headers });
+      }
+      return json({ error: "Execution queue route not found." }, 404, origin);
     }
 
     if (requestUrl.pathname === "/agent/create-artifact") {
@@ -3771,8 +3800,13 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
-    const task = dispatchPendingApkBuildJobs(env, 5);
-    if (ctx?.waitUntil) ctx.waitUntil(task);
-    else await task;
+    const apkTask = dispatchPendingApkBuildJobs(env, 5);
+    const executionTask = dispatchNextAstraExecutionJob(env);
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(apkTask);
+      ctx.waitUntil(executionTask);
+    } else {
+      await Promise.all([apkTask, executionTask]);
+    }
   }
 };

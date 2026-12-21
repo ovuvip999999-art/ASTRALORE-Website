@@ -1,0 +1,60 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { handleAstraExecutionQueueRequest, createAstraExecutionArtifact } from "./execution-queue-api.mjs";
+
+const user={id:"11111111-1111-4111-8111-111111111111"};
+const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"false"};
+const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
+const req=(path,method="GET",body)=>new Request("https://worker.example"+path,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+test("stores validated static source manifests privately and records only metadata",async()=>{
+ const calls=[];
+ const artifact=await createAstraExecutionArtifact(env,user.id,{target:"web",toolchain:"static-web",files:[{path:"index.html",content:"<!doctype html><html><head></head><body>Hello</body></html>"}]},async(url,options)=>{
+  calls.push({url,options});
+  if(url.includes("/storage/v1/object/"))return json({});
+  const metadata=JSON.parse(options.body)[0]; return json([{id:metadata.id}],201);
+ });
+ assert.equal(artifact.target,"web");assert.equal(artifact.status,"ready");
+ assert.match(calls[0].url,/astra-execution-sources\//);
+ assert.equal(calls[0].options.headers["x-upsert"],"false");
+ assert.equal(calls[0].options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
+ const metadata=JSON.parse(calls[1].options.body)[0];
+ assert.equal(metadata.user_id,user.id);assert.equal(metadata.manifest_sha256,artifact.manifestSha256);
+ assert.equal(metadata.object_path,user.id+"/"+artifact.id+".json");
+});
+test("rejects unsafe static source before upload",async()=>{
+ let called=false;
+ await assert.rejects(createAstraExecutionArtifact(env,user.id,{target:"web",toolchain:"static-web",files:[{path:"../escape.html",content:"x"}]},async()=>{called=true;return json({});}),/unsafe file path/);
+ assert.equal(called,false);
+});
+test("fails closed on source upload when queue feature is disabled",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-artifacts","POST",{target:"web",toolchain:"static-web",files:[{path:"index.html",content:"hi"}]}),env:{...env,ASTRA_EXECUTION_QUEUE_ENABLED:"false"},user,fetchImpl:async()=>{throw new Error("must not call");}});
+ assert.equal(response.status,503);
+});
+test("refuses to enqueue work until an isolated runner is ready",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs","POST",{artifactId:"22222222-2222-4222-8222-222222222222",taskType:"build",idempotencyKey:"build-12345678"}),env,user,fetchImpl:async()=>{throw new Error("must not call");}});
+ assert.equal(response.status,503);
+});
+test("lists only jobs owned by the authenticated account",async()=>{
+ let requested;
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs?limit=999"),env,user,fetchImpl:async(url,options)=>{requested={url,options};return json([{id:"22222222-2222-4222-8222-222222222222",status:"queued"}]);}});
+ assert.equal(response.status,200);
+ assert.match(requested.url,/user_id=eq\./);
+ assert.match(requested.url,/limit=50/);
+ assert.equal(requested.options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
+});
+test("returns not-found for another user's job without disclosing it",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/22222222-2222-4222-8222-222222222222"),env,user,fetchImpl:async()=>json([])});
+ assert.equal(response.status,404);
+});
+test("cancels only through the service-role owner-scoped RPC",async()=>{
+ let called;
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/22222222-2222-4222-8222-222222222222","DELETE"),env,user,fetchImpl:async(url,options)=>{called={url,options};return json(true);}});
+ assert.equal(response.status,200);
+ assert.match(called.url,/rpc\/astra_cancel_execution_job$/);
+ assert.deepEqual(JSON.parse(called.options.body),{p_job_id:"22222222-2222-4222-8222-222222222222",p_user_id:user.id});
+});
+test("rejects malformed request JSON",async()=>{
+ const request=new Request("https://worker.example/agent/execution-jobs",{method:"POST",body:"{"});
+ const response=await handleAstraExecutionQueueRequest({request,env:{...env,ASTRA_EXECUTION_RUNNER_READY:"true"},user});
+ assert.equal(response.status,400);
+});
