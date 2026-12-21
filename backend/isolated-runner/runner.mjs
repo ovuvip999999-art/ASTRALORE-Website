@@ -218,6 +218,12 @@ export function createRunnerServer(env, dependencies = {}) {
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
   const required = ["ASTRA_RUNNER_TOKEN", "ASTRA_RUNNER_IMAGE", "ASTRA_CALLBACK_HOSTS"];
   for (const key of required) if (!process.env[key]) throw new Error("Missing required setting: " + key);
+  const runtime = spawnSync("docker", ["info", "--format", "{{json .Runtimes}}"], { encoding: "utf8", timeout: 10_000 });
+  if (runtime.status !== 0) throw new Error("Docker Engine is not available.");
+  let runtimes; try { runtimes = JSON.parse(runtime.stdout || "{}"); } catch { throw new Error("Docker runtime inventory is invalid."); }
+  if (!runtimes.runsc) throw new Error("The gVisor runsc runtime is not registered with Docker.");
+  const image = spawnSync("docker", ["image", "inspect", process.env.ASTRA_RUNNER_IMAGE], { stdio: "ignore", timeout: 10_000 });
+  if (image.status !== 0) throw new Error("The digest-pinned ASTRA runner image is not present locally.");
   const server = createRunnerServer(process.env);
   server.listen(Number(process.env.PORT) || 8789, "0.0.0.0", () => process.stdout.write("ASTRA isolated runner listening\n"));
 }
