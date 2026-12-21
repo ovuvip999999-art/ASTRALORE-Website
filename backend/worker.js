@@ -31,7 +31,7 @@ import { registerAgentConnectors } from "./agent-connectors.mjs";
 import { registerPluginToolActions } from "./agent-tool-adapter.mjs";
 import { buildAgentConnectorCatalog } from "./agent-connector-catalog.mjs";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
-import { validateNodeProjectFiles } from "./node-project-service.mjs";
+import { validateNodeProjectFiles, createNodeProjectBranchName } from "./node-project-service.mjs";
 import { resolveUniversalProjectTarget } from "./universal-project-target.mjs";
 import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 import { commitGitHubProjectFiles } from "./github-project-commit.mjs";
@@ -1717,7 +1717,7 @@ export default {
           const token = await getGitHubAccessToken(env, user.id, "workflow");
           nodeBuildStage = "branch_creation";
           const suffix = approval.nonce.slice(0, 12);
-          const branchName = "astra-project/" + user.id.slice(0, 8) + "-node-" + suffix;
+          const branchName = createNodeProjectBranchName(user.id, approval.nonce, crypto.randomUUID());
           const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "node-app";
           const projectPath = "generated/node-" + slug + "-" + suffix;
           await createGitHubBranch({
