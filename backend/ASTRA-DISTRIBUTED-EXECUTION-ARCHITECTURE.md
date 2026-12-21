@@ -47,12 +47,13 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - Document service boundaries and public-scale capacity assumptions.
 - Keep execution queue disabled by default.
 
-### Phase 1 — durable admission and scheduling (implementation drafted)
-- Add a generic Supabase-backed execution job table for build, test, and browser-test metadata; keep large source bundles in artifact storage and store only references in queue payloads.
-- Enforce per-user idempotency, pending/global admission bounds, fair claims, expiring leases, heartbeat, lease recovery, cancellation, and bounded retries in database RPCs.
-- Keep user-facing reads owner-scoped; all queue mutations use the server-only service role.
-- The migration is committed for review but has NOT been applied to any database. Validate it against the separate preview database before enabling the feature.
-- This generic queue is a separate execution lane; existing AI inference and APK queues remain unchanged until a separately reviewed consolidation plan.
+### Phase 1 — durable admission and scheduling (implemented in preview development DB)
+- Add a generic Supabase-backed build/test/browser-test queue with per-user idempotency, configurable admission limits, fair claims, expiring leases, heartbeat, lease recovery, cancellation, and bounded retries.
+- Store source manifests in a private Supabase Storage bucket; keep only artifact IDs and integrity metadata in queue rows.
+- Add authenticated Worker endpoints for private artifact upload, job submission, owner-scoped status, and cancellation.
+- Add a gated dispatcher protocol with short-lived signed source URLs and authenticated runner heartbeat/completion/failure callbacks.
+- Apply the additive migration to the separate `astralore-dev` project and verify table creation, RLS, and migration history. Production remains unchanged.
+- Queue admission and runner dispatch require separate explicit flags; both remain disabled until a real isolated runner has been installed and tested.
 
 ### Phase 2 — isolated runner provider
 - Evaluate a self-hosted ephemeral runner fleet and a provider-neutral runner adapter.
@@ -65,6 +66,14 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - Add autoscaling based on queue age and resource-class saturation, not registered-user count alone.
 - Add regional pools only when measured latency and demand justify them.
 - Introduce quotas and plan entitlements only after transparent product policy and capacity funding exist.
+
+## Current implementation and measured boundary
+
+The generic queue, private source-artifact metadata, authenticated API routes, signed-source dispatch protocol, and runner callback endpoints are implemented in the development branch. The database migration has been applied only to the separate `astralore-dev` Supabase project. CI covers mocked API/dispatcher/callback contracts; no real build has been executed by this system yet.
+
+Starter limits are intentionally conservative: 1,000 outstanding jobs, 3 pending jobs per user, 2 active jobs globally, and 1 active browser job. The claim/admission path uses a database advisory lock for correctness, so this is a starter scheduler, not a high-throughput global queue. No load test has established requests-per-second or concurrent-user capacity.
+
+A Cloudflare scheduled invocation is only a preview dispatcher hook, not the permanent public scheduler. For large public traffic, shard the scheduler/queue control plane, measure database connection and lock contention, and autoscale independent isolated runner pools. The 100K/1M registered-user targets remain architecture goals, not validated capacity.
 
 ## Free-tier and cost truth
 
