@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
 const jobId="22222222-2222-4222-8222-222222222222",leaseToken="33333333-3333-4333-8333-333333333333";
-const env={ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"true",ASTRA_EXECUTION_RUNNER_TOKEN:"runner-secret-long-enough-for-tests"};
+const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"true",ASTRA_EXECUTION_RUNNER_TOKEN:"runner-secret-long-enough-for-tests"};
 const req=(action,body,token=env.ASTRA_EXECUTION_RUNNER_TOKEN)=>new Request("https://worker.example/internal/execution-jobs/"+jobId+"/"+action,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
 const response=data=>new Response(JSON.stringify(data),{status:200});
 test("rejects callbacks without the runner secret",async()=>{
