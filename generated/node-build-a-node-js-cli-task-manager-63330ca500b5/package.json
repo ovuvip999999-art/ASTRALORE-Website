@@ -1,0 +1,8 @@
+{
+  "name": "taskflow-cli",
+  "version": "1.0.0",
+  "description": "A lightweight CLI task manager built with Node.js",
+  "main": "src/index.js",
+  "type": "module",
+  "dependencies": {}
+}
