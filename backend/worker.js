@@ -936,7 +936,7 @@ async function dispatchPendingApkBuildJobs(env, maxJobs = 5) {
     if (!job) break;
     const leaseToken = job.dispatch_lease_token;
     try {
-      const accessToken = await getGitHubAccessToken(env, job.user_id, "repo");
+      const accessToken = await getGitHubAccessToken(env, job.user_id, "workflow");
       const existing = await listUniversalBuildRuns({
         accessToken, repositoryFullName: job.repository,
         workflow: "astra-android-build.yml", branch: job.branch
