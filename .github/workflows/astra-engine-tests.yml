@@ -8,6 +8,7 @@ on:
       - preview/astra-all-updates-2026-12-20
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-local-first-creation-engine
+      - feature/astra-distributed-execution-core
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -61,6 +62,7 @@ jobs:
           node --check backend/live-operations.mjs
           node --check backend/zip-apk-extract.mjs
           node --check backend/local-artifact-service.mjs
+          node --check backend/distributed-execution-policy.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -75,6 +77,7 @@ jobs:
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
             backend/local-artifact-service.test.mjs \
+            backend/distributed-execution-policy.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
