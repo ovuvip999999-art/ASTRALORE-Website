@@ -44,6 +44,8 @@ import { classifyAstraIntent } from "./intent-router.mjs";
 import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
+import { dispatchNextAstraExecutionJob } from "./execution-runner-dispatcher.mjs";
+import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1114,6 +1116,10 @@ export default {
     }
     if (request.method === "GET" && requestUrl.pathname === "/oauth/github/callback") {
       return handleGitHubOAuthCallback(request, env);
+    }
+    const runnerCallback = requestUrl.pathname.match(/^\/internal\/execution-jobs\/([0-9a-f-]{36})\/(heartbeat|complete|fail)$/i);
+    if (runnerCallback) {
+      return handleAstraExecutionRunnerCallback({ request, env, jobId: runnerCallback[1], action: runnerCallback[2].toLowerCase() });
     }
     const origin = request.headers.get("Origin") || "";
     if (!isAllowedOrigin(origin)) {
@@ -3794,8 +3800,13 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
-    const task = dispatchPendingApkBuildJobs(env, 5);
-    if (ctx?.waitUntil) ctx.waitUntil(task);
-    else await task;
+    const apkTask = dispatchPendingApkBuildJobs(env, 5);
+    const executionTask = dispatchNextAstraExecutionJob(env);
+    if (ctx?.waitUntil) {
+      ctx.waitUntil(apkTask);
+      ctx.waitUntil(executionTask);
+    } else {
+      await Promise.all([apkTask, executionTask]);
+    }
   }
 };
