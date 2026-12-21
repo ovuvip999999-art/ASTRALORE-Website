@@ -1,6 +1,6 @@
 name: ASTRA Node Build v2
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       ref:
