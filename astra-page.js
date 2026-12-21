@@ -129,6 +129,39 @@
     return readAstraProjectArchives().find(item => item.id === id) || null;
   }
 
+  function isExplicitNodeBuildRequest(message) {
+    const value = String(message || "").trim();
+    return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
+      /\b(?:node(?:\.js)?|javascript\s+(?:app|application|project)|server[- ]side\s+app|cli\s+app)\b/i.test(value) &&
+      !/\b(?:how\s+to|what\s+is|explain|teach\s+me|example\s+of)\b/i.test(value);
+  }
+
+  async function createNodeProjectInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before creating a software project.");
+    onStage?.("Planning the Node.js project", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message, target: "node" })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.target !== "node" || !Array.isArray(data.project?.files)) {
+      throw new Error(data.error || "ASTRA could not generate this Node.js project.");
+    }
+    onStage?.("Generating and validating project files", "completed");
+    return {
+      reply: "I've prepared **" + String(data.project.name || "your Node.js project") +
+        "** with " + data.project.files.length + " files. Review the file list below. Nothing is committed or executed until you approve the isolated build.",
+      projectArtifact: { files: data.project.files, totalBytes: data.project.totalBytes },
+      projectRequest: message,
+      buildProposal: data.buildProposal,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
@@ -421,6 +454,85 @@
           });
           warning.appendChild(list);
           section.appendChild(warning);
+        }
+        if (data.buildProposal?.target === "node" && data.buildProposal?.approvalToken &&
+            (!Number.isFinite(data.buildProposal.expiresAt) || data.buildProposal.expiresAt > Date.now())) {
+          const note = document.createElement("p");
+          note.textContent = "Approve to create a development branch and run the isolated Node.js build and tests. No production deployment will occur.";
+          note.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
+          section.appendChild(note);
+          const buildButton = document.createElement("button");
+          buildButton.type = "button";
+          buildButton.textContent = "Approve build + run tests";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          const buildStatus = document.createElement("p");
+          buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
+          buildButton.addEventListener("click", async () => {
+            buildButton.disabled = true;
+            buildStatus.textContent = "Submitting your approved project to the isolated builder…";
+            try {
+              const session = await window.ASTRASupabase?.auth?.getSession?.();
+              const token = session?.data?.session?.access_token;
+              if (!token) throw new Error("Sign in again before starting the build.");
+              const api = API_URL.replace(/\/+$/, "");
+              const startedResponse = await fetch(api + "/agent/build-project", {
+                method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                body: JSON.stringify({ target: "node", message: data.projectRequest || "", files: data.projectArtifact.files, approvalToken: data.buildProposal.approvalToken })
+              });
+              const started = await startedResponse.json().catch(() => ({}));
+              if (!startedResponse.ok || started.ok !== true) throw new Error(started.error || "ASTRA could not start the Node.js build.");
+              saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, status: "queued", verified: false } });
+              buildStatus.textContent = "Build queued on " + started.branch + ". ASTRA is checking the isolated build…";
+              let finished = false;
+              for (let attempt = 0; attempt < 72; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 5000));
+                const query = new URLSearchParams({ target: "node", branch: started.branch });
+                const statusResponse = await fetch(api + "/agent/build-status?" + query.toString(), { headers: { "Authorization": "Bearer " + token } });
+                const result = await statusResponse.json().catch(() => ({}));
+                if (!statusResponse.ok) throw new Error(result.error || "ASTRA could not read the build status.");
+                saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, runId: result.run?.id || null, htmlUrl: result.run?.htmlUrl || "", status: result.status || "running", conclusion: result.conclusion || null, verified: Boolean(result.verified && result.conclusion === "success") } });
+                if (result.status === "succeeded" || result.status === "failed") {
+                  finished = true;
+                  if (result.status !== "succeeded" || result.conclusion !== "success" || !result.verified || !result.run?.id) {
+                    buildStatus.textContent = "Build finished: " + (result.conclusion || "unknown") + ". The artifact was not marked verified.";
+                  } else {
+                    buildStatus.textContent = "Build and tests passed. Preparing the verified project artifact…";
+                    const downloadQuery = new URLSearchParams({ target: "node", branch: started.branch, runId: String(result.run.id) });
+                    const downloadResponse = await fetch(api + "/agent/build-download?" + downloadQuery.toString(), { headers: { "Authorization": "Bearer " + token } });
+                    if (!downloadResponse.ok) {
+                      const failure = await downloadResponse.json().catch(() => ({}));
+                      throw new Error(failure.error || "The verified project artifact could not be downloaded.");
+                    }
+                    const blob = await downloadResponse.blob();
+                    if (!blob.size) throw new Error("The project artifact was empty.");
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement("a");
+                    link.href = url; link.download = "astra-node-project-build.zip"; link.textContent = "Download verified build artifact";
+                    link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+                    link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
+                    buildStatus.appendChild(link);
+                    const checksum = document.createElement("small");
+                    checksum.textContent = "SHA-256: " + (downloadResponse.headers.get("X-ASTRA-SHA256") || "unavailable");
+                    checksum.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+                    buildStatus.appendChild(checksum);
+                  }
+                  if (result.run?.htmlUrl) {
+                    const runLink = document.createElement("a"); runLink.href = result.run.htmlUrl; runLink.target = "_blank"; runLink.rel = "noopener noreferrer"; runLink.textContent = "Open GitHub build logs";
+                    runLink.style.cssText = "display:block;margin-top:8px"; buildStatus.appendChild(runLink);
+                  }
+                  break;
+                }
+                buildStatus.textContent = "Isolated Node.js build is " + (result.status || "queued") + "… (" + (attempt + 1) + "/72)";
+              }
+              if (!finished) buildStatus.textContent = "Build is still running. Your source remains on the development branch; refresh the chat later to check its status.";
+              buildButton.textContent = "Build request submitted";
+            } catch (error) {
+              buildStatus.textContent = error.message || "The Node.js build could not be completed.";
+              buildButton.disabled = false;
+              buildButton.textContent = "Retry build";
+            }
+          });
+          section.append(buildButton, buildStatus);
         }
         content.appendChild(section);  }
 
@@ -2970,20 +3082,21 @@
     workList.className = "astra-live-work-steps";
     const workRows = new Map();
     const addWorkStep = (id, label, state = "active") => {
-      let row = workRows.get(id);
-      if (!row) {
-        row = document.createElement("li");
+      let entry = workRows.get(id);
+      if (!entry) {
+        const row = document.createElement("li");
         row.dataset.step = id;
         const name = document.createElement("span");
         name.textContent = label;
         const marker = document.createElement("small");
         row.append(name, marker);
         workList.appendChild(row);
-        workRows.set(id, { row, marker });
+        entry = { row, marker };
+        workRows.set(id, entry);
       }
-      row.dataset.state = state;
-      workRows.get(id).marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
-      return row;
+      entry.row.dataset.state = state;
+      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      return entry.row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
@@ -3125,9 +3238,22 @@
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
-      const plannedChatAction=await requestChatAgentPlan(message);
+      let builderHandled = false;
+      if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your Node.js software project", "active");
+          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Project files ready for your review", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Software Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      const plannedChatAction=builderHandled ? null : await requestChatAgentPlan(message);
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
-      if(plannedChatAction?.handled) {
+      if (builderHandled) { /* project proposal is already in data */ }
+      else if(plannedChatAction?.handled) {
         data={...plannedChatAction,activity:[]};
         if (plannedChatAction.actionProposal) {
           addWorkStep("plan", "Preparing an approved action plan", "completed");

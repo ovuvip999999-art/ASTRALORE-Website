@@ -24,7 +24,7 @@ const TARGETS = Object.freeze({
 const MATCHERS = Object.freeze([
   ["android", /\b(android|apk|mobile app)\b/i],
   ["windows", /\b(windows desktop|windows app|\.exe|desktop application)\b/i],
-  ["node", /\b(node(?:\.js)? app|node(?:\.js)? application|backend service|api server)\b/i],
+  ["node", /\b(node(?:\.js)?(?:\s+(?:app|application|project|cli))?|backend service|api server|cli app|command[- ]line app)\b/i],
   ["web", /\b(website|web site|web app|web application|landing page|webpage|web page|frontend)\b/i]
 ]);
 

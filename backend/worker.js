@@ -1264,7 +1264,7 @@ export default {
       if (!projectRequest) return json({ error: "Describe the project you want ASTRA to create." }, 400, origin);
       let generationPhase = "target_resolution";
       try {
-        const target = resolveUniversalProjectTarget({ request: projectRequest });
+        const target = resolveUniversalProjectTarget({ request: projectRequest, target: body.target });
         if (target.status === "needs_target" || target.status === "ambiguous_target") {
           return json({ ok: false, targetSelection: target, error: "ASTRA needs one clear target platform before generating the project." }, 422, origin);
         }
