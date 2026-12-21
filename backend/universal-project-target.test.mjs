@@ -18,6 +18,8 @@ test("detects Android requests and selects the APK build runner", () => {
 
 test("detects Node, Windows and static web projects", () => {
   assert.equal(resolveUniversalProjectTarget({ request: "Create a Node.js API server" }).id, "node");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a Node.js CLI application named TaskFlow" }).id, "node");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a Node.js task manager application" }).id, "node");
   assert.equal(resolveUniversalProjectTarget({ request: "Build a Windows desktop application" }).id, "windows");
   assert.equal(resolveUniversalProjectTarget({ request: "Create a responsive website" }).id, "web");
 });
