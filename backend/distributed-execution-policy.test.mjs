@@ -26,10 +26,10 @@ test("fails closed until an isolated runner fleet is explicitly ready", () => {
 test("admits build work only when queue and isolated runner are enabled", () => {
   const policy = createAstraExecutionPolicy({ enabled: true, runnerReady: true });
   assert.deepEqual(policy.plan("build"), {
-    accepted: true, lane: "queued", resourceClass: "cpu", isolated: true
+    accepted: true, lane: "queued", deferred: false, resourceClass: "cpu", isolated: true
   });
   assert.deepEqual(policy.plan("browser_test"), {
-    accepted: true, lane: "queued", resourceClass: "browser", isolated: true
+    accepted: true, lane: "queued", deferred: false, resourceClass: "browser", isolated: true
   });
 });
 
@@ -39,16 +39,22 @@ test("enforces per-user and global backpressure", () => {
     maxPendingPerUser: 2, maxActivePerUser: 1, maxPendingGlobal: 5, maxActiveGlobal: 2
   });
   assert.equal(policy.plan("build", { pendingUser: 2 }).code, "USER_QUEUE_LIMIT");
-  assert.equal(policy.plan("build", { activeUser: 1 }).code, "USER_CONCURRENCY_LIMIT");
   assert.equal(policy.plan("build", { pendingGlobal: 5 }).code, "GLOBAL_QUEUE_BACKPRESSURE");
-  assert.equal(policy.plan("build", { activeGlobal: 2 }).code, "GLOBAL_CAPACITY_BUSY");
+  const saturated = policy.plan("build", { activeGlobal: 2 });
+  assert.equal(saturated.accepted, true);
+  assert.equal(saturated.deferred, true);
+  assert.equal(saturated.code, "GLOBAL_CAPACITY_BUSY");
+  assert.equal(policy.plan("build", { activeUser: 1 }).code, "USER_CONCURRENCY_BUSY");
 });
 
 test("applies a separate browser concurrency ceiling", () => {
   const policy = createAstraExecutionPolicy({
     enabled: true, runnerReady: true, maxActiveGlobal: 4, maxActiveBrowser: 1
   });
-  assert.equal(policy.plan("browser_test", { activeBrowser: 1 }).code, "BROWSER_CAPACITY_BUSY");
+  const browserBusy = policy.plan("browser_test", { activeBrowser: 1 });
+  assert.equal(browserBusy.accepted, true);
+  assert.equal(browserBusy.deferred, true);
+  assert.equal(browserBusy.code, "BROWSER_CAPACITY_BUSY");
   assert.equal(policy.plan("build", { activeBrowser: 1 }).accepted, true);
 });
 
