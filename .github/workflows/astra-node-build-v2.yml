@@ -1,5 +1,7 @@
 name: ASTRA Node Build v2
 
+run-name: ASTRA Node build · ${{ github.event.client_payload.ref || github.event.inputs.ref }}
+
 "on":
   workflow_dispatch:
     inputs:
