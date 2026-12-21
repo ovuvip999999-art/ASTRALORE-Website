@@ -144,7 +144,7 @@
     const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-      body: JSON.stringify({ message })
+      body: JSON.stringify({ message, target: "node" })
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok !== true || data.target !== "node" || !Array.isArray(data.project?.files)) {
