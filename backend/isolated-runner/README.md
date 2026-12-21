@@ -5,7 +5,7 @@ This is a separate Linux service. It is not part of the Cloudflare Worker and mu
 ## Host prerequisites
 
 - Linux host with Docker Engine and the gVisor `runsc` runtime installed and registered with Docker.
-- A dedicated, disposable runner host with no production credentials, no mounted host secrets, and outbound network policy restricted to the ASTRA API/required Supabase storage host.
+- A dedicated, disposable runner host with no production credentials, no mounted host secrets, and outbound network policy restricted to the ASTRA API/required Supabase storage host. Put the plain-HTTP runner listener behind a private HTTPS reverse proxy or private HTTPS service endpoint; the dispatcher must connect over HTTPS.
 - Build the image from this directory, push it to a private registry, then configure `ASTRA_RUNNER_IMAGE` with the immutable image digest (not a mutable tag).
 - Configure a long random `ASTRA_RUNNER_TOKEN`, `ASTRA_CALLBACK_HOSTS` as an exact comma-separated allowlist of ASTRA Worker hostnames, and `ASTRA_RUNNER_MAX_CONCURRENCY` (default 1).
 - The dispatcher side must separately use the same token as `ASTRA_EXECUTION_RUNNER_TOKEN`, plus its runner URL and callback URL. Do not place Supabase service-role credentials on this host.
