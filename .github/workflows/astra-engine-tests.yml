@@ -66,6 +66,8 @@ jobs:
           node --check backend/distributed-execution-policy.mjs
           node --check backend/distributed-execution-queue.mjs
           node --check backend/execution-queue-api.mjs
+          node --check backend/execution-runner-dispatcher.mjs
+          node --check backend/execution-runner-callback.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -83,6 +85,8 @@ jobs:
             backend/distributed-execution-policy.test.mjs \
             backend/distributed-execution-queue.test.mjs \
             backend/execution-queue-api.test.mjs \
+            backend/execution-runner-dispatcher.test.mjs \
+            backend/execution-runner-callback.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
