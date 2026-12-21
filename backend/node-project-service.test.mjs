@@ -48,6 +48,6 @@ test("creates a unique safe development branch for each retry of the same approv
   const first = createNodeProjectBranchName("a5a34896-user-id", "nonce_1234567890", "11111111-1111-4111-8111-111111111111");
   const retry = createNodeProjectBranchName("a5a34896-user-id", "nonce_1234567890", "22222222-2222-4222-8222-222222222222");
   assert.notEqual(first, retry);
-  assert.match(first, /^astra-project\\/[a-f0-9]{8}-node-nonce_1234-[a-f0-9]{8}$/);
-  assert.match(retry, /^astra-project\\/[a-f0-9]{8}-node-nonce_1234-[a-f0-9]{8}$/);
+  assert.match(first, /^astra-project\\/[a-f0-9]{8}-node-nonce_123456-[a-f0-9]{8}$/);
+  assert.match(retry, /^astra-project\\/[a-f0-9]{8}-node-nonce_123456-[a-f0-9]{8}$/);
 });
