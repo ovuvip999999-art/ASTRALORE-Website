@@ -10,6 +10,7 @@ on:
       - feature/astra-local-first-creation-engine
       - feature/astra-distributed-execution-core
       - feature/astra-durable-execution-queue
+      - feature/astra-isolated-execution-runner
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -68,6 +69,8 @@ jobs:
           node --check backend/execution-queue-api.mjs
           node --check backend/execution-runner-dispatcher.mjs
           node --check backend/execution-runner-callback.mjs
+          node --check backend/isolated-runner/runner.mjs
+          node --check backend/isolated-runner/execute.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -87,6 +90,7 @@ jobs:
             backend/execution-queue-api.test.mjs \
             backend/execution-runner-dispatcher.test.mjs \
             backend/execution-runner-callback.test.mjs \
+            backend/isolated-runner/runner.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
