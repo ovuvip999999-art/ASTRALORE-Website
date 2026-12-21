@@ -60,7 +60,11 @@ test("dispatches Node projects to the dedicated isolated Node workflow", async (
   });
   assert.equal(result.workflow, "astra-node-build-v2.yml");
   assert.equal(result.expectedArtifact, "astra-node-build");
-  assert.equal(captured.url.endsWith("/actions/workflows/462373977/dispatches"), true);
+  assert.equal(captured.url.endsWith("/dispatches"), true);
+  assert.deepEqual(JSON.parse(captured.init.body), {
+    event_type: "astra-node-build",
+    client_payload: { ref: "astra-project/user-node-test", project_path: "generated/node-api" }
+  });
 });
 test("rejects production branches, unsupported targets and unsafe project paths before network", async () => {
   let called = false;
