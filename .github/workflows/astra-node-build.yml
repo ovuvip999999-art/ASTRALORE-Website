@@ -1,6 +1,6 @@
 name: ASTRA Isolated Node Build
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       ref:
