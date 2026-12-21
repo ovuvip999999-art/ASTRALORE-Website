@@ -169,7 +169,7 @@
     statusLine.style.cssText = "font-size:13px;white-space:pre-wrap;margin:10px 0";
     statusLine.textContent = "Restoring Node.js build status from GitHub…";
     section.appendChild(statusLine);
-    const api = API_URL.replace(/\\/+$/, "");
+    const api = API_URL.replace(/\/+$/, "");
     const appendRunLink = run => {
       if (!run?.htmlUrl) return;
       const link = document.createElement("a");
