@@ -60,24 +60,37 @@ export function validateRunnerJob(body, env = {}) {
   }
   return { ...body, artifactUrl, callbackUrl };
 }
-export function buildDockerArgs({ workspace, image, taskType }) {
-  if (!["build", "test"].includes(taskType) || !image || !image.includes("@sha256:") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/")) {
+export function buildDockerArgs({ workspace, image, taskType, jobId }) {
+  if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/")) {
     throw new TypeError("Runner requires a digest-pinned image and a private temporary workspace.");
   }
   return [
-    "run", "--rm", "--runtime=runsc", "--network=none", "--read-only",
+    "run", "--rm", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
     "--memory=512m", "--memory-swap=512m", "--cpus=1", "--pids-limit=64",
     "--user=10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-    "--security-opt=seccomp=/opt/astra-runner/seccomp.json",
+    "--ulimit=nofile=256:256", "--ulimit=nproc=64:64",
     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001",
-    "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/workspace",
+    "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
+    "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
     "--workdir", "/workspace", image, "node", "/opt/astra-runner/execute.mjs", taskType
   ];
 }
 async function fetchArtifact(job, fetchImpl) {
   const response = await fetchImpl(job.artifactUrl, { redirect: "error", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw Object.assign(new Error("Artifact download failed"), { code: "ARTIFACT_DOWNLOAD_FAILED" });
-  const bytes = new Uint8Array(await response.arrayBuffer());
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > MAX_ARTIFACT) throw Object.assign(new Error("Artifact exceeds size limit"), { code: "ARTIFACT_SIZE_MISMATCH" });
+  const reader = response.body?.getReader();
+  if (!reader) throw Object.assign(new Error("Artifact response has no body"), { code: "ARTIFACT_INVALID" });
+  const chunks = []; let total = 0;
+  while (true) {
+    const part = await reader.read(); if (part.done) break;
+    total += part.value.byteLength;
+    if (total > MAX_ARTIFACT) { await reader.cancel(); throw Object.assign(new Error("Artifact exceeds size limit"), { code: "ARTIFACT_SIZE_MISMATCH" }); }
+    chunks.push(part.value);
+  }
+  const bytes = new Uint8Array(total); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
   if (bytes.byteLength !== job.artifact.byteSize || bytes.byteLength > MAX_ARTIFACT) {
     throw Object.assign(new Error("Artifact size mismatch"), { code: "ARTIFACT_SIZE_MISMATCH" });
   }
@@ -105,13 +118,13 @@ async function fetchArtifact(job, fetchImpl) {
 }
 async function stageFiles(files) {
   const workspace = await mkdtemp(join(tmpdir(), "astra-job-"));
-  await chmod(workspace, 0o777);
+  await chmod(workspace, 0o755);
   try {
     for (const file of files) {
       if (!SAFE_PATH.test(file.path) || file.path.split("/").some(part => part.startsWith("."))) throw new Error("Unsafe source path");
       const target = resolve(workspace, file.path);
       if (!target.startsWith(workspace + "/")) throw new Error("Source path escaped workspace");
-      await mkdir(dirname(target), { recursive: true, mode: 0o777 });
+      await mkdir(dirname(target), { recursive: true, mode: 0o755 });
       await writeFile(target, file.content, { flag: "wx", mode: 0o444 });
     }
     return workspace;
@@ -125,7 +138,13 @@ function runDocker(args, { timeoutMs = JOB_TIMEOUT_MS, spawnImpl = spawn } = {})
     child.stdout?.on("data", chunk => { stdout = append(stdout, chunk); });
     child.stderr?.on("data", chunk => { stderr = append(stderr, chunk); });
     const timer = setTimeout(() => {
-      if (!settled) { settled = true; child.kill("SIGTERM"); reject(Object.assign(new Error("Sandbox time limit exceeded"), { code: "EXECUTION_TIMEOUT" })); }
+      if (!settled) {
+        settled = true;
+        const name = args[args.indexOf("--name") + 1];
+        if (name) { try { const killer = spawnImpl("docker", ["kill", name], { stdio: "ignore", windowsHide: true }); killer.unref?.(); } catch {} }
+        child.kill("SIGTERM");
+        reject(Object.assign(new Error("Sandbox time limit exceeded"), { code: "EXECUTION_TIMEOUT" }));
+      }
     }, timeoutMs);
     child.on("error", error => { if (!settled) { settled = true; clearTimeout(timer); reject(Object.assign(error, { code: "DOCKER_UNAVAILABLE" })); } });
     child.on("close", code => {
@@ -137,7 +156,7 @@ function runDocker(args, { timeoutMs = JOB_TIMEOUT_MS, spawnImpl = spawn } = {})
   });
 }
 async function callback(job, action, body, fetchImpl) {
-  const response = await fetchImpl(new URL("/" + action, job.callbackUrl), {
+  const response = await fetchImpl(new URL(action, job.callbackUrl.href + "/"), {
     method: "POST", redirect: "error", signal: AbortSignal.timeout(10_000),
     headers: { authorization: "Bearer " + job.runnerToken, "content-type": "application/json" },
     body: JSON.stringify(body)
@@ -152,18 +171,17 @@ export async function executeRunnerJob(body, env, {
   if (!runnerToken || runnerToken.length < 32) throw new Error("Runner authentication is not configured");
   job.runnerToken = runnerToken;
   const started = now(); let workspace;
-  const heartbeat = setTimer(async function pulse() {
+  const heartbeat = setInterval(async () => {
     try { await callback(job, "heartbeat", { leaseToken: job.leaseToken, leaseSeconds: 120 }, fetchImpl); }
     catch { /* lease recovery will safely reclaim a lost runner */ }
-    heartbeat.refresh?.();
   }, 30_000);
   try {
     const files = await fetchArtifact(job, fetchImpl);
     workspace = await stageFiles(files);
     const image = env.ASTRA_RUNNER_IMAGE;
     if (!image || !/@sha256:[a-f0-9]{64}$/.test(image)) throw Object.assign(new Error("Runner image must be pinned by digest"), { code: "RUNNER_IMAGE_UNPINNED" });
-    const args = buildDockerArgs({ workspace, image, taskType: job.taskType });
-    const result = await runDocker(args, { spawnImpl });
+    const args = buildDockerArgs({ workspace, image, taskType: job.taskType, jobId: job.jobId });
+    await runDocker(args, { spawnImpl });
     const summary = job.taskType === "build" ? "Build completed in isolated gVisor sandbox." : "Tests completed in isolated gVisor sandbox.";
     await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity"], durationMs: Math.min(600000, now() - started) }, fetchImpl);
     return { ok: true };
@@ -172,12 +190,13 @@ export async function executeRunnerJob(body, env, {
     try { await callback(job, "fail", { leaseToken: job.leaseToken, errorCode: code, retryable: ["DOCKER_UNAVAILABLE", "ARTIFACT_DOWNLOAD_FAILED"].includes(code) }, fetchImpl); } catch {}
     return { ok: false, errorCode: code };
   } finally {
-    clearTimer(heartbeat);
+    clearInterval(heartbeat);
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => {});
   }
 }
 export function createRunnerServer(env, dependencies = {}) {
   let active = 0;
+  const activeJobs = new Set();
   const maxActive = Math.max(1, Math.min(4, Number(env.ASTRA_RUNNER_MAX_CONCURRENCY) || 1));
   return createServer(async (request, response) => {
     const url = new URL(request.url || "/", "http://runner.local");
@@ -188,13 +207,12 @@ export function createRunnerServer(env, dependencies = {}) {
     let body;
     try { body = await readBody(request); }
     catch (error) { return json(response, error.status || 400, { error: error.message }); }
-    active++;
-    try {
-      const result = await executeRunnerJob(body, env, dependencies);
-      return json(response, result.ok ? 202 : 503, result);
-    } catch (error) {
-      return json(response, 400, { error: error.code || "INVALID_JOB" });
-    } finally { active--; }
+    try { validateRunnerJob(body, env); }
+    catch (error) { return json(response, 400, { error: error.code || "INVALID_JOB" }); }
+    if (activeJobs.has(body.jobId)) return json(response, 409, { error: "Job is already active" });
+    active++; activeJobs.add(body.jobId);
+    json(response, 202, { accepted: true, jobId: body.jobId });
+    void executeRunnerJob(body, env, dependencies).catch(() => {}).finally(() => { active--; activeJobs.delete(body.jobId); });
   });
 }
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
