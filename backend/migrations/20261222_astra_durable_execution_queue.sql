@@ -32,7 +32,7 @@ create table public.astra_execution_jobs(
  artifact_id uuid not null,
  task_type text not null check(task_type in ('build','test','browser_test')),
  resource_class text not null check(resource_class in ('cpu','browser')),
- payload jsonb not null check(jsonb_typeof(payload)='object' and pg_column_size(payload)<=2048 and jsonb_object_length(payload)=4),
+ payload jsonb not null check(jsonb_typeof(payload)='object' and pg_column_size(payload)<=2048 and (payload - array['artifact_id','manifest_sha256','target','toolchain'])='{}'::jsonb),
  idempotency_key text not null check(char_length(idempotency_key) between 8 and 128),
  status text not null default 'queued' check(status in ('queued','running','succeeded','failed','cancelled')),
  attempts integer not null default 0 check(attempts between 0 and 3),
@@ -90,7 +90,7 @@ declare j public.astra_execution_jobs; a public.astra_execution_artifacts; c pub
 begin
  if p_user_id is null or coalesce(p_task_type,'') not in ('build','test','browser_test')
  or p_payload is null or jsonb_typeof(p_payload)<>'object' or pg_column_size(p_payload)>2048
- or jsonb_object_length(p_payload)<>4 or not(p_payload ?& array['artifact_id','manifest_sha256','target','toolchain'])
+ or not(p_payload ?& array['artifact_id','manifest_sha256','target','toolchain']) or (p_payload - array['artifact_id','manifest_sha256','target','toolchain'])<>'{}'::jsonb
  or coalesce(p_idempotency_key,'')='' or char_length(p_idempotency_key) not between 8 and 128 then
   raise exception 'Invalid execution request' using errcode='22023';
  end if;
