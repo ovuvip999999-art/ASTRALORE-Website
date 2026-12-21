@@ -42,6 +42,25 @@ test("connected account actions remain explicitly approval-gated", () => {
   assert.equal(result.approval, "explicit_per_action");
 });
 
+test("self-contained HTML creation uses the local artifact workflow", () => {
+  const result = classifyAstraIntent("Create an HTML file for a personal portfolio website");
+  assert.equal(result.intent, "file_creation");
+  assert.equal(result.workflow, "local_create");
+  assert.deepEqual(result.capabilities, ["local_file_generation", "source_validation", "artifact_packaging"]);
+  assert.equal(result.approval, "none");
+});
+
+test("self-contained documents and spreadsheets do not require connected apps", () => {
+  assert.equal(classifyAstraIntent("Generate a PDF report about renewable energy").intent, "file_creation");
+  assert.equal(classifyAstraIntent("Create an Excel spreadsheet file for monthly expenses").intent, "file_creation");
+  assert.equal(classifyAstraIntent("Write a Python file that renames my photo files").intent, "file_creation");
+});
+
+test("explicit external destinations keep their connected-app route", () => {
+  assert.equal(classifyAstraIntent("Create a PDF in my Google Drive").intent, "connected_app");
+  assert.equal(classifyAstraIntent("Create a GitHub issue in my repository").intent, "connected_app");
+});
+
 test("invalid and oversized requests fail closed", () => {
   assert.equal(classifyAstraIntent("").ok, false);
   assert.equal(classifyAstraIntent("x".repeat(8001)).ok, false);
