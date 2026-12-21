@@ -1,6 +1,6 @@
 name: ASTRA Node Build v2
 
-on:
+"on":
   workflow_dispatch:
     inputs:
       ref:
@@ -11,6 +11,8 @@ on:
         description: Repository-relative directory containing package.json
         required: true
         type: string
+  repository_dispatch:
+    types: [astra-node-build]
 
 permissions:
   contents: read
@@ -27,8 +29,8 @@ jobs:
       - name: Validate requested source
         shell: bash
         env:
-          SOURCE_REF: ${{ inputs.ref }}
-          PROJECT_PATH: ${{ inputs.project_path }}
+          SOURCE_REF: ${{ github.event.inputs.ref || github.event.client_payload.ref }}
+          PROJECT_PATH: ${{ github.event.inputs.project_path || github.event.client_payload.project_path }}
         run: |
           set -euo pipefail
           [[ "$SOURCE_REF" != "main" && "$SOURCE_REF" != "master" ]]
