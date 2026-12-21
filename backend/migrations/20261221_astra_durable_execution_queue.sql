@@ -121,7 +121,11 @@ begin
  or p_idempotency_key is null or char_length(p_idempotency_key) not between 8 and 128 then
   raise exception 'Invalid ASTRA execution job' using errcode='22023';
  end if;
- if coalesce(p_payload->>'artifact_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+ if coalesce(p_payload->>'artifact_id','') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+ or coalesce(p_payload->>'manifest_sha256','') !~ '^[a-f0-9]{64}$'
+ or coalesce(p_payload->>'target','') not in ('node','web')
+ or coalesce(p_payload->>'toolchain','') not in ('node22','node22-vite','node22-typescript','static-web')
+ or (p_task_type='browser_test' and coalesce(p_payload->>'target','')<>'web') then
   raise exception 'Unsupported ASTRA execution artifact reference' using errcode='22023';
  end if;
  perform pg_advisory_xact_lock(hashtextextended(p_user_id::text,0));
