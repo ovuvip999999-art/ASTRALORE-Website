@@ -1,3 +1,14 @@
+export function createNodeProjectBranchName(userId, nonce, attemptId) {
+  if (typeof userId !== "string" || !/^[A-Za-z0-9-]{8,128}$/.test(userId) ||
+      typeof nonce !== "string" || !/^[A-Za-z0-9_-]{12,256}$/.test(nonce) ||
+      typeof attemptId !== "string" || !/^[0-9a-f-]{36}$/i.test(attemptId)) {
+    throw new TypeError("Node project branch identity is invalid.");
+  }
+  const userPart = userId.slice(0, 8);
+  const noncePart = nonce.slice(0, 12);
+  const attemptPart = attemptId.replace(/-/g, "").slice(0, 8);
+  return "astra-project/" + userPart + "-node-" + noncePart + "-" + attemptPart;
+}
 const MAX_FILES = 40;
 const MAX_FILE_BYTES = 40000;
 const MAX_TOTAL_BYTES = 250000;
