@@ -1687,13 +1687,16 @@ export default {
         body = JSON.parse(raw);
       } catch { return json({ error: "Invalid Android build approval request." }, 400, origin); }
       let nodeBuildStartedAt = null;
+      let nodeBuildStage = "request_validation";
       try {
         if (body.target === "node") {
+          nodeBuildStage = "source_validation";
           const validated = validateNodeProjectFiles({ files: body.files });
           if (!validated.ok) return json({ error: validated.error }, 422, origin);
           const files = validated.project.files;
           const message = typeof body.message === "string" ? body.message.trim().slice(0, 4000) : "";
           if (!message || typeof body.approvalToken !== "string") return json({ error: "The approved Node project details are incomplete." }, 400, origin);
+          nodeBuildStage = "approval_validation";
           const digestBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ message, files }))));
           const manifestHash = [...digestBytes].map(value => value.toString(16).padStart(2, "0")).join("");
           const approval = await verifyOAuthState(body.approvalToken, env.ASTRA_OAUTH_STATE_SECRET);
@@ -1701,6 +1704,7 @@ export default {
             return json({ error: "The Node project approval is invalid, expired, or does not match these exact files. Generate a fresh proposal." }, 403, origin);
           }
           nodeBuildStartedAt = Date.now();
+          nodeBuildStage = "github_token";
           try {
             await recordAstraLiveOperation({
               supabaseUrl: env.SUPABASE_URL, serviceRoleKey: env.SUPABASE_SERVICE_ROLE_KEY,
@@ -1711,6 +1715,7 @@ export default {
             console.warn("ASTRA Node build start event was not persisted", String(eventError?.message || eventError).slice(0, 100));
           }
           const token = await getGitHubAccessToken(env, user.id, "workflow");
+          nodeBuildStage = "branch_creation";
           const suffix = approval.nonce.slice(0, 12);
           const branchName = "astra-project/" + user.id.slice(0, 8) + "-node-" + suffix;
           const slug = message.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 32) || "node-app";
@@ -1719,10 +1724,12 @@ export default {
             accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
             branchName, baseBranch: "feature/astra-universal-execution-core"
           });
+          nodeBuildStage = "file_commit";
           const committed = await commitGitHubProjectFiles({
             accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
             branch: branchName, projectPath, files
           });
+          nodeBuildStage = "workflow_dispatch";
           const dispatched = await dispatchUniversalBuild({
             accessToken: token, repositoryFullName: "ovuvip999999-art/ASTRALORE-Website",
             target: "node", branch: branchName, projectPath
@@ -1796,16 +1803,38 @@ export default {
             console.warn("ASTRA Node build failure event was not persisted", String(eventError?.message || eventError).slice(0, 100));
           }
         }
-        const code = String(error?.code || "");
+        const code = String(error?.code || "PROJECT_BUILD_ERROR").slice(0, 80);
+        const diagnosticId = crypto.randomUUID();
+        const rawDetail = String(error?.detail || error?.message || error || "Unknown error");
+        const safeDetail = rawDetail
+          .replace(/https?:\/\/\S+/gi, "[url redacted]")
+          .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+          .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "[credential redacted]")
+          .slice(0, 220);
         const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
-          code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" ? 403 : 422;
-        console.error("ASTRA isolated project build dispatch failed", JSON.stringify({ code: code || "PROJECT_BUILD_ERROR", httpStatus: error?.httpStatus || null, detail: String(error?.detail || error?.message || error).slice(0, 160) }));
-        const userMessage = code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub in ASTRA Connected Apps before starting this build." :
-          code === "GITHUB_RECONNECT_REQUIRED" ? "Reconnect GitHub in ASTRA Connected Apps, then approve the build again." :
-          code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" ? "GitHub denied the workflow dispatch. Reconnect GitHub in ASTRA Connected Apps and approve the requested workflow access." :
-          code === "GITHUB_BUILD_NOT_FOUND" ? "GitHub could not find the Node.js build workflow on the repository default branch. No production deployment was performed." :
-          "ASTRA could not start the isolated project build. The development files are preserved; no production deployment was performed.";
-        return json({ error: userMessage, diagnosticCode: code || "PROJECT_BUILD_ERROR" }, status, origin);
+          code === "GITHUB_SCOPE_MISSING" || code === "GITHUB_BUILD_FORBIDDEN" || code === "GITHUB_API_FORBIDDEN" ? 403 :
+          code === "GITHUB_API_UNAUTHORIZED" ? 401 : 422;
+        console.error("ASTRA isolated Node project build failed", JSON.stringify({
+          diagnosticId, stage: nodeBuildStage, code, httpStatus: error?.httpStatus || null, detail: safeDetail
+        }));
+        const stageLabel = ({
+          request_validation: "request validation", source_validation: "source-file validation",
+          approval_validation: "approval validation", github_token: "GitHub authorization",
+          branch_creation: "GitHub development-branch creation", file_commit: "GitHub project-file commit",
+          workflow_dispatch: "GitHub Actions workflow dispatch"
+        })[nodeBuildStage] || nodeBuildStage;
+        const userMessage = code === "GITHUB_NOT_CONNECTED" ? "GitHub is not connected to this ASTRA account." :
+          code === "GITHUB_RECONNECT_REQUIRED" ? "The saved GitHub authorization needs to be refreshed." :
+          code === "GITHUB_SCOPE_MISSING" ? "The saved GitHub connection does not contain the required workflow permission." :
+          code === "GITHUB_BUILD_FORBIDDEN" || code === "GITHUB_API_FORBIDDEN" ? "GitHub rejected this operation because the connected account lacks permission." :
+          code === "GITHUB_BUILD_NOT_FOUND" ? "GitHub could not find the configured Node.js build workflow." :
+          "ASTRA could not complete the Node.js build request.";
+        return json({
+          ok: false, error: userMessage, diagnosticCode: code, diagnosticId,
+          failureStage: nodeBuildStage, failureDetail: safeDetail,
+          message: userMessage + " Failed at: " + stageLabel + ".",
+          productionDeployment: false
+        }, status, origin);
       }
     }
 

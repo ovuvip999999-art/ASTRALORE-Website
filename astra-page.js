@@ -480,7 +480,13 @@
                 body: JSON.stringify({ target: "node", message: data.projectRequest || "", files: data.projectArtifact.files, approvalToken: data.buildProposal.approvalToken })
               });
               const started = await startedResponse.json().catch(() => ({}));
-              if (!startedResponse.ok || started.ok !== true) throw new Error(started.error || "ASTRA could not start the Node.js build.");
+              if (!startedResponse.ok || started.ok !== true) {
+                const stage = started.failureStage ? "Stage: " + started.failureStage.replace(/_/g, " ") + "." : "";
+                const code = started.diagnosticCode ? " Code: " + started.diagnosticCode + "." : "";
+                const detail = started.failureDetail ? " GitHub detail: " + started.failureDetail : "";
+                const diagnostic = started.diagnosticId ? " Diagnostic ID: " + started.diagnosticId : "";
+                throw new Error([started.message || started.error || "ASTRA could not start the Node.js build.", stage, code, detail, diagnostic].filter(Boolean).join("\n"));
+              }
               saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, status: "queued", verified: false } });
               buildStatus.textContent = "Build queued on " + started.branch + ". ASTRA is checking the isolated build…";
               let finished = false;

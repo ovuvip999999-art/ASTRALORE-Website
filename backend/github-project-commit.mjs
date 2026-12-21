@@ -40,6 +40,7 @@ async function githubJson(response) {
     error.httpStatus = response.status;
     error.code = response.status === 401 ? "GITHUB_API_UNAUTHORIZED" :
       response.status === 403 ? "GITHUB_API_FORBIDDEN" : "GITHUB_PROJECT_COMMIT_FAILED";
+    error.detail = typeof data.message === "string" ? data.message.slice(0, 180) : "";
     throw error;
   }
   return data;
