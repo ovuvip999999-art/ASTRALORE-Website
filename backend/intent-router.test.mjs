@@ -43,7 +43,7 @@ test("connected account actions remain explicitly approval-gated", () => {
 });
 
 test("self-contained HTML creation uses the local artifact workflow", () => {
-  const result = classifyAstraIntent("Create an HTML file for a personal portfolio website");
+  const result = classifyAstraIntent("Create an HTML file containing a personal portfolio page");
   assert.equal(result.intent, "file_creation");
   assert.equal(result.workflow, "local_create");
   assert.deepEqual(result.capabilities, ["local_file_generation", "source_validation", "artifact_packaging"]);
