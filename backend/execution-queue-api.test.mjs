@@ -34,6 +34,11 @@ test("refuses to enqueue work until an isolated runner is ready",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs","POST",{artifactId:"22222222-2222-4222-8222-222222222222",taskType:"build",idempotencyKey:"build-12345678"}),env,user,fetchImpl:async()=>{throw new Error("must not call");}});
  assert.equal(response.status,503);
 });
+test("rejects queue tasks outside the currently supported Node runner lane",async()=>{
+ const enabled={...env,ASTRA_EXECUTION_RUNNER_READY:"true"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs","POST",{artifactId:"22222222-2222-4222-8222-222222222222",taskType:"build",idempotencyKey:"build-12345678"}),env:enabled,user,fetchImpl:async()=>json([{id:"22222222-2222-4222-8222-222222222222",status:"ready",target:"web",toolchain:"static-web"}])});
+ assert.equal(response.status,422);
+});
 test("lists only jobs owned by the authenticated account",async()=>{
  let requested;
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs?limit=999"),env,user,fetchImpl:async(url,options)=>{requested={url,options};return json([{id:"22222222-2222-4222-8222-222222222222",status:"queued"}]);}});
