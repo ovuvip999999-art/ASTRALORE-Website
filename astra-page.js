@@ -129,6 +129,46 @@
     return readAstraProjectArchives().find(item => item.id === id) || null;
   }
 
+  function isExplicitStaticWebBuildRequest(message) {
+    const value = String(message || "").trim();
+    const creation = /\b(?:build|create|generate|make|develop)\b/i.test(value);
+    const webTarget = /\b(?:website|web site|webpage|web page|landing page|static site|html site|html website|frontend)\b/i.test(value);
+    const repoTarget = /\b(?:in my (?:github )?repo(?:sitory)?|inside (?:the )?repo(?:sitory)?|existing codebase|existing project|specific repo(?:sitory)?|github repo(?:sitory)?|branch\s*:|pull request)\b/i.test(value);
+    return creation && webTarget && !repoTarget &&
+      !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
+  }
+
+  async function createStaticWebProjectInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
+    onStage?.("Planning the website structure", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message, target: "web" })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate the website files.");
+    }
+    onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
+    return {
+      reply: "I've created **" + String(data.artifact.name || "your website") +
+        "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+      projectArtifact: {
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalBytes || 0,
+        warnings: data.artifact.warnings || [],
+        entry: data.artifact.entry || ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
   function isExplicitNodeBuildRequest(message) {
     const value = String(message || "").trim();
     return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
@@ -162,6 +202,100 @@
     };
   }
 
+  async function resumeNodeBuildTracking(section, archiveId, savedBuild) {
+    if (!section || !archiveId || !savedBuild?.branch || section.dataset.nodeBuildRecovery === "active") return;
+    section.dataset.nodeBuildRecovery = "active";
+    const statusLine = document.createElement("p");
+    statusLine.style.cssText = "font-size:13px;white-space:pre-wrap;margin:10px 0";
+    statusLine.textContent = "Restoring Node.js build status from GitHub…";
+    section.appendChild(statusLine);
+    const api = API_URL.replace(/\/+$/, "");
+    const appendRunLink = run => {
+      if (!run?.htmlUrl) return;
+      const link = document.createElement("a");
+      link.href = run.htmlUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open GitHub build logs";
+      link.style.cssText = "display:block;margin-top:8px";
+      statusLine.appendChild(document.createTextNode(" "));
+      statusLine.appendChild(link);
+    };
+    const appendVerifiedDownload = async (token, run) => {
+      if (!run?.id) throw new Error("GitHub completed the build but did not return a run ID.");
+      statusLine.textContent = "Build and tests passed. Verifying and restoring the ZIP artifact…";
+      const query = new URLSearchParams({ target: "node", branch: savedBuild.branch, runId: String(run.id) });
+      const response = await fetch(api + "/agent/build-download?" + query.toString(), {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error || "The verified project ZIP is not available yet.");
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("The verified project ZIP was empty.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "astra-node-project-build.zip";
+      link.textContent = "Download verified build artifact";
+      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+      link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
+      statusLine.appendChild(link);
+      const checksum = document.createElement("small");
+      checksum.textContent = "SHA-256: " + (response.headers.get("X-ASTRA-SHA256") || "unavailable");
+      checksum.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+      statusLine.appendChild(checksum);
+      appendRunLink(run);
+    };
+    try {
+      const session = await window.ASTRASupabase?.auth?.getSession?.();
+      const token = session?.data?.session?.access_token;
+      if (!token) {
+        statusLine.textContent = "Sign in to ASTRA to restore this build's live status and verified ZIP.";
+        section.dataset.nodeBuildRecovery = "needs-auth";
+        return;
+      }
+      for (let attempt = 0; attempt < 120; attempt++) {
+        if (!section.isConnected) return;
+        const query = new URLSearchParams({ target: "node", branch: savedBuild.branch });
+        const response = await fetch(api + "/agent/build-status?" + query.toString(), {
+          headers: { "Authorization": "Bearer " + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "ASTRA could not restore the GitHub build status.");
+        const run = result.run || null;
+        const nextBuild = {
+          ...savedBuild,
+          target: "node",
+          runId: run?.id || savedBuild.runId || null,
+          htmlUrl: run?.htmlUrl || savedBuild.htmlUrl || "",
+          status: result.status || savedBuild.status || "running",
+          conclusion: result.conclusion || null,
+          verified: Boolean(result.verified && result.conclusion === "success")
+        };
+        saveAstraProjectArchive(archiveId, { savedBuild: nextBuild });
+        if (result.status === "succeeded" || result.status === "failed" || result.status === "completed") {
+          const succeeded = (result.status === "succeeded" || result.status === "completed") &&
+            result.conclusion === "success" && result.verified && run?.id;
+          if (succeeded) {
+            await appendVerifiedDownload(token, run);
+          } else {
+            statusLine.textContent = "Build finished: " + (result.conclusion || "unsuccessful") + ". The source remains saved on its development branch.";
+            appendRunLink(run);
+          }
+          return;
+        }
+        statusLine.textContent = "Node.js build is " + (result.status || "queued") + "… ASTRA will keep checking automatically.";
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+      statusLine.textContent = "The build is still running. Its branch and tracking details are saved; reopen this chat to resume checking.";
+    } catch (error) {
+      statusLine.textContent = "Build tracking paused: " + String(error?.message || "status unavailable");
+      section.dataset.nodeBuildRecovery = "needs-retry";
+    }
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
@@ -170,6 +304,9 @@
         const heading = document.createElement("strong");
         heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
         section.appendChild(heading);
+        if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
+          resumeNodeBuildTracking(section, archiveId, data.savedBuild);
+        }
         if (data.projectPlan && typeof data.projectPlan === "object") {
           const plan = document.createElement("div");
           plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
@@ -1766,7 +1903,7 @@
           // Remove only bold standalone reaction labels when a visual reaction
           // is actually rendered; preserve ordinary prose mentioning these words.
           const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
-          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          const markerPattern = new RegExp("\\*\\*\s*(?:" + reactionLabels + ")\s*\\*\\*", "gi");
           for (const node of [...content.childNodes]) {
             if (node.nodeType === Node.TEXT_NODE) {
               node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
@@ -2844,6 +2981,8 @@
   }
 
   async function requestChatAgentPlan(message) {
+    // Standalone website generation belongs to the static project creator, not GitHub discovery.
+    if (isExplicitStaticWebBuildRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
@@ -3245,6 +3384,17 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
+      if (!attachmentForSend && isExplicitStaticWebBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your HTML website project", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Website files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
       if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your Node.js software project", "active");

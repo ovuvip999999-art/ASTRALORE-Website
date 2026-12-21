@@ -1,4 +1,4 @@
-const CACHE_NAME = "astra-ai-shell-v18";
+const CACHE_NAME = "astra-ai-shell-v19";
 const APP_FILES = [
   "/astra.html",
   "/astra-page.css",
@@ -24,7 +24,7 @@ self.addEventListener("install", event => {
   event.waitUntil(
     caches.open(CACHE_NAME)
       .then(cache => cache.addAll(APP_FILES))
-      .then(() => self.skipWaiting())
+      // Let the current page finish its session before activating an update.
   );
 });
 
@@ -32,7 +32,7 @@ self.addEventListener("activate", event => {
   event.waitUntil(
     caches.keys()
       .then(keys => Promise.all(keys.filter(key => key.startsWith("astra-ai-shell-") && key !== CACHE_NAME).map(key => caches.delete(key))))
-      .then(() => self.clients.claim())
+      // Do not take control of already-open pages during an active chat session.
   );
 });
 
