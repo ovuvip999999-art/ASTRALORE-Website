@@ -131,11 +131,11 @@
 
   function isExplicitStaticWebBuildRequest(message) {
     const value = String(message || "").trim();
-    const creation = /\\b(?:build|create|generate|make|develop)\\b/i.test(value);
-    const webTarget = /\\b(?:website|web site|webpage|web page|landing page|static site|html site|html website|frontend)\\b/i.test(value);
-    const repoTarget = /\\b(?:in my (?:github )?repo(?:sitory)?|inside (?:the )?repo(?:sitory)?|existing codebase|existing project|specific repo(?:sitory)?|github repo(?:sitory)?|branch\\s*:|pull request)\\b/i.test(value);
+    const creation = /\b(?:build|create|generate|make|develop)\b/i.test(value);
+    const webTarget = /\b(?:website|web site|webpage|web page|landing page|static site|html site|html website|frontend)\b/i.test(value);
+    const repoTarget = /\b(?:in my (?:github )?repo(?:sitory)?|inside (?:the )?repo(?:sitory)?|existing codebase|existing project|specific repo(?:sitory)?|github repo(?:sitory)?|branch\s*:|pull request)\b/i.test(value);
     return creation && webTarget && !repoTarget &&
-      !/\\b(?:how to|what is|explain|teach me|example of)\\b/i.test(value);
+      !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
   }
 
   async function createStaticWebProjectInChat(message, onStage) {
@@ -143,7 +143,7 @@
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
     onStage?.("Planning the website structure", "active");
-    const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/create-project", {
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
       body: JSON.stringify({ message, target: "web" })
@@ -1903,7 +1903,7 @@
           // Remove only bold standalone reaction labels when a visual reaction
           // is actually rendered; preserve ordinary prose mentioning these words.
           const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
-          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          const markerPattern = new RegExp("\\*\\*\s*(?:" + reactionLabels + ")\s*\\*\\*", "gi");
           for (const node of [...content.childNodes]) {
             if (node.nodeType === Node.TEXT_NODE) {
               node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
