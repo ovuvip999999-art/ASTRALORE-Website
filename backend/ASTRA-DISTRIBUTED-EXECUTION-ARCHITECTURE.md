@@ -47,11 +47,12 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - Document service boundaries and public-scale capacity assumptions.
 - Keep execution queue disabled by default.
 
-### Phase 1 — durable admission and scheduling
-- Reuse and consolidate the existing Supabase-backed job infrastructure where suitable; do not create a competing queue for each feature.
-- Add generic build/test job metadata, per-user idempotency, fair claims, lease renewal/recovery, cancellation, and bounded retries.
-- Keep user-facing reads scoped to the authenticated owner; worker mutations remain server-only.
-- Validate migration and RPC behavior in the separate preview database before enabling the feature.
+### Phase 1 — durable admission and scheduling (implementation drafted)
+- Add a generic Supabase-backed execution job table for build, test, and browser-test metadata; keep large source bundles in artifact storage and store only references in queue payloads.
+- Enforce per-user idempotency, pending/global admission bounds, fair claims, expiring leases, heartbeat, lease recovery, cancellation, and bounded retries in database RPCs.
+- Keep user-facing reads owner-scoped; all queue mutations use the server-only service role.
+- The migration is committed for review but has NOT been applied to any database. Validate it against the separate preview database before enabling the feature.
+- This generic queue is a separate execution lane; existing AI inference and APK queues remain unchanged until a separately reviewed consolidation plan.
 
 ### Phase 2 — isolated runner provider
 - Evaluate a self-hosted ephemeral runner fleet and a provider-neutral runner adapter.
