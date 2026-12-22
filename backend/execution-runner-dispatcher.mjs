@@ -9,7 +9,9 @@ function config(env){
  if(!/^https:\/\//i.test(baseUrl)||typeof key!=="string"||key.length<32||
     !/^https:\/\//i.test(runnerUrl)||typeof token!=="string"||token.length<32||
     !/^https:\/\//i.test(callbackUrl))throw new Error("Isolated execution runner configuration is incomplete.");
- const provider=env.ASTRA_EXECUTION_PROVIDER||"gvisor";\n if(!["gvisor","runr"].includes(provider))throw new Error("Unsupported ASTRA execution provider.");\n return {baseUrl,key,runnerUrl,token,callbackUrl,provider};
+ const provider=env.ASTRA_EXECUTION_PROVIDER||"gvisor";
+ if(!["gvisor","runr"].includes(provider))throw new Error("Unsupported ASTRA execution provider.");
+ return {baseUrl,key,runnerUrl,token,callbackUrl,provider};
 }
 function headers(key,extra={}){return {apikey:key,Authorization:"Bearer "+key,Accept:"application/json",...extra};}
 async function readJson(response){try{return await response.json();}catch{return null;}}
@@ -41,7 +43,8 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
   if(!outputSignResponse.ok)throw Object.assign(new Error("Could not create a private output upload token."),{retryable:true,code:"OUTPUT_SIGNING_FAILED"});
   const outputSign=await readJson(outputSignResponse);
   if(typeof outputSign?.token!=="string"||outputSign.token.length<16)throw Object.assign(new Error("Storage returned an invalid output upload token."),{retryable:true,code:"OUTPUT_SIGNING_INVALID"});
-  const runrTenantId=cfg.provider==="runr"?await resolveAstraRunrTenantId(env,job.user_id,fetchImpl):null;\n  const response=await fetchImpl(cfg.runnerUrl+"/v1/jobs",{
+  const runrTenantId=cfg.provider==="runr"?await resolveAstraRunrTenantId(env,job.user_id,fetchImpl):null;
+  const response=await fetchImpl(cfg.runnerUrl+"/v1/jobs",{
    method:"POST",headers:{"Authorization":"Bearer "+cfg.token,"Content-Type":"application/json","Accept":"application/json"},
    body:JSON.stringify({jobId:job.id,taskType:job.task_type,resourceClass:job.resource_class,leaseToken:job.lease_token,
     leaseSeconds:120,callbackUrl:cfg.callbackUrl+"/internal/execution-jobs/"+job.id,
