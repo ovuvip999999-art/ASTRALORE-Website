@@ -109,6 +109,24 @@ test("code-first platform game requests bypass the paused image backend prefligh
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ handled: false }) });
         return;
       }
+      if (pathname.endsWith("/agent/create-artifact")) {
+        chatRequests += 1;
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "local-artifact-source-only",
+          artifact: {
+            name: "Original Platform Game",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><head><link rel=\\"stylesheet\\" href=\\"styles.css\\"></head><body><canvas id=\\"game\\"></canvas><script src=\\"app.js\\" defer></script></body></html>", mimeType: "text/html" },
+              { path: "styles.css", content: "canvas { display:block; }", mimeType: "text/css" },
+              { path: "app.js", content: "document.addEventListener('DOMContentLoaded', () => {});", mimeType: "text/javascript" }
+            ],
+            summary: { totalCharacters: 180 },
+            warnings: []
+          }
+        }) });
+        return;
+      }
       chatRequests += 1;
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
         reply: "Game project request reached the normal ASTRA project/chat pipeline."
@@ -117,9 +135,9 @@ test("code-first platform game requests bypass the paused image backend prefligh
     await page.goto(fixture.url);
     await page.locator("#astraInput").fill(prompt);
     await page.locator("#astraForm button[type='submit']").click();
-    await page.getByText("Game project request reached the normal ASTRA project/chat pipeline.").waitFor({ timeout: 10000 });
+    await page.getByText(/I've created \\*\\*Original Platform Game\\*\\*/).waitFor({ timeout: 10000 });
     assert.equal(healthChecks, 0, "code-first game request must not probe the paused image engine");
-    assert.equal(chatRequests, 1, "request should continue through the normal ASTRA pipeline");
+    assert.equal(chatRequests, 1, "game source request should use the local artifact generator");
   } finally {
     await browser.close();
     await fixture.close();
