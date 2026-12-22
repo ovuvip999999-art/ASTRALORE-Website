@@ -180,8 +180,8 @@ async function runLifecycle(exitCode = 0) {
     child.stderr = new PassThrough();
     child.kill = () => {};
     const mount = args.find(value => typeof value === "string" && value.includes("dst=/output"));
-    const outputDir = mount?.split("src=")[1]?.split(",dst=")[0];
-    import("node:fs/promises").then(({ writeFile }) => writeFile(outputDir + "/project.zip", Buffer.from("zip-fixture")))
+    const outputFile = mount?.split("src=")[1]?.split(",dst=")[0];
+    import("node:fs/promises").then(({ writeFile }) => writeFile(outputFile, Buffer.from("zip-fixture")))
       .then(() => child.emit("close", exitCode));
     return child;
   };
