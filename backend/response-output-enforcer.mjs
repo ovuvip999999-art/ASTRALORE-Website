@@ -16,9 +16,64 @@ export function buildFallbackComparisonChart(message, reply = "") {
   if (points.length<2) return null;
   return {chartType:"bar",title:"Monthly sales comparison",xKey:"month",xAxisLabel:"Month",yAxisLabel:"Sales",series:[{dataKey:"sales",label:"Sales"}],data:points};
 }
+function normalizeChartSpec(source) {
+  let chart;
+  try {
+    if (String(source || "").length > 30000) return null;
+    chart = JSON.parse(source);
+  } catch { return null; }
+  if (!chart || typeof chart !== "object" || Array.isArray(chart) ||
+      !Array.isArray(chart.data) || chart.data.length < 2 || chart.data.length > 80 ||
+      !Array.isArray(chart.series) || chart.series.length < 1 || chart.series.length > 6 ||
+      chart.data.some(row => !row || typeof row !== "object" || Array.isArray(row))) return null;
+
+  const rawType = String(chart.chartType || "").toLowerCase();
+  const chartType = ["histogram", "column", "column chart"].includes(rawType) ? "bar" : rawType;
+  if (!["bar", "line", "scatter", "pie"].includes(chartType)) return null;
+  const candidateSeries = chart.series.map(item => ({
+    dataKey: typeof item?.dataKey === "string" ? item.dataKey :
+      typeof item?.key === "string" ? item.key :
+      typeof item?.name === "string" ? item.name : "",
+    label: String(item?.label || item?.name || item?.dataKey || item?.key || "").slice(0, 80)
+  })).filter(item => item.dataKey);
+  const series = candidateSeries.filter(item => chart.data.every(row =>
+    Object.hasOwn(row, item.dataKey) && row[item.dataKey] !== null &&
+    row[item.dataKey] !== "" && Number.isFinite(Number(row[item.dataKey]))
+  ));
+  if (!series.length || (chartType === "pie" && series.length !== 1)) return null;
+  const keys = Object.keys(chart.data[0]);
+  const xKey = (typeof chart.xKey === "string" && chart.data.every(row => Object.hasOwn(row, chart.xKey)))
+    ? chart.xKey
+    : keys.find(key => !series.some(item => item.dataKey === key) &&
+        chart.data.every(row => typeof row[key] === "string" && row[key].length <= 120)) ||
+      keys.find(key => !series.some(item => item.dataKey === key));
+  if (chartType !== "pie" && !xKey) return null;
+  if (chartType === "scatter" && !chart.data.every(row => Number.isFinite(Number(row[xKey])))) return null;
+  return {
+    chartType,
+    title: String(chart.title || "Data visualization").slice(0, 120),
+    xKey: xKey || "",
+    xAxisLabel: String(chart.xAxisLabel || xKey || "").slice(0, 80),
+    yAxisLabel: String(chart.yAxisLabel || series[0].label || series[0].dataKey).slice(0, 80),
+    series,
+    data: chart.data
+  };
+}
+
+export function normalizeAstraChartBlocks(reply) {
+  const text = String(reply || "");
+  const fence = FENCE;
+  const pattern = new RegExp("(^|\\n)(" + fence + "+)[ \\t]*(?:json|jsonc)?[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\\2(?=\\r?\\n|$)", "gi");
+  return text.replace(pattern, (match, prefix, openingFence, source) => {
+    const chart = normalizeChartSpec(source);
+    return chart ? prefix + openingFence + "astra-chart\\n" + JSON.stringify(chart) + "\\n" + openingFence : match;
+  });
+}
+
 export function ensureNativeComparisonChart(reply,message) {
-  const text=String(reply||"").trimEnd(), chart=buildFallbackComparisonChart(message,text);
-  return chart ? text+"\n\n"+FENCE+"astra-chart\n"+JSON.stringify(chart)+"\n"+FENCE : text;
+  const normalized = normalizeAstraChartBlocks(String(reply || "").trimEnd());
+  const chart = buildFallbackComparisonChart(message, normalized);
+  return chart ? normalized + "\n\n" + FENCE + "astra-chart\n" + JSON.stringify(chart) + "\n" + FENCE : normalized;
 }
 const STOP_WORDS=new Set(["about","after","again","also","and","are","because","before","being","between","can","could","does","doing","for","from","have","here","into","just","make","more","most","only","please","should","that","their","them","then","there","these","they","this","those","through","under","using","very","want","what","when","where","which","with","would","your"]);
 export function isDocumentRelevantToQuestion(name,source,question) {
