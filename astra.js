@@ -143,14 +143,14 @@
 
   function extractHTMLDocument(text) {
     const source = normalizeResponse(text);
-    const start = source.search(/<!doctype\\s+html\\b|<html\\b/i);
+    const start = source.search(/<!doctype\s+html\b|<html\b/i);
     if (start < 0) return null;
-    const endTag = /<\\/html\\s*>/ig;
+    const endTag = /<\/html\s*>/ig;
     endTag.lastIndex = start;
     const match = endTag.exec(source);
     if (!match) return null;
     const html = source.slice(start, match.index + match[0].length).trim();
-    if (html.length < 80 || !/<body\\b/i.test(html)) return null;
+    if (html.length < 80 || !/<body\b/i.test(html)) return null;
     return { source: html, filename: "astra-created-website.html" };
   }
 
@@ -198,7 +198,7 @@
     pre.appendChild(codeElement);
     toolbar.appendChild(languageLabel);
     toolbar.appendChild(copyButton);
-    if (/^(html|htm|xhtml)$/i.test(language || "") || /<!doctype\\s+html|<html\\b/i.test(cleanCode)) {
+    if (/^(html|htm|xhtml)$/i.test(language || "") || /<!doctype\s+html|<html\b/i.test(cleanCode)) {
       toolbar.appendChild(createDownloadButton(cleanCode, "astra-created-website.html", "Download HTML"));
     }
     wrapper.appendChild(toolbar);
@@ -363,7 +363,7 @@
     if (who === "bot") {
       const htmlArtifact = extractHTMLDocument(text);
       if (htmlArtifact) {
-        renderAnswer(content, normalizeResponse(text).replace(htmlArtifact.source, "\\n[HTML file generated — download it below.]\\n"));
+        renderAnswer(content, normalizeResponse(text).replace(htmlArtifact.source, "\n[HTML file generated — download it below.]\n"));
         const artifactPanel = document.createElement("div");
         artifactPanel.className = "astra-generated-artifact";
         const title = document.createElement("strong");
