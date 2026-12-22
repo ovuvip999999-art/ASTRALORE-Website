@@ -17,7 +17,9 @@ This is a separate Linux service. It is not part of the Cloudflare Worker and mu
 - Source paths are revalidated; files are staged in a per-job temporary directory and removed afterward.
 - Projects with external `dependencies` or `devDependencies` are rejected in this offline first lane. The image includes a small pinned global toolchain; package installation is never performed for user projects.
 - No network inside the sandbox; gVisor runtime, read-only container root, non-root UID, dropped Linux capabilities, no-new-privileges, seccomp, CPU/memory/PID limits, bounded execution time, and bounded logs.
-- Browser tests, arbitrary package installation, network-enabled builds, and output artifact publication are not implemented by this milestone.
+- Browser tests, arbitrary package installation, and network-enabled builds are not implemented by this milestone.
+- Successful build/test jobs package the workspace as `project.zip`, excluding dependency/cache folders, then upload it through a one-time Supabase signed-upload token to the private `astra-execution-outputs` bucket. The runner never receives the Supabase service-role key.
+- Output ZIPs are limited to 5 MB. The authenticated Worker validates owner/job-scoped output metadata and issues a 5-minute signed download URL only to the job owner.
 
 ## Safety gates
 
