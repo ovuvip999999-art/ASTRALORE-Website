@@ -39,6 +39,10 @@ Initial policy defaults are deliberately conservative and configurable:
 
 These are admission-policy defaults, not a capacity guarantee or a production rollout setting. A deployment must set queue-enabled and runner-ready only after a durable queue and real isolated runner fleet are operational. When the queue is disabled or no runner is ready, build/test requests fail closed with a clear status; they must never silently execute in the Worker.
 
+When an isolated provider is ready but all of its execution slots are occupied, the scheduler must leave admitted jobs in `queued` state. Capacity saturation is not a job failure: the dispatcher must release the current lease and return temporary provider responses (HTTP 408, 409, 425, and 429) to queued state without consuming a build retry; use a short capacity backoff and lease-token-scoped update. Genuine transient execution failures (including eligible 5xx responses) continue through the bounded retry policy and lease recovery. The owner-scoped status API returns a user-facing queue message, and the chat UI tells the user that the job is safely queued and will start automatically when capacity becomes available. The UI must not present a full runner pool as a failed build or ask the user to submit a duplicate job.
+
+Queue admission limits are separate from active-runner concurrency. If the bounded pending queue itself reaches its configured limit, ASTRA may reject new admission with a clear capacity/backpressure response; it must not mislabel that condition as a compilation failure. Do not promise a fixed wait time or queue position unless the scheduler can calculate it accurately.
+
 ## Scaling path
 
 ### Phase 0 — safe foundation (current PR scope)

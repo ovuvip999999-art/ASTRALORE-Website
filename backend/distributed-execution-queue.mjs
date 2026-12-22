@@ -64,6 +64,32 @@ export async function finishAstraExecutionJob(env,jobId,leaseToken,result,fetchI
   const safeResult=boundedObject(result,8192,"result metadata");
   return rpc(env,"astra_finish_execution_job",{p_job_id:jobId,p_lease_token:leaseToken,p_result:safeResult},fetchImpl);
 }
+export async function releaseAstraExecutionJob(env,jobId,leaseToken,claimedAttempts,delaySeconds=15,fetchImpl=fetch) {
+  validateLease(jobId,leaseToken);
+  if(!Number.isInteger(claimedAttempts)||claimedAttempts<1||claimedAttempts>3) throw new TypeError("Invalid claimed execution attempt count.");
+  if(!Number.isInteger(delaySeconds)||delaySeconds<1||delaySeconds>900) throw new TypeError("Invalid execution capacity retry delay.");
+  const {baseUrl,key}=config(env);
+  const now=new Date(),availableAt=new Date(now.getTime()+delaySeconds*1000);
+  const query=new URLSearchParams({
+    id:"eq."+jobId,status:"eq.running",lease_token:"eq."+leaseToken,
+    lease_expires_at:"gt."+now.toISOString()
+  });
+  const response=await fetchImpl(baseUrl+"/rest/v1/astra_execution_jobs?"+query.toString(),{
+    method:"PATCH",
+    headers:headers(key,{"Content-Type":"application/json",Prefer:"return=representation"}),
+    body:JSON.stringify({
+      status:"queued",attempts:claimedAttempts-1,lease_owner:null,lease_token:null,
+      lease_expires_at:null,heartbeat_at:null,available_at:availableAt.toISOString(),
+      error_code:null,last_error_code:"RUNNER_CAPACITY_BUSY",completed_at:null,updated_at:now.toISOString()
+    })
+  });
+  if(!response.ok) {
+    const error=new Error("Could not return the capacity-blocked execution job to the queue (HTTP "+response.status+").");
+    error.code="EXECUTION_CAPACITY_RELEASE_FAILED";throw error;
+  }
+  const rows=await response.json();
+  return Array.isArray(rows)&&rows.length===1;
+}
 export async function failAstraExecutionJob(env,jobId,leaseToken,errorCode,retryable=true,fetchImpl=fetch) {
   validateLease(jobId,leaseToken);
   if(typeof errorCode!=="string"||!ERROR_CODE.test(errorCode)) throw new TypeError("Invalid ASTRA execution error code.");

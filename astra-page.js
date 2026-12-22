@@ -708,8 +708,9 @@
                   savedExecution: { target: "node", jobId, taskType, status: submitted.job.status || "queued" }
                 });
               }
-              buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " queued. ASTRA is waiting for an isolated runner…";
+              buildStatus.textContent = "Your job is safely queued. ASTRA will start it automatically when an execution slot becomes available.";
               let finished = false;
+              let lastStatus = "queued";
               for (let attempt = 0; attempt < 240; attempt++) {
                 await new Promise(resolve => setTimeout(resolve, 2500));
                 const statusResponse = await fetch(api + "/agent/execution-jobs/" + encodeURIComponent(jobId), {
@@ -719,6 +720,7 @@
                 if (!statusResponse.ok || !statusData.job) throw new Error(statusData.error || "ASTRA could not read the execution status.");
                 const job = statusData.job;
                 const status = String(job.status || "unknown").toLowerCase();
+                lastStatus = status;
                 saveAstraProjectArchive(archiveId, {
                   savedExecution: { target: "node", jobId, taskType, status }
                 });
@@ -750,13 +752,20 @@
                   button.textContent = taskType === "build" ? "Retry isolated build" : "Retry isolated tests";
                   break;
                 }
-                buildStatus.textContent = (taskType === "build" ? "Isolated build: " : "Isolated tests: ") + status +
-                  "… (" + (attempt + 1) + "/240)";
+                if (status === "queued") {
+                  buildStatus.textContent = job.queueMessage || "Your job is safely queued. ASTRA will start it automatically when an execution slot becomes available.";
+                } else if (status === "running") {
+                  buildStatus.textContent = job.queueMessage || ((taskType === "build" ? "Build" : "Tests") + " are running in an isolated execution slot…");
+                } else {
+                  buildStatus.textContent = (taskType === "build" ? "Isolated build: " : "Isolated tests: ") + status + "…";
+                }
               }
               if (!finished) {
-                buildStatus.textContent = "Execution is still running. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job.";
+                buildStatus.textContent = lastStatus === "queued"
+                  ? "Your job is still safely queued and will start automatically when capacity is available. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job."
+                  : "Your job is still processing. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job.";
                 button.disabled = false;
-                button.textContent = "Resume execution tracking";
+                button.textContent = "Resume queue tracking";
               }
             } catch (error) {
               buildStatus.textContent = String(error?.message || "ASTRA execution could not be completed.");
