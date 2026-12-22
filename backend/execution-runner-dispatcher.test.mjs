@@ -175,3 +175,41 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
   await new Promise(resolve=>runner.close(resolve));
  }
 });
+
+
+test("RunR provider dispatches only with an active server-side tenant mapping", async () => {
+ const calls=[];
+ const result=await dispatchNextAstraExecutionJob({...env,ASTRA_EXECUTION_PROVIDER:"runr"},{fetchImpl:async(url,options={})=>{
+  calls.push({url,options});
+  if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
+  if(url.includes("/rest/v1/astra_runr_tenant_map?"))return response([{runr_tenant_id:"astra-tenant-123",status:"active"}]);
+  if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
+  if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
+  if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
+  if(url==="https://runner.example/v1/jobs")return response({accepted:true},202);
+  throw new Error("Unexpected request "+url);
+ }});
+ assert.deepEqual(result,{status:"dispatched",jobId:job.id});
+ const runnerPayload=JSON.parse(calls.find(call=>call.url==="https://runner.example/v1/jobs").options.body);
+ assert.equal(runnerPayload.runrTenantId,"astra-tenant-123");
+ const mappingCall=calls.find(call=>call.url.includes("/rest/v1/astra_runr_tenant_map?"));
+ assert.equal(mappingCall.options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
+});
+
+test("RunR provider fails closed when the ASTRA account has no active tenant mapping", async () => {
+ const calls=[];
+ const result=await dispatchNextAstraExecutionJob({...env,ASTRA_EXECUTION_PROVIDER:"runr"},{fetchImpl:async(url,options={})=>{
+  calls.push({url,options});
+  if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
+  if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
+  if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
+  if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
+  if(url.includes("/rest/v1/astra_runr_tenant_map?"))return response([]);
+  if(url.endsWith("/rpc/astra_fail_execution_job"))return response("queued");
+  if(url==="https://runner.example/v1/jobs")throw new Error("Runner must not receive an unmapped user's job");
+  throw new Error("Unexpected request "+url);
+ }});
+ assert.equal(result.status,"dispatch_failed");
+ assert.equal(calls.some(call=>call.url==="https://runner.example/v1/jobs"),false);
+ assert.equal(calls.at(-1).url.endsWith("/rpc/astra_fail_execution_job"),true);
+});

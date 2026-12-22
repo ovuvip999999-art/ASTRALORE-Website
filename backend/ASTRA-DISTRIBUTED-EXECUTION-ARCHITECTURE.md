@@ -95,3 +95,14 @@ Free tiers are useful for development, CI, and low-volume previews, but they are
 ## Current implementation boundary
 
 The first implementation adds only a tested admission-policy module. It does not create a durable execution queue, provision runner machines, install build tools, or enable public builds. Those steps require separate database migration, runner security review, measured capacity, and preview validation. The policy defaults to disabled and not-ready so no request can accidentally start arbitrary code execution.
+
+### Phase 2b — RunR provider and bridge (implemented in preview branch; not live)
+- Add a RunR Sandbox API client. Every sandbox operation requires a trusted X-Tenant-ID; tenant IDs are resolved only from the private astra_runr_tenant_map table using the backend service role. Clients cannot submit or override tenant IDs.
+- Add a tenant-mapping migration with RLS enabled and all access revoked from anon and authenticated. The service role is the only permitted database principal.
+- Apply a conservative sandbox profile: Node.js 22, network none, read_only_root true, sandbox_class auto (RunR chooses the strongest installed allowed class), 64 PIDs, 500m CPU, 512 MiB memory, 256 MiB disk, and a 10-minute TTL. Reject runc, custom network access, and caller-supplied sandbox configuration.
+- Add a separate RunR bridge worker that validates the existing runner job envelope, verifies signed source size and SHA-256, creates a tenant-scoped sandbox, executes the allowlisted dependency-free build/test command, collects safe workspace files, packages a bounded ZIP, uploads it with ASTRA's one-time private-storage token, sends authenticated callbacks/heartbeats, and deletes the sandbox.
+- Add mocked client, dispatcher-routing, and bridge lifecycle tests. These validate API contracts, not a live RunR deployment.
+- RunR is self-hosted. A persistent Kubernetes cluster, RunR control plane, isolated runtime installation, platform API credentials, region capacity, tenant provisioning and per-tenant quota assignment are still required. No free hosted RunR endpoint is assumed.
+- Tenant rows remain provisioning until an operator has created the corresponding RunR tenant, assigned a permitted region and applied finite sandbox quotas. The dispatcher fails closed for missing/inactive mappings.
+- The provider is opt-in through ASTRA_EXECUTION_PROVIDER=runr. The active provider is unchanged unless explicitly configured; execution flags remain disabled. No infrastructure is provisioned and production is untouched.
+- See backend/RUNR-EXECUTION-BRIDGE.md for deployment and activation requirements.
