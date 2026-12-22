@@ -198,21 +198,30 @@ export function createRunnerServer(env, dependencies = {}) {
   let active = 0;
   const activeJobs = new Set();
   const maxActive = Math.max(1, Math.min(4, Number(env.ASTRA_RUNNER_MAX_CONCURRENCY) || 1));
+  const executeJob = typeof dependencies.executeJobImpl === "function"
+    ? dependencies.executeJobImpl
+    : (body => executeRunnerJob(body, env, dependencies));
   return createServer(async (request, response) => {
     const url = new URL(request.url || "/", "http://runner.local");
     if (request.method === "GET" && url.pathname === "/healthz") return json(response, 200, { ok: true, active, maxActive });
     if (request.method !== "POST" || url.pathname !== "/v1/jobs") return json(response, 404, { error: "Not found" });
     if (!secretEqual(bearer(request), env.ASTRA_RUNNER_TOKEN)) return json(response, 401, { error: "Unauthorized" });
-    if (active >= maxActive) return json(response, 429, { error: "Runner capacity is full" });
     let body;
     try { body = await readBody(request); }
     catch (error) { return json(response, error.status || 400, { error: error.message }); }
     try { validateRunnerJob(body, env); }
     catch (error) { return json(response, 400, { error: error.code || "INVALID_JOB" }); }
+    // Reserve capacity only after the body has been read and validated. Checking
+    // before the await above lets concurrent requests all pass the same slot.
     if (activeJobs.has(body.jobId)) return json(response, 409, { error: "Job is already active" });
-    active++; activeJobs.add(body.jobId);
+    if (active >= maxActive) return json(response, 429, { error: "Runner capacity is full" });
+    active++;
+    activeJobs.add(body.jobId);
     json(response, 202, { accepted: true, jobId: body.jobId });
-    void executeRunnerJob(body, env, dependencies).catch(() => {}).finally(() => { active--; activeJobs.delete(body.jobId); });
+    void Promise.resolve().then(() => executeJob(body)).catch(() => {}).finally(() => {
+      active--;
+      activeJobs.delete(body.jobId);
+    });
   });
 }
 if (process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname)) {
