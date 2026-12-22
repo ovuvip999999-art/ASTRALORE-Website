@@ -48,6 +48,7 @@ jobs:
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
+          node --check astra-project-preview-runtime.js
           node --check astra-agent-approval.js
           node --check astra-live-operations.js
           node --check website-studio.js
@@ -121,6 +122,23 @@ jobs:
             backend/github-oauth.test.mjs \
             backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
+
+  chat-preview-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser test runtime
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install isolated Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Exercise generated projects in isolated browser previews
+        run: node --test backend/astra-project-preview-runtime.test.mjs
 
   gvisor-smoke:
     runs-on: ubuntu-latest
