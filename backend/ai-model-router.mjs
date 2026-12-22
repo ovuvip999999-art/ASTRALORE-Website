@@ -451,11 +451,17 @@ export async function runAstraModel(args) {
 }
 
 export function hasAstraModelProvider(env) {
+  const selectedProvider = configuredModelProvider(env);
+  const workersReady = typeof env?.AI?.run === "function";
+  const novaReady = typeof env?.ASTRA_NOVA_API_URL === "string" && env.ASTRA_NOVA_API_URL.trim() &&
+    typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim();
+  const fallback = configuredFallbackProvider(env, selectedProvider);
+  if (selectedProvider === "nova-v2") return Boolean(novaReady || (fallback === "cloudflare-workers-ai" && workersReady));
+  if (selectedProvider === "cloudflare-workers-ai") return Boolean(workersReady || (fallback === "nova-v2" && novaReady));
   return Boolean(
     (typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()) ||
     (typeof env?.ASTRA_LLM_FALLBACK_API_URL === "string" && env.ASTRA_LLM_FALLBACK_API_URL.trim()) ||
-    (typeof env?.ASTRA_NOVA_API_URL === "string" && env.ASTRA_NOVA_API_URL.trim()) ||
-    typeof env?.AI?.run === "function"
+    workersReady
   );
 }
 
@@ -470,6 +476,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
   const secondaryConfigured = Boolean(env?.ASTRA_LLM_FALLBACK_API_URL);
   const workersConfigured = typeof env?.AI?.run === "function";
   const novaConfigured = Boolean(env?.ASTRA_NOVA_API_URL);
+  const novaCredentialConfigured = typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim();
   const selectedProvider = configuredModelProvider(env);
   const circuitStatus = provider => {
     const state = providerCircuits.get(provider);
@@ -485,7 +492,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     secondary: secondaryConfigured ? "configured" : "not-configured",
     secondaryCircuit: circuitStatus("astra-secondary-private"),
     workersAi: workersConfigured ? "configured" : "not-configured",
-    novaV2: novaConfigured ? "configured" : "not-configured",
+    novaV2: novaConfigured ? (novaCredentialConfigured ? "configured" : "incomplete") : "not-configured",
     novaV2Circuit: circuitStatus("astra-nova-v2"),
     selectedProvider,
     fallbackProvider: env?.ASTRA_MODEL_FALLBACK_PROVIDER || null,
