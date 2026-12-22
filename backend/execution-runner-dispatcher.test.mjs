@@ -21,8 +21,9 @@ test("dispatches a leased job with a short-lived source URL and no database secr
  assert.equal(payload.artifact.url,"https://dev.supabase.co/storage/v1/object/sign/astra-execution-sources/source.json?token=short");
  assert.equal(payload.leaseToken,job.lease_token);
  assert.equal(payload.callbackUrl,"https://worker.example/internal/execution-jobs/"+job.id);
- assert.equal(calls[3].options.headers.Authorization,"Bearer "+env.ASTRA_EXECUTION_RUNNER_TOKEN);
- assert.equal(calls[3].options.body.includes(env.SUPABASE_SERVICE_ROLE_KEY),false);
+ const runnerCall=calls.find(call=>call.url==="https://runner.example/v1/jobs");
+ assert.equal(runnerCall.options.headers.Authorization,"Bearer "+env.ASTRA_EXECUTION_RUNNER_TOKEN);
+ assert.equal(runnerCall.options.body.includes(env.SUPABASE_SERVICE_ROLE_KEY),false);
 });
 test("does not claim jobs unless both safety gates are enabled",async()=>{
  let called=false;
@@ -69,6 +70,7 @@ test("queue dispatcher hands a leased job to the real runner HTTP admission endp
      id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",
      manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"
     }]);
+    if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
     if(url.includes("/storage/v1/object/sign/"))return response({
      signedURL:"/object/sign/astra-execution-sources/source.json?token=short"
     });
