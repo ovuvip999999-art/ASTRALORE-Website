@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
+import { ensureNativeComparisonChart, isDocumentRelevantToQuestion } from "../response-output-enforcer.mjs";
 
 const ROOT = resolve(process.cwd());
 const JOB_ID = "22222222-2222-4222-8222-222222222222";
@@ -522,4 +523,32 @@ test("explicit combined output requests show both the live preview and downloada
     await browser.close();
     await fixture.close();
   }
+});
+
+test("comparison fallback emits a native chart for the exact monthly sales prompt", () => {
+  const prompt = "Compare these sales figures: Jan 120, Feb 180, Mar 150";
+  const enhanced = ensureNativeComparisonChart("February was the strongest month.", prompt);
+  const fence=String.fromCharCode(96).repeat(3);
+  const payload = enhanced.match(new RegExp(fence+"astra-chart\\s*([\\s\\S]*?)\\s*"+fence));
+  assert.ok(payload, "native chart payload should be fenced");
+  const chart = JSON.parse(payload[1]);
+  assert.equal(chart.chartType, "line");
+  assert.deepEqual(chart.data, [
+    { month: "January", sales: 120 },
+    { month: "February", sales: 180 },
+    { month: "March", sales: 150 }
+  ]);
+});
+test("comparison fallback respects text-only requests and avoids duplicate chart blocks", () => {
+  const prompt = "Compare these sales figures: Jan 120, Feb 180, Mar 150";
+  assert.equal(ensureNativeComparisonChart("Short answer", prompt + " — text only"), "Short answer");
+  const fence=String.fromCharCode(96).repeat(3);
+  const existing = "Already charted.\n\n"+fence+"astra-chart\n{}\n"+fence;
+  assert.equal(ensureNativeComparisonChart(existing, prompt), existing);
+});
+test("unrelated attached code is excluded from a sales comparison prompt", () => {
+  const code = "function calculateAverage(numbers) { let total = 0; for (let i = 0; i <= numbers.length; i++) total += numbers[i]; } function getUserMessage(username) { return username.toUpperCase(); }";
+  assert.equal(isDocumentRelevantToQuestion("bug test.txt", code, "Compare these sales figures: Jan 120, Feb 180, Mar 150"), false);
+  assert.equal(isDocumentRelevantToQuestion("bug test.txt", code, "Please review the code in bug test.txt"), true);
+  assert.equal(isDocumentRelevantToQuestion("bug test.txt", code, "Explain the calculateAverage function"), true);
 });
