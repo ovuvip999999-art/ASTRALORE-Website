@@ -39,7 +39,7 @@ jobs:
           node-version: "22"
       - name: Check worker and frontend syntax
         run: |
-          node --check backend/worker.js
+          node --input-type=module --check < backend/worker.js
           node --check backend/ai-model-router.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
