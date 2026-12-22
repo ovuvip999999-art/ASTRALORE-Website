@@ -15,12 +15,12 @@ Set these only as preview Worker secrets/variables after a RunR platform is actu
 - ASTRA_RUNR_API_URL: HTTPS RunR API origin.
 - ASTRA_RUNR_API_KEY: central platform API token; never commit it or expose it in browser code.
 - ASTRA_RUNR_REGION_ID: existing platform region with Sandbox API enabled and Kata/gVisor installed.
-- ASTRA_RUNR_REGION_CPU_QUOTA_M: required finite CPU quota assigned to each tenant in that region.
-- ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: required finite memory quota assigned to each tenant in that region.
+- ASTRA_RUNR_REGION_CPU_QUOTA_M: optional tenant-specific region CPU ceiling (default 0, meaning no per-tenant region reservation).
+- ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: optional tenant-specific region memory ceiling (default 0, meaning no per-tenant region reservation).
 - ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH: finite monthly sandbox-seconds limit (default 3600).
 - Optional ASTRA_RUNR_MAX_CONCURRENT (default 1), ASTRA_RUNR_SANDBOX_MAX_CPU_M (default 500), and ASTRA_RUNR_SANDBOX_MAX_MEMORY_MB (default 512).
 
-The region allocation must be at least as large as the per-sandbox CPU and memory ceilings. CPU/memory allocation is a per-tenant reservation and must be selected against measured region capacity before enabling a large audience.
+RunR treats a region quota of 0 as no tenant-specific region ceiling. The default avoids reserving a fixed block of cluster capacity for every registered account. Actual per-tenant sandbox consumption remains bounded by the finite Sandbox API quotas (default one concurrent sandbox, 500m CPU, 512 MiB memory, and 3,600 sandbox-seconds per month), while RunR's region admission still enforces real cluster capacity. If nonzero region ceilings are configured, each must be at least as large as the corresponding per-sandbox ceiling and must be planned against measured region capacity.
 
 ## Failure and recovery
 
