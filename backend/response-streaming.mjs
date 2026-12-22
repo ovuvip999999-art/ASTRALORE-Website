@@ -10,7 +10,7 @@ export const ASTRA_CODE_RESPONSE_MAX_CHARS = 200_000;
 export function isAstraCodeGenerationRequest(value) {
   const message = String(value || "");
   const asksForCode = /\b(?:write|generate|create|build|make|implement|produce|code)\b/i.test(message);
-  const namesCode = /\b(?:code|source|files?|scripts?|html|css|javascript|typescript|python|java|sql|website|web\s*app|application|program|function|component|project)\b/i.test(message);
+  const namesCode = /\b(?:code|source|files?|scripts?|html|css|javascript|typescript|python|java|sql|website|web\s*app|web\s?page|application|app|program|function|component|project|dashboard|game|calculator|portfolio|landing\s?page|api|bot|tool|editor|interface|ui|site|extension)\b/i.test(message);
   const fileSet = /\b(?:\d+|multiple|all)\s+(?:separate\s+)?files?\b/i.test(message);
   return asksForCode && (namesCode || fileSet);
 }
