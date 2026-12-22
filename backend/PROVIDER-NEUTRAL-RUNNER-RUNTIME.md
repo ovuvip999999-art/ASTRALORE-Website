@@ -1,0 +1,29 @@
+# Provider-neutral runner runtime contract
+
+## Purpose
+
+This contract separates ASTRA execution requirements from any one VM or sandbox vendor. It is a compatibility boundary for future gVisor, RunR, Freestyle, or other providers. It does not create a provider adapter, start a VM, or enable execution.
+
+## Runtime identity
+
+A provider control plane must supply an exact Node.js 22 patch version, the Node executable SHA-256 digest, an immutable OCI-style image digest, Linux platform, x64 or arm64 architecture, network-disabled and offline-only policies, a read-only root filesystem, and a non-root identity.
+
+The runtime descriptor validator checks shape and policy claims only. It does not authenticate the provider or prove that a guest booted the described image. Before production, each adapter must bind the descriptor to a trusted image build/attestation and independently verify the executable digest in a controlled image-validation pipeline.
+
+## Launch contract
+
+The launch spec uses an argv array, never a shell command. It fixes the lane to build or test, a /workspace working directory, 240-second timeout, 512 MiB memory, one CPU, 64 processes, no network, read-only root, non-root identity, empty environment, and offline-only dependencies.
+
+A provider adapter must map every requirement to a native enforceable control. If it cannot enforce any requirement, it must reject the job. It must never silently weaken policy or pass provider credentials into the guest.
+
+## Output contract
+
+The output manifest validator accepts only regular-file metadata with safe relative paths, unique case-insensitive names, SHA-256 digests, at most 1,000 files, and at most 5 MiB total output. Adapters must additionally reject symlinks, devices, sockets, hard links, and other non-regular entries; read files under declared bounds; recompute SHA-256 from actual bytes; package only validated files; and upload using ASTRA's existing one-time signed output token.
+
+The manifest validator does not parse ZIP archives or inspect provider filesystems. Those remain adapter responsibilities.
+
+## Integration status and gates
+
+This is a provider-neutral contract and unit-test suite only. Existing gVisor and RunR implementations are not yet refactored to consume it, and Freestyle is not wired to it. No provider is activated by this change.
+
+Before live execution, require provider-specific threat-model review, verified runtime image and attestation, real network-denial tests, symlink and cleanup tests, resource-limit tests, cancellation tests, tenant-isolation tests, and measured load/cost limits. Keep both execution feature flags disabled until these gates and an approved capacity plan are complete.
