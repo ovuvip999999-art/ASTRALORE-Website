@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   buildFallbackComparisonChart,
+  buildFallbackFunctionChart,
   ensureNativeComparisonChart,
   normalizeAstraChartBlocks
 } from "./response-output-enforcer.mjs";
@@ -28,6 +29,19 @@ test("normalizes a chart with an inferable category key", () => {
   assert.ok(normalized.includes(fence + "astra-chart"));
   assert.match(normalized, /"chartType":"bar"/);
   assert.match(normalized, /"xKey":"month"/);
+});
+
+test("builds a graph for a quadratic motion function without an explicit chart command", () => {
+  const prompt = "A ball is thrown vertically. Its height is h(t)=20t-5t². Analyze maximum height and time, return to ground, and describe its trajectory.";
+  const chart = buildFallbackFunctionChart(prompt, "");
+  assert.equal(chart.chartType, "line");
+  assert.equal(chart.title, "Height over time");
+  assert.equal(chart.data.length, 9);
+  assert.equal(chart.data[0].t, 0);
+  assert.equal(chart.data[4].t, 2);
+  assert.equal(chart.data[4].value, 20);
+  assert.equal(chart.data[8].t, 4);
+  assert.equal(chart.data[8].value, 0);
 });
 
 test("fallback chart retains every supplied monthly value and avoids duplicates", () => {
