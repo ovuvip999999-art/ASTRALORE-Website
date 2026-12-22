@@ -24,6 +24,7 @@ export function classifyAstraIntent(request) {
   const text = request.trim();
   if (!text || text.length > MAX_REQUEST_LENGTH) return invalid("Request is empty or too long.");
   const value = text.toLowerCase();
+  const explanatoryQuestion = /^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(text);
 
   let intent = "chat";
   let confidence = 0.55;
@@ -58,7 +59,8 @@ export function classifyAstraIntent(request) {
       has(value, /\b(?:from|in)\s+[a-z0-9_.-]+\/[a-z0-9_.-]+\b/i)
     ) {
     intent = "code_help"; confidence = 0.98; reason = "Explicit source-file read from a named GitHub repository is part of the coding workflow.";
-  } else if (has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
+  } else if (!explanatoryQuestion &&
+      has(value, /\b(connect|search|read|create|update|delete|send|draft|schedule|manage|access)\b/i) &&
       has(value, /\b(github|gitlab|gmail|email|calendar|google drive|notion|slack|trello|linear|supabase|cloudflare|connected app|repository|pull request)\b/i)) {
     intent = "connected_app"; confidence = 0.93; reason = "Request explicitly targets an external account, service, or connected application.";
 
