@@ -425,6 +425,54 @@ test("malformed ASTRA chart blocks safely fall back to readable source instead o
 });
 
 
+test("interactive educational simulation requests render a live preview even when phrased as an explanation", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Explain black holes with an interactive visual simulation.";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "local-artifact-source-only",
+          artifact: {
+            name: "Black Hole Explorer",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><body><button id='toggle'>Start simulation</button><p id='state'>Paused</p><script src='app.js'></script></body></html>", mimeType: "text/html" },
+              { path: "app.js", content: "document.querySelector('#toggle').addEventListener('click', () => document.querySelector('#state').textContent = 'Simulation running');", mimeType: "text/javascript" }
+            ],
+            summary: { totalCharacters: 180 },
+            warnings: []
+          }
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Unexpected route" }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    const preview = page.locator("iframe[title='ASTRA interactive project preview']");
+    await preview.waitFor({ timeout: 10000 });
+    await preview.contentFrame().getByRole("button", { name: "Start simulation" }).click();
+    await preview.contentFrame().getByText("Simulation running").waitFor();
+    assert.equal(await page.getByRole("button", { name: /Download complete project/ }).count(), 0);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
 test("explicit combined output requests show both the live preview and downloadable project files", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
