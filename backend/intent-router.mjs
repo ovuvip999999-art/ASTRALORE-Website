@@ -45,7 +45,7 @@ export function classifyAstraIntent(request) {
       has(value, /\b(website|web app|web application|full[- ]stack app|software|game|desktop app|application|saas)\b/i)) {
     intent = "software_project"; confidence = 0.94; reason = "Explicit request to create a software project.";
   } else if (has(value, /\b(node(?:\.js)? project|npm project|package\.json)\b/i) &&
-      has(value, /\b(build|compile|test|run|execute)\b/i)) {
+      has(value, /\b(build|compile|test|run|execute|create|make|generate|develop)\b/i)) {
     intent = "software_project"; confidence = 0.96; reason = "Explicit build or test request for a Node software project.";
   } else if (
       has(value, /\b(debug|fix|repair|refactor|review|inspect|investigate|trace|diagnose|troubleshoot)\b/i) &&
