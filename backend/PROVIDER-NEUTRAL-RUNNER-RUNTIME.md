@@ -24,6 +24,6 @@ The manifest validator does not parse ZIP archives or inspect provider filesyste
 
 ## Integration status and gates
 
-The gVisor adapter now consumes shared launch/resource limits, and the RunR adapter consumes the shared argv launch spec and output-manifest/path validation. Runtime descriptor attestation is still not integrated because no provider attestation response has been verified. Freestyle is not wired to the contract. No provider is activated by this change.
+The gVisor adapter now consumes shared launch/resource limits and timeout. The RunR adapter consumes the shared argv launch spec, memory/process caps, and output-manifest/path validation; its configured 500m CPU allocation is below the contract's one-CPU ceiling. Runtime descriptor attestation is still not integrated because no provider attestation response has been verified. Freestyle is not wired to the contract. No provider is activated by this change.
 
 Before live execution, require provider-specific threat-model review, verified runtime image and attestation, real network-denial tests, symlink and cleanup tests, resource-limit tests, cancellation tests, tenant-isolation tests, and measured load/cost limits. Keep both execution feature flags disabled until these gates and an approved capacity plan are complete.
