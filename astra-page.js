@@ -141,7 +141,7 @@
   function isInteractiveWebProjectRequest(message) {
     const value = String(message || "").trim();
     const creates = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
-    const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game)\b/i.test(value) ||
+    const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game|dashboard|admin(?:istration)?\s+panel|management\s+(?:system|portal|dashboard))\b/i.test(value) ||
       (/\b3d\b/i.test(value) && /\b(?:explorer|simulation|simulator|solar system)\b/i.test(value));
     const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
     const documentDraft = /\b(?:pdf|docx|proposal|report|resume|invoice|letter|essay)\b/i.test(value);
@@ -3330,8 +3330,11 @@
     const value = String(message || "").trim();
     const explicitBoth = /\b(?:both|in chat and (?:as|in|with) (?:a )?(?:download|file)|(?:preview|show|display).{0,55}(?:download|file)|(?:download|file).{0,55}(?:preview|chat))\b/i.test(value);
     const explicitPreview = /\b(?:in chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value);
-    const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(value) ||
-      /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
+    // File mentions inside explicit negative instructions describe what NOT to
+    // deliver; they must not override a request for an in-chat preview.
+    const positiveFileIntent = value.replace(/\b(?:do not|don't|never|no)\b[^.!?\n]{0,180}\b(?:files?|downloads?|source code|zip)\b[^.!?\n]*(?:[.!?]|$)/gi, " ");
+    const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(positiveFileIntent) ||
+      /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(positiveFileIntent);
     const detailed = value.length > 280 ||
       /\b(?:complete|full|multiple levels|keyboard controls|mobile controls|technical requirements|game[- ]over|victory screen|responsive layout|offline)\b/i.test(value) ||
       (value.match(/\b(?:include|must|should|with|support|ensure)\b/gi) || []).length >= 3;
