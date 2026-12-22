@@ -3315,7 +3315,7 @@
     const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);\n    const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value) || asksForInteractiveVisual;
     const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
     const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
-    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !/\b(?:make|create|build|generate)\b/i.test(value);
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
     return (asksToCreate && (namesArtifact || isCodeProjectCreationRequest(value))) && !explicitlyExternal && !asksForExplanation;
   }
 
