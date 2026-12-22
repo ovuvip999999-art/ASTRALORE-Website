@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
  enqueueAstraExecutionJob,claimAstraExecutionJob,heartbeatAstraExecutionJob,
- finishAstraExecutionJob,failAstraExecutionJob,cancelAstraExecutionJob
+ finishAstraExecutionJob,failAstraExecutionJob,releaseAstraExecutionJob,cancelAstraExecutionJob
 } from "./distributed-execution-queue.mjs";
 const env={SUPABASE_URL:"https://project.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests"};
 const userId="11111111-1111-4111-8111-111111111111";
@@ -31,6 +31,24 @@ test("heartbeats and completes only with a valid lease token",async()=>{
  assert.equal(await heartbeatAstraExecutionJob(env,jobId,lease,120,fetcher),true);
  assert.equal(await finishAstraExecutionJob(env,jobId,lease,{artifactId:"out_123",sha256:"b".repeat(64)},fetcher),true);
  assert.deepEqual(names,["astra_heartbeat_execution_job","astra_finish_execution_job"]);
+});
+test("releases a capacity-blocked lease back to queued without spending an attempt",async()=>{
+ let call;
+ const before=Date.now();
+ const released=await releaseAstraExecutionJob(env,jobId,lease,1,15,async(url,options)=>{
+  call={url,options};return response([{id:jobId,status:"queued",attempts:0}]);
+ });
+ assert.equal(released,true);
+ assert.match(call.url,/astra_execution_jobs\?/);
+ assert.match(call.url,/status=eq\.running/);
+ assert.match(call.url,/lease_token=eq\./);
+ assert.equal(call.options.method,"PATCH");
+ const body=JSON.parse(call.options.body);
+ assert.equal(body.status,"queued");
+ assert.equal(body.attempts,0);
+ assert.equal(body.lease_token,null);
+ assert.equal(body.last_error_code,"RUNNER_CAPACITY_BUSY");
+ assert.ok(Date.parse(body.available_at)>=before+14000);
 });
 test("retries a transient failure through the bounded retry RPC",async()=>{
  let body;const status=await failAstraExecutionJob(env,jobId,lease,"RUNNER_UNAVAILABLE",true,async(_url,options)=>{body=JSON.parse(options.body);return response("queued");});
