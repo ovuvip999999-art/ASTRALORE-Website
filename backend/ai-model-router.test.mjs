@@ -1,6 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
-import { classifyAstraModelTask, getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, resetAstraProviderCircuits, runAstraModel, runAstraModelCall, selectAstraModelForTask } from "./ai-model-router.mjs";
+import { classifyAstraModelTask, getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, resetAstraProviderCircuits, runAstraModel, runAstraModelCall, selectAstraModelForTask, selectAstraNovaModelForTask } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Plan a simple app." }];
 
