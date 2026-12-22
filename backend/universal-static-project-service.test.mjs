@@ -64,7 +64,7 @@ test("automatically repairs interactive HTML into local HTML, CSS and JavaScript
         { path: "styles.css", content: "button { padding: 1rem; }" }
       ] : [
         { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><label for="a">First number</label><input id="a" type="number"><label for="b">Second number</label><input id="b" type="number"><button id="add">Add</button><output id="result"></output></body></html>' },
-        { path: "styles.css", content: "body { font-family: sans-serif; }" },
+        { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --accent: #8b3150; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; font-size: 1rem; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #f1e5dc); } body::before { content: \"\"; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at top right, rgba(139,49,80,.12), transparent 40%); } main { display: grid; gap: var(--space); } button { border-radius: 999px; box-shadow: 0 .5rem 1.5rem rgba(0,0,0,.12); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" },
         { path: "app.js", content: 'document.querySelector("#add").addEventListener("click", () => { const a = Number(document.querySelector("#a").value); const b = Number(document.querySelector("#b").value); document.querySelector("#result").textContent = String(a + b); });' }
       ];
       return JSON.stringify({ steps: [
