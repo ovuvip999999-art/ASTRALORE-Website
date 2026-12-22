@@ -43,7 +43,7 @@ test("runtime descriptor accepts only pinned Node 22 and required isolation clai
   }
 });
 
-test("launch spec uses argv without a shell and fixed bounded offline controls", () => {
+test("launch spec uses a fixed argv without shell-string interpolation and bounded offline controls", () => {
   const spec = createRunnerLaunchSpec("build");
   assert.deepEqual(spec.argv, ["npm", "run", "build"]);
   assert.equal(spec.taskType, "build");
