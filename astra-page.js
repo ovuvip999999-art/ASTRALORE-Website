@@ -379,18 +379,18 @@
           previewStatus.setAttribute("aria-live", "polite");
           previewStatus.textContent = "Loading isolated project preview…";
           previewStatus.style.cssText = "font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0;opacity:.82";
+          let previewReadyMessage = "Loading isolated project preview…";
+          const previewDiagnostics = [];
           const onPreviewMessage = event => {
             if (event.source !== preview.contentWindow || event.data?.source !== "ASTRA_PROJECT_PREVIEW") return;
             const detail = String(event.data.detail || "");
-            if (event.data.kind === "ready") {
-              previewStatus.textContent = detail || "Preview loaded. Test the controls.";
-              previewStatus.style.color = "";
-            } else if (event.data.kind === "error") {
-              previewStatus.textContent = "Preview runtime error: " + detail;
+            if (event.data.kind === "ready") previewReadyMessage = detail || "Preview loaded. Test the controls.";
+            else if (event.data.kind === "diagnostics") previewDiagnostics.push(detail);
+            else if (event.data.kind === "error") {
+              previewDiagnostics.push("Runtime error: " + detail);
               previewStatus.style.color = "#d45b5b";
-            } else if (event.data.kind === "diagnostics") {
-              previewStatus.textContent = (previewStatus.textContent || "") + (previewStatus.textContent ? "\\n" : "") + "Preview compatibility notes: " + detail;
             }
+            previewStatus.textContent = [previewReadyMessage, ...previewDiagnostics].filter(Boolean).join("\\n");
           };
           window.addEventListener("message", onPreviewMessage);
           preview.addEventListener("load", () => {
