@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDockerArgs, validateRunnerJob } from "./runner.mjs";
+import { buildDockerArgs, validateRunnerJob, createRunnerServer } from "./runner.mjs";
 
 const jobId = "22222222-2222-4222-8222-222222222222";
 const env = {
@@ -75,4 +75,44 @@ test("Docker execution uses gVisor, no network, read-only root and bounded resou
 test("refuses mutable image tags and non-temporary workspace paths", () => {
   assert.throws(() => buildDockerArgs({ workspace: "/tmp/astra-job-test", image: "node:22", taskType: "test", jobId }), /digest-pinned/);
   assert.throws(() => buildDockerArgs({ workspace: "/etc", image: env.ASTRA_RUNNER_IMAGE, taskType: "test", jobId }), /digest-pinned/);
+});
+
+
+test("runner reserves capacity atomically and rejects duplicate or over-capacity jobs", async () => {
+  const serverEnv = { ...env, ASTRA_RUNNER_MAX_CONCURRENCY: "1" };
+  let release;
+  const server = createRunnerServer(serverEnv, {
+    executeJobImpl: () => new Promise(resolve => { release = resolve; })
+  });
+  await new Promise((resolve, reject) => {
+    server.once("error", reject);
+    server.listen(0, "127.0.0.1", resolve);
+  });
+  const address = server.address();
+  const endpoint = "http://127.0.0.1:" + address.port;
+  const makeJob = id => ({
+    ...job,
+    jobId: id,
+    callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + id
+  });
+  const send = body => fetch(endpoint + "/v1/jobs", {
+    method: "POST",
+    headers: { Authorization: "Bearer " + env.ASTRA_RUNNER_TOKEN, "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  try {
+    const first = await send(makeJob(jobId));
+    assert.equal(first.status, 202);
+    const duplicate = await send(makeJob(jobId));
+    assert.equal(duplicate.status, 409);
+    const secondId = "55555555-5555-4555-8555-555555555555";
+    const overCapacity = await send(makeJob(secondId));
+    assert.equal(overCapacity.status, 429);
+    const health = await fetch(endpoint + "/healthz").then(response => response.json());
+    assert.equal(health.active, 1);
+    assert.equal(health.maxActive, 1);
+  } finally {
+    release?.();
+    await new Promise(resolve => server.close(resolve));
+  }
 });
