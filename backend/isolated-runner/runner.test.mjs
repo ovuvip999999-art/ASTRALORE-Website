@@ -97,7 +97,8 @@ test("runner reserves capacity atomically and rejects duplicate or over-capacity
   const makeJob = id => ({
     ...job,
     jobId: id,
-    callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + id
+    callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + id,
+    outputUpload: { ...job.outputUpload, path: job.outputUpload.path.replace(jobId + ".zip", id + ".zip") }
   });
   const send = body => fetch(endpoint + "/v1/jobs", {
     method: "POST",
