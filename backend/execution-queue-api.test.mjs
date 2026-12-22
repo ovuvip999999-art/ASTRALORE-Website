@@ -12,7 +12,7 @@ const nodeProjectFiles=[
 ];
 test("agent execution submission routes explicit Node builds but keeps the live runner gate closed",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
-  message:"Run the build for this Node project",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0001"
+  message:"Create a Node.js project",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0001"
  }),env,user,fetchImpl:async()=>{throw new Error("must not upload or enqueue while runner is disabled");}});
  const data=await response.json();
  assert.equal(response.status,503);
@@ -23,7 +23,7 @@ test("agent execution submission privately stores a Node project and enqueues it
  const calls=[];
  const enabled={...env,ASTRA_EXECUTION_RUNNER_READY:"true"};
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
-  message:"Run the build for this Node project",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0002"
+  message:"Create a Node.js project",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0002"
  }),env:enabled,user,fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url.includes("/storage/v1/object/astra-execution-sources/"))return json({});
@@ -49,7 +49,7 @@ test("agent execution submission privately stores a Node project and enqueues it
 });
 test("agent execution submission leaves ordinary local artifact creation on the direct path",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
-  message:"Create an HTML file for my portfolio",files:nodeProjectFiles,idempotencyKey:"agent-create-file-0001"
+  message:"Create an HTML file for my portfolio",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-create-file-0001"
  }),env,user,fetchImpl:async()=>{throw new Error("must not call execution storage");}});
  const data=await response.json();
  assert.equal(response.status,200);
