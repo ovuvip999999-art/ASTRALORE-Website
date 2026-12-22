@@ -3329,7 +3329,8 @@
   function classifyCreationOutputMode(message) {
     const value = String(message || "").trim();
     const explicitBoth = /\b(?:both|in chat and (?:as|in|with) (?:a )?(?:download|file)|(?:preview|show|display).{0,55}(?:download|file)|(?:download|file).{0,55}(?:preview|chat))\b/i.test(value);
-    const explicitPreview = /\b(?:in chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value);
+    const explicitPreview = /\b(?:in chat|inside (?:this|the) chat|directly (?:in|inside) (?:this )?chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value) ||
+      /\blive\b[^.!?\n]{0,40}\bpreview\b/i.test(value);
     // File mentions inside explicit negative instructions describe what NOT to
     // deliver; they must not override a request for an in-chat preview.
     const positiveFileIntent = value.replace(/\b(?:do not|don't|never|no)\b[^.!?\n]{0,180}\b(?:files?|downloads?|source code|zip)\b[^.!?\n]*(?:[.!?]|$)/gi, " ");
