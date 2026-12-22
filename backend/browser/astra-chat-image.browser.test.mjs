@@ -117,7 +117,7 @@ test("code-first platform game requests bypass the paused image backend prefligh
           artifact: {
             name: "Original Platform Game",
             files: [
-              { path: "index.html", content: "<!doctype html><html><head><link rel=\\"stylesheet\\" href=\\"styles.css\\"></head><body><canvas id=\\"game\\"></canvas><script src=\\"app.js\\" defer></script></body></html>", mimeType: "text/html" },
+              { path: "index.html", content: "<!doctype html><html><head><link rel=\"stylesheet\" href=\"styles.css\"></head><body><canvas id=\"game\"></canvas><script src=\"app.js\" defer></script></body></html>", mimeType: "text/html" },
               { path: "styles.css", content: "canvas { display:block; }", mimeType: "text/css" },
               { path: "app.js", content: "document.addEventListener('DOMContentLoaded', () => {});", mimeType: "text/javascript" }
             ],
