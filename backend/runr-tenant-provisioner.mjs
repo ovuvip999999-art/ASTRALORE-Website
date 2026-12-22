@@ -2,9 +2,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const TENANT_ID = /^[A-Za-z0-9_-]{1,100}$/;
 const LEASE_MS = 90_000;
 function fail(message, code, retryable = false, status = 503) { return Object.assign(new Error(message), { code, retryable, status }); }
-function positiveInt(value, fallback, max) {
+function boundedInt(value, fallback, min, max) {
   const parsed = value === undefined || value === "" ? fallback : Number(value);
-  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > max) throw new Error("RunR provisioning quota configuration is invalid.");
+  if (!Number.isSafeInteger(parsed) || parsed < min || parsed > max) throw new Error("RunR provisioning quota configuration is invalid.");
   return parsed;
 }
 function config(env) {
@@ -12,13 +12,13 @@ function config(env) {
   const key = env?.ASTRA_RUNR_API_KEY, regionId = String(env?.ASTRA_RUNR_REGION_ID || "").trim();
   if (!/^https:\/\//i.test(base) || typeof key !== "string" || key.length < 32 || !regionId || regionId.length > 128 || /[\r\n]/.test(regionId))
     throw fail("Automatic RunR provisioning is not configured.", "RUNR_PROVISIONING_NOT_CONFIGURED");
-  const regionCpu = positiveInt(env.ASTRA_RUNR_REGION_CPU_QUOTA_M, undefined, 4000);
-  const regionMemory = positiveInt(env.ASTRA_RUNR_REGION_MEMORY_QUOTA_MB, undefined, 8192);
-  const sandboxSeconds = positiveInt(env.ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH, 3600, 31_536_000);
-  const maxConcurrent = positiveInt(env.ASTRA_RUNR_MAX_CONCURRENT, 1, 20);
-  const sandboxCpu = positiveInt(env.ASTRA_RUNR_SANDBOX_MAX_CPU_M, 500, regionCpu);
-  const sandboxMemory = positiveInt(env.ASTRA_RUNR_SANDBOX_MAX_MEMORY_MB, 512, regionMemory);
-  if (sandboxCpu > regionCpu || sandboxMemory > regionMemory) throw new Error("RunR sandbox quotas cannot exceed the tenant's assigned region quota.");
+  const regionCpu = boundedInt(env.ASTRA_RUNR_REGION_CPU_QUOTA_M, 0, 0, 4000);
+  const regionMemory = boundedInt(env.ASTRA_RUNR_REGION_MEMORY_QUOTA_MB, 0, 0, 8192);
+  const sandboxSeconds = boundedInt(env.ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH, 3600, 1, 31_536_000);
+  const maxConcurrent = boundedInt(env.ASTRA_RUNR_MAX_CONCURRENT, 1, 1, 20);
+  const sandboxCpu = boundedInt(env.ASTRA_RUNR_SANDBOX_MAX_CPU_M, 500, 1, 4000);
+  const sandboxMemory = boundedInt(env.ASTRA_RUNR_SANDBOX_MAX_MEMORY_MB, 512, 1, 8192);
+  if ((regionCpu > 0 && sandboxCpu > regionCpu) || (regionMemory > 0 && sandboxMemory > regionMemory)) throw new Error("RunR sandbox quotas cannot exceed a nonzero tenant region quota.");
   return { apiUrl: base.endsWith("/api") ? base : base + "/api", apiKey: key, regionId, regionCpu, regionMemory,
     sandboxQuota: { max_concurrent: maxConcurrent, max_cpu_m: sandboxCpu, max_memory_mb: sandboxMemory,
       max_sandbox_seconds_month: sandboxSeconds, max_pool_size: 0, allowed_classes: ["kata", "gvisor"] } };
