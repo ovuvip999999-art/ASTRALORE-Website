@@ -2238,13 +2238,21 @@ export default {
         /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
       const explicitRepositoryInspectionIntent = Boolean(explicitGitHubRepository) &&
         /\b(inspect|analy[sz]e|review|audit|explore|read|open|fetch|retrieve)\b/i.test(message);
-      const codingProjectIntent = (actionVerb.test(message) &&
+      const explanatoryQuestion = /^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(message);
+      const codingProjectIntent = !explanatoryQuestion && ((actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
-        repositoryInspectionIntent || explicitRepositoryInspectionIntent;
-      const latestHasIntent = (actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent;
-      const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+        repositoryInspectionIntent || explicitRepositoryInspectionIntent);
+      const latestHasIntent = !explanatoryQuestion && ((actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent);
+      const lastHistoryItem = history.at(-1);
+      const previousUserItem = history.at(-2);
+      const clarificationPending = lastHistoryItem?.role === "assistant" &&
+        /\b(?:before I can|to proceed|please provide|which (?:date|time|recipient|subject)|what (?:date|time|recipient|subject))\b/i.test(lastHistoryItem.content) &&
+        /\?\s*$/.test(lastHistoryItem.content.trim());
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
-      const priorActionContext = clarificationPending && isShortClarification && history.some(item => item.role === "user" && actionVerb.test(item.content) && appOrResource.test(item.content));
+      const priorActionContext = !explanatoryQuestion && clarificationPending && isShortClarification &&
+        previousUserItem?.role === "user" && actionVerb.test(previousUserItem.content) &&
+        appOrResource.test(previousUserItem.content) &&
+        classifyAstraIntent(previousUserItem.content).intent === "connected_app";
       const hasGitHubCodeContext = history.some(item => item.role === "assistant" && item.content.startsWith("GITHUB FILE CONTEXT"));
       const codeFollowUp = hasGitHubCodeContext && actionVerb.test(message);
       if (!latestHasIntent && !priorActionContext && !codeFollowUp) return json({ handled: false }, 200, origin);
