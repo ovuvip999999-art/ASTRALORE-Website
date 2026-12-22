@@ -426,3 +426,55 @@ test("malformed ASTRA chart blocks safely fall back to readable source instead o
     await fixture.close();
   }
 });
+
+
+test("explicit combined output requests show both the live preview and downloadable project files", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Make a small quiz app, show it in chat and also let me download all files.";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "local-artifact-source-only",
+          artifact: {
+            name: "Mini Quiz",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><body><h1>Quiz</h1></body></html>", mimeType: "text/html" }
+            ],
+            summary: { totalCharacters: 50 },
+            warnings: []
+          }
+        }) });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Unexpected route" }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator("iframe[title='ASTRA interactive project preview']").waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /Download complete project/ }).waitFor({ timeout: 10000 });
+    assert.equal(await page.locator(".astra-project-file-list a").count(), 1);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
