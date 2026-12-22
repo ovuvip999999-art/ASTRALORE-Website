@@ -9,7 +9,17 @@ function declaresOperation(js, verbs) {
 }
 
 function buttonHasClickHandler(js, id) {
-  const escaped = String(id).replace(/[.*+?^${}()|[\]\\]/g, "\\/** Static source review only: this module never executes generated project code. */");
+  const escaped = String(id).replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
+  const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
+  const direct = new RegExp(selector + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i");
+  if (direct.test(js)) return true;
+  const assignment = new RegExp("(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:document\\s*\\.\\s*)?" + selector, "i").exec(js);
+  if (!assignment) return false;
+  const variable = assignment[1].replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
+  return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
+}
+
+/** Static source review only: this module never executes generated project code. */");
   const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
   const direct = new RegExp(selector + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i");
   if (direct.test(js)) return true;
