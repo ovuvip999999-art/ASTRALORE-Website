@@ -174,15 +174,12 @@ async function runLifecycle(exitCode = 0) {
     }
     throw new Error("Unexpected lifecycle fetch " + target.href);
   };
-  const spawnImpl = (_command, args) => {
+  const spawnImpl = () => {
     const child = new EventEmitter();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.kill = () => {};
-    const mount = args.find(value => typeof value === "string" && value.includes("dst=/output"));
-    const outputFile = mount?.split("src=")[1]?.split(",dst=")[0];
-    import("node:fs/promises").then(({ writeFile }) => writeFile(outputFile, Buffer.from("zip-fixture")))
-      .then(() => child.emit("close", exitCode));
+    queueMicrotask(() => child.emit("close", exitCode));
     return child;
   };
   const result = await executeRunnerJob({
@@ -200,6 +197,10 @@ async function runLifecycle(exitCode = 0) {
   }, {
     fetchImpl,
     spawnImpl,
+    copyOutputImpl: async (_containerName, destination) => {
+      const { writeFile } = await import("node:fs/promises");
+      await writeFile(destination, Buffer.from("zip-fixture"));
+    },
     setIntervalImpl: callback => {
       heartbeatPromise = Promise.resolve().then(callback);
       return 1;
