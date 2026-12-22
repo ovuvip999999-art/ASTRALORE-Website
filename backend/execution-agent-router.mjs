@@ -8,20 +8,30 @@ const TEST_REQUEST = /\b(?:run|execute)\s+(?:the\s+)?tests?\b|\btest\s+(?:this|t
  * Decide whether a user explicitly requested isolated Node build/test work.
  * This is a routing policy only: it never uploads source or starts a job.
  */
-export function routeAstraExecutionRequest({ message, files } = {}) {
+export function routeAstraExecutionRequest({ message, files, approvedTaskType } = {}) {
   if (typeof message !== "string" || !message.trim() || message.length > 8000) {
     return { ok: false, status: "invalid_request", error: "A valid user request is required." };
   }
 
   const route = classifyAstraIntent(message);
-  const wantsBuild = BUILD_REQUEST.test(message);
-  const wantsTest = TEST_REQUEST.test(message);
+  const hasApprovedTask = approvedTaskType === "build" || approvedTaskType === "test";
+  const wantsBuild = hasApprovedTask ? approvedTaskType === "build" : BUILD_REQUEST.test(message);
+  const wantsTest = hasApprovedTask ? approvedTaskType === "test" : TEST_REQUEST.test(message);
+
+  if (!["software_project", "code_help"].includes(route.intent)) {
+    return {
+      ok: true,
+      status: "not_required",
+      reason: "The request does not target a software project or code task.",
+      intent: route.intent
+    };
+  }
 
   if (!wantsBuild && !wantsTest) {
     return {
       ok: true,
       status: "not_required",
-      reason: "The user did not explicitly request a build or test run.",
+      reason: "The user did not explicitly request a build or test run or approve one in the project UI.",
       intent: route.intent
     };
   }
@@ -31,15 +41,6 @@ export function routeAstraExecutionRequest({ message, files } = {}) {
       ok: true,
       status: "sequential_tasks_required",
       reason: "Build and test are separate queued tasks in this first runner lane. Submit the build first, then submit tests after it succeeds.",
-      intent: route.intent
-    };
-  }
-
-  if (!["software_project", "code_help"].includes(route.intent)) {
-    return {
-      ok: true,
-      status: "not_required",
-      reason: "The request does not target a software project or code task.",
       intent: route.intent
     };
   }
