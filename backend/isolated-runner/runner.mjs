@@ -164,14 +164,14 @@ async function callback(job, action, body, fetchImpl) {
   if (!response.ok) throw new Error("Runner callback rejected: " + response.status);
 }
 export async function executeRunnerJob(body, env, {
-  fetchImpl = fetch, spawnImpl = spawn, now = Date.now, setTimer = setTimeout, clearTimer = clearTimeout
+  fetchImpl = fetch, spawnImpl = spawn, now = Date.now, setIntervalImpl = setInterval, clearIntervalImpl = clearInterval
 } = {}) {
   const job = validateRunnerJob(body, env);
   const runnerToken = env.ASTRA_RUNNER_TOKEN;
   if (!runnerToken || runnerToken.length < 32) throw new Error("Runner authentication is not configured");
   job.runnerToken = runnerToken;
   const started = now(); let workspace;
-  const heartbeat = setInterval(async () => {
+  const heartbeat = setIntervalImpl(async () => {
     try { await callback(job, "heartbeat", { leaseToken: job.leaseToken, leaseSeconds: 120 }, fetchImpl); }
     catch { /* lease recovery will safely reclaim a lost runner */ }
   }, 30_000);
@@ -190,7 +190,7 @@ export async function executeRunnerJob(body, env, {
     try { await callback(job, "fail", { leaseToken: job.leaseToken, errorCode: code, retryable: ["DOCKER_UNAVAILABLE", "ARTIFACT_DOWNLOAD_FAILED"].includes(code) }, fetchImpl); } catch {}
     return { ok: false, errorCode: code };
   } finally {
-    clearInterval(heartbeat);
+    clearIntervalImpl(heartbeat);
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => {});
   }
 }
