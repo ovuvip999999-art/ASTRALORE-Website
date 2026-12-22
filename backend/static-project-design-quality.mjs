@@ -27,7 +27,7 @@ export function auditStaticProjectDesign(files) {
   const css = (linkedStyles.length
     ? linkedStyles.map(path => map.get(path)).filter(Boolean)
     : cssFiles.map(([, content]) => content)).join("\n");
-  const missingLinks = linkedStyles.filter(path => !map.has(path));
+  const missingLinks = linkedStyles.length ? linkedStyles.filter(path => !map.has(path)) : ["HTML must link a local stylesheet"];
   const checks = STYLE_CATEGORIES.map(category => ({
     label: category.label,
     passed: category.test(css, html)
