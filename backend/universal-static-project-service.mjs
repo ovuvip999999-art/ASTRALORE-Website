@@ -26,17 +26,45 @@ export async function createStaticProjectArtifact({
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
-      const response = await generatePlan({ request: userRequest, tools: [] });
-      const plan = parseModelJson(response);
-      const steps = Array.isArray(plan.steps) ? plan.steps : [];
-      const kinds = steps.map(item => item?.kind);
-      if (steps.some(item => item?.kind === "tool") ||
-          kinds.filter(kind => kind === "write_files").length !== 1 ||
-          kinds.filter(kind => kind === "build").length !== 1 ||
-          kinds.filter(kind => kind === "test").length !== 1) {
-        throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+      const fileContract = [
+        "STATIC WEBSITE FILE-SAFETY CONTRACT:",
+        "- Generate HTML, CSS, and JavaScript as separate local files.",
+        "- Never put executable JavaScript inside HTML script tags; put it in a local app.js file.",
+        "- Link local JavaScript with <script src=\"app.js\" defer></script> and local CSS with <link rel=\"stylesheet\" href=\"styles.css\">.",
+        "- Implement interactions in app.js with addEventListener; never use inline onclick/onchange/on* attributes.",
+        "- Do not load executable scripts from remote URLs, CDNs, or third-party hosts.",
+        "- Do not use javascript: URLs, eval, or dynamic code execution.",
+        "- Do not use inline script blocks. Static HTML may contain ordinary markup and non-executable content.",
+        "- Keep the exact user-requested behavior; if it is interactive, use the separate local app.js file.",
+        "- Return exactly one write_files step, one build step, and one test step; no connected tools."
+      ].join("\n");
+      let lastSafetyError = "";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const plannerRequest = [
+          userRequest,
+          fileContract,
+          lastSafetyError ? "REPAIR REQUIRED: Your previous files failed ASTRA's static safety check: " + lastSafetyError + ". Regenerate all files to satisfy every rule above." : ""
+        ].filter(Boolean).join("\n\n");
+        const response = await generatePlan({ request: plannerRequest, tools: [] });
+        const plan = parseModelJson(response);
+        const steps = Array.isArray(plan.steps) ? plan.steps : [];
+        const kinds = steps.map(item => item?.kind);
+        if (steps.some(item => item?.kind === "tool") ||
+            kinds.filter(kind => kind === "write_files").length !== 1 ||
+            kinds.filter(kind => kind === "build").length !== 1 ||
+            kinds.filter(kind => kind === "test").length !== 1) {
+          throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+        }
+        try {
+          const writeStep = steps.find(item => item?.kind === "write_files");
+          runner.stage({ files: writeStep.files });
+          return plan;
+        } catch (error) {
+          lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
+          if (attempt === 1) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
+        }
       }
-      return plan;
+      throw new Error("ASTRA could not produce a valid static project.");
     },
     createWorkspace: async () => ({
       files: [],
