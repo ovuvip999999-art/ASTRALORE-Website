@@ -43,6 +43,7 @@ test("agent execution submission privately stores a Node project and enqueues it
  assert.equal(response.status,202);
  assert.equal(data.ok,true);
  assert.equal(data.job.status,"queued");
+ assert.match(data.job.queueMessage,/safely queued/i);
  assert.equal(data.routing.taskType,"build");
  assert.equal(calls.some(call=>call.url.includes("/storage/v1/object/astra-execution-sources/")),true);
  assert.equal(calls.some(call=>call.url.endsWith("/rpc/astra_enqueue_execution_job")),true);
