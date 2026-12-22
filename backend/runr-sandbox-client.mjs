@@ -1,5 +1,6 @@
 const DEFAULTS = Object.freeze({
   runtime: "nodejs",
+  version: "22",
   cpu: "500m",
   memory: 512,
   disk: 256,
@@ -157,7 +158,10 @@ export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {
       });
     },
     async listFiles(sandboxId, path = "/workspace") {
-      if (!SANDBOX_ID.test(sandboxId || "") || path !== "/workspace") throw new TypeError("Invalid RunR workspace path.");
+      if (!SANDBOX_ID.test(sandboxId || "") || typeof path !== "string" ||
+          !/^\\/workspace\\/(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9_.@+/-]+$/.test(path)) {
+        throw new TypeError("Invalid RunR workspace path.");
+      }
       return request("/sandboxes/" + encodeURIComponent(sandboxId) + "/files?path=" + encodeURIComponent(path));
     },
     async readFile(sandboxId, path) {
