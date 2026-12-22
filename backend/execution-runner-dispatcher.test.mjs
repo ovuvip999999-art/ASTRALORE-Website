@@ -47,6 +47,23 @@ test("fails a leased job if the runner refuses the dispatch",async()=>{
 });
 
 
+test("keeps a job retryable when the runner reports temporary capacity saturation",async()=>{
+ const calls=[];
+ const result=await dispatchNextAstraExecutionJob(env,{fetchImpl:async(url,options={})=>{
+  calls.push({url,options});
+  if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
+  if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
+  if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
+  if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
+  if(url==="https://runner.example/v1/jobs")return response({error:"capacity reached"},429);
+  if(url.endsWith("/rpc/astra_fail_execution_job"))return response("queued");
+  throw new Error("Unexpected request "+url);
+ }});
+ assert.equal(result.status,"dispatch_failed");
+ const failureCall=calls.find(call=>call.url.endsWith("/rpc/astra_fail_execution_job"));
+ assert.ok(failureCall);
+ assert.equal(JSON.parse(failureCall.options.body).p_retryable,true);
+});
 test("queue dispatcher hands a leased job to the real runner HTTP admission endpoint", async () => {
  const runnerEnv={
   ASTRA_RUNNER_TOKEN:env.ASTRA_EXECUTION_RUNNER_TOKEN,
