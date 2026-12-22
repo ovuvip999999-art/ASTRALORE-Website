@@ -7,7 +7,7 @@ const env = { SUPABASE_URL: "https://dev.supabase.co", SUPABASE_SERVICE_ROLE_KEY
   ASTRA_RUNR_REGION_ID: "region-dev", ASTRA_RUNR_REGION_CPU_QUOTA_M: "500", ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: "512",
   ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH: "3600" };
 const response = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
-function fakeFetch({ mapping = null, tenantExists = false, failQuota = false } = {}) {
+function fakeFetch({ mapping = null, tenantExists = false, failQuota = false, regionPending = false } = {}) {
   const calls = []; let row = mapping;
   let tenant = tenantExists ? { id: "runr-tenant-123", slug: createAstraRunrTenantSlug(userId) } : null;
   const fetchImpl = async (url, init = {}) => {
@@ -35,7 +35,7 @@ function fakeFetch({ mapping = null, tenantExists = false, failQuota = false } =
     if (parsed.pathname === "/api/tenants/runr-tenant-123/regions" && init.method === "GET") return response([]);
     if (parsed.pathname === "/api/tenants/runr-tenant-123/regions" && init.method === "POST") {
       const body = JSON.parse(init.body); assert.equal(body.region_id, "region-dev"); assert.equal(body.cpu_quota_m, 500);
-      assert.equal(body.memory_quota_mb, 512); return response({ region_id: "region-dev" }, 201);
+      assert.equal(body.memory_quota_mb, 512); return response({ region_id: "region-dev", share_status: regionPending ? "pending" : "active" }, 201);
     }
     if (parsed.pathname === "/api/sandbox-quotas/runr-tenant-123" && init.method === "PUT") {
       if (failQuota) return response({ error: "quota unavailable" }, 503);
@@ -92,8 +92,16 @@ test("fails closed for missing region and unbounded quota configuration", () => 
   assert.equal(isAstraRunrProvisioningConfigured({ ...env, ASTRA_RUNR_REGION_ID: "" }), false);
   assert.equal(isAstraRunrProvisioningConfigured({ ...env, ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH: "0" }), false);
   assert.equal(isAstraRunrProvisioningConfigured({ ...env, ASTRA_RUNR_SANDBOX_MAX_CPU_M: "900" }), false);
+  assert.equal(isAstraRunrProvisioningConfigured({ ...env, ASTRA_RUNR_REGION_CPU_QUOTA_M: "0", ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: "0" }), true);
 });
 test("generates deterministic account-scoped tenant slugs", () => {
   assert.equal(createAstraRunrTenantSlug(userId), "astra-u-11111111111141118111111111111111");
   assert.notEqual(createAstraRunrTenantSlug(userId), createAstraRunrTenantSlug("22222222-2222-4222-8222-222222222222"));
+});
+
+test("does not activate a tenant when the region assignment awaits billing acceptance", async () => {
+  const mock = fakeFetch({ regionPending: true });
+  await assert.rejects(ensureAstraRunrTenant(env, userId, mock.fetchImpl), error => error.code === "RUNR_REGION_ASSIGNMENT_PENDING");
+  assert.equal(mock.row.status, "provisioning");
+  assert.equal(mock.row.last_error_code, "RUNR_REGION_ASSIGNMENT_PENDING");
 });
