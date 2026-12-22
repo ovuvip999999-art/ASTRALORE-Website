@@ -1,5 +1,5 @@
 import { resolveAstraRunrTenantId } from "./runr-sandbox-client.mjs";
-import { claimAstraExecutionJob, failAstraExecutionJob } from "./distributed-execution-queue.mjs";
+import { claimAstraExecutionJob, failAstraExecutionJob, releaseAstraExecutionJob } from "./distributed-execution-queue.mjs";
 
 function config(env){
  const baseUrl=String(env?.SUPABASE_URL||"").replace(/\/+$/,""),key=env?.SUPABASE_SERVICE_ROLE_KEY;
@@ -52,10 +52,13 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
     ...(runrTenantId?{runrTenantId}:{}),
     outputUpload:{bucket:"astra-execution-outputs",path:outputPath,token:outputSign.token}})
   });
-  if(response.status!==202)throw Object.assign(new Error("Isolated runner did not accept the job."),{retryable:[408,409,425,429].includes(response.status)||response.status>=500,code:"RUNNER_REJECTED"});
+  if(response.status!==202){const capacityBackpressure=[408,409,425,429].includes(response.status);throw Object.assign(new Error("Isolated runner did not accept the job."),{capacityBackpressure,retryable:!capacityBackpressure&&response.status>=500,code:capacityBackpressure?"RUNNER_CAPACITY_BUSY":"RUNNER_REJECTED"});}
   return {status:"dispatched",jobId:job.id};
  }catch(error){
   const code=/^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code||"")?error.code:"RUNNER_DISPATCH_FAILED";
+  if(error?.capacityBackpressure){
+   try{const released=await releaseAstraExecutionJob(env,job.id,job.lease_token,job.attempts,15,fetchImpl);if(released)return {status:"queued_capacity",jobId:job.id,errorCode:code};}catch{}
+  }
   try{await failAstraExecutionJob(env,job.id,job.lease_token,code,error?.retryable!==false,fetchImpl);}catch{}
   return {status:"dispatch_failed",jobId:job.id,errorCode:code};
  }
