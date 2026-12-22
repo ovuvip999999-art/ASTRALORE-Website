@@ -33,6 +33,10 @@ RunR is self-hosted; this bridge does not provide a hosted RunR cluster.
 
 The RunR API key must be a platform-level service credential capable of operating in the provisioned tenants. Treat it as highly privileged, rotate it, restrict network access to the bridge, and never mount it in the sandbox.
 
+## Automatic tenant provisioning
+
+The follow-on preview implementation provisions one RunR tenant per ASTRA account just in time, when the user explicitly approves their first supported build/test request. It reserves a private mapping row with a deterministic tenant slug and short lease, creates or recovers the remote tenant, assigns the configured region, applies finite per-tenant sandbox quotas, and activates the mapping only after all steps succeed. It does not create idle tenants for every signup. See RUNR-TENANT-PROVISIONING.md for required preview configuration and retry behavior.
+
 ## Current state
 
 Implemented in this development PR:
@@ -44,6 +48,7 @@ Implemented in this development PR:
 Not yet done:
 - No RunR cluster or persistent bridge host has been provisioned.
 - No ASTRA account has been mapped to a real RunR tenant.
+- Automatic tenant provisioning is implemented as preview code only; its additive migration is not applied and no RunR platform credentials or region are configured.
 - The tenant-map migration has not been applied to the development database.
 - No live RunR end-to-end test, load test, security assessment, or capacity test has run.
 - The active provider remains gVisor; execution readiness flags remain disabled.
