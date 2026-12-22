@@ -2089,6 +2089,10 @@
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
+    // Code-first projects can mention artwork or visuals as implementation details.
+    // Route those requests to the project builder before checking image availability.
+    const codeProject = /\b(?:build|develop|code|program|implement|create|make|generate)\b[\s\S]{0,140}\b(?:game|platformer|website|web\s*app|application|app|software|project|calculator|dashboard|tool|html|css|javascript|svg|canvas)\b/i.test(value);
+    if (codeProject) return false;
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
     const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
     const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
@@ -3093,7 +3097,7 @@
   function isStandaloneLocalArtifactRequest(message) {
     const value = String(message || "").trim();
     const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value);
-    const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value);
+    const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
     const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
     const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
     return asksToCreate && namesArtifact && !explicitlyExternal && !asksForExplanation;
