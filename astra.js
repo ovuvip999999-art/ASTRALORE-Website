@@ -443,6 +443,7 @@
       } else {
         renderAnswer(content, text, artifactFiles);
       }
+
       if (artifactFiles.length) {
         const artifactPanel = document.createElement("div");
         artifactPanel.className = "astra-generated-artifact";
@@ -459,16 +460,12 @@
         content.appendChild(artifactPanel);
       }
     } else {
-        renderAnswer(content, text);
-      }
-    } else {
       content.textContent = text;
     }
 
     bubble.appendChild(content);
     chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
-
     return bubble;
   }
 
