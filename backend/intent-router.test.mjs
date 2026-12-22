@@ -1,6 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { classifyAstraIntent, getAstraIntentRoute } from "./intent-router.mjs";
+import { classifyAstraIntent, getAstraIntentRoute, hasAstraAgentActionTarget } from "./intent-router.mjs";
+
+test("ordinary school event planning does not target connected apps", () => {
+  const request = "Create a detailed plan for organizing a science exhibition at a school. Include preparation, team responsibilities, budget planning, setup, event-day management, and post-event evaluation.";
+  assert.equal(hasAstraAgentActionTarget(request), false);
+  assert.equal(hasAstraAgentActionTarget("Schedule a calendar event for the science exhibition."), true);
+  assert.equal(classifyAstraIntent(request).intent, "chat");
+});
 
 test("routes ordinary conversation directly without starting agents", () => {
   const result = classifyAstraIntent("Hey ASTRA, how are you?");

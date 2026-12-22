@@ -14,6 +14,14 @@ const ROUTES = Object.freeze({
 
 function has(text, pattern) { return pattern.test(text); }
 
+// Generic words such as "event" or "meeting" must not turn ordinary planning
+// requests into connected-app workflows. Calendar remains an explicit target.
+const AGENT_ACTION_TARGET_PATTERN = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|calculate|compute|arithmetic|math|analyze|analyse|text analysis|web|internet|online|research|workflow|connected app)\b/i;
+
+export function hasAstraAgentActionTarget(value) {
+  return typeof value === "string" && AGENT_ACTION_TARGET_PATTERN.test(value);
+}
+
 /**
  * Deterministic first-pass intent router. It selects the smallest workflow
  * matching the user's explicit request; it never executes tools or grants

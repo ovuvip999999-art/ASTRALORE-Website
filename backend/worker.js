@@ -51,7 +51,7 @@ import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuild
 import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
-import { classifyAstraIntent } from "./intent-router.mjs";
+import { classifyAstraIntent, hasAstraAgentActionTarget } from "./intent-router.mjs";
 import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
@@ -2233,7 +2233,6 @@ export default {
       const history = Array.isArray(body.history) ? body.history.slice(-6).filter(item => item && ["user","assistant"].includes(item.role) && typeof item.content === "string") : [];
       const historyContext = history.map(item => item.role.toUpperCase()+": "+item.content.slice(0,3200)).join("\n").slice(-9000);
       const actionVerb = /\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|summary|analyze|analyse|calculate|compute|research|lookup|inspect|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
-      const appOrResource = /\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|model card|hugging ?face|dataset|arxiv|npm|package|calculator|calculation|calculate|compute|arithmetic|math|analyze|analyse|text analysis|web|internet|online|research|workflow|connected app)\b/i;
       const repositoryInspectionIntent = /\b(inspect|analy[sz]e|review|audit|explore)\b/i.test(message) &&
         /\b(repository|repo|codebase)\b/i.test(message) &&
         /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
@@ -2245,7 +2244,7 @@ export default {
       const codingProjectIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
         repositoryInspectionIntent || explicitRepositoryInspectionIntent);
-      const latestHasIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent);
+      const latestHasIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) && hasAstraAgentActionTarget(message)) || codingProjectIntent);
       const lastHistoryItem = history.at(-1);
       const previousUserItem = history.at(-2);
       const clarificationPending = lastHistoryItem?.role === "assistant" &&
@@ -2254,7 +2253,7 @@ export default {
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
       const priorActionContext = !explanatoryQuestion && clarificationPending && isShortClarification &&
         previousUserItem?.role === "user" && actionVerb.test(previousUserItem.content) &&
-        appOrResource.test(previousUserItem.content) &&
+        hasAstraAgentActionTarget(previousUserItem.content) &&
         classifyAstraIntent(previousUserItem.content).intent === "connected_app";
       const hasGitHubCodeContext = history.some(item => item.role === "assistant" && item.content.startsWith("GITHUB FILE CONTEXT"));
       const codeFollowUp = hasGitHubCodeContext && actionVerb.test(message);
