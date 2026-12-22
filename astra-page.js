@@ -140,7 +140,13 @@
 
   function isInteractiveWebProjectRequest(message) {
     const value = String(message || "").trim();
-    const creates = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    const directCreation = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    // Educational wording still requests a runnable artifact when the user explicitly
+    // asks to explain or demonstrate a topic WITH an interactive simulation/visual.
+    const explanatoryInteractiveRequest = /\b(?:explain|teach|demonstrate|show)\b/i.test(value) &&
+      /\binteractive\b/i.test(value) &&
+      /\b(?:simulation|simulator|visualizer|visualiser|visualization|visualisation|experience|tool)\b/i.test(value);
+    const creates = directCreation || explanatoryInteractiveRequest;
     const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game|dashboard|admin(?:istration)?\s+panel|management\s+(?:system|portal|dashboard))\b/i.test(value) ||
       (/\b3d\b/i.test(value) && /\b(?:explorer|simulation|simulator|solar system)\b/i.test(value));
     const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
