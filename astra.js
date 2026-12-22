@@ -123,6 +123,7 @@
     const button = document.createElement("button");
     button.type = "button";
     button.className = "astra-download-file";
+    button.style.cssText = "margin:8px 6px 4px 0;padding:9px 13px;border:1px solid rgba(70,150,100,.55);border-radius:8px;background:#e8f5e9;color:#1b5e20;font-weight:700;cursor:pointer";
     button.textContent = label;
     button.addEventListener("click", () => {
       const blob = new Blob([code], { type: "text/html;charset=utf-8" });
@@ -366,6 +367,7 @@
         renderAnswer(content, normalizeResponse(text).replace(htmlArtifact.source, "\n[HTML file generated — download it below.]\n"));
         const artifactPanel = document.createElement("div");
         artifactPanel.className = "astra-generated-artifact";
+        artifactPanel.style.cssText = "margin-top:12px;padding:12px;border:1px solid rgba(70,150,100,.45);border-radius:10px;background:rgba(70,150,100,.07)";
         const title = document.createElement("strong");
         title.textContent = "HTML FILE READY";
         const description = document.createElement("p");
