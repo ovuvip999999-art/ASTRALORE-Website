@@ -43,3 +43,5 @@ test("skips interaction checks for a plain informational document", () => {
   assert.equal(result.ok, true);
   assert.equal(result.skipped, true);
 });
+
+// Regression fixture covers the reported inert Add Student control and missing CRUD implementation.
