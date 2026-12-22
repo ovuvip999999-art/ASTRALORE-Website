@@ -11,7 +11,7 @@ test("creates a statically validated project without connected apps or external 
       return JSON.stringify({ steps: [
         { kind: "write_files", files: [
           { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body><h1>Welcome</h1></body></html>' },
-          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: ""; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
+          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: none; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
         ] },
         { kind: "build" },
         { kind: "test" }
@@ -95,7 +95,7 @@ test("repairs visually generic CSS and returns a passing design review", async (
       return JSON.stringify({ steps: [
         { kind: "write_files", files: [
           { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body><main><h1>Invitation</h1></main></body></html>' },
-          { path: "styles.css", content: attempts === 1 ? generic : ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: \"\"; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
+          { path: "styles.css", content: attempts === 1 ? generic : ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: none; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
         ] },
         { kind: "build" }, { kind: "test" }
       ] });
