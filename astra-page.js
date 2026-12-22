@@ -3292,7 +3292,8 @@
     const creates = /\b(?:create|make|build|generate|develop|design|code|program|implement|explain)\b/i.test(value);
     const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|project|black\s*hole|visuali[sz]er)\b/i.test(value);
     const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
-    const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);\n    const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
+    const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);
+    const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
     return creates && target && !external && !explanation;
   }
 
