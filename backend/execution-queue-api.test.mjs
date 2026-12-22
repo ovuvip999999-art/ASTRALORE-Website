@@ -19,6 +19,34 @@ test("agent execution submission routes explicit Node builds but keeps the live 
  assert.equal(data.routing.status,"ready");
  assert.match(data.error,/No source files were uploaded/);
 });
+test("agent execution submission privately stores a Node project and enqueues its explicit build",async()=>{
+ const calls=[];
+ const enabled={...env,ASTRA_EXECUTION_RUNNER_READY:"true"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Run the build for this Node project",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0002"
+ }),env:enabled,user,fetchImpl:async(url,options={})=>{
+  calls.push({url,options});
+  if(url.includes("/storage/v1/object/astra-execution-sources/"))return json({});
+  if(url.includes("/rest/v1/astra_execution_artifacts?")&&options.method==="POST"){
+   const row=JSON.parse(options.body)[0];return json([{id:row.id}],201);
+  }
+  if(url.endsWith("/rpc/astra_enqueue_execution_job")){
+   const body=JSON.parse(options.body);
+   assert.equal(body.p_user_id,user.id);
+   assert.equal(body.p_task_type,"build");
+   assert.equal(body.p_idempotency_key,"agent-build-request-0002");
+   return json({id:"22222222-2222-4222-8222-222222222222",status:"queued",task_type:"build",created_at:"2026-12-22T00:00:00Z"});
+  }
+  throw new Error("Unexpected request "+url);
+ }});
+ const data=await response.json();
+ assert.equal(response.status,202);
+ assert.equal(data.ok,true);
+ assert.equal(data.job.status,"queued");
+ assert.equal(data.routing.taskType,"build");
+ assert.equal(calls.some(call=>call.url.includes("/storage/v1/object/astra-execution-sources/")),true);
+ assert.equal(calls.some(call=>call.url.endsWith("/rpc/astra_enqueue_execution_job")),true);
+});
 test("agent execution submission leaves ordinary local artifact creation on the direct path",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
   message:"Create an HTML file for my portfolio",files:nodeProjectFiles,idempotencyKey:"agent-create-file-0001"
