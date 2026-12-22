@@ -15,8 +15,8 @@ Set these only as preview Worker secrets/variables after a RunR platform is actu
 - ASTRA_RUNR_API_URL: HTTPS RunR API origin.
 - ASTRA_RUNR_API_KEY: central platform API token; never commit it or expose it in browser code.
 - ASTRA_RUNR_REGION_ID: existing platform region with Sandbox API enabled and Kata/gVisor installed.
-- ASTRA_RUNR_REGION_CPU_QUOTA_M: finite CPU quota assigned to each tenant in that region.
-- ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: finite memory quota assigned to each tenant in that region.
+- ASTRA_RUNR_REGION_CPU_QUOTA_M: required finite CPU quota assigned to each tenant in that region.
+- ASTRA_RUNR_REGION_MEMORY_QUOTA_MB: required finite memory quota assigned to each tenant in that region.
 - ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH: finite monthly sandbox-seconds limit (default 3600).
 - Optional ASTRA_RUNR_MAX_CONCURRENT (default 1), ASTRA_RUNR_SANDBOX_MAX_CPU_M (default 500), and ASTRA_RUNR_SANDBOX_MAX_MEMORY_MB (default 512).
 
