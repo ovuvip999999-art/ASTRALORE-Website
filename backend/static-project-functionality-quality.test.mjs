@@ -57,7 +57,7 @@ test("accepts a data-driven Canvas renderer without chart/canvas variable names"
 
 test("rejects a decorative canvas with no data-driven drawing", () => {
   const files = workingFiles.map(file => file.path === "app.js"
-    ? {...file, content: file.content.replace('const chart = canvas.getContext("2d");', 'const ctx = canvas.getContext("2d");')}
+    ? {...file, content: file.content.replace('students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));', 'ctx.fillRect(0, 0, 12, 85);')}
     : file);
   const result = auditStaticProjectFunctionality(files, request);
   assert.ok(result.checks.some(item => item.id === "chart-implementation" && !item.passed));
