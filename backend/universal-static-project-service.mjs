@@ -2,6 +2,7 @@ import { extractFirstJsonObject } from "./json-extraction.mjs";
 import { createUniversalCreationPipeline } from "./universal-creation-pipeline.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
+import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 
 function parseModelJson(value) {
   const parsed = extractFirstJsonObject(typeof value === "string" ? value : "");
@@ -24,6 +25,7 @@ export async function createStaticProjectArtifact({
   let buildPassed = false;
   let testPassed = false;
   let designReview = null;
+  let functionalityReview = null;
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
@@ -41,12 +43,15 @@ export async function createStaticProjectArtifact({
       ].join("\n");
       let lastSafetyError = "";
       let lastDesignFeedback = "";
+      let lastFunctionalityFeedback = "";
       for (let attempt = 0; attempt < 2; attempt++) {
         const plannerRequest = [
           userRequest,
           fileContract,
           lastSafetyError ? "REPAIR REQUIRED: Your previous files failed ASTRA static safety validation: " + lastSafetyError + ". Regenerate all files to satisfy the file contract." : "",
-          lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : ""
+          lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : "",
+          "FUNCTIONAL APPLICATION CONTRACT: Treat every requested interaction as a required working feature, not decorative UI. Every visible button, link-like action, form, search box, filter, tab, and chart control must have a real event handler and a meaningful outcome. For CRUD, implement add, edit, and delete against the same in-memory data collection; re-render the table after every mutation; update totals, averages, and charts from the current data rather than hardcoded sample values. Search and filters must operate on the current collection. Use semantic forms and labels, validate user input, handle empty states, and provide visible success/error feedback. Never use placeholder alerts, dead buttons, TODOs, fake modal claims, or controls that do nothing. Include realistic sample data but compute all displayed totals from the data. The generated source is not executed during static validation, so do not claim runtime testing; still implement complete behavior in local JavaScript.",
+          lastFunctionalityFeedback ? "FUNCTIONALITY REPAIR REQUIRED: " + lastFunctionalityFeedback + " Regenerate the project source and ensure every requested behavior is implemented, not merely described." : ""
         ].filter(Boolean).join("\n\n");
         const response = await generatePlan({ request: plannerRequest, tools: [] });
         let plan;
@@ -81,9 +86,20 @@ export async function createStaticProjectArtifact({
             }
             continue;
           }
+          const functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
+          functionalityReview = functionality;
+          if (!functionality.ok) {
+            lastFunctionalityFeedback = functionality.feedback;
+            if (attempt === 1) {
+              const error = new Error("ASTRA could not produce a functionally complete static project after automatic repair: " + functionality.feedback);
+              error.code = "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED";
+              throw error;
+            }
+            continue;
+          }
           return plan;
         } catch (error) {
-          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED") throw error;
+          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED") throw error;
           lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
           if (attempt === 1) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
         }
@@ -133,6 +149,7 @@ export async function createStaticProjectArtifact({
     },
     trace: result.trace,
     verification: result.verification,
-    qualityReview: designReview
+    qualityReview: designReview,
+    functionalityReview
   };
 }
