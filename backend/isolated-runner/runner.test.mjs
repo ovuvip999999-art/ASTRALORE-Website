@@ -225,3 +225,30 @@ test("reports sandbox failures through the real callback handler and queue failu
   assert.equal(rpcCalls[1].body.p_error_code, "SANDBOX_FAILED");
   assert.equal(rpcCalls[1].body.p_retryable, false);
 });
+
+
+test("rejects runner callbacks when the configured secret is missing, empty, or too short", async () => {
+  const base = {
+    request: new Request("https://worker.example/internal/execution-jobs/" + jobId + "/heartbeat", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ leaseToken: job.leaseToken, leaseSeconds: 120 })
+    }),
+    jobId,
+    action: "heartbeat",
+    fetchImpl: async () => { throw new Error("Unauthenticated callback must not reach the database"); }
+  };
+  for (const configuredToken of [undefined, "", "short"]) {
+    const response = await handleAstraExecutionRunnerCallback({
+      ...base,
+      env: {
+        SUPABASE_URL: "https://dev.supabase.co",
+        SUPABASE_SERVICE_ROLE_KEY: "service-role-key-long-enough-for-tests",
+        ASTRA_EXECUTION_QUEUE_ENABLED: "true",
+        ASTRA_EXECUTION_RUNNER_READY: "true",
+        ASTRA_EXECUTION_RUNNER_TOKEN: configuredToken
+      }
+    });
+    assert.equal(response.status, 401);
+  }
+});
