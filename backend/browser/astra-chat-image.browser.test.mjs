@@ -78,6 +78,53 @@ async function startFixtureServer() {
   };
 }
 
+test("code-first platform game requests bypass the paused image backend preflight", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Create a complete, genuinely playable original 2D side-scrolling platform adventure game. IMPORTANT ARTWORK REQUIREMENT: Do NOT call the image-generation engine or any external image API. Generate all visuals programmatically using HTML Canvas, JavaScript drawing, inline SVG markup and CSS. Create original characters, enemies, environments, collectibles and animations using code. Do not use copyrighted Mario/Nintendo assets. GAMEPLAY: Smooth camera-follow side-scrolling, player movement, jumping and gravity, platform collision detection, collectible coins and scoring, obstacles and moving enemies, keyboard and mobile touch controls, lives, game-over and victory screens, restart button and multiple level sections. TECHNICAL REQUIREMENTS: Deliver index.html, styles.css and app.js. Package all files into a downloadable ZIP. Keep JavaScript external and ensure all files work offline.";
+  let healthChecks = 0;
+  let chatRequests = 0;
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        healthChecks += 1;
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      const pathname = new URL(request.url()).pathname;
+      if (pathname.endsWith("/agent/plan")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ handled: false }) });
+        return;
+      }
+      chatRequests += 1;
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        reply: "Game project request reached the normal ASTRA project/chat pipeline."
+      }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText("Game project request reached the normal ASTRA project/chat pipeline.").waitFor({ timeout: 10000 });
+    assert.equal(healthChecks, 0, "code-first game request must not probe the paused image engine");
+    assert.equal(chatRequests, 1, "request should continue through the normal ASTRA pipeline");
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
 test("authenticated ASTRA chat submits an image request and renders the mocked private result inline", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
