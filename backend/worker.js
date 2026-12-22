@@ -3600,6 +3600,7 @@ export default {
                 const reader = modelStream.getReader();
                 activeModelReader = reader;
                 let markerTail = "";
+                let passFinishReason = null;
                 const markerTailLength = marker.length + 8;
                 const acceptToken = token => {
                   const combined = markerTail + token;
@@ -3616,6 +3617,8 @@ export default {
                     if (!payload || payload === "[DONE]") continue;
                     try {
                       const part = JSON.parse(payload);
+                      const reportedFinishReason = part.choices?.[0]?.finish_reason || part.finish_reason || part.stop_reason;
+                      if (typeof reportedFinishReason === "string") passFinishReason = reportedFinishReason;
                       const token = typeof part.response === "string" ? part.response :
                         typeof part.choices?.[0]?.delta?.content === "string" ? part.choices[0].delta.content : "";
                       if (token) acceptToken(token);
@@ -3648,6 +3651,10 @@ export default {
                   complete = !limitReached;
                 } else {
                   appendVisible(markerTail);
+                  // End-of-stream is a normal completion signal. Continue only
+                  // when the provider explicitly says generation hit its token cap.
+                  complete = !limitReached && passFinishReason !== "length" &&
+                    passFinishReason !== "max_tokens" && passFinishReason !== "max_token";
                 }
                 if (!complete && !limitReached && reply.length === replyLengthBeforePass) break;
               }
@@ -3779,7 +3786,8 @@ export default {
         });
         const passReply = extractReply(result);
         if (!passReply) break;
-        const parsedPass = parseAstraResponsePass(passReply, marker);
+        const finishReason = result?.choices?.[0]?.finish_reason || result?.finish_reason || result?.stop_reason || "stop";
+        const parsedPass = parseAstraResponsePass(passReply, marker, finishReason);
         reply += parsedPass.content;
         complete = parsedPass.complete;
         if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);

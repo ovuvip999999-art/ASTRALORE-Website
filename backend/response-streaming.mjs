@@ -36,11 +36,14 @@ export function buildAstraResponseContinuationMessages(baseMessages, reply, mark
   ];
 }
 
-export function parseAstraResponsePass(value, marker = ASTRA_RESPONSE_COMPLETION_MARKER) {
+export function parseAstraResponsePass(value, marker = ASTRA_RESPONSE_COMPLETION_MARKER, finishReason = "stop") {
   const text = String(value || "");
   const markerIndex = text.lastIndexOf(marker);
   if (markerIndex >= 0 && text.slice(markerIndex + marker.length).trim() === "") {
-    return { content: text.slice(0, markerIndex).trimEnd(), complete: true };
+    return { content: text.slice(0, markerIndex).trimEnd(), complete: true, reason: "marker" };
   }
-  return { content: text, complete: false };
+  // A successfully closed provider response is complete unless the provider
+  // explicitly reports a token-limit stop. The marker is a hint, not a gate.
+  const truncated = finishReason === "length" || finishReason === "max_tokens" || finishReason === "max_token";
+  return { content: text, complete: !truncated, reason: truncated ? "token_limit" : "provider_stop" };
 }
