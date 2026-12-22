@@ -28,6 +28,7 @@ test("long responses receive the extended pass budget", () => {
 test("multi-file and code-writing prompts automatically enter complete code mode", () => {
   assert.equal(isAstraCodeGenerationRequest("Make all 3 files and generate the code in chat."), true);
   assert.equal(isAstraCodeGenerationRequest("Write a Python script that reads a CSV file."), true);
+  assert.equal(isAstraCodeGenerationRequest("Build a dashboard with editable student records."), true);
   assert.equal(isAstraCodeGenerationRequest("Explain how HTML and CSS work."), false);
   assert.equal(getAstraResponsePassLimit(false, true), ASTRA_CODE_RESPONSE_PASSES);
   assert.equal(ASTRA_CODE_RESPONSE_MAX_CHARS, 200_000);
