@@ -47,6 +47,23 @@ test("lists only jobs owned by the authenticated account",async()=>{
  assert.match(requested.url,/limit=50/);
  assert.equal(requested.options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
 });
+test("returns an owner-scoped short-lived download URL for completed output",async()=>{
+ const output={bucket:"astra-execution-outputs",path:user.id+"/22222222-2222-4222-8222-222222222222.zip",sha256:"a".repeat(64),byteSize:128};
+ const row={id:"22222222-2222-4222-8222-222222222222",status:"succeeded",result:{summary:"Build passed",output}};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/"+row.id),env,user,fetchImpl:async(url,options)=>{
+  if(url.includes("/rest/v1/astra_execution_jobs?"))return json([row]);
+  if(url.includes("/storage/v1/object/sign/astra-execution-outputs/")){
+   assert.equal(options.method,"POST");
+   assert.deepEqual(JSON.parse(options.body),{expiresIn:300});
+   return json({signedURL:"/object/sign/astra-execution-outputs/"+output.path+"?token=short"});
+  }
+  throw new Error("Unexpected request "+url);
+ }});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.job.downloadUrl,"https://dev.supabase.co/storage/v1/object/sign/astra-execution-outputs/"+output.path+"?token=short");
+});
+
 test("returns not-found for another user's job without disclosing it",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/22222222-2222-4222-8222-222222222222"),env,user,fetchImpl:async()=>json([])});
  assert.equal(response.status,404);
