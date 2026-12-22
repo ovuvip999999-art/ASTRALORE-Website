@@ -1,11 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  ASTRA_CODE_RESPONSE_MAX_CHARS,
+  ASTRA_CODE_RESPONSE_PASSES,
   ASTRA_RESPONSE_COMPLETION_MARKER,
   ASTRA_STREAM_IDLE_TIMEOUT_MS,
   buildAstraResponseBaseMessages,
   buildAstraResponseContinuationMessages,
   getAstraResponsePassLimit,
+  isAstraCodeGenerationRequest,
   parseAstraResponsePass
 } from "./response-streaming.mjs";
 
@@ -20,6 +23,18 @@ test("long responses receive the extended pass budget", () => {
   const messages = buildAstraResponseBaseMessages([{ role: "system", content: "ASTRA" }], { longResponseRequested: true });
   assert.match(messages[0].content, /LONG RESPONSE MODE/);
   assert.equal(getAstraResponsePassLimit(true), 8);
+});
+
+test("multi-file and code-writing prompts automatically enter complete code mode", () => {
+  assert.equal(isAstraCodeGenerationRequest("Make all 3 files and generate the code in chat."), true);
+  assert.equal(isAstraCodeGenerationRequest("Write a Python script that reads a CSV file."), true);
+  assert.equal(isAstraCodeGenerationRequest("Build a dashboard with editable student records."), true);
+  assert.equal(isAstraCodeGenerationRequest("Explain how HTML and CSS work."), false);
+  assert.equal(getAstraResponsePassLimit(false, true), ASTRA_CODE_RESPONSE_PASSES);
+  assert.equal(ASTRA_CODE_RESPONSE_MAX_CHARS, 200_000);
+  const messages = buildAstraResponseBaseMessages([{ role: "system", content: "ASTRA" }], { codeGenerationRequested: true });
+  assert.match(messages[0].content, /COMPLETE CODE-GENERATION MODE/);
+  assert.match(messages[0].content, /Never replace code with ellipses/);
 });
 
 test("continuation preserves the complete previous answer and marker contract", () => {
@@ -41,10 +56,17 @@ test("completion marker is stripped only when it is the final marker", () => {
   assert.deepEqual(partial, { content: "Answer still in progress.", complete: false, reason: "token_limit" });
 });
 
+test("code generation continues until the explicit completion marker is present", () => {
+  const incomplete = parseAstraResponsePass("const app = {};", ASTRA_RESPONSE_COMPLETION_MARKER, "stop", { requireMarker: true });
+  assert.deepEqual(incomplete, { content: "const app = {};", complete: false, reason: "completion_marker_missing" });
+  const complete = parseAstraResponsePass("const app = {};\n" + ASTRA_RESPONSE_COMPLETION_MARKER, ASTRA_RESPONSE_COMPLETION_MARKER, "stop", { requireMarker: true });
+  assert.equal(complete.complete, true);
+  assert.equal(complete.content, "const app = {};");
+});
+
 test("stream idle timeout is long enough for slower free inference", () => {
   assert.ok(ASTRA_STREAM_IDLE_TIMEOUT_MS >= 90_000);
 });
-
 
 test("a normal short greeting without the internal marker is complete", () => {
   const result = parseAstraResponsePass("Hello! How can I help you today?");
