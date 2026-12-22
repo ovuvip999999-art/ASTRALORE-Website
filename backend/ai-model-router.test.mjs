@@ -88,6 +88,18 @@ test("uses Workers AI as a fallback only when explicitly enabled alongside priva
   assert.equal(result.provider, "cloudflare-workers-ai");
 });
 
+test("includes safe provider code and status in aggregate failure diagnostics", async () => {
+  await assert.rejects(
+    runAstraModel({
+      env: { AI: { run: async () => { const error = new Error("sensitive provider response body"); error.code = 4006; error.status = 429; throw error; } } },
+      input: { messages }
+    }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.message.includes("cloudflare-workers-ai code=4006 status=429") &&
+      !error.message.includes("sensitive provider response body")
+  );
+});
+
 test("uses Workers AI in legacy development mode when no private endpoint is configured", async () => {
   let model, request;
   const result = await runAstraModel({
