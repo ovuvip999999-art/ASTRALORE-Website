@@ -23,4 +23,12 @@ if (result.error) {
   process.stderr.write("Execution tool failed: " + result.error.code + "\n");
   process.exit(1);
 }
-process.exit(Number.isInteger(result.status) ? result.status : 1);
+if (Number.isInteger(result.status) && result.status !== 0) process.exit(result.status);
+const packaged = spawnSync("zip", ["-qr", "/output/project.zip", ".", "-x", "node_modules/*", ".git/*", ".cache/*", "coverage/*"], {
+  cwd: "/workspace", encoding: "utf8", timeout: 30_000, maxBuffer: 16_000, shell: false, windowsHide: true
+});
+if (packaged.error || packaged.status !== 0) {
+  process.stderr.write("Output packaging failed\\n");
+  process.exit(1);
+}
+
