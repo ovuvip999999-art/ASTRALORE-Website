@@ -43,10 +43,12 @@ export function auditStaticProjectFunctionality(files, request = "") {
 
   const ids = [...html.matchAll(/\\bid\\s*=\\s*["']([^"']+)["']/gi)].map(match => match[1]);
   const listenerPresent = /addEventListener\\s*\\(/.test(js);
-  const referencedIds = ids.filter(id => {
-    const safeId = id.replace(/[.*+?^$()|[\\]\\\\]/g, "\\\\$&");
-    return new RegExp("(?:getElementById|querySelector)\\\\s*\\\\(\\\\s*['\\\"]#" + safeId + "['\\\"]|getElementById\\\\s*\\\\(\\\\s*['\\\"]" + safeId + "['\\\"]").test(js);
-  });
+  const referencedIds = ids.filter(id =>
+    js.includes('getElementById("' + id + '")') ||
+    js.includes("getElementById('" + id + "')") ||
+    js.includes('querySelector("#' + id + '")') ||
+    js.includes("querySelector('#" + id + "')")
+  );
   const buttonIds = [...html.matchAll(/<button\\b([^>]*)>/gi)]
     .map(match => match[1].match(/\\bid\\s*=\\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
   check("button-event-wiring", "Identified buttons are referenced by JavaScript with event handlers",
