@@ -35,7 +35,7 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
   const artifactUrl=/^https:\/\//i.test(signedPath)?signedPath:cfg.baseUrl+"/storage/v1"+(signedPath.startsWith("/")?signedPath:"/"+signedPath);
   const outputPath=job.user_id+"/"+job.id+".zip";
   const outputSignResponse=await fetchImpl(cfg.baseUrl+"/storage/v1/object/upload/sign/astra-execution-outputs/"+outputPath,{
-   method:"POST",headers:headers(cfg.key,{"Content-Type":"application/json"}),body:"{}"
+   method:"POST",headers:headers(cfg.key,{"Content-Type":"application/json","x-upsert":"true"}),body:"{}"
   });
   if(!outputSignResponse.ok)throw Object.assign(new Error("Could not create a private output upload token."),{retryable:true,code:"OUTPUT_SIGNING_FAILED"});
   const outputSign=await readJson(outputSignResponse);
