@@ -337,21 +337,17 @@ test("ASTRA renders validated native chart blocks in chat without exposing chart
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
   const prompt = "Analyse these monthly sales figures and show the trend: Jan 12, Feb 18, Mar 15.";
+  const chartBlocks = [
+    { chartType: "line", title: "Monthly sales trend", xKey: "month", series: [{ dataKey: "sales", label: "Sales" }], data: [{ month: "Jan", sales: 12 }, { month: "Feb", sales: 18 }, { month: "Mar", sales: 15 }] },
+    { chartType: "bar", title: "Category comparison", xKey: "category", series: [{ dataKey: "value", label: "Value" }], data: [{ category: "A", value: 12 }, { category: "B", value: 18 }] },
+    { chartType: "scatter", title: "Variable relationship", xKey: "sample", series: [{ dataKey: "value", label: "Value" }], data: [{ sample: "1", value: 2 }, { sample: "2", value: 4 }] },
+    { chartType: "pie", title: "Share by group", xKey: "group", series: [{ dataKey: "share", label: "Share" }], data: [{ group: "A", share: 6 }, { group: "B", share: 4 }] },
+    { chartType: "histogram", title: "Distribution", xKey: "bin", series: [{ dataKey: "count", label: "Count" }], data: [{ bin: "0–10", count: 2 }, { bin: "10–20", count: 5 }] }
+  ];
   const reply = [
-    "Sales increased from January to February, then dipped slightly in March.",
-    "",
-    "```astra-chart",
-    JSON.stringify({
-      chartType: "line",
-      title: "Monthly sales",
-      xKey: "month",
-      xAxisLabel: "Month",
-      yAxisLabel: "Sales",
-      series: [{ dataKey: "sales", label: "Sales" }],
-      data: [{ month: "Jan", sales: 12 }, { month: "Feb", sales: 18 }, { month: "Mar", sales: 15 }]
-    }),
-    "```"
-  ].join("\n");
+    "Here are the most useful views of the supplied figures.",
+    ...chartBlocks.flatMap(chart => ["", "```astra-chart", JSON.stringify(chart), "```"])
+  ].join("\\n");
   let submittedBody = null;
   try {
     const page = await browser.newPage();
