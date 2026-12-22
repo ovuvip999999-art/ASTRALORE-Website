@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { buildDockerArgs, validateRunnerJob, createRunnerServer, executeRunnerJob } from "./runner.mjs";
 import { handleAstraExecutionRunnerCallback } from "../execution-runner-callback.mjs";
+import { createRunnerLaunchSpec } from "../runner-runtime-contract.mjs";
 import { EventEmitter } from "node:events";
 import { PassThrough } from "node:stream";
 
@@ -259,4 +260,17 @@ test("rejects runner callbacks when the configured secret is missing, empty, or 
     });
     assert.equal(response.status, 401);
   }
+});
+
+test("gVisor Docker launch consumes shared runtime resource limits", () => {
+  const launch = createRunnerLaunchSpec("test");
+  const args = buildDockerArgs({ workspace: "/tmp/astra-job-test", image: env.ASTRA_RUNNER_IMAGE, taskType: "test", jobId });
+  assert.equal(launch.timeoutSeconds, 240);
+  assert.ok(args.includes("--memory=" + launch.memoryMiB + "m"));
+  assert.ok(args.includes("--cpus=" + launch.cpuCount));
+  assert.ok(args.includes("--pids-limit=" + launch.processLimit));
+  assert.ok(args.includes("--network=none"));
+  assert.ok(args.includes("--read-only"));
+  assert.ok(args.includes("node"));
+  assert.ok(args.includes("/opt/astra-runner/execute.mjs"));
 });
