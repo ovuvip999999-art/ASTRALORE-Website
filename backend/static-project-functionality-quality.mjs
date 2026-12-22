@@ -17,7 +17,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   const js = jsEntries.map(([, content]) => content).join("\n");
   const prompt = String(request || "").toLowerCase();
   const requested = {
-    add: /\b(add|create|insert|enroll)\b/.test(prompt),
+    add: /\b(add|insert|enroll)\b|\bcreate\s+(?:a\s+)?(?:new\s+)?(?:record|student|item|entry)\b/.test(prompt),
     edit: /\b(edit|update|modify)\b/.test(prompt),
     delete: /\b(delete|remove)\b/.test(prompt),
     search: /\b(search|filter)\b/.test(prompt),
@@ -25,7 +25,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
     total: /\b(total|count)\b/.test(prompt),
     chart: /\b(chart|graph|plot|visuali[sz]ation)\b/.test(prompt)
   };
-  const interactive = /\b(interactive|dashboard|web app|website|application|manage|management)\b/.test(prompt) ||
+  const interactive = /\b(interactive|dashboard|web app|application|manage|management)\b/.test(prompt) ||
     Object.values(requested).some(Boolean);
   if (!interactive) return Object.freeze({ ok: true, skipped: true, checks: [], feedback: "" });
 
