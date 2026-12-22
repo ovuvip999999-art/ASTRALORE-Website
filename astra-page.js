@@ -3355,7 +3355,7 @@
 
   async function requestChatAgentPlan(message) {
     // Explanations and how-to questions must never be interpreted as account actions.
-    if (/^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(String(message || "").trim())) return null;
+    if (/^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:explain|describe|teach)\b|(?:can|could|would)\s+you\s+tell me\s+how\b|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(String(message || "").trim())) return null;
     const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(String(message || "")) &&
       /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(String(message || ""));
     if (documentDraft) return null;
