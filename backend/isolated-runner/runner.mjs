@@ -64,19 +64,19 @@ export function validateRunnerJob(body, env = {}) {
   }
   return { ...body, artifactUrl, callbackUrl };
 }
-export function buildDockerArgs({ workspace, outputWorkspace = workspace, image, taskType, jobId }) {
-  if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/") || !resolve(outputWorkspace).startsWith(resolve(tmpdir()) + "/")) {
+export function buildDockerArgs({ workspace, image, taskType, jobId }) {
+  if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/")) {
     throw new TypeError("Runner requires a digest-pinned image and a private temporary workspace.");
   }
   return [
-    "run", "--rm", "--pull=never", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
+    "run", "--pull=never", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
     "--memory=512m", "--memory-swap=512m", "--cpus=1", "--pids-limit=64",
     "--user=10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges",
     "--ulimit=nofile=256:256", "--ulimit=nproc=64:64", "--ulimit=fsize=5242880:5242880",
     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001",
     "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
-    "--mount", "type=bind,src=" + join(resolve(outputWorkspace), "project.zip") + ",dst=/output/project.zip",
     "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
+    "--tmpfs", "/output:rw,nosuid,nodev,size=8m,uid=10001,gid=10001",
     "--workdir", "/workspace", image, "node", "/opt/astra-runner/execute.mjs", taskType
   ];
 }
@@ -169,7 +169,7 @@ async function callback(job, action, body, fetchImpl) {
   if (!response.ok) throw new Error("Runner callback rejected: " + response.status);
 }
 export async function executeRunnerJob(body, env, {
-  fetchImpl = fetch, spawnImpl = spawn, now = Date.now, setIntervalImpl = setInterval, clearIntervalImpl = clearInterval
+  fetchImpl = fetch, spawnImpl = spawn, copyOutputImpl = null, now = Date.now, setIntervalImpl = setInterval, clearIntervalImpl = clearInterval
 } = {}) {
   const job = validateRunnerJob(body, env);
   const runnerToken = env.ASTRA_RUNNER_TOKEN;
@@ -185,13 +185,16 @@ export async function executeRunnerJob(body, env, {
     workspace = await stageFiles(files);
     outputWorkspace = await mkdtemp(join(tmpdir(), "astra-output-"));
     await chmod(outputWorkspace, 0o700);
-    const outputFile = join(outputWorkspace, "project.zip");
-    await writeFile(outputFile, Buffer.alloc(0), { mode: 0o666 });
-    await chmod(outputFile, 0o666);
     const image = env.ASTRA_RUNNER_IMAGE;
     if (!image || !/@sha256:[a-f0-9]{64}$/.test(image)) throw Object.assign(new Error("Runner image must be pinned by digest"), { code: "RUNNER_IMAGE_UNPINNED" });
-    const args = buildDockerArgs({ workspace, outputWorkspace, image, taskType: job.taskType, jobId: job.jobId });
+    const args = buildDockerArgs({ workspace, image, taskType: job.taskType, jobId: job.jobId });
+    const containerName = "astra-job-" + job.jobId;
     await runDocker(args, { spawnImpl });
+    if (copyOutputImpl) await copyOutputImpl(containerName, join(outputWorkspace, "project.zip"));
+    else {
+      const copied = spawnSync("docker", ["cp", containerName + ":/output/project.zip", join(outputWorkspace, "project.zip")], { encoding: "utf8", timeout: 30_000, windowsHide: true });
+      if (copied.status !== 0) throw Object.assign(new Error("Could not collect the sandbox output artifact"), { code: "OUTPUT_COLLECTION_FAILED" });
+    }
     const outputBytes = await readFile(join(outputWorkspace, "project.zip"));
     if (!outputBytes.byteLength || outputBytes.byteLength > MAX_OUTPUT) throw Object.assign(new Error("Build output exceeds the 5 MB artifact limit"), { code: "OUTPUT_LIMIT_EXCEEDED" });
     const outputSha256 = createHash("sha256").update(outputBytes).digest("hex");
@@ -209,6 +212,7 @@ export async function executeRunnerJob(body, env, {
   } finally {
     clearIntervalImpl(heartbeat);
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => {});
+    try { spawnSync("docker", ["rm", "-f", "astra-job-" + job.jobId], { stdio: "ignore", timeout: 10_000, windowsHide: true }); } catch {}
     if (outputWorkspace) await rm(outputWorkspace, { recursive: true, force: true }).catch(() => {});
   }
 }
