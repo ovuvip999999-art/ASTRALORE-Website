@@ -138,7 +138,7 @@ jobs:
       - name: Install isolated Chromium
         run: npx playwright install --with-deps chromium
       - name: Exercise generated projects in isolated browser previews
-        run: node --test backend/astra-project-preview-runtime.test.mjs
+        run: node --test backend/browser/astra-project-preview-runtime.browser.test.mjs
 
   gvisor-smoke:
     runs-on: ubuntu-latest
