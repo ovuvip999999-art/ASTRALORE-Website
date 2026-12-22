@@ -567,3 +567,78 @@ test("unrelated attached code is excluded from a sales comparison prompt", () =>
   assert.equal(isDocumentRelevantToQuestion("bug test.txt", code, "Please review the code in bug test.txt"), true);
   assert.equal(isDocumentRelevantToQuestion("bug test.txt", code, "Explain the calculateAverage function"), true);
 });
+
+
+test("interactive dashboard requests render an in-chat preview instead of invoking the file generator", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const projectTargets = [];
+  let artifactCalls = 0;
+  const prompt = [
+    "Build an interactive Student Management Dashboard and display it directly as a LIVE, WORKING PREVIEW inside this chat.",
+    "Add students with names, classes and marks; show a table; calculate average marks and student count; add search, filtering, editing and deleting; include an interactive performance chart.",
+    "Render the actual interactive dashboard directly inside the ASTRA chat interface. I must be able to use the controls in the preview.",
+    "Do not generate separate HTML, CSS, or JavaScript files. Do not provide only source code, screenshots, descriptions, or downloadable files."
+  ].join("\n");
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      const pathname = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (pathname.endsWith("/agent/create-artifact")) {
+        artifactCalls += 1;
+        await route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({
+          ok: false, error: "The file generator must not be used for an in-chat preview."
+        }) });
+        return;
+      }
+      if (pathname.endsWith("/agent/create-project")) {
+        projectTargets.push(request.postDataJSON()?.target);
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "static-source-only",
+          artifact: {
+            name: "Student Management Dashboard",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><head><title>Student Dashboard</title><link rel=\"stylesheet\" href=\"styles.css\"></head><body><h1>Student Management Dashboard</h1><button id=\"add\">Add student</button><script src=\"app.js\" defer></script></body></html>", mimeType: "text/html" },
+              { path: "styles.css", content: "body { font-family: sans-serif; padding: 20px; }", mimeType: "text/css" },
+              { path: "app.js", content: "document.querySelector('#add').addEventListener('click', () => { document.body.dataset.clicked = 'yes'; });", mimeType: "text/javascript" }
+            ],
+            summary: { totalBytes: 300 },
+            entry: "index.html",
+            warnings: []
+          }
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        reply: "Unexpected route; dashboard preview was not selected."
+      }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    const preview = page.locator('iframe[title="ASTRA interactive project preview"]');
+    await preview.waitFor({ timeout: 10000 });
+    const frame = page.frameLocator('iframe[title="ASTRA interactive project preview"]');
+    await frame.getByRole("heading", { name: "Student Management Dashboard" }).waitFor();
+    await frame.getByRole("button", { name: "Add student" }).click();
+    assert.equal(await frame.locator("body").getAttribute("data-clicked"), "yes",
+      "the rendered in-chat preview must execute its local interaction in the sandbox");
+    assert.deepEqual(projectTargets, ["web"], "interactive dashboards must use the static web preview pipeline");
+    assert.equal(artifactCalls, 0, "in-chat preview requests must never invoke the downloadable-file generator");
+    assert.equal(await page.getByText("DOWNLOADABLE PROJECT FILES").count(), 0,
+      "preview-only output must not expose a downloadable file list");
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
