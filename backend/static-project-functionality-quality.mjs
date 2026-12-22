@@ -62,7 +62,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   );
   const buttonIds = [...html.matchAll(/<button\b([^>]*)>/gi)]
     .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
-  const delegatedClickHandler = /(?:document|window|document\\s*\\.\\s*body)\\s*\\.\\s*addEventListener\\s*\\(\\s*["']click["']/i.test(js);
+  const delegatedClickHandler = /(?:document|window|document\s*\.\s*body)\s*\.\s*addEventListener\s*\(\s*["']click["']/i.test(js);
   check("button-event-wiring", "Each identified button has a direct or delegated click handler",
     buttonIds.length === 0 || (listenerPresent && (delegatedClickHandler || buttonIds.every(id => buttonHasClickHandler(js, id)))));
   const interactiveControls = /<(?:button|input\b[^>]*\btype\s*=\s*["']?(?:button|submit|reset)|[^>]+\brole\s*=\s*["']button["'])/i.test(html);
