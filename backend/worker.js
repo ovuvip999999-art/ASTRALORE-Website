@@ -7,6 +7,9 @@ import {
   buildAstraResponseBaseMessages,
   buildAstraResponseContinuationMessages,
   getAstraResponsePassLimit,
+  isAstraCodeGenerationRequest,
+  ASTRA_CODE_RESPONSE_MAX_CHARS,
+  ASTRA_STANDARD_RESPONSE_MAX_CHARS,
   parseAstraResponsePass
 } from "./response-streaming.mjs";
 import { ensureNativeComparisonChart, isDocumentRelevantToQuestion } from "./response-output-enforcer.mjs";
@@ -3566,13 +3569,14 @@ export default {
                   else lastLeaseRenewalAt = Date.now();
                 }).catch(() => console.error("ASTRA streamed inference lease renewal failed"));
               }, 25000);
-              const maxReplyChars = 80000;
-              const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-              const maxPasses = getAstraResponsePassLimit(longResponseRequested);
+              const codeGenerationRequested = isAstraCodeGenerationRequest(message);
+              const maxReplyChars = codeGenerationRequested ? ASTRA_CODE_RESPONSE_MAX_CHARS : ASTRA_STANDARD_RESPONSE_MAX_CHARS;
+              const longResponseRequested = codeGenerationRequested || /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+              const maxPasses = getAstraResponsePassLimit(longResponseRequested, codeGenerationRequested);
               const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
               let complete = false;
               let limitReached = false;
-              const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
+              const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, codeGenerationRequested, marker });
               const appendVisible = text => {
                 if (!text || reply.length >= maxReplyChars) return;
                 const safe = text.slice(0, maxReplyChars - reply.length);
@@ -3652,7 +3656,7 @@ export default {
                   appendVisible(markerTail);
                   // End-of-stream is a normal completion signal. Continue only
                   // when the provider explicitly says generation hit its token cap.
-                  complete = !limitReached && passFinishReason !== "length" &&
+                  complete = !limitReached && !codeGenerationRequested && passFinishReason !== "length" &&
                     passFinishReason !== "max_tokens" && passFinishReason !== "max_token";
                 }
                 if (!complete && !limitReached && reply.length === replyLengthBeforePass) break;
@@ -3766,11 +3770,12 @@ export default {
           if (!renewed) console.error("ASTRA inference lease renewal was not confirmed");
         }).catch(() => console.error("ASTRA inference lease renewal failed"));
       }, 25000);
-      const maxReplyChars = 80000;
+      const codeGenerationRequested = isAstraCodeGenerationRequest(message);
+      const maxReplyChars = codeGenerationRequested ? ASTRA_CODE_RESPONSE_MAX_CHARS : ASTRA_STANDARD_RESPONSE_MAX_CHARS;
       const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
-      const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-      const maxPasses = getAstraResponsePassLimit(longResponseRequested);
-      const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
+      const longResponseRequested = codeGenerationRequested || /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
+      const maxPasses = getAstraResponsePassLimit(longResponseRequested, codeGenerationRequested);
+      const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, codeGenerationRequested, marker });
       let reply = "";
       let complete = false;
       for (let pass = 0; pass < maxPasses && !complete && reply.length < maxReplyChars; pass += 1) {
@@ -3786,7 +3791,7 @@ export default {
         const passReply = extractReply(result);
         if (!passReply) break;
         const finishReason = result?.choices?.[0]?.finish_reason || result?.finish_reason || result?.stop_reason || "stop";
-        const parsedPass = parseAstraResponsePass(passReply, marker, finishReason);
+        const parsedPass = parseAstraResponsePass(passReply, marker, finishReason, { requireMarker: codeGenerationRequested });
         reply += parsedPass.content;
         complete = parsedPass.complete;
         if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);
