@@ -1,13 +1,20 @@
-const IMAGE_TARGET = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|visual|painting|thumbnail)\b/i;
-const IMAGE_ACTION = /\b(create|generate|draw|make|paint|render|design|illustrate|produce|turn|convert)\b/i;
+const IMAGE_TARGET = /\\b(image|picture|illustration|artwork|drawing|wallpaper|poster|visual|painting|thumbnail)\\b/i;
+const IMAGE_ACTION = /\\b(create|generate|draw|make|paint|render|design|illustrate|produce|turn|convert)\\b/i;
+const CODE_PROJECT_INTENT = /\\b(?:build|develop|code|program|implement|create|make|generate)\\b[\\s\\S]{0,140}\\b(?:game|platformer|website|web\\s*app|application|app|software|project|calculator|dashboard|tool|html|css|javascript|svg|canvas)\\b/i;
 const VALID_RATIOS = new Set(["1:1", "9:16", "16:9"]);
 
 export function isImageIntentCandidate(message) {
   if (typeof message !== "string") return false;
   const value = message.trim();
   if (value.length < 5 || value.length > 800) return false;
-  const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
-    /\b(?:image|picture|illustration|artwork|wallpaper)\s+of\b/i.test(value);
+
+  // Code-first creation requests may mention artwork, images, or visuals as
+  // features of the requested project. They must reach the project pipeline,
+  // never the self-hosted image-generation availability gate.
+  if (CODE_PROJECT_INTENT.test(value)) return false;
+
+  const directPrompt = /^\\s*(?:(?:a|an|the)\\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\\b/i.test(value) ||
+    /\\b(?:image|picture|illustration|artwork|wallpaper)\\s+of\\b/i.test(value);
   return IMAGE_TARGET.test(value) && (IMAGE_ACTION.test(value) || directPrompt);
 }
 
