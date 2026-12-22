@@ -347,7 +347,7 @@ test("ASTRA renders validated native chart blocks in chat without exposing chart
   const reply = [
     "Here are the most useful views of the supplied figures.",
     ...chartBlocks.flatMap(chart => ["", "```astra-chart", JSON.stringify(chart), "```"])
-  ].join("\\n");
+  ].join("\n");
   let submittedBody = null;
   try {
     const page = await browser.newPage();
