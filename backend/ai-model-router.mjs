@@ -72,6 +72,69 @@ function buildRequestBody(input, model) {
   };
 }
 
+const WORKERS_AI_ERROR_CODES = {
+  "3036": { code: "WORKERS_AI_DAILY_ALLOCATION_EXHAUSTED", status: 429, reason: "daily_free_allocation_exhausted" },
+  "3040": { code: "WORKERS_AI_OUT_OF_CAPACITY", status: 429, reason: "out_of_capacity" },
+  "5035": { code: "WORKERS_AI_PAID_PLAN_REQUIRED", status: 403, reason: "paid_plan_required" },
+  "3023": { code: "WORKERS_AI_ACCOUNT_BLOCKED", status: 403, reason: "account_blocked" },
+  "5018": { code: "WORKERS_AI_MODEL_ACCESS_DENIED", status: 403, reason: "model_access_denied" },
+  "3041": { code: "WORKERS_AI_MODEL_ACCESS_DENIED", status: 403, reason: "model_access_denied" },
+  "5016": { code: "WORKERS_AI_MODEL_AGREEMENT_REQUIRED", status: 403, reason: "model_agreement_required" },
+  "5007": { code: "WORKERS_AI_MODEL_NOT_FOUND", status: 400, reason: "model_not_found" },
+  "3042": { code: "WORKERS_AI_MODEL_NOT_FOUND", status: 404, reason: "model_not_found" },
+  "5028": { code: "WORKERS_AI_MODEL_DEPRECATED", status: 410, reason: "model_deprecated" },
+  "3007": { code: "WORKERS_AI_TIMEOUT", status: 408, reason: "provider_timeout" },
+  "3008": { code: "WORKERS_AI_ABORTED", status: 408, reason: "provider_aborted" },
+  "3006": { code: "WORKERS_AI_REQUEST_TOO_LARGE", status: 413, reason: "request_too_large" },
+  "3003": { code: "WORKERS_AI_INCOMPLETE_REQUEST", status: 400, reason: "incomplete_request" }
+};
+
+function workersAiProviderFailure(error, model) {
+  // Inspect only the thrown error text for known Cloudflare error signatures.
+  // Never add raw provider messages, prompts, response bodies, or credentials to logs.
+  const message = [
+    error?.message,
+    error?.cause?.message,
+    error?.cause?.error?.message
+  ].filter(value => typeof value === "string").join(" ").slice(0, 1200);
+  const codeMatch = message.match(/\\b(?:internal\\s+)?(?:error|code)\\s*[:=# ]+\\s*(\\d{4})\\b/i);
+  const rawCode = error?.code ?? error?.cause?.code;
+  const internalCode = codeMatch?.[1] || (/^\\d{4}$/.test(String(rawCode ?? "")) ? String(rawCode) : null);
+  const known = internalCode ? WORKERS_AI_ERROR_CODES[internalCode] : null;
+  const lower = message.toLowerCase();
+  let reason = known?.reason || null;
+  if (!reason && /daily free allocation|used up.*\\bneurons\\b|\\bneurons\\b.*allocation|quota.*exhausted/i.test(lower)) reason = "daily_free_allocation_exhausted";
+  if (!reason && /capacity temporarily exceeded|out of capacity|capacity (?:is )?temporarily unavailable/i.test(lower)) reason = "out_of_capacity";
+  if (!reason && /requires? a workers paid plan|workers paid plan required/i.test(lower)) reason = "paid_plan_required";
+  if (!reason && /account blocked|service unavailable for account/i.test(lower)) reason = "account_blocked";
+  if (!reason && /no such model|invalid model id|model .* not found/i.test(lower)) reason = "model_not_found";
+  if (!reason && /model agreement|terms.*not.*accepted/i.test(lower)) reason = "model_agreement_required";
+  if (!reason && /not allowed to access this model|model access denied/i.test(lower)) reason = "model_access_denied";
+  if (!reason && /timed? ?out|timeout/i.test(lower)) reason = "provider_timeout";
+  if (!reason && /aborted|aborterror/i.test(lower)) reason = "provider_aborted";
+  if (!reason && /request too large|payload too large/i.test(lower)) reason = "request_too_large";
+  const categoryStatus = {
+    daily_free_allocation_exhausted: 429, out_of_capacity: 429,
+    paid_plan_required: 403, account_blocked: 403,
+    model_not_found: 400, model_agreement_required: 403,
+    model_access_denied: 403, provider_timeout: 408,
+    provider_aborted: 408, request_too_large: 413
+  };
+  const rawStatus = Number(error?.status ?? error?.cause?.status);
+  const status = known?.status ?? categoryStatus[reason] ??
+    (Number.isInteger(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null);
+  const safeRawCode = rawCode == null ? null : String(rawCode).replace(/[^A-Z0-9_-]/gi, "").slice(0, 80);
+  const categoryCode = reason ? "WORKERS_AI_" + reason.toUpperCase() : null;
+  return {
+    provider: "cloudflare-workers-ai",
+    model,
+    code: known?.code || categoryCode || safeRawCode || "WORKERS_AI_PROVIDER_ERROR",
+    status,
+    ...(reason ? { reason } : {}),
+    ...(internalCode ? { internalCode } : {})
+  };
+}
+
 async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, timeoutMs = REQUEST_TIMEOUT_MS) {
   const body = buildRequestBody(input, endpoint.model || defaultModel);
   let response;
@@ -198,7 +261,7 @@ export async function runAstraModel({
       if (input?.stream === true) return result;
       return { ...result, provider: "cloudflare-workers-ai", model: selectedModel };
     } catch (error) {
-      errors.push({ provider: "cloudflare-workers-ai", code: error?.code || "WORKERS_AI_PROVIDER_ERROR", status: error?.status || 503 });
+      errors.push(workersAiProviderFailure(error, selectedModel));
     }
   }
 
@@ -208,8 +271,11 @@ export async function runAstraModel({
     // into the top-level error message or operational logs.
     const summary = errors.map(item => {
       const code = String(item.code || "UNKNOWN").replace(/[^A-Z0-9_-]/gi, "").slice(0, 80);
-      const status = Number.isFinite(Number(item.status)) ? String(Number(item.status)) : "unknown";
-      return item.provider + " code=" + code + " status=" + status;
+      const status = Number.isInteger(item.status) ? String(item.status) : "unknown";
+      const model = item.model ? " model=" + String(item.model).replace(/[^A-Z0-9@._/-]/gi, "").slice(0, 120) : "";
+      const reason = item.reason ? " reason=" + String(item.reason).replace(/[^A-Z0-9_-]/gi, "").slice(0, 80) : "";
+      const internalCode = item.internalCode ? " internalCode=" + String(item.internalCode).replace(/[^0-9]/g, "").slice(0, 8) : "";
+      return item.provider + " code=" + code + " status=" + status + model + reason + internalCode;
     }).join("; ");
     const error = new Error("All configured ASTRA model providers failed (" + summary + "). No request was sent to an unconfigured provider.");
     error.code = "ASTRA_ALL_MODEL_PROVIDERS_FAILED";
