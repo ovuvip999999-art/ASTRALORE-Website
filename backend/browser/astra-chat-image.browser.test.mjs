@@ -381,6 +381,12 @@ test("ASTRA renders validated native chart blocks in chat without exposing chart
     assert.equal(await page.locator(".astra-code-block").count(), 0);
     assert.equal(await page.locator(".astra-data-chart").count(), 5);
     assert.equal(await page.locator(".astra-data-chart svg").count(), 5);
+    const barChart = page.locator(".astra-data-chart svg").nth(1);
+    const barChartText = await barChart.locator("text").allInnerTexts();
+    assert.ok(barChartText.includes("12"), "bar chart should print the first exact value");
+    assert.ok(barChartText.includes("18"), "bar chart should print the second exact value");
+    assert.ok(barChartText.includes("A") && barChartText.includes("B"), "bar chart should label its categories");
+    assert.ok((await barChart.locator("rect").count()) >= 2, "bar chart should render visible bars");
     assert.equal(submittedBody.message, prompt);
   } finally {
     await browser.close();
@@ -532,7 +538,9 @@ test("comparison fallback emits a native chart for the exact monthly sales promp
   const payload = enhanced.match(new RegExp(fence+"astra-chart\\s*([\\s\\S]*?)\\s*"+fence));
   assert.ok(payload, "native chart payload should be fenced");
   const chart = JSON.parse(payload[1]);
-  assert.equal(chart.chartType, "line");
+  assert.equal(chart.chartType, "bar");
+  assert.equal(chart.xAxisLabel, "Month");
+  assert.equal(chart.yAxisLabel, "Sales");
   assert.deepEqual(chart.data, [
     { month: "January", sales: 120 },
     { month: "February", sales: 180 },
