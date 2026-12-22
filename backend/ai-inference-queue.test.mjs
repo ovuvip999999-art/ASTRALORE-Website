@@ -69,3 +69,32 @@ test("documents bounded queue capacity", () => {
     leaseSeconds: 180, maximumWaitMs: 30000, pollIntervalMs: 750
   });
 });
+
+
+test("finishes inference lease release before closing the response stream", async () => {
+  const events = [];
+  const released = await (await import("./ai-inference-queue.mjs")).finalizeAstraAiInferenceStream({
+    release: async () => {
+      events.push("release-start");
+      await Promise.resolve();
+      events.push("release-finished");
+      return true;
+    },
+    closeStream: () => events.push("stream-closed")
+  });
+  assert.equal(released, true);
+  assert.deepEqual(events, ["release-start", "release-finished", "stream-closed"]);
+});
+
+test("closes the response stream even when inference lease release fails", async () => {
+  const events = [];
+  const released = await (await import("./ai-inference-queue.mjs")).finalizeAstraAiInferenceStream({
+    release: async () => {
+      events.push("release-start");
+      throw new Error("database unavailable");
+    },
+    closeStream: () => events.push("stream-closed")
+  });
+  assert.equal(released, false);
+  assert.deepEqual(events, ["release-start", "stream-closed"]);
+});
