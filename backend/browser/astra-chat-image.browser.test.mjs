@@ -97,7 +97,8 @@ test("code-first platform game requests bypass the paused image backend prefligh
         return;
       }
       if (request.method() === "GET") {
-        healthChecks += 1;
+        const pathname = new URL(request.url()).pathname;
+        if (pathname === "/health/creative") healthChecks += 1;
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
         }) });
