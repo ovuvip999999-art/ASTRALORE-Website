@@ -2239,7 +2239,7 @@ export default {
         /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
       const explicitRepositoryInspectionIntent = Boolean(explicitGitHubRepository) &&
         /\b(inspect|analy[sz]e|review|audit|explore|read|open|fetch|retrieve)\b/i.test(message);
-      const explanatoryQuestion = /^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(message);
+      const explanatoryQuestion = /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:explain|describe|teach)\b|(?:can|could|would)\s+you\s+tell me\s+how\b|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(message);
       const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(message) &&
         /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(message);
       const codingProjectIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) &&
