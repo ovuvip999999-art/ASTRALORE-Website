@@ -45,7 +45,8 @@ test("runtime descriptor accepts only pinned Node 22 and required isolation clai
 
 test("launch spec uses argv without a shell and fixed bounded offline controls", () => {
   const spec = createRunnerLaunchSpec("build");
-  assert.deepEqual(spec.argv, ["node", "/opt/astra-runner/execute.mjs", "build"]);
+  assert.deepEqual(spec.argv, ["npm", "run", "build"]);
+  assert.equal(spec.taskType, "build");
   assert.equal(spec.cwd, "/workspace");
   assert.equal(spec.timeoutSeconds, RUNNER_RUNTIME_LIMITS.executionSeconds);
   assert.equal(spec.memoryMiB, 512);
