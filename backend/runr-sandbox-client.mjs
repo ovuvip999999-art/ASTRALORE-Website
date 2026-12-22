@@ -47,6 +47,45 @@ async function responseData(response) {
   return parsed?.data ?? parsed;
 }
 
+
+export async function resolveAstraRunrTenantId(env, userId, fetchImpl = fetch) {
+  const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+  if (!uuid.test(userId || "")) throw new TypeError("Invalid ASTRA account ID for RunR tenant lookup.");
+  const baseUrl = String(env?.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const serviceKey = env?.SUPABASE_SERVICE_ROLE_KEY;
+  if (!/^https:\\/\\//i.test(baseUrl) || typeof serviceKey !== "string" || serviceKey.length < 32) {
+    throw new Error("ASTRA RunR tenant mapping storage is not configured.");
+  }
+  const params = new URLSearchParams({
+    select: "runr_tenant_id,status",
+    user_id: "eq." + userId,
+    limit: "1"
+  });
+  const response = await fetchImpl(baseUrl + "/rest/v1/astra_runr_tenant_map?" + params.toString(), {
+    headers: {
+      apikey: serviceKey,
+      Authorization: "Bearer " + serviceKey,
+      Accept: "application/json"
+    },
+    redirect: "error"
+  });
+  if (!response.ok) {
+    const error = new Error("ASTRA RunR tenant mapping lookup failed.");
+    error.code = "RUNR_TENANT_LOOKUP_FAILED";
+    error.retryable = response.status >= 500 || response.status === 429;
+    throw error;
+  }
+  const rows = await response.json();
+  const row = Array.isArray(rows) ? rows[0] : null;
+  if (!row || row.status !== "active" || typeof row.runr_tenant_id !== "string") {
+    const error = new Error("This ASTRA account does not have an active isolated execution tenant yet.");
+    error.code = "RUNR_TENANT_NOT_PROVISIONED";
+    error.retryable = false;
+    throw error;
+  }
+  return validateTenantId(row.runr_tenant_id);
+}
+
 export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {}) {
   const cfg = configuration(env);
   const scopedTenant = validateTenantId(tenantId);
