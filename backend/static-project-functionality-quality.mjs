@@ -66,8 +66,23 @@ export function auditStaticProjectFunctionality(files, request = "") {
     /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
     /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
-  if (requested.chart) check("chart-implementation", "Chart has a rendering surface and JavaScript implementation",
-    /<(?:canvas|svg)\b/i.test(html) && /\b(chart|canvas)\b|createElementNS\s*\(/i.test(js));
+  if (requested.chart) {
+    // Accept safe local Canvas, SVG, and DOM renderers, but require the renderer
+    // to iterate over data so a decorative/static chart cannot pass.
+    const chartSurface = /<(?:canvas|svg)\b/i.test(html) ||
+      /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html);
+    const iteratesData = /\.(?:map|forEach|reduce)\s*\(/i.test(js) || /\bfor\s*\([^)]*\bof\b/i.test(js);
+    const canvasDataDrawing = /\b(?:forEach|map)\s*\(\s*\([^)]*\)\s*=>[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js) ||
+      /\bfor\s*\([^)]*\bof\s+[^)]*\)[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js);
+    const canvasRenderer = /getContext\s*\(\s*["']2d["']\s*\)/i.test(js) &&
+      /\.(?:fillRect|strokeRect|clearRect|arc|lineTo|moveTo|beginPath|stroke|fill)\s*\(/i.test(js) && canvasDataDrawing;
+    const svgRenderer = /createElementNS\s*\(/i.test(js) &&
+      /(?:appendChild|replaceChildren|setAttribute|innerHTML)/i.test(js) && iteratesData;
+    const domChartRenderer = /(?:render|draw|update|build)\w*(?:chart|graph|plot)|(?:chart|graph|plot)\w*(?:render|draw|update|build)/i.test(js) &&
+      /(?:innerHTML|insertAdjacentHTML|appendChild|replaceChildren|createElement)\s*(?:=|\()/i.test(js) && iteratesData;
+    check("chart-implementation", "Chart has a rendering surface and JavaScript implementation",
+      chartSurface && (canvasRenderer || svgRenderer || domChartRenderer));
+  }
 
   const failed = checks.filter(item => !item.passed);
   const feedback = failed.length ? "The generated project failed ASTRA's source-level functionality gate: " +

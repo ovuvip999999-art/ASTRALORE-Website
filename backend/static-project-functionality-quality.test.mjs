@@ -13,7 +13,7 @@ const workingJs = [
   'const addStudent = (student) => { students.push(student); render(); };',
   'const editStudent = (id, changes) => { const index = students.findIndex(student => student.id === id); if(index >= 0) students[index] = {...students[index], ...changes}; render(); };',
   'const deleteStudent = (id) => { const index = students.findIndex(student => student.id === id); if(index >= 0) students.splice(index, 1); render(); };',
-  'const render = () => { const average = students.reduce((sum, student) => sum + student.marks, 0) / Math.max(1, students.length); document.getElementById("average-marks").textContent = average.toFixed(1); document.getElementById("total-students").textContent = students.length; const canvas = document.getElementById("performance-chart"); const chart = canvas.getContext("2d"); };',
+  'const render = () => { const average = students.reduce((sum, student) => sum + student.marks, 0) / Math.max(1, students.length); document.getElementById("average-marks").textContent = average.toFixed(1); document.getElementById("total-students").textContent = students.length; const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, canvas.width, canvas.height); students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks)); };',
   'document.getElementById("add-student-btn").addEventListener("click", () => addStudent({name:"New",marks:0}));',
   'document.getElementById("edit-student-btn").addEventListener("click", () => editStudent(students[0]?.id, {marks:90}));',
   'document.getElementById("delete-student-btn").addEventListener("click", () => deleteStudent(students[0]?.id));',
@@ -45,3 +45,20 @@ test("skips interaction checks for a plain informational document", () => {
 });
 
 // Regression fixture covers the reported inert Add Student control and missing CRUD implementation.
+
+
+test("accepts a data-driven Canvas renderer without chart/canvas variable names", () => {
+  const files = workingFiles.map(file => file.path === "app.js"
+    ? {...file, content: file.content.replace('const chart = canvas.getContext("2d");', 'const ctx = canvas.getContext("2d"); students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));')}
+    : file);
+  const result = auditStaticProjectFunctionality(files, request);
+  assert.equal(result.ok, true, result.feedback);
+});
+
+test("rejects a decorative canvas with no data-driven drawing", () => {
+  const files = workingFiles.map(file => file.path === "app.js"
+    ? {...file, content: file.content.replace('students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));', 'ctx.fillRect(0, 0, 12, 85);')}
+    : file);
+  const result = auditStaticProjectFunctionality(files, request);
+  assert.ok(result.checks.some(item => item.id === "chart-implementation" && !item.passed));
+});
