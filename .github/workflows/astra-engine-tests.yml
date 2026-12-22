@@ -75,6 +75,7 @@ jobs:
           node --check backend/isolated-runner/runner.mjs
           node --check backend/isolated-runner/execute.mjs
           node --check backend/runr-sandbox-client.mjs
+          node --check backend/runr-execution-runner.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -97,6 +98,7 @@ jobs:
             backend/execution-runner-callback.test.mjs \
             backend/isolated-runner/runner.test.mjs \
             backend/runr-sandbox-client.test.mjs \
+            backend/runr-execution-runner.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
