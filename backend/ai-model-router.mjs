@@ -349,7 +349,8 @@ async function invokeNovaV2({ env, model, input, fetchImpl, timeoutMs }) {
     throw error;
   }
   const profile = classifyAstraModelTask(input);
-  endpoint.model = selectAstraNovaModelForTask(env, profile, endpoint.model || model);
+  // Never leak a Cloudflare model ID into Nova when Nova's own model ID is unset.
+  endpoint.model = selectAstraNovaModelForTask(env, profile, endpoint.model || "astra-nova-v2");
   if (providerCircuitOpen(endpoint.provider)) {
     const error = new Error("ASTRA Nova V2 is temporarily unavailable.");
     error.code = "ASTRA_PROVIDER_CIRCUIT_OPEN";
@@ -460,7 +461,7 @@ export function hasAstraModelProvider(env) {
 
 /** Call signature compatible with the existing Workers AI binding. */
 export function runAstraModelCall(env, model, input, options = {}) {
-  return runAstraModel({ env, model, input, provider: options.provider, fetchImpl: options.fetchImpl || fetch, timeoutMs: options.timeoutMs || REQUEST_TIMEOUT_MS });
+  return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch, timeoutMs: options.timeoutMs || REQUEST_TIMEOUT_MS });
 }
 
 /** Safe operational view: never returns endpoint URLs, API keys, or user data. */
@@ -494,7 +495,11 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
       fastConfigured: Boolean(env?.ASTRA_LLM_MODEL_FAST),
       reasoningConfigured: Boolean(env?.ASTRA_LLM_MODEL_REASONING),
       codingConfigured: Boolean(env?.ASTRA_LLM_MODEL_CODE),
-      researchConfigured: Boolean(env?.ASTRA_LLM_MODEL_RESEARCH)
+      researchConfigured: Boolean(env?.ASTRA_LLM_MODEL_RESEARCH),
+      novaFastConfigured: Boolean(env?.ASTRA_NOVA_MODEL_FAST),
+      novaReasoningConfigured: Boolean(env?.ASTRA_NOVA_MODEL_REASONING),
+      novaCodingConfigured: Boolean(env?.ASTRA_NOVA_MODEL_CODE),
+      novaResearchConfigured: Boolean(env?.ASTRA_NOVA_MODEL_RESEARCH)
     },
     providerMode: selectedProvider !== "legacy" ? selectedProvider :
       primaryConfigured || secondaryConfigured ? "private-first" :
