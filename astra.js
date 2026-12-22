@@ -118,6 +118,42 @@
       .replace(/^(\s*)\\#/gm, "$1#");
   }
 
+
+  function createDownloadButton(code, filename, label = "Download file") {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "astra-download-file";
+    button.textContent = label;
+    button.addEventListener("click", () => {
+      const blob = new Blob([code], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      link.rel = "noopener";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      button.textContent = "Downloaded";
+      window.setTimeout(() => { button.textContent = label; }, 1800);
+    });
+    return button;
+  }
+
+  function extractHTMLDocument(text) {
+    const source = normalizeResponse(text);
+    const start = source.search(/<!doctype\\s+html\\b|<html\\b/i);
+    if (start < 0) return null;
+    const endTag = /<\\/html\\s*>/ig;
+    endTag.lastIndex = start;
+    const match = endTag.exec(source);
+    if (!match) return null;
+    const html = source.slice(start, match.index + match[0].length).trim();
+    if (html.length < 80 || !/<body\\b/i.test(html)) return null;
+    return { source: html, filename: "astra-created-website.html" };
+  }
+
   function addCodeBlock(container, code, language) {
     const wrapper = document.createElement("div");
     wrapper.className = "astra-code-block";
@@ -162,6 +198,9 @@
     pre.appendChild(codeElement);
     toolbar.appendChild(languageLabel);
     toolbar.appendChild(copyButton);
+    if (/^(html|htm|xhtml)$/i.test(language || "") || /<!doctype\\s+html|<html\\b/i.test(cleanCode)) {
+      toolbar.appendChild(createDownloadButton(cleanCode, "astra-created-website.html", "Download HTML"));
+    }
     wrapper.appendChild(toolbar);
     wrapper.appendChild(pre);
     container.appendChild(wrapper);
@@ -322,7 +361,22 @@
     content.className = "astra-message-content";
 
     if (who === "bot") {
-      renderAnswer(content, text);
+      const htmlArtifact = extractHTMLDocument(text);
+      if (htmlArtifact) {
+        renderAnswer(content, normalizeResponse(text).replace(htmlArtifact.source, "\\n[HTML file generated — download it below.]\\n"));
+        const artifactPanel = document.createElement("div");
+        artifactPanel.className = "astra-generated-artifact";
+        const title = document.createElement("strong");
+        title.textContent = "HTML FILE READY";
+        const description = document.createElement("p");
+        description.textContent = "Your website source is ready as a standalone HTML file. Download it and open it in your browser.";
+        artifactPanel.appendChild(title);
+        artifactPanel.appendChild(description);
+        artifactPanel.appendChild(createDownloadButton(htmlArtifact.source, htmlArtifact.filename, "Download HTML"));
+        content.appendChild(artifactPanel);
+      } else {
+        renderAnswer(content, text);
+      }
     } else {
       content.textContent = text;
     }
@@ -392,10 +446,6 @@
 
     try {
       const reply = await askAstra(message);
-
-console.log("ASTRA RAW REPLY:", JSON.stringify(reply));
-console.log("ASTRA FIRST LINE:", JSON.stringify(reply.split("\n")[0]));
-console.log("ASTRA FENCE:", getCodeFence(reply.split("\n")[0]));
 
       typing.remove();
       addMessage(reply, "bot");
