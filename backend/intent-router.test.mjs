@@ -66,6 +66,8 @@ test("educational email and internet explanations stay in ordinary chat", () => 
 
 test("how-to questions about connected apps do not trigger account actions", () => {
   assert.equal(classifyAstraIntent("How do I send an email using Gmail?").intent, "chat");
+  assert.equal(classifyAstraIntent("Could you tell me how to send an email using Gmail?").intent, "chat");
+  assert.equal(classifyAstraIntent("Can you explain how an email is transmitted?").intent, "chat");
   assert.equal(classifyAstraIntent("What is a GitHub pull request?").intent, "chat");
 });
 
