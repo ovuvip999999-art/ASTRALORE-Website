@@ -138,7 +138,7 @@
       !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
   }
 
-  async function createStaticWebProjectInChat(message, onStage) {
+  async function createStaticWebProjectInChat(message, onStage, outputMode = "files") {
     const session = await window.ASTRASupabase?.auth?.getSession?.();
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
@@ -158,6 +158,7 @@
       reply: "I've created **" + String(data.artifact.name || "your website") +
         "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
       projectArtifact: {
+        outputMode,
         files: data.artifact.files,
         totalBytes: data.artifact.summary?.totalBytes || 0,
         warnings: data.artifact.warnings || [],
@@ -333,23 +334,31 @@
   function buildAstraProjectPreviewDocument(files) {
     const rows = Array.isArray(files) ? files : [];
     const byPath = new Map(rows.filter(file => file && typeof file.path === "string")
-      .map(file => [file.path.replace(/\\\\/g, "/").replace(/^\\.\\//, ""), String(file.content || "")]));
-    const entry = rows.find(file => /(?:^|\\/)index\\.html?$/i.test(String(file.path || ""))) ||
-      rows.find(file => /\\.html?$/i.test(String(file.path || "")));
+      .map(file => [file.path.replace(/\\/g, "/").replace(/^\.\//, ""), String(file.content || "")]));
+    const entry = rows.find(file => /(?:^|\/)index\.html?$/i.test(String(file.path || ""))) ||
+      rows.find(file => /\.html?$/i.test(String(file.path || "")));
     if (!entry) return "<!doctype html><meta charset=utf-8><p>No HTML entry point was generated.</p>";
-    let html = String(entry.content || "");
-    html = html.replace(/<link\\b([^>]*?)href=(["'])([^"']+\\.css)(?:\\?[^"']*)?\\2([^>]*)>/gi, (tag, before, quote, path, after) => {
-      const css = byPath.get(path.replace(/^\\.\\//, ""));
-      return css === undefined ? "" : "<style>" + css.replace(/<\\/style/gi, "<\\\\/style") + "</style>";
-    });
-    html = html.replace(/<script\\b([^>]*?)src=(["'])([^"']+\\.m?js)(?:\\?[^"']*)?\\2([^>]*)>\\s*<\\/script>/gi, (tag, before, quote, path) => {
-      const js = byPath.get(path.replace(/^\\.\\//, ""));
-      return js === undefined ? "" : "<script>" + js.replace(/<\\/script/gi, "<\\\\/script") + "</script>";
-    });
-    const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:; connect-src \'none\';">';
-    html = html.replace(/<head([^>]*)>/i, "<head$1>" + csp);
-    if (!/<head\\b/i.test(html)) html = csp + html;
-    return html;
+    const parsed = new DOMParser().parseFromString(String(entry.content || ""), "text/html");
+    for (const link of [...parsed.querySelectorAll('link[rel~="stylesheet"][href]')]) {
+      const path = link.getAttribute("href").split(/[?#]/)[0].replace(/^\.\//, "");
+      const css = byPath.get(path);
+      if (css === undefined) { link.remove(); continue; }
+      const style = parsed.createElement("style");
+      style.textContent = css;
+      link.replaceWith(style);
+    }
+    for (const script of [...parsed.querySelectorAll("script[src]")]) {
+      const path = script.getAttribute("src").split(/[?#]/)[0].replace(/^\.\//, "");
+      const js = byPath.get(path);
+      if (js === undefined) { script.remove(); continue; }
+      script.removeAttribute("src");
+      script.textContent = js;
+    }
+    const csp = parsed.createElement("meta");
+    csp.httpEquiv = "Content-Security-Policy";
+    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none';";
+    parsed.head.prepend(csp);
+    return "<!doctype html>" + parsed.documentElement.outerHTML;
   }
 
   function renderProjectArtifactPanel(bubble, data, archiveId) {
@@ -3571,7 +3580,7 @@
       if (!attachmentForSend && isExplicitStaticWebBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your HTML website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
           addWorkStep("builder", "Website files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
