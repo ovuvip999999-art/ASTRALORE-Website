@@ -1460,9 +1460,22 @@
         const py = y(value);
         add("line", { x1: left, y1: py, x2: right, y2: py, stroke: "currentColor", "stroke-opacity": .14, "stroke-dasharray": "3 5" });
         add("text", { x: left - 10, y: py + 4, fill: "currentColor", "font-size": 11, "text-anchor": "end" }, Number(value.toPrecision(3)).toString());
+        if (normalizedType === "scatter") {
+          const xValue = scatterMinX + scatterRangeX * tick / 4;
+          const px = left + (right - left) * tick / 4;
+          add("line", { x1: px, y1: top, x2: px, y2: bottom, stroke: "currentColor", "stroke-opacity": .10, "stroke-dasharray": "3 5" });
+          add("text", { x: px, y: bottom + 22, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, Number(xValue.toPrecision(3)).toString());
+        }
       }
       add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
+      const scatterXValues = normalizedType === "scatter" ? chart.data.map(row => Number(row[xKey])) : [];
+      if (normalizedType === "scatter" && !scatterXValues.every(Number.isFinite)) return false;
+      const scatterMinX = normalizedType === "scatter" ? Math.min(...scatterXValues) : 0;
+      const scatterRangeX = normalizedType === "scatter" ? (Math.max(...scatterXValues) - scatterMinX || 1) : 1;
       const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
+      const pointX = (row, index) => normalizedType === "scatter"
+        ? left + (Number(row[xKey]) - scatterMinX) / scatterRangeX * (right - left)
+        : x(index);
       const groupWidth = (right - left) / chart.data.length;
       if (normalizedType === "bar") {
         chart.data.forEach((row, index) => series.forEach((item, seriesIndex) => {
@@ -1472,12 +1485,12 @@
         }));
       } else {
         series.forEach((item, seriesIndex) => {
-          const points = chart.data.map((row, index) => [x(index), y(Number(row[item.dataKey]))]);
+          const points = chart.data.map((row, index) => [pointX(row, index), y(Number(row[item.dataKey]))]);
           if (normalizedType === "line") add("polyline", { points: points.map(point => point.join(",")).join(" "), fill: "none", stroke: palette[seriesIndex % palette.length], "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
           points.forEach(([px, py]) => add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 }));
         });
       }
-      chart.data.forEach((row, index) => {
+      if (normalizedType !== "scatter") chart.data.forEach((row, index) => {
         if (chart.data.length > 18 && index % Math.ceil(chart.data.length / 12) !== 0 && index !== chart.data.length - 1) return;
         const label = String(row[xKey] ?? "");
         add("text", { x: x(index), y: bottom + 23, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
