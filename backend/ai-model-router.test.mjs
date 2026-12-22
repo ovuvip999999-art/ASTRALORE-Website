@@ -183,6 +183,43 @@ test("streams private endpoint responses without buffering", async () => {
   assert.match(text, /hello/);
 });
 
+test("streaming request timeout ends when response headers arrive, not when generation finishes", async () => {
+  let capturedSignal;
+  const stream = new ReadableStream({
+    start(controller) {
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"still streaming"}}]}\n\n'));
+      controller.close();
+    }
+  });
+  const result = await runAstraModelCall({
+    ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "server-secret"
+  }, "@cf/google/gemma-4-26b-a4b-it", {
+    messages, stream: true, max_tokens: 64
+  }, {
+    timeoutMs: 5,
+    fetchImpl: async (_url, options) => {
+      capturedSignal = options.signal;
+      return new Response(stream, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  await new Promise(resolve => setTimeout(resolve, 20));
+  assert.equal(capturedSignal.aborted, false);
+  assert.match(await new Response(result).text(), /still streaming/);
+});
+
+test("private endpoint connection timeout still aborts a request that never returns headers", async () => {
+  await assert.rejects(runAstraModelCall({
+    ASTRA_LLM_API_URL: "https://models.example.test/v1/chat/completions",
+    ASTRA_LLM_API_KEY: "server-secret"
+  }, "@cf/google/gemma-4-26b-a4b-it", { messages, stream: true }, {
+    timeoutMs: 5,
+    fetchImpl: async (_url, options) => new Promise((_resolve, reject) => {
+      options.signal.addEventListener("abort", () => reject(new Error("aborted")), { once: true });
+    })
+  }), error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED");
+});
+
 test("fails over to the secondary endpoint when the primary cannot start a stream", async () => {
   const calls = [];
   const stream = new ReadableStream({
