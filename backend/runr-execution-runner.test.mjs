@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { createRunrRunnerServer, executeRunrRunnerJob, validateRunrRunnerJob } from "./runr-execution-runner.mjs";
+import { collectRunrWorkspace, createRunrRunnerServer, executeRunrRunnerJob, validateRunrRunnerJob } from "./runr-execution-runner.mjs";
 
 const jobId = "22222222-2222-4222-8222-222222222222";
 const userId = "11111111-1111-4111-8111-111111111111";
@@ -149,4 +149,53 @@ test("RunR runner HTTP admission authenticates jobs and enforces concurrency", a
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test("RunR output collector rejects traversal directories before following them", async () => {
+  const client = {
+    listFiles: async () => ({ entries: [{ type: "dir", path: "/workspace/../../outside" }] }),
+    readFile: async () => { throw new Error("Must not read an unsafe path"); }
+  };
+  await assert.rejects(
+    () => collectRunrWorkspace(client, sandboxId),
+    error => error.code === "OUTPUT_PATH_REJECTED"
+  );
+});
+
+test("RunR output collector rejects symlinks and validates regular-file digests", async () => {
+  const symlinkClient = {
+    listFiles: async () => ({ entries: [{ type: "symlink", path: "/workspace/out-link" }] }),
+    readFile: async () => { throw new Error("Symlinks must never be read"); }
+  };
+  await assert.rejects(
+    () => collectRunrWorkspace(symlinkClient, sandboxId),
+    error => error.code === "OUTPUT_PATH_REJECTED"
+  );
+
+  const bytes = Buffer.from("<h1>ok</h1>");
+  const client = {
+    listFiles: async (_id, path) => path === "/workspace"
+      ? { entries: [{ type: "dir", path: "/workspace/dist" }] }
+      : { entries: [{ type: "file", path: "/workspace/dist/index.html" }] },
+    readFile: async () => ({ size: bytes.length, content_base64: bytes.toString("base64") })
+  };
+  const files = await collectRunrWorkspace(client, sandboxId);
+  assert.equal(files.length, 1);
+  assert.equal(files[0].path, "dist/index.html");
+  assert.deepEqual(files[0].bytes, bytes);
+});
+
+test("RunR output collector rejects duplicate case-colliding output paths", async () => {
+  const bytes = Buffer.from("x");
+  const client = {
+    listFiles: async () => ({ entries: [
+      { type: "file", path: "/workspace/Readme.md" },
+      { type: "file", path: "/workspace/README.md" }
+    ] }),
+    readFile: async () => ({ size: bytes.length, content_base64: bytes.toString("base64") })
+  };
+  await assert.rejects(
+    () => collectRunrWorkspace(client, sandboxId),
+    error => error.code === "OUTPUT_PATH_REJECTED"
+  );
 });
