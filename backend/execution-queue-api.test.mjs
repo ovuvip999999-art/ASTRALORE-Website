@@ -129,3 +129,41 @@ test("rejects malformed request JSON",async()=>{
  const response=await handleAstraExecutionQueueRequest({request,env:{...env,ASTRA_EXECUTION_RUNNER_READY:"true"},user});
  assert.equal(response.status,400);
 });
+
+test("automatically provisions a RunR tenant before uploading an explicitly approved build",async()=>{
+ const calls=[];
+ const runrEnv={...env,ASTRA_EXECUTION_RUNNER_READY:"true",ASTRA_EXECUTION_PROVIDER:"runr",
+  ASTRA_RUNR_API_URL:"https://runr.example.com",ASTRA_RUNR_API_KEY:"runr-platform-api-key-long-enough-for-tests",
+  ASTRA_RUNR_REGION_ID:"region-dev",ASTRA_RUNR_REGION_CPU_QUOTA_M:"500",ASTRA_RUNR_REGION_MEMORY_QUOTA_MB:"512",
+  ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH:"3600"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Build this Node.js project",taskType:"build",files:nodeProjectFiles,idempotencyKey:"runr-build-request-0001"
+ }),env:runrEnv,user,fetchImpl:async(url,options={})=>{
+  calls.push({url:String(url),options});
+  const target=new URL(String(url));
+  if(target.hostname==="dev.supabase.co"&&target.pathname.endsWith("/astra_runr_tenant_map")&&options.method==="POST")
+   return json([{user_id:user.id,runr_tenant_id:"pending_11111111111141118111111111111111",status:"provisioning",tenant_slug:"astra-u-11111111111141118111111111111111",provisioning_token:JSON.parse(options.body).provisioning_token}],201);
+  if(target.hostname==="dev.supabase.co"&&target.pathname.includes("/storage/v1/object/astra-execution-sources/"))return json({});
+  if(target.hostname==="dev.supabase.co"&&target.pathname.endsWith("/rest/v1/astra_execution_artifacts")&&options.method==="POST"){
+   const row=JSON.parse(options.body)[0];return json([{id:row.id}],201);
+  }
+  if(target.hostname==="dev.supabase.co"&&target.pathname.endsWith("/rpc/astra_enqueue_execution_job"))
+   return json({id:"22222222-2222-4222-8222-222222222222",status:"queued",task_type:"build",created_at:"2026-12-22T00:00:00Z"});
+  if(target.hostname==="dev.supabase.co"&&target.pathname.endsWith("/astra_runr_tenant_map")&&options.method==="PATCH")
+   return json([{status:"active",runr_tenant_id:"runr-tenant-123"}]);
+  if(target.hostname==="runr.example.com"&&target.pathname==="/api/tenants"&&options.method==="GET")return json([]);
+  if(target.hostname==="runr.example.com"&&target.pathname==="/api/tenants"&&options.method==="POST")
+   return json({tenant:{id:"runr-tenant-123",slug:JSON.parse(options.body).slug}},201);
+  if(target.hostname==="runr.example.com"&&target.pathname==="/api/tenants/runr-tenant-123/regions"&&options.method==="GET")return json([]);
+  if(target.hostname==="runr.example.com"&&target.pathname==="/api/tenants/runr-tenant-123/regions"&&options.method==="POST")return json({region_id:"region-dev"},201);
+  if(target.hostname==="runr.example.com"&&target.pathname==="/api/sandbox-quotas/runr-tenant-123"&&options.method==="PUT")return json(JSON.parse(options.body));
+  throw new Error("Unexpected request "+url);
+ }});
+ const data=await response.json();
+ assert.equal(response.status,202);assert.equal(data.ok,true);
+ const runrCreate=calls.find(c=>c.url==="https://runr.example.com/api/tenants"&&c.options.method==="POST");
+ assert.ok(runrCreate);
+ const uploadIndex=calls.findIndex(c=>c.url.includes("/storage/v1/object/astra-execution-sources/"));
+ const createIndex=calls.findIndex(c=>c.url==="https://runr.example.com/api/tenants"&&c.options.method==="POST");
+ assert.ok(uploadIndex>createIndex,"source upload must happen only after tenant provisioning");
+});
