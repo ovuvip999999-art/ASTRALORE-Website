@@ -58,12 +58,18 @@ function readEndpoint(env, prefix, label) {
     model: typeof env?.[prefix + "_MODEL"] === "string" && env[prefix + "_MODEL"].trim()
       ? env[prefix + "_MODEL"].trim()
       : null,
-    provider: prefix === "ASTRA_LLM" ? "astra-primary-private" : "astra-secondary-private"
+    provider: prefix === "ASTRA_LLM" ? "astra-primary-private" :
+      prefix === "ASTRA_LLM_FALLBACK" ? "astra-secondary-private" :
+      prefix === "ASTRA_NOVA" ? "astra-nova-v2" : "astra-private"
   };
 }
 
 function buildRequestBody(input, model) {
+  // Preserve the complete ASTRA generation contract. Provider-specific fields
+  // such as response_format, tools, tool_choice, modalities and chat_template_kwargs
+  // must not disappear merely because Nova uses an OpenAI-compatible endpoint.
   return {
+    ...(input && typeof input === "object" && !Array.isArray(input) ? input : {}),
     model,
     messages: Array.isArray(input?.messages) ? input.messages : [],
     max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
@@ -211,7 +217,9 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
     error.status = 502;
     throw error;
   }
-  return { response: content, provider: endpoint.provider, model: payload?.model || body.model };
+  // Keep the provider's structured response (tool calls, usage, finish reason,
+  // and other supported metadata) while exposing the legacy ASTRA response field.
+  return { ...payload, response: content, provider: endpoint.provider, model: payload?.model || body.model };
 }
 
 /**
@@ -220,7 +228,7 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
  * endpoint can fail over the primary. Workers AI is used only when explicitly
  * enabled as a fallback, or when no private endpoint is configured (legacy dev).
  */
-export async function runAstraModel({
+async function runAstraLegacyModel({
   env,
   model = DEFAULT_CLOUDFLARE_MODEL,
   input,
@@ -290,17 +298,168 @@ export async function runAstraModel({
   throw error;
 }
 
+
+function configuredModelProvider(env) {
+  const value = typeof env?.ASTRA_MODEL_PROVIDER === "string"
+    ? env.ASTRA_MODEL_PROVIDER.trim().toLowerCase()
+    : "";
+  if (!value || value === "legacy") return "legacy";
+  if (value === "cloudflare-workers-ai" || value === "workers-ai") return "cloudflare-workers-ai";
+  if (value === "nova-v2" || value === "astra-nova-v2") return "nova-v2";
+  const error = new Error("ASTRA_MODEL_PROVIDER must be legacy, cloudflare-workers-ai, or nova-v2.");
+  error.code = "ASTRA_MODEL_PROVIDER_INVALID";
+  error.status = 500;
+  throw error;
+}
+
+function configuredFallbackProvider(env, selectedProvider) {
+  const value = typeof env?.ASTRA_MODEL_FALLBACK_PROVIDER === "string"
+    ? env.ASTRA_MODEL_FALLBACK_PROVIDER.trim().toLowerCase()
+    : "";
+  if (!value) return null;
+  const normalized = value === "workers-ai" ? "cloudflare-workers-ai" :
+    value === "astra-nova-v2" ? "nova-v2" : value;
+  if (!["cloudflare-workers-ai", "nova-v2"].includes(normalized) || normalized === selectedProvider) {
+    const error = new Error("ASTRA_MODEL_FALLBACK_PROVIDER must name the other configured model provider.");
+    error.code = "ASTRA_MODEL_FALLBACK_INVALID";
+    error.status = 500;
+    throw error;
+  }
+  return normalized;
+}
+
+export function selectAstraNovaModelForTask(env, profile, defaultModel = "astra-nova-v2") {
+  const key = profile?.task === "research" ? "ASTRA_NOVA_MODEL_RESEARCH" :
+    profile?.task === "coding" ? "ASTRA_NOVA_MODEL_CODE" :
+    profile?.task === "reasoning" ? "ASTRA_NOVA_MODEL_REASONING" :
+    profile?.task === "fast" ? "ASTRA_NOVA_MODEL_FAST" : "";
+  const configured = key && typeof env?.[key] === "string" ? env[key].trim() : "";
+  return configured || (typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim()
+    ? env.ASTRA_NOVA_MODEL.trim()
+    : defaultModel);
+}
+
+async function invokeNovaV2({ env, model, input, fetchImpl, timeoutMs }) {
+  const endpoint = readEndpoint(env, "ASTRA_NOVA", "ASTRA Nova V2");
+  if (!endpoint) {
+    const error = new Error("ASTRA Nova V2 is not configured. Set ASTRA_NOVA_API_URL and ASTRA_NOVA_API_KEY on the preview Worker.");
+    error.code = "ASTRA_NOVA_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+  const profile = classifyAstraModelTask(input);
+  endpoint.model = selectAstraNovaModelForTask(env, profile, endpoint.model || model);
+  if (providerCircuitOpen(endpoint.provider)) {
+    const error = new Error("ASTRA Nova V2 is temporarily unavailable.");
+    error.code = "ASTRA_PROVIDER_CIRCUIT_OPEN";
+    error.status = 503;
+    throw error;
+  }
+  try {
+    const result = await callPrivateEndpoint(endpoint, input, endpoint.model, fetchImpl, timeoutMs);
+    recordProviderSuccess(endpoint.provider);
+    return result;
+  } catch (error) {
+    recordProviderFailure(endpoint.provider, error);
+    throw error;
+  }
+}
+
+async function invokeWorkersAi({ env, model, input }) {
+  if (typeof env?.AI?.run !== "function") {
+    const error = new Error("Cloudflare Workers AI is not configured on this Worker.");
+    error.code = "WORKERS_AI_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+  try {
+    const result = await env.AI.run(model, input);
+    if (input?.stream === true) return result;
+    return { ...result, provider: "cloudflare-workers-ai", model };
+  } catch (error) {
+    const failure = workersAiProviderFailure(error, model);
+    const normalized = new Error("Cloudflare Workers AI request failed (" + failure.code + ").");
+    normalized.code = failure.code;
+    normalized.status = failure.status || 503;
+    normalized.providerFailure = failure;
+    throw normalized;
+  }
+}
+
+/**
+ * Explicit two-model route. The legacy route remains the default until an
+ * operator opts into a named provider, so existing preview/production behavior
+ * is unchanged. Fallback is opt-in and can occur only before a stream is returned.
+ */
+export async function runAstraModel(args) {
+  const env = args?.env;
+  const selectedProvider = configuredModelProvider(env);
+  if (selectedProvider === "legacy") return runAstraLegacyModel(args);
+
+  const model = args?.model || DEFAULT_CLOUDFLARE_MODEL;
+  const input = args?.input || {};
+  const fetchImpl = args?.fetchImpl || fetch;
+  const timeoutMs = args?.timeoutMs || REQUEST_TIMEOUT_MS;
+  const profile = classifyAstraModelTask(input);
+  const workersModel = selectAstraModelForTask(env, profile, model);
+  const fallbackProvider = configuredFallbackProvider(env, selectedProvider);
+  const errors = [];
+
+  const invoke = provider => provider === "nova-v2"
+    ? invokeNovaV2({ env, model, input, fetchImpl, timeoutMs })
+    : invokeWorkersAi({ env, model: workersModel, input });
+
+  try {
+    return await invoke(selectedProvider);
+  } catch (error) {
+    errors.push(selectedProvider === "cloudflare-workers-ai"
+      ? (error.providerFailure || workersAiProviderFailure(error, workersModel))
+      : {
+          provider: "astra-nova-v2",
+          code: error?.code || "ASTRA_NOVA_PROVIDER_ERROR",
+          status: Number.isInteger(error?.status) ? error.status : 503
+        });
+  }
+
+  if (fallbackProvider) {
+    try {
+      return await invoke(fallbackProvider);
+    } catch (error) {
+      errors.push(fallbackProvider === "cloudflare-workers-ai"
+        ? (error.providerFailure || workersAiProviderFailure(error, workersModel))
+        : {
+            provider: "astra-nova-v2",
+            code: error?.code || "ASTRA_NOVA_PROVIDER_ERROR",
+            status: Number.isInteger(error?.status) ? error.status : 503
+          });
+    }
+  }
+
+  const summary = errors.map(item => {
+    const provider = String(item.provider || "unknown").replace(/[^A-Z0-9_-]/gi, "").slice(0, 80);
+    const code = String(item.code || "UNKNOWN").replace(/[^A-Z0-9_-]/gi, "").slice(0, 80);
+    const status = Number.isInteger(item.status) ? item.status : "unknown";
+    return provider + " code=" + code + " status=" + status;
+  }).join("; ");
+  const error = new Error("Configured ASTRA model provider failed (" + summary + ").");
+  error.code = "ASTRA_ALL_MODEL_PROVIDERS_FAILED";
+  error.status = 503;
+  error.providerErrors = errors;
+  throw error;
+}
+
 export function hasAstraModelProvider(env) {
   return Boolean(
     (typeof env?.ASTRA_LLM_API_URL === "string" && env.ASTRA_LLM_API_URL.trim()) ||
     (typeof env?.ASTRA_LLM_FALLBACK_API_URL === "string" && env.ASTRA_LLM_FALLBACK_API_URL.trim()) ||
+    (typeof env?.ASTRA_NOVA_API_URL === "string" && env.ASTRA_NOVA_API_URL.trim()) ||
     typeof env?.AI?.run === "function"
   );
 }
 
 /** Call signature compatible with the existing Workers AI binding. */
 export function runAstraModelCall(env, model, input, options = {}) {
-  return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch, timeoutMs: options.timeoutMs || REQUEST_TIMEOUT_MS });
+  return runAstraModel({ env, model, input, provider: options.provider, fetchImpl: options.fetchImpl || fetch, timeoutMs: options.timeoutMs || REQUEST_TIMEOUT_MS });
 }
 
 /** Safe operational view: never returns endpoint URLs, API keys, or user data. */
@@ -308,6 +467,8 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
   const primaryConfigured = Boolean(env?.ASTRA_LLM_API_URL);
   const secondaryConfigured = Boolean(env?.ASTRA_LLM_FALLBACK_API_URL);
   const workersConfigured = typeof env?.AI?.run === "function";
+  const novaConfigured = Boolean(env?.ASTRA_NOVA_API_URL);
+  const selectedProvider = configuredModelProvider(env);
   const circuitStatus = provider => {
     const state = providerCircuits.get(provider);
     const remainingMs = Math.max(0, Number(state?.openUntil || 0) - now);
@@ -322,6 +483,10 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     secondary: secondaryConfigured ? "configured" : "not-configured",
     secondaryCircuit: circuitStatus("astra-secondary-private"),
     workersAi: workersConfigured ? "configured" : "not-configured",
+    novaV2: novaConfigured ? "configured" : "not-configured",
+    novaV2Circuit: circuitStatus("astra-nova-v2"),
+    selectedProvider,
+    fallbackProvider: env?.ASTRA_MODEL_FALLBACK_PROVIDER || null,
     workersAiFallbackEnabled: env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
       env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true",
     modelRouting: {
@@ -330,7 +495,9 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
       codingConfigured: Boolean(env?.ASTRA_LLM_MODEL_CODE),
       researchConfigured: Boolean(env?.ASTRA_LLM_MODEL_RESEARCH)
     },
-    providerMode: primaryConfigured || secondaryConfigured ? "private-first" : workersConfigured ? "development-fallback" : "unconfigured"
+    providerMode: selectedProvider !== "legacy" ? selectedProvider :
+      primaryConfigured || secondaryConfigured ? "private-first" :
+      workersConfigured ? "development-fallback" : "unconfigured"
   };
 }
 
@@ -371,7 +538,8 @@ export function selectAstraModelForTask(env, profile, defaultModel = DEFAULT_CLO
 export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeoutMs = 3500 } = {}) {
   const entries = [
     ["primary", env?.ASTRA_LLM_API_URL],
-    ["secondary", env?.ASTRA_LLM_FALLBACK_API_URL]
+    ["secondary", env?.ASTRA_LLM_FALLBACK_API_URL],
+    ["novaV2", env?.ASTRA_NOVA_API_URL]
   ];
   const results = {};
   for (const [name, raw] of entries) {
