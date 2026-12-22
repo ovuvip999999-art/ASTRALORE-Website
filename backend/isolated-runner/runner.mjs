@@ -5,12 +5,13 @@ import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { validateNodeProjectFiles } from "../node-project-service.mjs";
+import { createRunnerLaunchSpec, RUNNER_RUNTIME_LIMITS } from "../runner-runtime-contract.mjs";
 
 const MAX_BODY = 12_000;
 const MAX_ARTIFACT = 300_000;
 const MAX_LOG = 48_000;
 const MAX_OUTPUT = 5 * 1024 * 1024;
-const JOB_TIMEOUT_MS = 300_000;
+const JOB_TIMEOUT_MS = RUNNER_RUNTIME_LIMITS.executionSeconds * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA = /^[a-f0-9]{64}$/;
 const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))(?!.*[\\:*?"<>|])(?:[A-Za-z0-9_.@+-]+\/)*[A-Za-z0-9_.@+-]+$/;
@@ -69,16 +70,17 @@ export function buildDockerArgs({ workspace, image, taskType, jobId }) {
   if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/")) {
     throw new TypeError("Runner requires a digest-pinned image and a private temporary workspace.");
   }
+  const launch = createRunnerLaunchSpec(taskType);
   return [
     "run", "--pull=never", "--name", "astra-job-" + jobId, "--stop-timeout=1", "--runtime=runsc", "--network=none", "--read-only",
-    "--memory=512m", "--memory-swap=512m", "--cpus=1", "--pids-limit=64",
+    "--memory=" + launch.memoryMiB + "m", "--memory-swap=" + launch.memoryMiB + "m", "--cpus=" + launch.cpuCount, "--pids-limit=" + launch.processLimit,
     "--user=10001:10001", "--cap-drop=ALL", "--security-opt=no-new-privileges",
-    "--ulimit=nofile=256:256", "--ulimit=nproc=64:64", "--ulimit=fsize=5242880:5242880",
+    "--ulimit=nofile=256:256", "--ulimit=nproc=" + launch.processLimit + ":" + launch.processLimit, "--ulimit=fsize=" + RUNNER_RUNTIME_LIMITS.maxOutputBytes + ":" + RUNNER_RUNTIME_LIMITS.maxOutputBytes,
     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001",
     "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
     "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
     "--tmpfs", "/output:rw,nosuid,nodev,size=8m,uid=10001,gid=10001",
-    "--workdir", "/workspace", image, "node", "/opt/astra-runner/execute.mjs", taskType
+    "--workdir", launch.cwd, image, "node", "/opt/astra-runner/execute.mjs", launch.taskType
   ];
 }
 async function fetchArtifact(job, fetchImpl) {

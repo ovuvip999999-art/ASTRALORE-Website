@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createRunrSandboxClient, isRunrExecutionConfigured, resolveAstraRunrTenantId } from "./runr-sandbox-client.mjs";
+import { ASTRA_RUNR_SANDBOX_DEFAULTS, createRunrSandboxClient, isRunrExecutionConfigured, resolveAstraRunrTenantId } from "./runr-sandbox-client.mjs";
+import { RUNNER_RUNTIME_LIMITS } from "./runner-runtime-contract.mjs";
 
 const env = {
   ASTRA_RUNR_API_URL: "https://runr.example.com",
@@ -29,7 +30,10 @@ test("RunR client scopes every request to a trusted tenant and uses the document
   assert.equal(body.network, "none");
   assert.equal(body.read_only_root, true);
   assert.equal(body.sandbox_class, "auto");
-  assert.equal(body.pids_limit, 64);
+  assert.equal(body.pids_limit, RUNNER_RUNTIME_LIMITS.processLimit);
+  assert.equal(body.memory, RUNNER_RUNTIME_LIMITS.memoryMiB);
+  assert.equal(body.cpu, "500m");
+  assert.equal(ASTRA_RUNR_SANDBOX_DEFAULTS.memory, RUNNER_RUNTIME_LIMITS.memoryMiB);
 });
 
 test("RunR client permits bounded execution and file operations only in /workspace", async () => {
