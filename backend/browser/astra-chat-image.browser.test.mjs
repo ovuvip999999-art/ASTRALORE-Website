@@ -381,11 +381,12 @@ test("ASTRA renders validated native chart blocks in chat without exposing chart
     assert.equal(await page.locator(".astra-code-block").count(), 0);
     assert.equal(await page.locator(".astra-data-chart").count(), 5);
     assert.equal(await page.locator(".astra-data-chart svg").count(), 5);
-    const barChart = page.locator(".astra-data-chart svg").nth(1);
-    const barChartText = await barChart.locator("text").allInnerTexts();
-    assert.ok(barChartText.includes("12"), "bar chart should print the first exact value");
-    assert.ok(barChartText.includes("18"), "bar chart should print the second exact value");
-    assert.ok(barChartText.includes("A") && barChartText.includes("B"), "bar chart should label its categories");
+    const barChart = page.locator('.astra-data-chart svg[aria-label="Category comparison"]');
+    assert.equal(await barChart.count(), 1, "category comparison chart should be rendered exactly once");
+    const barChartText = await barChart.locator("text").allTextContents();
+    assert.ok(barChartText.some(value => value.trim() === "12"), "bar chart should print the first exact value");
+    assert.ok(barChartText.some(value => value.trim() === "18"), "bar chart should print the second exact value");
+    assert.ok(barChartText.some(value => value.trim() === "A") && barChartText.some(value => value.trim() === "B"), "bar chart should label its categories");
     assert.ok((await barChart.locator("rect").count()) >= 2, "bar chart should render visible bars");
     assert.equal(submittedBody.message, prompt);
   } finally {
