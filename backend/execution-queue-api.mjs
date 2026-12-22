@@ -157,7 +157,8 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
   }
   if(path==="/agent/execution-jobs"&&request.method==="GET"){
    const raw=Number(url.searchParams.get("limit")||20),limit=Number.isInteger(raw)?Math.max(1,Math.min(50,raw)):20;
-   const jobs=await listJobs(env,user.id,null,limit,fetchImpl);\n   return json({jobs:jobs.map(job=>({...job,queueMessage:executionQueueMessage(job)}))});
+   const jobs=await listJobs(env,user.id,null,limit,fetchImpl);
+   return json({jobs:jobs.map(job=>({...job,queueMessage:executionQueueMessage(job)}))});
   }
   const match=path.match(/^\/agent\/execution-jobs\/([0-9a-f-]{36})$/i);
   if(match&&request.method==="GET"){
