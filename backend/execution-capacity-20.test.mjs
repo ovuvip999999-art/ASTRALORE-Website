@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migrationUrl = new URL("./migrations/20261222070000_astra_execution_capacity_20.sql", import.meta.url);
+const migrationUrl = new URL("./migrations/20261222065938_astra_execution_capacity_20.sql", import.meta.url);
 const architectureUrl = new URL("./ASTRA-DISTRIBUTED-EXECUTION-ARCHITECTURE.md", import.meta.url);
 
 test("20-job capacity migration updates the default and existing development capacity row", async () => {
