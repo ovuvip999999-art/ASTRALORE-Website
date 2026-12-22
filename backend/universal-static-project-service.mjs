@@ -1,13 +1,12 @@
+import { extractFirstJsonObject } from "./json-extraction.mjs";
 import { createUniversalCreationPipeline } from "./universal-creation-pipeline.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 
 function parseModelJson(value) {
-  const raw = typeof value === "string" ? value : "";
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The project planner did not return a structured plan.");
-  return JSON.parse(raw.slice(start, end + 1));
+  const parsed = extractFirstJsonObject(typeof value === "string" ? value : "");
+  if (!parsed) throw new Error("The project planner did not return a complete valid JSON plan.");
+  return parsed;
 }
 
 /**
@@ -50,14 +49,23 @@ export async function createStaticProjectArtifact({
           lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : ""
         ].filter(Boolean).join("\n\n");
         const response = await generatePlan({ request: plannerRequest, tools: [] });
-        const plan = parseModelJson(response);
-        const steps = Array.isArray(plan.steps) ? plan.steps : [];
-        const kinds = steps.map(item => item?.kind);
-        if (steps.some(item => item?.kind === "tool") ||
-            kinds.filter(kind => kind === "write_files").length !== 1 ||
-            kinds.filter(kind => kind === "build").length !== 1 ||
-            kinds.filter(kind => kind === "test").length !== 1) {
-          throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+        let plan;
+        let steps;
+        try {
+          plan = parseModelJson(response);
+          steps = Array.isArray(plan.steps) ? plan.steps : [];
+          const kinds = steps.map(item => item?.kind);
+          if (steps.some(item => item?.kind === "tool") ||
+              kinds.filter(kind => kind === "write_files").length !== 1 ||
+              kinds.filter(kind => kind === "build").length !== 1 ||
+              kinds.filter(kind => kind === "test").length !== 1) {
+            throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+          }
+        } catch (error) {
+          lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
+            String(error?.message || error).slice(0, 220);
+          if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after one automatic manifest repair: " + lastSafetyError);
+          continue;
         }
         try {
           const writeStep = steps.find(item => item?.kind === "write_files");
