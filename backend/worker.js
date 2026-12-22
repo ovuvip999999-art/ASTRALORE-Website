@@ -1,4 +1,14 @@
 import { buildDocumentChunks } from "./document-utils.js";
+import { extractFirstJsonObject } from "./json-extraction.mjs";
+import {
+  ASTRA_RESPONSE_COMPLETION_MARKER,
+  ASTRA_STREAM_IDLE_TIMEOUT_MS,
+  ASTRA_STREAM_HEARTBEAT_INTERVAL_MS,
+  buildAstraResponseBaseMessages,
+  buildAstraResponseContinuationMessages,
+  getAstraResponsePassLimit,
+  parseAstraResponsePass
+} from "./response-streaming.mjs";
 import { ensureNativeComparisonChart, isDocumentRelevantToQuestion } from "./response-output-enforcer.mjs";
 import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
@@ -176,6 +186,16 @@ ANSWER PRESENTATION ENGINE — UNIVERSAL BALANCED LAYOUT
 - Use headings only when they improve navigation. Keep answers readable on narrow screens; avoid excessively wide tables and equations.
 - Use emoji and visual reactions sparingly when appropriate. Never use GIFs or stickers in serious or sensitive contexts.
 - For multi-part questions, structure the answer around the requested deliverables and put the direct answer first.
+
+
+AUTOMATIC VISUAL SELECTION — APPLY WITHOUT MAKING THE USER ASK
+- Infer when a visual materially improves the answer. Do not wait for the user to say "make a chart", "draw a diagram", or "create a table".
+- For a process with at least four meaningful stages and a decision, failure, or exception branch, include a concise Mermaid flowchart as well as a clear explanation. Use the actual stages and branches from the request.
+- For four or more dated milestones, use a chronological timeline or a left-to-right Mermaid flowchart when it improves understanding.
+- For supplied labeled numeric data that the user asks to compare or analyse, include a native astra-chart visualization when it materially clarifies the result. Include all relevant supplied values exactly once. A comparison table may accompany the chart when there are multiple attributes.
+- When a mathematical function is supplied and the user asks about its trajectory, roots, maximum/minimum, or behavior over an interval, include a graph with a sensible domain derived from the problem. For physical motion, respect physical constraints such as non-negative time and the return-to-ground point.
+- Never expose chart-specification JSON as ordinary prose or as a generic json code block. Put chart specifications only inside a fenced astra-chart block. If a valid chart specification is available, use that block so the interface can render it.
+- Do not add charts or diagrams when they would be misleading, redundant, or explicitly declined by the user.
 
 IDENTITY AND PERSONALITY
 - Your name is ASTRA. Your visual identity and home are ASTRALORE's cosmic universe.
@@ -1347,11 +1367,13 @@ export default {
             })
           });
           const raw = extractReply(generated).trim();
-          const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
-          if (first < 0 || last <= first) throw new Error("The file generator did not return a complete JSON manifest.");
-          let manifest;
-          try { manifest = JSON.parse(raw.slice(first, last + 1)); }
-          catch { throw new Error("The file generator returned invalid JSON."); }
+          const manifest = extractFirstJsonObject(raw);
+          if (!manifest || !Array.isArray(manifest.files)) {
+            lastGenerationError = new Error("The file generator returned an incomplete or invalid JSON manifest.");
+            repairFeedback = lastGenerationError.message + " Return one complete, compact JSON object with a name and files array; keep source files concise and fully closed.";
+            if (attempt < 2) continue;
+            throw lastGenerationError;
+          }
           try {
             artifact = await artifactService.create({ request: artifactRequest, files: manifest.files });
             artifactName = String(manifest.name || "astra-local-artifact").slice(0, 80);
@@ -1359,8 +1381,8 @@ export default {
           } catch (error) {
             lastGenerationError = error;
             const detail = String(error?.message || error || "Artifact validation failed.");
-            if (!/HTML contains inline executable code|SVG contains active or remote content/i.test(detail) || attempt === 2) throw error;
-            repairFeedback = detail.slice(0, 300);
+            if (attempt === 2) throw error;
+            repairFeedback = detail.slice(0, 500) + " Regenerate a complete valid manifest and correct every validation issue.";
           }
         }
         if (!artifact) throw lastGenerationError || new Error("ASTRA could not generate a valid downloadable artifact.");
@@ -1467,13 +1489,8 @@ export default {
                     throw stageFailure(stage, failure.code, failure.message);
                   }
                   const raw = extractReply(planned);
-                  const first = raw.indexOf("{");
-                  const last = raw.lastIndexOf("}");
-                  if (first >= 0 && last > first) {
-                    try { parsed = JSON.parse(raw.slice(first, last + 1)); }
-                    catch { /* retry this bounded stage once */ }
-                  }
-                  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+                  parsed = extractFirstJsonObject(raw);
+                  if (parsed) return parsed;
                 }
                 throw stageFailure(stage, "INVALID_STAGE_JSON", "The AI response was not complete valid JSON after one retry.");
               };
@@ -1655,11 +1672,8 @@ export default {
             })
           });
           const raw = extractReply(generated).trim();
-          const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
-          if (first < 0 || last <= first) throw new Error("The Node project generator did not return a complete JSON manifest.");
-          let manifest;
-          try { manifest = JSON.parse(raw.slice(first, last + 1)); }
-          catch { throw new Error("The Node project generator returned invalid JSON."); }
+          const manifest = extractFirstJsonObject(raw);
+          if (!manifest) throw new Error("The Node project generator returned an incomplete or invalid JSON manifest.");
           const validated = validateNodeProjectFiles(manifest);
           if (!validated.ok) {
             const error = new Error(validated.error);
