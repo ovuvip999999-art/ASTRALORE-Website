@@ -281,3 +281,18 @@ export function createRunrRunnerServer(env, dependencies = {}) {
     });
   });
 }
+
+
+if (process.env.ASTRA_RUNR_RUNNER_AUTOSTART === "true") {
+  for (const key of ["ASTRA_RUNNER_TOKEN", "ASTRA_CALLBACK_HOSTS", "ASTRA_RUNR_API_URL", "ASTRA_RUNR_API_KEY"]) {
+    if (!process.env[key]) throw new Error("Missing required RunR runner setting: " + key);
+  }
+  if (!/^https:\/\//i.test(process.env.ASTRA_RUNR_API_URL) || process.env.ASTRA_RUNR_API_KEY.length < 32 ||
+      process.env.ASTRA_RUNNER_TOKEN.length < 32) {
+    throw new Error("RunR runner credentials or endpoint are invalid.");
+  }
+  const server = createRunrRunnerServer(process.env);
+  server.listen(Number(process.env.PORT) || 8790, "0.0.0.0", () => {
+    process.stdout.write("ASTRA RunR execution bridge listening\n");
+  });
+}
