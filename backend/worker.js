@@ -1276,7 +1276,8 @@ export default {
       return disconnectGoogle(request, env, origin);
     }
 
-    if (requestUrl.pathname === "/agent/execution-artifacts" ||
+    if (requestUrl.pathname === "/agent/execution-submit" ||
+        requestUrl.pathname === "/agent/execution-artifacts" ||
         requestUrl.pathname === "/agent/execution-jobs" ||
         /^\/agent\/execution-jobs\/[0-9a-f-]{36}$/i.test(requestUrl.pathname)) {
       if (!["GET", "POST", "DELETE"].includes(request.method)) return json({ error: "Method not allowed." }, 405, origin);
