@@ -3564,6 +3564,7 @@ export default {
                   env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
                 }).then(renewed => {
                   if (!renewed) console.error("ASTRA streamed inference lease renewal was not confirmed");
+                  else lastLeaseRenewalAt = Date.now();
                 }).catch(() => console.error("ASTRA streamed inference lease renewal failed"));
               }, 25000);
               const maxReplyChars = 80000;
