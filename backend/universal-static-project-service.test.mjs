@@ -49,3 +49,37 @@ test("does not require or accept a connected app registry", async () => {
   });
   assert.equal(result.ok, true);
 });
+
+test("automatically repairs interactive HTML into local HTML, CSS and JavaScript files", async () => {
+  const plannerRequests = [];
+  let call = 0;
+  const result = await createStaticProjectArtifact({
+    request: "Create an interactive calculator website with addition and subtraction.",
+    generatePlan: async ({ request, tools }) => {
+      plannerRequests.push(request);
+      assert.deepEqual(tools, []);
+      call++;
+      const files = call === 1 ? [
+        { path: "index.html", content: '<!doctype html><html><body><button onclick="calculate()">Add</button><script>function calculate(){}</script></body></html>' },
+        { path: "styles.css", content: "button { padding: 1rem; }" }
+      ] : [
+        { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><label for="a">First number</label><input id="a" type="number"><label for="b">Second number</label><input id="b" type="number"><button id="add">Add</button><output id="result"></output></body></html>' },
+        { path: "styles.css", content: "body { font-family: sans-serif; }" },
+        { path: "app.js", content: 'document.querySelector("#add").addEventListener("click", () => { const a = Number(document.querySelector("#a").value); const b = Number(document.querySelector("#b").value); document.querySelector("#result").textContent = String(a + b); });' }
+      ];
+      return JSON.stringify({ steps: [
+        { kind: "write_files", files },
+        { kind: "build" },
+        { kind: "test" }
+      ] });
+    }
+  });
+  assert.equal(call, 2);
+  assert.match(plannerRequests[0], /STATIC WEBSITE FILE-SAFETY CONTRACT/);
+  assert.match(plannerRequests[1], /REPAIR REQUIRED/);
+  assert.equal(result.ok, true);
+  assert.equal(result.artifact.files.length, 3);
+  assert.equal(result.artifact.files.find(file => file.path === "app.js")?.content.includes("addEventListener"), true);
+  assert.equal(result.artifact.files.find(file => file.path === "index.html")?.content.includes('src="app.js"'), true);
+  assert.equal(result.execution, "not-executed");
+});
