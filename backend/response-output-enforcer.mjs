@@ -66,7 +66,7 @@ export function normalizeAstraChartBlocks(reply) {
   const pattern = new RegExp("(^|\\n)(" + fence + "+)[ \\t]*(?:json|jsonc)?[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\\2(?=\\r?\\n|$)", "gi");
   return text.replace(pattern, (match, prefix, openingFence, source) => {
     const chart = normalizeChartSpec(source);
-    return chart ? prefix + openingFence + "astra-chart\\n" + JSON.stringify(chart) + "\\n" + openingFence : match;
+    return chart ? prefix + openingFence + "astra-chart\n" + JSON.stringify(chart) + "\n" + openingFence : match;
   });
 }
 
