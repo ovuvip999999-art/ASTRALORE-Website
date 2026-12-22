@@ -3708,6 +3708,7 @@ export default {
               streamClosed = true;
               controller.close();
             } catch (error) {
+              try { await activeModelReader?.cancel("ASTRA response stream interrupted"); } catch {}
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
               const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted/i.test(providerMessage);
               console.error("ASTRA streamed model generation failed", providerMessage);
