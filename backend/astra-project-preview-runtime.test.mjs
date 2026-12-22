@@ -1,8 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
-
 const source = readFileSync(new URL("../astra-page.js", import.meta.url), "utf8");
 
 test("chat preview inlines local scripts and runs them after parsed controls", () => {
