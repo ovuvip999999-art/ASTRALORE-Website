@@ -376,9 +376,10 @@ test("ASTRA renders validated native chart blocks in chat without exposing chart
     const chart = page.locator(".astra-data-chart svg");
     await chart.waitFor({ timeout: 10000 });
     assert.equal(await chart.getAttribute("role"), "img");
-    assert.match(await chart.getAttribute("aria-label"), /Monthly sales/);
+    assert.match(await chart.getAttribute("aria-label"), /Monthly sales trend/);
     assert.equal(await page.locator(".astra-code-block").count(), 0);
-    assert.equal(await page.locator(".astra-data-chart").count(), 1);
+    assert.equal(await page.locator(".astra-data-chart").count(), 5);
+    assert.equal(await page.locator(".astra-data-chart svg").count(), 5);
     assert.equal(submittedBody.message, prompt);
   } finally {
     await browser.close();
