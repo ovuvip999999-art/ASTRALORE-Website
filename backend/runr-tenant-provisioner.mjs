@@ -12,8 +12,8 @@ function config(env) {
   const key = env?.ASTRA_RUNR_API_KEY, regionId = String(env?.ASTRA_RUNR_REGION_ID || "").trim();
   if (!/^https:\/\//i.test(base) || typeof key !== "string" || key.length < 32 || !regionId || regionId.length > 128 || /[\r\n]/.test(regionId))
     throw fail("Automatic RunR provisioning is not configured.", "RUNR_PROVISIONING_NOT_CONFIGURED");
-  const regionCpu = positiveInt(env.ASTRA_RUNR_REGION_CPU_QUOTA_M, 500, 4000);
-  const regionMemory = positiveInt(env.ASTRA_RUNR_REGION_MEMORY_QUOTA_MB, 512, 8192);
+  const regionCpu = positiveInt(env.ASTRA_RUNR_REGION_CPU_QUOTA_M, undefined, 4000);
+  const regionMemory = positiveInt(env.ASTRA_RUNR_REGION_MEMORY_QUOTA_MB, undefined, 8192);
   const sandboxSeconds = positiveInt(env.ASTRA_RUNR_MAX_SANDBOX_SECONDS_MONTH, 3600, 31_536_000);
   const maxConcurrent = positiveInt(env.ASTRA_RUNR_MAX_CONCURRENT, 1, 20);
   const sandboxCpu = positiveInt(env.ASTRA_RUNR_SANDBOX_MAX_CPU_M, 500, regionCpu);
@@ -93,17 +93,21 @@ async function ensureRegionAndQuota(cfg, tenantId, fetchImpl) {
   const path = "/tenants/" + encodeURIComponent(tenantId) + "/regions";
   const current = await runrRequest(cfg, path, "GET", undefined, fetchImpl);
   const rows = Array.isArray(current) ? current : Array.isArray(current?.regions) ? current.regions : [];
-  const hasRegion = rows.some(row => String(row?.region_id ?? row?.id ?? row?.region?.id) === cfg.regionId);
-  if (!hasRegion) {
+  let assignment = rows.find(row => String(row?.region_id ?? row?.id ?? row?.region?.id) === cfg.regionId);
+  if (!assignment) {
     try {
-      await runrRequest(cfg, path, "POST", { region_id: cfg.regionId, cpu_quota_m: cfg.regionCpu, memory_quota_mb: cfg.regionMemory }, fetchImpl);
+      assignment = await runrRequest(cfg, path, "POST", { region_id: cfg.regionId, cpu_quota_m: cfg.regionCpu, memory_quota_mb: cfg.regionMemory }, fetchImpl);
     } catch (error) {
       if (error?.status !== 409 && error?.status !== 422) throw error;
       const verify = await runrRequest(cfg, path, "GET", undefined, fetchImpl);
       const verified = Array.isArray(verify) ? verify : Array.isArray(verify?.regions) ? verify.regions : [];
-      if (!verified.some(row => String(row?.region_id ?? row?.id ?? row?.region?.id) === cfg.regionId)) throw error;
+      assignment = verified.find(row => String(row?.region_id ?? row?.id ?? row?.region?.id) === cfg.regionId);
+      if (!assignment) throw error;
     }
   }
+  const shareStatus = assignment?.share_status ?? assignment?.status;
+  if (shareStatus === "pending") throw fail("The RunR region assignment requires tenant acceptance before execution can be enabled.", "RUNR_REGION_ASSIGNMENT_PENDING");
+  if (shareStatus && !["active", "ready"].includes(shareStatus)) throw fail("The RunR region assignment is not active.", "RUNR_REGION_ASSIGNMENT_INACTIVE");
   await runrRequest(cfg, "/sandbox-quotas/" + encodeURIComponent(tenantId), "PUT", cfg.sandboxQuota, fetchImpl);
 }
 async function reserveOrClaim(env, userId, fetchImpl) {
