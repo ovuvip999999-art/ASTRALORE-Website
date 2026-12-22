@@ -63,6 +63,13 @@ export function createRunnerLaunchSpec(taskType) {
 }
 
 /** Validate regular-file metadata before an adapter reads or packages output. */
+export function validateRunnerOutputPath(path) {
+  if (typeof path !== "string" || !SAFE_RELATIVE_PATH.test(path)) {
+    fail("Runner output contains an unsafe relative path.", "OUTPUT_PATH_REJECTED");
+  }
+  return path;
+}
+
 export function validateRunnerOutputManifest(entries, {
   maxFiles = RUNNER_RUNTIME_LIMITS.maxOutputFiles,
   maxBytes = RUNNER_RUNTIME_LIMITS.maxOutputBytes,
