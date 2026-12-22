@@ -17,7 +17,7 @@ test("dispatches a leased job with a short-lived source URL and no database secr
   throw new Error("Unexpected request "+url);
  }});
  assert.deepEqual(result,{status:"dispatched",jobId:job.id});
- const payload=JSON.parse(calls[3].options.body);
+ const payload=JSON.parse(calls.at(-1).options.body);
  assert.equal(payload.artifact.url,"https://dev.supabase.co/storage/v1/object/sign/astra-execution-sources/source.json?token=short");
  assert.equal(payload.leaseToken,job.lease_token);
  assert.equal(payload.callbackUrl,"https://worker.example/internal/execution-jobs/"+job.id);
