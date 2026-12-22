@@ -1650,22 +1650,14 @@ export default {
           } catch (eventError) {
             console.warn("ASTRA Node generation completion event was not persisted", String(eventError?.message || eventError).slice(0, 100));
           }
-          const manifestHashBytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify({ message: projectRequest, files }))));
-          const manifestHash = [...manifestHashBytes].map(value => value.toString(16).padStart(2, "0")).join("");
-          const nonce = [...crypto.getRandomValues(new Uint8Array(24))].map(value => value.toString(16).padStart(2, "0")).join("");
-          const approvalToken = await signOAuthState({
-            userId: user.id, nonce, expiresAt: Date.now() + 600000,
-            providerId: "astra-node-project-build", manifestHash
-          }, env.ASTRA_OAUTH_STATE_SECRET);
           return json({
             ok: true, target: "node",
             project: { name: validated.project.name, files, totalBytes: validated.project.totalBytes },
-            buildProposal: {
-              target: "node", requiresExplicitApproval: true, approvalToken,
-              expiresInSeconds: 600,
-              summary: "Queue this Node.js project privately and run its requested build or test task in ASTRA's isolated gVisor runner. No GitHub account access or deployment is required."
+            executionProposal: {
+              target: "node", requiresExplicitApproval: true,
+              summary: "Submit this Node.js project to ASTRA's private execution queue for a bounded build or test in its isolated gVisor runner. No GitHub account access or deployment is required."
             },
-            safety: "Generated source is not executed by the Worker. Build and test execution requires an explicit user action and a ready ASTRA isolated runner."
+            safety: "Generated source is not executed by the Worker. It is uploaded privately only after the user explicitly approves an execution task and the isolated runner is ready."
           }, 200, origin);
         }
         if (target.id !== "web") return json({ ok: false, error: "This platform is registered but its complete generation/build adapter is not connected yet. ASTRA will not label a static ZIP as a native application." }, 422, origin);
