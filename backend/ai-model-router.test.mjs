@@ -187,7 +187,7 @@ test("streaming request timeout ends when response headers arrive, not when gene
   let capturedSignal;
   const stream = new ReadableStream({
     start(controller) {
-      controller.enqueue(new TextEncoder().encode("data: {\\"choices\\":[{\\"delta\\":{\\"content\\":\\"still streaming\\"}}]}\\n\\n"));
+      controller.enqueue(new TextEncoder().encode('data: {"choices":[{"delta":{"content":"still streaming"}}]}\n\n'));
       controller.close();
     }
   });
