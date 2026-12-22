@@ -650,6 +650,7 @@
           const buildButton = document.createElement("button");
           buildButton.type = "button";
           buildButton.textContent = "Approve isolated build";
+          if (lastExecution) buildButton.textContent = "Resume isolated " + lastExecution.taskType + " tracking";
           buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
@@ -768,7 +769,7 @@
               const session = await window.ASTRASupabase?.auth?.getSession?.();
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again before starting the isolated build.");
-              await submitAndTrack("build", token, buildButton);
+              await submitAndTrack(lastExecution?.taskType || "build", token, buildButton);
             } catch (error) {
               buildStatus.textContent = String(error?.message || "ASTRA could not start the isolated build.");
               buildButton.disabled = false;
