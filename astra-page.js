@@ -3652,7 +3652,12 @@
             approvalToken: data.buildProposal.approvalToken || null,
             expiresAt: Date.now() + Math.max(0, Number(data.buildProposal.expiresInSeconds || 0)) * 1000
           } : null,
-          savedBuild: null
+          executionProposal: data.executionProposal ? {
+            target: data.executionProposal.target,
+            requiresExplicitApproval: data.executionProposal.requiresExplicitApproval
+          } : null,
+          savedBuild: null,
+          savedExecution: null
         });
         if (!saved && status) status.textContent = "PROJECT READY · LOCAL ARCHIVE FULL · DOWNLOAD NOW";
         renderProjectArtifactPanel(answerBubble, data, archiveId);
