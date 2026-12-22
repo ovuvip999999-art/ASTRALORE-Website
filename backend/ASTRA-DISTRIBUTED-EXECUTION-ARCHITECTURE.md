@@ -95,3 +95,12 @@ Free tiers are useful for development, CI, and low-volume previews, but they are
 ## Current implementation boundary
 
 The first implementation adds only a tested admission-policy module. It does not create a durable execution queue, provision runner machines, install build tools, or enable public builds. Those steps require separate database migration, runner security review, measured capacity, and preview validation. The policy defaults to disabled and not-ready so no request can accidentally start arbitrary code execution.
+
+### Phase 2b — RunR provider foundation (adapter contract only; not live)
+- Add a RunR Sandbox API client using the documented REST contract. Every sandbox operation requires a trusted X-Tenant-ID; tenant IDs are resolved only from the private astra_runr_tenant_map table using the backend service role. Clients cannot submit or override tenant IDs.
+- Add a tenant-mapping migration with RLS enabled and all access revoked from anon and authenticated. The service role is the only permitted database principal.
+- Apply a conservative sandbox profile: network none, read_only_root true, sandbox_class auto (RunR chooses the strongest installed allowed class), a 64-process ceiling, 500m CPU, 512 MiB memory, 256 MiB disk, and a 10-minute TTL. Reject runc, custom network access, and caller-supplied resource escalation.
+- The adapter client supports sandbox creation, bounded command execution, workspace file transfer/listing, and deletion. Unit tests mock the documented API; they do not claim that a live RunR cluster has been connected.
+- RunR is self-hosted. A persistent Kubernetes cluster, RunR control plane, isolated runtime installation, platform API credentials, region capacity, tenant provisioning and per-tenant quota assignment are still required. No free hosted RunR endpoint is assumed.
+- Tenant rows remain provisioning until an operator has created the corresponding RunR tenant, assigned a permitted region and applied its sandbox quotas. The execution path must fail closed for missing/inactive mappings.
+- This phase does not switch the active dispatcher, enable execution flags, provision infrastructure, create RunR tenants, or change production. A later bridge-worker phase must implement the complete artifact-to-sandbox-to-callback lifecycle and verify output packaging before the provider can be selected.
