@@ -227,7 +227,7 @@
         "** with " + data.project.files.length + " files. Review the file list below. Nothing is committed or executed until you approve the isolated build.",
       projectArtifact: { files: data.project.files, totalBytes: data.project.totalBytes },
       projectRequest: message,
-      buildProposal: data.buildProposal,
+      executionProposal: data.executionProposal,
       projectPlan: null,
       activity: []
     };
@@ -639,7 +639,7 @@
           warning.appendChild(list);
           section.appendChild(warning);
         }
-        if (data.buildProposal?.target === "node" && data.projectArtifact.files.length) {
+        if (data.executionProposal?.target === "node" && data.projectArtifact.files.length) {
           const note = document.createElement("p");
           note.textContent = "The project is ready. Approve an isolated build to upload its source privately to ASTRA's execution queue. No GitHub connection or deployment is required.";
           note.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
