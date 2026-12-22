@@ -1,15 +1,17 @@
+import { RUNNER_RUNTIME_LIMITS } from "./runner-runtime-contract.mjs";
+
 const DEFAULTS = Object.freeze({
   runtime: "nodejs",
   version: "22",
   cpu: "500m",
-  memory: 512,
+  memory: RUNNER_RUNTIME_LIMITS.memoryMiB,
   disk: 256,
   ttl_seconds: 600,
   idle_timeout: 300,
   network: "none",
   sandbox_class: "auto",
   read_only_root: true,
-  pids_limit: 64,
+  pids_limit: RUNNER_RUNTIME_LIMITS.processLimit,
   wait: true
 });
 const TENANT_ID = /^[A-Za-z0-9_-]{1,100}$/;
