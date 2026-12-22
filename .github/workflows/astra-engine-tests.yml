@@ -13,6 +13,7 @@ on:
       - feature/astra-isolated-execution-runner
       - feature/astra-isolated-runner-preview
       - feature/astra-agent-execution-routing-preview
+      - feature/astra-runr-execution-adapter-preview
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -73,6 +74,7 @@ jobs:
           node --check backend/execution-runner-callback.mjs
           node --check backend/isolated-runner/runner.mjs
           node --check backend/isolated-runner/execute.mjs
+          node --check backend/runr-sandbox-client.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -94,6 +96,7 @@ jobs:
             backend/execution-runner-dispatcher.test.mjs \
             backend/execution-runner-callback.test.mjs \
             backend/isolated-runner/runner.test.mjs \
+            backend/runr-sandbox-client.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
