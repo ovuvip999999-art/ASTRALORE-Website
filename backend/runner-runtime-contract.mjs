@@ -48,7 +48,8 @@ export function createRunnerLaunchSpec(taskType) {
     fail("Only build and test tasks are supported by this runtime lane.", "TASK_TYPE_UNSUPPORTED");
   }
   return Object.freeze({
-    argv: Object.freeze(["node", "/opt/astra-runner/execute.mjs", taskType]),
+    argv: Object.freeze(["npm", "run", taskType]),
+    taskType,
     cwd: "/workspace",
     timeoutSeconds: RUNNER_RUNTIME_LIMITS.executionSeconds,
     memoryMiB: RUNNER_RUNTIME_LIMITS.memoryMiB,
