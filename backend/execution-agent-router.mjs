@@ -1,7 +1,7 @@
 import { classifyAstraIntent } from "./intent-router.mjs";
 import { validateNodeProjectFiles } from "./node-project-service.mjs";
 
-const BUILD_REQUEST = /\b(?:run|execute)\s+(?:the\s+)?build\b|\bcompile\b|\bbundle\b|\bbuild\s+(?:this|the|my)?\s*(?:node(?:\.js)?\s+)?project\b/i;
+const BUILD_REQUEST = /\bbuild\s+and\s+test\b|\b(?:run|execute)\s+(?:the\s+)?build\b|\bcompile\b|\bbundle\b|\bbuild\s+(?:this|the|my)?\s*(?:node(?:\.js)?\s+)?project\b/i;
 const TEST_REQUEST = /\b(?:run|execute)\s+(?:the\s+)?tests?\b|\btest\s+(?:this|the|my)\s+(?:node(?:\.js)?\s+)?project\b|\btest\s+(?:the\s+)?(?:node|npm)\s+project\b/i;
 
 /**
