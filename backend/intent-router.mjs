@@ -24,7 +24,7 @@ export function classifyAstraIntent(request) {
   const text = request.trim();
   if (!text || text.length > MAX_REQUEST_LENGTH) return invalid("Request is empty or too long.");
   const value = text.toLowerCase();
-  const explanatoryQuestion = /^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(text);
+  const explanatoryQuestion = /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:explain|describe|teach)\b|(?:can|could|would)\s+you\s+tell me\s+how\b|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(text);
 
   let intent = "chat";
   let confidence = 0.55;
