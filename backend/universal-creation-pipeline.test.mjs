@@ -38,6 +38,24 @@ test("plans, discovers, composes tools, writes files, builds, tests and verifies
   assert.deepEqual(result.verification.checks, ["files", "build", "tests"]);
 });
 
+test("allows model project planning more time than local pipeline stages", async () => {
+  const { pipeline } = harness({
+    timeoutMs: 100,
+    planTimeoutMs: 300,
+    planProject: async () => {
+      await new Promise(resolve => setTimeout(resolve, 150));
+      return { steps: [
+        { kind: "write_files", files: [{ path: "index.html", content: "<h1>Invitation</h1>" }] },
+        { kind: "build" },
+        { kind: "test" }
+      ] };
+    }
+  });
+  const result = await pipeline.run("Create a wedding invitation website");
+  assert.equal(result.ok, true);
+  assert.equal(result.trace.find(item => item.stage === "plan")?.ok, true);
+});
+
 test("requires explicit approval before any consequential tool action", async () => {
   const { pipeline, calls } = harness({
     discoverTools: async () => [{ id: "publish", sideEffect: true, execute: async () => { calls.push("publish"); } }],
