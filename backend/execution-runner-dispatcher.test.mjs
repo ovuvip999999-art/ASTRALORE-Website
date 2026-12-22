@@ -140,14 +140,11 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
   }
   throw new Error("Unexpected runner fetch "+target.href);
  };
- const spawnImpl=(_command,args)=>{
+ const spawnImpl=()=>{
   const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
-  const mount=args.find(value=>typeof value==="string"&&value.includes("dst=/output"));
-  const outputFile=mount?.split("src=")[1]?.split(",dst=")[0];
-  import("node:fs/promises").then(({writeFile})=>writeFile(outputFile,Buffer.from("zip-fixture"))).then(()=>child.emit("close",0));
-  return child;
+  queueMicrotask(()=>child.emit("close",0));return child;
  };
- const runner=createRunnerServer(runnerEnv,{fetchImpl:runnerFetch,spawnImpl});
+ const runner=createRunnerServer(runnerEnv,{fetchImpl:runnerFetch,spawnImpl,copyOutputImpl:async(_name,destination)=>{const {writeFile}=await import("node:fs/promises");await writeFile(destination,Buffer.from("zip-fixture"));}});
  await new Promise((resolve,reject)=>{runner.once("error",reject);runner.listen(0,"127.0.0.1",resolve);});
  const endpoint="http://127.0.0.1:"+runner.address().port;
  try{
