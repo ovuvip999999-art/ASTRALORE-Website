@@ -50,8 +50,9 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 ### Phase 1 — durable admission and scheduling (implemented in preview development DB)
 - Add a generic Supabase-backed build/test/browser-test queue with per-user idempotency, configurable admission limits, fair claims, expiring leases, heartbeat, lease recovery, cancellation, and bounded retries.
 - Store source manifests in a private Supabase Storage bucket; keep only artifact IDs and integrity metadata in queue rows.
-- Add authenticated Worker endpoints for private artifact upload, job submission, owner-scoped status, and cancellation.
+- Add authenticated Worker endpoints for private source upload, job submission, owner-scoped status, and cancellation.
 - Add a gated dispatcher protocol with short-lived signed source URLs and authenticated runner heartbeat/completion/failure callbacks.
+- Package successful Node build/test workspaces as bounded ZIP outputs, upload using a one-time signed Storage upload token, persist integrity metadata in the job result, and issue owner-scoped short-lived download URLs from the Worker.
 - Apply the additive migration to the separate `astralore-dev` project and verify table creation, RLS, and migration history. Production remains unchanged.
 - Queue admission and runner dispatch require separate explicit flags; both remain disabled until a real isolated runner has been installed and tested.
 
@@ -59,7 +60,7 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - Add a separate Linux runner service under `backend/isolated-runner/`; it is not imported by the Cloudflare Worker.
 - The service accepts only authenticated Node 22 `build`/`test` jobs, validates the exact callback host/path and Supabase signed-artifact host, checks source byte length and SHA-256, revalidates source paths and project manifests, and rejects projects with external dependencies in this offline first lane.
 - The runner requires a locally available digest-pinned image and a registered Docker `runsc` runtime before it starts. Each job runs with gVisor, no network, read-only container root, non-root UID, dropped capabilities, no-new-privileges, default Docker seccomp, CPU/memory/PID/file-descriptor limits, bounded runtime/logs, and a per-job tmpfs workspace. The container receives no API, Supabase, or runner secrets.
-- The HTTP service acknowledges accepted jobs immediately, applies per-process concurrency limits and duplicate-job protection, heartbeats the queue lease, and sends bounded completion/failure metadata to the existing callback endpoint.
+- The HTTP service acknowledges accepted jobs immediately, applies per-process concurrency limits and duplicate-job protection, heartbeats the queue lease, packages successful output as a ZIP (5 MB maximum), uploads it with a one-time signed token to a private output bucket, and sends bounded completion/failure metadata to the existing callback endpoint.
 - Queue admission rejects web/static and browser-test tasks until matching isolated lanes exist. The existing queue and dispatch flags remain disabled.
 - This PR adds the runner source, image recipe, deployment/security notes, and mocked security-contract tests. It does not provision a Linux host, build/publish the image, install gVisor, run a real generated project, or validate high-volume concurrency.
 - GitHub Actions remains CI only, not the permanent public execution plane. Do not execute generated code in Cloudflare Workers or a shared long-lived process. Do not provision paid compute without explicit budget approval.
