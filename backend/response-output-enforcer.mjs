@@ -81,7 +81,9 @@ export function buildFallbackFunctionChart(message, reply = "") {
   if (!match) return null;
   const functionName = match[1];
   const variable = match[2].toLowerCase();
-  const expression = match[3].replace(/[−–]/g, "-").replace(/²/g, "^2").replace(/[×·*]/g, "").replace(/\s+/g, "");
+  const expressionSource = match[3].split(/\.\s+(?=[A-Z])/)[0]
+    .split(/\b(?:analy[sz]e|find|calculate|describe|explain|determine|state|show)\b/i)[0];
+  const expression = expressionSource.replace(/[−–]/g, "-").replace(/²/g, "^2").replace(/[×·*]/g, "").replace(/\s+/g, "");
   if (!expression || !/^[0-9a-z+\-.^]+$/i.test(expression)) return null;
   const terms = expression.match(/[+-]?[^+-]+/g);
   if (!terms?.length) return null;
@@ -113,8 +115,10 @@ export function buildFallbackFunctionChart(message, reply = "") {
   const physicalMotion = /\b(?:ball|projectile|height|ground|trajectory|time)\b/i.test(prompt);
   let minX = 0;
   let maxX;
-  if (physicalMotion && roots.some(root => root > 0)) {
-    maxX = Math.max(...roots.filter(root => root > 0));
+  if (physicalMotion) {
+    const positiveRoots = roots.filter(root => root > 0);
+    const vertex = -b / (2 * a);
+    maxX = positiveRoots.length ? Math.max(...positiveRoots) : Math.max(4, vertex + 2);
   } else {
     const vertex = -b / (2 * a);
     const span = Math.max(2, Math.abs(vertex) * 1.5);
