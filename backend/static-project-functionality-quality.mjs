@@ -72,8 +72,10 @@ export function auditStaticProjectFunctionality(files, request = "") {
     const chartSurface = /<(?:canvas|svg)\b/i.test(html) ||
       /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html);
     const iteratesData = /\.(?:map|forEach|reduce)\s*\(/i.test(js) || /\bfor\s*\([^)]*\bof\b/i.test(js);
+    const canvasDataDrawing = /\b(?:forEach|map)\s*\(\s*\([^)]*\)\s*=>[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js) ||
+      /\bfor\s*\([^)]*\bof\s+[^)]*\)[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js);
     const canvasRenderer = /getContext\s*\(\s*["']2d["']\s*\)/i.test(js) &&
-      /\.(?:fillRect|strokeRect|clearRect|arc|lineTo|moveTo|beginPath|stroke|fill)\s*\(/i.test(js) && iteratesData;
+      /\.(?:fillRect|strokeRect|clearRect|arc|lineTo|moveTo|beginPath|stroke|fill)\s*\(/i.test(js) && canvasDataDrawing;
     const svgRenderer = /createElementNS\s*\(/i.test(js) &&
       /(?:appendChild|replaceChildren|setAttribute|innerHTML)/i.test(js) && iteratesData;
     const domChartRenderer = /(?:render|draw|update|build)\w*(?:chart|graph|plot)|(?:chart|graph|plot)\w*(?:render|draw|update|build)/i.test(js) &&
