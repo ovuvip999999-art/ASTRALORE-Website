@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { dispatchNextAstraExecutionJob } from "./execution-runner-dispatcher.mjs";
 import { createRunnerServer } from "./isolated-runner/runner.mjs";
-const job={id:"22222222-2222-4222-8222-222222222222",user_id:"11111111-1111-4111-8111-111111111111",artifact_id:"33333333-3333-4333-8333-333333333333",task_type:"build",resource_class:"cpu",lease_token:"44444444-4444-4444-8444-444444444444",payload:{manifest_sha256:"a".repeat(64),target:"node",toolchain:"node22"}};
+const job={id:"22222222-2222-4222-8222-222222222222",user_id:"11111111-1111-4111-8111-111111111111",artifact_id:"33333333-3333-4333-8333-333333333333",task_type:"build",resource_class:"cpu",attempts:1,lease_token:"44444444-4444-4444-8444-444444444444",payload:{manifest_sha256:"a".repeat(64),target:"node",toolchain:"node22"}};
 const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"true",ASTRA_EXECUTION_RUNNER_URL:"https://runner.example",ASTRA_EXECUTION_RUNNER_TOKEN:"runner-token-long-enough-for-tests",ASTRA_EXECUTION_CALLBACK_URL:"https://worker.example"};
 const response=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
 test("dispatches a leased job with a short-lived source URL and no database secret",async()=>{
@@ -47,7 +47,7 @@ test("fails a leased job if the runner refuses the dispatch",async()=>{
 });
 
 
-test("keeps a job retryable when the runner reports temporary capacity saturation",async()=>{
+test("requeues a job when the runner reports temporary capacity saturation without consuming an attempt",async()=>{
  const calls=[];
  const result=await dispatchNextAstraExecutionJob(env,{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
@@ -56,13 +56,17 @@ test("keeps a job retryable when the runner reports temporary capacity saturatio
   if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
   if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
   if(url==="https://runner.example/v1/jobs")return response({error:"capacity reached"},429);
-  if(url.endsWith("/rpc/astra_fail_execution_job"))return response("queued");
+  if(url.includes("/rest/v1/astra_execution_jobs?")&&options.method==="PATCH")return response([{id:job.id,status:"queued",attempts:0}]);
   throw new Error("Unexpected request "+url);
  }});
- assert.equal(result.status,"dispatch_failed");
- const failureCall=calls.find(call=>call.url.endsWith("/rpc/astra_fail_execution_job"));
- assert.ok(failureCall);
- assert.equal(JSON.parse(failureCall.options.body).p_retryable,true);
+ assert.deepEqual(result,{status:"queued_capacity",jobId:job.id,errorCode:"RUNNER_CAPACITY_BUSY"});
+ const releaseCall=calls.find(call=>call.url.includes("/rest/v1/astra_execution_jobs?")&&call.options.method==="PATCH");
+ assert.ok(releaseCall);
+ const body=JSON.parse(releaseCall.options.body);
+ assert.equal(body.status,"queued");
+ assert.equal(body.attempts,0);
+ assert.equal(body.last_error_code,"RUNNER_CAPACITY_BUSY");
+ assert.equal(calls.some(call=>call.url.endsWith("/rpc/astra_fail_execution_job")),false);
 });
 test("queue dispatcher hands a leased job to the real runner HTTP admission endpoint", async () => {
  const runnerEnv={
