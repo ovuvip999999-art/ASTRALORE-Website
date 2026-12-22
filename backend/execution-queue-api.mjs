@@ -95,9 +95,10 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
   if(path==="/agent/execution-submit"&&request.method==="POST"){
    const body=await readJson(request,MAX_BODY);
    if(typeof body?.message!=="string"||!Array.isArray(body?.files)||
+      !["build","test"].includes(body?.taskType)||
       typeof body?.idempotencyKey!=="string"||!/^[A-Za-z0-9_-]{16,128}$/.test(body.idempotencyKey))
     return json({error:"Execution submission requires the original request, project files, and an idempotency key."},400);
-   const routing=routeAstraExecutionRequest({message:body.message,files:body.files});
+   const routing=routeAstraExecutionRequest({message:body.message,files:body.files,approvedTaskType:body.taskType});
    if(!routing.ok)return json({error:routing.error,status:routing.status},400);
    if(routing.status!=="ready")return json({ok:true,routing,status:routing.status});
    if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")
