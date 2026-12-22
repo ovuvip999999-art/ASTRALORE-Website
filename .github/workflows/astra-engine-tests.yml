@@ -89,6 +89,7 @@ jobs:
             backend/distributed-execution-policy.test.mjs \
             backend/distributed-execution-queue.test.mjs \
             backend/execution-queue-api.test.mjs \
+            backend/execution-agent-router.test.mjs \
             backend/execution-runner-dispatcher.test.mjs \
             backend/execution-runner-callback.test.mjs \
             backend/isolated-runner/runner.test.mjs \
