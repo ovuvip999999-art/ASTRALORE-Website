@@ -211,15 +211,17 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
   const content = payload?.choices?.[0]?.message?.content ??
     payload?.choices?.[0]?.text ??
     payload?.response;
-  if (typeof content !== "string" || !content.trim()) {
-    const error = new Error("ASTRA model endpoint returned no assistant content.");
+  const message = payload?.choices?.[0]?.message;
+  const hasToolCalls = Array.isArray(message?.tool_calls) && message.tool_calls.length > 0;
+  if ((typeof content !== "string" || !content.trim()) && !hasToolCalls) {
+    const error = new Error("ASTRA model endpoint returned no assistant content or tool calls.");
     error.code = "ASTRA_MODEL_ENDPOINT_EMPTY_RESPONSE";
     error.status = 502;
     throw error;
   }
-  // Keep the provider's structured response (tool calls, usage, finish reason,
-  // and other supported metadata) while exposing the legacy ASTRA response field.
-  return { ...payload, response: content, provider: endpoint.provider, model: payload?.model || body.model };
+  // Keep structured provider output (tool calls, usage, finish reason, and
+  // metadata) while exposing the legacy ASTRA response field.
+  return { ...payload, response: typeof content === "string" ? content : "", provider: endpoint.provider, model: payload?.model || body.model };
 }
 
 /**
