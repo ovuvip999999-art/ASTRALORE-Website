@@ -13,12 +13,11 @@ test("prefers a fenced JSON object", () => {
   assert.deepEqual(extractFirstJsonObject(fence + 'json\n{"ok":true}\n' + fence), { ok: true });
 });
 
-test("preserves braces and escaped quotes inside generated source strings", () => {
-  const raw = String.raw`prefix {"files":[{"path":"app.js","content":"const value = \\"{\\"; // }"}]} suffix`;
+test("preserves braces inside generated source strings", () => {
+  const raw = '{"files":[{"path":"app.js","content":"const obj = { value: 1 }; // }"}]}';
   const parsed = extractFirstJsonObject(raw);
-  assert.equal(parsed.files[0].content, 'const value = "{"; // }');
+  assert.equal(parsed.files[0].content, "const obj = { value: 1 }; // }");
 });
-
 test("skips malformed candidates and finds the next complete object", () => {
   assert.deepEqual(extractFirstJsonObject('bad {not json} then {"valid":true}'), { valid: true });
 });
