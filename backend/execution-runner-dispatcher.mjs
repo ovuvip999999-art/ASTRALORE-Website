@@ -49,6 +49,7 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
    body:JSON.stringify({jobId:job.id,taskType:job.task_type,resourceClass:job.resource_class,leaseToken:job.lease_token,
     leaseSeconds:120,callbackUrl:cfg.callbackUrl+"/internal/execution-jobs/"+job.id,
     artifact:{url:artifactUrl,sha256:artifact.manifest_sha256,byteSize:artifact.byte_size,target:artifact.target,toolchain:artifact.toolchain},
+    ...(runrTenantId?{runrTenantId}:{}),
     outputUpload:{bucket:"astra-execution-outputs",path:outputPath,token:outputSign.token}})
   });
   if(response.status!==202)throw Object.assign(new Error("Isolated runner did not accept the job."),{retryable:response.status>=500,code:"RUNNER_REJECTED"});
