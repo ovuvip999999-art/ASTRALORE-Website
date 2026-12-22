@@ -11,7 +11,7 @@ const MAX_BODY = 12_000;
 const MAX_ARTIFACT = 300_000;
 const MAX_LOG = 48_000;
 const MAX_OUTPUT = 5 * 1024 * 1024;
-const JOB_TIMEOUT_MS = 300_000;
+const JOB_TIMEOUT_MS = RUNNER_RUNTIME_LIMITS.executionSeconds * 1000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA = /^[a-f0-9]{64}$/;
 const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))(?!.*[\\:*?"<>|])(?:[A-Za-z0-9_.@+-]+\/)*[A-Za-z0-9_.@+-]+$/;
@@ -80,7 +80,7 @@ export function buildDockerArgs({ workspace, image, taskType, jobId }) {
     "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
     "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
     "--tmpfs", "/output:rw,nosuid,nodev,size=8m,uid=10001,gid=10001",
-    "--workdir", launch.cwd, image, "node", "/opt/astra-runner/execute.mjs", taskType
+    "--workdir", launch.cwd, image, "node", "/opt/astra-runner/execute.mjs", launch.taskType
   ];
 }
 async function fetchArtifact(job, fetchImpl) {
