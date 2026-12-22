@@ -1408,10 +1408,11 @@
     const xKey = String(chart.xKey || "");
     if (normalizedType !== "pie" && (!xKey || !chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, xKey)))) return false;
     const series = chart.series.filter(item => item && typeof item.dataKey === "string" &&
-      chart.data.every(row => Number.isFinite(Number(row?.[item.dataKey]))));
+      chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, item.dataKey) &&
+        row[item.dataKey] !== null && row[item.dataKey] !== "" && Number.isFinite(Number(row[item.dataKey]))));
     if (!series.length || (normalizedType === "pie" && series.length !== 1)) return false;
     const values = series.flatMap(item => chart.data.map(row => Number(row[item.dataKey])));
-    if (!values.every(Number.isFinite)) return false;
+    if (!values.every(Number.isFinite) || (normalizedType === "pie" && values.some(value => value < 0))) return false;
     const width = 760, height = normalizedType === "pie" ? 380 : 390;
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
