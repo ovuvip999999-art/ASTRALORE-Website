@@ -156,8 +156,8 @@ async function fetchSource(job, fetchImpl) {
     content_base64: Buffer.from(file.content, "utf8").toString("base64")
   }));
 }
-async function collectWorkspace(client, sandboxId) {
-  const queue = ["/workspace"], files = [], manifest = [];
+export async function collectRunrWorkspace(client, sandboxId) {
+  const queue = ["/workspace"], files = [], manifest = [], visitedDirectories = new Set(queue);
   while (queue.length) {
     const directory = queue.shift();
     const listing = await client.listFiles(sandboxId, directory);
@@ -167,6 +167,10 @@ async function collectWorkspace(client, sandboxId) {
           throw Object.assign(new Error("Unsafe RunR directory entry"), { code: "OUTPUT_PATH_REJECTED" });
         }
         validateRunnerOutputPath(entry.path.slice("/workspace/".length));
+        if (visitedDirectories.has(entry.path) || visitedDirectories.size >= MAX_FILES) {
+          throw Object.assign(new Error("RunR output contains a repeated or excessive directory tree"), { code: "OUTPUT_PATH_REJECTED" });
+        }
+        visitedDirectories.add(entry.path);
         queue.push(entry.path);
       } else if (entry.type === "file") {
         if (typeof entry.path !== "string" || !entry.path.startsWith("/workspace/")) {
@@ -235,7 +239,7 @@ export async function executeRunrRunnerJob(body, env, {
     if (execution?.timed_out || execution?.exit_code !== 0) {
       throw Object.assign(new Error("RunR project command failed"), { code: job.taskType === "build" ? "BUILD_FAILED" : "TEST_FAILED" });
     }
-    const outputFiles = await collectWorkspace(client, sandboxId);
+    const outputFiles = await collectRunrWorkspace(client, sandboxId);
     const outputBytes = zipFiles(outputFiles);
     if (!outputBytes.length || outputBytes.length > MAX_OUTPUT) throw Object.assign(new Error("Project output exceeds the 5 MB ZIP limit"), { code: "OUTPUT_LIMIT_EXCEEDED" });
     const outputSha256 = createHash("sha256").update(outputBytes).digest("hex");
