@@ -199,3 +199,14 @@ test("RunR output collector rejects duplicate case-colliding output paths", asyn
     error => error.code === "OUTPUT_PATH_REJECTED"
   );
 });
+
+test("RunR output collector rejects malformed base64 file contents", async () => {
+  const client = {
+    listFiles: async () => ({ entries: [{ type: "file", path: "/workspace/bad.bin" }] }),
+    readFile: async () => ({ size: 1, content_base64: "not-base64!" })
+  };
+  await assert.rejects(
+    () => collectRunrWorkspace(client, sandboxId),
+    error => error.code === "OUTPUT_INVALID"
+  );
+});
