@@ -33,7 +33,7 @@ test("continuation preserves the complete previous answer and marker contract", 
 
 test("completion marker is stripped only when it is the final marker", () => {
   assert.deepEqual(parseAstraResponsePass("Answer complete.\n" + ASTRA_RESPONSE_COMPLETION_MARKER), {
-    content: "Answer complete.", complete: true
+    content: "Answer complete.", complete: true, reason: "marker"
   });
   const providerStopped = parseAstraResponsePass("Hello! How can I help?");
   assert.deepEqual(providerStopped, { content: "Hello! How can I help?", complete: true, reason: "provider_stop" });
