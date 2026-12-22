@@ -70,7 +70,7 @@ test("tenant resolver reads only an active user-to-tenant mapping using service 
   let call;
   const result = await resolveAstraRunrTenantId(env, userId, async (url, init) => {
     call = { url, init };
-    return response([{ user_id: userId, runr_tenant_id: tenantId, status: "active" }]);
+    return new Response(JSON.stringify([{ user_id: userId, runr_tenant_id: tenantId, status: "active" }]), { status: 200, headers: { "Content-Type": "application/json" } });
   });
   assert.equal(result, tenantId);
   assert.match(call.url, /astra_runr_tenant_map/);
