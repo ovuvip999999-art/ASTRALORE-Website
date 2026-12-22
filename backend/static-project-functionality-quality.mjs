@@ -53,9 +53,9 @@ export function auditStaticProjectFunctionality(files, request = "") {
     .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
   check("button-event-wiring", "Identified buttons are referenced by JavaScript with event handlers",
     buttonIds.length === 0 || (listenerPresent && buttonIds.every(id => referencedIds.includes(id))));
-  const interactiveControls = /<(?:button|input\\b[^>]*\\btype\\s*=\\s*["']?(?:button|submit|reset)|[^>]+\\brole\\s*=\\s*["']button["'])/i.test(html);
-  const controlEventBinding = /addEventListener\\s*\\(\\s*["'](?:click|submit|change|input|keydown)["']/i.test(js) ||
-    /\\bon(?:click|submit|change)\\s*=/i.test(html + "\\n" + js);
+  const interactiveControls = /<(?:button|input\b[^>]*\btype\s*=\s*["']?(?:button|submit|reset)|[^>]+\brole\s*=\s*["']button["'])/i.test(html);
+  const controlEventBinding = /addEventListener\s*\(\s*["'](?:click|submit|change|input|keydown)["']/i.test(js) ||
+    /\bon(?:click|submit|change)\s*=/i.test(html + "\n" + js);
   check("interactive-control-events", "Visible buttons and button-like controls have an event-handling path",
     !interactiveControls || controlEventBinding);
 
