@@ -23,7 +23,7 @@ function makeJob(taskType = "build") {
       name: "astra-runr-fixture", version: "1.0.0",
       scripts: { build: "node --check src/index.js", test: "node --test" }
     }) },
-    { path: "src/index.js", content: "export const ready = true;\\n" }
+    { path: "src/index.js", content: "export const ready = true;\n" }
   ];
   const bytes = Buffer.from(JSON.stringify({ version: 1, target: "node", toolchain: "node22", files }));
   return {
