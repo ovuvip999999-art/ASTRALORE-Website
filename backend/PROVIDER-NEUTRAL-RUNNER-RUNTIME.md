@@ -12,18 +12,18 @@ The runtime descriptor validator checks shape and policy claims only. It does no
 
 ## Launch contract
 
-The launch spec uses an argv array, never a shell command. It fixes the lane to build or test, a /workspace working directory, 240-second timeout, 512 MiB memory, one CPU, 64 processes, no network, read-only root, non-root identity, empty environment, and offline-only dependencies.
+The launch spec supplies the project command as an argv array (`npm run build` or `npm run test`), never as a concatenated shell string. It fixes the lane to build or test, a /workspace working directory, 240-second timeout, 512 MiB memory, one CPU, 64 processes, no network, read-only root, non-root identity, empty environment, and offline-only dependencies. The gVisor adapter invokes its trusted image bootstrap with the selected task type; the RunR adapter passes the argv array directly to its sandbox exec API.
 
 A provider adapter must map every requirement to a native enforceable control. If it cannot enforce any requirement, it must reject the job. It must never silently weaken policy or pass provider credentials into the guest.
 
 ## Output contract
 
-The output manifest validator accepts only regular-file metadata with safe relative paths, unique case-insensitive names, SHA-256 digests, at most 1,000 files, and at most 5 MiB total output. Adapters must additionally reject symlinks, devices, sockets, hard links, and other non-regular entries; read files under declared bounds; recompute SHA-256 from actual bytes; package only validated files; and upload using ASTRA's existing one-time signed output token.
+The output manifest validator accepts only regular-file metadata with safe relative paths, unique case-insensitive names, SHA-256 digests, at most 1,000 files, and at most 5 MiB total output. The RunR adapter now validates every directory and file path, rejects every non-regular entry, recomputes each file digest, and validates the manifest before packaging. The gVisor adapter consumes the shared launch/resource contract; its trusted image bootstrap remains responsible for producing the ZIP. Adapters must package only validated files and upload using ASTRA's existing one-time signed output token.
 
 The manifest validator does not parse ZIP archives or inspect provider filesystems. Those remain adapter responsibilities.
 
 ## Integration status and gates
 
-This is a provider-neutral contract and unit-test suite only. Existing gVisor and RunR implementations are not yet refactored to consume it, and Freestyle is not wired to it. No provider is activated by this change.
+The gVisor adapter now consumes shared launch/resource limits, and the RunR adapter consumes the shared argv launch spec and output-manifest/path validation. Runtime descriptor attestation is still not integrated because no provider attestation response has been verified. Freestyle is not wired to the contract. No provider is activated by this change.
 
 Before live execution, require provider-specific threat-model review, verified runtime image and attestation, real network-denial tests, symlink and cleanup tests, resource-limit tests, cancellation tests, tenant-isolation tests, and measured load/cost limits. Keep both execution feature flags disabled until these gates and an approved capacity plan are complete.
