@@ -16,6 +16,9 @@ test("chat preview delegates to the shared runtime and reports isolated frame er
 
 async function startPreview(browser, files) {
   const page = await browser.newPage();
+  page.setDefaultTimeout(6000);
+  page.on("console", message => console.log("[preview-console]", message.type(), message.text()));
+  page.on("pageerror", error => console.log("[preview-pageerror]", error.message));
   await page.goto("about:blank");
   await page.addScriptTag({ path: runtimePath });
   await page.evaluate(() => {
@@ -25,6 +28,7 @@ async function startPreview(browser, files) {
     });
   });
   const srcdoc = await page.evaluate(projectFiles => window.ASTRAProjectPreviewRuntime.buildDocument(projectFiles), files);
+  console.log("[preview-srcdoc]", srcdoc.slice(0, 5000));
   await page.evaluate(html => {
     const frame = document.createElement("iframe");
     frame.title = "ASTRA test project";
