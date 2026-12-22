@@ -11,6 +11,7 @@ test("dispatches a leased job with a short-lived source URL and no database secr
   calls.push({url,options});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
+  if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
   if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
   if(url==="https://runner.example/v1/jobs")return response({accepted:true},202);
   throw new Error("Unexpected request "+url);
@@ -34,6 +35,7 @@ test("fails a leased job if the runner refuses the dispatch",async()=>{
   calls.push({url,options});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
+  if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
   if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
   if(url==="https://runner.example/v1/jobs")return response({error:"busy"},503);
   if(url.endsWith("/rpc/astra_fail_execution_job"))return response("queued");
@@ -121,6 +123,7 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
  };
  const runnerFetch=async(url,options={})=>{
   const target=new URL(String(url));
+  if(target.hostname==="dev.supabase.co"&&options.method==="PUT")return new Response("{}",{status:200});
   if(target.hostname==="dev.supabase.co")return new Response(manifestBytes,{status:200,headers:{"content-length":String(manifestBytes.byteLength)}});
   if(target.hostname==="worker.example"){
    const action=target.pathname.split("/").at(-1);
@@ -137,9 +140,12 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
   }
   throw new Error("Unexpected runner fetch "+target.href);
  };
- const spawnImpl=()=>{
+ const spawnImpl=(_command,args)=>{
   const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
-  queueMicrotask(()=>child.emit("close",0));return child;
+  const mount=args.find(value=>typeof value==="string"&&value.includes("dst=/output"));
+  const outputDir=mount?.split("src=")[1]?.split(",dst=")[0];
+  import("node:fs/promises").then(({writeFile})=>writeFile(outputDir+"/project.zip",Buffer.from("zip-fixture"))).then(()=>child.emit("close",0));
+  return child;
  };
  const runner=createRunnerServer(runnerEnv,{fetchImpl:runnerFetch,spawnImpl});
  await new Promise((resolve,reject)=>{runner.once("error",reject);runner.listen(0,"127.0.0.1",resolve);});
@@ -155,7 +161,8 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
      object_path:sourceJob.user_id+"/"+sourceJob.artifact_id+".json",
      manifest_sha256:digest,byte_size:manifestBytes.byteLength,target:"node",toolchain:"node22",status:"ready"
     }]);
-    if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
+    if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
+  if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
     if(url==="https://runner.example/v1/jobs")return fetch(endpoint+"/v1/jobs",options);
     throw new Error("Unexpected dispatcher fetch "+url);
    }
