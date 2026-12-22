@@ -119,8 +119,18 @@ async function callback(job, action, body, fetchImpl) {
 async function fetchSource(job, fetchImpl) {
   const response = await fetchImpl(job.artifactUrl, { redirect: "error", signal: AbortSignal.timeout(15_000) });
   if (!response.ok) throw Object.assign(new Error("Source artifact download failed"), { code: "ARTIFACT_DOWNLOAD_FAILED" });
-  const bytes = Buffer.from(await response.arrayBuffer());
-  if (!bytes.length || bytes.length > MAX_SOURCE || bytes.length !== job.artifact.byteSize) {
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > MAX_SOURCE) throw Object.assign(new Error("Source artifact exceeds its size limit"), { code: "ARTIFACT_SIZE_MISMATCH" });
+  const chunks = [];
+  let total = 0;
+  if (!response.body) throw Object.assign(new Error("Source artifact response has no body"), { code: "ARTIFACT_INVALID" });
+  for await (const chunk of response.body) {
+    total += chunk.length;
+    if (total > MAX_SOURCE) throw Object.assign(new Error("Source artifact exceeds its size limit"), { code: "ARTIFACT_SIZE_MISMATCH" });
+    chunks.push(Buffer.from(chunk));
+  }
+  const bytes = Buffer.concat(chunks, total);
+  if (!bytes.length || bytes.length !== job.artifact.byteSize) {
     throw Object.assign(new Error("Source artifact size is invalid"), { code: "ARTIFACT_SIZE_MISMATCH" });
   }
   if (createHash("sha256").update(bytes).digest("hex") !== job.artifact.sha256) {
