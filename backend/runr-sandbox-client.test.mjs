@@ -50,10 +50,10 @@ test("RunR client permits bounded execution and file operations only in /workspa
 
 test("RunR client rejects unsafe network, oversized limits, traversal paths and malformed commands", async () => {
   const client = createRunrSandboxClient({ env, tenantId, fetchImpl: async () => { throw new Error("must not call"); } });
-  await assert.rejects(client.createSandbox({ network: ["example.com"] }), /approved isolation profile/);
-  await assert.rejects(client.createSandbox({ sandbox_class: "runc" }), /approved isolation profile/);
+  await assert.rejects(client.createSandbox({ network: ["example.com"] }), /controlled by ASTRA/);
+  await assert.rejects(client.createSandbox({ sandbox_class: "runc" }), /controlled by ASTRA/);
   await assert.rejects(client.exec(sandboxId, { cmd: ["sh", "-c", "echo unsafe"], cwd: "/" }), /bounded RunR execution/);
-  await assert.rejects(client.writeFile(sandboxId, "/workspace/../secret", "b2s="), /workspace file/);
+  await assert.rejects(client.createSandbox({ files: [{ path: "/workspace/../secret", content_base64: "b2s=" }] }), /source file is invalid/);\n  await assert.rejects(client.writeFile(sandboxId, "/workspace/../secret", "b2s="), /workspace file/);
   await assert.rejects(client.readFile(sandboxId, "/etc/passwd"), /workspace file path/);
 });
 
