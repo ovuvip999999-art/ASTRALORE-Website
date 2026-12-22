@@ -88,3 +88,84 @@ test("queue dispatcher hands a leased job to the real runner HTTP admission endp
   await new Promise(resolve=>runner.close(resolve));
  }
 });
+
+
+test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified artifact", async () => {
+ const { EventEmitter } = await import("node:events");
+ const { PassThrough } = await import("node:stream");
+ const { createHash } = await import("node:crypto");
+ const { handleAstraExecutionRunnerCallback } = await import("./execution-runner-callback.mjs");
+ const runnerToken="runner-token-long-enough-for-integration-test";
+ const callbackEnv={
+  SUPABASE_URL:"https://dev.supabase.co",
+  SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",
+  ASTRA_EXECUTION_QUEUE_ENABLED:"true",
+  ASTRA_EXECUTION_RUNNER_READY:"true",
+  ASTRA_EXECUTION_RUNNER_TOKEN:runnerToken
+ };
+ const files=[
+  {path:"package.json",content:JSON.stringify({name:"astra-e2e-fixture",version:"1.0.0",scripts:{test:"node --test"}})},
+  {path:"src/index.mjs",content:"export const ready = true;\\n"}
+ ];
+ const manifestBytes=Buffer.from(JSON.stringify({version:1,target:"node",toolchain:"node22",files}));
+ const digest=createHash("sha256").update(manifestBytes).digest("hex");
+ const sourceJob={...job,task_type:"test",payload:{manifest_sha256:digest,target:"node",toolchain:"node22"}};
+ const rpcCalls=[];
+ let finishLifecycle;
+ const lifecycleFinished=new Promise(resolve=>{finishLifecycle=resolve;});
+ const runnerEnv={
+  ASTRA_RUNNER_TOKEN:runnerToken,
+  ASTRA_RUNNER_IMAGE:"registry.example/astra-runner@sha256:"+"a".repeat(64),
+  ASTRA_CALLBACK_HOSTS:"worker.example",
+  ASTRA_RUNNER_MAX_CONCURRENCY:"1"
+ };
+ const runnerFetch=async(url,options={})=>{
+  const target=new URL(String(url));
+  if(target.hostname==="dev.supabase.co")return new Response(manifestBytes,{status:200,headers:{"content-length":String(manifestBytes.byteLength)}});
+  if(target.hostname==="worker.example"){
+   const action=target.pathname.split("/").at(-1);
+   const response=await handleAstraExecutionRunnerCallback({
+    request:new Request(target,options),env:callbackEnv,jobId:sourceJob.id,action,
+    fetchImpl:async(rpcUrl,rpcOptions)=>{
+     const name=new URL(rpcUrl).pathname.split("/").at(-1);
+     rpcCalls.push({name,body:JSON.parse(rpcOptions.body)});
+     if(name==="astra_finish_execution_job")finishLifecycle();
+     return new Response("true",{status:200,headers:{"content-type":"application/json"}});
+    }
+   });
+   return response;
+  }
+  throw new Error("Unexpected runner fetch "+target.href);
+ };
+ const spawnImpl=()=>{
+  const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
+  queueMicrotask(()=>child.emit("close",0));return child;
+ };
+ const runner=createRunnerServer(runnerEnv,{fetchImpl:runnerFetch,spawnImpl});
+ await new Promise((resolve,reject)=>{runner.once("error",reject);runner.listen(0,"127.0.0.1",resolve);});
+ const endpoint="http://127.0.0.1:"+runner.address().port;
+ try{
+  const dispatched=await dispatchNextAstraExecutionJob({
+   ...env,ASTRA_EXECUTION_RUNNER_URL:endpoint,ASTRA_EXECUTION_RUNNER_TOKEN:runnerToken
+  },{
+   fetchImpl:async(url,options={})=>{
+    if(url.endsWith("/rpc/astra_claim_execution_job"))return response(sourceJob);
+    if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{
+     id:sourceJob.artifact_id,user_id:sourceJob.user_id,
+     object_path:sourceJob.user_id+"/"+sourceJob.artifact_id+".json",
+     manifest_sha256:digest,byte_size:manifestBytes.byteLength,target:"node",toolchain:"node22",status:"ready"
+    }]);
+    if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
+    if(url===endpoint+"/v1/jobs")return fetch(url,options);
+    throw new Error("Unexpected dispatcher fetch "+url);
+   }
+  });
+  assert.deepEqual(dispatched,{status:"dispatched",jobId:sourceJob.id});
+  await Promise.race([lifecycleFinished,new Promise((_,reject)=>setTimeout(()=>reject(new Error("Runner lifecycle did not finish")),5000))]);
+  assert.deepEqual(rpcCalls.map(call=>call.name),["astra_finish_execution_job"]);
+  assert.equal(rpcCalls[0].body.p_job_id,sourceJob.id);
+  assert.equal(rpcCalls[0].body.p_result.summary,"Tests completed in isolated gVisor sandbox.");
+ }finally{
+  await new Promise(resolve=>runner.close(resolve));
+ }
+});
