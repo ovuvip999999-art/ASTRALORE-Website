@@ -455,6 +455,7 @@ test("explicit Nova V2 selection preserves the full ASTRA request contract", asy
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
       ASTRA_NOVA_MODEL: "qwen3-candidate",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
     },
     input: {
       messages,
@@ -493,7 +494,8 @@ test("Nova V2 can return structured tool calls without text content", async () =
     env: {
       ASTRA_MODEL_PROVIDER: "nova-v2",
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
-      ASTRA_NOVA_API_KEY: "nova-secret"
+      ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate"
     },
     input: { messages, stream: false },
     fetchImpl: async () => new Response(JSON.stringify({
@@ -511,6 +513,7 @@ test("explicit Workers AI selection remains Model 1 even when Nova is configured
       ASTRA_MODEL_PROVIDER: "cloudflare-workers-ai",
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
       AI: { run: async () => { workersCalls += 1; return { response: "Workers AI response" }; } }
     },
     input: { messages },
@@ -522,6 +525,21 @@ test("explicit Workers AI selection remains Model 1 even when Nova is configured
   assert.equal(novaCalls, 0);
 });
 
+test("Nova V2 fails closed when no explicit model ID is configured", async () => {
+  let fetchCalls = 0;
+  await assert.rejects(runAstraModel({
+    env: {
+      ASTRA_MODEL_PROVIDER: "nova-v2",
+      ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
+      ASTRA_NOVA_API_KEY: "nova-secret"
+    },
+    input: { messages },
+    fetchImpl: async () => { fetchCalls += 1; return jsonReply("must not run"); }
+  }), error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+    error.providerErrors[0].code === "ASTRA_NOVA_MODEL_NOT_CONFIGURED");
+  assert.equal(fetchCalls, 0);
+});
+
 test("Nova V2 does not silently fall back to Workers AI", async () => {
   let workersCalls = 0;
   await assert.rejects(runAstraModel({
@@ -529,6 +547,7 @@ test("Nova V2 does not silently fall back to Workers AI", async () => {
       ASTRA_MODEL_PROVIDER: "nova-v2",
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
       AI: { run: async () => { workersCalls += 1; return { response: "must not run" }; } }
     },
     input: { messages },
@@ -545,6 +564,7 @@ test("Nova V2 falls back to Workers AI only when explicitly configured and befor
       ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai",
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
       AI: { run: async () => { workersCalls += 1; return { response: "explicit fallback" }; } }
     },
     input: { messages },
@@ -564,6 +584,7 @@ test("Nova V2 streaming response is returned without triggering fallback", async
       ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai",
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
       AI: { run: async () => { workersCalls += 1; return { response: "must not run" }; } }
     },
     input: { messages, stream: true },
@@ -597,7 +618,8 @@ test("provider status exposes Nova V2 without revealing endpoint or secret", () 
 test("Nova V2 is available only when explicitly selected, preserving the legacy default", () => {
   const unselectedNova = {
     ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
-    ASTRA_NOVA_API_KEY: "nova-secret"
+    ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate"
   };
   assert.equal(hasAstraModelProvider(unselectedNova), false);
   assert.equal(getAstraModelProviderStatus(unselectedNova).selectedProvider, "legacy");
