@@ -38,6 +38,24 @@ test("accepts a project containing the requested interaction primitives", () => 
   assert.equal(result.ok, true, result.feedback);
   assert.ok(result.checks.every(item => item.passed));
 });
+test("rejects projects with visible buttons but no event-handling path", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button>Delete record</button><div role="button">Open reports</div><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'const state = { records: [] };' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive records dashboard.");
+  assert.ok(result.checks.some(item => item.id === "interactive-control-events" && !item.passed));
+});
+
+test("accepts delegated click handling for controls without individual IDs", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button data-action="delete">Delete record</button><div role="button" data-action="reports">Open reports</div><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'document.addEventListener("click", event => { const action = event.target.closest("[data-action]")?.dataset.action; if (action === "delete") event.target.remove(); if (action === "reports") document.body.dataset.view = "reports"; });' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive records dashboard.");
+  assert.equal(result.ok, true, result.feedback);
+});
+
 test("skips interaction checks for a plain informational document", () => {
   const result = auditStaticProjectFunctionality([{path:"index.html",content:"<h1>Hello</h1>"}], "Create a plain informational HTML page.");
   assert.equal(result.ok, true);
