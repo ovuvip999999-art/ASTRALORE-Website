@@ -60,7 +60,7 @@ test("profile rejects malformed jobs and unsupported task types", () => {
 
 test("ASTRA's four-minute command budget fits Freestyle's five-minute vm.exec ceiling", () => {
   assert.equal(validateFreestyleExecutionTimeout(), 240);
-  assert.equal(validateFreestyleExecutionTimeout(300), 240);
+  assert.throws(() => validateFreestyleExecutionTimeout(300), error => error.code === "EXECUTION_TIMEOUT_UNSUPPORTED");
   assert.equal(FREESTYLE_COMPATIBILITY_LIMITS.maxVmExecSeconds, 300);
   assert.equal(FREESTYLE_COMPATIBILITY_LIMITS.maxFreeConcurrentVms, 10);
   assert.throws(() => validateFreestyleExecutionTimeout(301), error => error.code === "EXECUTION_TIMEOUT_UNSUPPORTED");
