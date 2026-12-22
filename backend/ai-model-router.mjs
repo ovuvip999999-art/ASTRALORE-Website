@@ -203,7 +203,15 @@ export async function runAstraModel({
   }
 
   if (errors.length) {
-    const error = new Error("All configured ASTRA model providers failed. No request was sent to an unconfigured provider.");
+    // Preserve only provider identity, machine-readable code, and HTTP status.
+    // Never copy provider response bodies, prompts, credentials, or endpoint URLs
+    // into the top-level error message or operational logs.
+    const summary = errors.map(item => {
+      const code = String(item.code || "UNKNOWN").replace(/[^A-Z0-9_-]/gi, "").slice(0, 80);
+      const status = Number.isFinite(Number(item.status)) ? String(Number(item.status)) : "unknown";
+      return item.provider + " code=" + code + " status=" + status;
+    }).join("; ");
+    const error = new Error("All configured ASTRA model providers failed (" + summary + "). No request was sent to an unconfigured provider.");
     error.code = "ASTRA_ALL_MODEL_PROVIDERS_FAILED";
     error.status = 503;
     error.providerErrors = errors;
