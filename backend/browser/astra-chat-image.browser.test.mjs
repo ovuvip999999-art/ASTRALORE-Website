@@ -325,7 +325,7 @@ test("short casual game requests render an isolated chat preview instead of sour
     await preview.contentFrame().getByRole("button", { name: "Jump" }).click();
     await preview.contentFrame().getByText("Jumped!").waitFor();
     assert.equal(await page.getByRole("button", { name: /Download complete project/ }).count(), 0);
-    assert.equal(await page.locator(".astra-project-file-list a").count(), 0);
+    assert.equal(await preview.evaluate(node => node.parentElement.querySelectorAll("ul a").length), 0);
   } finally {
     await browser.close();
     await fixture.close();
