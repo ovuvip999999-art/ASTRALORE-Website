@@ -102,6 +102,22 @@ test("calculator and dashboard navigation plus chart drawing work in different p
   }
 });
 
+test("local ES module imports are bundled and execute inside the isolated preview", async () => {
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const { page, frame } = await startPreview(browser, [
+      { path: "index.html", content: '<!doctype html><html><body><button id="load">Load module</button><output id="result"></output><script type="module" src="src/main.js"></script></body></html>' },
+      { path: "src/main.js", content: 'import { message } from "./lib/message.js"; document.querySelector("#load").addEventListener("click", () => { document.querySelector("#result").textContent = message; });' },
+      { path: "src/lib/message.js", content: 'export const message = "module import executed";' }
+    ]);
+    await frame.getByRole("button", { name: "Load module" }).click();
+    await frame.getByText("module import executed").waitFor();
+    await page.close();
+  } finally {
+    await browser.close();
+  }
+});
+
 test("forms submit in-frame and runtime exceptions are reported to the parent", async () => {
   const browser = await chromium.launch({ headless: true });
   try {
