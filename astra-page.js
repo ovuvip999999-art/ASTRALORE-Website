@@ -1455,6 +1455,10 @@
       const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
       const range = maxValue - minValue || 1;
       const y = value => bottom - (value - minValue) / range * (bottom - top);
+      const scatterXValues = normalizedType === "scatter" ? chart.data.map(row => Number(row[xKey])) : [];
+      if (normalizedType === "scatter" && !scatterXValues.every(Number.isFinite)) return false;
+      const scatterMinX = normalizedType === "scatter" ? Math.min(...scatterXValues) : 0;
+      const scatterRangeX = normalizedType === "scatter" ? (Math.max(...scatterXValues) - scatterMinX || 1) : 1;
       for (let tick = 0; tick <= 4; tick++) {
         const value = minValue + range * tick / 4;
         const py = y(value);
@@ -1468,10 +1472,6 @@
         }
       }
       add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
-      const scatterXValues = normalizedType === "scatter" ? chart.data.map(row => Number(row[xKey])) : [];
-      if (normalizedType === "scatter" && !scatterXValues.every(Number.isFinite)) return false;
-      const scatterMinX = normalizedType === "scatter" ? Math.min(...scatterXValues) : 0;
-      const scatterRangeX = normalizedType === "scatter" ? (Math.max(...scatterXValues) - scatterMinX || 1) : 1;
       const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
       const pointX = (row, index) => normalizedType === "scatter"
         ? left + (Number(row[xKey]) - scatterMinX) / scatterRangeX * (right - left)
