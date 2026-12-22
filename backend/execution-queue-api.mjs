@@ -90,6 +90,15 @@ async function listJobs(env,userId,jobId=null,limit=20,fetchImpl=fetch){
  if(jobId)params.set("id","eq."+jobId);
  return dbRequest(env,"astra_execution_jobs?"+params.toString(),{},fetchImpl);
 }
+function executionQueueMessage(job){
+ const status=String(job?.status||"").toLowerCase();
+ if(status==="queued")return "Your job is safely queued. ASTRA will start it automatically when an execution slot becomes available.";
+ if(status==="running")return "Your job is running in an isolated execution slot.";
+ if(status==="succeeded")return "Your job completed successfully.";
+ if(status==="failed")return "Your job could not be completed. Your original project files remain available.";
+ if(status==="cancelled"||status==="canceled")return "Your job was cancelled.";
+ return "ASTRA is checking your job status.";
+}
 export async function handleAstraExecutionQueueRequest({request,env,user,fetchImpl=fetch}={}){
  const url=new URL(request.url),path=url.pathname;
  try{
@@ -112,7 +121,7 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
     artifact=await createAstraExecutionArtifact(env,user.id,{target:"node",toolchain:"node22",files:body.files},fetchImpl);
     const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:routing.taskType,idempotencyKey:body.idempotencyKey,
      payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifestSha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
-    return json({ok:true,routing,artifact,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
+    return json({ok:true,routing,artifact,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at,queueMessage:executionQueueMessage(job)}},202);
    }catch(error){
     if(artifact?.id){
      const {baseUrl,key}=storageConfig(env);
@@ -148,7 +157,7 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
   }
   if(path==="/agent/execution-jobs"&&request.method==="GET"){
    const raw=Number(url.searchParams.get("limit")||20),limit=Number.isInteger(raw)?Math.max(1,Math.min(50,raw)):20;
-   return json({jobs:await listJobs(env,user.id,null,limit,fetchImpl)});
+   const jobs=await listJobs(env,user.id,null,limit,fetchImpl);\n   return json({jobs:jobs.map(job=>({...job,queueMessage:executionQueueMessage(job)}))});
   }
   const match=path.match(/^\/agent\/execution-jobs\/([0-9a-f-]{36})$/i);
   if(match&&request.method==="GET"){
@@ -157,7 +166,7 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
    if(!rows.length)return json({error:"Execution job not found."},404);
    const job=rows[0];
    const downloadUrl=await signedOutputDownloadUrl(env,user.id,match[1],job,fetchImpl);
-   return json({job:{...job,...(downloadUrl?{downloadUrl}: {})}});
+   return json({job:{...job,queueMessage:executionQueueMessage(job),...(downloadUrl?{downloadUrl}: {})}});
   }
   if(match&&request.method==="DELETE"){
    if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
