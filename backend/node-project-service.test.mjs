@@ -11,6 +11,15 @@ test("accepts bounded Node projects with allowlisted scripts", () => {
   assert.equal(result.ok, true); assert.equal(result.project.name, "astra-demo");
   assert.equal(result.project.hasBuildScript, true); assert.equal(result.project.hasTestScript, true);
 });
+test("accepts the dependency-free Node syntax-check build script used by ASTRA's runner", () => {
+  const files = valid.files.map(file => file.path === "package.json"
+    ? { ...file, content: JSON.stringify({ name: "astra-demo", version: "1.0.0", scripts: { build: "node --check src/index.js", test: "node --test" } }) }
+    : file);
+  const result = validateNodeProjectFiles({ files });
+  assert.equal(result.ok, true);
+  assert.equal(result.project.hasBuildScript, true);
+});
+
 test("requires package.json and a recognizable entry point", () => {
   assert.equal(validateNodeProjectFiles({ files: [{ path: "src/index.js", content: "x" }] }).ok, false);
   const result = validateNodeProjectFiles({ files: [{ path: "package.json", content: '{"name":"x","version":"1.0.0"}' }, { path: "README.md", content: "x" }] });
