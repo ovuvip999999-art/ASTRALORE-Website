@@ -8,7 +8,8 @@ export async function verifyRunnerRuntimeIdentity({
   nodeVersion = process.version,
   uid = typeof process.getuid === "function" ? process.getuid() : null,
   platform = process.platform,
-  architecture = process.arch
+  architecture = process.arch,
+  ownerUid = 0
 } = {}) {
   let descriptor, metadata, executable;
   try {
@@ -20,7 +21,7 @@ export async function verifyRunnerRuntimeIdentity({
   if (!descriptor || descriptor.nodeVersion !== nodeVersion || descriptor.nodeBinarySha256 !== digest ||
       descriptor.platform !== platform || descriptor.architecture !== architecture ||
       descriptor.uid !== uid || uid !== 10001 || platform !== "linux" ||
-      !["x64", "arm64"].includes(architecture) || metadata.uid !== 0 || (metadata.mode & 0o222) !== 0) {
+      !["x64", "arm64"].includes(architecture) || metadata.uid !== ownerUid || (metadata.mode & 0o222) !== 0) {
     reject("The sandbox runtime identity does not match its immutable image record.");
   }
   return Object.freeze({ nodeVersion, nodeBinarySha256: digest, platform, architecture, uid });
