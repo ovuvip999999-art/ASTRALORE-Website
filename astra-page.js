@@ -417,6 +417,9 @@
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again before starting the APK build.");
               const api = API_URL.replace(/\/+$/, "");
+          let lastExecution = data.savedExecution?.jobId && ["build", "test"].includes(data.savedExecution.taskType)
+            ? { jobId: data.savedExecution.jobId, taskType: data.savedExecution.taskType }
+            : null;
               const startedResponse = await fetch(api + "/agent/build-project", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
@@ -674,33 +677,41 @@
             return true;
           };
           const submitAndTrack = async (taskType, token, button) => {
+            const resumeJobId = lastExecution?.taskType === taskType ? lastExecution.jobId : null;
             button.disabled = true;
-            button.textContent = taskType === "build" ? "Submitting build…" : "Submitting tests…";
-            buildStatus.textContent = "Submitting the approved project to ASTRA's private execution queue…";
+            button.textContent = resumeJobId ? "Resuming execution…" : (taskType === "build" ? "Submitting build…" : "Submitting tests…");
+            buildStatus.textContent = resumeJobId
+              ? "Restoring the existing ASTRA execution job…"
+              : "Submitting the approved project to ASTRA's private execution queue…";
             try {
-              const key = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
-              const submittedResponse = await fetch(api + "/agent/execution-submit", {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-                body: JSON.stringify({
-                  message: String(data.projectRequest || "Node project").slice(0, 8000),
-                  taskType,
-                  files: data.projectArtifact.files,
-                  idempotencyKey: key
-                })
-              });
-              const submitted = await submittedResponse.json().catch(() => ({}));
-              if (!submittedResponse.ok || submitted.ok !== true || !submitted.job?.id) {
-                throw new Error(submitted.error || submitted.routing?.reason || "ASTRA could not queue this execution task.");
+              let jobId = resumeJobId;
+              if (!jobId) {
+                const key = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+                const submittedResponse = await fetch(api + "/agent/execution-submit", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                  body: JSON.stringify({
+                    message: String(data.projectRequest || "Node project").slice(0, 8000),
+                    taskType,
+                    files: data.projectArtifact.files,
+                    idempotencyKey: key
+                  })
+                });
+                const submitted = await submittedResponse.json().catch(() => ({}));
+                if (!submittedResponse.ok || submitted.ok !== true || !submitted.job?.id) {
+                  throw new Error(submitted.error || submitted.routing?.reason || "ASTRA could not queue this execution task.");
+                }
+                jobId = submitted.job.id;
+                lastExecution = { jobId, taskType };
+                saveAstraProjectArchive(archiveId, {
+                  savedExecution: { target: "node", jobId, taskType, status: submitted.job.status || "queued" }
+                });
               }
-              saveAstraProjectArchive(archiveId, {
-                savedExecution: { target: "node", jobId: submitted.job.id, taskType, status: submitted.job.status || "queued" }
-              });
               buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " queued. ASTRA is waiting for an isolated runner…";
               let finished = false;
               for (let attempt = 0; attempt < 240; attempt++) {
                 await new Promise(resolve => setTimeout(resolve, 2500));
-                const statusResponse = await fetch(api + "/agent/execution-jobs/" + encodeURIComponent(submitted.job.id), {
+                const statusResponse = await fetch(api + "/agent/execution-jobs/" + encodeURIComponent(jobId), {
                   headers: { "Authorization": "Bearer " + token }
                 });
                 const statusData = await statusResponse.json().catch(() => ({}));
@@ -708,10 +719,11 @@
                 const job = statusData.job;
                 const status = String(job.status || "unknown").toLowerCase();
                 saveAstraProjectArchive(archiveId, {
-                  savedExecution: { target: "node", jobId: submitted.job.id, taskType, status }
+                  savedExecution: { target: "node", jobId, taskType, status }
                 });
                 if (status === "succeeded") {
                   finished = true;
+                  lastExecution = null;
                   buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " completed successfully.";
                   if (!appendDownload(job, taskType)) {
                     buildStatus.appendChild(document.createTextNode(" The private output download is not available yet."));
@@ -729,6 +741,7 @@
                 }
                 if (["failed", "cancelled", "canceled", "expired"].includes(status)) {
                   finished = true;
+                  lastExecution = null;
                   buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " finished: " +
                     String(job.error_code || job.last_error_code || job.result?.summary || status).slice(0, 240) +
                     ". Your original project files remain available above.";
@@ -740,9 +753,9 @@
                   "… (" + (attempt + 1) + "/240)";
               }
               if (!finished) {
-                buildStatus.textContent = "Execution is still running. Its job ID is " + submitted.job.id + ". Reopen this conversation to check again.";
+                buildStatus.textContent = "Execution is still running. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job.";
                 button.disabled = false;
-                button.textContent = "Check execution again";
+                button.textContent = "Resume execution tracking";
               }
             } catch (error) {
               buildStatus.textContent = String(error?.message || "ASTRA execution could not be completed.");
