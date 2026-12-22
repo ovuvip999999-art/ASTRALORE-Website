@@ -8,6 +8,17 @@ function declaresOperation(js, verbs) {
   return verbs.some(verb => new RegExp("\\b" + verb + "\\w*\\s*(?:=|\\()", "i").test(js));
 }
 
+function buttonHasClickHandler(js, id) {
+  const escaped = String(id).replace(/[.*+?^${}()|[\]\\]/g, "\\/** Static source review only: this module never executes generated project code. */");
+  const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
+  const direct = new RegExp(selector + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i");
+  if (direct.test(js)) return true;
+  const assignment = new RegExp("(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:document\\s*\\.\\s*)?" + selector, "i").exec(js);
+  if (!assignment) return false;
+  const variable = assignment[1].replace(/[.*+?^${}()|[\]\\]/g, "\\/** Static source review only: this module never executes generated project code. */");
+  return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
+}
+
 /** Static source review only: this module never executes generated project code. */
 export function auditStaticProjectFunctionality(files, request = "") {
   const map = fileMap(files);
@@ -51,8 +62,9 @@ export function auditStaticProjectFunctionality(files, request = "") {
   );
   const buttonIds = [...html.matchAll(/<button\b([^>]*)>/gi)]
     .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
-  check("button-event-wiring", "Identified buttons are referenced by JavaScript with event handlers",
-    buttonIds.length === 0 || (listenerPresent && buttonIds.every(id => referencedIds.includes(id))));
+  const delegatedClickHandler = /(?:document|window|document\\s*\\.\\s*body)\\s*\\.\\s*addEventListener\\s*\\(\\s*["']click["']/i.test(js);
+  check("button-event-wiring", "Each identified button has a direct or delegated click handler",
+    buttonIds.length === 0 || (listenerPresent && (delegatedClickHandler || buttonIds.every(id => buttonHasClickHandler(js, id)))));
   const interactiveControls = /<(?:button|input\b[^>]*\btype\s*=\s*["']?(?:button|submit|reset)|[^>]+\brole\s*=\s*["']button["'])/i.test(html);
   const controlEventBinding = /addEventListener\s*\(\s*["'](?:click|submit|change|input|keydown)["']/i.test(js) ||
     /\bon(?:click|submit|change)\s*=/i.test(html + "\n" + js);
