@@ -19,7 +19,7 @@ async function fixture() {
 test("runtime identity accepts exact Node binary, platform, architecture and non-root UID", async () => {
   const f = await fixture();
   try {
-    const result = await verifyRunnerRuntimeIdentity({ descriptorPath: f.descriptorPath, nodeExecutable: f.nodeExecutable, nodeVersion: f.descriptor.nodeVersion, uid: 10001, platform: "linux", architecture: "x64" });
+    const result = await verifyRunnerRuntimeIdentity({ descriptorPath: f.descriptorPath, nodeExecutable: f.nodeExecutable, nodeVersion: f.descriptor.nodeVersion, uid: 10001, platform: "linux", architecture: "x64", ownerUid: process.getuid() });
     assert.equal(result.uid, 10001);
     assert.equal(result.nodeBinarySha256, f.descriptor.nodeBinarySha256);
   } finally { await rm(f.directory, { recursive: true, force: true }); }
@@ -27,7 +27,7 @@ test("runtime identity accepts exact Node binary, platform, architecture and non
 test("runtime identity fails closed for version, executable, root UID or writable record mismatch", async () => {
   const f = await fixture();
   try {
-    const base = { descriptorPath: f.descriptorPath, nodeExecutable: f.nodeExecutable, nodeVersion: f.descriptor.nodeVersion, uid: 10001, platform: "linux", architecture: "x64" };
+    const base = { descriptorPath: f.descriptorPath, nodeExecutable: f.nodeExecutable, nodeVersion: f.descriptor.nodeVersion, uid: 10001, platform: "linux", architecture: "x64", ownerUid: process.getuid() };
     await assert.rejects(verifyRunnerRuntimeIdentity({ ...base, nodeVersion: "v22.15.0" }), e => e.code === "RUNTIME_IDENTITY_MISMATCH");
     await assert.rejects(verifyRunnerRuntimeIdentity({ ...base, nodeExecutable: process.execPath }), e => e.code === "RUNTIME_IDENTITY_MISMATCH");
     await assert.rejects(verifyRunnerRuntimeIdentity({ ...base, uid: 0 }), e => e.code === "RUNTIME_IDENTITY_MISMATCH");
