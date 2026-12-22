@@ -52,7 +52,7 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
     ...(runrTenantId?{runrTenantId}:{}),
     outputUpload:{bucket:"astra-execution-outputs",path:outputPath,token:outputSign.token}})
   });
-  if(response.status!==202)throw Object.assign(new Error("Isolated runner did not accept the job."),{retryable:response.status>=500,code:"RUNNER_REJECTED"});
+  if(response.status!==202)throw Object.assign(new Error("Isolated runner did not accept the job."),{retryable:[408,409,425,429].includes(response.status)||response.status>=500,code:"RUNNER_REJECTED"});
   return {status:"dispatched",jobId:job.id};
  }catch(error){
   const code=/^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code||"")?error.code:"RUNNER_DISPATCH_FAILED";
