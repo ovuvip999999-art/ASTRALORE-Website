@@ -683,7 +683,8 @@
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
                 body: JSON.stringify({
-                  message: taskType === "build" ? "Run the build for this Node project" : "Run tests for this Node project",
+                  message: String(data.projectRequest || "Node project").slice(0, 8000),
+                  taskType,
                   files: data.projectArtifact.files,
                   idempotencyKey: key
                 })
