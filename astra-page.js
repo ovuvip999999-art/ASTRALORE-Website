@@ -138,6 +138,16 @@
       !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
   }
 
+  function isInteractiveWebProjectRequest(message) {
+    const value = String(message || "").trim();
+    const creates = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game)\b/i.test(value) ||
+      (/\b3d\b/i.test(value) && /\b(?:explorer|simulation|simulator|solar system)\b/i.test(value));
+    const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const documentDraft = /\b(?:pdf|docx|proposal|report|resume|invoice|letter|essay)\b/i.test(value);
+    return creates && visualTarget && !external && !documentDraft;
+  }
+
   async function createStaticWebProjectInChat(message, onStage, outputMode = "files") {
     const session = await window.ASTRASupabase?.auth?.getSession?.();
     const token = session?.data?.session?.access_token;
@@ -1594,7 +1604,7 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
-    if (codeLanguage.toLowerCase() === "astra-chart" && renderAstraChart(container, codeLines.join("\n"))) {
+    if (["astra-chart", "json", "jsonc"].includes(codeLanguage.toLowerCase()) && renderAstraChart(container, codeLines.join("\n"))) {
       codeLines = null;
       codeLanguage = "";
       fenceMarker = "";
@@ -3305,8 +3315,11 @@
 
   function isCodeProjectCreationRequest(message) {
     const value = String(message || "").trim();
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(value) &&
+      /\b(?:create|make|build|generate|write|draft|prepare|export)\b/i.test(value);
+    if (documentDraft) return false;
     const creates = /\b(?:create|make|build|generate|develop|design|code|program|implement|explain)\b/i.test(value);
-    const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|project|black\s*hole|visuali[sz]er)\b/i.test(value);
+    const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|black\s*hole|visuali[sz]er)\b/i.test(value);
     const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
     const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);
     const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
@@ -3329,6 +3342,9 @@
 
   function isStandaloneLocalArtifactRequest(message) {
     const value = String(message || "").trim();
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(value) &&
+      /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(value);
+    if (documentDraft) return false;
     const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);
     const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value) || asksForInteractiveVisual;
     const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
@@ -3338,8 +3354,10 @@
   }
 
   async function requestChatAgentPlan(message) {
+    // Explanations and how-to questions must never be interpreted as account actions.
+    if (/^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(String(message || "").trim())) return null;
     // Self-contained artifact creation must not be converted into connected-app actions.
-    if (isExplicitStaticWebBuildRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
+    if (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
     // "Do not create files" must never accidentally trigger project generation.
     const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
@@ -3353,9 +3371,11 @@
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
     const recent=history.slice(-6);
     const latestHasIntent=(actionVerb.test(message)&&appOrResource.test(message))||codingProjectIntent;
-    const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+    const lastRecent=recent.at(-1), previousRecent=recent.at(-2);
+    const awaitingDetails=lastRecent?.role==="assistant"&&typeof lastRecent.content==="string"&&
+      /\b(?:before I can|to proceed|please provide|which (?:date|time|recipient|subject)|what (?:date|time|recipient|subject))\b/i.test(lastRecent.content)&&/\?\s*$/.test(lastRecent.content.trim());
     const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
-    const priorIntent=awaitingDetails&&isShortClarification&&recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&actionVerb.test(item.content)&&appOrResource.test(item.content));
+    const priorIntent=awaitingDetails&&isShortClarification&&previousRecent?.role==="user"&&typeof previousRecent.content==="string"&&actionVerb.test(previousRecent.content)&&appOrResource.test(previousRecent.content);
     const hasGitHubCodeContext=history.slice(-5,-1).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&item.content.startsWith("GITHUB FILE CONTEXT"));
     const codeFollowUp=hasGitHubCodeContext&&actionVerb.test(message);
     if(!latestHasIntent&&!priorIntent&&!codeFollowUp) return null;
@@ -3741,7 +3761,7 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      if (!attachmentForSend && isExplicitStaticWebBuildRequest(message)) {
+      if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your HTML website project", "active");
           data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
@@ -3798,9 +3818,13 @@
       else setActivityPhase("Response received");
       let reply = typeof data.reply === "string" ? data.reply : "";
       if (data.complete === false) {
-        const reason = data.responseLimitReached
-          ? "ASTRA reached its 80,000-character response ceiling."
-          : "ASTRA could not finish all continuation rounds.";
+        const reason = typeof data.streamError === "string" && data.streamError.trim()
+          ? data.streamError.trim()
+          : typeof data.failureReason === "string" && data.failureReason.trim()
+            ? data.failureReason.trim()
+            : data.responseLimitReached
+              ? "ASTRA reached its 80,000-character response ceiling."
+              : "ASTRA could not finish all continuation rounds.";
         reply += "\n\n⚠️ RESPONSE INCOMPLETE — " + reason + " The text above is preserved; ask ASTRA to continue from the last point.";
       }
       let completedQueueAsset = null;
