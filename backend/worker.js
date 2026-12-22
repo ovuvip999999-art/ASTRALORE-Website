@@ -3559,6 +3559,13 @@ export default {
             try {
               emit({ type: "activity", items: toolActivity });
               streamHeartbeat = setInterval(() => emit({ type: "heartbeat" }), ASTRA_STREAM_HEARTBEAT_INTERVAL_MS);
+              inferenceHeartbeat = setInterval(() => {
+                renewAstraAiInferenceSlot({
+                  env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+                }).then(renewed => {
+                  if (!renewed) console.error("ASTRA streamed inference lease renewal was not confirmed");
+                }).catch(() => console.error("ASTRA streamed inference lease renewal failed"));
+              }, 25000);
               const maxReplyChars = 80000;
               const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
               const maxPasses = getAstraResponsePassLimit(longResponseRequested);
