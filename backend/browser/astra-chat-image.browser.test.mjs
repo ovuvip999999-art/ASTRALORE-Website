@@ -50,7 +50,7 @@ window.ASTRASupabase = { auth: { async getSession() {
  return { data: { session: { access_token: "__TOKEN__" } }, error: null };
 } } };
 </script>
-<script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", TOKEN);
+<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", TOKEN);
 }
 
 async function startFixtureServer() {
@@ -61,7 +61,7 @@ async function startFixtureServer() {
       response.end(fixtureHtml());
       return;
     }
-    if (pathname === "/astra-page.js" || pathname === "/astra-queue-client.mjs") {
+    if (pathname === "/astra-page.js" || pathname === "/astra-project-preview-runtime.js" || pathname === "/astra-queue-client.mjs") {
       const content = await readFile(resolve(ROOT, pathname.slice(1)));
       response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
       response.end(content);
@@ -455,17 +455,19 @@ test("interactive educational simulation requests render a live preview even whe
         }});
         return;
       }
-      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-project")) {
+        assert.equal(request.postDataJSON()?.target, "web");
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           ok: true,
-          mode: "local-artifact-source-only",
+          mode: "static-source-only",
           artifact: {
             name: "Black Hole Explorer",
             files: [
               { path: "index.html", content: "<!doctype html><html><body><button id='toggle'>Start simulation</button><p id='state'>Paused</p><script src='app.js'></script></body></html>", mimeType: "text/html" },
               { path: "app.js", content: "document.querySelector('#toggle').addEventListener('click', () => document.querySelector('#state').textContent = 'Simulation running');", mimeType: "text/javascript" }
             ],
-            summary: { totalCharacters: 180 },
+            summary: { totalBytes: 180 },
+            entry: "index.html",
             warnings: []
           }
         }) });

@@ -140,7 +140,13 @@
 
   function isInteractiveWebProjectRequest(message) {
     const value = String(message || "").trim();
-    const creates = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    const directCreation = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    // Educational wording still requests a runnable artifact when the user explicitly
+    // asks to explain or demonstrate a topic WITH an interactive simulation/visual.
+    const explanatoryInteractiveRequest = /\b(?:explain|teach|demonstrate|show)\b/i.test(value) &&
+      /\binteractive\b/i.test(value) &&
+      /\b(?:simulation|simulator|visualizer|visualiser|visualization|visualisation|experience|tool)\b/i.test(value);
+    const creates = directCreation || explanatoryInteractiveRequest;
     const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game|dashboard|admin(?:istration)?\s+panel|management\s+(?:system|portal|dashboard))\b/i.test(value) ||
       (/\b3d\b/i.test(value) && /\b(?:explorer|simulation|simulator|solar system)\b/i.test(value));
     const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
@@ -348,48 +354,11 @@
   }
 
   function buildAstraProjectPreviewDocument(files) {
-    const rows = Array.isArray(files) ? files : [];
-    const byPath = new Map(rows.filter(file => file && typeof file.path === "string")
-      .map(file => [file.path.replace(/\\/g, "/").replace(/^\.\//, ""), String(file.content || "")]));
-    const entry = rows.find(file => /(?:^|\/)index\.html?$/i.test(String(file.path || ""))) ||
-      rows.find(file => /\.html?$/i.test(String(file.path || "")));
-    if (!entry) return "<!doctype html><meta charset=utf-8><p>No HTML entry point was generated.</p>";
-    const parsed = new DOMParser().parseFromString(String(entry.content || ""), "text/html");
-    for (const link of [...parsed.querySelectorAll('link[rel~="stylesheet"][href]')]) {
-      const path = link.getAttribute("href").split(/[?#]/)[0].replace(/^\.\//, "");
-      const css = byPath.get(path);
-      if (css === undefined) { link.remove(); continue; }
-      const style = parsed.createElement("style");
-      style.textContent = css;
-      link.replaceWith(style);
+    const runtime = window.ASTRAProjectPreviewRuntime;
+    if (!runtime || typeof runtime.buildDocument !== "function") {
+      return "<!doctype html><meta charset=utf-8><main><h1>Preview runtime unavailable</h1><p>Reload ASTRA to load the secure project preview runtime.</p></main>";
     }
-    const scripts = [...parsed.querySelectorAll("script")];
-    for (const script of scripts) {
-      if (script.hasAttribute("src")) {
-        const path = script.getAttribute("src").split(/[?#]/)[0]
-          .replace(/^\.\//, "").replace(/^\//, "");
-        const js = byPath.get(path);
-        if (js === undefined) { script.remove(); continue; }
-        script.removeAttribute("src");
-        script.textContent = js;
-      }
-      // External-script loading attributes no longer have meaning once the
-      // source has been inlined. Keeping scripts at the end of body guarantees
-      // DOM-dependent app code runs only after its controls exist.
-      script.removeAttribute("async");
-      script.removeAttribute("defer");
-      script.removeAttribute("blocking");
-    }
-    if (parsed.body) {
-      for (const script of scripts) {
-        if (script.isConnected) parsed.body.appendChild(script);
-      }
-    }
-    const csp = parsed.createElement("meta");
-    csp.httpEquiv = "Content-Security-Policy";
-    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none';";
-    parsed.head.prepend(csp);
-    return "<!doctype html>" + parsed.documentElement.outerHTML;
+    return runtime.buildDocument(files);
   }
 
   function renderProjectArtifactPanel(bubble, data, archiveId) {
@@ -411,7 +380,30 @@
           preview.setAttribute("loading", "lazy");
           preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
           preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
+          const previewStatus = document.createElement("p");
+          previewStatus.setAttribute("role", "status");
+          previewStatus.setAttribute("aria-live", "polite");
+          previewStatus.textContent = "Loading isolated project preview…";
+          previewStatus.style.cssText = "font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0;opacity:.82";
+          let previewReadyMessage = "Loading isolated project preview…";
+          const previewDiagnostics = [];
+          const onPreviewMessage = event => {
+            if (event.source !== preview.contentWindow || event.data?.source !== "ASTRA_PROJECT_PREVIEW") return;
+            const detail = String(event.data.detail || "");
+            if (event.data.kind === "ready") previewReadyMessage = detail || "Preview loaded. Test the controls.";
+            else if (event.data.kind === "diagnostics") previewDiagnostics.push(detail);
+            else if (event.data.kind === "error") {
+              previewDiagnostics.push("Runtime error: " + detail);
+              previewStatus.style.color = "#d45b5b";
+            }
+            previewStatus.textContent = [previewReadyMessage, ...previewDiagnostics].filter(Boolean).join("\n");
+          };
+          window.addEventListener("message", onPreviewMessage);
+          preview.addEventListener("load", () => {
+            if (!preview.isConnected) window.removeEventListener("message", onPreviewMessage);
+          }, { once: true });
           section.appendChild(preview);
+          section.appendChild(previewStatus);
           if (data.projectArtifact.outputMode === "preview") {
             content.appendChild(section);
             return;
