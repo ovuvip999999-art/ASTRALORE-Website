@@ -455,7 +455,6 @@ test("explicit Nova V2 selection preserves the full ASTRA request contract", asy
       ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
       ASTRA_NOVA_API_KEY: "nova-secret",
       ASTRA_NOVA_MODEL: "qwen3-candidate",
-      ASTRA_NOVA_MODEL: "qwen3-candidate",
     },
     input: {
       messages,
