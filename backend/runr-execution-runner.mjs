@@ -4,6 +4,7 @@ import { deflateRawSync } from "node:zlib";
 import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { validateRunnerJob } from "./isolated-runner/runner.mjs";
 import { createRunrSandboxClient } from "./runr-sandbox-client.mjs";
+import { createRunnerLaunchSpec, validateRunnerOutputManifest, validateRunnerOutputPath } from "./runner-runtime-contract.mjs";
 
 const MAX_SOURCE = 300_000;
 const MAX_OUTPUT = 5 * 1024 * 1024;
@@ -156,31 +157,41 @@ async function fetchSource(job, fetchImpl) {
   }));
 }
 async function collectWorkspace(client, sandboxId) {
-  const queue = ["/workspace"], files = [];
-  let totalBytes = 0;
+  const queue = ["/workspace"], files = [], manifest = [];
   while (queue.length) {
     const directory = queue.shift();
     const listing = await client.listFiles(sandboxId, directory);
     for (const entry of listing?.entries || []) {
       if (entry.type === "dir") {
-        if (typeof entry.path !== "string" || !entry.path.startsWith("/workspace/")) throw Object.assign(new Error("Unsafe RunR directory entry"), { code: "OUTPUT_PATH_REJECTED" });
+        if (typeof entry.path !== "string" || !entry.path.startsWith("/workspace/")) {
+          throw Object.assign(new Error("Unsafe RunR directory entry"), { code: "OUTPUT_PATH_REJECTED" });
+        }
+        validateRunnerOutputPath(entry.path.slice("/workspace/".length));
         queue.push(entry.path);
       } else if (entry.type === "file") {
-        if (files.length >= MAX_FILES || typeof entry.path !== "string" ||
-            !/^\/workspace\/(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.@+/-]+$/.test(entry.path)) {
-          throw Object.assign(new Error("RunR output contains an unsafe or excessive file list"), { code: "OUTPUT_PATH_REJECTED" });
+        if (typeof entry.path !== "string" || !entry.path.startsWith("/workspace/")) {
+          throw Object.assign(new Error("RunR output contains an unsafe file path"), { code: "OUTPUT_PATH_REJECTED" });
         }
+        const relativePath = entry.path.slice("/workspace/".length);
+        validateRunnerOutputPath(relativePath);
         const result = await client.readFile(sandboxId, entry.path);
         const bytes = Buffer.from(result?.content_base64 || "", "base64");
-        if (!Number.isInteger(result?.size) || bytes.length !== result.size) throw Object.assign(new Error("RunR output file size is invalid"), { code: "OUTPUT_INVALID" });
-        totalBytes += bytes.length;
-        if (totalBytes > MAX_OUTPUT) throw Object.assign(new Error("RunR output exceeds the 5 MB limit"), { code: "OUTPUT_LIMIT_EXCEEDED" });
-        files.push({ path: entry.path.slice("/workspace/".length), bytes });
-      } else if (entry.type === "symlink" || entry.type === "other") {
+        if (!Number.isInteger(result?.size) || bytes.length !== result.size) {
+          throw Object.assign(new Error("RunR output file size is invalid"), { code: "OUTPUT_INVALID" });
+        }
+        manifest.push({
+          path: relativePath,
+          type: "file",
+          size: bytes.length,
+          sha256: createHash("sha256").update(bytes).digest("hex")
+        });
+        files.push({ path: relativePath, bytes });
+      } else {
         throw Object.assign(new Error("RunR output contains a non-regular file"), { code: "OUTPUT_PATH_REJECTED" });
       }
     }
   }
+  validateRunnerOutputManifest(manifest);
   return files;
 }
 export function validateRunrRunnerJob(body, env = {}) {
@@ -219,7 +230,8 @@ export async function executeRunrRunnerJob(body, env, {
       }
       if (current?.status !== "running") throw Object.assign(new Error("RunR sandbox did not become ready"), { code: "RUNR_SANDBOX_START_TIMEOUT", retryable: true });
     }
-    const execution = await client.exec(sandboxId, { cmd: ["npm", "run", job.taskType], cwd: "/workspace", timeout: 240 });
+    const launch = createRunnerLaunchSpec(job.taskType);
+    const execution = await client.exec(sandboxId, { cmd: [...launch.argv], cwd: launch.cwd, timeout: launch.timeoutSeconds });
     if (execution?.timed_out || execution?.exit_code !== 0) {
       throw Object.assign(new Error("RunR project command failed"), { code: job.taskType === "build" ? "BUILD_FAILED" : "TEST_FAILED" });
     }
