@@ -66,16 +66,16 @@
     function rewriteModuleImports(path, source, ancestry = []) {
       if (ancestry.includes(path)) throw new Error("Circular local module imports are not supported in this isolated preview: " + path);
       const chain = [...ancestry, path];
-      const rewrite = (pattern, text) => text.replace(pattern, (whole, prefix, specifier, suffix) => {
+      const rewrite = (pattern, text) => text.replace(pattern, (whole, prefix, quote, specifier, suffix = "") => {
         const dependency = resolveLocalPath(specifier, path);
         if (!dependency || !fileMap.has(dependency) || !/\.(?:m?js)$/i.test(dependency)) {
           throw new Error("Module import must resolve to a local .js or .mjs file: " + specifier);
         }
         const nested = rewriteModuleImports(dependency, fileMap.get(dependency), chain);
-        return prefix + toDataUrl(dependency, nested) + suffix;
+        return prefix + quote + toDataUrl(dependency, nested) + quote + suffix;
       });
-      let output = rewrite(/\b(?:from\s*|import\s*)(["'])([^"']+)\1/g, source);
-      output = rewrite(/\bimport\s*\(\s*(["'])([^"']+)\1\s*\)/g, output);
+      let output = rewrite(/(\b(?:from\s*|import\s*))(["'])([^"']+)\2/g, source);
+      output = rewrite(/(\bimport\s*\(\s*)(["'])([^"']+)\2(\s*\))/g, output);
       return output;
     }
 
