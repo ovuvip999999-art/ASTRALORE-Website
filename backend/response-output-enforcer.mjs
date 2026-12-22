@@ -14,7 +14,7 @@ export function buildFallbackComparisonChart(message, reply = "") {
     if (Number.isFinite(value)) points.push({month:MONTH_LABELS[key],sales:value});
   }
   if (points.length<2) return null;
-  return {chartType:"line",title:"Monthly sales comparison",xKey:"month",xAxisLabel:"Month",yAxisLabel:"Sales",series:[{dataKey:"sales",label:"Sales"}],data:points};
+  return {chartType:"bar",title:"Monthly sales comparison",xKey:"month",xAxisLabel:"Month",yAxisLabel:"Sales",series:[{dataKey:"sales",label:"Sales"}],data:points};
 }
 export function ensureNativeComparisonChart(reply,message) {
   const text=String(reply||"").trimEnd(), chart=buildFallbackComparisonChart(message,text);
