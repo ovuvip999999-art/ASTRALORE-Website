@@ -3720,7 +3720,7 @@ export default {
             } catch (error) {
               try { await activeModelReader?.cancel("ASTRA response stream interrupted"); } catch {}
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
-              const quotaExhausted = /daily free allocation|used up.*\\bneurons\\b|\\bneurons\\b.*allocation|quota.*exhausted|reason=daily_free_allocation_exhausted/i.test(providerMessage);
+              const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted|reason=daily_free_allocation_exhausted/i.test(providerMessage);
               const capacityUnavailable = /reason=out_of_capacity|capacity temporarily exceeded|out of capacity/i.test(providerMessage);
               const workersAiProviderFailed = /cloudflare-workers-ai/i.test(providerMessage);
               console.error("ASTRA streamed model generation failed", providerMessage);
