@@ -10,6 +10,9 @@ on:
       - feature/astra-local-first-creation-engine
       - feature/astra-distributed-execution-core
       - feature/astra-durable-execution-queue
+      - feature/astra-isolated-execution-runner
+      - feature/astra-isolated-runner-preview
+      - feature/astra-agent-execution-routing-preview
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -36,7 +39,7 @@ jobs:
           node-version: "22"
       - name: Check worker and frontend syntax
         run: |
-          node --check backend/worker.js
+          node --input-type=module --check < backend/worker.js
           node --check backend/ai-model-router.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
@@ -68,6 +71,8 @@ jobs:
           node --check backend/execution-queue-api.mjs
           node --check backend/execution-runner-dispatcher.mjs
           node --check backend/execution-runner-callback.mjs
+          node --check backend/isolated-runner/runner.mjs
+          node --check backend/isolated-runner/execute.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
@@ -85,8 +90,10 @@ jobs:
             backend/distributed-execution-policy.test.mjs \
             backend/distributed-execution-queue.test.mjs \
             backend/execution-queue-api.test.mjs \
+            backend/execution-agent-router.test.mjs \
             backend/execution-runner-dispatcher.test.mjs \
             backend/execution-runner-callback.test.mjs \
+            backend/isolated-runner/runner.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \
             backend/agent-intent-orchestration.test.mjs \
@@ -104,3 +111,44 @@ jobs:
             backend/github-oauth.test.mjs \
             backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
+
+  gvisor-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install gVisor runsc runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e '.runsc'
+      - name: Build isolated runner image
+        run: docker build --pull -t astra-runner:ci backend/isolated-runner
+      - name: Run real gVisor build smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs build
+      - name: Run real gVisor test smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs test

@@ -227,7 +227,7 @@
         "** with " + data.project.files.length + " files. Review the file list below. Nothing is committed or executed until you approve the isolated build.",
       projectArtifact: { files: data.project.files, totalBytes: data.project.totalBytes },
       projectRequest: message,
-      buildProposal: data.buildProposal,
+      executionProposal: data.executionProposal,
       projectPlan: null,
       activity: []
     };
@@ -417,6 +417,9 @@
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again before starting the APK build.");
               const api = API_URL.replace(/\/+$/, "");
+          let lastExecution = data.savedExecution?.jobId && ["build", "test"].includes(data.savedExecution.taskType)
+            ? { jobId: data.savedExecution.jobId, taskType: data.savedExecution.taskType }
+            : null;
               const startedResponse = await fetch(api + "/agent/build-project", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
@@ -639,87 +642,138 @@
           warning.appendChild(list);
           section.appendChild(warning);
         }
-        if (data.buildProposal?.target === "node" && data.buildProposal?.approvalToken &&
-            (!Number.isFinite(data.buildProposal.expiresAt) || data.buildProposal.expiresAt > Date.now())) {
+        if (data.executionProposal?.target === "node" && data.projectArtifact.files.length) {
           const note = document.createElement("p");
-          note.textContent = "Approve to create a development branch and run the isolated Node.js build and tests. No production deployment will occur.";
+          note.textContent = "The project is ready. Approve an isolated build to upload its source privately to ASTRA's execution queue. No GitHub connection or deployment is required.";
           note.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
           section.appendChild(note);
           const buildButton = document.createElement("button");
           buildButton.type = "button";
-          buildButton.textContent = "Approve build + run tests";
+          buildButton.textContent = "Approve isolated build";
+          if (lastExecution) buildButton.textContent = "Resume isolated " + lastExecution.taskType + " tracking";
           buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
+          const api = API_URL.replace(/\/+$/, "");
+          const appendDownload = (job, taskType) => {
+            const rawUrl = job?.downloadUrl;
+            if (typeof rawUrl !== "string") return false;
+            let url;
+            try { url = new URL(rawUrl); } catch { return false; }
+            if (url.protocol !== "https:" || !/(?:^|\.)supabase\.co$/i.test(url.hostname) || url.username || url.password) return false;
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.download = "astra-node-project-" + taskType + ".zip";
+            link.textContent = "Download verified " + taskType + " output (.zip)";
+            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+            link.rel = "noopener noreferrer";
+            buildStatus.appendChild(link);
+            const checksum = job?.result?.output?.sha256;
+            if (typeof checksum === "string" && /^[a-f0-9]{64}$/i.test(checksum)) {
+              const line = document.createElement("small");
+              line.textContent = "SHA-256: " + checksum;
+              line.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+              buildStatus.appendChild(line);
+            }
+            return true;
+          };
+          const submitAndTrack = async (taskType, token, button) => {
+            const resumeJobId = lastExecution?.taskType === taskType ? lastExecution.jobId : null;
+            button.disabled = true;
+            button.textContent = resumeJobId ? "Resuming execution…" : (taskType === "build" ? "Submitting build…" : "Submitting tests…");
+            buildStatus.textContent = resumeJobId
+              ? "Restoring the existing ASTRA execution job…"
+              : "Submitting the approved project to ASTRA's private execution queue…";
+            try {
+              let jobId = resumeJobId;
+              if (!jobId) {
+                const key = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+                const submittedResponse = await fetch(api + "/agent/execution-submit", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                  body: JSON.stringify({
+                    message: String(data.projectRequest || "Node project").slice(0, 8000),
+                    taskType,
+                    files: data.projectArtifact.files,
+                    idempotencyKey: key
+                  })
+                });
+                const submitted = await submittedResponse.json().catch(() => ({}));
+                if (!submittedResponse.ok || submitted.ok !== true || !submitted.job?.id) {
+                  throw new Error(submitted.error || submitted.routing?.reason || "ASTRA could not queue this execution task.");
+                }
+                jobId = submitted.job.id;
+                lastExecution = { jobId, taskType };
+                saveAstraProjectArchive(archiveId, {
+                  savedExecution: { target: "node", jobId, taskType, status: submitted.job.status || "queued" }
+                });
+              }
+              buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " queued. ASTRA is waiting for an isolated runner…";
+              let finished = false;
+              for (let attempt = 0; attempt < 240; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                const statusResponse = await fetch(api + "/agent/execution-jobs/" + encodeURIComponent(jobId), {
+                  headers: { "Authorization": "Bearer " + token }
+                });
+                const statusData = await statusResponse.json().catch(() => ({}));
+                if (!statusResponse.ok || !statusData.job) throw new Error(statusData.error || "ASTRA could not read the execution status.");
+                const job = statusData.job;
+                const status = String(job.status || "unknown").toLowerCase();
+                saveAstraProjectArchive(archiveId, {
+                  savedExecution: { target: "node", jobId, taskType, status }
+                });
+                if (status === "succeeded") {
+                  finished = true;
+                  lastExecution = null;
+                  buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " completed successfully.";
+                  if (!appendDownload(job, taskType)) {
+                    buildStatus.appendChild(document.createTextNode(" The private output download is not available yet."));
+                  }
+                  if (taskType === "build") {
+                    const testButton = document.createElement("button");
+                    testButton.type = "button";
+                    testButton.textContent = "Run isolated tests";
+                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+                    testButton.addEventListener("click", () => submitAndTrack("test", token, testButton));
+                    buildStatus.appendChild(testButton);
+                  }
+                  button.textContent = taskType === "build" ? "Build completed" : "Tests completed";
+                  break;
+                }
+                if (["failed", "cancelled", "canceled", "expired"].includes(status)) {
+                  finished = true;
+                  lastExecution = null;
+                  buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " finished: " +
+                    String(job.error_code || job.last_error_code || job.result?.summary || status).slice(0, 240) +
+                    ". Your original project files remain available above.";
+                  button.disabled = false;
+                  button.textContent = taskType === "build" ? "Retry isolated build" : "Retry isolated tests";
+                  break;
+                }
+                buildStatus.textContent = (taskType === "build" ? "Isolated build: " : "Isolated tests: ") + status +
+                  "… (" + (attempt + 1) + "/240)";
+              }
+              if (!finished) {
+                buildStatus.textContent = "Execution is still running. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job.";
+                button.disabled = false;
+                button.textContent = "Resume execution tracking";
+              }
+            } catch (error) {
+              buildStatus.textContent = String(error?.message || "ASTRA execution could not be completed.");
+              button.disabled = false;
+              button.textContent = taskType === "build" ? "Retry isolated build" : "Retry isolated tests";
+            }
+          };
           buildButton.addEventListener("click", async () => {
-            buildButton.disabled = true;
-            buildStatus.textContent = "Submitting your approved project to the isolated builder…";
             try {
               const session = await window.ASTRASupabase?.auth?.getSession?.();
               const token = session?.data?.session?.access_token;
-              if (!token) throw new Error("Sign in again before starting the build.");
-              const api = API_URL.replace(/\/+$/, "");
-              const startedResponse = await fetch(api + "/agent/build-project", {
-                method: "POST", headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-                body: JSON.stringify({ target: "node", message: data.projectRequest || "", files: data.projectArtifact.files, approvalToken: data.buildProposal.approvalToken })
-              });
-              const started = await startedResponse.json().catch(() => ({}));
-              if (!startedResponse.ok || started.ok !== true) {
-                const stage = started.failureStage ? "Stage: " + started.failureStage.replace(/_/g, " ") + "." : "";
-                const code = started.diagnosticCode ? " Code: " + started.diagnosticCode + "." : "";
-                const detail = started.failureDetail ? " GitHub detail: " + started.failureDetail : "";
-                const diagnostic = started.diagnosticId ? " Diagnostic ID: " + started.diagnosticId : "";
-                throw new Error([started.message || started.error || "ASTRA could not start the Node.js build.", stage, code, detail, diagnostic].filter(Boolean).join("\n"));
-              }
-              saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, status: "queued", verified: false } });
-              buildStatus.textContent = "Build queued on " + started.branch + ". ASTRA is checking the isolated build…";
-              let finished = false;
-              for (let attempt = 0; attempt < 72; attempt++) {
-                await new Promise(resolve => setTimeout(resolve, 5000));
-                const query = new URLSearchParams({ target: "node", branch: started.branch });
-                const statusResponse = await fetch(api + "/agent/build-status?" + query.toString(), { headers: { "Authorization": "Bearer " + token } });
-                const result = await statusResponse.json().catch(() => ({}));
-                if (!statusResponse.ok) throw new Error(result.error || "ASTRA could not read the build status.");
-                saveAstraProjectArchive(archiveId, { savedBuild: { target: "node", branch: started.branch, projectPath: started.projectPath, runId: result.run?.id || null, htmlUrl: result.run?.htmlUrl || "", status: result.status || "running", conclusion: result.conclusion || null, verified: Boolean(result.verified && result.conclusion === "success") } });
-                if (result.status === "succeeded" || result.status === "failed") {
-                  finished = true;
-                  if (result.status !== "succeeded" || result.conclusion !== "success" || !result.verified || !result.run?.id) {
-                    buildStatus.textContent = "Build finished: " + (result.conclusion || "unknown") + ". The artifact was not marked verified.";
-                  } else {
-                    buildStatus.textContent = "Build and tests passed. Preparing the verified project artifact…";
-                    const downloadQuery = new URLSearchParams({ target: "node", branch: started.branch, runId: String(result.run.id) });
-                    const downloadResponse = await fetch(api + "/agent/build-download?" + downloadQuery.toString(), { headers: { "Authorization": "Bearer " + token } });
-                    if (!downloadResponse.ok) {
-                      const failure = await downloadResponse.json().catch(() => ({}));
-                      throw new Error(failure.error || "The verified project artifact could not be downloaded.");
-                    }
-                    const blob = await downloadResponse.blob();
-                    if (!blob.size) throw new Error("The project artifact was empty.");
-                    const url = URL.createObjectURL(blob);
-                    const link = document.createElement("a");
-                    link.href = url; link.download = "astra-node-project-build.zip"; link.textContent = "Download verified build artifact";
-                    link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
-                    link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
-                    buildStatus.appendChild(link);
-                    const checksum = document.createElement("small");
-                    checksum.textContent = "SHA-256: " + (downloadResponse.headers.get("X-ASTRA-SHA256") || "unavailable");
-                    checksum.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
-                    buildStatus.appendChild(checksum);
-                  }
-                  if (result.run?.htmlUrl) {
-                    const runLink = document.createElement("a"); runLink.href = result.run.htmlUrl; runLink.target = "_blank"; runLink.rel = "noopener noreferrer"; runLink.textContent = "Open GitHub build logs";
-                    runLink.style.cssText = "display:block;margin-top:8px"; buildStatus.appendChild(runLink);
-                  }
-                  break;
-                }
-                buildStatus.textContent = "Isolated Node.js build is " + (result.status || "queued") + "… (" + (attempt + 1) + "/72)";
-              }
-              if (!finished) buildStatus.textContent = "Build is still running. Your source remains on the development branch; refresh the chat later to check its status.";
-              buildButton.textContent = "Build request submitted";
+              if (!token) throw new Error("Sign in again before starting the isolated build.");
+              await submitAndTrack(lastExecution?.taskType || "build", token, buildButton);
             } catch (error) {
-              buildStatus.textContent = error.message || "The Node.js build could not be completed.";
+              buildStatus.textContent = String(error?.message || "ASTRA could not start the isolated build.");
               buildButton.disabled = false;
-              buildButton.textContent = "Retry build";
+              buildButton.textContent = "Retry isolated build";
             }
           });
           section.append(buildButton, buildStatus);
@@ -3598,7 +3652,12 @@
             approvalToken: data.buildProposal.approvalToken || null,
             expiresAt: Date.now() + Math.max(0, Number(data.buildProposal.expiresInSeconds || 0)) * 1000
           } : null,
-          savedBuild: null
+          executionProposal: data.executionProposal ? {
+            target: data.executionProposal.target,
+            requiresExplicitApproval: data.executionProposal.requiresExplicitApproval
+          } : null,
+          savedBuild: null,
+          savedExecution: null
         });
         if (!saved && status) status.textContent = "PROJECT READY · LOCAL ARCHIVE FULL · DOWNLOAD NOW";
         renderProjectArtifactPanel(answerBubble, data, archiveId);

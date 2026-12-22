@@ -1,6 +1,7 @@
 import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { enqueueAstraExecutionJob, cancelAstraExecutionJob } from "./distributed-execution-queue.mjs";
+import { routeAstraExecutionRequest } from "./execution-agent-router.mjs";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA=/^[a-f0-9]{64}$/;
@@ -22,6 +23,23 @@ async function dbRequest(env,path,init={},fetchImpl=fetch){
  if(!response.ok)throw new Error("Execution metadata storage failed ("+response.status+").");
  if(response.status===204)return [];
  const raw=await response.text();return raw?JSON.parse(raw):[];
+}
+async function signedOutputDownloadUrl(env,userId,jobId,job,fetchImpl=fetch){
+ const output=job?.result?.output;
+ if(!output)return null;
+ if(output.bucket!=="astra-execution-outputs"||output.path!==userId+"/"+jobId+".zip"||
+    typeof output.sha256!=="string"||!SHA.test(output.sha256)||!Number.isInteger(output.byteSize)||output.byteSize<1||output.byteSize>5242880)
+  throw new Error("Execution output metadata failed validation.");
+ const {baseUrl,key}=storageConfig(env);
+ const response=await fetchImpl(baseUrl+"/storage/v1/object/sign/astra-execution-outputs/"+output.path,{
+  method:"POST",headers:headers(key,{"Content-Type":"application/json"}),body:JSON.stringify({expiresIn:300})
+ });
+ if(!response.ok)throw new Error("Private output download signing failed ("+response.status+").");
+ const signed=await response.json(),signedPath=signed?.signedURL||signed?.signedUrl;
+ if(typeof signedPath!=="string")throw new Error("Storage returned an invalid output download URL.");
+ const url=/^https:\/\//i.test(signedPath)?new URL(signedPath):new URL("/storage/v1"+(signedPath.startsWith("/")?signedPath:"/"+signedPath),baseUrl);
+ if(url.origin!==new URL(baseUrl).origin)throw new Error("Storage returned an untrusted output download host.");
+ return url.toString();
 }
 async function sha256(value){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
@@ -74,6 +92,34 @@ async function listJobs(env,userId,jobId=null,limit=20,fetchImpl=fetch){
 export async function handleAstraExecutionQueueRequest({request,env,user,fetchImpl=fetch}={}){
  const url=new URL(request.url),path=url.pathname;
  try{
+  if(path==="/agent/execution-submit"&&request.method==="POST"){
+   const body=await readJson(request,MAX_BODY);
+   if(typeof body?.message!=="string"||!Array.isArray(body?.files)||
+      !["build","test"].includes(body?.taskType)||
+      typeof body?.idempotencyKey!=="string"||!/^[A-Za-z0-9_-]{16,128}$/.test(body.idempotencyKey))
+    return json({error:"Execution submission requires the original request, project files, and an idempotency key."},400);
+   const routing=routeAstraExecutionRequest({message:body.message,files:body.files,approvedTaskType:body.taskType});
+   if(!routing.ok)return json({error:routing.error,status:routing.status},400);
+   if(routing.status!=="ready")return json({ok:true,routing,status:routing.status});
+   if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")
+    return json({ok:false,routing,error:"ASTRA's isolated runner is not live yet. No source files were uploaded and no code was executed."},503);
+   let artifact;
+   try{
+    artifact=await createAstraExecutionArtifact(env,user.id,{target:"node",toolchain:"node22",files:body.files},fetchImpl);
+    const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:routing.taskType,idempotencyKey:body.idempotencyKey,
+     payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifestSha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
+    return json({ok:true,routing,artifact,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
+   }catch(error){
+    if(artifact?.id){
+     const {baseUrl,key}=storageConfig(env);
+     await Promise.allSettled([
+      dbRequest(env,"astra_execution_artifacts?id=eq."+artifact.id+"&user_id=eq."+user.id,{method:"DELETE"},fetchImpl),
+      fetchImpl(baseUrl+"/storage/v1/object/astra-execution-sources/"+user.id+"/"+artifact.id+".json",{method:"DELETE",headers:headers(key)})
+     ]);
+    }
+    throw error;
+   }
+  }
   if(path==="/agent/execution-artifacts"&&request.method==="POST"){
    if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true")return json({error:"ASTRA's isolated execution queue is not enabled yet. Your source files were not uploaded."},503);
    const body=await readJson(request);
@@ -90,6 +136,8 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
    const artifacts=await dbRequest(env,"astra_execution_artifacts?"+new URLSearchParams({select:"id,manifest_sha256,target,toolchain,status",id:"eq."+body.artifactId,user_id:"eq."+user.id,limit:"1"}),{},fetchImpl);
    const artifact=Array.isArray(artifacts)?artifacts[0]:null;
    if(!artifact||artifact.status!=="ready")return json({error:"Source artifact was not found for this account."},404);
+   if(artifact.target!=="node"||artifact.toolchain!=="node22"||!["build","test"].includes(body.taskType))
+    return json({error:"This runner currently supports Node 22 build and test jobs only."},422);
    const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:body.taskType,idempotencyKey:body.idempotencyKey,
     payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifest_sha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
    return json({ok:true,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
@@ -102,7 +150,10 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
   if(match&&request.method==="GET"){
    if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
    const rows=await listJobs(env,user.id,match[1],1,fetchImpl);
-   return rows.length?json({job:rows[0]}):json({error:"Execution job not found."},404);
+   if(!rows.length)return json({error:"Execution job not found."},404);
+   const job=rows[0];
+   const downloadUrl=await signedOutputDownloadUrl(env,user.id,match[1],job,fetchImpl);
+   return json({job:{...job,...(downloadUrl?{downloadUrl}: {})}});
   }
   if(match&&request.method==="DELETE"){
    if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);

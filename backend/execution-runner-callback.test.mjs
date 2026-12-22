@@ -17,8 +17,8 @@ test("heartbeat callbacks renew only the matching lease",async()=>{
 });
 test("completion callbacks persist bounded result metadata only",async()=>{
  let body;
- const r=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,summary:"Build passed",durationMs:1200,checks:["syntax","tests"],rawOutput:"secret"}),env,jobId,action:"complete",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response(true);}});
- assert.equal(r.status,200);assert.deepEqual(body,{p_job_id:jobId,p_lease_token:leaseToken,p_result:{summary:"Build passed",checks:["syntax","tests"],durationMs:1200}});
+ const r=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,summary:"Build passed",durationMs:1200,checks:["syntax","tests"],rawOutput:"secret",output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}),env,jobId,action:"complete",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response(true);}});
+ assert.equal(r.status,200);assert.deepEqual(body,{p_job_id:jobId,p_lease_token:leaseToken,p_result:{summary:"Build passed",checks:["syntax","tests"],durationMs:1200,output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}});
 });
 test("failure callbacks accept only safe error codes",async()=>{
  const bad=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"runner failure",retryable:true}),env,jobId,action:"fail"});

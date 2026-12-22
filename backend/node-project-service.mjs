@@ -16,7 +16,7 @@ const ALLOWED_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".ts", ".tsx", ".jsx"
 const FORBIDDEN_PARTS = new Set([".git", "node_modules", ".env", ".next", "dist", "coverage", "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"]);
 const SAFE_PATH = /^(?!\/)(?!.*(?:^|\/)\.\.?(?:\/|$))(?!.*[\\:*?"<>|])(?:[A-Za-z0-9_.@+-]+\/)*[A-Za-z0-9_.@+-]+$/;
 const SAFE_SCRIPTS = Object.freeze({
-  build: /^(?:tsc(?:\s+-p\s+tsconfig\.json|\s+--noEmit)?|vite build|next build|webpack --mode production|esbuild\s+[A-Za-z0-9_./-]+\s+--bundle(?:\s+--platform=(?:node|browser))?)$/,
+  build: /^(?:node --check (?:src\/)?[A-Za-z0-9_.-]+\.m?js|tsc(?:\s+-p\s+tsconfig\.json|\s+--noEmit)?|vite build|next build|webpack --mode production|esbuild\s+[A-Za-z0-9_./-]+\s+--bundle(?:\s+--platform=(?:node|browser))?)$/,
   test: /^(?:node --test|vitest run|jest --runInBand)$/
 });
 function plainRecord(value) {

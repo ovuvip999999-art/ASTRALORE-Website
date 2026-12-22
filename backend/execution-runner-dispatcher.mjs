@@ -33,11 +33,19 @@ export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerI
   const signed=await readJson(signedResponse),signedPath=signed?.signedURL||signed?.signedUrl;
   if(typeof signedPath!=="string")throw Object.assign(new Error("Storage returned an invalid signed URL."),{retryable:true,code:"ARTIFACT_SIGNING_INVALID"});
   const artifactUrl=/^https:\/\//i.test(signedPath)?signedPath:cfg.baseUrl+"/storage/v1"+(signedPath.startsWith("/")?signedPath:"/"+signedPath);
+  const outputPath=job.user_id+"/"+job.id+".zip";
+  const outputSignResponse=await fetchImpl(cfg.baseUrl+"/storage/v1/object/upload/sign/astra-execution-outputs/"+outputPath,{
+   method:"POST",headers:headers(cfg.key,{"Content-Type":"application/json","x-upsert":"true"}),body:"{}"
+  });
+  if(!outputSignResponse.ok)throw Object.assign(new Error("Could not create a private output upload token."),{retryable:true,code:"OUTPUT_SIGNING_FAILED"});
+  const outputSign=await readJson(outputSignResponse);
+  if(typeof outputSign?.token!=="string"||outputSign.token.length<16)throw Object.assign(new Error("Storage returned an invalid output upload token."),{retryable:true,code:"OUTPUT_SIGNING_INVALID"});
   const response=await fetchImpl(cfg.runnerUrl+"/v1/jobs",{
    method:"POST",headers:{"Authorization":"Bearer "+cfg.token,"Content-Type":"application/json","Accept":"application/json"},
    body:JSON.stringify({jobId:job.id,taskType:job.task_type,resourceClass:job.resource_class,leaseToken:job.lease_token,
     leaseSeconds:120,callbackUrl:cfg.callbackUrl+"/internal/execution-jobs/"+job.id,
-    artifact:{url:artifactUrl,sha256:artifact.manifest_sha256,byteSize:artifact.byte_size,target:artifact.target,toolchain:artifact.toolchain}})
+    artifact:{url:artifactUrl,sha256:artifact.manifest_sha256,byteSize:artifact.byte_size,target:artifact.target,toolchain:artifact.toolchain},
+    outputUpload:{bucket:"astra-execution-outputs",path:outputPath,token:outputSign.token}})
   });
   if(response.status!==202)throw Object.assign(new Error("Isolated runner did not accept the job."),{retryable:response.status>=500,code:"RUNNER_REJECTED"});
   return {status:"dispatched",jobId:job.id};

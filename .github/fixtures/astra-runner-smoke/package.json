@@ -1,0 +1,9 @@
+{
+  "name": "astra-gvisor-smoke-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test"
+  }
+}

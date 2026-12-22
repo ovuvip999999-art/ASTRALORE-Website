@@ -6,6 +6,55 @@ const user={id:"11111111-1111-4111-8111-111111111111"};
 const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"false"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
 const req=(path,method="GET",body)=>new Request("https://worker.example"+path,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+const nodeProjectFiles=[
+ {path:"package.json",content:JSON.stringify({name:"sample-app",version:"1.0.0",scripts:{build:"tsc --noEmit",test:"node --test"}})},
+ {path:"src/index.ts",content:"export const answer: number = 42;"}
+];
+test("agent execution submission routes explicit Node builds but keeps the live runner gate closed",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Create a Node.js project",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0001"
+ }),env,user,fetchImpl:async()=>{throw new Error("must not upload or enqueue while runner is disabled");}});
+ const data=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(data.routing.status,"ready");
+ assert.match(data.error,/No source files were uploaded/);
+});
+test("agent execution submission privately stores a Node project and enqueues its explicit build",async()=>{
+ const calls=[];
+ const enabled={...env,ASTRA_EXECUTION_RUNNER_READY:"true"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Create a Node.js project",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0002"
+ }),env:enabled,user,fetchImpl:async(url,options={})=>{
+  calls.push({url,options});
+  if(url.includes("/storage/v1/object/astra-execution-sources/"))return json({});
+  if(url.endsWith("/rest/v1/astra_execution_artifacts")&&options.method==="POST"){
+   const row=JSON.parse(options.body)[0];return json([{id:row.id}],201);
+  }
+  if(url.endsWith("/rpc/astra_enqueue_execution_job")){
+   const body=JSON.parse(options.body);
+   assert.equal(body.p_user_id,user.id);
+   assert.equal(body.p_task_type,"build");
+   assert.equal(body.p_idempotency_key,"agent-build-request-0002");
+   return json({id:"22222222-2222-4222-8222-222222222222",status:"queued",task_type:"build",created_at:"2026-12-22T00:00:00Z"});
+  }
+  throw new Error("Unexpected request "+url);
+ }});
+ const data=await response.json();
+ assert.equal(response.status,202);
+ assert.equal(data.ok,true);
+ assert.equal(data.job.status,"queued");
+ assert.equal(data.routing.taskType,"build");
+ assert.equal(calls.some(call=>call.url.includes("/storage/v1/object/astra-execution-sources/")),true);
+ assert.equal(calls.some(call=>call.url.endsWith("/rpc/astra_enqueue_execution_job")),true);
+});
+test("agent execution submission leaves ordinary local artifact creation on the direct path",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Create an HTML file for my portfolio",taskType:"build",files:nodeProjectFiles,idempotencyKey:"agent-create-file-0001"
+ }),env,user,fetchImpl:async()=>{throw new Error("must not call execution storage");}});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.status,"not_required");
+});
 test("stores validated static source manifests privately and records only metadata",async()=>{
  const calls=[];
  const artifact=await createAstraExecutionArtifact(env,user.id,{target:"web",toolchain:"static-web",files:[{path:"index.html",content:"<!doctype html><html><head></head><body>Hello</body></html>"}]},async(url,options)=>{
@@ -34,6 +83,11 @@ test("refuses to enqueue work until an isolated runner is ready",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs","POST",{artifactId:"22222222-2222-4222-8222-222222222222",taskType:"build",idempotencyKey:"build-12345678"}),env,user,fetchImpl:async()=>{throw new Error("must not call");}});
  assert.equal(response.status,503);
 });
+test("rejects queue tasks outside the currently supported Node runner lane",async()=>{
+ const enabled={...env,ASTRA_EXECUTION_RUNNER_READY:"true"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs","POST",{artifactId:"22222222-2222-4222-8222-222222222222",taskType:"build",idempotencyKey:"build-12345678"}),env:enabled,user,fetchImpl:async()=>json([{id:"22222222-2222-4222-8222-222222222222",status:"ready",target:"web",toolchain:"static-web"}])});
+ assert.equal(response.status,422);
+});
 test("lists only jobs owned by the authenticated account",async()=>{
  let requested;
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs?limit=999"),env,user,fetchImpl:async(url,options)=>{requested={url,options};return json([{id:"22222222-2222-4222-8222-222222222222",status:"queued"}]);}});
@@ -42,6 +96,23 @@ test("lists only jobs owned by the authenticated account",async()=>{
  assert.match(requested.url,/limit=50/);
  assert.equal(requested.options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
 });
+test("returns an owner-scoped short-lived download URL for completed output",async()=>{
+ const output={bucket:"astra-execution-outputs",path:user.id+"/22222222-2222-4222-8222-222222222222.zip",sha256:"a".repeat(64),byteSize:128};
+ const row={id:"22222222-2222-4222-8222-222222222222",status:"succeeded",result:{summary:"Build passed",output}};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/"+row.id),env,user,fetchImpl:async(url,options)=>{
+  if(url.includes("/rest/v1/astra_execution_jobs?"))return json([row]);
+  if(url.includes("/storage/v1/object/sign/astra-execution-outputs/")){
+   assert.equal(options.method,"POST");
+   assert.deepEqual(JSON.parse(options.body),{expiresIn:300});
+   return json({signedURL:"/object/sign/astra-execution-outputs/"+output.path+"?token=short"});
+  }
+  throw new Error("Unexpected request "+url);
+ }});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.job.downloadUrl,"https://dev.supabase.co/storage/v1/object/sign/astra-execution-outputs/"+output.path+"?token=short");
+});
+
 test("returns not-found for another user's job without disclosing it",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/22222222-2222-4222-8222-222222222222"),env,user,fetchImpl:async()=>json([])});
  assert.equal(response.status,404);
