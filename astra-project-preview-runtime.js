@@ -81,6 +81,7 @@
       const style = parsed.createElement("style");
       style.setAttribute("data-astra-source", path);
       style.textContent = css.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi, (match, quote, asset) => {
+        if (/^(?:data:|blob:|#)/i.test(String(asset).trim())) return match;
         const assetPath = resolveLocalPath(asset, path);
         if (!assetPath || !fileMap.has(assetPath)) return "url(about:blank)";
         if (!/\.svg$/i.test(assetPath)) {
@@ -93,6 +94,7 @@
     }
 
     for (const node of [...parsed.querySelectorAll("[src], [poster]")]) {
+      if (node.tagName === "SCRIPT") continue;
       for (const attribute of ["src", "poster"]) {
         if (!node.hasAttribute(attribute)) continue;
         const original = node.getAttribute(attribute);
