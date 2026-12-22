@@ -469,7 +469,7 @@ test("explicit combined output requests show both the live preview and downloada
     await page.locator("#astraForm button[type='submit']").click();
     await page.locator("iframe[title='ASTRA interactive project preview']").waitFor({ timeout: 10000 });
     await page.getByRole("button", { name: /Download complete project/ }).waitFor({ timeout: 10000 });
-    assert.equal(await page.locator(".astra-project-file-list a").count(), 1);
+    assert.equal(await page.locator("iframe[title='ASTRA interactive project preview']").evaluate(node => node.parentElement.querySelectorAll("ul a").length), 1);
   } finally {
     await browser.close();
     await fixture.close();
