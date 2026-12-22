@@ -200,8 +200,15 @@ test("exposes provider status without exposing endpoint credentials", () => {
     secondary: "configured",
     secondaryCircuit: { state: "closed", cooldownSeconds: 0 },
     workersAi: "configured",
+    novaV2: "not-configured",
+    novaV2Circuit: { state: "closed", cooldownSeconds: 0 },
+    selectedProvider: "legacy",
+    fallbackProvider: null,
     workersAiFallbackEnabled: true,
-    modelRouting: { fastConfigured: false, reasoningConfigured: false, codingConfigured: false, researchConfigured: false },
+    modelRouting: {
+      fastConfigured: false, reasoningConfigured: false, codingConfigured: false, researchConfigured: false,
+      novaFastConfigured: false, novaReasoningConfigured: false, novaCodingConfigured: false, novaResearchConfigured: false
+    },
     providerMode: "private-first"
   });
   assert.equal(JSON.stringify(status).includes("never-expose-this"), false);
@@ -605,6 +612,7 @@ test("provider status exposes Nova V2 without revealing endpoint or secret", () 
     ASTRA_MODEL_PROVIDER: "nova-v2",
     ASTRA_NOVA_API_URL: "https://private.example.test/v1/chat/completions",
     ASTRA_NOVA_API_KEY: "do-not-leak",
+    ASTRA_NOVA_MODEL: "qwen3-candidate",
     AI: { run: async () => ({ response: "ok" }) }
   });
   assert.equal(status.novaV2, "configured");
