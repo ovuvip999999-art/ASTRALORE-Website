@@ -169,7 +169,7 @@
     };
   }
 
-  async function createLocalArtifactInChat(message, onStage) {
+  async function createLocalArtifactInChat(message, onStage, outputMode = "files") {
     const session = await window.ASTRASupabase?.auth?.getSession?.();
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before asking ASTRA to create downloadable files.");
@@ -186,9 +186,12 @@
     }
     onStage?.("Validating file types, paths and source content", "completed");
     return {
-      reply: "I've created **" + String(data.artifact.name || "your files") +
-        "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your interactive project") + "**. Try it in the live preview below."
+        : "I've created **" + String(data.artifact.name || "your files") +
+          "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
       projectArtifact: {
+        outputMode,
         files: data.artifact.files,
         totalBytes: data.artifact.summary?.totalCharacters || 0,
         warnings: data.artifact.warnings || [],
@@ -327,12 +330,51 @@
     }
   }
 
+  function buildAstraProjectPreviewDocument(files) {
+    const rows = Array.isArray(files) ? files : [];
+    const byPath = new Map(rows.filter(file => file && typeof file.path === "string")
+      .map(file => [file.path.replace(/\\\\/g, "/").replace(/^\\.\\//, ""), String(file.content || "")]));
+    const entry = rows.find(file => /(?:^|\\/)index\\.html?$/i.test(String(file.path || ""))) ||
+      rows.find(file => /\\.html?$/i.test(String(file.path || "")));
+    if (!entry) return "<!doctype html><meta charset=utf-8><p>No HTML entry point was generated.</p>";
+    let html = String(entry.content || "");
+    html = html.replace(/<link\\b([^>]*?)href=(["'])([^"']+\\.css)(?:\\?[^"']*)?\\2([^>]*)>/gi, (tag, before, quote, path, after) => {
+      const css = byPath.get(path.replace(/^\\.\\//, ""));
+      return css === undefined ? "" : "<style>" + css.replace(/<\\/style/gi, "<\\\\/style") + "</style>";
+    });
+    html = html.replace(/<script\\b([^>]*?)src=(["'])([^"']+\\.m?js)(?:\\?[^"']*)?\\2([^>]*)>\\s*<\\/script>/gi, (tag, before, quote, path) => {
+      const js = byPath.get(path.replace(/^\\.\\//, ""));
+      return js === undefined ? "" : "<script>" + js.replace(/<\\/script/gi, "<\\\\/script") + "</script>";
+    });
+    const csp = '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data: blob:; media-src data: blob:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; font-src data:; connect-src \'none\';">';
+    html = html.replace(/<head([^>]*)>/i, "<head$1>" + csp);
+    if (!/<head\\b/i.test(html)) html = csp + html;
+    return html;
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
         section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
         const heading = document.createElement("strong");
+        if (data.projectArtifact.outputMode === "preview") {
+          heading.textContent = "LIVE PROJECT PREVIEW";
+          section.appendChild(heading);
+          const previewNote = document.createElement("p");
+          previewNote.textContent = "Interactive preview · generated code runs in an isolated sandbox.";
+          previewNote.style.cssText = "font-size:12px;opacity:.78;margin:6px 0 10px";
+          section.appendChild(previewNote);
+          const preview = document.createElement("iframe");
+          preview.title = "ASTRA interactive project preview";
+          preview.setAttribute("sandbox", "allow-scripts");
+          preview.setAttribute("loading", "lazy");
+          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
+          preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
+          section.appendChild(preview);
+          content.appendChild(section);
+          return;
+        }
         heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
         section.appendChild(heading);
         if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
@@ -3094,13 +3136,32 @@
     }
   }
 
+  function isCodeProjectCreationRequest(message) {
+    const value = String(message || "").trim();
+    const creates = /\b(?:create|make|build|generate|develop|design|code|program|implement)\b/i.test(value);
+    const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|project|black\s*hole|visuali[sz]er)\b/i.test(value);
+    const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return creates && target && !external && !explanation;
+  }
+
+  function classifyCreationOutputMode(message) {
+    const value = String(message || "").trim();
+    const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(value) ||
+      /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
+    const detailed = value.length > 280 ||
+      /\b(?:complete|full|multiple levels|keyboard controls|mobile controls|technical requirements|game[- ]over|victory screen|responsive layout|offline)\b/i.test(value) ||
+      (value.match(/\b(?:include|must|should|with|support|ensure)\b/gi) || []).length >= 3;
+    return explicitFiles || detailed ? "files" : "preview";
+  }
+
   function isStandaloneLocalArtifactRequest(message) {
     const value = String(message || "").trim();
     const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value);
     const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
     const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
-    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
-    return asksToCreate && namesArtifact && !explicitlyExternal && !asksForExplanation;
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return (asksToCreate && (namesArtifact || isCodeProjectCreationRequest(value))) && !explicitlyExternal && !asksForExplanation;
   }
 
   async function requestChatAgentPlan(message) {
@@ -3522,7 +3583,7 @@
           !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your downloadable files", "active");
-          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state));
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
           addWorkStep("builder", "Files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
