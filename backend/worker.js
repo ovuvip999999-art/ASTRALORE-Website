@@ -2239,10 +2239,12 @@ export default {
       const explicitRepositoryInspectionIntent = Boolean(explicitGitHubRepository) &&
         /\b(inspect|analy[sz]e|review|audit|explore|read|open|fetch|retrieve)\b/i.test(message);
       const explanatoryQuestion = /^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(message);
-      const codingProjectIntent = !explanatoryQuestion && ((actionVerb.test(message) &&
+      const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(message) &&
+        /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(message);
+      const codingProjectIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
         repositoryInspectionIntent || explicitRepositoryInspectionIntent);
-      const latestHasIntent = !explanatoryQuestion && ((actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent);
+      const latestHasIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent);
       const lastHistoryItem = history.at(-1);
       const previousUserItem = history.at(-2);
       const clarificationPending = lastHistoryItem?.role === "assistant" &&
