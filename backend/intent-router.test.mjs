@@ -30,6 +30,12 @@ test("routes code debugging to coding and testing only", () => {
   assert.deepEqual(result.agents, ["coding", "testing"]);
 });
 
+test("routes explicit Node.js app build requests to the software workflow", () => {
+  const result = classifyAstraIntent("Build a Node.js app for managing club events");
+  assert.equal(result.intent, "software_project");
+  assert.equal(result.workflow, "project");
+});
+
 test("routes explicit Node project build and test requests to the software workflow", () => {
   const build = classifyAstraIntent("Run the build for this Node project");
   const tests = classifyAstraIntent("Run tests for this Node project");
