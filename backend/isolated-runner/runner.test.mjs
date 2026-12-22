@@ -183,7 +183,7 @@ async function runLifecycle(exitCode = 0) {
   const result = await executeRunnerJob({
     jobId: lifecycleJob.jobId,
     taskType: lifecycleJob.taskType,
-    leaseToken: lifecycleJob.lease_token,
+    leaseToken: lifecycleJob.leaseToken,
     leaseSeconds: 120,
     callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + lifecycleJob.jobId,
     artifact: lifecycleJob.artifact
