@@ -96,6 +96,15 @@ test("lists only jobs owned by the authenticated account",async()=>{
  assert.match(requested.url,/limit=50/);
  assert.equal(requested.options.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
 });
+test("explains queued capacity waiting without turning it into an error",async()=>{
+ const row={id:"22222222-2222-4222-8222-222222222222",status:"queued",task_type:"build"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/"+row.id),env,user,fetchImpl:async()=>json([row])});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.job.status,"queued");
+ assert.match(data.job.queueMessage,/safely queued/i);
+ assert.match(data.job.queueMessage,/automatically/i);
+});
 test("returns an owner-scoped short-lived download URL for completed output",async()=>{
  const output={bucket:"astra-execution-outputs",path:user.id+"/22222222-2222-4222-8222-222222222222.zip",sha256:"a".repeat(64),byteSize:128};
  const row={id:"22222222-2222-4222-8222-222222222222",status:"succeeded",result:{summary:"Build passed",output}};
