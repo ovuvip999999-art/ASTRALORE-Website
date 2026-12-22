@@ -64,12 +64,11 @@ function readEndpoint(env, prefix, label) {
   };
 }
 
-function buildRequestBody(input, model) {
-  // Preserve the complete ASTRA generation contract. Provider-specific fields
-  // such as response_format, tools, tool_choice, modalities and chat_template_kwargs
-  // must not disappear merely because Nova uses an OpenAI-compatible endpoint.
+function buildRequestBody(input, model, preserveExtensions = false) {
+  // Nova receives the complete ASTRA generation contract. Legacy private
+  // endpoints keep their historical body shape to avoid compatibility changes.
   return {
-    ...(input && typeof input === "object" && !Array.isArray(input) ? input : {}),
+    ...(preserveExtensions && input && typeof input === "object" && !Array.isArray(input) ? input : {}),
     model,
     messages: Array.isArray(input?.messages) ? input.messages : [],
     max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
@@ -142,7 +141,7 @@ function workersAiProviderFailure(error, model) {
 }
 
 async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, timeoutMs = REQUEST_TIMEOUT_MS) {
-  const body = buildRequestBody(input, endpoint.model || defaultModel);
+  const body = buildRequestBody(input, endpoint.model || defaultModel, endpoint.provider === "astra-nova-v2");
   let response;
   const requestController = typeof AbortController === "function" ? new AbortController() : null;
   const requestTimeout = requestController
