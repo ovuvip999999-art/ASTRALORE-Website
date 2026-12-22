@@ -72,7 +72,7 @@ function buildRequestBody(input, model) {
   };
 }
 
-async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl) {
+async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, timeoutMs = REQUEST_TIMEOUT_MS) {
   const body = buildRequestBody(input, endpoint.model || defaultModel);
   let response;
   try {
@@ -85,7 +85,7 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl) {
       },
       body: JSON.stringify(body),
       signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+        ? AbortSignal.timeout(timeoutMs)
         : undefined
     });
   } catch (cause) {
@@ -148,7 +148,8 @@ export async function runAstraModel({
   env,
   model = DEFAULT_CLOUDFLARE_MODEL,
   input,
-  fetchImpl = fetch
+  fetchImpl = fetch,
+  timeoutMs = REQUEST_TIMEOUT_MS
 }) {
   const taskProfile = classifyAstraModelTask(input);
   const selectedModel = selectAstraModelForTask(env, taskProfile, model);
@@ -164,7 +165,7 @@ export async function runAstraModel({
       continue;
     }
     try {
-      const result = await callPrivateEndpoint(endpoint, input, selectedModel, fetchImpl);
+      const result = await callPrivateEndpoint(endpoint, input, selectedModel, fetchImpl, timeoutMs);
       recordProviderSuccess(endpoint.provider);
       return result;
     } catch (error) {
@@ -212,7 +213,7 @@ export function hasAstraModelProvider(env) {
 
 /** Call signature compatible with the existing Workers AI binding. */
 export function runAstraModelCall(env, model, input, options = {}) {
-  return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch });
+  return runAstraModel({ env, model, input, fetchImpl: options.fetchImpl || fetch, timeoutMs: options.timeoutMs || REQUEST_TIMEOUT_MS });
 }
 
 /** Safe operational view: never returns endpoint URLs, API keys, or user data. */
