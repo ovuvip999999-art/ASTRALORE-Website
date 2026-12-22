@@ -155,8 +155,10 @@
     }
     onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
     return {
-      reply: "I've created **" + String(data.artifact.name || "your website") +
-        "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your website") + "**. Try it in the live preview below."
+        : "I've created **" + String(data.artifact.name || "your website") +
+          "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
       projectArtifact: {
         outputMode,
         files: data.artifact.files,
