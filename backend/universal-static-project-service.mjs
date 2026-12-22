@@ -16,7 +16,7 @@ function parseModelJson(value) {
  * never executed by the Worker.
  */
 export async function createStaticProjectArtifact({
-  request, context = {}, generatePlan, timeoutMs = 45000
+  request, context = {}, generatePlan, timeoutMs = 45000, planTimeoutMs = 90000
 } = {}) {
   if (typeof generatePlan !== "function") throw new TypeError("A project planning provider is required.");
   const runner = createRestrictedStaticProjectRunner();
@@ -90,7 +90,8 @@ export async function createStaticProjectArtifact({
       artifactReady: Boolean(staged),
       fileCount: workspace.files.length
     }),
-    timeoutMs
+    timeoutMs,
+    planTimeoutMs
   });
   const result = await pipeline.run(request, context);
   if (!result.ok) return result;
