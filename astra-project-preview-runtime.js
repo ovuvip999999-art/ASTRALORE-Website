@@ -63,7 +63,6 @@
 
     const parsed = new DOMParser().parseFromString(fileMap.get(entryPath), "text/html");
     const diagnostics = [];
-    const entryDirectory = entryPath.includes("/") ? entryPath.slice(0, entryPath.lastIndexOf("/") + 1) : "";
 
     for (const link of [...parsed.querySelectorAll('link[rel~="stylesheet"][href]')]) {
       const original = link.getAttribute("href");
@@ -149,7 +148,7 @@
 
     const csp = parsed.createElement("meta");
     csp.httpEquiv = "Content-Security-Policy";
-    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' 'unsafe-eval' blob:; font-src data:; connect-src 'none'; form-action 'none';";
+    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' blob:; font-src data:; connect-src 'none'; form-action 'none';";
     parsed.head.prepend(csp);
 
     const monitor = parsed.createElement("script");
@@ -161,6 +160,7 @@
         };
         addEventListener("error", event => report("error", event.message || "Script error"));
         addEventListener("unhandledrejection", event => report("error", event.reason?.message || event.reason || "Unhandled promise rejection"));
+        addEventListener("securitypolicyviolation", event => report("error", "Blocked by preview security policy (" + event.violatedDirective + "): " + event.blockedURI));
         addEventListener("DOMContentLoaded", () => report("ready", "Preview loaded. Try the controls to verify each action."));
       })();
     `;
