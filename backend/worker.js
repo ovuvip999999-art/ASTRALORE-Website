@@ -3598,7 +3598,7 @@ export default {
                     chat_template_kwargs: { enable_thinking: false }
                   }),
                   ASTRA_STREAM_IDLE_TIMEOUT_MS,
-                  "ASTRA's AI model did not start streaming within 90 seconds."
+                  "ASTRA's AI model did not start streaming within 5 minutes."
                 );
                 const reader = modelStream.getReader();
                 activeModelReader = reader;
@@ -3634,7 +3634,7 @@ export default {
                   const { value, done } = await withTimeout(
                     reader.read(),
                     ASTRA_STREAM_IDLE_TIMEOUT_MS,
-                    "ASTRA's AI stream stopped sending data for 90 seconds."
+                    "ASTRA's AI stream stopped sending data for 5 minutes."
                   );
                   await renewStreamLeaseIfNeeded();
                   if (done) break;
