@@ -6,6 +6,27 @@ const user={id:"11111111-1111-4111-8111-111111111111"};
 const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"false"};
 const json=(data,status=200)=>new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});
 const req=(path,method="GET",body)=>new Request("https://worker.example"+path,{method,headers:body?{"Content-Type":"application/json"}:{},body:body?JSON.stringify(body):undefined});
+const nodeProjectFiles=[
+ {path:"package.json",content:JSON.stringify({name:"sample-app",version:"1.0.0",scripts:{build:"tsc --noEmit",test:"node --test"}})},
+ {path:"src/index.ts",content:"export const answer: number = 42;"}
+];
+test("agent execution submission routes explicit Node builds but keeps the live runner gate closed",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Run the build for this Node project",files:nodeProjectFiles,idempotencyKey:"agent-build-request-0001"
+ }),env,user,fetchImpl:async()=>{throw new Error("must not upload or enqueue while runner is disabled");}});
+ const data=await response.json();
+ assert.equal(response.status,503);
+ assert.equal(data.routing.status,"ready");
+ assert.match(data.error,/No source files were uploaded/);
+});
+test("agent execution submission leaves ordinary local artifact creation on the direct path",async()=>{
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-submit","POST",{
+  message:"Create an HTML file for my portfolio",files:nodeProjectFiles,idempotencyKey:"agent-create-file-0001"
+ }),env,user,fetchImpl:async()=>{throw new Error("must not call execution storage");}});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.equal(data.status,"not_required");
+});
 test("stores validated static source manifests privately and records only metadata",async()=>{
  const calls=[];
  const artifact=await createAstraExecutionArtifact(env,user.id,{target:"web",toolchain:"static-web",files:[{path:"index.html",content:"<!doctype html><html><head></head><body>Hello</body></html>"}]},async(url,options)=>{
