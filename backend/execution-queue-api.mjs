@@ -23,6 +23,23 @@ async function dbRequest(env,path,init={},fetchImpl=fetch){
  if(response.status===204)return [];
  const raw=await response.text();return raw?JSON.parse(raw):[];
 }
+async function signedOutputDownloadUrl(env,userId,jobId,job,fetchImpl=fetch){
+ const output=job?.result?.output;
+ if(!output)return null;
+ if(output.bucket!=="astra-execution-outputs"||output.path!==userId+"/"+jobId+".zip"||
+    typeof output.sha256!=="string"||!SHA.test(output.sha256)||!Number.isInteger(output.byteSize)||output.byteSize<1||output.byteSize>5242880)
+  throw new Error("Execution output metadata failed validation.");
+ const {baseUrl,key}=storageConfig(env);
+ const response=await fetchImpl(baseUrl+"/storage/v1/object/sign/astra-execution-outputs/"+output.path,{
+  method:"POST",headers:headers(key,{"Content-Type":"application/json"}),body:JSON.stringify({expiresIn:300})
+ });
+ if(!response.ok)throw new Error("Private output download signing failed ("+response.status+").");
+ const signed=await response.json(),signedPath=signed?.signedURL||signed?.signedUrl;
+ if(typeof signedPath!=="string")throw new Error("Storage returned an invalid output download URL.");
+ const url=/^https:\/\//i.test(signedPath)?new URL(signedPath):new URL("/storage/v1"+(signedPath.startsWith("/")?signedPath:"/"+signedPath),baseUrl);
+ if(url.origin!==new URL(baseUrl).origin)throw new Error("Storage returned an untrusted output download host.");
+ return url.toString();
+}
 async function sha256(value){
  const bytes=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
  return [...new Uint8Array(bytes)].map(x=>x.toString(16).padStart(2,"0")).join("");
@@ -104,7 +121,10 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
   if(match&&request.method==="GET"){
    if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
    const rows=await listJobs(env,user.id,match[1],1,fetchImpl);
-   return rows.length?json({job:rows[0]}):json({error:"Execution job not found."},404);
+   if(!rows.length)return json({error:"Execution job not found."},404);
+   const job=rows[0];
+   const downloadUrl=await signedOutputDownloadUrl(env,user.id,match[1],job,fetchImpl);
+   return json({job:{...job,...(downloadUrl?{downloadUrl}: {})}});
   }
   if(match&&request.method==="DELETE"){
    if(!UUID.test(match[1]))return json({error:"Invalid job ID."},400);
