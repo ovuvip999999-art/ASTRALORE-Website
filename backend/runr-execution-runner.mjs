@@ -158,6 +158,7 @@ async function fetchSource(job, fetchImpl) {
 }
 export async function collectRunrWorkspace(client, sandboxId) {
   const queue = ["/workspace"], files = [], manifest = [], visitedDirectories = new Set(queue);
+  let totalBytes = 0;
   while (queue.length) {
     const directory = queue.shift();
     const listing = await client.listFiles(sandboxId, directory);
@@ -178,10 +179,17 @@ export async function collectRunrWorkspace(client, sandboxId) {
         }
         const relativePath = entry.path.slice("/workspace/".length);
         validateRunnerOutputPath(relativePath);
+        if (manifest.length >= MAX_FILES) {
+          throw Object.assign(new Error("RunR output contains too many files"), { code: "OUTPUT_LIMIT_EXCEEDED" });
+        }
         const result = await client.readFile(sandboxId, entry.path);
         const bytes = Buffer.from(result?.content_base64 || "", "base64");
         if (!Number.isInteger(result?.size) || bytes.length !== result.size) {
           throw Object.assign(new Error("RunR output file size is invalid"), { code: "OUTPUT_INVALID" });
+        }
+        totalBytes += bytes.length;
+        if (totalBytes > MAX_OUTPUT) {
+          throw Object.assign(new Error("RunR output exceeds the 5 MB limit"), { code: "OUTPUT_LIMIT_EXCEEDED" });
         }
         manifest.push({
           path: relativePath,
