@@ -47,6 +47,15 @@ test("rejects projects with visible buttons but no event-handling path", () => {
   assert.ok(result.checks.some(item => item.id === "interactive-control-events" && !item.passed));
 });
 
+test("rejects a button that is merely referenced but never receives a click handler", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button id="save">Save</button><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'const save = document.getElementById("save"); save.textContent = "Save"; document.addEventListener("change", () => {});' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive editor.");
+  assert.ok(result.checks.some(item => item.id === "button-event-wiring" && !item.passed));
+});
+
 test("accepts delegated click handling for controls without individual IDs", () => {
   const files = [
     { path: "index.html", content: '<html><body><button data-action="delete">Delete record</button><div role="button" data-action="reports">Open reports</div><script src="app.js"></script></body></html>' },
