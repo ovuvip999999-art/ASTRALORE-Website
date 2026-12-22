@@ -183,8 +183,12 @@ export async function collectRunrWorkspace(client, sandboxId) {
           throw Object.assign(new Error("RunR output contains too many files"), { code: "OUTPUT_LIMIT_EXCEEDED" });
         }
         const result = await client.readFile(sandboxId, entry.path);
-        const bytes = Buffer.from(result?.content_base64 || "", "base64");
-        if (!Number.isInteger(result?.size) || bytes.length !== result.size) {
+        const encoded = result?.content_base64;
+        if (typeof encoded !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(encoded)) {
+          throw Object.assign(new Error("RunR output file encoding is invalid"), { code: "OUTPUT_INVALID" });
+        }
+        const bytes = Buffer.from(encoded, "base64");
+        if (!Number.isInteger(result?.size) || bytes.length !== result.size || bytes.toString("base64") !== encoded) {
           throw Object.assign(new Error("RunR output file size is invalid"), { code: "OUTPUT_INVALID" });
         }
         totalBytes += bytes.length;
