@@ -632,3 +632,77 @@ test("Nova V2 is available only when explicitly selected, preserving the legacy 
   assert.equal(getAstraModelProviderStatus(unselectedNova).selectedProvider, "legacy");
   assert.equal(hasAstraModelProvider({ ...unselectedNova, ASTRA_MODEL_PROVIDER: "nova-v2" }), true);
 });
+
+
+test("Nova V2 exposes OpenAI-compatible SSE frames unchanged for ASTRA streaming", async () => {
+  const frames = [
+    'data: {"choices":[{"delta":{"role":"assistant"},"finish_reason":null}]}\\n\\n',
+    'data: {"choices":[{"delta":{"content":"Nova "},"finish_reason":null}]}\\n\\n',
+    'data: {"choices":[{"delta":{"content":"stream works"},"finish_reason":null}]}\\n\\n',
+    'data: {"choices":[{"delta":{},"finish_reason":"stop"}]}\\n\\n',
+    'data: [DONE]\\n\\n'
+  ].join("");
+  let workersCalls = 0;
+  const result = await runAstraModel({
+    env: {
+      ASTRA_MODEL_PROVIDER: "nova-v2",
+      ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai",
+      ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
+      ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate",
+      AI: { run: async () => { workersCalls += 1; return { response: "unexpected fallback" }; } }
+    },
+    input: { messages, stream: true, max_tokens: 256 },
+    fetchImpl: async (_url, options) => {
+      assert.equal(options.headers.Accept, "text/event-stream");
+      return new Response(frames, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+  });
+  const reader = result.getReader();
+  const chunks = [];
+  const decoder = new TextDecoder();
+  while (true) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    chunks.push(decoder.decode(value, { stream: true }));
+  }
+  chunks.push(decoder.decode());
+  const received = chunks.join("");
+  assert.equal(received, frames);
+  assert.match(received, /"content":"Nova "/);
+  assert.match(received, /"content":"stream works"/);
+  assert.match(received, /"finish_reason":"stop"/);
+  assert.equal(workersCalls, 0);
+});
+
+test("Nova V2 does not expose provider error response bodies or secrets", async () => {
+  await assert.rejects(runAstraModel({
+    env: {
+      ASTRA_MODEL_PROVIDER: "nova-v2",
+      ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
+      ASTRA_NOVA_API_KEY: "nova-secret",
+      ASTRA_NOVA_MODEL: "qwen3-candidate"
+    },
+    input: { messages },
+    fetchImpl: async () => new Response("private upstream body and credential details", { status: 401 })
+  }), error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+    error.providerErrors[0].code === "ASTRA_MODEL_ENDPOINT_HTTP_401" &&
+    error.providerErrors[0].status === 401 &&
+    !error.message.includes("private upstream body") &&
+    !error.message.includes("nova-secret"));
+});
+
+test("Nova V2 selects each task-specific model independently", () => {
+  const env = {
+    ASTRA_NOVA_MODEL: "nova-general",
+    ASTRA_NOVA_MODEL_FAST: "nova-fast",
+    ASTRA_NOVA_MODEL_REASONING: "nova-reasoner",
+    ASTRA_NOVA_MODEL_CODE: "nova-coder",
+    ASTRA_NOVA_MODEL_RESEARCH: "nova-research"
+  };
+  assert.equal(selectAstraNovaModelForTask(env, { task: "fast" }), "nova-fast");
+  assert.equal(selectAstraNovaModelForTask(env, { task: "reasoning" }), "nova-reasoner");
+  assert.equal(selectAstraNovaModelForTask(env, { task: "coding" }), "nova-coder");
+  assert.equal(selectAstraNovaModelForTask(env, { task: "research" }), "nova-research");
+  assert.equal(selectAstraNovaModelForTask(env, { task: "general" }), "nova-general");
+});
