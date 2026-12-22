@@ -26,7 +26,13 @@ export async function handleAstraExecutionRunnerCallback({request,env,jobId,acti
    const summary=typeof body.summary==="string"?body.summary.slice(0,1000):"Execution completed.";
    const checks=Array.isArray(body.checks)?body.checks.slice(0,20).map(x=>String(x).slice(0,100)):[];
    const durationMs=Number.isInteger(body.durationMs)?Math.max(0,Math.min(600000,body.durationMs)):0;
-   const ok=await finishAstraExecutionJob(env,jobId,body.leaseToken,{summary,checks,durationMs},fetchImpl);
+   const output=body.output;
+   if(!output||output.bucket!=="astra-execution-outputs"||
+      !new RegExp("^"+UUID.source+"/"+jobId+"\\.zip$","i").test(output.path||"")||
+      typeof output.sha256!=="string"||!/^[a-f0-9]{64}$/.test(output.sha256)||
+      !Number.isInteger(output.byteSize)||output.byteSize<1||output.byteSize>5242880||
+      output.contentType!=="application/zip"||output.fileName!=="project.zip")return json({error:"Invalid output artifact metadata."},400);
+   const ok=await finishAstraExecutionJob(env,jobId,body.leaseToken,{summary,checks,durationMs,output:{bucket:output.bucket,path:output.path,sha256:output.sha256,byteSize:output.byteSize,contentType:output.contentType,fileName:output.fileName}},fetchImpl);
    return ok?json({ok:true}):json({error:"Job lease was lost or cancellation was requested."},409);
   }
   if(typeof body.errorCode!=="string"||!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.errorCode))return json({error:"Invalid runner error code."},400);
