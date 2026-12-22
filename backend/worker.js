@@ -31,7 +31,7 @@ import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatase
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity, ASTRA_AI_CAPACITY_LIMITS } from "./ai-request-guard.mjs";
-import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
+import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, finalizeAstraAiInferenceStream, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runNovaCommand } from "./nova-acs011.js";
 import { getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
@@ -3715,8 +3715,6 @@ export default {
                   httpStatus: skillLoad.httpStatus
                 }
               }});
-              streamClosed = true;
-              controller.close();
             } catch (error) {
               try { await activeModelReader?.cancel("ASTRA response stream interrupted"); } catch {}
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
@@ -3737,14 +3735,19 @@ export default {
                 complete: false, continuationAvailable: true, responseLimitReached: false,
                 interrupted: true, failureReason: userError
               }}); } catch {}
-              streamClosed = true;
-              try { controller.close(); } catch {}
             } finally {
+              // Suppress new events but keep the HTTP stream open until the
+              // inference lease release has completed successfully or failed.
+              streamClosed = true;
               if (streamHeartbeat !== null) clearInterval(streamHeartbeat);
               if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
-              await releaseAstraAiInferenceSlot({
-                env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
-              }).catch(() => false);
+              const leaseReleased = await finalizeAstraAiInferenceStream({
+                release: () => releaseAstraAiInferenceSlot({
+                  env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+                }),
+                closeStream: () => { try { controller.close(); } catch {} }
+              });
+              if (!leaseReleased) console.error("ASTRA streamed inference lease release was not confirmed");
             }
             };
             void pump();
