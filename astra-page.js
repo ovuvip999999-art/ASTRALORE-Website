@@ -3356,6 +3356,9 @@
   async function requestChatAgentPlan(message) {
     // Explanations and how-to questions must never be interpreted as account actions.
     if (/^(?:explain|describe|teach|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(String(message || "").trim())) return null;
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(String(message || "")) &&
+      /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(String(message || ""));
+    if (documentDraft) return null;
     // Self-contained artifact creation must not be converted into connected-app actions.
     if (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
     // Route read-only GitHub diagnostics to the connected-app planner.
