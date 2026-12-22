@@ -146,7 +146,7 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
  const endpoint="http://127.0.0.1:"+runner.address().port;
  try{
   const dispatched=await dispatchNextAstraExecutionJob({
-   ...env,ASTRA_EXECUTION_RUNNER_URL:endpoint,ASTRA_EXECUTION_RUNNER_TOKEN:runnerToken
+   ...env,ASTRA_EXECUTION_RUNNER_URL:"https://runner.example",ASTRA_EXECUTION_RUNNER_TOKEN:runnerToken
   },{
    fetchImpl:async(url,options={})=>{
     if(url.endsWith("/rpc/astra_claim_execution_job"))return response(sourceJob);
@@ -156,7 +156,7 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
      manifest_sha256:digest,byte_size:manifestBytes.byteLength,target:"node",toolchain:"node22",status:"ready"
     }]);
     if(url.includes("/storage/v1/object/sign/"))return response({signedURL:"/object/sign/astra-execution-sources/source.json?token=short"});
-    if(url===endpoint+"/v1/jobs")return fetch(url,options);
+    if(url==="https://runner.example/v1/jobs")return fetch(endpoint+"/v1/jobs",options);
     throw new Error("Unexpected dispatcher fetch "+url);
    }
   });
