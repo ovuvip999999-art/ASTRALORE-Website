@@ -46,13 +46,14 @@ function httpsUrl(value, allowedHost) {
   } catch { return null; }
 }
 export function validateRunnerJob(body, env = {}) {
+  const outputPathParts = typeof body?.outputUpload?.path === "string" ? body.outputUpload.path.split("/") : [];
   if (!body || !UUID.test(body.jobId || "") || !UUID.test(body.leaseToken || "") ||
       !["build", "test"].includes(body.taskType) || body.leaseSeconds !== 120 ||
       !Number.isInteger(body.artifact?.byteSize) || body.artifact.byteSize < 1 || body.artifact.byteSize > MAX_ARTIFACT ||
       !SHA.test(body.artifact?.sha256 || "") || body.artifact.target !== "node" || body.artifact.toolchain !== "node22" ||
       body.outputUpload?.bucket !== "astra-execution-outputs" ||
       typeof body.outputUpload?.token !== "string" || body.outputUpload.token.length < 16 || body.outputUpload.token.length > 4096 ||
-      !new RegExp("^" + UUID.source + "/" + body.jobId + "\\.zip$","i").test(body.outputUpload.path || "")) {
+      outputPathParts.length !== 2 || !UUID.test(outputPathParts[0]) || outputPathParts[1] !== body.jobId + ".zip") {
     throw Object.assign(new Error("Unsupported or invalid runner job"), { code: "INVALID_JOB" });
   }
   const artifactUrl = httpsUrl(body.artifact.url, host => host === "supabase.co" || host.endsWith(".supabase.co"));
