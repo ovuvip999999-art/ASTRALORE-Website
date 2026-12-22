@@ -1,6 +1,7 @@
 import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { enqueueAstraExecutionJob, cancelAstraExecutionJob } from "./distributed-execution-queue.mjs";
+import { routeAstraExecutionRequest } from "./execution-agent-router.mjs";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA=/^[a-f0-9]{64}$/;
@@ -91,6 +92,33 @@ async function listJobs(env,userId,jobId=null,limit=20,fetchImpl=fetch){
 export async function handleAstraExecutionQueueRequest({request,env,user,fetchImpl=fetch}={}){
  const url=new URL(request.url),path=url.pathname;
  try{
+  if(path==="/agent/execution-submit"&&request.method==="POST"){
+   const body=await readJson(request,MAX_BODY);
+   if(typeof body?.message!=="string"||!Array.isArray(body?.files)||
+      typeof body?.idempotencyKey!=="string"||!/^[A-Za-z0-9_-]{16,128}$/.test(body.idempotencyKey))
+    return json({error:"Execution submission requires the original request, project files, and an idempotency key."},400);
+   const routing=routeAstraExecutionRequest({message:body.message,files:body.files});
+   if(!routing.ok)return json({error:routing.error,status:routing.status},400);
+   if(routing.status!=="ready")return json({ok:true,routing,status:routing.status});
+   if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")
+    return json({ok:false,routing,error:"ASTRA's isolated runner is not live yet. No source files were uploaded and no code was executed."},503);
+   let artifact;
+   try{
+    artifact=await createAstraExecutionArtifact(env,user.id,{target:"node",toolchain:"node22",files:body.files},fetchImpl);
+    const job=await enqueueAstraExecutionJob(env,{userId:user.id,taskType:routing.taskType,idempotencyKey:body.idempotencyKey,
+     payload:{artifact_id:artifact.id,manifest_sha256:artifact.manifestSha256,target:artifact.target,toolchain:artifact.toolchain}},fetchImpl);
+    return json({ok:true,routing,artifact,job:{id:job.id,status:job.status,taskType:job.task_type,createdAt:job.created_at}},202);
+   }catch(error){
+    if(artifact?.id){
+     const {baseUrl,key}=storageConfig(env);
+     await Promise.allSettled([
+      dbRequest(env,"astra_execution_artifacts?id=eq."+artifact.id+"&user_id=eq."+user.id,{method:"DELETE"},fetchImpl),
+      fetchImpl(baseUrl+"/storage/v1/object/astra-execution-sources/"+user.id+"/"+artifact.id+".json",{method:"DELETE",headers:headers(key)})
+     ]);
+    }
+    throw error;
+   }
+  }
   if(path==="/agent/execution-artifacts"&&request.method==="POST"){
    if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true")return json({error:"ASTRA's isolated execution queue is not enabled yet. Your source files were not uploaded."},503);
    const body=await readJson(request);
