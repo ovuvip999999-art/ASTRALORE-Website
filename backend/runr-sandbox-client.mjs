@@ -111,23 +111,24 @@ export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {
   return Object.freeze({
     tenantId: scopedTenant,
     async createSandbox(options = {}) {
+      if (!options || typeof options !== "object" || Array.isArray(options) ||
+          Object.keys(options).some(key => key !== "files")) {
+        throw new TypeError("RunR sandbox options are controlled by ASTRA.");
+      }
       const files = options.files ?? [];
       if (!Array.isArray(files) || files.length > 200) throw new TypeError("RunR source must contain at most 200 files.");
       let totalBytes = 0;
+      const safePath = /^\\/workspace\\/(?!.*(?:^|\\/)\\.\\.?(?:\\/|$))[A-Za-z0-9_.@+/-]+$/;
+      const base64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
       for (const file of files) {
-        if (!file || typeof file.path !== "string" || !file.path.startsWith("/workspace/") ||
-            typeof file.content_base64 !== "string" || !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(file.content_base64)) {
+        if (!file || typeof file.path !== "string" || !safePath.test(file.path) ||
+            typeof file.content_base64 !== "string" || !base64.test(file.content_base64)) {
           throw new TypeError("RunR source file is invalid.");
         }
-        totalBytes += Math.floor(file.content_base64.length * 3 / 4);
+        totalBytes += Math.max(0, Math.floor(file.content_base64.length * 3 / 4) - (file.content_base64.endsWith("==") ? 2 : file.content_base64.endsWith("=") ? 1 : 0));
       }
       if (totalBytes > 10 * 1024 * 1024) throw new TypeError("RunR source exceeds its 10 MiB upload limit.");
-      const body = { ...DEFAULTS, ...options, files };
-      if (body.network !== "none" || body.read_only_root !== true || body.pids_limit > 64 ||
-          body.ttl_seconds > 900 || body.cpu !== "500m" || body.memory > 1024 ||
-          body.sandbox_class === "runc") {
-        throw new TypeError("RunR sandbox settings exceed ASTRA's approved isolation profile.");
-      }
+      const body = { ...DEFAULTS, files };
       return request("/sandboxes", { method: "POST", body });
     },
     async getSandbox(sandboxId) {
