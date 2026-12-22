@@ -23,7 +23,8 @@ const job = {
     byteSize: 1024,
     target: "node",
     toolchain: "node22"
-  }
+  },
+  outputUpload: { bucket: "astra-execution-outputs", path: "11111111-1111-4111-8111-111111111111/" + jobId + ".zip", token: "output-upload-token-long-enough-for-tests" }
 };
 
 test("accepts only authenticated-lane Node build/test jobs with approved URLs", () => {
@@ -153,6 +154,7 @@ async function runLifecycle(exitCode = 0) {
   let heartbeatPromise;
   const fetchImpl = async (url, options = {}) => {
     const target = new URL(String(url));
+    if (target.hostname === "project.supabase.co" && options.method === "PUT") return new Response("{}", { status: 200 });
     if (target.hostname === "project.supabase.co") {
       return new Response(manifestBytes, { status: 200, headers: { "content-length": String(manifestBytes.byteLength) } });
     }
@@ -172,12 +174,15 @@ async function runLifecycle(exitCode = 0) {
     }
     throw new Error("Unexpected lifecycle fetch " + target.href);
   };
-  const spawnImpl = () => {
+  const spawnImpl = (_command, args) => {
     const child = new EventEmitter();
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.kill = () => {};
-    queueMicrotask(() => child.emit("close", exitCode));
+    const mount = args.find(value => typeof value === "string" && value.includes("dst=/output"));
+    const outputDir = mount?.split("src=")[1]?.split(",dst=")[0];
+    import("node:fs/promises").then(({ writeFile }) => writeFile(outputDir + "/project.zip", Buffer.from("zip-fixture")))
+      .then(() => child.emit("close", exitCode));
     return child;
   };
   const result = await executeRunnerJob({
@@ -186,7 +191,8 @@ async function runLifecycle(exitCode = 0) {
     leaseToken: lifecycleJob.leaseToken,
     leaseSeconds: 120,
     callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + lifecycleJob.jobId,
-    artifact: lifecycleJob.artifact
+    artifact: lifecycleJob.artifact,
+    outputUpload: job.outputUpload
   }, {
     ...env,
     ASTRA_RUNNER_IMAGE: env.ASTRA_RUNNER_IMAGE,
