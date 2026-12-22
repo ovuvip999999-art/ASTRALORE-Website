@@ -27,8 +27,9 @@ export async function handleAstraExecutionRunnerCallback({request,env,jobId,acti
    const checks=Array.isArray(body.checks)?body.checks.slice(0,20).map(x=>String(x).slice(0,100)):[];
    const durationMs=Number.isInteger(body.durationMs)?Math.max(0,Math.min(600000,body.durationMs)):0;
    const output=body.output;
+   const outputPathParts=typeof output?.path==="string"?output.path.split("/"):[];
    if(!output||output.bucket!=="astra-execution-outputs"||
-      !new RegExp("^"+UUID.source+"/"+jobId+"\\.zip$","i").test(output.path||"")||
+      outputPathParts.length!==2||!UUID.test(outputPathParts[0])||outputPathParts[1]!==jobId+".zip"||
       typeof output.sha256!=="string"||!/^[a-f0-9]{64}$/.test(output.sha256)||
       !Number.isInteger(output.byteSize)||output.byteSize<1||output.byteSize>5242880||
       output.contentType!=="application/zip"||output.fileName!=="project.zip")return json({error:"Invalid output artifact metadata."},400);
