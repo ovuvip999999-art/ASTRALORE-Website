@@ -3539,18 +3539,22 @@ export default {
           start(controller) {
             const pump = async () => {
             let reply = "";
-            const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
+            let streamClosed = false;
+            let streamHeartbeat = null;
+            const emit = value => {
+              if (streamClosed) return;
+              try { controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n")); } catch {}
+            };
             try {
               emit({ type: "activity", items: toolActivity });
+              streamHeartbeat = setInterval(() => emit({ type: "heartbeat" }), ASTRA_STREAM_HEARTBEAT_INTERVAL_MS);
               const maxReplyChars = 80000;
               const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-              const maxPasses = longResponseRequested ? 8 : 1;
-              const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+              const maxPasses = getAstraResponsePassLimit(longResponseRequested);
+              const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
               let complete = false;
               let limitReached = false;
-              const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
-                ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
-                : item) : messages;
+              const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
               const appendVisible = text => {
                 if (!text || reply.length >= maxReplyChars) return;
                 const safe = text.slice(0, maxReplyChars - reply.length);
@@ -3559,11 +3563,10 @@ export default {
                 if (reply.length >= maxReplyChars) limitReached = true;
               };
               for (let pass = 0; pass < maxPasses && !complete && !limitReached; pass += 1) {
-                const passMessages = pass === 0 ? baseMessages : [
-                  ...baseMessages,
-                  { role: "assistant", content: reply },
-                  { role: "user", content: "Continue exactly where you stopped. Do not repeat any existing text. Finish the response and append this exact marker on its own final line: " + marker }
-                ];
+                const replyLengthBeforePass = reply.length;
+                const passMessages = pass === 0
+                  ? baseMessages
+                  : buildAstraResponseContinuationMessages(baseMessages, reply, marker);
                 const modelStream = await withTimeout(
                   runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
                     messages: passMessages,
@@ -3572,8 +3575,8 @@ export default {
                     stream: true,
                     chat_template_kwargs: { enable_thinking: false }
                   }),
-                  35000,
-                  "ASTRA's AI model did not start streaming within 35 seconds."
+                  ASTRA_STREAM_IDLE_TIMEOUT_MS,
+                  "ASTRA's AI model did not start streaming within 90 seconds."
                 );
                 const reader = modelStream.getReader();
                 activeModelReader = reader;
@@ -3605,8 +3608,8 @@ export default {
                 while (!limitReached) {
                   const { value, done } = await withTimeout(
                     reader.read(),
-                    35000,
-                    "ASTRA's AI stream stopped sending data for 35 seconds."
+                    ASTRA_STREAM_IDLE_TIMEOUT_MS,
+                    "ASTRA's AI stream stopped sending data for 90 seconds."
                   );
                   await renewStreamLeaseIfNeeded();
                   if (done) break;
@@ -3621,16 +3624,13 @@ export default {
                   try { await reader.cancel("ASTRA response character ceiling reached"); } catch {}
                 }
                 const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
-                if (!longResponseRequested) {
-                  appendVisible(markerTail);
-                  markerTail = "";
-                  complete = true;
-                } else if (markerMatch) {
+                if (markerMatch) {
                   appendVisible(markerTail.slice(0, markerMatch.index));
                   complete = !limitReached;
                 } else {
                   appendVisible(markerTail);
                 }
+                if (!complete && !limitReached && reply.length === replyLengthBeforePass) break;
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
               const chartEnhancedReply = ensureNativeComparisonChart(reply, message);
@@ -3682,6 +3682,7 @@ export default {
                   httpStatus: skillLoad.httpStatus
                 }
               }});
+              streamClosed = true;
               controller.close();
             } catch (error) {
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
@@ -3692,8 +3693,14 @@ export default {
                 ? "ASTRA's Workers AI free daily allocation is exhausted. Please try again after Cloudflare's daily reset. No paid upgrade or provider switch was made."
                 : "ASTRA's AI response timed out or was interrupted. Please retry.";
               try { emit({ type: "error", error: userError }); } catch {}
+              try { emit({ type: "done", metadata: {
+                complete: false, continuationAvailable: true, responseLimitReached: false,
+                interrupted: true, failureReason: userError
+              }}); } catch {}
+              streamClosed = true;
               try { controller.close(); } catch {}
             } finally {
+              if (streamHeartbeat !== null) clearInterval(streamHeartbeat);
               if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
               await releaseAstraAiInferenceSlot({
                 env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
