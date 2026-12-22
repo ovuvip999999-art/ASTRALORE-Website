@@ -1321,6 +1321,7 @@ export default {
         let artifact = null;
         let repairFeedback = "";
         let lastGenerationError = null;
+        let artifactName = "astra-local-artifact";
         for (let attempt = 0; attempt < 3; attempt++) {
           const generated = await runAstraAiWithInferenceSlot({
             env, authorization,
@@ -1341,7 +1342,7 @@ export default {
           catch { throw new Error("The file generator returned invalid JSON."); }
           try {
             artifact = await artifactService.create({ request: artifactRequest, files: manifest.files });
-            artifact = { ...artifact, artifact: { ...artifact.artifact, name: String(manifest.name || "astra-local-artifact").slice(0, 80) } };
+            artifactName = String(manifest.name || "astra-local-artifact").slice(0, 80);
             break;
           } catch (error) {
             lastGenerationError = error;
@@ -1353,7 +1354,7 @@ export default {
         if (!artifact) throw lastGenerationError || new Error("ASTRA could not generate a valid downloadable artifact.");
         return json({
           ok: true, mode: artifact.mode, execution: artifact.execution,
-          artifact: { ...artifact.artifact, name: String(manifest.name || "astra-local-artifact").slice(0, 80) },
+          artifact: { ...artifact.artifact, name: artifactName },
           safety: "Files were generated and validated as text. No generated code was executed and no external account was accessed."
         }, 200, origin);
       } catch (error) {
