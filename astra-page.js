@@ -157,8 +157,10 @@
     return {
       reply: outputMode === "preview"
         ? "I've created **" + String(data.artifact.name || "your website") + "**. Try it in the live preview below."
-        : "I've created **" + String(data.artifact.name || "your website") +
-          "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your website") + "**. Try the live preview and download the complete source files below."
+          : "I've created **" + String(data.artifact.name || "your website") +
+            "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
       projectArtifact: {
         outputMode,
         files: data.artifact.files,
@@ -191,8 +193,10 @@
     return {
       reply: outputMode === "preview"
         ? "I've created **" + String(data.artifact.name || "your interactive project") + "**. Try it in the live preview below."
-        : "I've created **" + String(data.artifact.name || "your files") +
-          "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your project") + "**. Try the live preview and download the complete ZIP or individual files below."
+          : "I've created **" + String(data.artifact.name || "your files") +
+            "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
       projectArtifact: {
         outputMode,
         files: data.artifact.files,
@@ -369,7 +373,7 @@
         const section = document.createElement("section");
         section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
         const heading = document.createElement("strong");
-        if (data.projectArtifact.outputMode === "preview") {
+        if (data.projectArtifact.outputMode === "preview" || data.projectArtifact.outputMode === "both") {
           heading.textContent = "LIVE PROJECT PREVIEW";
           section.appendChild(heading);
           const previewNote = document.createElement("p");
@@ -383,11 +387,19 @@
           preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
           preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
           section.appendChild(preview);
-          content.appendChild(section);
-          return;
+          if (data.projectArtifact.outputMode === "preview") {
+            content.appendChild(section);
+            return;
+          }
+          const fileHeading = document.createElement("strong");
+          fileHeading.textContent = "DOWNLOADABLE PROJECT FILES · " + data.projectArtifact.files.length;
+          fileHeading.style.cssText = "display:block;margin-top:14px";
+          section.appendChild(fileHeading);
+          heading.textContent = "LIVE PREVIEW + DOWNLOADS";
+        } else {
+          heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
+          section.appendChild(heading);
         }
-        heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
-        section.appendChild(heading);
         if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
           resumeNodeBuildTracking(section, archiveId, data.savedBuild);
         }
@@ -3272,11 +3284,15 @@
 
   function classifyCreationOutputMode(message) {
     const value = String(message || "").trim();
+    const explicitBoth = /\b(?:both|in chat and (?:as|in|with) (?:a )?(?:download|file)|(?:preview|show|display).{0,55}(?:download|file)|(?:download|file).{0,55}(?:preview|chat))\b/i.test(value);
+    const explicitPreview = /\b(?:in chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value);
     const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(value) ||
       /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
     const detailed = value.length > 280 ||
       /\b(?:complete|full|multiple levels|keyboard controls|mobile controls|technical requirements|game[- ]over|victory screen|responsive layout|offline)\b/i.test(value) ||
       (value.match(/\b(?:include|must|should|with|support|ensure)\b/gi) || []).length >= 3;
+    if (explicitBoth) return "both";
+    if (explicitPreview && !explicitFiles) return "preview";
     return explicitFiles || detailed ? "files" : "preview";
   }
 
