@@ -1413,7 +1413,7 @@
     if (!series.length || (normalizedType === "pie" && series.length !== 1)) return false;
     const values = series.flatMap(item => chart.data.map(row => Number(row[item.dataKey])));
     if (!values.every(Number.isFinite) || (normalizedType === "pie" && values.some(value => value < 0))) return false;
-    const width = 760, height = normalizedType === "pie" ? 380 : 390;
+    const width = 760, height = normalizedType === "pie" ? 380 : 420;
     const ns = "http://www.w3.org/2000/svg";
     const svg = document.createElementNS(ns, "svg");
     svg.setAttribute("viewBox", "0 0 " + width + " " + height);
@@ -1429,7 +1429,7 @@
     };
     const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
     add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
-    const legendY = normalizedType === "pie" ? 350 : 365;
+    const legendY = normalizedType === "pie" ? 350 : 392;
     if (normalizedType === "pie") {
       const key = series[0].dataKey;
       const total = chart.data.reduce((sum, row) => sum + Math.max(0, Number(row[key])), 0);
@@ -1452,7 +1452,7 @@
         add("text", { x: 520, y, fill: "currentColor", "font-size": 13 }, String(row[xKey] ?? row.label ?? ("Item " + (index + 1))) + " · " + Number(row[key]));
       });
     } else {
-      const left = 72, right = 730, top = 64, bottom = 310;
+      const left = 78, right = 730, top = 64, bottom = 300;
       const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
       const range = maxValue - minValue || 1;
       const y = value => bottom - (value - minValue) / range * (bottom - top);
@@ -1474,30 +1474,46 @@
       }
       add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
       const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
+      const categoryX = index => left + ((index + .5) / chart.data.length) * (right - left);
       const pointX = (row, index) => normalizedType === "scatter"
         ? left + (Number(row[xKey]) - scatterMinX) / scatterRangeX * (right - left)
         : x(index);
       const groupWidth = (right - left) / chart.data.length;
+      const formatValue = value => Number(value.toPrecision(4)).toString();
       if (normalizedType === "bar") {
         chart.data.forEach((row, index) => series.forEach((item, seriesIndex) => {
-          const barWidth = Math.max(3, Math.min(48, groupWidth * .72 / series.length));
           const value = Number(row[item.dataKey]), baseY = y(0), valueY = y(value);
-          add("rect", { x: x(index) - groupWidth * .36 + seriesIndex * barWidth, y: Math.min(baseY, valueY), width: barWidth - 2, height: Math.max(1, Math.abs(baseY - valueY)), rx: 3, fill: palette[seriesIndex % palette.length] });
+          const barWidth = Math.max(8, Math.min(72, groupWidth * .68 / series.length));
+          const barX = categoryX(index) - (barWidth * series.length) / 2 + seriesIndex * barWidth;
+          const bar = add("rect", { x: barX, y: Math.min(baseY, valueY), width: Math.max(4, barWidth - 6), height: Math.max(1, Math.abs(baseY - valueY)), rx: 5, fill: palette[seriesIndex % palette.length] });
+          const tip = document.createElementNS(ns, "title");
+          tip.textContent = String(row[xKey] ?? "Item") + ": " + formatValue(value);
+          bar.appendChild(tip);
+          add("text", { x: barX + (barWidth - 6) / 2, y: value >= 0 ? valueY - 9 : valueY + 17, fill: "currentColor", "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, formatValue(value));
         }));
       } else {
         series.forEach((item, seriesIndex) => {
           const points = chart.data.map((row, index) => [pointX(row, index), y(Number(row[item.dataKey]))]);
           if (normalizedType === "line") add("polyline", { points: points.map(point => point.join(",")).join(" "), fill: "none", stroke: palette[seriesIndex % palette.length], "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
-          points.forEach(([px, py]) => add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 }));
+          points.forEach(([px, py], index) => {
+            const value = Number(chart.data[index][item.dataKey]);
+            const point = add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 });
+            const tip = document.createElementNS(ns, "title");
+            tip.textContent = String(chart.data[index][xKey] ?? "Point") + ": " + formatValue(value);
+            point.appendChild(tip);
+            if (normalizedType === "line") add("text", { x: px, y: py - 11, fill: "currentColor", "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, formatValue(value));
+          });
         });
       }
       if (normalizedType !== "scatter") chart.data.forEach((row, index) => {
         if (chart.data.length > 18 && index % Math.ceil(chart.data.length / 12) !== 0 && index !== chart.data.length - 1) return;
         const label = String(row[xKey] ?? "");
-        add("text", { x: x(index), y: bottom + 23, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
+        add("text", { x: normalizedType === "bar" ? categoryX(index) : x(index), y: bottom + 23, fill: "currentColor", "font-size": 11, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
       });
-      if (chart.yAxisLabel) add("text", { x: 18, y: 190, fill: "currentColor", "font-size": 12, transform: "rotate(-90 18 190)", "text-anchor": "middle" }, chart.yAxisLabel);
-      if (chart.xAxisLabel) add("text", { x: (left + right) / 2, y: 350, fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, chart.xAxisLabel);
+      const yTitle = chart.yAxisLabel || series[0].label || series[0].dataKey;
+      const xTitle = chart.xAxisLabel || xKey;
+      if (yTitle) add("text", { x: 18, y: 190, fill: "currentColor", "font-size": 12, transform: "rotate(-90 18 190)", "text-anchor": "middle" }, yTitle);
+      if (xTitle) add("text", { x: (left + right) / 2, y: 350, fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, xTitle);
       series.forEach((item, index) => {
         const xPos = left + index * 160;
         add("rect", { x: xPos, y: legendY, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
