@@ -70,8 +70,81 @@ export function normalizeAstraChartBlocks(reply) {
   });
 }
 
+export function buildFallbackFunctionChart(message, reply = "") {
+  const prompt = String(message || "");
+  const response = String(reply || "");
+  if (response.includes(FENCE + "astra-chart") ||
+      /\b(text only|no chart|without (?:a )?chart|skip (?:the )?chart)\b/i.test(prompt) ||
+      !/\b(?:maximum|minimum|max(?:imum)?|min(?:imum)?|trajectory|return to (?:the )?ground|height|roots?)\b/i.test(prompt)) return null;
+
+  const match = prompt.match(/\b([a-z][a-z0-9_]*)\s*\(\s*([a-z])\s*\)\s*=\s*([^\n;]+)/i);
+  if (!match) return null;
+  const functionName = match[1];
+  const variable = match[2].toLowerCase();
+  const expression = match[3].replace(/[−–]/g, "-").replace(/²/g, "^2").replace(/[×·*]/g, "").replace(/\s+/g, "");
+  if (!expression || !/^[0-9a-z+\-.^]+$/i.test(expression)) return null;
+  const terms = expression.match(/[+-]?[^+-]+/g);
+  if (!terms?.length) return null;
+  let a = 0, b = 0, c = 0;
+  for (const term of terms) {
+    const quadraticTerm = variable + "^2";
+    if (term.includes(quadraticTerm)) {
+      const coefficient = term.slice(0, term.indexOf(quadraticTerm));
+      const value = coefficient === "" || coefficient === "+" ? 1 : coefficient === "-" ? -1 : Number(coefficient);
+      if (!Number.isFinite(value)) return null;
+      a += value;
+    } else if (term.includes(variable)) {
+      const coefficient = term.slice(0, term.indexOf(variable));
+      const value = coefficient === "" || coefficient === "+" ? 1 : coefficient === "-" ? -1 : Number(coefficient);
+      if (!Number.isFinite(value)) return null;
+      b += value;
+    } else {
+      const value = Number(term);
+      if (!Number.isFinite(value)) return null;
+      c += value;
+    }
+  }
+  if (!Number.isFinite(a) || !Number.isFinite(b) || !Number.isFinite(c) || a === 0) return null;
+
+  const discriminant = b * b - 4 * a * c;
+  const roots = discriminant >= 0
+    ? [(-b - Math.sqrt(discriminant)) / (2 * a), (-b + Math.sqrt(discriminant)) / (2 * a)]
+    : [];
+  const physicalMotion = /\b(?:ball|projectile|height|ground|trajectory|time)\b/i.test(prompt);
+  let minX = 0;
+  let maxX;
+  if (physicalMotion && roots.some(root => root > 0)) {
+    maxX = Math.max(...roots.filter(root => root > 0));
+  } else {
+    const vertex = -b / (2 * a);
+    const span = Math.max(2, Math.abs(vertex) * 1.5);
+    minX = vertex - span;
+    maxX = vertex + span;
+  }
+  if (!Number.isFinite(minX) || !Number.isFinite(maxX) || maxX <= minX) return null;
+
+  const data = Array.from({ length: 9 }, (_, index) => {
+    const x = minX + (maxX - minX) * index / 8;
+    const y = a * x * x + b * x + c;
+    return { [variable]: Number(x.toFixed(3)), value: Number(y.toFixed(3)) };
+  });
+  const heightContext = /\bheight\b/i.test(prompt);
+  const label = heightContext ? "Height" : functionName + "(" + variable + ")";
+  return {
+    chartType: "line",
+    title: heightContext ? "Height over time" : functionName + " over " + variable,
+    xKey: variable,
+    xAxisLabel: variable,
+    yAxisLabel: label,
+    series: [{ dataKey: "value", label }],
+    data
+  };
+}
+
 export function ensureNativeComparisonChart(reply,message) {
   const normalized = normalizeAstraChartBlocks(String(reply || "").trimEnd());
+  const functionChart = buildFallbackFunctionChart(message, normalized);
+  if (functionChart) return normalized + "\n\n" + FENCE + "astra-chart\n" + JSON.stringify(functionChart) + "\n" + FENCE;
   const chart = buildFallbackComparisonChart(message, normalized);
   return chart ? normalized + "\n\n" + FENCE + "astra-chart\n" + JSON.stringify(chart) + "\n" + FENCE : normalized;
 }
