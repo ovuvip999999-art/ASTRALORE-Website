@@ -3542,7 +3542,14 @@
       return;
     }
     if (busy) return;
-    if (!activeAttachment) {
+    // A filename mentioned as an output (for example README.md) is not a request
+    // to retrieve an existing Storage Bank file. Route creation intents to their
+    // project/artifact builders before considering attachment lookup.
+    const isCreationRequest = isStandaloneLocalArtifactRequest(text) ||
+      isExplicitStaticWebBuildRequest(text) ||
+      isInteractiveWebProjectRequest(text) ||
+      isExplicitNodeBuildRequest(text);
+    if (!activeAttachment && !isCreationRequest) {
       const fileReference = await resolveStorageBankFileReference(text);
       if (fileReference.matched && fileReference.error) {
         if (status) status.textContent = fileReference.error.slice(0, 180);
