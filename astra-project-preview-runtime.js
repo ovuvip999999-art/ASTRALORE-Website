@@ -74,7 +74,7 @@
         const nested = rewriteModuleImports(dependency, fileMap.get(dependency), chain);
         return prefix + quote + toDataUrl(dependency, nested) + quote + suffix;
       });
-      let output = rewrite(/(\b(?:from\s*|import\s*))(["'])([^"']+)\2/g, source);
+      let output = rewrite(/(\b(?:from\s*|import\s*))(["'])([^"']+)\2()/g, source);
       output = rewrite(/(\bimport\s*\(\s*)(["'])([^"']+)\2(\s*\))/g, output);
       return output;
     }
