@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
 
-const source = readFileSync(new URL("../astra-page.js", import.meta.url), "utf8");
+const source = readFileSync(new URL("../../astra-page.js", import.meta.url), "utf8");
 const runtimePath = resolve(process.cwd(), "astra-project-preview-runtime.js");
 
 test("chat preview delegates to the shared runtime and reports isolated frame errors", () => {
