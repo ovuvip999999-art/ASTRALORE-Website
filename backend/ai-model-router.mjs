@@ -97,13 +97,13 @@ function workersAiProviderFailure(error, model) {
     error?.cause?.message,
     error?.cause?.error?.message
   ].filter(value => typeof value === "string").join(" ").slice(0, 1200);
-  const codeMatch = message.match(/\\b(?:internal\\s+)?(?:error|code)\\s*[:=# ]+\\s*(\\d{4})\\b/i);
+  const codeMatch = message.match(/(?:\b(?:internal\s+)?(?:error|code)\s*[:=# ]+)?\b(\d{4})\b/i);
   const rawCode = error?.code ?? error?.cause?.code;
-  const internalCode = codeMatch?.[1] || (/^\\d{4}$/.test(String(rawCode ?? "")) ? String(rawCode) : null);
+  const internalCode = codeMatch?.[1] || (/^\d{4}$/.test(String(rawCode ?? "")) ? String(rawCode) : null);
   const known = internalCode ? WORKERS_AI_ERROR_CODES[internalCode] : null;
   const lower = message.toLowerCase();
   let reason = known?.reason || null;
-  if (!reason && /daily free allocation|used up.*\\bneurons\\b|\\bneurons\\b.*allocation|quota.*exhausted/i.test(lower)) reason = "daily_free_allocation_exhausted";
+  if (!reason && /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted/i.test(lower)) reason = "daily_free_allocation_exhausted";
   if (!reason && /capacity temporarily exceeded|out of capacity|capacity (?:is )?temporarily unavailable/i.test(lower)) reason = "out_of_capacity";
   if (!reason && /requires? a workers paid plan|workers paid plan required/i.test(lower)) reason = "paid_plan_required";
   if (!reason && /account blocked|service unavailable for account/i.test(lower)) reason = "account_blocked";
