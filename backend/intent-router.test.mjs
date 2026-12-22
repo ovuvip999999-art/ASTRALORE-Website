@@ -58,6 +58,19 @@ test("connected account actions remain explicitly approval-gated", () => {
   assert.equal(result.approval, "explicit_per_action");
 });
 
+test("educational email and internet explanations stay in ordinary chat", () => {
+  const result = classifyAstraIntent("Explain how an email is transmitted through the internet, including sender device, mail server, DNS, SMTP and IMAP.");
+  assert.equal(result.intent, "chat");
+  assert.equal(result.workflow, "direct");
+});
+
+test("how-to questions about connected apps do not trigger account actions", () => {
+  assert.equal(classifyAstraIntent("How do I send an email using Gmail?").intent, "chat");
+  assert.equal(classifyAstraIntent("Could you tell me how to send an email using Gmail?").intent, "chat");
+  assert.equal(classifyAstraIntent("Can you explain how an email is transmitted?").intent, "chat");
+  assert.equal(classifyAstraIntent("What is a GitHub pull request?").intent, "chat");
+});
+
 test("self-contained HTML creation uses the local artifact workflow", () => {
   const result = classifyAstraIntent("Create an HTML file containing a personal portfolio page");
   assert.equal(result.intent, "file_creation");

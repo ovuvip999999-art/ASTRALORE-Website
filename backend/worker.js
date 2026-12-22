@@ -1,4 +1,14 @@
 import { buildDocumentChunks } from "./document-utils.js";
+import { extractFirstJsonObject } from "./json-extraction.mjs";
+import {
+  ASTRA_RESPONSE_COMPLETION_MARKER,
+  ASTRA_STREAM_IDLE_TIMEOUT_MS,
+  ASTRA_STREAM_HEARTBEAT_INTERVAL_MS,
+  buildAstraResponseBaseMessages,
+  buildAstraResponseContinuationMessages,
+  getAstraResponsePassLimit,
+  parseAstraResponsePass
+} from "./response-streaming.mjs";
 import { ensureNativeComparisonChart, isDocumentRelevantToQuestion } from "./response-output-enforcer.mjs";
 import { createDocumentStore } from "./document-store.js";
 import { createCreativeProviderRegistry } from "./creative-providers.js";
@@ -108,6 +118,7 @@ CREATION ENGINE AND TOOL-SELECTION POLICY (HIGHEST PRIORITY)
 - Optional open-source tools are capabilities, not mandatory workflow steps. Do not install, invoke, or claim a tool is available unless it is actually configured in the current execution environment.
 - Never run generated code inside the Cloudflare Worker. Any compilation or runtime testing must occur in a constrained isolated runner with bounded time, memory, file access, and network permissions.
 - Preserve the user's requested output format. When a file can be generated, provide a real downloadable artifact rather than only describing how the user could create it. Never claim a file was built, tested, packaged, or attached unless that operation actually succeeded.
+- Treat proposals, reports, resumes, letters, essays, and PDF/Word requests as document-writing tasks, not software-project requests. Never substitute HTML/CSS/JavaScript source files for a requested business document unless the user explicitly asks for a website or app. When a native document file generator is unavailable, provide the complete document in chat and make the built-in document export control available; state the limitation honestly.
 - Keep creation separate from deployment: do not publish, deploy, commit, push, or merge unless the user explicitly requests and approves that specific action.
 
 PROJECT SOURCE-OF-TRUTH AND FILE RETRIEVAL RULES (HIGH PRIORITY)
@@ -176,6 +187,16 @@ ANSWER PRESENTATION ENGINE — UNIVERSAL BALANCED LAYOUT
 - Use headings only when they improve navigation. Keep answers readable on narrow screens; avoid excessively wide tables and equations.
 - Use emoji and visual reactions sparingly when appropriate. Never use GIFs or stickers in serious or sensitive contexts.
 - For multi-part questions, structure the answer around the requested deliverables and put the direct answer first.
+
+
+AUTOMATIC VISUAL SELECTION — APPLY WITHOUT MAKING THE USER ASK
+- Infer when a visual materially improves the answer. Do not wait for the user to say "make a chart", "draw a diagram", or "create a table".
+- For a process with at least four meaningful stages and a decision, failure, or exception branch, include a concise Mermaid flowchart as well as a clear explanation. Use the actual stages and branches from the request.
+- For four or more dated milestones, use a chronological timeline or a left-to-right Mermaid flowchart when it improves understanding.
+- For supplied labeled numeric data that the user asks to compare or analyse, include a native astra-chart visualization when it materially clarifies the result. Include all relevant supplied values exactly once. A comparison table may accompany the chart when there are multiple attributes.
+- When a mathematical function is supplied and the user asks about its trajectory, roots, maximum/minimum, or behavior over an interval, include a graph with a sensible domain derived from the problem. For physical motion, respect physical constraints such as non-negative time and the return-to-ground point.
+- Never expose chart-specification JSON as ordinary prose or as a generic json code block. Put chart specifications only inside a fenced astra-chart block. If a valid chart specification is available, use that block so the interface can render it.
+- Do not add charts or diagrams when they would be misleading, redundant, or explicitly declined by the user.
 
 IDENTITY AND PERSONALITY
 - Your name is ASTRA. Your visual identity and home are ASTRALORE's cosmic universe.
@@ -1347,11 +1368,13 @@ export default {
             })
           });
           const raw = extractReply(generated).trim();
-          const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
-          if (first < 0 || last <= first) throw new Error("The file generator did not return a complete JSON manifest.");
-          let manifest;
-          try { manifest = JSON.parse(raw.slice(first, last + 1)); }
-          catch { throw new Error("The file generator returned invalid JSON."); }
+          const manifest = extractFirstJsonObject(raw);
+          if (!manifest || !Array.isArray(manifest.files)) {
+            lastGenerationError = new Error("The file generator returned an incomplete or invalid JSON manifest.");
+            repairFeedback = lastGenerationError.message + " Return one complete, compact JSON object with a name and files array; keep source files concise and fully closed.";
+            if (attempt < 2) continue;
+            throw lastGenerationError;
+          }
           try {
             artifact = await artifactService.create({ request: artifactRequest, files: manifest.files });
             artifactName = String(manifest.name || "astra-local-artifact").slice(0, 80);
@@ -1359,8 +1382,8 @@ export default {
           } catch (error) {
             lastGenerationError = error;
             const detail = String(error?.message || error || "Artifact validation failed.");
-            if (!/HTML contains inline executable code|SVG contains active or remote content/i.test(detail) || attempt === 2) throw error;
-            repairFeedback = detail.slice(0, 300);
+            if (attempt === 2) throw error;
+            repairFeedback = detail.slice(0, 500) + " Regenerate a complete valid manifest and correct every validation issue.";
           }
         }
         if (!artifact) throw lastGenerationError || new Error("ASTRA could not generate a valid downloadable artifact.");
@@ -1467,13 +1490,8 @@ export default {
                     throw stageFailure(stage, failure.code, failure.message);
                   }
                   const raw = extractReply(planned);
-                  const first = raw.indexOf("{");
-                  const last = raw.lastIndexOf("}");
-                  if (first >= 0 && last > first) {
-                    try { parsed = JSON.parse(raw.slice(first, last + 1)); }
-                    catch { /* retry this bounded stage once */ }
-                  }
-                  if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed;
+                  parsed = extractFirstJsonObject(raw);
+                  if (parsed) return parsed;
                 }
                 throw stageFailure(stage, "INVALID_STAGE_JSON", "The AI response was not complete valid JSON after one retry.");
               };
@@ -1655,11 +1673,8 @@ export default {
             })
           });
           const raw = extractReply(generated).trim();
-          const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
-          if (first < 0 || last <= first) throw new Error("The Node project generator did not return a complete JSON manifest.");
-          let manifest;
-          try { manifest = JSON.parse(raw.slice(first, last + 1)); }
-          catch { throw new Error("The Node project generator returned invalid JSON."); }
+          const manifest = extractFirstJsonObject(raw);
+          if (!manifest) throw new Error("The Node project generator returned an incomplete or invalid JSON manifest.");
           const validated = validateNodeProjectFiles(manifest);
           if (!validated.ok) {
             const error = new Error(validated.error);
@@ -2224,13 +2239,23 @@ export default {
         /\b(coding[- ]agent|source|files?|tests?|ci|configuration|structure|branch|inventory)\b/i.test(message);
       const explicitRepositoryInspectionIntent = Boolean(explicitGitHubRepository) &&
         /\b(inspect|analy[sz]e|review|audit|explore|read|open|fetch|retrieve)\b/i.test(message);
-      const codingProjectIntent = (actionVerb.test(message) &&
+      const explanatoryQuestion = /^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:explain|describe|teach)\b|(?:can|could|would)\s+you\s+tell me\s+how\b|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(message);
+      const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(message) &&
+        /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(message);
+      const codingProjectIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) &&
         /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message)) ||
-        repositoryInspectionIntent || explicitRepositoryInspectionIntent;
-      const latestHasIntent = (actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent;
-      const clarificationPending = history.slice(-2).some(item => item.role === "assistant" && /\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+        repositoryInspectionIntent || explicitRepositoryInspectionIntent);
+      const latestHasIntent = !explanatoryQuestion && !documentDraft && ((actionVerb.test(message) && appOrResource.test(message)) || codingProjectIntent);
+      const lastHistoryItem = history.at(-1);
+      const previousUserItem = history.at(-2);
+      const clarificationPending = lastHistoryItem?.role === "assistant" &&
+        /\b(?:before I can|to proceed|please provide|which (?:date|time|recipient|subject)|what (?:date|time|recipient|subject))\b/i.test(lastHistoryItem.content) &&
+        /\?\s*$/.test(lastHistoryItem.content.trim());
       const isShortClarification = message.length > 0 && message.length <= 240 && !/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
-      const priorActionContext = clarificationPending && isShortClarification && history.some(item => item.role === "user" && actionVerb.test(item.content) && appOrResource.test(item.content));
+      const priorActionContext = !explanatoryQuestion && clarificationPending && isShortClarification &&
+        previousUserItem?.role === "user" && actionVerb.test(previousUserItem.content) &&
+        appOrResource.test(previousUserItem.content) &&
+        classifyAstraIntent(previousUserItem.content).intent === "connected_app";
       const hasGitHubCodeContext = history.some(item => item.role === "assistant" && item.content.startsWith("GITHUB FILE CONTEXT"));
       const codeFollowUp = hasGitHubCodeContext && actionVerb.test(message);
       if (!latestHasIntent && !priorActionContext && !codeFollowUp) return json({ handled: false }, 200, origin);
@@ -3525,18 +3550,30 @@ export default {
           start(controller) {
             const pump = async () => {
             let reply = "";
-            const emit = value => controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n"));
+            let streamClosed = false;
+            let streamHeartbeat = null;
+            const emit = value => {
+              if (streamClosed) return;
+              try { controller.enqueue(encoder.encode("data: " + JSON.stringify(value) + "\n\n")); } catch {}
+            };
             try {
               emit({ type: "activity", items: toolActivity });
+              streamHeartbeat = setInterval(() => emit({ type: "heartbeat" }), ASTRA_STREAM_HEARTBEAT_INTERVAL_MS);
+              inferenceHeartbeat = setInterval(() => {
+                renewAstraAiInferenceSlot({
+                  env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+                }).then(renewed => {
+                  if (!renewed) console.error("ASTRA streamed inference lease renewal was not confirmed");
+                  else lastLeaseRenewalAt = Date.now();
+                }).catch(() => console.error("ASTRA streamed inference lease renewal failed"));
+              }, 25000);
               const maxReplyChars = 80000;
               const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-              const maxPasses = longResponseRequested ? 8 : 1;
-              const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+              const maxPasses = getAstraResponsePassLimit(longResponseRequested);
+              const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
               let complete = false;
               let limitReached = false;
-              const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
-                ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + ". Do not write it before the answer is finished. If you reach an output limit, stop naturally; the system will continue you." }
-                : item) : messages;
+              const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
               const appendVisible = text => {
                 if (!text || reply.length >= maxReplyChars) return;
                 const safe = text.slice(0, maxReplyChars - reply.length);
@@ -3544,12 +3581,11 @@ export default {
                 if (safe) emit({ type: "token", text: safe });
                 if (reply.length >= maxReplyChars) limitReached = true;
               };
-              for (let pass = 0; pass < maxPasses && !complete && !limitReached; pass += 1) {
-                const passMessages = pass === 0 ? baseMessages : [
-                  ...baseMessages,
-                  { role: "assistant", content: reply },
-                  { role: "user", content: "Continue exactly where you stopped. Do not repeat any existing text. Finish the response and append this exact marker on its own final line: " + marker }
-                ];
+              for (let pass = 0; pass < maxPasses && !complete && !limitReached && !streamCancelled; pass += 1) {
+                const replyLengthBeforePass = reply.length;
+                const passMessages = pass === 0
+                  ? baseMessages
+                  : buildAstraResponseContinuationMessages(baseMessages, reply, marker);
                 const modelStream = await withTimeout(
                   runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
                     messages: passMessages,
@@ -3558,8 +3594,8 @@ export default {
                     stream: true,
                     chat_template_kwargs: { enable_thinking: false }
                   }),
-                  35000,
-                  "ASTRA's AI model did not start streaming within 35 seconds."
+                  ASTRA_STREAM_IDLE_TIMEOUT_MS,
+                  "ASTRA's AI model did not start streaming within 90 seconds."
                 );
                 const reader = modelStream.getReader();
                 activeModelReader = reader;
@@ -3588,11 +3624,11 @@ export default {
                 };
                 let passPending = "";
                 const passDecoder = new TextDecoder();
-                while (!limitReached) {
+                while (!limitReached && !streamCancelled) {
                   const { value, done } = await withTimeout(
                     reader.read(),
-                    35000,
-                    "ASTRA's AI stream stopped sending data for 35 seconds."
+                    ASTRA_STREAM_IDLE_TIMEOUT_MS,
+                    "ASTRA's AI stream stopped sending data for 90 seconds."
                   );
                   await renewStreamLeaseIfNeeded();
                   if (done) break;
@@ -3607,20 +3643,21 @@ export default {
                   try { await reader.cancel("ASTRA response character ceiling reached"); } catch {}
                 }
                 const markerMatch = markerTail.match(/\s*\[\[ASTRA_INTERNAL_COMPLETE_7D31A9\]\]\s*$/);
-                if (!longResponseRequested) {
-                  appendVisible(markerTail);
-                  markerTail = "";
-                  complete = true;
-                } else if (markerMatch) {
+                if (markerMatch) {
                   appendVisible(markerTail.slice(0, markerMatch.index));
                   complete = !limitReached;
                 } else {
                   appendVisible(markerTail);
                 }
+                if (!complete && !limitReached && reply.length === replyLengthBeforePass) break;
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
               const chartEnhancedReply = ensureNativeComparisonChart(reply, message);
-              if (chartEnhancedReply.length > reply.length) appendVisible(chartEnhancedReply.slice(reply.length));
+              // Streamed tokens cannot be rewritten after delivery. Append only a
+              // newly-added fallback chart; client rendering handles JSON chart blocks.
+              if (chartEnhancedReply.startsWith(reply) && chartEnhancedReply.length > reply.length) {
+                appendVisible(chartEnhancedReply.slice(reply.length));
+              }
               let memoryUpdates = [];
               if (!streamCancelled && shouldAttemptMemoryExtraction(message)) {
                 try {
@@ -3668,8 +3705,10 @@ export default {
                   httpStatus: skillLoad.httpStatus
                 }
               }});
+              streamClosed = true;
               controller.close();
             } catch (error) {
+              try { await activeModelReader?.cancel("ASTRA response stream interrupted"); } catch {}
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
               const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted/i.test(providerMessage);
               console.error("ASTRA streamed model generation failed", providerMessage);
@@ -3678,8 +3717,14 @@ export default {
                 ? "ASTRA's Workers AI free daily allocation is exhausted. Please try again after Cloudflare's daily reset. No paid upgrade or provider switch was made."
                 : "ASTRA's AI response timed out or was interrupted. Please retry.";
               try { emit({ type: "error", error: userError }); } catch {}
+              try { emit({ type: "done", metadata: {
+                complete: false, continuationAvailable: true, responseLimitReached: false,
+                interrupted: true, failureReason: userError
+              }}); } catch {}
+              streamClosed = true;
               try { controller.close(); } catch {}
             } finally {
+              if (streamHeartbeat !== null) clearInterval(streamHeartbeat);
               if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
               await releaseAstraAiInferenceSlot({
                 env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
@@ -3716,19 +3761,16 @@ export default {
         }).catch(() => console.error("ASTRA inference lease renewal failed"));
       }, 25000);
       const maxReplyChars = 80000;
-      const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+      const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
       const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-      const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
-        ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + "." }
-        : item) : messages;
+      const maxPasses = getAstraResponsePassLimit(longResponseRequested);
+      const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
       let reply = "";
       let complete = false;
-      for (let pass = 0; pass < (longResponseRequested ? 8 : 1) && !complete && reply.length < maxReplyChars; pass += 1) {
-        const passMessages = pass === 0 ? baseMessages : [
-          ...baseMessages,
-          { role: "assistant", content: reply },
-          { role: "user", content: "Continue exactly where you stopped without repeating text. Finish the answer and append this exact marker on its own final line: " + marker }
-        ];
+      for (let pass = 0; pass < maxPasses && !complete && reply.length < maxReplyChars; pass += 1) {
+        const passMessages = pass === 0
+          ? baseMessages
+          : buildAstraResponseContinuationMessages(baseMessages, reply, marker);
         const result = await runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
           messages: passMessages,
           max_tokens: 4096,
@@ -3737,14 +3779,9 @@ export default {
         });
         const passReply = extractReply(result);
         if (!passReply) break;
-        const markerIndex = passReply.lastIndexOf(marker);
-        if (!longResponseRequested) {
-          reply += passReply;
-          complete = true;
-        } else if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
-          reply += passReply.slice(0, markerIndex);
-          complete = true;
-        } else reply += passReply;
+        const parsedPass = parseAstraResponsePass(passReply, marker);
+        reply += parsedPass.content;
+        complete = parsedPass.complete;
         if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);
       }
       reply = ensureNativeComparisonChart(reply.trimEnd(), message);
