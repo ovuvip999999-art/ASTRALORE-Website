@@ -3573,7 +3573,7 @@ export default {
                 if (safe) emit({ type: "token", text: safe });
                 if (reply.length >= maxReplyChars) limitReached = true;
               };
-              for (let pass = 0; pass < maxPasses && !complete && !limitReached; pass += 1) {
+              for (let pass = 0; pass < maxPasses && !complete && !limitReached && !streamCancelled; pass += 1) {
                 const replyLengthBeforePass = reply.length;
                 const passMessages = pass === 0
                   ? baseMessages
@@ -3616,7 +3616,7 @@ export default {
                 };
                 let passPending = "";
                 const passDecoder = new TextDecoder();
-                while (!limitReached) {
+                while (!limitReached && !streamCancelled) {
                   const { value, done } = await withTimeout(
                     reader.read(),
                     ASTRA_STREAM_IDLE_TIMEOUT_MS,
@@ -3645,7 +3645,11 @@ export default {
               }
               if (!reply.trim()) throw new Error("ASTRA received an empty streamed response.");
               const chartEnhancedReply = ensureNativeComparisonChart(reply, message);
-              if (chartEnhancedReply.length > reply.length) appendVisible(chartEnhancedReply.slice(reply.length));
+              // Streamed tokens cannot be rewritten after delivery. Append only a
+              // newly-added fallback chart; client rendering handles JSON chart blocks.
+              if (chartEnhancedReply.startsWith(reply) && chartEnhancedReply.length > reply.length) {
+                appendVisible(chartEnhancedReply.slice(reply.length));
+              }
               let memoryUpdates = [];
               if (!streamCancelled && shouldAttemptMemoryExtraction(message)) {
                 try {
