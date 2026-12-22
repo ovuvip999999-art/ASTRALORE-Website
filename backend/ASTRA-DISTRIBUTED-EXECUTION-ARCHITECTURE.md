@@ -65,6 +65,15 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - This PR adds the runner source, image recipe, deployment/security notes, and mocked security-contract tests. It does not provision a Linux host, build/publish the image, install gVisor, run a real generated project, or validate high-volume concurrency.
 - GitHub Actions remains CI only, not the permanent public execution plane. Do not execute generated code in Cloudflare Workers or a shared long-lived process. Do not provision paid compute without explicit budget approval.
 
+### Phase 2a — agent and chat integration (preview implementation; feature gates remain off)
+- Add a deterministic execution-intent router. Ordinary chat, single-file/local artifact creation, static website generation, and requests without an explicit build/test action stay on their existing direct paths.
+- For a generated Node project, the chat UI presents a separate user approval action. Only that click submits the exact project files, original task intent, and an idempotency key to the authenticated `/agent/execution-submit` endpoint.
+- The API validates the intent, Node 22 project manifest, supported task script, dependency-free offline lane, and source limits before private upload and durable queue admission.
+- Build and test are distinct queue tasks. A successful build exposes a separate test action; the UI polls the owner-scoped job endpoint and displays the private ZIP download link and SHA-256 metadata.
+- The Node generator emits only the runner-supported `src/index.js`, `node --check src/index.js` build script, and `node --test` test script. No user dependency installation or network access is allowed in this lane.
+- The UI does not invoke GitHub or a connected app for this workflow. It does not execute source in the Worker. The submission endpoint returns unavailable without uploading source while either execution feature gate is off.
+- This is integration code, not a live execution service: no persistent runner host is provisioned, and end-to-end queue-to-runner completion remains unverified.
+
 ### Phase 3 — horizontal capacity
 - Scale stateless API and scheduler instances independently from runner pools.
 - Add autoscaling based on queue age and resource-class saturation, not registered-user count alone.
