@@ -138,6 +138,7 @@ jobs:
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
             --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
             --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \\
             --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs build
       - name: Run real gVisor test smoke test
         run: |
@@ -147,4 +148,5 @@ jobs:
             --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
             --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
             --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \\
             --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs test
