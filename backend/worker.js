@@ -31,7 +31,7 @@ import { analyzeHuggingFaceModelCard, searchArxivPapers, searchHuggingFaceDatase
 import { handleStorageNodeRequest } from "./storage-engine/worker-api.mjs";
 import { handleSupabaseStorageRequest } from "./storage-engine/supabase-worker-api.mjs";
 import { consumeAstraAiCapacity, ASTRA_AI_CAPACITY_LIMITS } from "./ai-request-guard.mjs";
-import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
+import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiInferenceSlot, finalizeAstraAiInferenceStream, ASTRA_AI_INFERENCE_QUEUE } from "./ai-inference-queue.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runNovaCommand } from "./nova-acs011.js";
 import { getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
@@ -3715,30 +3715,39 @@ export default {
                   httpStatus: skillLoad.httpStatus
                 }
               }});
-              streamClosed = true;
-              controller.close();
             } catch (error) {
               try { await activeModelReader?.cancel("ASTRA response stream interrupted"); } catch {}
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
-              const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted/i.test(providerMessage);
+              const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted|reason=daily_free_allocation_exhausted/i.test(providerMessage);
+              const capacityUnavailable = /reason=out_of_capacity|capacity temporarily exceeded|out of capacity/i.test(providerMessage);
+              const workersAiProviderFailed = /cloudflare-workers-ai/i.test(providerMessage);
               console.error("ASTRA streamed model generation failed", providerMessage);
               try { await activeModelReader?.cancel(error); } catch {}
               const userError = quotaExhausted
                 ? "ASTRA's Workers AI free daily allocation is exhausted. Please try again after Cloudflare's daily reset. No paid upgrade or provider switch was made."
-                : "ASTRA's AI response timed out or was interrupted. Please retry.";
+                : capacityUnavailable
+                  ? "ASTRA's AI provider is temporarily out of capacity. Please retry shortly. No paid provider switch was made."
+                  : workersAiProviderFailed
+                    ? "ASTRA's AI provider returned an error. Your message reached ASTRA, but no response was generated. Please retry shortly."
+                    : "ASTRA's AI response timed out or was interrupted. Please retry.";
               try { emit({ type: "error", error: userError }); } catch {}
               try { emit({ type: "done", metadata: {
                 complete: false, continuationAvailable: true, responseLimitReached: false,
                 interrupted: true, failureReason: userError
               }}); } catch {}
-              streamClosed = true;
-              try { controller.close(); } catch {}
             } finally {
+              // Suppress new events but keep the HTTP stream open until the
+              // inference lease release has completed successfully or failed.
+              streamClosed = true;
               if (streamHeartbeat !== null) clearInterval(streamHeartbeat);
               if (inferenceHeartbeat) clearInterval(inferenceHeartbeat);
-              await releaseAstraAiInferenceSlot({
-                env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
-              }).catch(() => false);
+              const leaseReleased = await finalizeAstraAiInferenceStream({
+                release: () => releaseAstraAiInferenceSlot({
+                  env, authorization, requestId: inferenceSlot.requestId, leaseToken: inferenceSlot.leaseToken
+                }),
+                closeStream: () => { try { controller.close(); } catch {} }
+              });
+              if (!leaseReleased) console.error("ASTRA streamed inference lease release was not confirmed");
             }
             };
             void pump();

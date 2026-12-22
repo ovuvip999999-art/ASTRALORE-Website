@@ -100,6 +100,45 @@ test("includes safe provider code and status in aggregate failure diagnostics", 
   );
 });
 
+test("classifies Workers AI capacity errors and records the selected model without provider payloads", async () => {
+  await assert.rejects(
+    runAstraModel({
+      env: { AI: { run: async () => { throw new Error("3040: Capacity temporarily exceeded, please try again."); } } },
+      input: { messages }
+    }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.message.includes("code=WORKERS_AI_OUT_OF_CAPACITY status=429") &&
+      error.message.includes("model=@cf/google/gemma-4-26b-a4b-it") &&
+      error.message.includes("reason=out_of_capacity") &&
+      error.message.includes("internalCode=3040") &&
+      !error.message.includes("Capacity temporarily exceeded")
+  );
+});
+
+test("classifies Workers AI daily free allocation errors", async () => {
+  await assert.rejects(
+    runAstraModel({
+      env: { AI: { run: async () => { throw new Error("You have used up your daily free allocation of 10,000 neurons."); } } },
+      input: { messages }
+    }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.message.includes("code=WORKERS_AI_DAILY_FREE_ALLOCATION_EXHAUSTED status=429") &&
+      error.message.includes("reason=daily_free_allocation_exhausted")
+  );
+});
+
+test("does not invent an HTTP status for an unknown Workers AI error", async () => {
+  await assert.rejects(
+    runAstraModel({
+      env: { AI: { run: async () => { throw new Error("private upstream diagnostic"); } } },
+      input: { messages }
+    }),
+    error => error.code === "ASTRA_ALL_MODEL_PROVIDERS_FAILED" &&
+      error.message.includes("code=WORKERS_AI_PROVIDER_ERROR status=unknown") &&
+      !error.message.includes("private upstream diagnostic")
+  );
+});
+
 test("uses Workers AI in legacy development mode when no private endpoint is configured", async () => {
   let model, request;
   const result = await runAstraModel({

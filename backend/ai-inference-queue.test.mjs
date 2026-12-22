@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot,
-  releaseAstraAiInferenceSlot, ASTRA_AI_INFERENCE_QUEUE
+  releaseAstraAiInferenceSlot, finalizeAstraAiInferenceStream, ASTRA_AI_INFERENCE_QUEUE
 } from "./ai-inference-queue.mjs";
 
 const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "public-anon-key-long-enough" };
@@ -68,4 +68,33 @@ test("documents bounded queue capacity", () => {
     concurrentSlots: 4, maximumWaiting: 40, maximumQueuedPerAccount: 3,
     leaseSeconds: 180, maximumWaitMs: 30000, pollIntervalMs: 750
   });
+});
+
+
+test("finishes inference lease release before closing the response stream", async () => {
+  const events = [];
+  const released = await finalizeAstraAiInferenceStream({
+    release: async () => {
+      events.push("release-start");
+      await Promise.resolve();
+      events.push("release-finished");
+      return true;
+    },
+    closeStream: () => events.push("stream-closed")
+  });
+  assert.equal(released, true);
+  assert.deepEqual(events, ["release-start", "release-finished", "stream-closed"]);
+});
+
+test("closes the response stream even when inference lease release fails", async () => {
+  const events = [];
+  const released = await finalizeAstraAiInferenceStream({
+    release: async () => {
+      events.push("release-start");
+      throw new Error("database unavailable");
+    },
+    closeStream: () => events.push("stream-closed")
+  });
+  assert.equal(released, false);
+  assert.deepEqual(events, ["release-start", "stream-closed"]);
 });
