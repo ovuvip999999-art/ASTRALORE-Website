@@ -16,6 +16,17 @@ test("does not invoke execution for chat or ordinary local artifact creation", (
   assert.equal(routeAstraExecutionRequest({ message: "Create a website for my club", files }).status, "not_required");
 });
 
+test("uses the original project request plus an explicit UI task approval", () => {
+  const result = routeAstraExecutionRequest({
+    message: "Create a Node.js project for managing club events",
+    approvedTaskType: "build",
+    files
+  });
+  assert.equal(result.status, "ready");
+  assert.equal(result.intent, "software_project");
+  assert.equal(result.taskType, "build");
+});
+
 test("routes an explicit Node project build to the isolated Node 22 lane", () => {
   const result = routeAstraExecutionRequest({ message: "Run the build for this Node project", files });
   assert.equal(result.status, "ready");
