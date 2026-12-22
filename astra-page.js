@@ -363,16 +363,31 @@
       style.textContent = css;
       link.replaceWith(style);
     }
-    for (const script of [...parsed.querySelectorAll("script[src]")]) {
-      const path = script.getAttribute("src").split(/[?#]/)[0].replace(/^\.\//, "");
-      const js = byPath.get(path);
-      if (js === undefined) { script.remove(); continue; }
-      script.removeAttribute("src");
-      script.textContent = js;
+    const scripts = [...parsed.querySelectorAll("script")];
+    for (const script of scripts) {
+      if (script.hasAttribute("src")) {
+        const path = script.getAttribute("src").split(/[?#]/)[0]
+          .replace(/^\.\//, "").replace(/^\//, "");
+        const js = byPath.get(path);
+        if (js === undefined) { script.remove(); continue; }
+        script.removeAttribute("src");
+        script.textContent = js;
+      }
+      // External-script loading attributes no longer have meaning once the
+      // source has been inlined. Keeping scripts at the end of body guarantees
+      // DOM-dependent app code runs only after its controls exist.
+      script.removeAttribute("async");
+      script.removeAttribute("defer");
+      script.removeAttribute("blocking");
+    }
+    if (parsed.body) {
+      for (const script of scripts) {
+        if (script.isConnected) parsed.body.appendChild(script);
+      }
     }
     const csp = parsed.createElement("meta");
     csp.httpEquiv = "Content-Security-Policy";
-    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none';";
+    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none'; form-action 'none';";
     parsed.head.prepend(csp);
     return "<!doctype html>" + parsed.documentElement.outerHTML;
   }
@@ -392,7 +407,7 @@
           section.appendChild(previewNote);
           const preview = document.createElement("iframe");
           preview.title = "ASTRA interactive project preview";
-          preview.setAttribute("sandbox", "allow-scripts");
+          preview.setAttribute("sandbox", "allow-scripts allow-forms");
           preview.setAttribute("loading", "lazy");
           preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
           preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
