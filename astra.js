@@ -302,6 +302,7 @@
     let codeLanguage = "";
     let codeMarker = "";
     let codeFilename = "";
+    let pendingFilename = "";
 
     function resetBlocks() {
       list = null;
@@ -319,6 +320,8 @@
     lines.forEach(line => {
       const trimmed = line.trim();
       const fence = getCodeFence(line);
+      const namedLine = trimmed.match(/^(?:\*\*|__|#{1,4}\s*)?([A-Za-z0-9_.\/-]+\.[A-Za-z0-9]{1,12})(?:\*\*|__)?\s*:?\s*$/);
+      if (!fence && codeLines === null && namedLine) pendingFilename = namedLine[1];
 
       if (fence) {
         resetBlocks();
@@ -327,7 +330,8 @@
           codeLines = [];
           codeLanguage = fence.language;
           codeMarker = fence.marker;
-          codeFilename = fence.filename;
+          codeFilename = fence.filename || pendingFilename;
+          pendingFilename = "";
         } else if (
           fence.marker[0] === codeMarker[0] &&
           fence.marker.length >= codeMarker.length
