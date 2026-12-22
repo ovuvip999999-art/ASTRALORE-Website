@@ -80,6 +80,14 @@ These are admission-policy defaults, not a capacity guarantee or a production ro
 - Add regional pools only when measured latency and demand justify them.
 - Introduce quotas and plan entitlements only after transparent product policy and capacity funding exist.
 
+### Phase 2c — automatic RunR tenant provisioning (implemented in preview branch; not live)
+- Provision one isolated RunR tenant per ASTRA account just in time after the user explicitly approves their first supported build/test request; do not create idle tenants for every signup.
+- Use a deterministic account-scoped slug, private mapping reservation, short provisioning lease, and recovery lookup to avoid duplicate tenants after concurrent requests or interrupted provisioning.
+- Assign a configured platform region with explicit finite CPU/memory quotas and apply finite per-tenant sandbox quotas, including a monthly sandbox-seconds ceiling and no warm pool.
+- Keep platform credentials in the ASTRA Worker only. Do not send tenant-management credentials or tenant IDs to the browser or sandbox.
+- Keep the mapping inactive until tenant creation, region assignment, and quota configuration all succeed. Fail closed on pending billing acceptance, missing region configuration, or failed quota setup.
+- This is preview code with mocked tests. The additive migration, RunR platform, region, secrets, live lifecycle, isolation, quota, and load validation remain outstanding.
+
 ## Current implementation and measured boundary
 
 The generic queue, private source-artifact metadata, authenticated API routes, signed-source dispatch protocol, and runner callback endpoints are implemented in the development branch. The database migration has been applied only to the separate `astralore-dev` Supabase project. CI covers mocked API/dispatcher/callback contracts; no real build has been executed by this system yet.

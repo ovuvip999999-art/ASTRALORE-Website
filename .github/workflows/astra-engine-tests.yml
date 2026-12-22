@@ -14,11 +14,13 @@ on:
       - feature/astra-isolated-runner-preview
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
+      - feature/astra-runr-tenant-provisioning-preview
   pull_request:
     branches:
       - feature/astra-core-ai-memory
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
+      - feature/astra-runr-execution-adapter-preview
   workflow_dispatch:
 
 permissions:
@@ -76,6 +78,7 @@ jobs:
           node --check backend/isolated-runner/runner.mjs
           node --check backend/isolated-runner/execute.mjs
           node --check backend/runr-sandbox-client.mjs
+          node --check backend/runr-tenant-provisioner.mjs
           node --check backend/runr-execution-runner.mjs
       - name: Run universal creation and agent orchestration tests
         run: |
@@ -99,6 +102,7 @@ jobs:
             backend/execution-runner-callback.test.mjs \
             backend/isolated-runner/runner.test.mjs \
             backend/runr-sandbox-client.test.mjs \
+            backend/runr-tenant-provisioner.test.mjs \
             backend/runr-execution-runner.test.mjs \
             backend/restricted-static-project-runner.test.mjs \
             backend/agent-runtime.test.mjs \

@@ -2,6 +2,7 @@ import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { enqueueAstraExecutionJob, cancelAstraExecutionJob } from "./distributed-execution-queue.mjs";
 import { routeAstraExecutionRequest } from "./execution-agent-router.mjs";
+import { ensureAstraRunrTenant } from "./runr-tenant-provisioner.mjs";
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA=/^[a-f0-9]{64}$/;
@@ -103,6 +104,9 @@ export async function handleAstraExecutionQueueRequest({request,env,user,fetchIm
    if(routing.status!=="ready")return json({ok:true,routing,status:routing.status});
    if(env.ASTRA_EXECUTION_QUEUE_ENABLED!=="true"||env.ASTRA_EXECUTION_RUNNER_READY!=="true")
     return json({ok:false,routing,error:"ASTRA's isolated runner is not live yet. No source files were uploaded and no code was executed."},503);
+   if(env.ASTRA_EXECUTION_PROVIDER && !["gvisor","runr"].includes(env.ASTRA_EXECUTION_PROVIDER))
+    return json({ok:false,routing,error:"ASTRA's configured execution provider is invalid. No source files were uploaded."},503);
+   if(env.ASTRA_EXECUTION_PROVIDER==="runr") await ensureAstraRunrTenant(env,user.id,fetchImpl);
    let artifact;
    try{
     artifact=await createAstraExecutionArtifact(env,user.id,{target:"node",toolchain:"node22",files:body.files},fetchImpl);
