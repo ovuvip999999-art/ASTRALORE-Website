@@ -75,6 +75,13 @@ function buildRequestBody(input, model) {
 async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, timeoutMs = REQUEST_TIMEOUT_MS) {
   const body = buildRequestBody(input, endpoint.model || defaultModel);
   let response;
+  const requestController = typeof AbortController === "function" ? new AbortController() : null;
+  const requestTimeout = requestController
+    ? setTimeout(() => requestController.abort(new Error("ASTRA model endpoint connection timed out.")), timeoutMs)
+    : null;
+  const clearRequestTimeout = () => {
+    if (requestTimeout !== null) clearTimeout(requestTimeout);
+  };
   try {
     response = await fetchImpl(endpoint.url, {
       method: "POST",
@@ -84,11 +91,10 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
         Accept: body.stream ? "text/event-stream" : "application/json"
       },
       body: JSON.stringify(body),
-      signal: typeof AbortSignal !== "undefined" && typeof AbortSignal.timeout === "function"
-        ? AbortSignal.timeout(timeoutMs)
-        : undefined
+      signal: requestController?.signal
     });
   } catch (cause) {
+    clearRequestTimeout();
     const error = new Error("ASTRA's " + endpoint.provider + " model endpoint could not be reached.");
     error.code = "ASTRA_MODEL_ENDPOINT_UNREACHABLE";
     error.status = 503;
@@ -97,6 +103,7 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
   }
 
   if (!response.ok) {
+    clearRequestTimeout();
     const error = new Error("ASTRA's " + endpoint.provider + " endpoint returned HTTP " + response.status + ".");
     error.code = "ASTRA_MODEL_ENDPOINT_HTTP_" + response.status;
     error.status = response.status;
@@ -109,6 +116,10 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
     throw error;
   }
   if (body.stream) {
+    // The connection deadline protects response-header establishment only.
+    // Once streaming begins, the chat layer enforces an idle-read timeout;
+    // a total fetch deadline would abort healthy long generations mid-stream.
+    clearRequestTimeout();
     if (!response.body) {
       const error = new Error("ASTRA model endpoint returned no streaming body.");
       error.code = "ASTRA_MODEL_ENDPOINT_EMPTY_STREAM";
@@ -125,6 +136,8 @@ async function callPrivateEndpoint(endpoint, input, defaultModel, fetchImpl, tim
     error.code = "ASTRA_MODEL_ENDPOINT_INVALID_JSON";
     error.status = 502;
     throw error;
+  } finally {
+    clearRequestTimeout();
   }
   const content = payload?.choices?.[0]?.message?.content ??
     payload?.choices?.[0]?.text ??
