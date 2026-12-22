@@ -1681,6 +1681,7 @@ export default {
           request: projectRequest,
           context: { userId: user.id },
           generatePlan: async ({ request: userRequest }) => {
+            // Allow long-form project planning up to ten minutes; downstream stages keep their own bounds.
             const planned = await runAstraAiWithInferenceSlot({
               env, authorization,
               run: () => runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
