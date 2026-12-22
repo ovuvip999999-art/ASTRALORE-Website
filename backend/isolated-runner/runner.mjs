@@ -75,7 +75,7 @@ export function buildDockerArgs({ workspace, outputWorkspace = workspace, image,
     "--ulimit=nofile=256:256", "--ulimit=nproc=64:64", "--ulimit=fsize=5242880:5242880",
     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001",
     "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
-    "--mount", "type=bind,src=" + resolve(outputWorkspace) + ",dst=/output",
+    "--mount", "type=bind,src=" + join(resolve(outputWorkspace), "project.zip") + ",dst=/output/project.zip",
     "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
     "--workdir", "/workspace", image, "node", "/opt/astra-runner/execute.mjs", taskType
   ];
@@ -184,7 +184,10 @@ export async function executeRunnerJob(body, env, {
     const files = await fetchArtifact(job, fetchImpl);
     workspace = await stageFiles(files);
     outputWorkspace = await mkdtemp(join(tmpdir(), "astra-output-"));
-    await chmod(outputWorkspace, 0o777);
+    await chmod(outputWorkspace, 0o700);
+    const outputFile = join(outputWorkspace, "project.zip");
+    await writeFile(outputFile, Buffer.alloc(0), { mode: 0o666 });
+    await chmod(outputFile, 0o666);
     const image = env.ASTRA_RUNNER_IMAGE;
     if (!image || !/@sha256:[a-f0-9]{64}$/.test(image)) throw Object.assign(new Error("Runner image must be pinned by digest"), { code: "RUNNER_IMAGE_UNPINNED" });
     const args = buildDockerArgs({ workspace, outputWorkspace, image, taskType: job.taskType, jobId: job.jobId });
