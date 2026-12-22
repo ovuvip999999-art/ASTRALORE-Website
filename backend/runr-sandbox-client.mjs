@@ -51,9 +51,9 @@ async function responseData(response) {
 export async function resolveAstraRunrTenantId(env, userId, fetchImpl = fetch) {
   const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
   if (!uuid.test(userId || "")) throw new TypeError("Invalid ASTRA account ID for RunR tenant lookup.");
-  const baseUrl = String(env?.SUPABASE_URL || "").replace(/\\/+$/, "");
+  const baseUrl = String(env?.SUPABASE_URL || "").replace(/\/+$/, "");
   const serviceKey = env?.SUPABASE_SERVICE_ROLE_KEY;
-  if (!/^https:\\/\\//i.test(baseUrl) || typeof serviceKey !== "string" || serviceKey.length < 32) {
+  if (!/^https:\/\//i.test(baseUrl) || typeof serviceKey !== "string" || serviceKey.length < 32) {
     throw new Error("ASTRA RunR tenant mapping storage is not configured.");
   }
   const params = new URLSearchParams({
