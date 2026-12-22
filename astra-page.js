@@ -390,7 +390,7 @@
               previewDiagnostics.push("Runtime error: " + detail);
               previewStatus.style.color = "#d45b5b";
             }
-            previewStatus.textContent = [previewReadyMessage, ...previewDiagnostics].filter(Boolean).join("\\n");
+            previewStatus.textContent = [previewReadyMessage, ...previewDiagnostics].filter(Boolean).join("\n");
           };
           window.addEventListener("message", onPreviewMessage);
           preview.addEventListener("load", () => {
