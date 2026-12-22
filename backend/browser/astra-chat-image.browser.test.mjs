@@ -136,6 +136,7 @@ test("code-first platform game requests bypass the paused image backend prefligh
     await page.locator("#astraInput").fill(prompt);
     await page.locator("#astraForm button[type='submit']").click();
     await page.getByText(/I've created \\*\\*Original Platform Game\\*\\*/).waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /Download complete project/ }).waitFor({ timeout: 5000 });
     assert.equal(healthChecks, 0, "code-first game request must not probe the paused image engine");
     assert.equal(chatRequests, 1, "game source request should use the local artifact generator");
   } finally {
@@ -274,6 +275,201 @@ test("ASTRA refuses to submit when the browser has no authenticated session", as
     await page.locator("#astraForm button[type='submit']").click();
     await page.locator("#astraStatus").filter({ hasText: "SIGN IN REQUIRED" }).waitFor();
     assert.equal(apiCalls, 0);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("short casual game requests render an isolated chat preview instead of source listings", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Bro, make me a small playable game where I can jump over obstacles and collect coins.";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "local-artifact-source-only",
+          artifact: {
+            name: "Coin Jumper",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><head><link rel='stylesheet' href='styles.css'></head><body><button id='jump'>Jump</button><p id='status'>Ready</p><script src='app.js' defer></script></body></html>", mimeType: "text/html" },
+              { path: "styles.css", content: "body { font-family: sans-serif; }", mimeType: "text/css" },
+              { path: "app.js", content: "document.querySelector('#jump').addEventListener('click', () => document.querySelector('#status').textContent = 'Jumped!');", mimeType: "text/javascript" }
+            ],
+            summary: { totalCharacters: 220 },
+            warnings: []
+          }
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Unexpected route" }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    const preview = page.locator("iframe[title='ASTRA interactive project preview']");
+    await preview.waitFor({ timeout: 10000 });
+    await preview.contentFrame().getByRole("button", { name: "Jump" }).click();
+    await preview.contentFrame().getByText("Jumped!").waitFor();
+    assert.equal(await page.getByRole("button", { name: /Download complete project/ }).count(), 0);
+    assert.equal(await preview.evaluate(node => node.parentElement.querySelectorAll("ul a").length), 0);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("ASTRA renders validated native chart blocks in chat without exposing chart JSON as code", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Analyse these monthly sales figures and show the trend: Jan 12, Feb 18, Mar 15.";
+  const chartBlocks = [
+    { chartType: "line", title: "Monthly sales trend", xKey: "month", series: [{ dataKey: "sales", label: "Sales" }], data: [{ month: "Jan", sales: 12 }, { month: "Feb", sales: 18 }, { month: "Mar", sales: 15 }] },
+    { chartType: "bar", title: "Category comparison", xKey: "category", series: [{ dataKey: "value", label: "Value" }], data: [{ category: "A", value: 12 }, { category: "B", value: 18 }] },
+    { chartType: "scatter", title: "Variable relationship", xKey: "x", xAxisLabel: "Variable X", series: [{ dataKey: "value", label: "Variable Y" }], data: [{ x: 1, value: 2 }, { x: 2, value: 4 }] },
+    { chartType: "pie", title: "Share by group", xKey: "group", series: [{ dataKey: "share", label: "Share" }], data: [{ group: "A", share: 6 }, { group: "B", share: 4 }] },
+    { chartType: "histogram", title: "Distribution", xKey: "bin", series: [{ dataKey: "count", label: "Count" }], data: [{ bin: "0–10", count: 2 }, { bin: "10–20", count: 5 }] }
+  ];
+  const reply = [
+    "Here are the most useful views of the supplied figures.",
+    ...chartBlocks.flatMap(chart => ["", "```astra-chart", JSON.stringify(chart), "```"])
+  ].join("\n");
+  let submittedBody = null;
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      submittedBody = request.postDataJSON();
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    const chart = page.locator(".astra-data-chart svg").first();
+    await chart.waitFor({ timeout: 10000 });
+    assert.equal(await chart.getAttribute("role"), "img");
+    assert.match(await chart.getAttribute("aria-label"), /Monthly sales trend/);
+    assert.equal(await page.locator(".astra-code-block").count(), 0);
+    assert.equal(await page.locator(".astra-data-chart").count(), 5);
+    assert.equal(await page.locator(".astra-data-chart svg").count(), 5);
+    assert.equal(submittedBody.message, prompt);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+test("malformed ASTRA chart blocks safely fall back to readable source instead of crashing chat", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        reply: "Chart payload follows.\n\n```astra-chart\n{not valid json}\n```"
+      }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Please visualize the supplied dataset.");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator(".astra-code-block").waitFor({ timeout: 10000 });
+    assert.equal(await page.locator(".astra-data-chart").count(), 0);
+    assert.match(await page.locator(".astra-code-block code").innerText(), /not valid json/);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("explicit combined output requests show both the live preview and downloadable project files", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Make a small quiz app, show it in chat and also let me download all files.";
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          ok: true,
+          mode: "local-artifact-source-only",
+          artifact: {
+            name: "Mini Quiz",
+            files: [
+              { path: "index.html", content: "<!doctype html><html><body><h1>Quiz</h1></body></html>", mimeType: "text/html" }
+            ],
+            summary: { totalCharacters: 50 },
+            warnings: []
+          }
+        }) });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 500, contentType: "application/json", body: JSON.stringify({ error: "Unexpected route" }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator("iframe[title='ASTRA interactive project preview']").waitFor({ timeout: 10000 });
+    await page.getByRole("button", { name: /Download complete project/ }).waitFor({ timeout: 10000 });
+    assert.equal(await page.locator("iframe[title='ASTRA interactive project preview']").evaluate(node => node.parentElement.querySelectorAll("ul a").length), 1);
   } finally {
     await browser.close();
     await fixture.close();

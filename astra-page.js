@@ -138,7 +138,7 @@
       !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
   }
 
-  async function createStaticWebProjectInChat(message, onStage) {
+  async function createStaticWebProjectInChat(message, onStage, outputMode = "files") {
     const session = await window.ASTRASupabase?.auth?.getSession?.();
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
@@ -155,9 +155,14 @@
     }
     onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
     return {
-      reply: "I've created **" + String(data.artifact.name || "your website") +
-        "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your website") + "**. Try it in the live preview below."
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your website") + "**. Try the live preview and download the complete source files below."
+          : "I've created **" + String(data.artifact.name || "your website") +
+            "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
       projectArtifact: {
+        outputMode,
         files: data.artifact.files,
         totalBytes: data.artifact.summary?.totalBytes || 0,
         warnings: data.artifact.warnings || [],
@@ -169,7 +174,7 @@
     };
   }
 
-  async function createLocalArtifactInChat(message, onStage) {
+  async function createLocalArtifactInChat(message, onStage, outputMode = "files") {
     const session = await window.ASTRASupabase?.auth?.getSession?.();
     const token = session?.data?.session?.access_token;
     if (!token) throw new Error("Sign in again before asking ASTRA to create downloadable files.");
@@ -186,9 +191,14 @@
     }
     onStage?.("Validating file types, paths and source content", "completed");
     return {
-      reply: "I've created **" + String(data.artifact.name || "your files") +
-        "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your interactive project") + "**. Try it in the live preview below."
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your project") + "**. Try the live preview and download the complete ZIP or individual files below."
+          : "I've created **" + String(data.artifact.name || "your files") +
+            "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
       projectArtifact: {
+        outputMode,
         files: data.artifact.files,
         totalBytes: data.artifact.summary?.totalCharacters || 0,
         warnings: data.artifact.warnings || [],
@@ -327,14 +337,69 @@
     }
   }
 
+  function buildAstraProjectPreviewDocument(files) {
+    const rows = Array.isArray(files) ? files : [];
+    const byPath = new Map(rows.filter(file => file && typeof file.path === "string")
+      .map(file => [file.path.replace(/\\/g, "/").replace(/^\.\//, ""), String(file.content || "")]));
+    const entry = rows.find(file => /(?:^|\/)index\.html?$/i.test(String(file.path || ""))) ||
+      rows.find(file => /\.html?$/i.test(String(file.path || "")));
+    if (!entry) return "<!doctype html><meta charset=utf-8><p>No HTML entry point was generated.</p>";
+    const parsed = new DOMParser().parseFromString(String(entry.content || ""), "text/html");
+    for (const link of [...parsed.querySelectorAll('link[rel~="stylesheet"][href]')]) {
+      const path = link.getAttribute("href").split(/[?#]/)[0].replace(/^\.\//, "");
+      const css = byPath.get(path);
+      if (css === undefined) { link.remove(); continue; }
+      const style = parsed.createElement("style");
+      style.textContent = css;
+      link.replaceWith(style);
+    }
+    for (const script of [...parsed.querySelectorAll("script[src]")]) {
+      const path = script.getAttribute("src").split(/[?#]/)[0].replace(/^\.\//, "");
+      const js = byPath.get(path);
+      if (js === undefined) { script.remove(); continue; }
+      script.removeAttribute("src");
+      script.textContent = js;
+    }
+    const csp = parsed.createElement("meta");
+    csp.httpEquiv = "Content-Security-Policy";
+    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; connect-src 'none';";
+    parsed.head.prepend(csp);
+    return "<!doctype html>" + parsed.documentElement.outerHTML;
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
         section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
         const heading = document.createElement("strong");
-        heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
-        section.appendChild(heading);
+        if (data.projectArtifact.outputMode === "preview" || data.projectArtifact.outputMode === "both") {
+          heading.textContent = "LIVE PROJECT PREVIEW";
+          section.appendChild(heading);
+          const previewNote = document.createElement("p");
+          previewNote.textContent = "Interactive preview · generated code runs in an isolated sandbox.";
+          previewNote.style.cssText = "font-size:12px;opacity:.78;margin:6px 0 10px";
+          section.appendChild(previewNote);
+          const preview = document.createElement("iframe");
+          preview.title = "ASTRA interactive project preview";
+          preview.setAttribute("sandbox", "allow-scripts");
+          preview.setAttribute("loading", "lazy");
+          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
+          preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
+          section.appendChild(preview);
+          if (data.projectArtifact.outputMode === "preview") {
+            content.appendChild(section);
+            return;
+          }
+          const fileHeading = document.createElement("strong");
+          fileHeading.textContent = "DOWNLOADABLE PROJECT FILES · " + data.projectArtifact.files.length;
+          fileHeading.style.cssText = "display:block;margin-top:14px";
+          section.appendChild(fileHeading);
+          heading.textContent = "LIVE PREVIEW + DOWNLOADS";
+        } else {
+          heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
+          section.appendChild(heading);
+        }
         if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
           resumeNodeBuildTracking(section, archiveId, data.savedBuild);
         }
@@ -1327,6 +1392,128 @@
     container.appendChild(panel);
   }
 
+
+  function renderAstraChart(container, source) {
+    let chart;
+    try {
+      if (String(source || "").length > 30000) return false;
+      chart = JSON.parse(source);
+    } catch { return false; }
+    if (!chart || typeof chart !== "object" || !Array.isArray(chart.data) ||
+        !chart.data.length || chart.data.length > 80 || !Array.isArray(chart.series) ||
+        !chart.series.length || chart.series.length > 6) return false;
+    const type = String(chart.chartType || "").toLowerCase();
+    const normalizedType = type === "histogram" ? "bar" : type;
+    if (!["bar", "line", "scatter", "pie"].includes(normalizedType)) return false;
+    const xKey = String(chart.xKey || "");
+    if (normalizedType !== "pie" && (!xKey || !chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, xKey)))) return false;
+    const series = chart.series.filter(item => item && typeof item.dataKey === "string" &&
+      chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, item.dataKey) &&
+        row[item.dataKey] !== null && row[item.dataKey] !== "" && Number.isFinite(Number(row[item.dataKey]))));
+    if (!series.length || (normalizedType === "pie" && series.length !== 1)) return false;
+    const values = series.flatMap(item => chart.data.map(row => Number(row[item.dataKey])));
+    if (!values.every(Number.isFinite) || (normalizedType === "pie" && values.some(value => value < 0))) return false;
+    const width = 760, height = normalizedType === "pie" ? 380 : 390;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    svg.style.cssText = "display:block;width:100%;height:auto;max-height:430px;overflow:visible";
+    const add = (tag, attrs, text) => {
+      const node = document.createElementNS(ns, tag);
+      Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (text !== undefined) node.textContent = String(text);
+      svg.appendChild(node);
+      return node;
+    };
+    const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
+    add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
+    const legendY = normalizedType === "pie" ? 350 : 365;
+    if (normalizedType === "pie") {
+      const key = series[0].dataKey;
+      const total = chart.data.reduce((sum, row) => sum + Math.max(0, Number(row[key])), 0);
+      if (!(total > 0)) return false;
+      let angle = -Math.PI / 2;
+      const cx = 300, cy = 190, radius = 132;
+      chart.data.forEach((row, index) => {
+        const value = Math.max(0, Number(row[key]));
+        if (!value) return;
+        const next = angle + value / total * Math.PI * 2;
+        const x1 = cx + radius * Math.cos(angle), y1 = cy + radius * Math.sin(angle);
+        const x2 = cx + radius * Math.cos(next), y2 = cy + radius * Math.sin(next);
+        const large = next - angle > Math.PI ? 1 : 0;
+        add("path", { d: "M " + cx + " " + cy + " L " + x1 + " " + y1 + " A " + radius + " " + radius + " 0 " + large + " 1 " + x2 + " " + y2 + " Z", fill: palette[index % palette.length], stroke: "white", "stroke-width": 2 });
+        angle = next;
+      });
+      chart.data.forEach((row, index) => {
+        const y = 78 + index * 30;
+        add("rect", { x: 500, y: y - 12, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: 520, y, fill: "currentColor", "font-size": 13 }, String(row[xKey] ?? row.label ?? ("Item " + (index + 1))) + " · " + Number(row[key]));
+      });
+    } else {
+      const left = 72, right = 730, top = 64, bottom = 310;
+      const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
+      const range = maxValue - minValue || 1;
+      const y = value => bottom - (value - minValue) / range * (bottom - top);
+      const scatterXValues = normalizedType === "scatter" ? chart.data.map(row => Number(row[xKey])) : [];
+      if (normalizedType === "scatter" && !scatterXValues.every(Number.isFinite)) return false;
+      const scatterMinX = normalizedType === "scatter" ? Math.min(...scatterXValues) : 0;
+      const scatterRangeX = normalizedType === "scatter" ? (Math.max(...scatterXValues) - scatterMinX || 1) : 1;
+      for (let tick = 0; tick <= 4; tick++) {
+        const value = minValue + range * tick / 4;
+        const py = y(value);
+        add("line", { x1: left, y1: py, x2: right, y2: py, stroke: "currentColor", "stroke-opacity": .14, "stroke-dasharray": "3 5" });
+        add("text", { x: left - 10, y: py + 4, fill: "currentColor", "font-size": 11, "text-anchor": "end" }, Number(value.toPrecision(3)).toString());
+        if (normalizedType === "scatter") {
+          const xValue = scatterMinX + scatterRangeX * tick / 4;
+          const px = left + (right - left) * tick / 4;
+          add("line", { x1: px, y1: top, x2: px, y2: bottom, stroke: "currentColor", "stroke-opacity": .10, "stroke-dasharray": "3 5" });
+          add("text", { x: px, y: bottom + 22, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, Number(xValue.toPrecision(3)).toString());
+        }
+      }
+      add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
+      const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
+      const pointX = (row, index) => normalizedType === "scatter"
+        ? left + (Number(row[xKey]) - scatterMinX) / scatterRangeX * (right - left)
+        : x(index);
+      const groupWidth = (right - left) / chart.data.length;
+      if (normalizedType === "bar") {
+        chart.data.forEach((row, index) => series.forEach((item, seriesIndex) => {
+          const barWidth = Math.max(3, Math.min(48, groupWidth * .72 / series.length));
+          const value = Number(row[item.dataKey]), baseY = y(0), valueY = y(value);
+          add("rect", { x: x(index) - groupWidth * .36 + seriesIndex * barWidth, y: Math.min(baseY, valueY), width: barWidth - 2, height: Math.max(1, Math.abs(baseY - valueY)), rx: 3, fill: palette[seriesIndex % palette.length] });
+        }));
+      } else {
+        series.forEach((item, seriesIndex) => {
+          const points = chart.data.map((row, index) => [pointX(row, index), y(Number(row[item.dataKey]))]);
+          if (normalizedType === "line") add("polyline", { points: points.map(point => point.join(",")).join(" "), fill: "none", stroke: palette[seriesIndex % palette.length], "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+          points.forEach(([px, py]) => add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 }));
+        });
+      }
+      if (normalizedType !== "scatter") chart.data.forEach((row, index) => {
+        if (chart.data.length > 18 && index % Math.ceil(chart.data.length / 12) !== 0 && index !== chart.data.length - 1) return;
+        const label = String(row[xKey] ?? "");
+        add("text", { x: x(index), y: bottom + 23, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
+      });
+      if (chart.yAxisLabel) add("text", { x: 18, y: 190, fill: "currentColor", "font-size": 12, transform: "rotate(-90 18 190)", "text-anchor": "middle" }, chart.yAxisLabel);
+      if (chart.xAxisLabel) add("text", { x: (left + right) / 2, y: 350, fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, chart.xAxisLabel);
+      series.forEach((item, index) => {
+        const xPos = left + index * 160;
+        add("rect", { x: xPos, y: legendY, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: xPos + 18, y: legendY + 10, fill: "currentColor", "font-size": 12 }, item.label || item.dataKey);
+      });
+    }
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-data-chart";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(130,110,190,.38);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    wrapper.appendChild(svg);
+    container.appendChild(wrapper);
+    return true;
+  }
+
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
@@ -1391,6 +1578,12 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
+    if (codeLanguage.toLowerCase() === "astra-chart" && renderAstraChart(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
     if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
       codeLines = null;
       codeLanguage = "";
@@ -3094,13 +3287,36 @@
     }
   }
 
+  function isCodeProjectCreationRequest(message) {
+    const value = String(message || "").trim();
+    const creates = /\b(?:create|make|build|generate|develop|design|code|program|implement)\b/i.test(value);
+    const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|project|black\s*hole|visuali[sz]er)\b/i.test(value);
+    const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return creates && target && !external && !explanation;
+  }
+
+  function classifyCreationOutputMode(message) {
+    const value = String(message || "").trim();
+    const explicitBoth = /\b(?:both|in chat and (?:as|in|with) (?:a )?(?:download|file)|(?:preview|show|display).{0,55}(?:download|file)|(?:download|file).{0,55}(?:preview|chat))\b/i.test(value);
+    const explicitPreview = /\b(?:in chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value);
+    const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(value) ||
+      /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
+    const detailed = value.length > 280 ||
+      /\b(?:complete|full|multiple levels|keyboard controls|mobile controls|technical requirements|game[- ]over|victory screen|responsive layout|offline)\b/i.test(value) ||
+      (value.match(/\b(?:include|must|should|with|support|ensure)\b/gi) || []).length >= 3;
+    if (explicitBoth) return "both";
+    if (explicitPreview && !explicitFiles) return "preview";
+    return explicitFiles || detailed ? "files" : "preview";
+  }
+
   function isStandaloneLocalArtifactRequest(message) {
     const value = String(message || "").trim();
     const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value);
     const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
     const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
-    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
-    return asksToCreate && namesArtifact && !explicitlyExternal && !asksForExplanation;
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return (asksToCreate && (namesArtifact || isCodeProjectCreationRequest(value))) && !explicitlyExternal && !asksForExplanation;
   }
 
   async function requestChatAgentPlan(message) {
@@ -3510,7 +3726,7 @@
       if (!attachmentForSend && isExplicitStaticWebBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your HTML website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
           addWorkStep("builder", "Website files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
@@ -3522,7 +3738,7 @@
           !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your downloadable files", "active");
-          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state));
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
           addWorkStep("builder", "Files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
