@@ -2091,7 +2091,7 @@
     const value = question.trim();
     // Code-first projects can mention artwork or visuals as implementation details.
     // Route those requests to the project builder before checking image availability.
-    const codeProject = /\b(?:build|develop|code|program|implement|create|make|generate)\b[\s\S]{0,140}\b(?:game|platformer|website|web\\s*app|application|app|software|project|calculator|dashboard|tool|html|css|javascript|svg|canvas)\b/i.test(value);
+    const codeProject = /\b(?:build|develop|code|program|implement|create|make|generate)\b[\s\S]{0,140}\b(?:game|platformer|website|web\s*app|application|app|software|project|calculator|dashboard|tool|html|css|javascript|svg|canvas)\b/i.test(value);
     if (codeProject) return false;
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
     const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
