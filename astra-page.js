@@ -1604,7 +1604,7 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
-    if (["astra-chart", "json", "jsonc"].includes(codeLanguage.toLowerCase()) && renderAstraChart(container, codeLines.join("\n"))) {
+    if (["astra-chart", "json", "jsonc", ""].includes(codeLanguage.toLowerCase()) && renderAstraChart(container, codeLines.join("\n"))) {
       codeLines = null;
       codeLanguage = "";
       fenceMarker = "";
