@@ -1,31 +1,31 @@
 function fileMap(files) {
   return new Map((Array.isArray(files) ? files : []).filter(file =>
     file && typeof file.path === "string" && typeof file.content === "string"
-  ).map(file => [file.path.replace(/\\\\/g, "/").replace(/^\\.\\//, ""), file.content]));
+  ).map(file => [file.path.split(String.fromCharCode(92)).join("/").replace(/^[.][/]/, ""), file.content]));
 }
 function hasAny(text, patterns) { return patterns.some(pattern => pattern.test(text)); }
 function declaresOperation(js, verbs) {
-  return verbs.some(verb => new RegExp("\\\\b" + verb + "\\\\w*\\\\s*(?:=|\\\\()", "i").test(js));
+  return verbs.some(verb => new RegExp("\\b" + verb + "\\w*\\s*(?:=|\\()", "i").test(js));
 }
 
 /** Static source review only: this module never executes generated project code. */
 export function auditStaticProjectFunctionality(files, request = "") {
   const map = fileMap(files);
-  const htmlEntries = [...map.entries()].filter(([path]) => /\\.html?$/i.test(path));
-  const jsEntries = [...map.entries()].filter(([path]) => /\\.(?:m?js)$/i.test(path));
-  const html = htmlEntries.map(([, content]) => content).join("\\n");
-  const js = jsEntries.map(([, content]) => content).join("\\n");
+  const htmlEntries = [...map.entries()].filter(([path]) => /\.html?$/i.test(path));
+  const jsEntries = [...map.entries()].filter(([path]) => /\.(?:m?js)$/i.test(path));
+  const html = htmlEntries.map(([, content]) => content).join("\n");
+  const js = jsEntries.map(([, content]) => content).join("\n");
   const prompt = String(request || "").toLowerCase();
   const requested = {
-    add: /\\b(add|create|insert|enroll)\\b/.test(prompt),
-    edit: /\\b(edit|update|modify)\\b/.test(prompt),
-    delete: /\\b(delete|remove)\\b/.test(prompt),
-    search: /\\b(search|filter)\\b/.test(prompt),
-    average: /\\b(average|avg|mean|calculate|calculation|marks|scores?)\\b/.test(prompt),
-    total: /\\b(total|count)\\b/.test(prompt),
-    chart: /\\b(chart|graph|plot|visuali[sz]ation)\\b/.test(prompt)
+    add: /\b(add|create|insert|enroll)\b/.test(prompt),
+    edit: /\b(edit|update|modify)\b/.test(prompt),
+    delete: /\b(delete|remove)\b/.test(prompt),
+    search: /\b(search|filter)\b/.test(prompt),
+    average: /\b(average|avg|mean|calculate|calculation|marks|scores?)\b/.test(prompt),
+    total: /\b(total|count)\b/.test(prompt),
+    chart: /\b(chart|graph|plot|visuali[sz]ation)\b/.test(prompt)
   };
-  const interactive = /\\b(interactive|dashboard|web app|website|application|manage|management)\\b/.test(prompt) ||
+  const interactive = /\b(interactive|dashboard|web app|website|application|manage|management)\b/.test(prompt) ||
     Object.values(requested).some(Boolean);
   if (!interactive) return Object.freeze({ ok: true, skipped: true, checks: [], feedback: "" });
 
@@ -33,41 +33,41 @@ export function auditStaticProjectFunctionality(files, request = "") {
   const check = (id, label, passed) => checks.push({ id, label, passed: Boolean(passed) });
   check("html-entry", "HTML entry point exists", htmlEntries.length > 0);
   check("javascript-source", "Local JavaScript implementation exists", jsEntries.length > 0);
-  const refs = [...html.matchAll(/<script\\b[^>]*\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>/gi)]
-    .map(match => match[1].split(/[?#]/, 1)[0].replace(/^\\.\\//, ""));
+  const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
+    .map(match => match[1].split(/[?#]/, 1)[0].replace(/^[.][/]/, ""));
   check("javascript-linked", "HTML loads a generated local JavaScript file",
     jsEntries.length > 0 && refs.some(ref => map.has(ref) || [...map.keys()].some(path => path.endsWith("/" + ref))));
 
-  const placeholder = /\\b(?:would open here|coming soon|not implemented|implement this|todo:|placeholder action|demo only)\\b/i.test(html + "\\n" + js);
+  const placeholder = /\b(?:would open here|coming soon|not implemented|implement this|todo:|placeholder action|demo only)\b/i.test(html + "\n" + js);
   check("no-placeholder-actions", "No placeholder or non-implemented actions remain", !placeholder);
 
-  const ids = [...html.matchAll(/\\bid\\s*=\\s*["']([^"']+)["']/gi)].map(match => match[1]);
-  const listenerPresent = /addEventListener\\s*\\(/.test(js);
+  const ids = [...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]);
+  const listenerPresent = /addEventListener\s*\(/.test(js);
   const referencedIds = ids.filter(id =>
     js.includes('getElementById("' + id + '")') ||
     js.includes("getElementById('" + id + "')") ||
     js.includes('querySelector("#' + id + '")') ||
     js.includes("querySelector('#" + id + "')")
   );
-  const buttonIds = [...html.matchAll(/<button\\b([^>]*)>/gi)]
-    .map(match => match[1].match(/\\bid\\s*=\\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
+  const buttonIds = [...html.matchAll(/<button\b([^>]*)>/gi)]
+    .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
   check("button-event-wiring", "Identified buttons are referenced by JavaScript with event handlers",
     buttonIds.length === 0 || (listenerPresent && buttonIds.every(id => referencedIds.includes(id))));
 
   if (requested.add) check("add-operation", "Add operation mutates application data",
-    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\\.(?:push|unshift)\\s*\\(/, /\\bset[A-Z]\\w*\\s*\\(/]));
+    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/]));
   if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
-    declaresOperation(js, ["edit", "update", "modify"]) && hasAny(js, [/\\.findIndex\\s*\\(/, /\\.map\\s*\\(/, /\\[[^\\]]+\\]\\s*=/]));
+    declaresOperation(js, ["edit", "update", "modify"]) && hasAny(js, [/\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/]));
   if (requested.delete) check("delete-operation", "Delete operation removes a record",
-    declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\\.splice\\s*\\(/, /\\.filter\\s*\\(/]));
+    declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\.splice\s*\(/, /\.filter\s*\(/]));
   if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
-    /addEventListener\\s*\\(\\s*['"]input['"]/.test(js) && /\\.filter\\s*\\(/.test(js) && /\\b(search|filter)\\b/i.test(html + js));
+    /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
   if (requested.average) check("calculation-operation", "Average is computed from record values",
-    /\\.reduce\\s*\\(/.test(js) && /\\b(average|avg|mean)\\b/i.test(html + js) && /\\b(marks?|scores?)\\b/i.test(html + js));
+    /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
-    /\\.length\\b/.test(js) && /\\b(total|count|students|records)\\b/i.test(html + js));
+    /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
   if (requested.chart) check("chart-implementation", "Chart has a rendering surface and JavaScript implementation",
-    /<(?:canvas|svg)\\b/i.test(html) && /\\b(chart|canvas)\\b|createElementNS\\s*\\(/i.test(js));
+    /<(?:canvas|svg)\b/i.test(html) && /\b(chart|canvas)\b|createElementNS\s*\(/i.test(js));
 
   const failed = checks.filter(item => !item.passed);
   const feedback = failed.length ? "The generated project failed ASTRA's source-level functionality gate: " +
