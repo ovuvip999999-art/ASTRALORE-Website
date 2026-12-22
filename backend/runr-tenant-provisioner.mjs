@@ -105,7 +105,10 @@ async function ensureRegionAndQuota(cfg, tenantId, fetchImpl) {
       if (!assignment) throw error;
     }
   }
-  const shareStatus = assignment?.share_status ?? assignment?.status;
+  const verifiedResponse = await runrRequest(cfg, path, "GET", undefined, fetchImpl);
+  const verifiedRows = Array.isArray(verifiedResponse) ? verifiedResponse : Array.isArray(verifiedResponse?.regions) ? verifiedResponse.regions : [];
+  const verifiedAssignment = verifiedRows.find(row => String(row?.region_id ?? row?.id ?? row?.region?.id) === cfg.regionId) || assignment;
+  const shareStatus = verifiedAssignment?.share_status ?? verifiedAssignment?.status;
   if (shareStatus === "pending") throw fail("The RunR region assignment requires tenant acceptance before execution can be enabled.", "RUNR_REGION_ASSIGNMENT_PENDING");
   if (shareStatus && !["active", "ready"].includes(shareStatus)) throw fail("The RunR region assignment is not active.", "RUNR_REGION_ASSIGNMENT_INACTIVE");
   await runrRequest(cfg, "/sandbox-quotas/" + encodeURIComponent(tenantId), "PUT", cfg.sandboxQuota, fetchImpl);
