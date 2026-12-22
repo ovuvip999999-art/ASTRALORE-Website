@@ -85,6 +85,7 @@ test("code-first platform game requests bypass the paused image backend prefligh
   const prompt = "Create a complete, genuinely playable original 2D side-scrolling platform adventure game. IMPORTANT ARTWORK REQUIREMENT: Do NOT call the image-generation engine or any external image API. Generate all visuals programmatically using HTML Canvas, JavaScript drawing, inline SVG markup and CSS. Create original characters, enemies, environments, collectibles and animations using code. Do not use copyrighted Mario/Nintendo assets. GAMEPLAY: Smooth camera-follow side-scrolling, player movement, jumping and gravity, platform collision detection, collectible coins and scoring, obstacles and moving enemies, keyboard and mobile touch controls, lives, game-over and victory screens, restart button and multiple level sections. TECHNICAL REQUIREMENTS: Deliver index.html, styles.css and app.js. Package all files into a downloadable ZIP. Keep JavaScript external and ensure all files work offline.";
   let healthChecks = 0;
   let chatRequests = 0;
+  const projectTargets = [];
   try {
     const page = await browser.newPage();
     await page.route("https://worker.example/**", async route => {
@@ -110,11 +111,12 @@ test("code-first platform game requests bypass the paused image backend prefligh
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ handled: false }) });
         return;
       }
-      if (pathname.endsWith("/agent/create-artifact")) {
+      if (pathname.endsWith("/agent/create-project")) {
         chatRequests += 1;
+        projectTargets.push(request.postDataJSON()?.target);
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           ok: true,
-          mode: "local-artifact-source-only",
+          mode: "static-source-only",
           artifact: {
             name: "Original Platform Game",
             files: [
@@ -122,7 +124,8 @@ test("code-first platform game requests bypass the paused image backend prefligh
               { path: "styles.css", content: "canvas { display:block; }", mimeType: "text/css" },
               { path: "app.js", content: "document.addEventListener('DOMContentLoaded', () => {});", mimeType: "text/javascript" }
             ],
-            summary: { totalCharacters: 180 },
+            summary: { totalBytes: 180 },
+            entry: "index.html",
             warnings: []
           }
         }) });
@@ -139,7 +142,8 @@ test("code-first platform game requests bypass the paused image backend prefligh
     await page.getByText(/I've created \\*\\*Original Platform Game\\*\\*/).waitFor({ timeout: 10000 });
     await page.getByRole("button", { name: /Download complete project/ }).waitFor({ timeout: 5000 });
     assert.equal(healthChecks, 0, "code-first game request must not probe the paused image engine");
-    assert.equal(chatRequests, 1, "game source request should use the local artifact generator");
+    assert.equal(chatRequests, 1, "game source request should use the static web project generator");
+    assert.deepEqual(projectTargets, ["web"], "game projects must use the validated web target");
   } finally {
     await browser.close();
     await fixture.close();
@@ -299,10 +303,11 @@ test("short casual game requests render an isolated chat preview instead of sour
         }});
         return;
       }
-      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-artifact")) {
+      if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/agent/create-project")) {
+        assert.equal(request.postDataJSON()?.target, "web");
         await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
           ok: true,
-          mode: "local-artifact-source-only",
+          mode: "static-source-only",
           artifact: {
             name: "Coin Jumper",
             files: [
@@ -310,7 +315,8 @@ test("short casual game requests render an isolated chat preview instead of sour
               { path: "styles.css", content: "body { font-family: sans-serif; }", mimeType: "text/css" },
               { path: "app.js", content: "document.querySelector('#jump').addEventListener('click', () => document.querySelector('#status').textContent = 'Jumped!');", mimeType: "text/javascript" }
             ],
-            summary: { totalCharacters: 220 },
+            summary: { totalBytes: 220 },
+            entry: "index.html",
             warnings: []
           }
         }) });
