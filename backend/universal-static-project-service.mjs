@@ -1,5 +1,6 @@
 import { createUniversalCreationPipeline } from "./universal-creation-pipeline.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
+import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 
 function parseModelJson(value) {
   const raw = typeof value === "string" ? value : "";
@@ -16,13 +17,14 @@ function parseModelJson(value) {
  * never executed by the Worker.
  */
 export async function createStaticProjectArtifact({
-  request, context = {}, generatePlan, timeoutMs = 45000, planTimeoutMs = 90000
+  request, context = {}, generatePlan, timeoutMs = 45000, planTimeoutMs = 600000
 } = {}) {
   if (typeof generatePlan !== "function") throw new TypeError("A project planning provider is required.");
   const runner = createRestrictedStaticProjectRunner();
   let staged = null;
   let buildPassed = false;
   let testPassed = false;
+  let designReview = null;
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
@@ -39,11 +41,13 @@ export async function createStaticProjectArtifact({
         "- Return exactly one write_files step, one build step, and one test step; no connected tools."
       ].join("\n");
       let lastSafetyError = "";
+      let lastDesignFeedback = "";
       for (let attempt = 0; attempt < 2; attempt++) {
         const plannerRequest = [
           userRequest,
           fileContract,
-          lastSafetyError ? "REPAIR REQUIRED: Your previous files failed ASTRA's static safety check: " + lastSafetyError + ". Regenerate all files to satisfy every rule above." : ""
+          lastSafetyError ? "REPAIR REQUIRED: Your previous files failed ASTRA static safety validation: " + lastSafetyError + ". Regenerate all files to satisfy the file contract." : "",
+          lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : ""
         ].filter(Boolean).join("\n\n");
         const response = await generatePlan({ request: plannerRequest, tools: [] });
         const plan = parseModelJson(response);
@@ -58,8 +62,20 @@ export async function createStaticProjectArtifact({
         try {
           const writeStep = steps.find(item => item?.kind === "write_files");
           runner.stage({ files: writeStep.files });
+          const review = auditStaticProjectDesign(writeStep.files);
+          designReview = review;
+          if (!review.ok) {
+            lastDesignFeedback = review.feedback;
+            if (attempt === 1) {
+              const error = new Error("ASTRA could not produce a visually complete static project after automatic design repair: " + review.feedback);
+              error.code = "STATIC_PROJECT_DESIGN_QUALITY_FAILED";
+              throw error;
+            }
+            continue;
+          }
           return plan;
         } catch (error) {
+          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED") throw error;
           lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
           if (attempt === 1) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
         }
@@ -108,6 +124,7 @@ export async function createStaticProjectArtifact({
       warnings: staged.warnings
     },
     trace: result.trace,
-    verification: result.verification
+    verification: result.verification,
+    qualityReview: designReview
   };
 }

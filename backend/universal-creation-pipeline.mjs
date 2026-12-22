@@ -54,7 +54,7 @@ export function createUniversalCreationPipeline({
   recoverProject,
   requestApproval,
   timeoutMs = 30000,
-  planTimeoutMs = 90000
+  planTimeoutMs = 600000
 } = {}) {
   for (const [name, fn] of Object.entries({
     discoverTools, planProject, createWorkspace, buildProject, testProject, verifyProject
@@ -62,7 +62,7 @@ export function createUniversalCreationPipeline({
   if (recoverProject !== undefined && typeof recoverProject !== "function") throw new TypeError("Recovery adapter is invalid.");
   if (requestApproval !== undefined && typeof requestApproval !== "function") throw new TypeError("Approval adapter is invalid.");
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120000) throw new TypeError("Pipeline timeout is invalid.");
-  if (!Number.isInteger(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 120000) throw new TypeError("Project planning timeout is invalid.");
+  if (!Number.isInteger(planTimeoutMs) || planTimeoutMs < 100 || planTimeoutMs > 600000) throw new TypeError("Project planning timeout is invalid.");
 
   return Object.freeze({
     async run(request, context = {}) {

@@ -10,8 +10,8 @@ test("creates a statically validated project without connected apps or external 
       offeredTools = tools;
       return JSON.stringify({ steps: [
         { kind: "write_files", files: [
-          { path: "index.html", content: '<!doctype html><html><head><link href="styles.css"></head><body><h1>Welcome</h1></body></html>' },
-          { path: "styles.css", content: "body { font-family: sans-serif; }" }
+          { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body><h1>Welcome</h1></body></html>' },
+          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: none; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
         ] },
         { kind: "build" },
         { kind: "test" }
@@ -64,7 +64,7 @@ test("automatically repairs interactive HTML into local HTML, CSS and JavaScript
         { path: "styles.css", content: "button { padding: 1rem; }" }
       ] : [
         { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><label for="a">First number</label><input id="a" type="number"><label for="b">Second number</label><input id="b" type="number"><button id="add">Add</button><output id="result"></output></body></html>' },
-        { path: "styles.css", content: "body { font-family: sans-serif; }" },
+        { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --accent: #8b3150; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; font-size: 1rem; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #f1e5dc); } body::before { content: \"\"; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at top right, rgba(139,49,80,.12), transparent 40%); } main { display: grid; gap: var(--space); } button { border-radius: 999px; box-shadow: 0 .5rem 1.5rem rgba(0,0,0,.12); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" },
         { path: "app.js", content: 'document.querySelector("#add").addEventListener("click", () => { const a = Number(document.querySelector("#a").value); const b = Number(document.querySelector("#b").value); document.querySelector("#result").textContent = String(a + b); });' }
       ];
       return JSON.stringify({ steps: [
@@ -82,4 +82,27 @@ test("automatically repairs interactive HTML into local HTML, CSS and JavaScript
   assert.equal(result.artifact.files.find(file => file.path === "app.js")?.content.includes("addEventListener"), true);
   assert.equal(result.artifact.files.find(file => file.path === "index.html")?.content.includes('src="app.js"'), true);
   assert.equal(result.execution, "not-executed");
+});
+
+test("repairs visually generic CSS and returns a passing design review", async () => {
+  let attempts = 0;
+  const generic = "body { color: #333; font-family: Arial; }";
+  const result = await createStaticProjectArtifact({
+    request: "Create a premium wedding invitation website",
+    generatePlan: async ({ request }) => {
+      attempts += 1;
+      if (attempts === 2) assert.match(request, /VISUAL DESIGN REPAIR REQUIRED/);
+      return JSON.stringify({ steps: [
+        { kind: "write_files", files: [
+          { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body><main><h1>Invitation</h1></main></body></html>' },
+          { path: "styles.css", content: attempts === 1 ? generic : ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { font-family: Georgia, serif; line-height: 1.6; } main { display: grid; gap: var(--space); } .card { border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } .hero::before { content: none; background: radial-gradient(circle, #ddd, transparent); } @media (max-width: 700px) { main { display: flex; flex-direction: column; } }" }
+        ] },
+        { kind: "build" }, { kind: "test" }
+      ] });
+    }
+  });
+  assert.equal(attempts, 2);
+  assert.equal(result.ok, true);
+  assert.equal(result.qualityReview.ok, true);
+  assert.equal(result.qualityReview.score, 100);
 });

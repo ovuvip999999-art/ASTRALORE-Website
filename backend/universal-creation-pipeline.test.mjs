@@ -56,6 +56,12 @@ test("allows model project planning more time than local pipeline stages", async
   assert.equal(result.trace.find(item => item.stage === "plan")?.ok, true);
 });
 
+test("accepts the ten-minute bounded planning allowance", async () => {
+  const { pipeline } = harness({ planTimeoutMs: 600000 });
+  assert.equal((await pipeline.run("Create a project")).ok, true);
+  assert.throws(() => createUniversalCreationPipeline({ discoverTools: async () => [], planProject: async () => ({ steps: [{ kind: "build" }] }), createWorkspace: async () => ({}), buildProject: async () => ({}), testProject: async () => ({}), verifyProject: async () => ({ ok: true }), planTimeoutMs: 600001 }), /planning timeout is invalid/);
+});
+
 test("requires explicit approval before any consequential tool action", async () => {
   const { pipeline, calls } = harness({
     discoverTools: async () => [{ id: "publish", sideEffect: true, execute: async () => { calls.push("publish"); } }],
