@@ -18,6 +18,7 @@ on:
     branches:
       - feature/astra-core-ai-memory
       - preview/astra-neural-core-integration-2026-12-20
+      - feature/astra-agent-execution-routing-preview
   workflow_dispatch:
 
 permissions:
