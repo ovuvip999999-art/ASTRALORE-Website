@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { spawn, spawnSync } from "node:child_process";
-import { mkdtemp, mkdir, writeFile, chmod, rm } from "node:fs/promises";
+import { mkdtemp, mkdir, writeFile, readFile, chmod, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve, dirname } from "node:path";
 import { timingSafeEqual, createHash } from "node:crypto";
@@ -9,6 +9,7 @@ import { validateNodeProjectFiles } from "../node-project-service.mjs";
 const MAX_BODY = 12_000;
 const MAX_ARTIFACT = 300_000;
 const MAX_LOG = 48_000;
+const MAX_OUTPUT = 5 * 1024 * 1024;
 const JOB_TIMEOUT_MS = 300_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const SHA = /^[a-f0-9]{64}$/;
@@ -48,7 +49,10 @@ export function validateRunnerJob(body, env = {}) {
   if (!body || !UUID.test(body.jobId || "") || !UUID.test(body.leaseToken || "") ||
       !["build", "test"].includes(body.taskType) || body.leaseSeconds !== 120 ||
       !Number.isInteger(body.artifact?.byteSize) || body.artifact.byteSize < 1 || body.artifact.byteSize > MAX_ARTIFACT ||
-      !SHA.test(body.artifact?.sha256 || "") || body.artifact.target !== "node" || body.artifact.toolchain !== "node22") {
+      !SHA.test(body.artifact?.sha256 || "") || body.artifact.target !== "node" || body.artifact.toolchain !== "node22" ||
+      body.outputUpload?.bucket !== "astra-execution-outputs" ||
+      typeof body.outputUpload?.token !== "string" || body.outputUpload.token.length < 16 || body.outputUpload.token.length > 4096 ||
+      !new RegExp("^" + UUID.source + "/" + body.jobId + "\\.zip$","i").test(body.outputUpload.path || "")) {
     throw Object.assign(new Error("Unsupported or invalid runner job"), { code: "INVALID_JOB" });
   }
   const artifactUrl = httpsUrl(body.artifact.url, host => host === "supabase.co" || host.endsWith(".supabase.co"));
@@ -60,8 +64,8 @@ export function validateRunnerJob(body, env = {}) {
   }
   return { ...body, artifactUrl, callbackUrl };
 }
-export function buildDockerArgs({ workspace, image, taskType, jobId }) {
-  if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/")) {
+export function buildDockerArgs({ workspace, outputWorkspace = workspace, image, taskType, jobId }) {
+  if (!["build", "test"].includes(taskType) || !UUID.test(jobId || "") || !/@sha256:[a-f0-9]{64}$/.test(image || "") || !resolve(workspace).startsWith(resolve(tmpdir()) + "/") || !resolve(outputWorkspace).startsWith(resolve(tmpdir()) + "/")) {
     throw new TypeError("Runner requires a digest-pinned image and a private temporary workspace.");
   }
   return [
@@ -71,6 +75,7 @@ export function buildDockerArgs({ workspace, image, taskType, jobId }) {
     "--ulimit=nofile=256:256", "--ulimit=nproc=64:64",
     "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001",
     "--mount", "type=bind,src=" + resolve(workspace) + ",dst=/input,readonly",
+    "--mount", "type=bind,src=" + resolve(outputWorkspace) + ",dst=/output",
     "--tmpfs", "/workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001",
     "--workdir", "/workspace", image, "node", "/opt/astra-runner/execute.mjs", taskType
   ];
@@ -170,7 +175,7 @@ export async function executeRunnerJob(body, env, {
   const runnerToken = env.ASTRA_RUNNER_TOKEN;
   if (!runnerToken || runnerToken.length < 32) throw new Error("Runner authentication is not configured");
   job.runnerToken = runnerToken;
-  const started = now(); let workspace;
+  const started = now(); let workspace, outputWorkspace;
   const heartbeat = setIntervalImpl(async () => {
     try { await callback(job, "heartbeat", { leaseToken: job.leaseToken, leaseSeconds: 120 }, fetchImpl); }
     catch { /* lease recovery will safely reclaim a lost runner */ }
@@ -178,12 +183,21 @@ export async function executeRunnerJob(body, env, {
   try {
     const files = await fetchArtifact(job, fetchImpl);
     workspace = await stageFiles(files);
+    outputWorkspace = await mkdtemp(join(tmpdir(), "astra-output-"));
+    await chmod(outputWorkspace, 0o777);
     const image = env.ASTRA_RUNNER_IMAGE;
     if (!image || !/@sha256:[a-f0-9]{64}$/.test(image)) throw Object.assign(new Error("Runner image must be pinned by digest"), { code: "RUNNER_IMAGE_UNPINNED" });
-    const args = buildDockerArgs({ workspace, image, taskType: job.taskType, jobId: job.jobId });
+    const args = buildDockerArgs({ workspace, outputWorkspace, image, taskType: job.taskType, jobId: job.jobId });
     await runDocker(args, { spawnImpl });
+    const outputBytes = await readFile(join(outputWorkspace, "project.zip"));
+    if (!outputBytes.byteLength || outputBytes.byteLength > MAX_OUTPUT) throw Object.assign(new Error("Build output exceeds the 5 MB artifact limit"), { code: "OUTPUT_LIMIT_EXCEEDED" });
+    const outputSha256 = createHash("sha256").update(outputBytes).digest("hex");
+    const uploadUrl = new URL("/storage/v1/object/upload/sign/" + job.outputUpload.bucket + "/" + job.outputUpload.path, job.artifactUrl.origin);
+    uploadUrl.searchParams.set("token", job.outputUpload.token);
+    const uploadResponse = await fetchImpl(uploadUrl, { method: "PUT", redirect: "error", signal: AbortSignal.timeout(30_000), headers: { "Content-Type": "application/zip", "cache-control": "max-age=3600" }, body: outputBytes });
+    if (!uploadResponse.ok) throw Object.assign(new Error("Private output artifact upload failed"), { code: "OUTPUT_UPLOAD_FAILED" });
     const summary = job.taskType === "build" ? "Build completed in isolated gVisor sandbox." : "Tests completed in isolated gVisor sandbox.";
-    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity"], durationMs: Math.min(600000, now() - started) }, fetchImpl);
+    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"], durationMs: Math.min(600000, now() - started), output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.byteLength, contentType: "application/zip", fileName: "project.zip" } }, fetchImpl);
     return { ok: true };
   } catch (error) {
     const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code || "") ? error.code : "RUNNER_FAILED";
@@ -192,6 +206,7 @@ export async function executeRunnerJob(body, env, {
   } finally {
     clearIntervalImpl(heartbeat);
     if (workspace) await rm(workspace, { recursive: true, force: true }).catch(() => {});
+    if (outputWorkspace) await rm(outputWorkspace, { recursive: true, force: true }).catch(() => {});
   }
 }
 export function createRunnerServer(env, dependencies = {}) {
