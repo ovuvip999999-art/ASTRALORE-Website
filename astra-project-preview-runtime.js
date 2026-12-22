@@ -63,6 +63,21 @@
 
     const parsed = new DOMParser().parseFromString(fileMap.get(entryPath), "text/html");
     const diagnostics = [];
+    function rewriteModuleImports(path, source, ancestry = []) {
+      if (ancestry.includes(path)) throw new Error("Circular local module imports are not supported in this isolated preview: " + path);
+      const chain = [...ancestry, path];
+      const rewrite = (pattern, text) => text.replace(pattern, (whole, prefix, specifier, suffix) => {
+        const dependency = resolveLocalPath(specifier, path);
+        if (!dependency || !fileMap.has(dependency) || !/\.(?:m?js)$/i.test(dependency)) {
+          throw new Error("Module import must resolve to a local .js or .mjs file: " + specifier);
+        }
+        const nested = rewriteModuleImports(dependency, fileMap.get(dependency), chain);
+        return prefix + toDataUrl(dependency, nested) + suffix;
+      });
+      let output = rewrite(/\b(?:from\s*|import\s*)(["'])([^"']+)\1/g, source);
+      output = rewrite(/\bimport\s*\(\s*(["'])([^"']+)\1\s*\)/g, output);
+      return output;
+    }
 
     for (const link of [...parsed.querySelectorAll('link[rel~="stylesheet"][href]')]) {
       const original = link.getAttribute("href");
@@ -129,12 +144,17 @@
           continue;
         }
         script.removeAttribute("src");
-        script.textContent = js;
         script.setAttribute("data-astra-source", path);
-        if (script.type === "module" && /\b(?:import|export)\s/m.test(js)) {
-          diagnostics.push("JavaScript modules with imports/exports are not bundled in chat previews: " + path);
-          script.remove();
-          continue;
+        if (script.type === "module") {
+          try {
+            script.textContent = rewriteModuleImports(path, js);
+          } catch (error) {
+            diagnostics.push("Could not bundle local JavaScript module " + path + ": " + String(error?.message || error));
+            script.remove();
+            continue;
+          }
+        } else {
+          script.textContent = js;
         }
       }
       script.removeAttribute("async");
@@ -150,7 +170,7 @@
 
     const csp = parsed.createElement("meta");
     csp.httpEquiv = "Content-Security-Policy";
-    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' blob:; font-src data:; connect-src 'none'; form-action 'none';";
+    csp.content = "default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data: blob:; font-src data:; connect-src 'none'; form-action 'none';";
     parsed.head.prepend(csp);
 
     const monitor = parsed.createElement("script");
