@@ -594,11 +594,12 @@ test("provider status exposes Nova V2 without revealing endpoint or secret", () 
   assert.equal(JSON.stringify(status).includes("do-not-leak"), false);
 });
 
-test("Nova V2 is recognized as an available provider without changing the legacy default", () => {
-  assert.equal(hasAstraModelProvider({
-    ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions"
-  }), true);
-  assert.equal(getAstraModelProviderStatus({
-    ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions"
-  }).selectedProvider, "legacy");
+test("Nova V2 is available only when explicitly selected, preserving the legacy default", () => {
+  const unselectedNova = {
+    ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
+    ASTRA_NOVA_API_KEY: "nova-secret"
+  };
+  assert.equal(hasAstraModelProvider(unselectedNova), false);
+  assert.equal(getAstraModelProviderStatus(unselectedNova).selectedProvider, "legacy");
+  assert.equal(hasAstraModelProvider({ ...unselectedNova, ASTRA_MODEL_PROVIDER: "nova-v2" }), true);
 });
