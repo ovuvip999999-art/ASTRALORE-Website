@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildDockerArgs, validateRunnerJob, createRunnerServer } from "./runner.mjs";
+import { buildDockerArgs, validateRunnerJob, createRunnerServer, executeRunnerJob } from "./runner.mjs";
+import { handleAstraExecutionRunnerCallback } from "../execution-runner-callback.mjs";
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
 
 const jobId = "22222222-2222-4222-8222-222222222222";
 const env = {
@@ -115,4 +118,110 @@ test("runner reserves capacity atomically and rejects duplicate or over-capacity
     release?.();
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+
+async function runLifecycle(exitCode = 0) {
+  const callbackEnv = {
+    SUPABASE_URL: "https://dev.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "service-role-key-long-enough-for-tests",
+    ASTRA_EXECUTION_QUEUE_ENABLED: "true",
+    ASTRA_EXECUTION_RUNNER_READY: "true",
+    ASTRA_EXECUTION_RUNNER_TOKEN: env.ASTRA_RUNNER_TOKEN
+  };
+  const files = [
+    { path: "package.json", content: JSON.stringify({
+      name: "astra-lifecycle-fixture",
+      version: "1.0.0",
+      scripts: { test: "node --test" }
+    }) },
+    { path: "src/index.mjs", content: "export const astraLifecycleFixture = true;\\n" }
+  ];
+  const manifestBytes = Buffer.from(JSON.stringify({
+    version: 1, target: "node", toolchain: "node22", files
+  }));
+  const digest = await import("node:crypto").then(({ createHash }) =>
+    createHash("sha256").update(manifestBytes).digest("hex")
+  );
+  const lifecycleJob = {
+    ...job,
+    taskType: "test",
+    artifact: { ...job.artifact, url: "https://project.supabase.co/source.json", sha256: digest,
+      byteSize: manifestBytes.byteLength }
+  };
+  const rpcCalls = [];
+  let heartbeatPromise;
+  const fetchImpl = async (url, options = {}) => {
+    const target = new URL(String(url));
+    if (target.hostname === "project.supabase.co") {
+      return new Response(manifestBytes, { status: 200, headers: { "content-length": String(manifestBytes.byteLength) } });
+    }
+    const action = target.pathname.split("/").at(-1);
+    if (["heartbeat", "complete", "fail"].includes(action)) {
+      const callbackResponse = await handleAstraExecutionRunnerCallback({
+        request: new Request(target, options),
+        env: callbackEnv,
+        jobId: lifecycleJob.jobId,
+        action,
+        fetchImpl: async (rpcUrl, rpcOptions) => {
+          rpcCalls.push({ name: new URL(rpcUrl).pathname.split("/").at(-1), body: JSON.parse(rpcOptions.body) });
+          return new Response("true", { status: 200, headers: { "content-type": "application/json" } });
+        }
+      });
+      return callbackResponse;
+    }
+    throw new Error("Unexpected lifecycle fetch " + target.href);
+  };
+  const spawnImpl = () => {
+    const child = new EventEmitter();
+    child.stdout = new PassThrough();
+    child.stderr = new PassThrough();
+    child.kill = () => {};
+    queueMicrotask(() => child.emit("close", exitCode));
+    return child;
+  };
+  const result = await executeRunnerJob({
+    jobId: lifecycleJob.id,
+    taskType: lifecycleJob.taskType,
+    leaseToken: lifecycleJob.lease_token,
+    leaseSeconds: 120,
+    callbackUrl: "https://api.astralore.workers.dev/internal/execution-jobs/" + lifecycleJob.id,
+    artifact: lifecycleJob.artifact
+  }, {
+    ...env,
+    ASTRA_RUNNER_IMAGE: env.ASTRA_RUNNER_IMAGE,
+    ASTRA_CALLBACK_HOSTS: "api.astralore.workers.dev"
+  }, {
+    fetchImpl,
+    spawnImpl,
+    setIntervalImpl: callback => {
+      heartbeatPromise = Promise.resolve().then(callback);
+      return 1;
+    },
+    clearIntervalImpl: () => {}
+  });
+  await heartbeatPromise;
+  return { result, rpcCalls };
+}
+
+test("runs a verified source artifact and persists heartbeat plus completion through the real callback handler", async () => {
+  const { result, rpcCalls } = await runLifecycle(0);
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(rpcCalls.map(call => call.name), [
+    "astra_heartbeat_execution_job",
+    "astra_finish_execution_job"
+  ]);
+  assert.equal(rpcCalls[0].body.p_job_id, jobId);
+  assert.equal(rpcCalls[1].body.p_result.summary, "Tests completed in isolated gVisor sandbox.");
+});
+
+test("reports sandbox failures through the real callback handler and queue failure RPC", async () => {
+  const { result, rpcCalls } = await runLifecycle(1);
+  assert.deepEqual(result, { ok: false, errorCode: "SANDBOX_FAILED" });
+  assert.deepEqual(rpcCalls.map(call => call.name), [
+    "astra_heartbeat_execution_job",
+    "astra_fail_execution_job"
+  ]);
+  assert.equal(rpcCalls[1].body.p_error_code, "SANDBOX_FAILED");
+  assert.equal(rpcCalls[1].body.p_retryable, false);
 });
