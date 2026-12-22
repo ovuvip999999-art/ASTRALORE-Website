@@ -329,7 +329,7 @@ function configuredFallbackProvider(env, selectedProvider) {
   return normalized;
 }
 
-export function selectAstraNovaModelForTask(env, profile, defaultModel = "astra-nova-v2") {
+export function selectAstraNovaModelForTask(env, profile, defaultModel = "") {
   const key = profile?.task === "research" ? "ASTRA_NOVA_MODEL_RESEARCH" :
     profile?.task === "coding" ? "ASTRA_NOVA_MODEL_CODE" :
     profile?.task === "reasoning" ? "ASTRA_NOVA_MODEL_REASONING" :
@@ -349,8 +349,14 @@ async function invokeNovaV2({ env, model, input, fetchImpl, timeoutMs }) {
     throw error;
   }
   const profile = classifyAstraModelTask(input);
-  // Never leak a Cloudflare model ID into Nova when Nova's own model ID is unset.
-  endpoint.model = selectAstraNovaModelForTask(env, profile, endpoint.model || "astra-nova-v2");
+  // Never leak a Cloudflare model ID or a made-up placeholder into Nova.
+  endpoint.model = selectAstraNovaModelForTask(env, profile, endpoint.model || "");
+  if (!endpoint.model) {
+    const error = new Error("ASTRA Nova V2 requires ASTRA_NOVA_MODEL or a task-specific ASTRA_NOVA_MODEL_* setting.");
+    error.code = "ASTRA_NOVA_MODEL_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
   if (providerCircuitOpen(endpoint.provider)) {
     const error = new Error("ASTRA Nova V2 is temporarily unavailable.");
     error.code = "ASTRA_PROVIDER_CIRCUIT_OPEN";
@@ -454,7 +460,8 @@ export function hasAstraModelProvider(env) {
   const selectedProvider = configuredModelProvider(env);
   const workersReady = typeof env?.AI?.run === "function";
   const novaReady = typeof env?.ASTRA_NOVA_API_URL === "string" && env.ASTRA_NOVA_API_URL.trim() &&
-    typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim();
+    typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
+    typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim();
   const fallback = configuredFallbackProvider(env, selectedProvider);
   if (selectedProvider === "nova-v2") return Boolean(novaReady || (fallback === "cloudflare-workers-ai" && workersReady));
   if (selectedProvider === "cloudflare-workers-ai") return Boolean(workersReady || (fallback === "nova-v2" && novaReady));
@@ -477,6 +484,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
   const workersConfigured = typeof env?.AI?.run === "function";
   const novaConfigured = Boolean(env?.ASTRA_NOVA_API_URL);
   const novaCredentialConfigured = typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim();
+  const novaModelConfigured = typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim();
   const selectedProvider = configuredModelProvider(env);
   const circuitStatus = provider => {
     const state = providerCircuits.get(provider);
@@ -492,7 +500,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     secondary: secondaryConfigured ? "configured" : "not-configured",
     secondaryCircuit: circuitStatus("astra-secondary-private"),
     workersAi: workersConfigured ? "configured" : "not-configured",
-    novaV2: novaConfigured ? (novaCredentialConfigured ? "configured" : "incomplete") : "not-configured",
+    novaV2: novaConfigured ? (novaCredentialConfigured && novaModelConfigured ? "configured" : "incomplete") : "not-configured",
     novaV2Circuit: circuitStatus("astra-nova-v2"),
     selectedProvider,
     fallbackProvider: env?.ASTRA_MODEL_FALLBACK_PROVIDER || null,
