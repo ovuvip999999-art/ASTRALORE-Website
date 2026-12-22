@@ -119,7 +119,7 @@ export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {
       const files = options.files ?? [];
       if (!Array.isArray(files) || files.length > 200) throw new TypeError("RunR source must contain at most 200 files.");
       let totalBytes = 0;
-      const safePath = /^\/workspace\/(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.@+/-]+$/;
+      const safePath = /^\/workspace\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))[A-Za-z0-9_.@+/-]+$/;
       const base64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
       for (const file of files) {
         if (!file || typeof file.path !== "string" || !safePath.test(file.path) ||
@@ -148,7 +148,7 @@ export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {
     },
     async writeFile(sandboxId, path, contentBase64) {
       if (!SANDBOX_ID.test(sandboxId || "") || typeof path !== "string" ||
-          !/^\/workspace\/(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.@+/-]+$/.test(path) ||
+          !/^\/workspace(?:\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))[A-Za-z0-9_.@+/-]+)?$/.test(path) ||
           typeof contentBase64 !== "string" ||
           !/^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(contentBase64)) {
         throw new TypeError("Invalid RunR workspace file.");
@@ -159,14 +159,14 @@ export function createRunrSandboxClient({ env, tenantId, fetchImpl = fetch } = {
     },
     async listFiles(sandboxId, path = "/workspace") {
       if (!SANDBOX_ID.test(sandboxId || "") || typeof path !== "string" ||
-          !/^\/workspace\/(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.@+/-]+$/.test(path)) {
+          !/^\/workspace(?:\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))[A-Za-z0-9_.@+/-]+)?$/.test(path)) {
         throw new TypeError("Invalid RunR workspace path.");
       }
       return request("/sandboxes/" + encodeURIComponent(sandboxId) + "/files?path=" + encodeURIComponent(path));
     },
     async readFile(sandboxId, path) {
       if (!SANDBOX_ID.test(sandboxId || "") || typeof path !== "string" ||
-          !/^\/workspace\/(?!.*(?:^|\/)\.\.?(?:\/|$))[A-Za-z0-9_.@+/-]+$/.test(path)) {
+          !/^\/workspace(?:\/(?!\.{1,2}(?:\/|$))(?!.*\/\.{1,2}(?:\/|$))[A-Za-z0-9_.@+/-]+)?$/.test(path)) {
         throw new TypeError("Invalid RunR workspace file path.");
       }
       return request("/sandboxes/" + encodeURIComponent(sandboxId) + "/files/content?path=" + encodeURIComponent(path) + "&format=json");
