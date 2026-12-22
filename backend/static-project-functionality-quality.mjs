@@ -19,16 +19,6 @@ function buttonHasClickHandler(js, id) {
   return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
 }
 
-/** Static source review only: this module never executes generated project code. */");
-  const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
-  const direct = new RegExp(selector + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i");
-  if (direct.test(js)) return true;
-  const assignment = new RegExp("(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:document\\s*\\.\\s*)?" + selector, "i").exec(js);
-  if (!assignment) return false;
-  const variable = assignment[1].replace(/[.*+?^${}()|[\]\\]/g, "\\/** Static source review only: this module never executes generated project code. */");
-  return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
-}
-
 /** Static source review only: this module never executes generated project code. */
 export function auditStaticProjectFunctionality(files, request = "") {
   const map = fileMap(files);
