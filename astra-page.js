@@ -1380,6 +1380,114 @@
     container.appendChild(panel);
   }
 
+
+  function renderAstraChart(container, source) {
+    let chart;
+    try {
+      if (String(source || "").length > 30000) return false;
+      chart = JSON.parse(source);
+    } catch { return false; }
+    if (!chart || typeof chart !== "object" || !Array.isArray(chart.data) ||
+        !chart.data.length || chart.data.length > 80 || !Array.isArray(chart.series) ||
+        !chart.series.length || chart.series.length > 6) return false;
+    const type = String(chart.chartType || "").toLowerCase();
+    const normalizedType = type === "histogram" ? "bar" : type;
+    if (!["bar", "line", "scatter", "pie"].includes(normalizedType)) return false;
+    const xKey = String(chart.xKey || "");
+    if (normalizedType !== "pie" && (!xKey || !chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, xKey)))) return false;
+    const series = chart.series.filter(item => item && typeof item.dataKey === "string" &&
+      chart.data.every(row => Number.isFinite(Number(row?.[item.dataKey]))));
+    if (!series.length || (normalizedType === "pie" && series.length !== 1)) return false;
+    const values = series.flatMap(item => chart.data.map(row => Number(row[item.dataKey])));
+    if (!values.every(Number.isFinite)) return false;
+    const width = 760, height = normalizedType === "pie" ? 380 : 390;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    svg.style.cssText = "display:block;width:100%;height:auto;max-height:430px;overflow:visible";
+    const add = (tag, attrs, text) => {
+      const node = document.createElementNS(ns, tag);
+      Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (text !== undefined) node.textContent = String(text);
+      svg.appendChild(node);
+      return node;
+    };
+    const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
+    add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
+    const legendY = normalizedType === "pie" ? 350 : 365;
+    if (normalizedType === "pie") {
+      const key = series[0].dataKey;
+      const total = chart.data.reduce((sum, row) => sum + Math.max(0, Number(row[key])), 0);
+      if (!(total > 0)) return false;
+      let angle = -Math.PI / 2;
+      const cx = 300, cy = 190, radius = 132;
+      chart.data.forEach((row, index) => {
+        const value = Math.max(0, Number(row[key]));
+        if (!value) return;
+        const next = angle + value / total * Math.PI * 2;
+        const x1 = cx + radius * Math.cos(angle), y1 = cy + radius * Math.sin(angle);
+        const x2 = cx + radius * Math.cos(next), y2 = cy + radius * Math.sin(next);
+        const large = next - angle > Math.PI ? 1 : 0;
+        add("path", { d: "M " + cx + " " + cy + " L " + x1 + " " + y1 + " A " + radius + " " + radius + " 0 " + large + " 1 " + x2 + " " + y2 + " Z", fill: palette[index % palette.length], stroke: "white", "stroke-width": 2 });
+        angle = next;
+      });
+      chart.data.forEach((row, index) => {
+        const y = 78 + index * 30;
+        add("rect", { x: 500, y: y - 12, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: 520, y, fill: "currentColor", "font-size": 13 }, String(row[xKey] ?? row.label ?? ("Item " + (index + 1))) + " · " + Number(row[key]));
+      });
+    } else {
+      const left = 72, right = 730, top = 64, bottom = 310;
+      const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
+      const range = maxValue - minValue || 1;
+      const y = value => bottom - (value - minValue) / range * (bottom - top);
+      for (let tick = 0; tick <= 4; tick++) {
+        const value = minValue + range * tick / 4;
+        const py = y(value);
+        add("line", { x1: left, y1: py, x2: right, y2: py, stroke: "currentColor", "stroke-opacity": .14, "stroke-dasharray": "3 5" });
+        add("text", { x: left - 10, y: py + 4, fill: "currentColor", "font-size": 11, "text-anchor": "end" }, Number(value.toPrecision(3)).toString());
+      }
+      add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
+      const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
+      const groupWidth = (right - left) / chart.data.length;
+      if (normalizedType === "bar") {
+        chart.data.forEach((row, index) => series.forEach((item, seriesIndex) => {
+          const barWidth = Math.max(3, Math.min(48, groupWidth * .72 / series.length));
+          const value = Number(row[item.dataKey]), baseY = y(0), valueY = y(value);
+          add("rect", { x: x(index) - groupWidth * .36 + seriesIndex * barWidth, y: Math.min(baseY, valueY), width: barWidth - 2, height: Math.max(1, Math.abs(baseY - valueY)), rx: 3, fill: palette[seriesIndex % palette.length] });
+        }));
+      } else {
+        series.forEach((item, seriesIndex) => {
+          const points = chart.data.map((row, index) => [x(index), y(Number(row[item.dataKey]))]);
+          if (normalizedType === "line") add("polyline", { points: points.map(point => point.join(",")).join(" "), fill: "none", stroke: palette[seriesIndex % palette.length], "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+          points.forEach(([px, py]) => add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 }));
+        });
+      }
+      chart.data.forEach((row, index) => {
+        if (chart.data.length > 18 && index % Math.ceil(chart.data.length / 12) !== 0 && index !== chart.data.length - 1) return;
+        const label = String(row[xKey] ?? "");
+        add("text", { x: x(index), y: bottom + 23, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
+      });
+      if (chart.yAxisLabel) add("text", { x: 18, y: 190, fill: "currentColor", "font-size": 12, transform: "rotate(-90 18 190)", "text-anchor": "middle" }, chart.yAxisLabel);
+      if (chart.xAxisLabel) add("text", { x: (left + right) / 2, y: 350, fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, chart.xAxisLabel);
+      series.forEach((item, index) => {
+        const xPos = left + index * 160;
+        add("rect", { x: xPos, y: legendY, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: xPos + 18, y: legendY + 10, fill: "currentColor", "font-size": 12 }, item.label || item.dataKey);
+      });
+    }
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-data-chart";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(130,110,190,.38);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    wrapper.appendChild(svg);
+    container.appendChild(wrapper);
+    return true;
+  }
+
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
@@ -1444,6 +1552,12 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
+    if (codeLanguage.toLowerCase() === "astra-chart" && renderAstraChart(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
     if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
       codeLines = null;
       codeLanguage = "";
