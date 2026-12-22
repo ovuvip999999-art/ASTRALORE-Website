@@ -331,3 +331,98 @@ test("short casual game requests render an isolated chat preview instead of sour
     await fixture.close();
   }
 });
+
+
+test("ASTRA renders validated native chart blocks in chat without exposing chart JSON as code", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const prompt = "Analyse these monthly sales figures and show the trend: Jan 12, Feb 18, Mar 15.";
+  const reply = [
+    "Sales increased from January to February, then dipped slightly in March.",
+    "",
+    "```astra-chart",
+    JSON.stringify({
+      chartType: "line",
+      title: "Monthly sales",
+      xKey: "month",
+      xAxisLabel: "Month",
+      yAxisLabel: "Sales",
+      series: [{ dataKey: "sales", label: "Sales" }],
+      data: [{ month: "Jan", sales: 12 }, { month: "Feb", sales: 18 }, { month: "Mar", sales: 15 }]
+    }),
+    "```"
+  ].join("\n");
+  let submittedBody = null;
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      submittedBody = request.postDataJSON();
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ reply }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill(prompt);
+    await page.locator("#astraForm button[type='submit']").click();
+    const chart = page.locator(".astra-data-chart svg");
+    await chart.waitFor({ timeout: 10000 });
+    assert.equal(await chart.getAttribute("role"), "img");
+    assert.match(await chart.getAttribute("aria-label"), /Monthly sales/);
+    assert.equal(await page.locator(".astra-code-block").count(), 0);
+    assert.equal(await page.locator(".astra-data-chart").count(), 1);
+    assert.equal(submittedBody.message, prompt);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+test("malformed ASTRA chart blocks safely fall back to readable source instead of crashing chat", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }});
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+          apiVersion: "astra-private-queue-v1", imageGeneration: "private-queue", enabled: false
+        }) });
+        return;
+      }
+      await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({
+        reply: "Chart payload follows.\n\n```astra-chart\n{not valid json}\n```"
+      }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Please visualize the supplied dataset.");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.locator(".astra-code-block").waitFor({ timeout: 10000 });
+    assert.equal(await page.locator(".astra-data-chart").count(), 0);
+    assert.match(await page.locator(".astra-code-block code").innerText(), /not valid json/);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
