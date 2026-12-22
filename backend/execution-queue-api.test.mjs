@@ -27,7 +27,7 @@ test("agent execution submission privately stores a Node project and enqueues it
  }),env:enabled,user,fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url.includes("/storage/v1/object/astra-execution-sources/"))return json({});
-  if(url.includes("/rest/v1/astra_execution_artifacts?")&&options.method==="POST"){
+  if(url.endsWith("/rest/v1/astra_execution_artifacts")&&options.method==="POST"){
    const row=JSON.parse(options.body)[0];return json([{id:row.id}],201);
   }
   if(url.endsWith("/rpc/astra_enqueue_execution_job")){
