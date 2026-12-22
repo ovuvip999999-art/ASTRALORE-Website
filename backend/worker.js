@@ -3737,19 +3737,16 @@ export default {
         }).catch(() => console.error("ASTRA inference lease renewal failed"));
       }, 25000);
       const maxReplyChars = 80000;
-      const marker = "[[ASTRA_INTERNAL_COMPLETE_7D31A9]]";
+      const marker = ASTRA_RESPONSE_COMPLETION_MARKER;
       const longResponseRequested = /(?:\b(?:\d{4,}|ten thousand|twenty thousand|fifty thousand|eighty thousand|one hundred thousand)\s*(?:words?|characters?|chars?|letters?)\b|\b(?:very long|long-form|as long as possible|80k|100k)\b)/i.test(message);
-      const baseMessages = longResponseRequested ? messages.map((item, index) => index === 0
-        ? { ...item, content: item.content + "\n\nLONG RESPONSE MODE: The requested answer may be longer than one model output. Do not refuse or claim the task is impossible solely because of its requested length. Generate the answer in continuous, non-repeating chunks. Use this pass to produce as much useful answer content as possible. If the answer is not finished when this pass ends, stop at a natural boundary; the server will automatically provide the previous text and ask you to continue. Do not discuss token limits or apologize for response length. Only when the entire answer is genuinely complete, append this exact marker on its own final line: " + marker + "." }
-        : item) : messages;
+      const maxPasses = getAstraResponsePassLimit(longResponseRequested);
+      const baseMessages = buildAstraResponseBaseMessages(messages, { longResponseRequested, marker });
       let reply = "";
       let complete = false;
-      for (let pass = 0; pass < (longResponseRequested ? 8 : 1) && !complete && reply.length < maxReplyChars; pass += 1) {
-        const passMessages = pass === 0 ? baseMessages : [
-          ...baseMessages,
-          { role: "assistant", content: reply },
-          { role: "user", content: "Continue exactly where you stopped without repeating text. Finish the answer and append this exact marker on its own final line: " + marker }
-        ];
+      for (let pass = 0; pass < maxPasses && !complete && reply.length < maxReplyChars; pass += 1) {
+        const passMessages = pass === 0
+          ? baseMessages
+          : buildAstraResponseContinuationMessages(baseMessages, reply, marker);
         const result = await runAstraModelCall(env, "@cf/google/gemma-4-26b-a4b-it", {
           messages: passMessages,
           max_tokens: 4096,
@@ -3758,14 +3755,9 @@ export default {
         });
         const passReply = extractReply(result);
         if (!passReply) break;
-        const markerIndex = passReply.lastIndexOf(marker);
-        if (!longResponseRequested) {
-          reply += passReply;
-          complete = true;
-        } else if (markerIndex >= 0 && passReply.slice(markerIndex + marker.length).trim() === "") {
-          reply += passReply.slice(0, markerIndex);
-          complete = true;
-        } else reply += passReply;
+        const parsedPass = parseAstraResponsePass(passReply, marker);
+        reply += parsedPass.content;
+        complete = parsedPass.complete;
         if (reply.length > maxReplyChars) reply = reply.slice(0, maxReplyChars);
       }
       reply = ensureNativeComparisonChart(reply.trimEnd(), message);
