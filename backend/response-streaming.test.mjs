@@ -65,7 +65,7 @@ test("code generation continues until the explicit completion marker is present"
 });
 
 test("stream idle timeout is long enough for slower free inference", () => {
-  assert.ok(ASTRA_STREAM_IDLE_TIMEOUT_MS >= 90_000);
+  assert.ok(ASTRA_STREAM_IDLE_TIMEOUT_MS >= 300_000);
 });
 
 test("a normal short greeting without the internal marker is complete", () => {
