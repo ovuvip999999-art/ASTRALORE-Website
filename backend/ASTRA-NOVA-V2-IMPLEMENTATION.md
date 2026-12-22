@@ -28,7 +28,7 @@ Nova endpoint configuration is server-side only:
 
 - `ASTRA_NOVA_API_URL`: HTTPS OpenAI-compatible `/v1/chat/completions` endpoint.
 - `ASTRA_NOVA_API_KEY`: Worker secret; never store in source, Wrangler vars, browser code, logs, or chat.
-- `ASTRA_NOVA_MODEL`: model ID accepted by that endpoint.
+- `ASTRA_NOVA_MODEL`: required model ID accepted by that endpoint. Nova fails closed without an explicit model ID.
 - Optional profile overrides: `ASTRA_NOVA_MODEL_FAST`, `ASTRA_NOVA_MODEL_REASONING`, `ASTRA_NOVA_MODEL_CODE`, `ASTRA_NOVA_MODEL_RESEARCH`.
 
 No endpoint or secret is configured by this repository change. An unavailable Nova route fails closed unless an operator explicitly configures the other provider as fallback. Fallback is possible only before a stream is returned; never replay a request after partial output or side effects.
