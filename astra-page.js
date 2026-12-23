@@ -999,7 +999,9 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
-  let agentMode = "nova";
+  // Stay in ASTRA until auth bootstrap confirms a signed-in user; the auth-ready
+  // handlers below select Nova automatically for logged-in users.
+  let agentMode = "astra";
   let novaWorkspaceId = null;
   let novaWorkspaceOwnerId = null;
   const agentModeSelector = document.getElementById("astraAgentModeSelector");
