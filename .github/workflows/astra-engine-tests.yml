@@ -15,12 +15,14 @@ on:
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
       - feature/astra-runr-tenant-provisioning-preview
+      - feature/nova-full-coding-agent-core
   pull_request:
     branches:
       - feature/astra-core-ai-memory
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
+      - feature/nova-full-coding-agent-core
   workflow_dispatch:
 
 permissions:
@@ -44,6 +46,7 @@ jobs:
       - name: Check worker and frontend syntax
         run: |
           node --input-type=module --check < backend/worker.js
+          node --check backend/nova-coding-agent.mjs
           node --check backend/ai-model-router.mjs
           node --check backend/community-compute/capacity.mjs
           node --check backend/community-compute/benchmark.mjs
@@ -87,6 +90,7 @@ jobs:
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
+            backend/nova-coding-agent.test.mjs \
             backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
