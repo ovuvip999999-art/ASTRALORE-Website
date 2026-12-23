@@ -45,6 +45,9 @@ jobs:
         run: |
           node --input-type=module --check < backend/worker.js
           node --check backend/ai-model-router.mjs
+          node --check backend/community-compute/capacity.mjs
+          node --check backend/community-compute/benchmark.mjs
+          node --check backend/community-compute/plan-capacity.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
@@ -86,6 +89,7 @@ jobs:
           node --test \
             backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
+            backend/community-compute.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
             backend/github-project-commit.test.mjs \
