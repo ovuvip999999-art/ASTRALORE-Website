@@ -4033,6 +4033,37 @@
           addWorkStep("builder", "HTML file creation could not complete", "failed");
           throw htmlError;
         }
+      } else if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+        try {
+          addWorkStep("builder", "Preparing your website project", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Website files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      } else if (!attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your downloadable files", "active");
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
+          throw builderError;
+        }
+      } else if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your Node.js software project", "active");
+          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state));
+          addWorkStep("builder", "Project files ready for your review", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Software Builder could not complete this request", "failed");
+          throw builderError;
+        }
       } else if (useNova) {
         workHeading.textContent = "NOVA IS WORKING";
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
@@ -4049,40 +4080,6 @@
         } catch (novaError) {
           addWorkStep("nova", "Nova coding task could not complete", "failed");
           throw novaError;
-        }
-      }
-      if (!useNova && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
-        try {
-          addWorkStep("builder", "Preparing your HTML website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
-          addWorkStep("builder", "Website files ready for download", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Website Builder could not complete this request", "failed");
-          throw builderError;
-        }
-      }
-      if (!useNova && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
-          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
-        try {
-          addWorkStep("builder", "Preparing your downloadable files", "active");
-          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
-          addWorkStep("builder", "Files ready for download", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
-          throw builderError;
-        }
-      }
-      if (!useNova && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
-        try {
-          addWorkStep("builder", "Preparing your Node.js software project", "active");
-          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
-          addWorkStep("builder", "Project files ready for your review", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Software Builder could not complete this request", "failed");
-          throw builderError;
         }
       }
       const plannedChatAction=builderHandled || useNova ? null : await requestChatAgentPlan(message);
