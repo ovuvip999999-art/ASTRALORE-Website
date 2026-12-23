@@ -87,7 +87,9 @@ export function auditStaticProjectFunctionality(files, request = "") {
     // Accept safe local Canvas, SVG, and DOM renderers, but require the renderer
     // to iterate over data so a decorative/static chart cannot pass.
     const chartSurface = /<(?:canvas|svg)\b/i.test(html) ||
-      /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html);
+      /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html) ||
+      /document\s*\.\s*createElement\s*\(\s*["']canvas["']\s*\)/i.test(js) ||
+      /document\s*\.\s*createElementNS\s*\(/i.test(js);
     const iteratesData = /\.(?:map|forEach|reduce)\s*\(/i.test(js) || /\bfor\s*\([^)]*\bof\b/i.test(js);
     const canvasDataDrawing = /\b(?:forEach|map)\s*\(\s*\([^)]*\)\s*=>[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js) ||
       /\bfor\s*\([^)]*\bof\s+[^)]*\)[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js);
