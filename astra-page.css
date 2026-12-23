@@ -4927,3 +4927,88 @@ body:not([data-theme="light"]) .astra-message-typing-animated::after {
   background: #bdbdbd !important;
   box-shadow: none !important;
 }
+
+
+/* Final theme parity pass: Light Mode must not inherit dark inline panels. */
+body[data-theme="light"] dialog,
+body[data-theme="light"] [role="dialog"],
+body[data-theme="light"] .astra-document-dialog,
+body[data-theme="light"] .astra-memory-dialog,
+body[data-theme="light"] #astraStorageBankSetupDialog,
+body[data-theme="light"] #astraAgentApprovalDialog,
+body[data-theme="light"] #astraDiagnosticsDialog,
+body[data-theme="light"] .astra-voice-stage,
+body[data-theme="light"] .astra-voice-stage-content {
+  color-scheme: light !important;
+  color: #202a36 !important;
+  background: #ffffff !important;
+  border-color: #d6dee8 !important;
+  box-shadow: 0 18px 55px rgba(31, 41, 55, .14) !important;
+}
+body[data-theme="light"] dialog p,
+body[data-theme="light"] dialog label,
+body[data-theme="light"] dialog small,
+body[data-theme="light"] [role="dialog"] p,
+body[data-theme="light"] [role="dialog"] label,
+body[data-theme="light"] [role="dialog"] small {
+  color: #475569 !important;
+}
+body[data-theme="light"] dialog input,
+body[data-theme="light"] dialog textarea,
+body[data-theme="light"] dialog select,
+body[data-theme="light"] [role="dialog"] input,
+body[data-theme="light"] [role="dialog"] textarea,
+body[data-theme="light"] [role="dialog"] select,
+body[data-theme="light"] .astra-composer input,
+body[data-theme="light"] .astra-composer textarea,
+body[data-theme="light"] .astra-composer select {
+  color-scheme: light !important;
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
+body[data-theme="light"] dialog button,
+body[data-theme="light"] [role="dialog"] button {
+  color: #1e40af !important;
+  background: #f8fbff !important;
+  border-color: #bfdbfe !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] dialog button:hover,
+body[data-theme="light"] [role="dialog"] button:hover {
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+  border-color: #93c5fd !important;
+}
+body[data-theme="light"] #astraStorageBankSetupDialog strong,
+body[data-theme="light"] #astraAgentApprovalDialog strong,
+body[data-theme="light"] #astraDiagnosticsDialog strong {
+  color: #1f2937 !important;
+}
+body[data-theme="light"] #astraStorageBankSetupDialog pre,
+body[data-theme="light"] #astraAgentApprovalDialog pre,
+body[data-theme="light"] #astraDiagnosticsDialog pre {
+  color: #334155 !important;
+  background: #f8fafc !important;
+  border-color: #dbe3ec !important;
+}
+body[data-theme="light"] .astra-message-action-menu,
+body[data-theme="light"] .archive-menu,
+body[data-theme="light"] .all-conversations-dialog,
+body[data-theme="light"] .astra-settings-dialog,
+body[data-theme="light"] .astra-bunty-voice-settings {
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border-color: #d6dee8 !important;
+  box-shadow: 0 12px 35px rgba(31, 41, 55, .12) !important;
+}
+body[data-theme="light"] .astra-message-action-menu button,
+body[data-theme="light"] .archive-menu button {
+  color: #334155 !important;
+  background: transparent !important;
+}
+body[data-theme="light"] .astra-message-action-menu button:hover,
+body[data-theme="light"] .archive-menu button:hover {
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+}
