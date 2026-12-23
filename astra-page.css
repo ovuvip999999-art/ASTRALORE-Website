@@ -4038,3 +4038,30 @@ body[data-theme="light"] .astra-personality-dialog select{background:#fff!import
 .astra-voice-stage[data-state="thinking"] .astra-spectrum-bars i{opacity:.68}
 @media(max-width:560px){.astra-voice-spectrum{width:min(88vw,520px);height:150px;gap:2px}}
 @media(prefers-reduced-motion:reduce){.astra-spectrum-bars i{transition:none!important}}
+
+/* The voice page follows the selected app theme while keeping its spectrum blue. */
+body[data-theme="light"] .astra-voice-stage{
+ background:radial-gradient(ellipse at 50% 38%,#edf6ff 0%,#f6f9fd 58%,#fff 100%)!important;
+ color:#1d2d42!important;
+}
+body[data-theme="light"] .astra-voice-stage:before,
+body[data-theme="light"] .astra-voice-stage:after{border-color:rgba(39,120,210,.14)!important}
+body[data-theme="light"] .astra-voice-stage-close{
+ color:#24415f!important;background:rgba(255,255,255,.82)!important;border-color:#c7d8eb!important;
+}
+body[data-theme="light"] .astra-voice-stage-brand{color:#1e3550!important}
+body[data-theme="light"] .astra-voice-stage-brand span{color:#247ed1!important}
+body[data-theme="light"] .astra-voice-stage-status{color:#42698f!important}
+body[data-theme="light"] .astra-voice-stage-hint{color:#66809b!important}
+body[data-theme="light"] .astra-voice-presets button{
+ color:#28517a!important;background:#eaf4ff!important;border-color:#c6def5!important;
+}
+body[data-theme="light"] .astra-voice-presets button.is-selected{
+ color:#174f8c!important;background:#d8ebff!important;border-color:#70b3f1!important;
+ box-shadow:0 0 14px rgba(45,130,215,.13)!important;
+}
+body[data-theme="light"] .astra-bunty-voice-settings,
+body[data-theme="light"] .astra-bunty-voice-settings label{color:#36516d!important}
+body[data-theme="light"] .astra-bunty-voice-settings select{
+ background:#fff!important;color:#1d2d42!important;border:1px solid #cbd9e8!important;
+}
