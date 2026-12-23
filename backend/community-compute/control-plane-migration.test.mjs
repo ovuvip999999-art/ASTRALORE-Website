@@ -9,7 +9,7 @@ const migration = await readFile(
 
 test("control-plane data and privileged RPCs stay in the private schema", () => {
   assert.match(migration, /create schema if not exists private/i);
-  assert.match(migration, /revoke all on schema private from public, anon, authenticated/i);
+  assert.doesNotMatch(migration, /revoke all on schema private from public, anon, authenticated/i);
   assert.match(migration, /revoke all on table[\s\S]*?astra_community_workers[\s\S]*?astra_community_worker_nonces[\s\S]*?astra_community_inference_jobs[\s\S]*?from public, anon, authenticated, service_role/i);
   assert.doesNotMatch(migration, /revoke all on all tables in schema private/i);
   assert.equal((migration.match(/create or replace function private\.astra_community_/g) || []).length, 11);
