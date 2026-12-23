@@ -86,6 +86,59 @@ function selectAvailableModels(modelCards, requestedModels) {
 }
 
 /**
+ * Read the current public model catalogue using the anonymous key.
+ * Worker counts and queues are an unstable snapshot, never a capacity guarantee.
+ */
+export async function getAiHordeModelCatalogue(options = {}) {
+  const fetchImpl = options.fetchImpl || fetch;
+  const response = await fetchImpl(AI_HORDE_BASE_URL + "/models", {
+    method: "GET",
+    headers: {
+      Authorization: "Bearer " + AI_HORDE_ANONYMOUS_KEY,
+      "X-Title": "ASTRA"
+    },
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) {
+    throw new Error("AI_HORDE_MODEL_DISCOVERY_FAILED");
+  }
+  const payload = await response.json().catch(() => null);
+  if (!isRecord(payload) || !Array.isArray(payload.data)) {
+    throw new Error("AI_HORDE_MODEL_CATALOGUE_INVALID");
+  }
+
+  return payload.data
+    .filter(card => isRecord(card) && typeof card.id === "string" &&
+      Number.isSafeInteger(Number(card.x_horde?.workers)) &&
+      Number(card.x_horde.workers) > 0)
+    .map(card => ({
+      id: card.id,
+      onlineWorkers: Number(card.x_horde.workers),
+      queuedTokens: Number.isFinite(Number(card.x_horde?.queued))
+        ? Number(card.x_horde.queued)
+        : null,
+      contextLength: Number.isSafeInteger(Number(card.context_length))
+        ? Number(card.context_length)
+        : null,
+      maxCompletionTokens: Number.isSafeInteger(Number(card.top_provider?.max_completion_tokens))
+        ? Number(card.top_provider.max_completion_tokens)
+        : null,
+      inputModalities: Array.isArray(card.architecture?.input_modalities)
+        ? card.architecture.input_modalities.filter(value => ["text", "image"].includes(value))
+        : ["text"],
+      supportedParameters: Array.isArray(card.supported_parameters)
+        ? card.supported_parameters.filter(value => typeof value === "string" && value.length <= 64)
+        : []
+    }))
+    .sort((left, right) =>
+      right.onlineWorkers - left.onlineWorkers ||
+      (left.queuedTokens ?? Number.MAX_SAFE_INTEGER) -
+        (right.queuedTokens ?? Number.MAX_SAFE_INTEGER) ||
+      left.id.localeCompare(right.id)
+    );
+}
+
+/**
  * AI Horde connector for explicitly consented, non-sensitive plain-text tasks.
  * It uses Horde's shared anonymous key; caller-supplied API keys are not accepted.
  *
