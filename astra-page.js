@@ -1001,6 +1001,7 @@
   let signedIn = document.body.dataset.authenticated === "true";
   let agentMode = "astra";
   let novaWorkspaceId = null;
+  let novaWorkspaceOwnerId = null;
   const agentModeToggle = document.getElementById("astraAgentModeToggle");
   function setAgentMode(mode) {
     agentMode = mode === "nova" ? "nova" : "astra";
@@ -1024,6 +1025,7 @@
     const userResult = await window.ASTRASupabase.auth.getUser();
     const userId = userResult?.data?.user?.id;
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
+    if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
     const storageKey = "astralore.nova.workspace.v1." + userId;
     try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
     const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
