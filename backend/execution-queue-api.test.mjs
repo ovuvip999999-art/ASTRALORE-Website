@@ -131,7 +131,7 @@ test("returns persisted diagnostics only through the authenticated owner-scoped 
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/"+jobId),env,user,fetchImpl:async(url)=>{requestedUrl=String(url);return json([row]);}});
  const data=await response.json();
  assert.equal(response.status,200);
- assert.match(requestedUrl,/user_id=eq\\./);
+ assert.match(requestedUrl,/user_id=eq\./);
  assert.deepEqual(data.job.result.diagnostics,diagnostics);
 });
 test("returns not-found for another user's job without disclosing it",async()=>{
