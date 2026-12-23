@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=44.0">
+  <link rel="stylesheet" href="astra-page.css?v=45.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true"></div>
@@ -436,25 +436,47 @@
 
   <script>
     (() => {
-      const toggle = document.getElementById("astraMenuToggle");
-      const sidebar = document.getElementById("astraSidebar");
-      if (!toggle || !sidebar) return;
-      const close = () => {
-        document.body.classList.remove("astra-menu-open");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Open ASTRA menu");
+      const toggle=document.getElementById("astraMenuToggle");
+      const sidebar=document.getElementById("astraSidebar");
+      const settings=document.getElementById("astraSettingsDialog");
+      const settingsOpen=document.getElementById("astraSettingsOpen");
+      const settingsClose=document.getElementById("astraSettingsClose");
+      const isMobile=()=>window.matchMedia("(max-width: 760px)").matches;
+      const syncToggle=()=>{
+        const mobileOpen=document.body.classList.contains("astra-menu-open");
+        const collapsed=document.body.classList.contains("astra-sidebar-collapsed");
+        toggle?.setAttribute("aria-expanded",String(isMobile()?mobileOpen:!collapsed));
+        toggle?.setAttribute("aria-label",isMobile()?(mobileOpen?"Close sidebar":"Open sidebar"):(collapsed?"Expand sidebar":"Collapse sidebar"));
+        const glyph=toggle?.querySelector(".sidebar-toggle-glyph");
+        if(glyph) glyph.textContent=isMobile()?(mobileOpen?"×":"☰"):(collapsed?"›":"‹");
       };
-      toggle.addEventListener("click", () => {
-        const open = !document.body.classList.contains("astra-menu-open");
-        document.body.classList.toggle("astra-menu-open", open);
-        toggle.setAttribute("aria-expanded", String(open));
-        toggle.setAttribute("aria-label", open ? "Close ASTRA menu" : "Open ASTRA menu");
+      toggle?.addEventListener("click",()=>{
+        if(isMobile()) document.body.classList.toggle("astra-menu-open");
+        else document.body.classList.toggle("astra-sidebar-collapsed");
+        syncToggle();
       });
-      document.addEventListener("click", event => {
-        if (document.body.classList.contains("astra-menu-open") &&
-            !sidebar.contains(event.target) && !toggle.contains(event.target)) close();
+      document.addEventListener("click",event=>{
+        if(isMobile()&&document.body.classList.contains("astra-menu-open")&&!sidebar?.contains(event.target)&&!toggle?.contains(event.target)){
+          document.body.classList.remove("astra-menu-open");syncToggle();
+        }
       });
-      document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
+      document.addEventListener("keydown",event=>{
+        if(event.key==="Escape"){document.body.classList.remove("astra-menu-open");syncToggle();}
+        if((event.metaKey||event.ctrlKey)&&event.key===","){event.preventDefault();settings?.showModal?.();}
+      });
+      window.addEventListener("resize",syncToggle);syncToggle();
+      settingsOpen?.addEventListener("click",()=>settings?.showModal?.());
+      settingsClose?.addEventListener("click",()=>settings?.close());
+      settings?.addEventListener("click",event=>{if(event.target===settings)settings.close();});
+      settings?.querySelectorAll("[data-settings-target]").forEach(button=>button.addEventListener("click",()=>{
+        settings.querySelectorAll(".settings-nav-item").forEach(item=>item.classList.toggle("is-active",item===button));
+        settings.querySelectorAll("[data-settings-page]").forEach(page=>page.classList.toggle("is-active",page.dataset.settingsPage===button.dataset.settingsTarget));
+      }));
+      settings?.querySelectorAll("[data-settings-action]").forEach(button=>button.addEventListener("click",()=>{
+        const action=document.getElementById(button.dataset.settingsAction);
+        settings.close();
+        action?.click();
+      }));
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -472,7 +494,7 @@
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
   <script src="astra-project-preview-runtime.js?v=1.0"></script>
-  <script src="astra-page.js?v=52.0"></script>
+  <script src="astra-page.js?v=53.0"></script>
   <script src="astra-diagnostics.js?v=4.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
