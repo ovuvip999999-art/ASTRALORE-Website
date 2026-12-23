@@ -46,3 +46,30 @@ drop policy if exists "Nova users read their own workspace checkpoints" on publi
 create policy "Nova users read their own workspace checkpoints"
   on public.astra_nova_workspace_checkpoints for select to authenticated
   using ((select auth.uid()) = user_id);
+
+-- Keep bounded rollback history: the newest 20 checkpoints per workspace.
+create or replace function private.trim_astra_nova_workspace_checkpoints()
+returns trigger
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $$
+begin
+  delete from public.astra_nova_workspace_checkpoints old
+  where old.id in (
+    select candidate.id
+    from public.astra_nova_workspace_checkpoints candidate
+    where candidate.user_id = new.user_id
+      and candidate.workspace_id = new.workspace_id
+    order by candidate.created_at desc, candidate.id desc
+    offset 20
+  );
+  return new;
+end;
+$$;
+
+revoke all on function private.trim_astra_nova_workspace_checkpoints() from public, anon, authenticated;
+drop trigger if exists trim_astra_nova_workspace_checkpoints_after_insert on public.astra_nova_workspace_checkpoints;
+create trigger trim_astra_nova_workspace_checkpoints_after_insert
+  after insert on public.astra_nova_workspace_checkpoints
+  for each row execute function private.trim_astra_nova_workspace_checkpoints();
