@@ -41,3 +41,191 @@ test("Nova migration enforces owner isolation and bounded workspace snapshots", 
   assert.match(sql, /offset 20/i);
   assert.match(sql, /revoke all on table public\.astra_nova_workspaces from anon, authenticated/i);
 });
+
+
+function createMemoryStore() {
+  const workspaces = new Map();
+  const checkpoints = new Map();
+  let nextId = 0;
+  return {
+    async createWorkspace({ ownerId, name = "Nova project" }) {
+      const workspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-" + String(++nextId).padStart(12, "0");
+      const workspace = {
+        ownerId, workspaceId, name, revision: 0,
+        files: [{ path: "src/index.js", content: "export const value = 1;\\n" }]
+      };
+      workspaces.set(workspaceId, workspace);
+      return structuredClone(workspace);
+    },
+    async readWorkspace({ ownerId, workspaceId }) {
+      const workspace = workspaces.get(workspaceId);
+      return workspace?.ownerId === ownerId ? structuredClone(workspace) : null;
+    },
+    async writeWorkspace({ ownerId, workspaceId, expectedRevision, files }) {
+      const workspace = workspaces.get(workspaceId);
+      if (!workspace || workspace.ownerId !== ownerId || workspace.revision !== expectedRevision) {
+        return { ok: false };
+      }
+      workspace.files = structuredClone(files);
+      workspace.revision += 1;
+      return { ok: true, revision: workspace.revision };
+    },
+    async createCheckpoint({ ownerId, workspaceId, expectedRevision }) {
+      const workspace = workspaces.get(workspaceId);
+      if (!workspace || workspace.ownerId !== ownerId || workspace.revision !== expectedRevision) {
+        throw new Error("Checkpoint revision conflict");
+      }
+      const checkpointId = "checkpoint-" + workspaceId;
+      checkpoints.set(checkpointId, {
+        ownerId, workspaceId, files: structuredClone(workspace.files)
+      });
+      return { checkpointId };
+    },
+    async restoreCheckpoint({ ownerId, workspaceId, checkpointId }) {
+      const checkpoint = checkpoints.get(checkpointId);
+      const workspace = workspaces.get(workspaceId);
+      if (!checkpoint || !workspace || checkpoint.ownerId !== ownerId ||
+          checkpoint.workspaceId !== workspaceId || workspace.ownerId !== ownerId) return false;
+      workspace.files = structuredClone(checkpoint.files);
+      workspace.revision += 1;
+      return true;
+    }
+  };
+}
+
+function requestJson(path, body) {
+  return new Request("https://worker.test" + path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+}
+
+function modelAdapters({ alwaysFail = false } = {}) {
+  return {
+    planTask: async () => ({
+      summary: "Update the application value",
+      steps: [{ title: "Update module", description: "Change the exported value." }],
+      checks: ["build", "test"]
+    }),
+    proposePatch: async ({ iteration }) => ({
+      files: [{
+        path: "src/index.js",
+        content: "export const value = " + (iteration + 2) + ";\\n"
+      }]
+    }),
+    diagnoseFailures: async ({ failedChecks }) => [
+      "Test output: " + (failedChecks[0]?.diagnostics?.stdout || "verification failed")
+    ]
+  };
+}
+
+test("Nova API completes workspace persistence, patching, failed-check diagnosis and repair", async () => {
+  const store = createMemoryStore();
+  let checkRuns = 0;
+  let diagnoses = 0;
+  const dependencies = {
+    createStore: () => store,
+    modelAdapters: modelAdapters(),
+    runChecks: async ({ checks }) => {
+      checkRuns += 1;
+      const repaired = checkRuns > 1;
+      return {
+        results: checks.map(check => ({
+          check,
+          ok: repaired,
+          summary: repaired ? check + " passed" : check + " found a failing assertion",
+          ...(!repaired && check === "test" ? {
+            diagnostics: {
+              stdout: "Expected 2, received 1",
+              stderr: "AssertionError",
+              truncated: false
+            }
+          } : {})
+        }))
+      };
+    }
+  };
+  const originalDiagnose = dependencies.modelAdapters.diagnoseFailures;
+  dependencies.modelAdapters.diagnoseFailures = async args => {
+    diagnoses += 1;
+    return originalDiagnose(args);
+  };
+
+  const created = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/workspaces", { name: "Integration fixture" }),
+    env: {}, user, authorization: "Bearer test", dependencies
+  });
+  assert.equal(created.status, 200);
+  const { workspace } = await created.json();
+  assert.ok(workspace.workspaceId);
+
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/run", {
+      task: "Change the exported value and verify the project",
+      workspaceId: workspace.workspaceId
+    }),
+    env: {}, user, authorization: "Bearer test", dependencies
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.status, "verified");
+  assert.equal(result.rollbackConfirmed, false);
+  assert.equal(result.checks.every(check => check.ok), true);
+  assert.equal(result.checks.length, 2);
+  assert.equal(checkRuns, 2);
+  assert.equal(diagnoses, 1);
+  assert.deepEqual(result.changedFiles, ["src/index.js"]);
+  assert.match(result.projectArtifact.files[0].content, /value = 3/);
+
+  const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: workspace.workspaceId });
+  assert.match(persisted.files[0].content, /value = 3/);
+  assert.equal(persisted.revision, 2);
+});
+
+test("Nova API rolls the workspace back after all bounded repairs fail", async () => {
+  const store = createMemoryStore();
+  let checkRuns = 0;
+  const dependencies = {
+    createStore: () => store,
+    modelAdapters: modelAdapters({ alwaysFail: true }),
+    runChecks: async ({ checks }) => {
+      checkRuns += 1;
+      return {
+        results: checks.map(check => ({
+          check, ok: false, summary: check + " failed",
+          ...(check === "test" ? {
+            diagnostics: { stdout: "Expected 2, received 1", stderr: "AssertionError", truncated: false }
+          } : {})
+        }))
+      };
+    }
+  };
+
+  const created = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/workspaces", { name: "Rollback fixture" }),
+    env: {}, user, authorization: "Bearer test", dependencies
+  });
+  const { workspace } = await created.json();
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/run", {
+      task: "Change the exported value but tests will keep failing",
+      workspaceId: workspace.workspaceId
+    }),
+    env: {}, user, authorization: "Bearer test", dependencies
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, false);
+  assert.equal(result.status, "checks_failed");
+  assert.equal(result.rollbackConfirmed, true);
+  assert.equal(checkRuns, 4);
+  assert.deepEqual(result.changedFiles, []);
+  assert.ok(result.trace.some(item => item.stage === "rollback" && item.ok));
+
+  const restored = await store.readWorkspace({ ownerId: user.id, workspaceId: workspace.workspaceId });
+  assert.equal(restored.revision, 5);
+  assert.equal(restored.files.length, 1);
+  assert.equal(restored.files[0].content, "export const value = 1;\\n");
+});
