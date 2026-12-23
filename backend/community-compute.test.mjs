@@ -10,7 +10,7 @@ test("calculates worker count from both generation slots and aggregate throughpu
     concurrency: 8,
     successRate: 1,
     aggregateOutputTokensPerSecond: 200,
-    p10PerGenerationTokensPerSecond: 12
+    p10EffectiveOutputTokensPerSecond: 12
   });
 
   assert.equal(plan.eligible, true);
@@ -20,6 +20,7 @@ test("calculates worker count from both generation slots and aggregate throughpu
   assert.equal(plan.requiredWorkers, 157);
   assert.equal(plan.estimatedConcurrentGenerationSlots, 1_256);
   assert.equal(plan.connectedSessionCapacityMeasured, false);
+  assert.equal(plan.streamingCapacityMeasured, false);
 });
 
 test("refuses to size from an unreliable benchmark", () => {
@@ -27,7 +28,7 @@ test("refuses to size from an unreliable benchmark", () => {
     concurrency: 8,
     successRate: 0.98,
     aggregateOutputTokensPerSecond: 500,
-    p10PerGenerationTokensPerSecond: 20
+    p10EffectiveOutputTokensPerSecond: 20
   });
   assert.equal(plan.eligible, false);
   assert.equal(plan.status, "benchmark_reliability_below_threshold");
@@ -38,7 +39,7 @@ test("refuses a worker configuration that misses the per-generation stream targe
     concurrency: 8,
     successRate: 1,
     aggregateOutputTokensPerSecond: 500,
-    p10PerGenerationTokensPerSecond: 9.9
+    p10EffectiveOutputTokensPerSecond: 9.9
   });
   assert.equal(plan.eligible, false);
   assert.equal(plan.status, "per_generation_speed_below_target");
@@ -50,13 +51,13 @@ test("validates capacity inputs and headroom", () => {
     concurrency: 0,
     successRate: 1,
     aggregateOutputTokensPerSecond: 500,
-    p10PerGenerationTokensPerSecond: 12
+    p10EffectiveOutputTokensPerSecond: 12
   }), /concurrency/i);
   assert.throws(() => calculateCapacityPlan({
     concurrency: 8,
     successRate: 1,
     aggregateOutputTokensPerSecond: 500,
-    p10PerGenerationTokensPerSecond: 12
+    p10EffectiveOutputTokensPerSecond: 12
   }, { headroomMultiplier: 0.9 }), /headroom/i);
 });
 
@@ -106,7 +107,7 @@ test("runs a bounded synthetic benchmark and records only token and timing metri
   assert.equal(result.concurrency, 2);
   assert.equal(maximumActive, 2);
   assert.ok(result.aggregateOutputTokensPerSecond > 0);
-  assert.ok(result.p10PerGenerationTokensPerSecond > 0);
+  assert.ok(result.p10EffectiveOutputTokensPerSecond > 0);
   assert.equal("response" in result, false);
   assert.equal(JSON.stringify(result).includes("synthetic response"), false);
 });
