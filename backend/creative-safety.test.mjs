@@ -31,7 +31,7 @@ test("prompt moderation rejects unsafe, ambiguous, and malformed verdicts", asyn
 });
 
 test("prompt moderation fails closed if Nova is not configured", async () => {
-  await assert.rejects(moderateCreativePrompt({}, "A quiet planet"), /Nova inference is not configured/);
+  await assert.rejects(moderateCreativePrompt({}, "A quiet planet"), /Nova creative prompt safety service is not configured/);
 });
 
 test("generated-image review stays disabled until a verified Nova vision safety adapter exists", async () => {
