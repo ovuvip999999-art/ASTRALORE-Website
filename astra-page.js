@@ -999,7 +999,7 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
-  let agentMode = "astra";
+  let agentMode = "nova";
   let novaWorkspaceId = null;
   let novaWorkspaceOwnerId = null;
   const agentModeToggle = document.getElementById("astraAgentModeToggle");
@@ -1014,10 +1014,8 @@
       : "Message ASTRA...";
     if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
   }
-  if (agentModeToggle) agentModeToggle.addEventListener("click", () => {
-    if (busy) return;
-    setAgentMode(agentMode === "nova" ? "astra" : "nova");
-  });
+  // ASTRA is now a single agent-first coding workspace. General assistant
+  // capabilities remain available through registered tools and integrations.
   async function askNova(task, onStage) {
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
