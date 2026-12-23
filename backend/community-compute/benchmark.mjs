@@ -175,7 +175,7 @@ export async function runOpenAiCompatibleBenchmark(options = {}) {
     elapsedSeconds,
     totalOutputTokens,
     aggregateOutputTokensPerSecond: totalOutputTokens / elapsedSeconds,
-    p10PerGenerationTokensPerSecond: percentile(requestSpeeds, 0.10),
+    p10EffectiveOutputTokensPerSecond: percentile(requestSpeeds, 0.10),
     p50LatencySeconds: percentile(latencies, 0.50),
     p95LatencySeconds: percentile(latencies, 0.95),
     samples,
