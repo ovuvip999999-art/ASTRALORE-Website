@@ -26,6 +26,7 @@ on:
       - feature/astra-runr-execution-adapter-preview
       - feature/nova-full-coding-agent-core
       - feature/nova-persistent-workspace-adapters
+      - feature/astra-nova-only-coding-agent
   workflow_dispatch:
 
 permissions:
