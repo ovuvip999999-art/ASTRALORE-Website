@@ -38,5 +38,6 @@ test("Nova migration enforces owner isolation and bounded workspace snapshots", 
   assert.match(sql, /jsonb_array_length\(files\) <= 5000/i);
   assert.match(sql, /pg_column_size\(files\) <= 2600000/i);
   assert.match(sql, /astra_nova_workspace_checkpoints/i);
+  assert.match(sql, /offset 20/i);
   assert.match(sql, /revoke all on table public\.astra_nova_workspaces from anon, authenticated/i);
 });
