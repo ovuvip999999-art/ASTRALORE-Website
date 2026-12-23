@@ -5228,3 +5228,81 @@ body[data-theme="light"] .astra-agent-selector button small { color: #64748b; }
   .astra-agent-selector button { padding: 6px 8px; font-size: 10px; }
   .astra-agent-selector button small { font-size: 7px; }
 }
+
+
+/* Nova's activity timeline stays visible and grows progressively during work. */
+.astra-live-work-panel {
+  position: relative;
+  opacity: 1;
+  transform-origin: top left;
+  animation: nova-work-panel-enter .38s cubic-bezier(.2,.75,.25,1) both;
+  will-change: opacity, transform;
+}
+.astra-live-work-panel > strong,
+.astra-task-timeline > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.astra-live-work-panel > strong::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #79d9a8;
+  box-shadow: 0 0 0 0 rgba(121,217,168,.5);
+  animation: nova-work-live-pulse 1.8s ease-out infinite;
+}
+.astra-live-work-steps li {
+  transition: background-color .24s ease, border-color .24s ease, transform .24s ease;
+  animation: nova-work-step-enter .32s cubic-bezier(.2,.75,.25,1) both;
+}
+.astra-live-work-steps li[data-state="active"] {
+  border-color: rgba(139,175,226,.42);
+  background: rgba(91,137,201,.09);
+}
+.astra-live-work-steps li[data-state="completed"] {
+  border-color: rgba(121,217,168,.2);
+}
+.astra-live-work-steps li[data-state="failed"] {
+  border-color: rgba(255,146,146,.32);
+  background: rgba(255,100,100,.06);
+}
+.astra-live-work-steps li[data-state="active"] > small {
+  animation: nova-work-status-pulse 1.25s ease-in-out infinite alternate;
+}
+.astra-task-timeline {
+  animation: nova-work-panel-settle .32s ease both;
+}
+@keyframes nova-work-panel-enter {
+  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nova-work-step-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes nova-work-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(121,217,168,.45); }
+  75%, 100% { box-shadow: 0 0 0 7px rgba(121,217,168,0); }
+}
+@keyframes nova-work-status-pulse {
+  from { opacity: .62; }
+  to { opacity: 1; }
+}
+@keyframes nova-work-panel-settle {
+  from { opacity: .88; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-live-work-panel,
+  .astra-live-work-steps li,
+  .astra-live-work-steps li[data-state="active"] > small,
+  .astra-live-work-panel > strong::before,
+  .astra-task-timeline {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
