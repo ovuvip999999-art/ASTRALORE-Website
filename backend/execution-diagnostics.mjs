@@ -1,5 +1,5 @@
 const encoder = new TextEncoder();
-export const EXECUTION_DIAGNOSTIC_LIMITS = Object.freeze({ maxStreamBytes: 2800, maxTotalBytes: 6500 });
+export const EXECUTION_DIAGNOSTIC_LIMITS = Object.freeze({ maxStreamBytes: 1400, maxTotalBytes: 2600 });
 function truncateUtf8(value, maxBytes) {
   let output = "", bytes = 0, truncated = false;
   for (const character of value) {
@@ -26,7 +26,9 @@ function sanitizeStream(value) {
 export function normalizeExecutionDiagnostics(value) {
   if (!value || typeof value !== "object" || Array.isArray(value)) return null;
   const stdout = sanitizeStream(value.stdout), stderr = sanitizeStream(value.stderr);
-  if (!stdout.value && !stderr.value && value.truncated !== true) return null;
-  return Object.freeze({ stdout: stdout.value, stderr: stderr.value,
-    truncated: value.truncated === true || stdout.truncated || stderr.truncated });
+  const remainingBytes = Math.max(0, EXECUTION_DIAGNOSTIC_LIMITS.maxTotalBytes - encoder.encode(stdout.value).byteLength);
+  const boundedStderr = truncateUtf8(stderr.value, remainingBytes);
+  if (!stdout.value && !boundedStderr.value && value.truncated !== true) return null;
+  return Object.freeze({ stdout: stdout.value, stderr: boundedStderr.value,
+    truncated: value.truncated === true || stdout.truncated || stderr.truncated || boundedStderr.truncated });
 }
