@@ -4021,6 +4021,7 @@
       let builderHandled = false;
       const useNova = agentMode === "nova";
       if (useNova) {
+        workHeading.textContent = "NOVA IS WORKING";
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
           const workspaceTask = isNovaWorkspaceTask(message);
