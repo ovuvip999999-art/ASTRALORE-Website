@@ -57,6 +57,33 @@ test("Nova honors an explicit model override for the Workers AI binding", async 
   assert.equal(result.response, "Model override works.");
 });
 
+test("an explicitly configured Nova endpoint takes precedence over auxiliary AI bindings", async () => {
+  resetAstraProviderCircuits();
+  let bindingCalled = false;
+  let fetchCalled = false;
+  const env = {
+    ASTRA_NOVA_API_URL: "https://nova.example/v1/chat/completions",
+    ASTRA_NOVA_API_KEY: "test-key",
+    ASTRA_NOVA_MODEL: "test-model",
+    AI: { async run() { bindingCalled = true; return { response: "wrong route" }; } }
+  };
+  const result = await runAstraModel({
+    env,
+    input: { messages: [{ role: "user", content: "Hello Nova" }] },
+    fetchImpl: async (url, init) => {
+      fetchCalled = true;
+      assert.equal(url, env.ASTRA_NOVA_API_URL);
+      assert.equal(init.headers.Authorization, "Bearer test-key");
+      return new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: "External endpoint remains supported." } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+  });
+  assert.equal(fetchCalled, true);
+  assert.equal(bindingCalled, false);
+  assert.equal(result.response, "External endpoint remains supported.");
+});
+
 test("Nova provider status reports a configured binding without spending inference", async () => {
   const env = { AI: { async run() { throw new Error("probe must not call inference"); } } };
   assert.equal(hasAstraModelProvider(env), true);
