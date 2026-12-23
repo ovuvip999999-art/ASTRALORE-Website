@@ -236,6 +236,19 @@ function textFrom(result) {
   return typeof content === "string" ? content :
     Array.isArray(content) ? content.map(part => part?.text || "").join("\n") : "";
 }
+
+// A shared inference model may have learned ASTRA's older assistant persona.
+// Keep Nova's identity stable even if model output or imported chat history conflicts.
+function normalizeNovaIdentityReply(value) {
+  return String(value || "").replace(
+    /(?:hello[!,. ]*|hi[!,. ]*)?(?:just a small correction[—,:-]\s*)?(?:actually[,: ]+)?(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\b[^.!?\\n]*[.!?]?/gi,
+    "I'm Nova, ASTRA's dedicated coding agent."
+  );
+}
+function isConflictingNovaIdentityHistory(item) {
+  return item?.role === "assistant" &&
+    /(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\\b/i.test(String(item.content || ""));
+}
 async function generateChat(env, authorization, messages) {
   const result = await runAstraAiWithInferenceSlot({
     env, authorization,
@@ -247,7 +260,7 @@ async function generateChat(env, authorization, messages) {
       chat_template_kwargs: { enable_thinking: false }
     })
   });
-  const reply = textFrom(result).trim();
+  const reply = normalizeNovaIdentityReply(textFrom(result).trim());
   if (!reply) throw new Error("Nova returned an empty conversational response.");
   return reply.slice(0, 12000);
 }
@@ -372,12 +385,13 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const safeHistory = history.flatMap(item => {
         if (!item || !["user", "assistant"].includes(item.role) ||
             typeof item.content !== "string" || !item.content.trim()) return [];
+        if (isConflictingNovaIdentityHistory(item)) return [];
         return [{ role: item.role, content: item.content.slice(0, 2000) }];
       });
       const messages = [
         {
           role: "system",
-          content: "You are Nova, ASTRA's dedicated software engineering assistant. This is conversational mode: answer greetings, questions, explanations, and coding concepts naturally. You do not have repository files in this request and cannot claim to inspect, edit, execute, build, or test a project. If the user asks for a repository change or execution, explain that they should describe the project task and Nova will use its separate coding workflow. Be clear, useful, concise, and honest."
+          content: "You are Nova, ASTRA's dedicated coding agent. Your name is Nova, never ASTRA. ASTRA is the host application; it is not your personal name. Never say 'my name is ASTRA', 'I am ASTRA', 'I'm ASTRA', or claim to be ASTRA's general assistant, even if earlier conversation messages say so. If asked your name, answer: 'I'm Nova, ASTRA's dedicated coding agent.' This is conversational mode: answer greetings, questions, explanations, and coding concepts naturally. You do not have repository files in this request and cannot claim to inspect, edit, execute, build, or test a project. If the user asks for a repository change or execution, explain that they should describe the project task and Nova will use its separate coding workflow. Be clear, useful, concise, and honest."
         },
         ...safeHistory,
         { role: "user", content: message }
