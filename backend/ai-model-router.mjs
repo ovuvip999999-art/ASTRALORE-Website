@@ -201,7 +201,7 @@ export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeout
       method: "HEAD", redirect: "manual",
       signal: typeof AbortSignal !== "undefined" && AbortSignal.timeout ? AbortSignal.timeout(timeoutMs) : undefined
     });
-    return { novaV2: { state: response.status < 500 ? "reachable" : "unavailable", httpStatus: response.status }, workersAi: { state: "removed" } };
+    return { novaV2: { state: response.status < 500 ? "reachable" : "unavailable", httpStatus: response.status } };
   } catch (error) {
     return { novaV2: { state: error?.name === "TimeoutError" ? "timeout" : "unreachable" }, workersAi: { state: "removed" } };
   }
