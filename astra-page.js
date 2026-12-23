@@ -1000,32 +1000,17 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
-  // Stay in ASTRA until auth bootstrap confirms a signed-in user; the auth-ready
-  // handlers below select Nova automatically for logged-in users.
-  let agentMode = "astra";
+  // Nova is the single assistant and owns every conversation turn.
+  // ASTRA's existing account, storage and service infrastructure remains intact.
+  let agentMode = "nova";
   let novaWorkspaceId = null;
   let novaWorkspaceOwnerId = null;
-  const agentModeSelector = document.getElementById("astraAgentModeSelector");
-  function setAgentMode(mode) {
-    agentMode = mode === "nova" ? "nova" : "astra";
-    agentModeSelector?.querySelectorAll("[data-agent-mode-select]").forEach(button => {
-      const selected = button.dataset.agentModeSelect === agentMode;
-      button.setAttribute("aria-pressed", selected ? "true" : "false");
-      button.disabled = !signedIn;
-    });
-    if (input) input.placeholder = agentMode === "nova"
-      ? "Describe the software task Nova should build, edit or debug…"
-      : "Message ASTRA...";
-    if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
+  function setAgentMode() {
+    agentMode = "nova";
+    if (input) input.placeholder = "Message Nova or describe a coding task…";
+    if (status && !busy) status.textContent = signedIn ? "NOVA · PREVIEW" : "NOVA · SIGN IN REQUIRED";
   }
-  if (agentModeSelector) {
-    agentModeSelector.addEventListener("click", event => {
-      const button = event.target.closest("button[data-agent-mode-select]");
-      if (!button || button.disabled) return;
-      setAgentMode(button.dataset.agentModeSelect);
-      input?.focus();
-    });
-  }
+  setAgentMode();
   function isNovaWorkspaceTask(message) {
     const value = String(message || "").trim();
     if (!value) return false;
@@ -4019,7 +4004,7 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      const useNova = agentMode === "nova";
+      const useNova = true; // Single-pipeline invariant: never fall back to the retired ASTRA assistant.
       if (useNova) {
         workHeading.textContent = "NOVA IS WORKING";
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
