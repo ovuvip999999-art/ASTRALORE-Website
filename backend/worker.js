@@ -1741,11 +1741,12 @@ userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? "You are ASTRA's static-proj
 
                   { role: "user", content: "Create this static project: " + userRequest }
                 ],
-                max_tokens: userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? 4200 : (userRequest.includes("FINAL COMPACT RECOVERY") ? 5000 : 6500), temperature: userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? 0.1 : (userRequest.includes("FINAL COMPACT RECOVERY") ? 0.1 : 0.2), stream: false,
+                max_tokens: userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? 7000 : (userRequest.includes("FINAL COMPACT RECOVERY") ? 5000 : 6500), temperature: userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? 0.1 : (userRequest.includes("FINAL COMPACT RECOVERY") ? 0.1 : 0.2), stream: false,
                 chat_template_kwargs: { enable_thinking: false }
               }, { timeoutMs: 600000 })
             });
-            return extractReply(planned);
+            const reply = extractReply(planned);
+            return reply || planned;
           }
         });
         return json(result, result.ok ? 200 : 422, origin);

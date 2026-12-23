@@ -5,7 +5,12 @@ function fileMap(files) {
 }
 function hasAny(text, patterns) { return patterns.some(pattern => pattern.test(text)); }
 function declaresOperation(js, verbs) {
-  return verbs.some(verb => new RegExp("\\b" + verb + "\\w*\\s*(?:=|\\()", "i").test(js));
+  return verbs.some(verb => {
+    const name = "[\\w$]*" + verb + "[\\w$]*";
+    return new RegExp("\\bfunction\\s+" + name + "\\s*\\(", "i").test(js) ||
+      new RegExp("\\b(?:const|let|var)\\s+" + name + "\\s*=", "i").test(js) ||
+      new RegExp("\\b" + name + "\\s*\\(", "i").test(js);
+  });
 }
 
 function buttonHasClickHandler(js, id) {
@@ -72,15 +77,23 @@ export function auditStaticProjectFunctionality(files, request = "") {
     !interactiveControls || controlEventBinding);
 
   if (requested.add) check("add-operation", "Add operation mutates application data",
-    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/]));
+    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [
+      /\.(?:push|unshift|concat)\s*\(/,
+      /\bset[A-Z]\w*\s*\(/,
+      /\b[A-Za-z_$][\w$]*\s*=\s*\[[\s\S]{0,240}?\.\.\s*[A-Za-z_$]/
+    ]));
   if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
-    declaresOperation(js, ["edit", "update", "modify"]) && hasAny(js, [/\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/]));
+    declaresOperation(js, ["edit", "update", "modify", "save"]) && hasAny(js, [
+      /\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/, /\.find\s*\([^)]*\)\s*;?\s*\w+\s*=/
+    ]));
   if (requested.delete) check("delete-operation", "Delete operation removes a record",
     declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\.splice\s*\(/, /\.filter\s*\(/]));
   if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
     /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
   if (requested.average) check("calculation-operation", "Average is computed from record values",
-    /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
+    /\.(?:reduce|map)\s*\(/.test(js) &&
+    /\b(?:average|avg|mean)[\\w$]*/i.test(html + js) &&
+    /\b(?:marks?|scores?)[\\w$]*/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
     /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
   if (requested.chart) {

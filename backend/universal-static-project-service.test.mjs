@@ -188,3 +188,58 @@ test("normalizes files wrapped in a provider output envelope", async () => {
   assert.equal(result.ok, true);
   assert.equal(result.artifact.files.length, 2);
 });
+
+
+test("retries a malformed targeted JavaScript repair and preserves current source context", async () => {
+  const request = "Build an interactive Student Management Dashboard. Add, edit and delete students, search records, calculate average marks and total students, and display an interactive performance chart.";
+  const html = '<!doctype html><html><head><title>Student Dashboard</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><input id="search-input" aria-label="Search students"><button id="add-student-btn">Add Student</button><button id="edit-student-btn">Edit Student</button><button id="delete-student-btn">Delete Student</button><canvas id="performance-chart"></canvas><output id="avg-marks"></output><output id="total-students"></output></main></body></html>';
+  const css = ":root { --paper: #fffaf2; --ink: #24212a; --accent: #8b3150; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; border-radius: 1.25rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } @media (max-width: 700px) { main { margin: 1rem; } }";
+  const brokenJs = 'document.getElementById("add-student-btn").addEventListener("click", () => alert("Add Student Modal would open here."));';
+  const goodJs = [
+    'let students = [{id:1,name:"A",marks:80}];',
+    'function render(list = students) { const avgMarks = list.reduce((sum, student) => sum + student.marks, 0) / Math.max(1, list.length); document.getElementById("avg-marks").textContent = avgMarks.toFixed(1); document.getElementById("total-students").textContent = students.length; const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); list.forEach((student,index) => ctx.fillRect(index * 20,0,12,student.marks)); }',
+    'function handleAddStudent(student) { students.push(student); render(); }',
+    'function handleEditStudent(id, patch) { const index = students.findIndex(student => student.id === id); if (index >= 0) students[index] = {...students[index], ...patch}; render(); }',
+    'function handleDeleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }',
+    'document.getElementById("add-student-btn").addEventListener("click", () => handleAddStudent({id:2,name:"B",marks:70}));',
+    'document.getElementById("edit-student-btn").addEventListener("click", () => handleEditStudent(1,{marks:90}));',
+    'document.getElementById("delete-student-btn").addEventListener("click", () => handleDeleteStudent(1));',
+    'document.getElementById("search-input").addEventListener("input", event => render(students.filter(student => student.name.toLowerCase().includes(event.target.value.toLowerCase()))));',
+    'render();'
+  ].join("\\n");
+  const originalFiles = [
+    {path:"index.html", content:html},
+    {path:"styles.css", content:css},
+    {path:"app.js", content:brokenJs}
+  ];
+  let call = 0;
+  const repairRequests = [];
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({request: prompt}) => {
+      call++;
+      if (call <= 3) return JSON.stringify({files: originalFiles});
+      repairRequests.push(prompt);
+      if (call === 4) return '{"files":[{"path":"app.js","content":"function broken(){';
+      return { response: JSON.stringify({files:[{path:"app.js",content:goodJs}]}) };
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(call, 5);
+  assert.equal(repairRequests.length, 2);
+  assert.match(repairRequests[0], /Existing JavaScript source/);
+  assert.match(repairRequests[1], /FUNCTIONALITY-ONLY REPAIR RETRY/);
+  assert.equal(result.artifact.files.find(file => file.path === "app.js").content, goodJs);
+});
+
+test("accepts a structured model response envelope containing a top-level file manifest", async () => {
+  const result = await createStaticProjectArtifact({
+    request: "Create a simple static page",
+    generatePlan: async () => ({ response: JSON.stringify({files:[
+      {path:"index.html",content:'<!doctype html><html><head><title>Structured</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Structured response</h1><p>Valid.</p></main></body></html>'},
+      {path:"styles.css",content:":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; border-radius: 1.25rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } @media (max-width: 700px) { main { margin: 1rem; } }"}
+    ]}) })
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.artifact.files.length, 2);
+});

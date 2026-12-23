@@ -102,3 +102,24 @@ test("rejects a decorative canvas with no data-driven drawing", () => {
   const result = auditStaticProjectFunctionality(files, request);
   assert.ok(result.checks.some(item => item.id === "chart-implementation" && !item.passed));
 });
+
+
+test("recognizes camel-case event handlers and immutable collection updates", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><input id="search-input"><canvas id="performance-chart"></canvas><output id="avg-marks"></output><output id="total-students"></output><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: [
+      'let students = [{id:1,name:"A",marks:80}];',
+      'function render(list = students) { const avgMarks = list.reduce((sum, student) => sum + student.marks, 0) / Math.max(1, list.length); document.getElementById("avg-marks").textContent = avgMarks.toFixed(1); document.getElementById("total-students").textContent = students.length; const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); list.forEach((student,index) => ctx.fillRect(index * 20,0,12,student.marks)); }',
+      'function handleAddStudent(student) { students = [...students, student]; render(); }',
+      'const handleEditStudent = (id, patch) => { students = students.map(student => student.id === id ? {...student,...patch} : student); render(); };',
+      'function handleDeleteStudent(id) { students = students.filter(student => student.id !== id); render(); }',
+      'document.getElementById("add-student-btn").addEventListener("click", () => handleAddStudent({id:2,name:"B",marks:70}));',
+      'document.getElementById("edit-student-btn").addEventListener("click", () => handleEditStudent(1,{marks:90}));',
+      'document.getElementById("delete-student-btn").addEventListener("click", () => handleDeleteStudent(1));',
+      'document.getElementById("search-input").addEventListener("input", event => render(students.filter(student => student.name.toLowerCase().includes(event.target.value.toLowerCase()))));'
+    ].join("\\n") }
+  ];
+  const result = auditStaticProjectFunctionality(files,
+    "Build an interactive Student Management Dashboard. Add, edit and delete students, search records, calculate average marks and total students, and display an interactive performance chart.");
+  assert.equal(result.ok, true, result.feedback);
+});
