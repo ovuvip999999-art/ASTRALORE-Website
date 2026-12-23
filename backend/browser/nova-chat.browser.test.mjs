@@ -11,7 +11,7 @@ const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 function fixtureHtml() {
-  return \`<!doctype html><html><head><meta charset="utf-8"></head>
+  return `<!doctype html><html><head><meta charset="utf-8"></head>
 <body data-authenticated="true">
 <form id="astraForm"><textarea id="astraInput" aria-label="Message Nova"></textarea><button type="submit">Send</button></form>
 <div id="astraChat" aria-live="polite"><section id="astraWelcome"></section><div id="astraSuggestions"></div></div>
@@ -33,7 +33,7 @@ window.ASTRASupabase = { auth: {
  async getUser() { return { data: { user: { id: "__USER_ID__" } }, error: null }; }
 } };
 </script>
-<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>\`.replace("__TOKEN__", TOKEN).replace("__USER_ID__", USER_ID);
+<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", TOKEN).replace("__USER_ID__", USER_ID);
 }
 
 async function startFixtureServer() {
