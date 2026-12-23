@@ -3740,14 +3740,14 @@ export default {
               const providerMessage = String(error?.message || error || "Unknown inference error").slice(0, 240);
               const quotaExhausted = /daily free allocation|used up.*\bneurons\b|\bneurons\b.*allocation|quota.*exhausted|reason=daily_free_allocation_exhausted/i.test(providerMessage);
               const capacityUnavailable = /reason=out_of_capacity|capacity temporarily exceeded|out of capacity/i.test(providerMessage);
-              const workersAiProviderFailed = /cloudflare-nova-inference/i.test(providerMessage);
+              const novaProviderFailed = /astra-nova-v2|ASTRA_NOVA_/i.test(providerMessage);
               console.error("ASTRA streamed model generation failed", providerMessage);
               try { await activeModelReader?.cancel(error); } catch {}
               const userError = quotaExhausted
                 ? "Nova inference is temporarily unavailable or rate-limited. No alternate provider or paid service was used."
                 : capacityUnavailable
                   ? "ASTRA's AI provider is temporarily out of capacity. Please retry shortly. No paid provider switch was made."
-                  : workersAiProviderFailed
+                  : novaProviderFailed
                     ? "ASTRA's AI provider returned an error. Your message reached ASTRA, but no response was generated. Please retry shortly."
                     : "ASTRA's AI response timed out or was interrupted. Please retry.";
               try { emit({ type: "error", error: userError }); } catch {}
