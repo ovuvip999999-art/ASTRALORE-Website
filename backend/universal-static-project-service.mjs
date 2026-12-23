@@ -44,7 +44,7 @@ export async function createStaticProjectArtifact({
       let lastSafetyError = "";
       let lastDesignFeedback = "";
       let lastFunctionalityFeedback = "";
-      for (let attempt = 0; attempt < 2; attempt++) {
+      for (let attempt = 0; attempt < 3; attempt++) {
         const plannerRequest = [
           userRequest,
           fileContract,
