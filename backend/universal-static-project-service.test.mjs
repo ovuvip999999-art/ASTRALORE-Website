@@ -86,6 +86,29 @@ test("reports an empty planner step list after all bounded recovery attempts", a
   assert.match(result.error, /no steps returned/);
 });
 
+test("recovers a valid static project on the third compact-prompt attempt", async () => {
+  let calls = 0;
+  const result = await createStaticProjectArtifact({
+    request: "Create a small static website",
+    generatePlan: async ({ request }) => {
+      calls++;
+      if (calls < 3) return JSON.stringify({ steps: [] });
+      assert.match(request, /FINAL COMPACT RECOVERY/);
+      return JSON.stringify({ steps: [
+        { kind: "write_files", files: [
+          { path: "index.html", content: '<!doctype html><html><head><title>Starter</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Starter</h1><p>Welcome to the project.</p></main></body></html>' },
+          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } @media (max-width: 700px) { main { margin: 1rem; } }" }
+        ] },
+        { kind: "build" }, { kind: "test" }
+      ] });
+    }
+  });
+  assert.equal(calls, 3);
+  assert.equal(result.ok, true);
+  assert.equal(result.artifact.files.length, 2);
+  assert.equal(result.verification.artifactReady, true);
+});
+
 test("does not require or accept a connected app registry", async () => {
   const result = await createStaticProjectArtifact({
     request: "Create a page",
