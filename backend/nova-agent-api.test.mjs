@@ -187,6 +187,36 @@ function modelAdapters({ alwaysFail = false } = {}) {
   };
 }
 
+test("Nova coding endpoint streams real lifecycle events before its final result", async () => {
+  const store = createMemoryStore();
+  const workspace = await store.createWorkspace({ ownerId: user.id, name: "SSE fixture" });
+  const request = new Request("https://worker.test/agent/nova/run", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "Accept": "text/event-stream" },
+    body: JSON.stringify({ task: "Update the application value and verify it", workspaceId: workspace.workspaceId })
+  });
+  const response = await handleNovaAgentRequest({
+    request, env: {}, user, authorization: "Bearer test",
+    dependencies: {
+      createStore: () => store,
+      modelAdapters: modelAdapters(),
+      runChecks: async ({ checks }) => ({
+        results: checks.map(check => ({ check, ok: true, summary: check + " passed" }))
+      })
+    }
+  });
+  assert.equal(response.status, 200);
+  assert.match(response.headers.get("content-type"), /text\/event-stream/);
+  const stream = await response.text();
+  assert.match(stream, /event: started/);
+  assert.match(stream, /event: activity/);
+  assert.match(stream, /"stage":"plan"/);
+  assert.match(stream, /"stage":"edit"/);
+  assert.match(stream, /"stage":"verify"/);
+  assert.match(stream, /event: result/);
+  assert.match(stream, /"status":"verified"/);
+});
+
 test("Nova API completes workspace persistence, patching, failed-check diagnosis and repair", async () => {
   const store = createMemoryStore();
   let checkRuns = 0;
