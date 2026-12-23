@@ -123,6 +123,17 @@ test("returns an owner-scoped short-lived download URL for completed output",asy
  assert.equal(data.job.downloadUrl,"https://dev.supabase.co/storage/v1/object/sign/astra-execution-outputs/"+output.path+"?token=short");
 });
 
+test("returns persisted diagnostics only through the authenticated owner-scoped job route",async()=>{
+ let requestedUrl;
+ const jobId="22222222-2222-4222-8222-222222222222";
+ const diagnostics={stdout:"Expected 2, received 1",stderr:"AssertionError",truncated:false};
+ const row={id:jobId,status:"failed",result:{diagnostics},last_error_code:"SANDBOX_FAILED"};
+ const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/"+jobId),env,user,fetchImpl:async(url)=>{requestedUrl=String(url);return json([row]);}});
+ const data=await response.json();
+ assert.equal(response.status,200);
+ assert.match(requestedUrl,/user_id=eq\\./);
+ assert.deepEqual(data.job.result.diagnostics,diagnostics);
+});
 test("returns not-found for another user's job without disclosing it",async()=>{
  const response=await handleAstraExecutionQueueRequest({request:req("/agent/execution-jobs/22222222-2222-4222-8222-222222222222"),env,user,fetchImpl:async()=>json([])});
  assert.equal(response.status,404);
