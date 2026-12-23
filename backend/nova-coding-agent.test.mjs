@@ -21,9 +21,9 @@ function harness(overrides = {}) {
       calls.propose++;
       return { files: [{ path: "src/index.js", content: "export const ready = true;\n" }] };
     },
-    applyPatch: async ({ files }) => {
+    applyPatch: async ({ files, deletions = [] }) => {
       calls.apply++;
-      return { ok: true, changedFiles: files.map(file => file.path) };
+      return { ok: true, changedFiles: [...files.map(file => file.path), ...deletions] };
     },
     runChecks: async () => {
       calls.checks++;
@@ -135,6 +135,37 @@ test("Nova restores the checkpoint when a task is cancelled after editing", asyn
   const result = await agent.run({ task: "Change a file", workspaceId: "workspace_123456", signal: controller.signal });
   assert.equal(result.ok, false);
   assert.equal(result.status, "cancelled");
+  assert.equal(calls.rollback, 1);
+});
+
+
+test("Nova can safely delete project files as part of a multi-file change", async () => {
+  let received;
+  const { agent } = harness({
+    proposePatch: async () => ({
+      files: [{ path: "src/new-feature.js", content: "export {};\n" }],
+      deletions: ["src/obsolete.js"]
+    }),
+    applyPatch: async ({ files, deletions }) => {
+      received = { files, deletions };
+      return { ok: true, changedFiles: [...files.map(file => file.path), ...deletions] };
+    }
+  });
+  const result = await agent.run({ task: "Replace the obsolete module", workspaceId: "workspace_123456" });
+  assert.equal(result.ok, true);
+  assert.deepEqual(received.deletions, ["src/obsolete.js"]);
+  assert.deepEqual(result.changedFiles, ["src/new-feature.js", "src/obsolete.js"]);
+});
+
+test("Nova rejects duplicate verification check names from the trusted runner", async () => {
+  const { agent, calls } = harness({
+    runChecks: async () => ({ results: [
+      { check: "test", ok: true },
+      { check: "test", ok: true }
+    ] })
+  });
+  const result = await agent.run({ task: "Change a file", workspaceId: "workspace_123456" });
+  assert.equal(result.ok, false);
   assert.equal(calls.rollback, 1);
 });
 
