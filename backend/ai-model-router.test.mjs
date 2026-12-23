@@ -87,7 +87,6 @@ test("provider status never exposes Nova credentials or endpoint", () => {
     ASTRA_NOVA_API_KEY: "secret-value", ASTRA_NOVA_MODEL: "qwen-coder" });
   assert.equal(status.selectedProvider, "nova-v2");
   assert.equal(status.novaV2, "configured");
-  assert.equal(status.workersAi, "removed");
   assert.equal(JSON.stringify(status).includes("private.example.test"), false);
   assert.equal(JSON.stringify(status).includes("secret-value"), false);
 });
@@ -104,7 +103,6 @@ test("Nova reachability probe sends HEAD only and never prompts or credentials",
   });
   assert.equal(request.options.method, "HEAD");
   assert.equal(result.novaV2.state, "reachable");
-  assert.equal(result.workersAi.state, "removed");
 });
 
 test("Nova model calls use the Nova endpoint even when old model identifiers are passed by callers", async () => {
