@@ -1,0 +1,179 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { chromium } from "playwright";
+
+const ROOT = resolve(process.cwd());
+const TOKEN = "nova-browser-test-token";
+const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+
+function fixtureHtml() {
+  return \`<!doctype html><html><head><meta charset="utf-8"></head>
+<body data-authenticated="true">
+<form id="astraForm"><textarea id="astraInput" aria-label="Message Nova"></textarea><button type="submit">Send</button></form>
+<div id="astraChat" aria-live="polite"><section id="astraWelcome"></section><div id="astraSuggestions"></div></div>
+<div id="astraStatus" role="status"></div><input id="astraArchiveSearch"><div id="astraArchiveList"></div>
+<script>
+window.ASTRA_API_URL = "https://worker.example";
+const memory = { messages: [] };
+window.ASTRAMemory = {
+ ensureConversation() {},
+ getCurrentMessages() { return memory.messages.slice(); },
+ getCurrentConversationId() { return "nova-browser-conversation"; },
+ saveCurrentMessages(messages) { memory.messages = JSON.parse(JSON.stringify(messages)); return true; },
+ getMemories() { return []; },
+ searchConversations() { return []; },
+ getConversations() { return []; }
+};
+window.ASTRASupabase = { auth: {
+ async getSession() { return { data: { session: { access_token: "__TOKEN__" } }, error: null }; },
+ async getUser() { return { data: { user: { id: "__USER_ID__" } }, error: null }; }
+} };
+</script>
+<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>\`.replace("__TOKEN__", TOKEN).replace("__USER_ID__", USER_ID);
+}
+
+async function startFixtureServer() {
+  const server = createServer(async (request, response) => {
+    const pathname = new URL(request.url, "http://localhost").pathname;
+    if (pathname === "/") {
+      response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
+      response.end(fixtureHtml());
+      return;
+    }
+    if (["/astra-page.js", "/astra-project-preview-runtime.js", "/astra-queue-client.mjs"].includes(pathname)) {
+      const content = await readFile(resolve(ROOT, pathname.slice(1)));
+      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      response.end(content);
+      return;
+    }
+    response.writeHead(404);
+    response.end("Not found");
+  });
+  await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+  const address = server.address();
+  return {
+    url: "http://127.0.0.1:" + address.port,
+    close: () => new Promise((resolveClose, reject) =>
+      server.close(error => error ? reject(error) : resolveClose()))
+  };
+}
+
+function corsHeaders() {
+  return {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "Content-Type, Authorization, Accept"
+  };
+}
+
+test("Nova conversational chat uses the authenticated unified Nova endpoint", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      calls.push({
+        path: new URL(request.url()).pathname,
+        authorization: request.headers()["authorization"],
+        body: request.postDataJSON()
+      });
+      await route.fulfill({
+        status: 200,
+        headers: corsHeaders(),
+        contentType: "application/json",
+        body: JSON.stringify({
+          ok: true,
+          status: "answered",
+          reply: "Nova says hello from the unified chat pipeline.",
+          activity: [],
+          trace: []
+        })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Hello Nova");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText("Nova says hello from the unified chat pipeline.").waitFor({ timeout: 10000 });
+
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].path, "/agent/nova/chat");
+    assert.equal(calls[0].authorization, "Bearer " + TOKEN);
+    assert.equal(calls[0].body.message, "Hello Nova");
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+test("Nova coding tasks stream real activity and a verified final result", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      const path = new URL(request.url()).pathname;
+      const body = request.method() === "POST" ? request.postDataJSON() : {};
+      calls.push({ path, authorization: request.headers()["authorization"], body });
+      if (path === "/agent/nova/workspaces") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, workspace: { workspaceId: WORKSPACE_ID } })
+        });
+        return;
+      }
+      if (path === "/agent/nova/run") {
+        const stream = [
+          'event: started\ndata: {"taskId":"nova-browser-job"}\n\n',
+          'event: activity\ndata: {"stage":"inspect"}\n\n',
+          'event: activity\ndata: {"stage":"edit","files":["src/app.js"]}\n\n',
+          'event: activity\ndata: {"stage":"verify","checks":[{"check":"Unit tests","ok":true}]}\n\n',
+          'event: result\ndata: {"ok":true,"reply":"Nova completed the repository task and verified the changes."}\n\n'
+        ].join("");
+        await route.fulfill({
+          status: 200,
+          headers: { ...corsHeaders(), "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache" },
+          body: stream
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 404,
+        headers: corsHeaders(),
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Unexpected Nova browser-test route: " + path })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Fix the bug in this repository");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText("Nova completed the repository task and verified the changes.").waitFor({ timeout: 10000 });
+
+    assert.deepEqual(calls.map(call => call.path), ["/agent/nova/workspaces", "/agent/nova/run"]);
+    assert.ok(calls.every(call => call.authorization === "Bearer " + TOKEN));
+    assert.equal(calls[1].body.task, "Fix the bug in this repository");
+    assert.equal(calls[1].body.workspaceId, WORKSPACE_ID);
+    await page.getByText("Updating src/app.js").waitFor();
+    await page.getByText("Unit tests passed").waitFor();
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
