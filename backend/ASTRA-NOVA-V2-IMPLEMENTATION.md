@@ -4,13 +4,16 @@ Status: preview-only implementation foundation. No model host, model weights, cr
 
 ## Product decision
 
-ASTRA Nova V2 is Model 2, added alongside Model 1 (Cloudflare Workers AI). It is a provider behind the existing ASTRA assistant, not a replacement assistant and not a rewrite of the application.
+**Nova is a dedicated, full-fledged coding agent—not a general chat bot.** ASTRA remains the general-purpose assistant and retains its existing chat, memory, web research, voice, plugins, and connected-app capabilities.
 
-- Keep Cloudflare Workers AI available and selectable.
-- Keep Supabase as ASTRA's system of record.
-- Keep the existing ASTRA orchestration, system instructions, conversation assembly, web research, memory, tool registry, connected-app permissions, streaming continuation, and response formatting in the application layer.
+The `nova-v2` entry in `backend/ai-model-router.mjs` is an inference-provider adapter, not the Nova product experience. It supplies a model route that the dedicated Nova coding-agent runtime can use. Do not treat the existence of this adapter as evidence that Nova is a general chat assistant or that the coding product is complete.
+
+- Keep ASTRA's general assistant and its existing Workers AI route intact.
+- Build Nova as a separate coding workspace/agent with repository understanding, planning, multi-file editing, trusted build/test execution, debugging, bounded repair, and verified delivery.
+- Keep Supabase as ASTRA's system of record for existing accounts and shared persistence; add Nova-specific project/session state without breaking existing data.
 - Keep model selection provider-neutral. Do not make application data or business logic owned by a model vendor.
 - Do not enable paid services or assume a free hosted GPU is persistent or guaranteed.
+- See `docs/NOVA-FULL-CODING-AGENT.md` for the coding-agent product contract and acceptance gates.
 
 ## Current implementation
 
