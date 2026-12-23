@@ -92,7 +92,7 @@ export async function createStaticProjectArtifact({
           lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
             String(error?.message || error).slice(0, 320) +
             ". Return one write_files step with files, then build and test; no tools.";
-          if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after one automatic manifest repair: " + lastSafetyError);
+          if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
           continue;
         }
         try {
