@@ -3869,7 +3869,7 @@
     typing.appendChild(activityPanel);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
-    // Detailed activity stays internal; the conversation shows only the compact animated dots.
+    // Tool payload details stay internal; the chat shows real Nova work stages.
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
       addWorkStep("context", "Checking conversation context and available tools", "completed");
