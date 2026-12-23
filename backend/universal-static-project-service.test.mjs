@@ -75,7 +75,7 @@ test("normalizes compact top-level file manifests into the static write pipeline
   assert.equal(result.verification.artifactReady, true);
 });
 
-test("reports an empty planner step list after all bounded recovery attempts", async () => {
+test("reports an empty planner step list and identifies the missing file manifest", async () => {
   let calls = 0;
   const result = await createStaticProjectArtifact({
     request: "Create a small static website",
@@ -83,7 +83,9 @@ test("reports an empty planner step list after all bounded recovery attempts", a
   });
   assert.equal(calls, 3);
   assert.equal(result.ok, false);
-  assert.match(result.error, /no steps returned/);
+  assert.match(result.error, /no workflow steps returned/);
+  assert.match(result.error, /source file entries: 0/);
+  assert.match(result.error, /ASTRA creates write\/build\/test stages locally/);
 });
 
 test("recovers a valid static project on the third compact-prompt attempt", async () => {
@@ -172,4 +174,17 @@ test("repairs visually generic CSS and returns a passing design review", async (
   assert.equal(result.ok, true);
   assert.equal(result.qualityReview.ok, true);
   assert.equal(result.qualityReview.score, 100);
+});
+
+
+test("normalizes files wrapped in a provider output envelope", async () => {
+  const result = await createStaticProjectArtifact({
+    request: "Create a simple static page",
+    generatePlan: async () => JSON.stringify({ output: { result: { files: [
+      { path: "index.html", content: '<!doctype html><html><head><title>Wrapped</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Wrapped manifest</h1><p>Works.</p></main></body></html>' },
+      { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; border-radius: 1.25rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } @media (max-width: 700px) { main { margin: 1rem; } }" }
+    ] } } })
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.artifact.files.length, 2);
 });
