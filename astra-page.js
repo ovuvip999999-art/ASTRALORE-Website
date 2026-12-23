@@ -1613,7 +1613,7 @@
     }
     const wrapper = document.createElement("section");
     wrapper.className = "astra-data-chart";
-    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(59,130,246,.34);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(59,130,246,.34);border-radius:14px;background:rgba(37,99,235,.045);color:inherit;overflow:hidden";
     wrapper.setAttribute("role", "group");
     wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
     wrapper.appendChild(svg);
