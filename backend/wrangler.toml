@@ -2,8 +2,6 @@ name = "astralore-astra-api"
 main = "worker.js"
 compatibility_date = "2026-11-25"
 
-[ai]
-binding = "AI"
 
 [vars]
 ASTRA_STORAGE_PROVIDER = "supabase"
@@ -19,8 +17,6 @@ ASTRA_EXECUTION_RUNNER_READY = "false"
 [env.preview]
 name = "astralore-astra-api-preview"
 
-[env.preview.ai]
-binding = "AI"
 
 # This is the canonical dev Supabase project for preview authentication.
 # Only feature/astra-core-ai-memory is allowed to deploy the shared preview Worker.
@@ -34,6 +30,7 @@ ASTRA_VIDEO_ENABLED = "false"
 ASTRA_MODEL_ASSISTED_TOOL_PLANNING = "false"
 ASTRA_EXECUTION_QUEUE_ENABLED = "false"
 ASTRA_EXECUTION_RUNNER_READY = "false"
+ASTRA_MODEL_PROVIDER = "nova-v2"
 
 [env.preview.triggers]
 crons = ["*/1 * * * *"]

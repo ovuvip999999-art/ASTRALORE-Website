@@ -7,6 +7,11 @@ test("disabled natural-language image generation returns offline status and rese
   let fetchCalls = 0;
   globalThis.fetch = async (url) => {
     fetchCalls++;
+    if (String(url) === "https://nova.example/v1/chat/completions") {
+      return new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" }) } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
     if (String(url) === "https://supabase.example/auth/v1/user") {
       return new Response(JSON.stringify({ id: "11111111-1111-4111-8111-111111111111" }), {
         status: 200,
@@ -41,6 +46,9 @@ test("disabled natural-language image generation returns offline status and rese
     const response = await worker.fetch(request, {
       SUPABASE_URL: "https://supabase.example",
       SUPABASE_ANON_KEY: "public-test-key-long-enough",
+      ASTRA_NOVA_API_URL: "https://nova.example/v1/chat/completions",
+      ASTRA_NOVA_API_KEY: "test-nova-key",
+      ASTRA_NOVA_MODEL: "test-coding-model",
       AI: {
         run: async () => ({
           response: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" })
