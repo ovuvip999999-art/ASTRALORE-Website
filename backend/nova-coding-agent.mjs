@@ -34,7 +34,7 @@ function normalizePatch(value) {
   let total = 0;
   const files = sourceFiles.map(file => {
     if (!isRecord(file) || Object.keys(file).some(key => !["path", "content"].includes(key)) ||
-        !safePath(file.path) || typeof file.content !== "string" || file.content.includes("\\0") ||
+        !safePath(file.path) || typeof file.content !== "string" || file.content.includes("\0") ||
         new TextEncoder().encode(file.content).byteLength > MAX_FILE_BYTES) {
       throw new TypeError("The coding agent returned an unsafe or oversized file.");
     }
