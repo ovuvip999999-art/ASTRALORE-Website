@@ -29,7 +29,15 @@ test("browser chat history keeps only user/assistant roles and appends the curre
 test("browser chat history is bounded and strips empty entries", () => {
   const history = Array.from({ length: 20 }, (_, index) => ({ role: "user", content: "message " + index }));
   const messages = buildBrowserChatMessages(history, "current");
-  assert.equal(messages.length, 13);
-  assert.equal(messages[0].content, "message 8");
+  assert.equal(messages.length, 9);
+  assert.equal(messages[0].content, "message 12");
   assert.equal(messages.at(-1).content, "current");
+});
+
+test("browser prompt context stays within the bounded history budget", () => {
+  const history = Array.from({ length: 8 }, (_, index) => ({ role: "user", content: "x".repeat(4000) + index }));
+  const messages = buildBrowserChatMessages(history, "y".repeat(7000));
+  const priorChars = messages.slice(0, -1).reduce((sum, item) => sum + item.content.length, 0);
+  assert.ok(priorChars <= 12000);
+  assert.equal(messages.at(-1).content.length, 6000);
 });
