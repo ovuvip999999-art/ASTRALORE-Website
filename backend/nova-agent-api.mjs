@@ -148,7 +148,7 @@ const IMPORTABLE_EXTENSIONS = new Set([
   ".sh", ".txt", ".xml"
 ]);
 function isImportableRepositoryPath(value) {
-  if (typeof value !== "string" || !value || value.length > 180 || value.startsWith("/") || value.includes("\\\\") || value.includes("\\0")) return false;
+  if (typeof value !== "string" || !value || value.length > 180 || value.startsWith("/") || value.includes("\\") || value.includes("\0")) return false;
   const parts = value.split("/");
   if (parts.some(part => !part || part === "." || part === ".." || part.startsWith("."))) return false;
   if (parts.some(part => ["node_modules", "vendor", "dist", "build", "coverage", ".next"].includes(part.toLowerCase()))) return false;
