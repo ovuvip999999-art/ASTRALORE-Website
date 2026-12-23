@@ -148,7 +148,7 @@ const IMPORTABLE_EXTENSIONS = new Set([
   ".sh", ".txt", ".xml"
 ]);
 function isImportableRepositoryPath(value) {
-  if (typeof value !== "string" || !value || value.length > 180 || value.startsWith("/")) return false;
+  if (typeof value !== "string" || !value || value.length > 180 || value.startsWith("/") || value.includes("\\\\") || value.includes("\\0")) return false;
   const parts = value.split("/");
   if (parts.some(part => !part || part === "." || part === ".." || part.startsWith("."))) return false;
   if (parts.some(part => ["node_modules", "vendor", "dist", "build", "coverage", ".next"].includes(part.toLowerCase()))) return false;
@@ -185,13 +185,21 @@ async function importGitHubRepository({ github, store, ownerId, body, signal }) 
   }
   const candidates = (Array.isArray(repository.filePaths) ? repository.filePaths : [])
     .filter(isImportableRepositoryPath).slice(0, MAX_REPOSITORY_IMPORT_FILES);
-  const readResults = await Promise.all(candidates.map(async path => {
-    try {
-      const file = await github.readFile({ repositoryFullName, path, ref }, signal);
-      if (!file || file.path !== path || typeof file.content !== "string" || file.content.includes("\0")) return null;
-      return { path, content: file.content };
-    } catch { return null; }
-  }));
+  const readResults = new Array(candidates.length);
+  let nextRead = 0;
+  const readWorker = async () => {
+    while (nextRead < candidates.length) {
+      const index = nextRead++;
+      const path = candidates[index];
+      try {
+        const file = await github.readFile({ repositoryFullName, path, ref }, signal);
+        if (file && file.path === path && typeof file.content === "string" && !file.content.includes("\0")) {
+          readResults[index] = { path, content: file.content };
+        } else readResults[index] = null;
+      } catch { readResults[index] = null; }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, candidates.length) }, readWorker));
   const files = [];
   let totalBytes = 0;
   for (const file of readResults) {
