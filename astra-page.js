@@ -1031,7 +1031,7 @@
     const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
     if (!novaWorkspaceId) {
       onStage?.("Creating your private Nova workspace", "active");
-      const created = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/workspaces", {
+      const created = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
         method: "POST", headers, body: JSON.stringify({ name: "Nova coding workspace" }),
         signal: activeRequestController?.signal
       });
@@ -1041,7 +1041,7 @@
       try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
     }
     onStage?.("Inspecting repository workspace and planning the change", "active");
-    const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/run", {
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
       method: "POST", headers,
       body: JSON.stringify({ task, workspaceId: novaWorkspaceId }),
       signal: activeRequestController?.signal
