@@ -82,3 +82,19 @@ body[data-theme="light"] #astraConnectedAppsDialog .astra-auth-actions button {
   .astra-global-back,button,a,[role="button"],input[type="button"],input[type="submit"],input[type="reset"] { transition:none!important; }
   .astra-ui-click-feedback { animation:none!important; }
 }
+/* Back controls belong to opened sub-pages, never the ASTRA home sidebar. */
+#astraSidebar > .astra-global-back { display:none!important; }
+.astra-dialog-back {
+  display:inline-grid!important; place-items:center!important; flex:0 0 36px;
+  width:36px!important; height:36px!important; min-width:36px; min-height:36px;
+  margin:0 12px 0 0!important; padding:0!important;
+  border:1px solid var(--astra-ui-border,#d5dce6)!important;
+  border-radius:10px!important; background:var(--astra-ui-surface,#fff)!important;
+  color:var(--astra-ui-text,#263445)!important; cursor:pointer;
+  transition:transform 180ms ease,background-color 180ms ease,border-color 180ms ease;
+}
+.astra-dialog-back:hover { transform:translateX(-2px); }
+.astra-dialog-back svg { width:18px;height:18px;display:block; }
+body[data-theme="dark"] .astra-dialog-back {
+  background:#252525!important; border-color:#454545!important; color:#ededed!important;
+}
