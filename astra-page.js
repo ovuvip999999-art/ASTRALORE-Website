@@ -1014,8 +1014,19 @@
       : "Message ASTRA...";
     if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
   }
-  // ASTRA is now a single agent-first coding workspace. General assistant
-  // capabilities remain available through registered tools and integrations.
+  // Route explicit changes to an existing repository through Nova. General
+  // conversation and standalone creation continue through ASTRA's existing
+  // assistant and creation pipelines.
+  function isNovaRepositoryCodingRequest(message) {
+    const value = String(message || "").trim();
+    const asksForChange = /\b(?:fix|debug|refactor|implement|modify|edit|update|review|test|run|inspect|analyze|understand|continue|improve|optimize)\b/i.test(value);
+    const namesExistingRepository = /\b(?:my|this|the|existing)\s+(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
+      /\b(?:in|inside|within|from|against)\s+(?:my\s+)?(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
+      /\bgithub\.com\/[\w.-]+\/[\w.-]+/i.test(value);
+    return asksForChange && namesExistingRepository &&
+      !/\b(?:create|start|scaffold)\s+(?:a|an|new)\s+(?:blank|empty|new)?\s*(?:project|repository|repo)\b/i.test(value);
+  }
+
   async function askNova(task, onStage) {
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
@@ -3838,7 +3849,8 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      if (agentMode === "nova") {
+      const useNova = agentMode === "nova" && isNovaRepositoryCodingRequest(message);
+      if (useNova) {
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
           addWorkStep("nova", "Nova coding agent · inspect, plan, edit and verify", "active");
@@ -3849,7 +3861,7 @@
           throw novaError;
         }
       }
-      if (agentMode !== "nova" && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+      if (!useNova && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your HTML website project", "active");
           data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
@@ -3883,7 +3895,7 @@
           throw builderError;
         }
       }
-      const plannedChatAction=builderHandled || agentMode === "nova" ? null : await requestChatAgentPlan(message);
+      const plannedChatAction=builderHandled || useNova ? null : await requestChatAgentPlan(message);
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
       if (builderHandled) { /* project proposal is already in data */ }
       else if(plannedChatAction?.handled) {
