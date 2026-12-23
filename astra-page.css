@@ -5109,3 +5109,46 @@ body[data-theme="light"] .astra-composer textarea {
   background: #ffffff !important;
   border-color: #cbd5e1 !important;
 }
+
+
+/* Issue #237 — comparison / Markdown tables must follow Light Mode surfaces. */
+body[data-theme="light"] .astra-message-content .astra-table-wrap {
+  background:#ffffff!important;
+  border:1px solid #d8e2ef!important;
+  box-shadow:0 4px 16px #263b580b!important;
+  scrollbar-color:#b8c9df #f4f7fb;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap table {
+  background:#ffffff!important;
+  color:#29384a!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap th {
+  background:#eaf2fc!important;
+  color:#203b60!important;
+  border-right:1px solid #d8e3f0!important;
+  border-bottom:1px solid #d8e3f0!important;
+  font-weight:750;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap td {
+  background:#ffffff!important;
+  color:#334155!important;
+  border-right:1px solid #e1e7ef!important;
+  border-bottom:1px solid #e1e7ef!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap tbody tr:nth-child(even) td {
+  background:#f6f9fd!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap tbody tr:hover td {
+  background:#edf4fc!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap td strong,
+body[data-theme="light"] .astra-message-content .astra-table-wrap th strong {
+  color:inherit!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap td:last-child,
+body[data-theme="light"] .astra-message-content .astra-table-wrap th:last-child {
+  border-right:0!important;
+}
+body[data-theme="light"] .astra-message-content .astra-table-wrap tr:last-child td {
+  border-bottom:0!important;
+}
