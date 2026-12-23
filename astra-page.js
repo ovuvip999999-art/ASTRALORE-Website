@@ -2431,11 +2431,12 @@
 
   async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null, onProgress = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
-    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const browserInferenceEnabled = window.ASTRAWebLLM?.isEnabled?.() === true;
+    if (!browserInferenceEnabled && !API_URL) throw new Error("ASTRA's live connection is not configured.");
 
-    // Explicitly enabled WebLLM mode keeps text prompts on the visitor's device.
+    // Explicitly enabled WebLLM mode keeps model inference on the visitor's device.
     // Attachments are not silently forwarded to the hosted API in local mode.
-    if (window.ASTRAWebLLM?.isEnabled?.()) {
+    if (browserInferenceEnabled) {
       if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
       if (!window.ASTRAWebLLM.isSupported()) throw new Error("This browser does not support WebGPU for Nova Browser AI.");
       if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
