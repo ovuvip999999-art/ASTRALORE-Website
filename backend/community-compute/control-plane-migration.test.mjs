@@ -30,7 +30,7 @@ test("inference jobs require consent receipt and reject sensitive payload fields
   assert.match(migration, /consent_receipt_id text not null/i);
   assert.match(migration, /p_consent_receipt_id text/i);
   assert.match(migration, /p_payload \?\| array\['userId','memory','connectedApps','toolCredentials','tools','authorization'\]/i);
-  assert.match(migration, /octet_length\(p_payload::text\) <= 65536/i);
+  assert.match(migration, /octet_length\(p_payload::text\) > 65536/i);
 });
 
 test("claims use row locking and lease-token fencing", () => {
