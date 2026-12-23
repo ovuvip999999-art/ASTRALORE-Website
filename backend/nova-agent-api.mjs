@@ -236,6 +236,22 @@ function textFrom(result) {
   return typeof content === "string" ? content :
     Array.isArray(content) ? content.map(part => part?.text || "").join("\n") : "";
 }
+async function generateChat(env, authorization, messages) {
+  const result = await runAstraAiWithInferenceSlot({
+    env, authorization,
+    run: () => runAstraModelCall(env, MODEL, {
+      messages,
+      max_tokens: 1200,
+      temperature: 0.35,
+      stream: false,
+      chat_template_kwargs: { enable_thinking: false }
+    })
+  });
+  const reply = textFrom(result).trim();
+  if (!reply) throw new Error("Nova returned an empty conversational response.");
+  return reply.slice(0, 12000);
+}
+
 async function generate(env, authorization, system, user, maxTokens = 6000) {
   const result = await runAstraAiWithInferenceSlot({
     env, authorization,
@@ -344,6 +360,35 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
       return workspace ? json({ ok: true, workspace }) : json({ error: "Nova workspace not found." }, 404);
+    }
+    if (path === "/agent/nova/chat" && request.method === "POST") {
+      const body = await readBody(request);
+      ownerContext(user);
+      const message = typeof body.message === "string" ? body.message.trim() : "";
+      if (!message || message.length > 4000) {
+        return json({ error: "Send a message between 1 and 4,000 characters." }, 400);
+      }
+      const history = Array.isArray(body.history) ? body.history.slice(-12) : [];
+      const safeHistory = history.flatMap(item => {
+        if (!item || !["user", "assistant"].includes(item.role) ||
+            typeof item.content !== "string" || !item.content.trim()) return [];
+        return [{ role: item.role, content: item.content.slice(0, 2000) }];
+      });
+      const messages = [
+        {
+          role: "system",
+          content: "You are Nova, ASTRA's dedicated software engineering assistant. This is conversational mode: answer greetings, questions, explanations, and coding concepts naturally. You do not have repository files in this request and cannot claim to inspect, edit, execute, build, or test a project. If the user asks for a repository change or execution, explain that they should describe the project task and Nova will use its separate coding workflow. Be clear, useful, concise, and honest."
+        },
+        ...safeHistory,
+        { role: "user", content: message }
+      ];
+      const reply = typeof dependencies.chatModelAdapter === "function"
+        ? await dependencies.chatModelAdapter({ messages, user, signal: request.signal })
+        : await generateChat(env, authorization, messages);
+      if (typeof reply !== "string" || !reply.trim()) {
+        throw new Error("Nova could not generate a conversational response.");
+      }
+      return json({ ok: true, status: "answered", reply: reply.slice(0, 12000), activity: [], trace: [] });
     }
     if (path === "/agent/nova/run" && request.method === "POST") {
       const body = await readBody(request);
