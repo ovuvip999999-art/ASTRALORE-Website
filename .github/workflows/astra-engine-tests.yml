@@ -20,6 +20,7 @@ on:
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - feature/astra-community-worker-protocol-v2
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
@@ -133,6 +134,47 @@ jobs:
             backend/github-oauth.test.mjs \
             backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
+
+  community-control-plane-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: astra_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:astra_ci_password@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create Supabase-compatible database roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+          do $
+          begin
+            if not exists (select 1 from pg_roles where rolname = 'anon') then execute 'create role anon nologin'; end if;
+            if not exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'create role authenticated nologin'; end if;
+            if not exists (select 1 from pg_roles where rolname = 'service_role') then execute 'create role service_role nologin'; end if;
+          end;
+          $;
+          SQL
+      - name: Apply community control-plane migration to disposable PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261223_astra_community_worker_control_plane.sql
+      - name: Verify privileges, privacy validation, nonce replay, leases and one-time results
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/control-plane-postgres.integration.sql
 
   chat-preview-browser:
     runs-on: ubuntu-latest
