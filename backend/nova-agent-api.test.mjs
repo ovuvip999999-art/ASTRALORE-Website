@@ -54,6 +54,31 @@ test("Nova conversational chat responds without creating a workspace or invoking
   assert.equal(runnerCalls, 0);
 });
 
+test("Nova conversational chat preserves Nova identity when the model repeats ASTRA's persona", async () => {
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", {
+      message: "hello nova",
+      history: [
+        { role: "assistant", content: "Hello! My name is ASTRA, the general assistant." },
+        { role: "user", content: "What is your name?" }
+      ]
+    }),
+    env: { ASTRA_EXECUTION_QUEUE_ENABLED: "false", ASTRA_EXECUTION_RUNNER_READY: "false" },
+    user, authorization: "Bearer test",
+    dependencies: {
+      chatModelAdapter: async ({ messages }) => {
+        assert.equal(messages.some(item => item.role === "assistant" && /my name is ASTRA/i.test(item.content)), false);
+        assert.match(messages[0].content, /Your name is Nova, never ASTRA/);
+        return "Hello! Just a small correction—my name is ASTRA. How can I help?";
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.match(result.reply, /I'm Nova, ASTRA's dedicated coding agent\./);
+  assert.doesNotMatch(result.reply, /my name is ASTRA|I am ASTRA|I'm ASTRA/i);
+});
+
 test("Nova conversational chat rejects empty and oversized messages", async () => {
   const empty = await handleNovaAgentRequest({
     request: requestJson("/agent/nova/chat", { message: "  " }),
