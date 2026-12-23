@@ -63,8 +63,15 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     state.enabled = true;
     try { localStorage.setItem(STORAGE_KEY, "true"); } catch {}
     notify();
-    await loadEngine();
-    return snapshot();
+    try {
+      await loadEngine();
+      return snapshot();
+    } catch (error) {
+      state.enabled = false;
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      notify();
+      throw error;
+    }
   }
   function disable() {
     state.enabled = false;
@@ -115,5 +122,36 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
   }
   try { state.enabled = localStorage.getItem(STORAGE_KEY) === "true"; } catch {}
   window.ASTRAWebLLM = { enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported };
+
+  const toggle = document.getElementById("astraWebllmToggle");
+  const statusNode = document.getElementById("astraWebllmStatus");
+  function syncControls(value = snapshot()) {
+    if (statusNode) {
+      statusNode.textContent = value.loading ? value.progress :
+        value.error ? "Unavailable · " + value.error :
+        value.ready ? "Ready · " + String(value.model || "WebLLM") :
+        value.enabled ? "Enabled · model loads on first message" :
+        isSupported() ? "Available · not enabled" : "WebGPU unavailable in this browser";
+    }
+    if (toggle) {
+      toggle.disabled = !isSupported() && !value.enabled;
+      toggle.textContent = value.loading ? "LOADING BROWSER MODEL…" :
+        value.enabled ? "TURN OFF BROWSER AI" : "ENABLE BROWSER AI";
+    }
+  }
+  toggle?.addEventListener("click", async () => {
+    toggle.disabled = true;
+    try {
+      if (state.enabled) disable();
+      else await enable();
+    } catch (error) {
+      if (statusNode) statusNode.textContent = "Could not enable Browser AI · " + String(error?.message || error).slice(0, 180);
+    } finally {
+      syncControls();
+    }
+  });
+  subscribe(syncControls);
+  window.addEventListener("astra:webllm-status", event => syncControls(event.detail));
+  syncControls();
   notify();
 })();
