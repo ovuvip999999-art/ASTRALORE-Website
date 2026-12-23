@@ -49,11 +49,14 @@ The consent.verified flag is an internal backend contract, not proof that a brow
 
 ## Response handling
 
-The upstream response is passed through in OpenAI-compatible JSON or SSE form. ASTRA's caller must:
-- treat content as untrusted model output;
-- never execute tool calls from this community-only path;
-- sanitize rendered text and apply ASTRA's existing safety/content checks;
-- discard an incomplete stream after an upstream stream error rather than replaying it automatically.
+The adapter preserves the OpenAI-compatible JSON/SSE shape, but it does not blindly pass through worker control data:
+- non-streaming responses containing unexpected tool calls are rejected;
+- streaming frames containing tool calls or upstream error bodies are replaced with a bounded ASTRA error event;
+- the stream ends after that error, and the caller must discard any partial text;
+- malformed or oversized SSE frames are rejected;
+- rendered content remains untrusted and must pass ASTRA's existing safety/content checks.
+
+ASTRA's caller must never execute tool calls from this community-only path and must not automatically replay a stream after output has started.
 
 The adapter does not itself execute ASTRA research, memory retrieval, plugins, connected apps, or any other tools.
 
