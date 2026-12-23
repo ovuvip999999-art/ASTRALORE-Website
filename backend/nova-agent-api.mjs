@@ -216,14 +216,17 @@ async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }
   }
   return { results };
 }
-export async function handleNovaAgentRequest({ request, env, user, authorization }) {
+// Optional dependency overrides are an internal test seam. The Worker route never
+// forwards request data into this object; production always uses the real store,
+ // Nova model adapter, and authenticated isolated execution queue.
+export async function handleNovaAgentRequest({ request, env, user, authorization, dependencies = {} }) {
   const url = new URL(request.url);
   const path = url.pathname;
   try {
     if (path === "/agent/nova/workspaces" && request.method === "POST") {
       const body = await readBody(request);
       const context = ownerContext(user);
-      const store = createStore(env);
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       const workspace = await store.createWorkspace({ ownerId: context.userId, name: body.name || "Nova project" });
       return json({ ok: true, workspace });
     }
@@ -231,7 +234,8 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const context = ownerContext(user);
       const workspaceId = url.searchParams.get("workspaceId") || "";
       if (!/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "A valid workspace ID is required." }, 400);
-      const workspace = await createStore(env).readWorkspace({ ownerId: context.userId, workspaceId });
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
+      const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
       return workspace ? json({ ok: true, workspace }) : json({ error: "Nova workspace not found." }, 404);
     }
     if (path === "/agent/nova/run" && request.method === "POST") {
@@ -239,14 +243,17 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const task = typeof body.task === "string" ? body.task.trim() : "";
       if (!task || task.length > MAX_TASK) return json({ error: "Describe the coding task (maximum 8,000 characters)." }, 400);
       const context = ownerContext(user);
-      const store = createStore(env);
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       let workspaceId = body.workspaceId;
       if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
       if (!workspaceId) workspaceId = (await store.createWorkspace({ ownerId: context.userId })).workspaceId;
+      const modelAdapters = dependencies.modelAdapters || createModelAdapters(env, authorization);
+      const runChecks = dependencies.runChecks ||
+        (args => runIsolatedChecks({ env, user, ...args, store, task }));
       const adapters = createNovaPersistentWorkspaceAdapters({
         store,
-        runner: { runChecks: args => runIsolatedChecks({ env, user, ...args, store, task }) },
-        ...createModelAdapters(env, authorization)
+        runner: { runChecks },
+        ...modelAdapters
       });
       const agent = createNovaCodingAgent(adapters);
       const result = await agent.run({ task, workspaceId, signal: request.signal }, context);
