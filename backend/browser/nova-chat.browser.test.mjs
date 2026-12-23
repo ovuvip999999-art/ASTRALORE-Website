@@ -77,6 +77,8 @@ test("Nova conversational chat uses the authenticated unified Nova endpoint", as
   try {
     const page = await browser.newPage();
     await page.route("https://worker.example/**", async route => {
+    let releaseNovaRun;
+    const novaRunGate = new Promise(resolve => { releaseNovaRun = resolve; });
       const request = route.request();
       if (request.method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: corsHeaders() });
@@ -158,6 +160,7 @@ test("Nova coding tasks stream real activity and a verified final result", async
         return;
       }
       if (path === "/agent/nova/run") {
+        await novaRunGate;
         const stream = [
           'event: started\ndata: {"taskId":"nova-browser-job"}\n\n',
           'event: activity\ndata: {"stage":"inspect"}\n\n',
@@ -182,6 +185,11 @@ test("Nova coding tasks stream real activity and a verified final result", async
     await page.goto(fixture.url);
     await page.locator("#astraInput").fill("Fix the bug in this repository");
     await page.locator("#astraForm button[type='submit']").click();
+    const liveTimeline = page.locator(".astra-live-work-panel");
+    await liveTimeline.waitFor({ state: "visible", timeout: 5000 });
+    assert.equal(await liveTimeline.evaluate(node => node.parentElement?.id), "astraChat");
+    assert.equal(await liveTimeline.evaluate(node => getComputedStyle(node).animationName), "nova-work-panel-enter");
+    releaseNovaRun();
     await page.getByText("Nova completed the repository task and verified the changes.").waitFor({ timeout: 10000 });
 
     assert.deepEqual(calls.map(call => call.path), ["/agent/nova/workspaces", "/agent/nova/run"]);
