@@ -4571,3 +4571,160 @@ body[data-theme="light"] .astra-composer button[type="submit"] {
   background: #eeeeee !important;
   border-color: #dddddd !important;
 }
+
+
+/* ASTRA UI polish: replace violet highlights with blue, while voice mode
+   follows the selected workspace theme and keeps its spectrum warm yellow. */
+.astra-message-content .astra-answer-card {
+  border-color: rgba(59, 130, 246, .58) !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .06),
+              0 0 20px rgba(37, 99, 235, .13),
+              inset 0 0 18px rgba(59, 130, 246, .025) !important;
+}
+.astra-message-content .astra-answer-card::after {
+  box-shadow: 0 0 22px rgba(59, 130, 246, .12) !important;
+}
+.astra-message-content .astra-answer-card-header {
+  border-bottom-color: rgba(59, 130, 246, .22) !important;
+}
+.astra-message-content .astra-answer-card-label,
+.astra-message-content .astra-research-sources > strong,
+.astra-message-content .astra-diagram-heading,
+.astra-message-content .astra-code-language {
+  color: #60a5fa !important;
+}
+.astra-message-content .astra-answer-card-definition,
+.astra-message-content .astra-answer-card-steps {
+  border-left-color: #3b82f6 !important;
+}
+.astra-message-content .astra-answer-quote {
+  border-left-color: #3b82f6 !important;
+  background: rgba(37, 99, 235, .10) !important;
+}
+.astra-message-content .astra-inline-citation {
+  border-color: rgba(96, 165, 250, .55) !important;
+  color: #93c5fd !important;
+  background: rgba(37, 99, 235, .16) !important;
+}
+.astra-message-content .astra-inline-citation:hover {
+  background: rgba(37, 99, 235, .25) !important;
+}
+.astra-message-content .astra-diagram-card {
+  border-color: rgba(59, 130, 246, .42) !important;
+  box-shadow: 0 0 18px rgba(37, 99, 235, .10) !important;
+}
+.astra-message-content .astra-diagram-layer-connector {
+  color: #60a5fa !important;
+  text-shadow: 0 0 10px rgba(59, 130, 246, .25) !important;
+}
+.astra-message-content mark,
+.astra-message-content .highlight,
+.astra-message-content .text-highlight,
+.astra-message-content .search-highlight,
+.astra-message-content .astra-highlight {
+  background: rgba(37, 99, 235, .22) !important;
+  color: inherit !important;
+}
+::selection {
+  background: rgba(37, 99, 235, .38);
+  color: inherit;
+}
+
+/* Dark voice screen uses the same neutral charcoal as ASTRA Dark Mode.
+   Only the live speech spectrum/glow remains yellow. */
+body[data-theme="dark"] .astra-voice-stage,
+body:not([data-theme="light"]) .astra-voice-stage {
+  background: radial-gradient(ellipse at 50% 42%, #292929 0%, #202020 52%, #1b1b1b 100%) !important;
+  color: #f2f2f2 !important;
+}
+body[data-theme="dark"] .astra-voice-stage::before,
+body[data-theme="dark"] .astra-voice-stage::after,
+body:not([data-theme="light"]) .astra-voice-stage::before,
+body:not([data-theme="light"]) .astra-voice-stage::after {
+  border-color: rgba(255, 255, 255, .09) !important;
+}
+body[data-theme="dark"] .astra-voice-stage-brand,
+body:not([data-theme="light"]) .astra-voice-stage-brand {
+  color: #f1f1f1 !important;
+}
+body[data-theme="dark"] .astra-voice-stage-brand span,
+body:not([data-theme="light"]) .astra-voice-stage-brand span {
+  color: #facc15 !important;
+}
+body[data-theme="dark"] .astra-voice-stage-status,
+body:not([data-theme="light"]) .astra-voice-stage-status,
+body[data-theme="dark"] .astra-voice-stage-hint,
+body:not([data-theme="light"]) .astra-voice-stage-hint {
+  color: #bdbdbd !important;
+}
+body[data-theme="dark"] .astra-voice-stage-close,
+body:not([data-theme="light"]) .astra-voice-stage-close,
+body[data-theme="dark"] .astra-voice-presets button,
+body:not([data-theme="light"]) .astra-voice-presets button {
+  color: #e5e5e5 !important;
+  background: rgba(255, 255, 255, .045) !important;
+  border-color: rgba(255, 255, 255, .16) !important;
+  box-shadow: none !important;
+}
+body[data-theme="dark"] .astra-voice-presets button.is-selected,
+body:not([data-theme="light"]) .astra-voice-presets button.is-selected {
+  color: #facc15 !important;
+  background: rgba(250, 204, 21, .09) !important;
+  border-color: rgba(250, 204, 21, .48) !important;
+  box-shadow: 0 0 14px rgba(250, 204, 21, .08) !important;
+}
+.astra-spectrum-bars i {
+  background: linear-gradient(180deg, #fff7ae 0%, #fde047 35%, #facc15 72%, #ca8a04 100%) !important;
+  box-shadow: 0 0 7px rgba(250, 204, 21, .38),
+              0 0 16px rgba(234, 179, 8, .20) !important;
+}
+.astra-spectrum-glow {
+  background: radial-gradient(ellipse, rgba(250, 204, 21, .22),
+              rgba(202, 138, 4, .07) 48%, transparent 75%) !important;
+}
+body[data-theme="light"] .astra-spectrum-bars i {
+  background: linear-gradient(180deg, #fff7ae 0%, #fde047 35%, #facc15 72%, #ca8a04 100%) !important;
+  box-shadow: 0 0 7px rgba(202, 138, 4, .25),
+              0 0 14px rgba(234, 179, 8, .12) !important;
+}
+body[data-theme="light"] .astra-spectrum-glow {
+  background: radial-gradient(ellipse, rgba(250, 204, 21, .18),
+              rgba(202, 138, 4, .05) 48%, transparent 75%) !important;
+}
+
+/* Blue callout treatment stays legible on the light theme too. */
+body[data-theme="light"] .astra-message-content .astra-answer-card {
+  background: #f3f8ff !important;
+  border-color: #bfdbfe !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .035) !important;
+}
+body[data-theme="light"] .astra-message-content .astra-answer-card-header {
+  border-color: #dbeafe !important;
+}
+body[data-theme="light"] .astra-message-content .astra-answer-card-header strong {
+  color: #1e3a5f !important;
+}
+body[data-theme="light"] .astra-message-content .astra-answer-card-label,
+body[data-theme="light"] .astra-message-content .astra-research-sources > strong,
+body[data-theme="light"] .astra-message-content .astra-diagram-heading,
+body[data-theme="light"] .astra-message-content .astra-code-language {
+  color: #2563eb !important;
+}
+body[data-theme="light"] .astra-message-content .astra-answer-quote {
+  background: #eff6ff !important;
+  color: #263b57 !important;
+  border-left-color: #3b82f6 !important;
+}
+body[data-theme="light"] .astra-message-content .astra-inline-citation {
+  color: #1d4ed8 !important;
+  background: #eff6ff !important;
+  border-color: #bfdbfe !important;
+}
+body[data-theme="light"] .astra-message-content mark,
+body[data-theme="light"] .astra-message-content .highlight,
+body[data-theme="light"] .astra-message-content .text-highlight,
+body[data-theme="light"] .astra-message-content .search-highlight,
+body[data-theme="light"] .astra-message-content .astra-highlight {
+  background: #dbeafe !important;
+  color: #1e3a8a !important;
+}
