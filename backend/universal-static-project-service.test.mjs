@@ -67,7 +67,7 @@ test("normalizes compact top-level file manifests into the static write pipeline
     request: "Create a simple HTML file",
     generatePlan: async () => JSON.stringify({ files: [
       { path: "index.html", content: '<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Welcome.</p></main></body></html>' },
-      { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } @media (max-width: 700px) { main { margin: 1rem; } }" }
+      { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; border-radius: 1.25rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } @media (max-width: 700px) { main { margin: 1rem; } }" }
     ], steps: [] })
   });
   assert.equal(result.ok, true);
