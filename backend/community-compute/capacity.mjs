@@ -68,9 +68,9 @@ export function calculateCapacityPlan(benchmark, overrides = {}) {
     benchmark.aggregateOutputTokensPerSecond,
     "benchmark.aggregateOutputTokensPerSecond"
   );
-  const p10PerGenerationTokensPerSecond = positiveNumber(
-    benchmark.p10PerGenerationTokensPerSecond,
-    "benchmark.p10PerGenerationTokensPerSecond"
+  const p10EffectiveOutputTokensPerSecond = positiveNumber(
+    benchmark.p10EffectiveOutputTokensPerSecond,
+    "benchmark.p10EffectiveOutputTokensPerSecond"
   );
   const successRate = Number(benchmark.successRate);
   if (!Number.isFinite(successRate) || successRate < 0 || successRate > 1) {
@@ -92,10 +92,11 @@ export function calculateCapacityPlan(benchmark, overrides = {}) {
     measuredWorker: {
       concurrency: workerConcurrency,
       aggregateOutputTokensPerSecond: aggregateTokensPerSecond,
-      p10PerGenerationTokensPerSecond,
+      p10EffectiveOutputTokensPerSecond,
       successRate
     },
-    connectedSessionCapacityMeasured: false
+    connectedSessionCapacityMeasured: false,
+    streamingCapacityMeasured: false
   };
 
   if (successRate < MIN_SUCCESS_RATE) {
@@ -107,12 +108,12 @@ export function calculateCapacityPlan(benchmark, overrides = {}) {
     };
   }
 
-  if (p10PerGenerationTokensPerSecond < perGenerationTokensPerSecond) {
+  if (p10EffectiveOutputTokensPerSecond < perGenerationTokensPerSecond) {
     return {
       ...base,
       eligible: false,
       status: "per_generation_speed_below_target",
-      reason: "The measured p10 generation speed is below the required per-generation streaming target."
+      reason: "The measured p10 generation speed is below the required per-generation effective response-throughput target."
     };
   }
 
