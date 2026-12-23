@@ -27,6 +27,8 @@ create table if not exists private.astra_nova_credit_reservations (
 );
 create index if not exists astra_nova_credit_reservations_user_day_idx
   on private.astra_nova_credit_reservations(user_id, quota_date, status);
+create index if not exists astra_nova_credit_reservations_created_idx
+  on private.astra_nova_credit_reservations(created_at);
 revoke all on table private.astra_nova_credit_daily from public, anon, authenticated, service_role;
 revoke all on table private.astra_nova_credit_reservations from public, anon, authenticated, service_role;
 
@@ -88,6 +90,10 @@ begin
     raise exception 'Invalid Nova credit reservation' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtext(v_user::text), 20481);
+  delete from private.astra_nova_credit_reservations
+   where user_id = v_user and created_at < clock_timestamp() - interval '30 days';
+  delete from private.astra_nova_credit_daily
+   where user_id = v_user and quota_date < v_today - 90;
   if exists (select 1 from private.astra_nova_credit_reservations r where r.reservation_id = p_reservation_id) then
     raise exception 'Reservation identifier already used' using errcode = '23505';
   end if;
