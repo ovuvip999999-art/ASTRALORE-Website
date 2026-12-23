@@ -3,8 +3,6 @@
 -- This does not enroll public workers or route ASTRA traffic by itself.
 
 create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
-
 create table if not exists private.astra_community_workers (
   worker_id text primary key check (worker_id ~ '^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$'),
   protocol_version integer not null check (protocol_version = 1),
