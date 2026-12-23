@@ -1028,6 +1028,9 @@
   }
 
   async function askNova(task, onStage) {
+    if (window.ASTRAWebLLM?.isEnabled?.()) {
+      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the repository-agent route when hosted inference is configured.");
+    }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
     if (!token) throw new Error("Sign in to use Nova's coding workspace.");
@@ -2428,7 +2431,29 @@
 
   async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null, onProgress = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
-    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const browserInferenceEnabled = window.ASTRAWebLLM?.isEnabled?.() === true;
+    if (!browserInferenceEnabled && !API_URL) throw new Error("ASTRA's live connection is not configured.");
+
+    // Explicitly enabled WebLLM mode keeps model inference on the visitor's device.
+    // Attachments are not silently forwarded to the hosted API in local mode.
+    if (browserInferenceEnabled) {
+      if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
+      if (!window.ASTRAWebLLM.isSupported()) throw new Error("This browser does not support WebGPU for Nova Browser AI.");
+      if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
+      const localResult = await window.ASTRAWebLLM.chat({
+        question,
+        history: history.slice(-13, -1),
+        onToken,
+        signal
+      });
+      if (status) status.textContent = "NOVA · ON-DEVICE · " + String(localResult.model || "WEBLLM").slice(0, 48);
+      return {
+        reply: localResult.reply,
+        provider: localResult.provider,
+        model: localResult.model,
+        localInference: true
+      };
+    }
 
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
