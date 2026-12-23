@@ -182,8 +182,8 @@ async function runLifecycle(exitCode = 0) {
     child.stderr = new PassThrough();
     child.kill = () => {};
     queueMicrotask(() => {
-      child.stdout.write("Build output: all modules parsed\\n");
-      child.stderr.write("Test diagnostic: assertion details\\n");
+      child.stdout.emit("data", Buffer.from("Build output: all modules parsed\\n"));
+      child.stderr.emit("data", Buffer.from("Test diagnostic: assertion details\\n"));
       child.emit("close", exitCode);
     });
     return child;
