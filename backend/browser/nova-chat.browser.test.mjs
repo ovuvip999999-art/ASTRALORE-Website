@@ -190,6 +190,10 @@ test("Nova coding tasks stream real activity and a verified final result", async
     assert.equal(calls[1].body.workspaceId, WORKSPACE_ID);
     await page.getByText("Updating src/app.js").waitFor();
     await page.getByText("Unit tests passed").waitFor();
+    const savedTimeline = page.locator(".astra-task-timeline");
+    await savedTimeline.waitFor({ state: "visible" });
+    assert.match(await savedTimeline.innerText(), /Updating src\/app\.js/);
+    assert.match(await savedTimeline.innerText(), /Unit tests passed/);
   } finally {
     await browser.close();
     await fixture.close();
