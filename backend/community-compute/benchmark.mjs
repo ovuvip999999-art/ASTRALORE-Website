@@ -131,7 +131,7 @@ export async function runOpenAiCompatibleBenchmark(options = {}) {
   if (!model || model.length > 200) throw new TypeError("A model identifier of 1–200 characters is required.");
 
   const concurrency = boundedInteger(options.concurrency, 1, 1, MAX_CONCURRENCY, "concurrency");
-  const requests = boundedInteger(options.requests, Math.max(8, concurrency * 3), concurrency, MAX_REQUESTS, "requests");
+  const requests = boundedInteger(options.requests, Math.min(MAX_REQUESTS, Math.max(8, concurrency * 3)), concurrency, MAX_REQUESTS, "requests");
   const maxTokens = boundedInteger(options.maxTokens, 128, 16, MAX_OUTPUT_TOKENS, "maxTokens");
   const timeoutMs = boundedInteger(options.timeoutMs, 120_000, 1_000, 300_000, "timeoutMs");
   const apiKey = typeof options.apiKey === "string" ? options.apiKey : "";
