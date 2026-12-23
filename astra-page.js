@@ -993,6 +993,7 @@
   let cloudConversation = null;
   let cloudReady = false;
   let cloudInitPromise = null;
+  let cloudOwnerId = null;
   let busy = false;
   let activeRequestController = null;
   let queuedVoiceTranscript = "";
@@ -1025,23 +1026,48 @@
       input?.focus();
     });
   }
+  function isNovaWorkspaceTask(message) {
+    const value = String(message || "").trim();
+    if (!value) return false;
+    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
+    const changeIntent = /\b(build|create|implement|edit|modify|change|update|fix|debug|repair|refactor|add|remove|delete|replace|migrate|upgrade|scaffold|run|execute|compile|test)\b/i.test(value);
+    const explicitProjectBuild = /\b(build|create|scaffold|generate)\b.{0,45}\b(website|web app|application|app|project|repository|codebase)\b/i.test(value);
+    return (softwareTarget && changeIntent) || explicitProjectBuild;
+  }
+
   // The selected agent owns the complete conversation turn. Do not silently
   // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
-  async function askNova(task, onStage) {
+  async function askNova(task, onStage, options = {}) {
     if (window.ASTRAWebLLM?.isEnabled?.()) {
-      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the repository-agent route when hosted inference is configured.");
+      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the hosted Nova route when inference is configured.");
     }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
-    if (!token) throw new Error("Sign in to use Nova's coding workspace.");
+    if (!token) throw new Error("Sign in to use Nova.");
     const userResult = await window.ASTRASupabase.auth.getUser();
     const userId = userResult?.data?.user?.id;
-    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova coding tasks are limited to 8,000 characters.");
+    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova requests are limited to 8,000 characters.");
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
+    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (options.mode === "chat") {
+      onStage?.("Nova conversational mode · no project execution required", "active");
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: task,
+          history: Array.isArray(options.history) ? options.history.slice(-12) : []
+        }),
+        signal: activeRequestController?.signal
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "Nova conversation failed.");
+      onStage?.("Nova response received", "completed");
+      return data;
+    }
     if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
     const storageKey = "astralore.nova.workspace.v1." + userId;
     try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
-    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
     if (!novaWorkspaceId) {
       onStage?.("Creating your private Nova workspace", "active");
       const created = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
@@ -1115,8 +1141,24 @@
       try {
         const user = await window.ASTRACloud.requireUser();
         signedIn = true;
+        if (cloudReady && cloudOwnerId === user.id) {
+          // Supabase emits auth-changed for token refreshes too. Refresh only the
+          // archive list; never clear or replace the conversation currently open.
+          await refreshCloudArchive();
+          return;
+        }
+        if (cloudOwnerId && cloudOwnerId !== user.id) {
+          cloudReady = false;
+          cloudConversation = null;
+          history = [];
+          chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+          if (welcome) welcome.hidden = false;
+        }
+        const preferredConversationId = cloudOwnerId === user.id ? cloudConversation?.id : null;
+        cloudOwnerId = user.id;
         const conversations = await window.ASTRACloud.listConversations();
-        cloudConversation = conversations[0] || await window.ASTRACloud.createConversation("New conversation");
+        cloudConversation = conversations.find(item => item.id === preferredConversationId) ||
+          conversations[0] || await window.ASTRACloud.createConversation("New conversation");
         history = await window.ASTRACloud.loadMessages(cloudConversation.id);
         cloudReady = true;
         chat.querySelectorAll(".astra-message").forEach(message => message.remove());
@@ -3928,8 +3970,14 @@
       if (useNova) {
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
-          addWorkStep("nova", "Nova coding agent · inspect, plan, edit and verify", "active");
-          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state));
+          const workspaceTask = isNovaWorkspaceTask(message);
+          addWorkStep("nova", workspaceTask
+            ? "Nova coding agent · inspect, plan, edit and verify"
+            : "Nova conversation · answer without project execution", "active");
+          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state), {
+            mode: workspaceTask ? "coding" : "chat",
+            history: history.slice(0, -1)
+          });
           builderHandled = true;
         } catch (novaError) {
           addWorkStep("nova", "Nova coding task could not complete", "failed");
@@ -4617,6 +4665,7 @@
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
+      cloudOwnerId = null;
       cloudConversation = null;
       novaWorkspaceId = null;
       novaWorkspaceOwnerId = null;
