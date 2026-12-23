@@ -4881,7 +4881,6 @@ body:not([data-theme="light"]) .astra-message-menu-toggle[aria-expanded="true"] 
 }
 body[data-theme="dark"] .astra-message-action-menu,
 body:not([data-theme="light"]) .astra-message-action-menu {
-  background: rgba( thirty, thirty, thirty, .98) !important;
   background: rgba(30, 30, 30, .98) !important;
   border-color: #484848 !important;
   box-shadow: 0 12px 34px rgba(0,0,0,.42) !important;
