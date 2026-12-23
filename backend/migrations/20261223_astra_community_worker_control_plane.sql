@@ -276,11 +276,15 @@ set search_path = pg_catalog, public, private
 as $$
 declare v_result jsonb;
 begin
-  update private.astra_community_inference_jobs
-     set result = null, state = 'expired', updated_at = clock_timestamp()
+  select result into v_result
+    from private.astra_community_inference_jobs
    where request_id = p_request_id and consent_receipt_id = p_consent_receipt_id
      and state = 'completed' and expires_at > clock_timestamp()
-  returning result into v_result;
+   for update;
+  if not found then return null; end if;
+  update private.astra_community_inference_jobs
+     set result = null, state = 'expired', updated_at = clock_timestamp()
+   where request_id = p_request_id and consent_receipt_id = p_consent_receipt_id;
   return v_result;
 end;
 $$;
