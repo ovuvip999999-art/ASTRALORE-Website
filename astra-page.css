@@ -954,6 +954,47 @@ body[data-theme="light"] .archive-menu .archive-menu-danger { color:#b34360; }
 }
 
 
+/* User message controls sit below the bubble, never over its text. */
+.astra-message-user { padding-bottom:0; }
+.astra-message-user-actions {
+  position:static;
+  display:flex;
+  align-self:flex-end;
+  justify-content:flex-end;
+  width:max-content;
+  max-width:100%;
+  margin:8px 12px 14px 0;
+  gap:6px;
+  opacity:1;
+  transform:none;
+}
+.astra-message-user-actions .astra-message-action {
+  border:1px solid var(--border-color, #777);
+  border-radius:7px;
+  padding:6px 10px;
+  background:var(--surface-secondary, #292929);
+  color:var(--text-primary, #eee);
+  font:10px 'DM Mono',monospace;
+  cursor:pointer;
+}
+.astra-message-user-actions .astra-message-action:hover {
+  background:var(--surface-hover, #383838);
+  border-color:var(--accent-color, #6b9de0);
+}
+body[data-theme="light"] .astra-message-user-actions .astra-message-action {
+  background:#fff;
+  color:#303846;
+  border-color:#cbd3de;
+}
+body[data-theme="light"] .astra-message-user-actions .astra-message-action:hover {
+  background:#f1f5fa;
+  border-color:#6b9de0;
+}
+@media(max-width:560px) {
+  .astra-message-user-actions { margin:7px 9px 12px 0; }
+  .astra-message-user-actions .astra-message-action { padding:7px 10px; font-size:10px; }
+}
+
 /* User-only message actions: reveal on hover/focus; always available on touch. */
 .astra-message-user { position:relative; padding-bottom:48px; }
 .astra-message-actions {
