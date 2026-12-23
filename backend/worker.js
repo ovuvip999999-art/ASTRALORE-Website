@@ -1321,7 +1321,7 @@ export default {
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
-      const response = await handleNovaAgentRequest({ request, env, user, authorization });
+      const response = await handleNovaAgentRequest({ request, env, user, authorization, dependencies: { github: createGitHubToolHandlers(env, user.id) } });
       if (response) {
         const headers = new Headers(response.headers);
         headers.set("Access-Control-Allow-Origin", origin);
