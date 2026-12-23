@@ -76,6 +76,17 @@ test("Nova diagnoses failures and retries within the configured repair bound", a
   assert.equal(calls.rollback, 0);
 });
 
+test("Nova forwards real build diagnostics into its repair diagnosis", async () => {
+  let iteration = 0, received;
+  const { agent } = harness({
+    runChecks: async () => ({ results: [{ check: "typecheck", ok: true }, { check: "test", ok: ++iteration > 1, diagnostics: { stdout: "Expected 2, received 1", stderr: "AssertionError", truncated: false } }] }),
+    diagnoseFailures: async ({ failedChecks }) => { received = failedChecks[0].diagnostics; return ["The test expected the wrong value."]; }
+  });
+  const result = await agent.run({ task: "Fix the failing tests", workspaceId: "workspace_123456" });
+  assert.equal(result.ok, true);
+  assert.deepEqual(received, { stdout: "Expected 2, received 1", stderr: "AssertionError", truncated: false });
+});
+
 test("Nova rolls back when bounded repair attempts cannot pass checks", async () => {
   const { agent, calls } = harness({
     runChecks: async () => ({ results: [
