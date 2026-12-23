@@ -5,6 +5,7 @@ import {
   createCommunityInferenceLease,
   isCommunityWorkerEligible,
   normalizeCommunityWorkerAnnouncement,
+  rankCommunityWorkerCandidates,
   signCommunityWorkerMessage,
   validateControllerBenchmark,
   verifyCommunityWorkerMessage
@@ -147,6 +148,51 @@ test("only operator-approved, freshly heartbeating, benchmark-verified workers a
   assert.equal(isCommunityWorkerEligible({ ...worker, operatorApproved: false }, { nowMs: NOW, modelId: MODEL }), false);
   assert.equal(isCommunityWorkerEligible({ ...worker, heartbeatAt: NOW - 60_000 }, { nowMs: NOW, modelId: MODEL }), false);
   assert.equal(isCommunityWorkerEligible(worker, { nowMs: NOW, modelId: MODEL, activeLeases: 4 }), false);
+});
+
+test("ranks only eligible workers by load and measured throughput", () => {
+  const leastLoaded = {
+    ...verifiedWorker(),
+    workerId: "worker-abcdefgh",
+    heartbeatAt: NOW
+  };
+  const busier = {
+    ...verifiedWorker(),
+    workerId: "worker-bcdefghi",
+    heartbeatAt: NOW
+  };
+  const unapproved = {
+    ...verifiedWorker(),
+    workerId: "worker-cdefghij",
+    operatorApproved: false
+  };
+  const stale = {
+    ...verifiedWorker(),
+    workerId: "worker-defghijk",
+    heartbeatAt: NOW - 60_000
+  };
+
+  const ranked = rankCommunityWorkerCandidates(
+    [busier, unapproved, stale, leastLoaded],
+    {
+      modelId: MODEL,
+      nowMs: NOW,
+      activeLeaseCounts: {
+        [leastLoaded.workerId]: 0,
+        [busier.workerId]: 2
+      }
+    }
+  );
+
+  assert.deepEqual(ranked.map(worker => worker.workerId), [
+    leastLoaded.workerId,
+    busier.workerId
+  ]);
+  assert.equal(ranked[0].availableSlots, 4);
+  assert.equal(ranked[1].availableSlots, 2);
+  assert.equal(ranked.some(worker => worker.workerId === unapproved.workerId), false);
+  assert.equal(ranked.some(worker => worker.workerId === stale.workerId), false);
+  assert.equal(rankCommunityWorkerCandidates([leastLoaded], { modelId: MODEL, nowMs: NOW, limit: 1 }).length, 1);
 });
 
 test("leases require explicit per-request community consent and expose only a minimal payload", () => {
