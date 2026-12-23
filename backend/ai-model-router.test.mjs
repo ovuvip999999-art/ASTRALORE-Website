@@ -79,7 +79,7 @@ test("Nova task profiles select the correct model", () => {
   assert.equal(selectAstraNovaModelForTask(env, { task: "coding" }), "coder");
   assert.equal(selectAstraNovaModelForTask(env, { task: "research" }), "research");
   assert.equal(selectAstraModelForTask(env, { task: "reasoning" }), "reason");
-  assert.equal(classifyAstraModelTask({ messages }), { task: "coding", complexity: "high" });
+  assert.deepEqual(classifyAstraModelTask({ messages }), { task: "coding", complexity: "high" });
 });
 
 test("provider status never exposes Nova credentials or endpoint", () => {
