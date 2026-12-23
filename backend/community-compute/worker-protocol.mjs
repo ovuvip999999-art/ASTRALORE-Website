@@ -190,6 +190,46 @@ export function isCommunityWorkerEligible(worker, options = {}) {
     activeLeases < Math.min(maxConcurrency, benchmarkConcurrency);
 }
 
+/**
+ * Rank fresh, approved and benchmark-verified workers for a scheduler to claim.
+ * This is a read-only candidate view, not an atomic lease reservation. The
+ * durable scheduler must still claim a slot transactionally before dispatch.
+ */
+export function rankCommunityWorkerCandidates(workers, options = {}) {
+  if (!Array.isArray(workers)) throw new TypeError("workers must be an array.");
+  const modelId = boundedString(options.modelId, "modelId", 160);
+  const nowMs = Number(options.nowMs ?? Date.now());
+  const activeLeaseCounts = isRecord(options.activeLeaseCounts) ? options.activeLeaseCounts : {};
+  const limit = boundedInteger(options.limit ?? 16, "limit", 1, 100);
+  const candidates = [];
+
+  for (const worker of workers) {
+    const activeLeases = Number(activeLeaseCounts[worker?.workerId] ?? 0);
+    if (!isCommunityWorkerEligible(worker, { nowMs, modelId, activeLeases })) continue;
+    const benchmark = worker.benchmarks[modelId];
+    const capacity = Math.min(worker.capabilities.maxConcurrency, benchmark.concurrency);
+    candidates.push({
+      workerId: worker.workerId,
+      modelId,
+      modelRevision: benchmark.modelRevision,
+      activeLeases,
+      availableSlots: capacity - activeLeases,
+      concurrency: capacity,
+      loadRatio: activeLeases / capacity,
+      p10EffectiveOutputTokensPerSecond: benchmark.p10EffectiveOutputTokensPerSecond,
+      aggregateOutputTokensPerSecond: benchmark.aggregateOutputTokensPerSecond
+    });
+  }
+
+  candidates.sort((left, right) =>
+    left.loadRatio - right.loadRatio ||
+    right.p10EffectiveOutputTokensPerSecond - left.p10EffectiveOutputTokensPerSecond ||
+    right.aggregateOutputTokensPerSecond - left.aggregateOutputTokensPerSecond ||
+    left.workerId.localeCompare(right.workerId)
+  );
+  return candidates.slice(0, limit);
+}
+
 function normalizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length === 0 ||
       messages.length > ASTRA_COMMUNITY_WORKER_LIMITS.maxMessages) {
