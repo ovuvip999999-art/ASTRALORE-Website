@@ -1024,10 +1024,10 @@
   // Generate and validate their source through the static-project lane instead.
   function isStandaloneHtmlFileRequest(message) {
     const value = String(message || "").trim();
-    const asksToCreate = /\\b(?:create|make|generate|write|build)\\b/i.test(value);
-    const asksForHtmlFile = /\\b(?:html|htm)\\s+(?:file|page|document)\\b/i.test(value) ||
-      /\\b(?:file|page|document)\\s+(?:in|using|with)\\s+html\\b/i.test(value);
-    const repositoryTask = /\\b(?:repository|repo|codebase|workspace|pull request|branch)\\b/i.test(value);
+    const asksToCreate = /\b(?:create|make|generate|write|build)\b/i.test(value);
+    const asksForHtmlFile = /\b(?:html|htm)\s+(?:file|page|document)\b/i.test(value) ||
+      /\b(?:file|page|document)\s+(?:in|using|with)\s+html\b/i.test(value);
+    const repositoryTask = /\b(?:repository|repo|codebase|workspace|pull request|branch)\b/i.test(value);
     return asksToCreate && asksForHtmlFile && !repositoryTask;
   }
 
