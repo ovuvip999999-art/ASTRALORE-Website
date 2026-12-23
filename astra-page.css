@@ -3835,3 +3835,77 @@ dialog::backdrop { background:#000a; backdrop-filter:blur(5px); }
  .astra-message { max-width:96%!important; padding:15px!important; }
 }
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; transition:none!important; animation:none!important; } }
+
+/* Workspace refinement */
+:root{--astra-logo-core:#1c1c1c}
+.astra-brand-mark{display:grid!important;place-items:center;width:32px!important;height:32px!important;border-radius:10px!important;background:#ececec!important;color:#191919!important}
+.astra-brand-mark svg{width:24px;height:24px}
+body[data-theme="light"]{--astra-logo-core:#191919;color-scheme:light;--ui-bg:#f6f6f6;--ui-panel:#fff;--ui-panel-2:#f0f0f0;--ui-panel-3:#e9e9e9;--ui-border:#dedede;--ui-text:#202020}
+body[data-theme="dark"]{--astra-logo-core:#242424}
+.astra-sidebar{transition:width .22s ease,min-width .22s ease,flex-basis .22s ease,padding .22s ease!important}
+.astra-menu-toggle{display:inline-flex!important;align-items:center;justify-content:center;width:34px;min-width:34px;height:34px;padding:0!important;border:1px solid #3b3b3b!important;border-radius:8px!important;background:transparent!important;color:#aaa!important;font-size:25px!important;line-height:1}
+.sidebar-toggle-glyph{display:block;transition:transform .2s ease;font:300 27px Arial,sans-serif;line-height:1}
+body.astra-sidebar-collapsed .astra-sidebar{width:0!important;min-width:0!important;max-width:0!important;flex-basis:0!important;padding-left:0!important;padding-right:0!important;border:0!important;overflow:hidden!important}
+body.astra-sidebar-collapsed .astra-main{width:100%!important}
+body.astra-sidebar-collapsed .sidebar-toggle-glyph{transform:rotate(180deg)}
+.sidebar-settings-trigger{display:flex;align-items:center;gap:10px;width:100%;min-height:42px;margin-top:auto;padding:10px 11px;border:1px solid #363636;border-radius:9px;background:transparent;color:#ccc;text-align:left;font-size:12px}
+.sidebar-settings-trigger:hover{background:#292929;color:#fff;border-color:#555}
+.sidebar-settings-trigger kbd{margin-left:auto;color:#777;font-size:9px}
+.sidebar-bottom{margin-top:12px!important}
+.astra-message{box-shadow:none!important}
+.astra-message-bot{max-width:min(92%,940px)!important;margin:20px auto 20px 0!important;padding:2px 0 8px!important;border:0!important;background:transparent!important;border-radius:0!important}
+.astra-message-bot .astra-message-label{display:none!important}
+.astra-message-bot .astra-message-content{font-size:15px;line-height:1.8}
+.astra-message-user{max-width:min(82%,780px)!important;padding:13px 17px!important;border:1px solid #393939!important;border-radius:15px!important;background:#252525!important}
+.astra-message-loading{display:flex!important;align-items:center;min-height:30px;width:max-content;margin:12px 0!important;padding:4px 0!important;background:transparent!important;border:0!important}
+.astra-message-loading .astra-message-label,.astra-message-loading .astra-message-content{display:none!important}
+.astra-thinking-dots{display:flex;align-items:center;gap:5px;height:22px}
+.astra-thinking-dots span{width:6px;height:6px;border-radius:50%;background:#aaa;animation:astra-dot-morph 1.05s ease-in-out infinite}
+.astra-thinking-dots span:nth-child(2){animation-delay:.14s}.astra-thinking-dots span:nth-child(3){animation-delay:.28s}
+@keyframes astra-dot-morph{0%,60%,100%{transform:translateY(0) scale(.72);opacity:.48;border-radius:50%}30%{transform:translateY(-5px) scale(1);opacity:1;border-radius:2px}}
+.astra-live-work-panel{display:none!important}
+.astra-settings-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0!important;border-radius:0!important;background:#171717!important;color:#eee!important}
+.astra-settings-dialog[open]{display:flex;flex-direction:column}
+.settings-page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:34px max(28px,calc((100vw - 1160px)/2));border-bottom:1px solid #333}
+.settings-eyebrow{color:#929292;font-size:10px;font-weight:700;letter-spacing:.12em}
+.settings-page-header h2{margin:8px 0 5px;font-size:27px;letter-spacing:-.8px}
+.settings-page-header p,.settings-page-content>section>p{margin:0;color:#999;font-size:13px;line-height:1.7}
+.settings-close{width:38px;height:38px;border:1px solid #414141;border-radius:9px;background:#242424;color:#eee;font-size:23px}
+.settings-page-grid{display:grid;grid-template-columns:280px minmax(0,760px);gap:56px;width:min(1160px,calc(100% - 56px));margin:36px auto;flex:1;min-height:0}
+.settings-page-nav{display:flex;flex-direction:column;gap:5px;padding-right:22px;border-right:1px solid #333}
+.settings-nav-item{display:flex;align-items:center;gap:13px;width:100%;padding:12px;border:1px solid transparent;border-radius:9px;background:transparent;color:#bbb;text-align:left}
+.settings-nav-item>span:first-child{width:22px;color:#999;font-size:17px;text-align:center}
+.settings-nav-item b,.settings-nav-item small{display:block}.settings-nav-item b{font-size:12px;font-weight:600}.settings-nav-item small{margin-top:4px;color:#777;font-size:10px}
+.settings-nav-item:hover,.settings-nav-item.is-active{border-color:#3b3b3b;background:#242424;color:#fff}
+.settings-page-content{min-width:0;padding:6px 0 40px}.settings-subpage{display:none}.settings-subpage.is-active{display:block}
+.settings-page-content h3{margin:10px 0 8px;font-size:23px;letter-spacing:-.5px}
+.settings-theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.settings-theme-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px;border:1px solid #393939;border-radius:12px;background:#202020;color:#eee;text-align:left}
+.settings-theme-card[aria-pressed=true]{border-color:#8b83a8;box-shadow:0 0 0 1px #8b83a8}
+.settings-theme-card b{font-size:13px}.settings-theme-card small{color:#999;font-size:10px}
+.theme-preview{display:flex;gap:5px;width:100%;height:90px;padding:10px;border-radius:7px}
+.theme-preview i{display:block;width:22%;height:100%;border-radius:4px}
+.theme-preview-light{background:#f2f2f2}.theme-preview-light i:first-child{background:#ddd}.theme-preview-light i:nth-child(2){background:#fff}.theme-preview-light i:nth-child(3){background:#d5d5d5}
+.theme-preview-dark{background:#171717}.theme-preview-dark i:first-child{background:#252525}.theme-preview-dark i:nth-child(2){background:#333}.theme-preview-dark i:nth-child(3){background:#202020}
+.neural-status-row{display:flex;justify-content:space-between;gap:20px;padding:16px 0;border-bottom:1px solid #333;color:#bbb;font-size:12px}.neural-status-row b{color:#d6b98a;font-size:11px}
+.settings-footnote{margin-top:20px!important;color:#888!important;font-size:11px!important}.settings-hidden-actions{display:none!important}
+body[data-theme="light"] .astra-app,body[data-theme="light"] .astra-main{background:#f6f6f6!important;color:#202020!important}
+body[data-theme="light"] .astra-sidebar,body[data-theme="light"] .topbar{background:#fff!important;border-color:#e3e3e3!important}
+body[data-theme="light"] .astra-logo,body[data-theme="light"] .topbar h1,body[data-theme="light"] .welcome-screen h2,body[data-theme="light"] .astra-message-content{color:#222!important}
+body[data-theme="light"] .astra-brand-mark{background:#191919!important;color:#fff!important}
+body[data-theme="light"] .topbar h1 span,body[data-theme="light"] .welcome-screen>p{color:#666!important}
+body[data-theme="light"] .sidebar-item,body[data-theme="light"] .sidebar-item span{color:#555!important}
+body[data-theme="light"] .sidebar-item:hover,body[data-theme="light"] .sidebar-item.active{background:#f0f0f0!important;color:#111!important}
+body[data-theme="light"] .new-chat-button,body[data-theme="light"] .sidebar-settings-trigger,body[data-theme="light"] .archive-search,body[data-theme="light"] .astra-composer{background:#fff!important;color:#222!important;border-color:#ddd!important}
+body[data-theme="light"] .astra-message-user{background:#ededed!important;border-color:#ddd!important;color:#222!important}
+body[data-theme="light"] .astra-composer textarea{color:#222!important}
+body[data-theme="light"] .astra-composer button{background:#eee!important;color:#222!important;border-color:#ddd!important}
+body[data-theme="light"] .astra-composer button[type=submit]{background:#222!important;color:#fff!important}
+body[data-theme="light"] .astra-settings-dialog{background:#f7f7f7!important;color:#222!important}
+body[data-theme="light"] .settings-page-header,body[data-theme="light"] .settings-page-nav{border-color:#ddd!important}
+body[data-theme="light"] .settings-nav-item{color:#555!important}
+body[data-theme="light"] .settings-nav-item:hover,body[data-theme="light"] .settings-nav-item.is-active{background:#eaeaea!important;border-color:#ddd!important;color:#111!important}
+body[data-theme="light"] .settings-page-content>section>p,body[data-theme="light"] .settings-page-header p{color:#666!important}
+body[data-theme="light"] .settings-theme-card{background:#fff!important;color:#222!important;border-color:#ddd!important}
+body[data-theme="light"] .astra-memory-dialog,body[data-theme="light"] .astra-all-conversations-dialog{background:#fff!important;color:#222!important;border-color:#ddd!important}
+@media(max-width:760px){.settings-page-header{padding:22px 18px}.settings-page-grid{display:flex;flex-direction:column;gap:24px;width:calc(100% - 36px);margin:20px auto;overflow:auto}.settings-page-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 0 18px;border-right:0;border-bottom:1px solid #333}.settings-nav-item{padding:9px 7px;gap:7px}.settings-nav-item small{display:none}.settings-theme-options{grid-template-columns:1fr}body.astra-sidebar-collapsed .astra-sidebar{display:none!important}}
