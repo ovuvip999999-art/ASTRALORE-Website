@@ -178,7 +178,7 @@ test("leases require explicit per-request community consent and expose only a mi
   assert.equal(JSON.stringify(lease).includes("private-mail"), false);
 });
 
-test("rejects missing consent and arbitrary message fields", () => {
+test("requires consent and strips arbitrary message fields before dispatch", () => {
   const worker = verifiedWorker();
   const base = {
     worker,
@@ -189,10 +189,12 @@ test("rejects missing consent and arbitrary message fields", () => {
     consent: { granted: true, scope: "community-inference", receiptId: "receipt-12345678" }
   };
   assert.throws(() => createCommunityInferenceLease({ ...base, consent: { granted: false } }, { nowMs: NOW }), /CONSENT_REQUIRED/);
-  assert.throws(() => createCommunityInferenceLease({
+  const lease = createCommunityInferenceLease({
     ...base,
-    messages: [{ role: "assistant", content: "hello", tool_calls: [{ id: "tool" }] }]
-  }, { nowMs: NOW }), /content/i);
+    messages: [{ role: "assistant", content: "hello", tool_calls: [{ id: "tool" }], privateField: "must-not-cross-boundary" }]
+  }, { nowMs: NOW });
+  assert.deepEqual(lease.messages, [{ role: "assistant", content: "hello" }]);
+  assert.equal(JSON.stringify(lease).includes("must-not-cross-boundary"), false);
 });
 
 test("HMAC messages reject tampering, expiry and replayed nonces", async () => {
