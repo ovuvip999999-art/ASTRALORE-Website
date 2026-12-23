@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   AI_HORDE_COMMUNITY_LIMITS,
+  getAiHordeModelCatalogue,
   createAiHordeChatCompletion
 } from "./ai-horde-adapter.mjs";
 
@@ -34,6 +35,47 @@ function input(overrides = {}) {
     ...overrides
   };
 }
+
+test("returns only online models with bounded, normalized capacity metadata", async () => {
+  const fetchImpl = async (url, init) => {
+    assert.equal(url, "https://oai.aihorde.net/v1/models");
+    assert.equal(init.headers.Authorization, "Bearer 0000000000");
+    return new Response(JSON.stringify({
+      data: [
+        {
+          id: "Qwen/Qwen3.8-Flash-Next",
+          context_length: 65536,
+          architecture: { input_modalities: ["text", "image", "audio"] },
+          top_provider: { max_completion_tokens: 3584 },
+          supported_parameters: ["max_tokens", "temperature", 123],
+          x_horde: { workers: 1, queued: 3584 }
+        },
+        {
+          id: "Qwen/Qwen3.8-27B",
+          x_horde: { workers: 0, queued: 0 }
+        },
+        {
+          id: "GPT-OSS-20B",
+          context_length: 8192,
+          top_provider: { max_completion_tokens: 1024 },
+          x_horde: { workers: 3, queued: 12 }
+        },
+        { id: null, x_horde: { workers: 5, queued: 0 } }
+      ]
+    }), { status: 200 });
+  };
+
+  const catalogue = await getAiHordeModelCatalogue({ fetchImpl });
+  assert.deepEqual(catalogue.map(model => model.id), [
+    "GPT-OSS-20B",
+    "Qwen/Qwen3.8-Flash-Next"
+  ]);
+  assert.equal(catalogue[0].onlineWorkers, 3);
+  assert.equal(catalogue[0].queuedTokens, 12);
+  assert.equal(catalogue[1].contextLength, 65536);
+  assert.deepEqual(catalogue[1].inputModalities, ["text", "image"]);
+  assert.deepEqual(catalogue[1].supportedParameters, ["max_tokens", "temperature"]);
+});
 
 test("requires verified explicit consent before any network request", async () => {
   let calls = 0;
