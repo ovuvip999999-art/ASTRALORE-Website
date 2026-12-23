@@ -19,8 +19,8 @@ function safePath(value) {
     !FORBIDDEN_SEGMENTS.has(part.toLowerCase()) && !part.startsWith(".env"));
 }
 function normalizePatch(value) {
-  if (!isRecord(value) || !Array.isArray(value.files) ||
-      value.files.length < 1 || value.files.length > MAX_CHANGED_FILES) {
+  if (!isRecord(value) || Object.keys(value).some(key => key !== "files") ||
+      !Array.isArray(value.files) || value.files.length < 1 || value.files.length > MAX_CHANGED_FILES) {
     throw new TypeError("The coding agent returned an invalid file patch.");
   }
   const seen = new Set();
@@ -152,6 +152,7 @@ export function createNovaCodingAgent({
           const checkResult = await runChecks({
             workspaceId, checks: plan.checks, context, signal
           });
+          if (signal?.aborted) throw Object.assign(new Error("Cancelled"), { code: "CANCELLED" });
           if (!isRecord(checkResult) || !Array.isArray(checkResult.results) ||
               checkResult.results.length !== plan.checks.length ||
               checkResult.results.some(item => !isRecord(item) ||
