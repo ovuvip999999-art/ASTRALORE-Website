@@ -15,6 +15,11 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     const target = String(url);
     calls.push({ url: target, options });
 
+    if (target === "https://nova.example/v1/chat/completions") {
+      return new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" }) } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
     if (target === "https://supabase.example/auth/v1/user") {
       return new Response(JSON.stringify({ id: USER_ID }), { status: 200 });
     }
@@ -53,6 +58,9 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
   const env = {
     SUPABASE_URL: "https://supabase.example",
     SUPABASE_ANON_KEY: "public-test-anon-key",
+    ASTRA_NOVA_API_URL: "https://nova.example/v1/chat/completions",
+    ASTRA_NOVA_API_KEY: "test-nova-key",
+    ASTRA_NOVA_MODEL: "test-coding-model",
     SUPABASE_SERVICE_ROLE_KEY: "test-service-role-key-with-at-least-32-characters",
     ASTRA_CREATIVE_ENABLED: "true",
     ASTRA_CREATIVE_OWNER_USER_ID: USER_ID,
