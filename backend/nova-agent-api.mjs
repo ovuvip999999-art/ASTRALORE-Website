@@ -212,7 +212,6 @@ async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }
     }
     if (!completed) throw new Error("Nova's isolated " + check + " job is still running. Check the ASTRA execution queue before retrying.");
     results.push(completed);
-    if (!completed.ok) break;
   }
   return { results };
 }
