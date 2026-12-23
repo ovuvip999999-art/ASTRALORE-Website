@@ -127,7 +127,6 @@
         </div>
 
         <div class="topbar-actions">
-          <button type="button" id="astraAgentModeToggle" class="astra-agent-mode-toggle" aria-pressed="true" disabled>NOVA · CODING AGENT</button>
           <button type="button" id="astraDocumentEditorButton" class="document-editor-open">EDIT DOCUMENT</button>
           <div class="connection-status">
             <i></i>
@@ -183,6 +182,15 @@
           <img id="astraAttachmentThumb" alt="Selected image preview">
           <div><strong id="astraAttachmentName"></strong><span id="astraAttachmentKind">Ready to analyse</span></div>
           <button type="button" id="astraRemoveAttachment" aria-label="Remove attachment">×</button>
+        </div>
+        <div class="astra-agent-selector" id="astraAgentModeSelector" role="group" aria-label="Choose which assistant handles your message">
+          <span class="astra-agent-selector-label">AGENT</span>
+          <button type="button" data-agent-mode-select="nova" aria-pressed="true" disabled>
+            <span class="astra-agent-selector-dot" aria-hidden="true"></span> Nova <small>CODING AGENT</small>
+          </button>
+          <button type="button" data-agent-mode-select="astra" aria-pressed="false" disabled>
+            <span class="astra-agent-selector-dot" aria-hidden="true"></span> ASTRA <small>GENERAL ASSISTANT</small>
+          </button>
         </div>
         <form class="astra-composer" id="astraForm">
           <input id="astraFileInput" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md" hidden>

@@ -1002,17 +1002,26 @@
   let agentMode = "nova";
   let novaWorkspaceId = null;
   let novaWorkspaceOwnerId = null;
-  const agentModeToggle = document.getElementById("astraAgentModeToggle");
+  const agentModeSelector = document.getElementById("astraAgentModeSelector");
   function setAgentMode(mode) {
     agentMode = mode === "nova" ? "nova" : "astra";
-    if (agentModeToggle) {
-      agentModeToggle.textContent = agentMode === "nova" ? "NOVA · CODING AGENT" : "ASTRA · GENERAL AGENT";
-      agentModeToggle.setAttribute("aria-pressed", agentMode === "nova" ? "true" : "false");
-    }
+    agentModeSelector?.querySelectorAll("[data-agent-mode-select]").forEach(button => {
+      const selected = button.dataset.agentModeSelect === agentMode;
+      button.setAttribute("aria-pressed", selected ? "true" : "false");
+      button.disabled = !signedIn;
+    });
     if (input) input.placeholder = agentMode === "nova"
       ? "Describe the software task Nova should build, edit or debug…"
       : "Message ASTRA...";
     if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
+  }
+  if (agentModeSelector) {
+    agentModeSelector.addEventListener("click", event => {
+      const button = event.target.closest("button[data-agent-mode-select]");
+      if (!button || button.disabled) return;
+      setAgentMode(button.dataset.agentModeSelect);
+      input?.focus();
+    });
   }
   // Route explicit changes to an existing repository through Nova. General
   // conversation and standalone creation continue through ASTRA's existing
@@ -4613,6 +4622,7 @@
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
+      setAgentMode("nova");
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
