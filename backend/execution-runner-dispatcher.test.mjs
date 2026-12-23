@@ -30,8 +30,6 @@ test("dispatches a leased job with a short-lived source URL and no database secr
  const result=await dispatchNextAstraExecutionJob(env,{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
   if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
@@ -58,8 +56,6 @@ test("fails a leased job if the runner refuses the dispatch",async()=>{
  const result=await dispatchNextAstraExecutionJob(env,{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
   if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
@@ -78,8 +74,6 @@ test("requeues a job when the runner reports temporary capacity saturation witho
  const result=await dispatchNextAstraExecutionJob(env,{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
   if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
@@ -116,8 +110,6 @@ test("queue dispatcher hands a leased job to the real runner HTTP admission endp
   const result=await dispatchNextAstraExecutionJob(env,{
    fetchImpl:async(url,options={})=>{
     if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
     if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{
      id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",
@@ -239,8 +231,6 @@ test("RunR provider dispatches only with an active server-side tenant mapping", 
  const result=await dispatchNextAstraExecutionJob({...env,ASTRA_EXECUTION_PROVIDER:"runr"},{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_runr_tenant_map?"))return response([{runr_tenant_id:"astra-tenant-123",status:"active"}]);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
@@ -261,8 +251,6 @@ test("RunR provider fails closed when the ASTRA account has no active tenant map
  const result=await dispatchNextAstraExecutionJob({...env,ASTRA_EXECUTION_PROVIDER:"runr"},{fetchImpl:async(url,options={})=>{
   calls.push({url,options});
   if(url==="https://runner.example/healthz")return response({ok:true});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
-  if(url==="https://runner.example/healthz")return response({ok:true,provider:"runr"});
   if(url.endsWith("/rpc/astra_claim_execution_job"))return response(job);
   if(url.includes("/rest/v1/astra_execution_artifacts?"))return response([{id:job.artifact_id,user_id:job.user_id,object_path:job.user_id+"/"+job.artifact_id+".json",manifest_sha256:"a".repeat(64),byte_size:512,target:"node",toolchain:"node22",status:"ready"}]);
   if(url.includes("/storage/v1/object/upload/sign/"))return response({token:"output-upload-token-long-enough-for-tests"});
