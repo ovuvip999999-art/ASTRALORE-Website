@@ -4065,3 +4065,122 @@ body[data-theme="light"] .astra-bunty-voice-settings label{color:#36516d!importa
 body[data-theme="light"] .astra-bunty-voice-settings select{
  background:#fff!important;color:#1d2d42!important;border:1px solid #cbd9e8!important;
 }
+
+
+/* ASTRA UI defect repair — light typing, compact account dialog, readable voice settings. */
+body[data-theme="light"] .astra-typing-char {
+  color: inherit !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-message-typing-animated::after {
+  width: 2px !important;
+  min-width: 2px !important;
+  height: 1.05em !important;
+  background: #2563eb !important;
+  color: transparent !important;
+  vertical-align: -0.12em;
+  border-radius: 2px;
+}
+.connection-status {
+  display: block;
+  min-width: 0;
+  max-width: min(34vw, 360px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.5;
+}
+.topbar-actions { min-width: 0; flex-wrap: wrap; }
+#astraAccountDialog.astra-memory-dialog {
+  box-sizing: border-box;
+  width: min(560px, calc(100vw - 32px)) !important;
+  max-width: min(560px, calc(100vw - 32px)) !important;
+  max-height: min(82dvh, 720px) !important;
+  height: auto !important;
+  margin: auto !important;
+  padding: 24px !important;
+  overflow: auto !important;
+  border-radius: 16px !important;
+}
+#astraAccountDialog .memory-dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+#astraAccountDialog .astra-auth-form { gap: 8px; }
+#astraAccountDialog .astra-auth-form input { min-height: 42px; }
+#astraAccountDialog .astra-auth-actions { margin-top: 6px; }
+.astra-voice-stage-content {
+  width: min(620px, 100%);
+  max-height: calc(100dvh - 44px - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 12px 12px 18px;
+  scrollbar-width: thin;
+}
+.astra-voice-spectrum {
+  height: clamp(105px, 22vh, 190px);
+  margin-bottom: 14px;
+}
+.astra-bunty-voice-settings {
+  box-sizing: border-box;
+  width: min(450px, 100%);
+  gap: 11px;
+  margin: 18px auto 12px;
+  padding: 18px 20px;
+  border: 1px solid rgba(104, 174, 235, .28);
+  border-radius: 14px;
+  background: rgba(9, 30, 55, .76);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .12);
+  backdrop-filter: blur(12px);
+}
+.astra-bunty-voice-settings label {
+  display: grid;
+  grid-template-columns: minmax(110px, 1fr) minmax(0, 1.35fr);
+  align-items: center;
+  gap: 12px;
+  color: #dcecff !important;
+  font-size: 12px;
+  font-weight: 600;
+}
+.astra-bunty-voice-settings select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 42px;
+  padding: 9px 12px;
+  border-radius: 9px;
+  font-size: 12px;
+}
+.astra-bunty-voice-settings small {
+  display: block;
+  margin-top: 2px;
+  color: #a9c8e8 !important;
+  font-size: 10px;
+  line-height: 1.55;
+}
+body[data-theme="light"] .astra-bunty-voice-settings {
+  background: rgba(255, 255, 255, .96) !important;
+  border-color: #cbdced !important;
+  box-shadow: 0 12px 32px rgba(28, 76, 125, .09);
+}
+body[data-theme="light"] .astra-bunty-voice-settings label {
+  color: #29445f !important;
+}
+body[data-theme="light"] .astra-bunty-voice-settings select {
+  background: #f8fbff !important;
+  color: #1d2d42 !important;
+  border: 1px solid #c5d6e8 !important;
+}
+body[data-theme="light"] .astra-bunty-voice-settings small {
+  color: #58738f !important;
+}
+@media (max-width: 560px) {
+  #astraAccountDialog.astra-memory-dialog { padding: 18px !important; }
+  .connection-status { max-width: 100%; }
+  .astra-voice-stage { padding: 12px 12px calc(12px + env(safe-area-inset-bottom)); }
+  .astra-voice-stage-content { max-height: calc(100dvh - 24px - env(safe-area-inset-bottom)); padding-inline: 4px; }
+  .astra-bunty-voice-settings { padding: 14px; }
+  .astra-bunty-voice-settings label { grid-template-columns: 1fr; gap: 6px; }
+}
