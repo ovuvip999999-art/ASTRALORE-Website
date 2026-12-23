@@ -77,7 +77,7 @@ export async function createStaticProjectArtifact({
           if (unsupported.length || writeSteps.length !== 1 || buildSteps.length > 1 || testSteps.length > 1) {
             throw new Error("Expected exactly one write_files step and at most one each of build and test; received: " +
               (kinds.length ? kinds.map(kind => String(kind || "missing-kind")).join(", ") : "(no steps returned)") +
-              ". Connected tools and other step types are unavailable in this workflow.");
+              ". Connected tools are not available in this workflow; other step types are unsupported.");
           }
           // Some models return the source manifest correctly but omit the two
           // declarative validation stages. These stages are implemented locally
