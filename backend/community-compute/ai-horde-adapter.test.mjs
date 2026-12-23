@@ -223,6 +223,62 @@ test("returns OpenAI-compatible non-streaming responses without modifying conten
   assert.deepEqual(await response.json(), completion);
 });
 
+test("filters community streaming tool-call frames before returning them to ASTRA", async () => {
+  const events = [
+    { choices: [{ delta: { role: "assistant" }, finish_reason: null }] },
+    { choices: [{ delta: { content: "Safe text" }, finish_reason: null }] },
+    { choices: [{ delta: { tool_calls: [{ id: "private-call-id", function: { name: "dangerous_tool", arguments: "{}" } }] }, finish_reason: "tool_calls" }] },
+    "[DONE]"
+  ];
+  const sse = events.map(event => "data: " + (typeof event === "string" ? event : JSON.stringify(event)) + "\n\n").join("");
+  const fetchImpl = async url => {
+    if (url.endsWith("/models")) return new Response(JSON.stringify(modelCards()), { status: 200 });
+    return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+  };
+  const response = await createAiHordeChatCompletion(input(), { fetchImpl });
+  const text = await response.text();
+  assert.equal(response.status, 200);
+  assert.equal(text.includes("Safe text"), true);
+  assert.equal(text.includes("AI_HORDE_UNEXPECTED_TOOL_CALL"), true);
+  assert.equal(text.includes("dangerous_tool"), false);
+  assert.equal(text.includes("private-call-id"), false);
+});
+
+test("sanitizes provider errors embedded after streaming headers", async () => {
+  const sse = "data: " + JSON.stringify({
+    error: { message: "upstream private diagnostics", code: "ChatRequestFaulted", secret: "hidden" }
+  }) + "\n\ndata: [DONE]\n\n";
+  const fetchImpl = async url => {
+    if (url.endsWith("/models")) return new Response(JSON.stringify(modelCards()), { status: 200 });
+    return new Response(sse, { status: 200, headers: { "Content-Type": "text/event-stream" } });
+  };
+  const response = await createAiHordeChatCompletion(input(), { fetchImpl });
+  const text = await response.text();
+  assert.equal(text.includes("AI_HORDE_STREAM_FAILED"), true);
+  assert.equal(text.includes("upstream private diagnostics"), false);
+  assert.equal(text.includes("hidden"), false);
+});
+
+test("rejects unexpected tool calls in non-streaming community responses", async () => {
+  const fetchImpl = async url => {
+    if (url.endsWith("/models")) return new Response(JSON.stringify(modelCards()), { status: 200 });
+    return new Response(JSON.stringify({
+      choices: [{
+        message: {
+          role: "assistant",
+          content: null,
+          tool_calls: [{ id: "private-call-id", function: { name: "dangerous_tool", arguments: "{}" } }]
+        }
+      }]
+    }), { status: 200, headers: { "Content-Type": "application/json" } });
+  };
+  const response = await createAiHordeChatCompletion(input({ stream: false }), { fetchImpl });
+  const body = await response.json();
+  assert.equal(response.status, 502);
+  assert.equal(body.error.code, "AI_HORDE_UNEXPECTED_TOOL_CALL");
+  assert.equal(JSON.stringify(body).includes("dangerous_tool"), false);
+});
+
 test("enforces bounded generation parameters and ignores provider URL/API-key overrides", async () => {
   const fetchImpl = async () => new Response(JSON.stringify(modelCards()), { status: 200 });
   await assert.rejects(
