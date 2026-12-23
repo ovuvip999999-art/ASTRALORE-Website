@@ -1019,7 +1019,7 @@
   // assistant and creation pipelines.
   function isNovaRepositoryCodingRequest(message) {
     const value = String(message || "").trim();
-    const asksForChange = /\b(?:fix|debug|refactor|implement|modify|edit|update|review|test|run|inspect|analyze|understand|continue|improve|optimize)\b/i.test(value);
+    const asksForChange = /\b(?:fix|debug|refactor|implement|modify|edit|update|review|test|run|inspect|analyze|understand|continue|improve|optimize|add|write|create|build|change|remove|delete)\b/i.test(value);
     const namesExistingRepository = /\b(?:my|this|the|existing)\s+(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
       /\b(?:in|inside|within|from|against)\s+(?:my\s+)?(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
       /\bgithub\.com\/[\w.-]+\/[\w.-]+/i.test(value);
