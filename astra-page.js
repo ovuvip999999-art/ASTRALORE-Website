@@ -4038,7 +4038,7 @@
       } else if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), classifyCreationOutputMode(message));
+          const previewOnly = /\b(?:preview only|only (?:a )?(?:live )?preview|no (?:files|downloads))\b/i.test(message);\n          const outputMode = isInteractiveWebProjectRequest(message) && !previewOnly ? "both" : classifyCreationOutputMode(message);\n          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), outputMode);
           addWorkStep("builder", "Website files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
