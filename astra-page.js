@@ -1081,24 +1081,77 @@
     }
     onStage?.("Inspecting repository workspace and planning the change", "active");
     const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
-      method: "POST", headers,
+      method: "POST",
+      headers: { ...headers, "Accept": "text/event-stream" },
       body: JSON.stringify({ task, workspaceId: novaWorkspaceId }),
       signal: activeRequestController?.signal
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Nova coding request failed.");
-    for (const item of Array.isArray(data.trace) ? data.trace : []) {
+    if (!response.ok) {
+      const failure = await response.json().catch(() => ({}));
+      throw new Error(failure.error || "Nova coding request failed.");
+    }
+    let data = null;
+    if (response.headers.get("content-type")?.includes("text/event-stream") && response.body?.getReader) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
       const labels = {
-        inspect: "Inspecting project files",
-        plan: "Planning the engineering task",
+        inspect: "Inspecting repository files and project structure",
+        plan: "Planning the engineering work",
         checkpoint: "Creating a rollback checkpoint",
-        edit: "Applying multi-file changes",
+        edit: "Applying multi-file code changes",
         verify: "Running isolated build and test checks",
-        diagnose: "Diagnosing verification failures",
+        diagnose: "Analyzing failures and preparing a repair",
         rollback: "Restoring the last safe checkpoint"
       };
-      onStage?.(labels[item.stage] || "Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+      const handleFrame = frame => {
+        const lines = frame.split("\n");
+        const eventName = lines.find(line => line.startsWith("event:"))?.slice(6).trim();
+        const dataLine = lines.find(line => line.startsWith("data:"));
+        if (!dataLine) return;
+        let payload;
+        try { payload = JSON.parse(dataLine.slice(5).trim()); } catch { return; }
+        if (eventName === "activity") {
+          const label = labels[payload.stage] || "Nova · " + String(payload.stage || "working");
+          onStage?.(label, payload.ok ? "completed" : "active");
+          if (payload.stage === "plan" && Array.isArray(payload.steps)) {
+            payload.steps.slice(0, 20).forEach((step, index) => {
+              onStage?.("Plan " + (index + 1) + ": " + String(step.title || "Engineering step"), "active");
+            });
+          }
+          if (payload.stage === "edit" && Array.isArray(payload.files)) {
+            payload.files.slice(0, 20).forEach(path => onStage?.("Updating " + String(path).slice(0, 160), "completed"));
+          }
+          if (payload.stage === "verify" && Array.isArray(payload.checks)) {
+            payload.checks.forEach(check => onStage?.(
+              String(check.check || "Check") + (check.ok ? " passed" : " failed"),
+              check.ok ? "completed" : "failed"
+            ));
+          }
+        } else if (eventName === "result") {
+          data = payload;
+        } else if (eventName === "error") {
+          throw new Error(payload.error || "Nova coding task failed.");
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          handleFrame(frame);
+        }
+        if (done) break;
+      }
+    } else {
+      data = await response.json().catch(() => ({}));
+      for (const item of Array.isArray(data.trace) ? data.trace : []) {
+        onStage?.("Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+      }
     }
+    if (!data) throw new Error("Nova's live work stream ended before a final result arrived.");
     onStage?.(data.ok ? "Verified project changes are ready" : "Nova could not verify the project", data.ok ? "completed" : "failed");
     return data;
   }
