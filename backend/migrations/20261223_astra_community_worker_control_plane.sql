@@ -292,10 +292,11 @@ begin
    for update;
   if not found or v_max_concurrency < 1 or v_max_concurrency > 64 then return; end if;
 
-  update private.astra_community_inference_jobs
+  update private.astra_community_inference_jobs as expired
      set state = 'queued', worker_id = null, lease_token = null, lease_expires_at = null,
          updated_at = pg_catalog.clock_timestamp()
-   where state = 'leased' and lease_expires_at <= pg_catalog.clock_timestamp();
+   where expired.state = 'leased'
+     and expired.lease_expires_at <= pg_catalog.clock_timestamp();
 
   select count(*)::integer into v_active_leases
     from private.astra_community_inference_jobs j
