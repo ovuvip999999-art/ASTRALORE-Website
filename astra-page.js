@@ -2377,9 +2377,13 @@
         button.textContent = labelText;
         actions.appendChild(button);
       });
-      bubble.appendChild(actions);
+      // Keep message controls outside the coloured user bubble so they
+      // never overlap or visually merge with the user's text.
+      chat.appendChild(bubble);
+      chat.appendChild(actions);
+    } else {
+      chat.appendChild(bubble);
     }
-    chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
 
     return bubble;
