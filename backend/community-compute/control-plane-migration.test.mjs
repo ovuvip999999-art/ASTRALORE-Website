@@ -35,9 +35,9 @@ test("nonce consumption is atomic and one-time", () => {
 });
 
 test("inference payload uses a strict allowlist and bounded message schema", () => {
-  assert.match(migration, /p_payload - array\['messages','generation'\]/i);
-  assert.match(migration, /p_payload->'generation' - array\['maxTokens','temperature'\]/i);
-  assert.match(migration, /v_message - array\['role','content'\]/i);
+  assert.match(migration, /p_payload - 'messages' - 'generation'/i);
+  assert.match(migration, /\(p_payload->'generation'\) - 'maxTokens' - 'temperature'/i);
+  assert.match(migration, /v_message - 'role' - 'content'/i);
   assert.match(migration, /v_message->>'role' not in \('system','user','assistant'\)/i);
   assert.match(migration, /v_total_chars > 64000/i);
   assert.match(migration, /octet_length\(p_payload::text\) > 65536/i);
