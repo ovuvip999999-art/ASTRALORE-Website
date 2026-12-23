@@ -45,7 +45,7 @@ function normalizePlan(value) {
       !value.summary.trim() || value.summary.length > 2000 ||
       !Array.isArray(value.steps) || value.steps.length < 1 ||
       value.steps.length > MAX_PLAN_STEPS ||
-      !Array.isArray(value.checks) || value.checks.length > ALLOWED_CHECKS.size ||
+      !Array.isArray(value.checks) || value.checks.length < 1 || value.checks.length > ALLOWED_CHECKS.size ||
       value.checks.some(check => !ALLOWED_CHECKS.has(check)) ||
       new Set(value.checks).size !== value.checks.length) {
     throw new TypeError("The coding agent returned an invalid implementation plan.");
@@ -155,7 +155,8 @@ export function createNovaCodingAgent({
           if (!isRecord(checkResult) || !Array.isArray(checkResult.results) ||
               checkResult.results.length !== plan.checks.length ||
               checkResult.results.some(item => !isRecord(item) ||
-                !plan.checks.includes(item.check) || typeof item.ok !== "boolean")) {
+                !plan.checks.includes(item.check) || typeof item.ok !== "boolean") ||
+              new Set(checkResult.results.map(item => item.check)).size !== plan.checks.length) {
             throw new Error("The trusted runner returned an invalid check report.");
           }
           lastChecks = checkResult.results.map(item => ({
