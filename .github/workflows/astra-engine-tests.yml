@@ -18,6 +18,7 @@ on:
       - feature/nova-full-coding-agent-core
       - feature/nova-persistent-workspace-adapters
       - feature/astra-nova-only-coding-agent
+      - feature/astra-agent-first-ui
   pull_request:
     branches:
       - feature/astra-core-ai-memory

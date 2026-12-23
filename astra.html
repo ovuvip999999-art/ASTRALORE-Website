@@ -12,18 +12,18 @@
   <link rel="manifest" href="astra-manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="astra-icon.svg">
   <link rel="apple-touch-icon" href="astra-icon.svg">
-  <meta name="description" content="ASTRA — ASTRALORE's AI intelligence assistant.">
+  <meta name="description" content="ASTRA — an AI coding agent that plans, builds, tests and improves software projects.">
   <meta property="og:site_name" content="ASTRALORE">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ASTRA AI — ASTRALORE">
-  <meta property="og:description" content="Meet ASTRA, ASTRALORE's AI-powered guide for curious questions about science, space and mythology.">
+  <meta property="og:title" content="ASTRA — AI Coding Agent">
+  <meta property="og:description" content="Build, debug, test and ship software with ASTRA's AI coding agent.">
   <meta property="og:image" content="https://img.youtube.com/vi/x1vVXVKu3aE/hqdefault.jpg">
   <meta property="og:image:alt" content="ASTRALORE — Explore Beyond">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="ASTRA AI — ASTRALORE">
   <meta name="twitter:description" content="Meet ASTRA, ASTRALORE's AI-powered guide for curious questions about science, space and mythology.">
   <meta name="twitter:image" content="https://img.youtube.com/vi/x1vVXVKu3aE/hqdefault.jpg">
-  <title>ASTRA AI — ASTRALORE</title>
+  <title>ASTRA — AI Coding Agent</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,38 +33,35 @@
   <link rel="stylesheet" href="astra-page.css?v=43.0">
 </head>
 <body>
-  <div class="astra-background" aria-hidden="true">
-    <div class="astra-glow"></div>
-    <div class="astra-stars"></div>
-  </div>
+  <div class="astra-background" aria-hidden="true"></div>
 
   <div class="astra-app">
 
     <aside class="astra-sidebar" id="astraSidebar" aria-label="ASTRA menu">
       <div class="astra-logo" aria-label="ASTRA AI">
-        <span>✦</span> ASTRA<span class="logo-muted">AI</span>
+        <span class="astra-brand-mark">A</span> ASTRA
       </div>
 
       <button class="new-chat-button" id="newChat" type="button">
-        <span>＋</span> New conversation
+        <span>＋</span> New task
       </button>
 
-      <div class="archive-heading">RECENT CONVERSATIONS</div>
+      <div class="archive-heading">RECENT TASKS</div>
       <input id="astraArchiveSearch" class="archive-search" type="search"
-        placeholder="Search conversations..." aria-label="Search conversations">
+        placeholder="Search tasks..." aria-label="Search conversations">
       <div id="astraArchiveList" class="archive-list" aria-live="polite"></div>
       <button class="all-conversations-open" id="astraAllConversationsOpen" type="button"><span>▤</span> ALL CONVERSATIONS <span class="all-conversations-arrow">↗</span></button>
 
-      <div class="sidebar-section-label">YOUR WORKSPACE</div>
+      <div class="sidebar-section-label">WORKSPACE</div>
 
       <div class="sidebar-item active">
-        <span>✧</span> ASTRA AI
+        <span>⌘</span> Coding agent
       </div>
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
-        <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
+        <span>▦</span> Projects & files <span class="sidebar-item-link-arrow">↗</span>
       </a>
       <a class="sidebar-item sidebar-item-link" href="software-builder.html" target="_blank" rel="noopener noreferrer">
-        <span>⌘</span> SOFTWARE BUILDER <span class="sidebar-item-link-arrow">↗</span>
+        <span>⌁</span> Build tools <span class="sidebar-item-link-arrow">↗</span>
       </a>
       <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">ASTRA Storage Bank checks this device for your saved folder permission.</p>
       <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #8065b5;border-radius:16px;padding:24px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b">
@@ -123,12 +120,12 @@
 
       <header class="topbar">
         <div>
-          <div class="topbar-kicker">ASTRALORE INTELLIGENCE</div>
-          <h1>ASTRA <span>AI</span></h1>
+          <div class="topbar-kicker">AI SOFTWARE ENGINEERING WORKSPACE</div>
+          <h1>ASTRA <span>CODING AGENT</span></h1>
         </div>
 
         <div class="topbar-actions">
-          <button type="button" id="astraAgentModeToggle" class="astra-agent-mode-toggle" aria-pressed="false">ASTRA · GENERAL AGENT</button>
+          <button type="button" id="astraAgentModeToggle" class="astra-agent-mode-toggle" aria-pressed="true" disabled>NOVA · CODING AGENT</button>
           <button type="button" id="astraDocumentEditorButton" class="document-editor-open">EDIT DOCUMENT</button>
           <div class="connection-status">
             <i></i>
@@ -142,37 +139,36 @@
 
         <div class="welcome-screen" id="astraWelcome">
           <div class="welcome-symbol">✦</div>
-          <div class="welcome-kicker">A NEW SIGNAL HAS ARRIVED</div>
+          <div class="welcome-kicker">YOUR SOFTWARE ENGINEERING WORKSPACE</div>
 
-          <h2>What should we<br><span>get done today?</span></h2>
+          <h2>What are we<br><span>building today?</span></h2>
 
           <p>
-            ASTRA is your general-purpose AI agent. Research, plan and get work done.
-            Switch to Nova when the task needs a dedicated software engineer.
+            Describe the software you want to build or the change you need. ASTRA plans the work, edits project files, runs checks and helps repair failures.
           </p>
 
           <div class="suggestion-grid" id="astraSuggestions">
             <button type="button" data-prompt="Research why Venus is so hot and prepare a clear, cited explanation.">
-              <span>01 / ASTRA · RESEARCH</span>
-              Research a complex question
+              <span>01 / NOVA · NEW PROJECT</span>
+              Build a complete application
               <b>↗</b>
             </button>
 
             <button type="button" data-prompt="Build a new Node.js software project with a clear architecture, complete source files and tests." data-agent-mode="nova">
-              <span>02 / NOVA · CREATE</span>
-              Build a software project
+              <span>02 / NOVA · REPOSITORY</span>
+              Work on an existing codebase
               <b>↗</b>
             </button>
 
             <button type="button" data-prompt="Review my existing project, find the most important bugs and implement safe fixes with tests." data-agent-mode="nova">
-              <span>03 / NOVA · ENGINEERING</span>
-              Debug and improve code
+              <span>03 / NOVA · DEBUG</span>
+              Find and fix a failing test
               <b>↗</b>
             </button>
 
             <button type="button" data-prompt="Help me plan a project, break it into practical steps and track the work.">
-              <span>04 / ASTRA · WORKFLOW</span>
-              Plan and complete a task
+              <span>04 / NOVA · DELIVERY</span>
+              Review changes and run checks
               <b>↗</b>
             </button>
           </div>
@@ -195,9 +191,9 @@
             id="astraInput"
             rows="1"
             maxlength="80000"
-            placeholder="Message ASTRA..."
+            placeholder="Describe the software task you want ASTRA to complete..."
             autocomplete="off"
-            aria-label="Message ASTRA"
+            aria-label="Describe a coding task"
           ></textarea>
 
           
