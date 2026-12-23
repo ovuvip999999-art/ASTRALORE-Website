@@ -8,6 +8,10 @@ function hasManifestShape(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4 || seen.has(value)) return false;
   seen.add(value);
   if (Array.isArray(value.files) || Array.isArray(value.steps)) return true;
+  // Some model responses contain one complete file object instead of a
+  // manifest wrapper. Treat it as a valid one-file source manifest.
+  if (typeof value.path === "string" && value.path.trim() &&
+      typeof value.content === "string" && value.content.trim()) return true;
   for (const key of ["project", "artifact", "output", "result", "data", "response"]) {
     if (hasManifestShape(value[key], depth + 1, seen)) return true;
   }
@@ -85,6 +89,8 @@ function manifestFiles(plan) {
     if (!value || typeof value !== "object" || seen.has(value) || current.depth > 3) continue;
     seen.add(value);
     if (Array.isArray(value.files)) return value.files;
+    if (typeof value.path === "string" && value.path.trim() &&
+        typeof value.content === "string" && value.content.trim()) return [value];
     for (const key of ["project", "artifact", "output", "result", "data", "response"]) {
       if (value[key] && typeof value[key] === "object") {
         queue.push({ value: value[key], depth: current.depth + 1 });

@@ -268,3 +268,28 @@ test("accepts bare JavaScript source from targeted recovery when JSON formatting
   assert.equal(calls, 4);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, good);
 });
+
+
+test("normalizes a single top-level path/content object into a one-file manifest", async () => {
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Single file</title></head><body><main><h1>Single-file response</h1><p>The model returned one file object.</p></main></body></html>';
+  const result = await createStaticProjectArtifact({
+    request: "Create a plain informational HTML page.",
+    generatePlan: async () => JSON.stringify({path:"index.html",content:html})
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.artifact.files.length, 1);
+  assert.equal(result.artifact.files[0].path, "index.html");
+  assert.equal(result.artifact.files[0].content, html);
+});
+
+test("normalizes a structured response envelope containing one path/content object", async () => {
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Nested single file</title></head><body><main><h1>Nested response</h1><p>The file object is nested in response.</p></main></body></html>';
+  const result = await createStaticProjectArtifact({
+    request: "Create a plain informational HTML page.",
+    generatePlan: async () => ({response:{path:"index.html",content:html}})
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.artifact.files.length, 1);
+  assert.equal(result.artifact.files[0].path, "index.html");
+  assert.equal(result.artifact.files[0].content, html);
+});
