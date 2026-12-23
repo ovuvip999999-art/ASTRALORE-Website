@@ -3909,3 +3909,15 @@ body[data-theme="light"] .settings-page-content>section>p,body[data-theme="light
 body[data-theme="light"] .settings-theme-card{background:#fff!important;color:#222!important;border-color:#ddd!important}
 body[data-theme="light"] .astra-memory-dialog,body[data-theme="light"] .astra-all-conversations-dialog{background:#fff!important;color:#222!important;border-color:#ddd!important}
 @media(max-width:760px){.settings-page-header{padding:22px 18px}.settings-page-grid{display:flex;flex-direction:column;gap:24px;width:calc(100% - 36px);margin:20px auto;overflow:auto}.settings-page-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:0 0 18px;border-right:0;border-bottom:1px solid #333}.settings-nav-item{padding:9px 7px;gap:7px}.settings-nav-item small{display:none}.settings-theme-options{grid-template-columns:1fr}body.astra-sidebar-collapsed .astra-sidebar{display:none!important}}
+
+/* Individual settings destinations open as dedicated full-page screens. */
+.astra-memory-dialog,.astra-plugins-dialog,.astra-personality-dialog,.astra-all-conversations-dialog{
+ position:fixed!important;inset:0!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:30px max(24px,calc((100vw - 920px)/2))!important;border:0!important;border-radius:0!important;background:#1b1b1b!important;color:#eee!important;overflow:auto!important
+}
+.astra-memory-dialog[open],.astra-plugins-dialog[open],.astra-personality-dialog[open],.astra-all-conversations-dialog[open]{display:block}
+.astra-memory-dialog .memory-dialog-head,.astra-all-conversations-dialog .all-conversations-header{max-width:920px;margin:0 auto 20px}
+.astra-memory-dialog>.memory-privacy-note,.astra-memory-dialog>.memory-auto-status,.astra-memory-dialog>.memory-notice,.astra-memory-dialog>.astra-memory-list,.astra-memory-dialog>.memory-clear-button,
+.astra-memory-dialog>.astra-personality-grid,.astra-memory-dialog>.astra-personality-note,.astra-memory-dialog>.astra-skills-limits,.astra-memory-dialog>.astra-skills-list,.astra-memory-dialog>.astra-plugins-list,.astra-memory-dialog>.astra-marketplace-tabs,.astra-memory-dialog>.astra-marketplace-search,.astra-memory-dialog>.astra-marketplace-section-title,.astra-memory-dialog>label,.astra-memory-dialog>p,.astra-memory-dialog>button{max-width:920px;margin-left:auto;margin-right:auto}
+.astra-settings-dialog::backdrop,.astra-memory-dialog::backdrop{background:#000b}
+body[data-theme="light"] .astra-memory-dialog,body[data-theme="light"] .astra-plugins-dialog,body[data-theme="light"] .astra-personality-dialog,body[data-theme="light"] .astra-all-conversations-dialog{background:#f7f7f7!important;color:#222!important}
+@media(max-width:760px){.astra-memory-dialog,.astra-plugins-dialog,.astra-personality-dialog,.astra-all-conversations-dialog{padding:20px 16px!important}}
