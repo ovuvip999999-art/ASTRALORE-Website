@@ -2113,6 +2113,7 @@
 
     const content = document.createElement("div");
     content.className = "astra-message-content";
+    let pdfExportButton = null;
 
     if (who === "bot") {
       renderAnswer(content, text, researchSources);
@@ -2173,7 +2174,8 @@
           content.appendChild(image);
         }
       }
-      const exportButton = document.createElement("button");
+      pdfExportButton = document.createElement("button");
+      const exportButton = pdfExportButton;
       exportButton.type = "button";
       exportButton.className = "astra-message-export";
       exportButton.textContent = "DOWNLOAD AS PDF";
@@ -2223,7 +2225,6 @@
           exportButton.disabled = false;
         }
       });
-      content.appendChild(exportButton);
     } else {
       const archivedAttachment = parseArchivedAttachment(text);
       const visibleText = archivedAttachment
@@ -2337,6 +2338,13 @@
       const menu = document.createElement("div");
       menu.className = "astra-message-action-menu";
       menu.hidden = true;
+      if (pdfExportButton) {
+        pdfExportButton.classList.add("astra-message-action", "astra-message-action-export-pdf");
+        pdfExportButton.dataset.astraAction = "export-pdf";
+        pdfExportButton.setAttribute("aria-label", "Download ASTRA response as PDF");
+        pdfExportButton.textContent = "Download as PDF";
+        menu.appendChild(pdfExportButton);
+      }
       [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"],["logs","Logs"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
