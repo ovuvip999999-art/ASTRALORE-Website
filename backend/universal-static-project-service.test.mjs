@@ -92,14 +92,11 @@ test("recovers a valid static project on the third compact-prompt attempt", asyn
     request: "Create a small static website",
     generatePlan: async ({ request }) => {
       calls++;
-      if (calls < 3) return JSON.stringify({ steps: [] });
+      if (calls < 3) return JSON.stringify({ files: [] });
       assert.match(request, /FINAL COMPACT RECOVERY/);
-      return JSON.stringify({ steps: [
-        { kind: "write_files", files: [
-          { path: "index.html", content: '<!doctype html><html><head><title>Starter</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Starter</h1><p>Welcome to the project.</p></main></body></html>' },
-          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } @media (max-width: 700px) { main { margin: 1rem; } }" }
-        ] },
-        { kind: "build" }, { kind: "test" }
+      return JSON.stringify({ files: [
+        { path: "index.html", content: '<!doctype html><html><head><title>Starter</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Starter</h1><p>Welcome to the project.</p></main></body></html>' },
+        { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } @media (max-width: 700px) { main { margin: 1rem; } }" }
       ] });
     }
   });
