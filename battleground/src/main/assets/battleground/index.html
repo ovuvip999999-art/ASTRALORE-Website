@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><meta name="theme-color" content="#09111b"><title>ASTRA BATTLEGROUND</title><link rel="stylesheet" href="style.css"></head>
+<body><div id="loading">INITIALIZING BATTLEGROUND…</div>
+<section id="lobby" class="screen">
+ <div class="top"><span class="mark">A</span><span>ASTRALORE STUDIOS</span><span class="right">EARLY ACCESS · BUILD 0.1</span></div>
+ <div class="hero"><div class="eyebrow">TACTICAL ARENA EXPERIENCE</div><h1>ASTRA<br><em>BATTLEGROUND</em></h1><p>Enter the arena. Choose your operator. Make your mark.</p>
+ <div class="panel">
+  <label>GAME MODE</label><div class="choices"><button class="choice active" data-mode="royale">BATTLE ROYALE <small>LAST SQUAD STANDING</small></button><button class="choice" data-mode="tdm">TEAM DEATHMATCH <small>FIRST TEAM TO 20</small></button></div>
+  <label>OPERATOR</label><div class="choices compact"><button class="choice active" data-character="vanguard">VANGUARD</button><button class="choice" data-character="ranger">RANGER</button><button class="choice" data-character="spectre">SPECTRE</button></div>
+  <label>LOADOUT</label><div class="choices compact"><button class="choice active" data-weapon="pulse">PULSE RIFLE</button><button class="choice" data-weapon="arc">ARC BLASTER</button><button class="choice" data-weapon="burst">BURST CARBINE</button></div>
+  <label>ARENA</label><div class="choices compact"><button class="choice active" data-map="highlands">HIGHLANDS</button><button class="choice" data-map="harbor">IRON HARBOR</button><button class="choice" data-map="outpost">RED OUTPOST</button></div>
+  <button id="play" class="play" type="button" onclick="window.startBattleground && window.startBattleground()">DEPLOY TO TRAINING MATCH <span>→</span></button>
+  <div class="note">Offline prototype · AI opponents · Online PvP server integration is a separate milestone.</div>
+ </div></div><div class="footer">ORIGINAL ASTRA UNIVERSE <span>NO REAL-WORLD WEAPONS OR TACTICS</span></div>
+</section>
+<section id="game" class="hidden"><canvas id="view"></canvas><div class="hud"><div class="hud-left"><b id="modeLabel">BATTLE ROYALE</b><span id="score">SQUAD 01 · 12 ACTIVE</span></div><div class="health"><span>SHIELD</span><div><i id="hp"></i></div></div><button id="exit">EXIT</button></div><div id="toast">MATCH STARTED</div>
+ <div class="mobile-controls"><div id="stick"><span></span></div><button id="fire">FIRE</button><button id="jump">JUMP</button></div><div class="crosshair">＋</div>
+</section>
+<script src="game.js" defer></script></body></html>
