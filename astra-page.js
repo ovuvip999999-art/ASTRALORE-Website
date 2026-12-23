@@ -1076,6 +1076,38 @@
     onStage?.(data.ok ? "Verified project changes are ready" : "Nova could not verify the project", data.ok ? "completed" : "failed");
     return data;
   }
+  async function initializeNovaWorkspaceForUser(user) {
+    const userId = user?.id;
+    if (!userId || !API_URL || !window.ASTRASupabase) return null;
+    if (novaWorkspaceOwnerId !== userId) {
+      novaWorkspaceId = null;
+      novaWorkspaceOwnerId = userId;
+    }
+    const storageKey = "astralore.nova.workspace.v1." + userId;
+    try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
+    if (novaWorkspaceId) return novaWorkspaceId;
+    try {
+      const sessionResult = await window.ASTRASupabase.auth.getSession();
+      const token = sessionResult?.data?.session?.access_token;
+      if (!token) return null;
+      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/workspaces", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ name: "Nova coding workspace" })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.workspace?.workspaceId) {
+        throw new Error(data.error || "Nova workspace could not be connected.");
+      }
+      novaWorkspaceId = data.workspace.workspaceId;
+      try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
+      return novaWorkspaceId;
+    } catch (error) {
+      console.warn("Nova workspace auto-connect is unavailable; it will retry on the first coding task.", error);
+      return null;
+    }
+  }
+
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
     if (cloudInitPromise) return cloudInitPromise;
@@ -2438,7 +2470,7 @@
     // Attachments are not silently forwarded to the hosted API in local mode.
     if (browserInferenceEnabled) {
       if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
-      if (!window.ASTRAWebLLM.isSupported()) throw new Error("This browser does not support WebGPU for Nova Browser AI.");
+      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off; continue using the connected ASTRA chat.");
       if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
       const localResult = await window.ASTRAWebLLM.chat({
         question,
@@ -4567,6 +4599,8 @@
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      setAgentMode("nova");
+      initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     }
@@ -4574,6 +4608,8 @@
   window.addEventListener("astra-auth-changed", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      setAgentMode("nova");
+      initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
@@ -4581,6 +4617,8 @@
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
       cloudConversation = null;
+      novaWorkspaceId = null;
+      novaWorkspaceOwnerId = null;
       history = [];
       chat.querySelectorAll(".astra-message").forEach(message => message.remove());
       if (welcome) welcome.hidden = false;
