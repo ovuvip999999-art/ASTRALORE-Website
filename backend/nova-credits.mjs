@@ -1,8 +1,8 @@
 const CREDITS_PER_ESTIMATED_TOKENS = 10;
 
 function endpoint(env, authorization) {
-  const baseUrl = String(env?.SUPABASE_URL || "").replace(/\\/+$/, "");
-  if (!/^https:\\/\\//i.test(baseUrl) ||
+  const baseUrl = String(env?.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  if (baseUrl.slice(0, 8).toLowerCase() !== "https://" ||
       typeof env?.SUPABASE_ANON_KEY !== "string" ||
       !authorization?.startsWith("Bearer ")) {
     const error = new Error("Nova's credit ledger is not configured for this authenticated session.");
