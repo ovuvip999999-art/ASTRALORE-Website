@@ -72,6 +72,8 @@ A worker's long-running connection should be outbound from the volunteer machine
 
 ## Capacity and scheduling
 
+A read-only candidate ranker prefers workers with fewer active leases, then higher measured p10 and aggregate throughput. It excludes stale, unapproved, unverified, expired, or saturated workers. This ranking does not reserve capacity: the scheduler must still perform an atomic durable claim before dispatch to prevent two requests from taking the same final slot.
+
 The scheduler must atomically claim a worker slot before dispatch and use expiring leases with fencing tokens. On heartbeat expiry, it reclaims the slot and marks the worker unavailable. A worker that disconnects or loses capacity must not receive additional tasks.
 
 Do not infer fleet capacity from worker count alone. Use fresh controller benchmarks and the measured concurrency limit for each exact model revision/runtime/hardware combination. A multi-worker load test is required to validate aggregate throughput, queue latency, correlated worker departures and recovery.
