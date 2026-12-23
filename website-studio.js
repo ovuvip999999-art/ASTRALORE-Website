@@ -4,7 +4,7 @@ const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
   { path: "index.html", content: "<!doctype html>\\n<html lang=\"en\">\\n<head>\\n  <meta charset=\"utf-8\">\\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\\n  <title>My ASTRA website</title>\\n  <link rel=\"stylesheet\" href=\"styles.css\">\\n</head>\\n<body>\\n  <main><p class=\"eyebrow\">BUILT WITH ASTRA</p><h1>Hello, universe.</h1><p>Edit this page and run the preview.</p></main>\\n  <script src=\"app.js\"></script>\\n</body>\\n</html>" },
-  { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#100b20;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#c49cff;letter-spacing:.18em;font-size:12px}" },
+  { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111827;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#60a5fa;letter-spacing:.18em;font-size:12px}" },
   { path: "app.js", content: "console.log('ASTRA preview ready');" }
 ];
 const state = { files: starter.map(x => ({...x})), active: "index.html", projectId: crypto.randomUUID(), cloudId: null };

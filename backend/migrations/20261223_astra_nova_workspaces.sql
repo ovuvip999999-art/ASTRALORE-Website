@@ -55,8 +55,8 @@ security definer
 set search_path = pg_catalog, public
 as $$
 begin
-  delete from public.astra_nova_workspace_checkpoints old
-  where old.id in (
+  delete from public.astra_nova_workspace_checkpoints as checkpoint_row
+  where checkpoint_row.id in (
     select candidate.id
     from public.astra_nova_workspace_checkpoints candidate
     where candidate.user_id = new.user_id

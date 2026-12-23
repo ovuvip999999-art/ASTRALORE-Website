@@ -30,7 +30,8 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=43.0">
+  <link rel="stylesheet" href="astra-page.css?v=46.0">
+  <link rel="stylesheet" href="/astra-ui-polish.css">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true"></div>
@@ -39,7 +40,7 @@
 
     <aside class="astra-sidebar" id="astraSidebar" aria-label="ASTRA menu">
       <div class="astra-logo" aria-label="ASTRA AI">
-        <span class="astra-brand-mark">A</span> ASTRA
+        <span class="astra-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2.8 19.6 12.4 29.2 16 19.6 19.6 16 29.2 12.4 19.6 2.8 16 12.4 12.4Z" fill="currentColor"/><circle cx="16" cy="16" r="3.1" fill="var(--astra-logo-core)"/></svg></span> ASTRA
       </div>
 
       <button class="new-chat-button" id="newChat" type="button">
@@ -63,11 +64,11 @@
       <a class="sidebar-item sidebar-item-link" href="software-builder.html" target="_blank" rel="noopener noreferrer">
         <span>⌁</span> Build tools <span class="sidebar-item-link-arrow">↗</span>
       </a>
-      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">ASTRA Storage Bank checks this device for your saved folder permission.</p>
-      <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #8065b5;border-radius:16px;padding:24px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b">
+      <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">Local Storage Bank · your files remain on this device.</p>
+      <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #6586b5;border-radius:16px;padding:24px;background:#111020;color:#eff6ff;box-shadow:0 24px 90px #000b">
         <h2 id="astraStorageBankSetupTitle" style="margin:0 0 10px;font-size:21px">Set up ASTRA Storage Bank</h2>
-        <p style="color:#c5bfd8;font-size:13px;line-height:1.65">Allow ASTRA to access one folder on this device. ASTRA will automatically create <strong>ASTRA Storage Bank</strong> and <strong>ASTRA Storage Bank Backup</strong> inside it. Your files stay on this device and are not uploaded.</p>
-        <p style="color:#a99bc7;font-size:11px;line-height:1.6">Chrome will ask you to choose the parent folder and approve read/write access. ASTRA will remember this permission when the browser allows it.</p>
+        <p style="color:#bfc9d8;font-size:13px;line-height:1.65">Allow ASTRA to access one folder on this device. ASTRA will automatically create <strong>ASTRA Storage Bank</strong> and <strong>ASTRA Storage Bank Backup</strong> inside it. Your files stay on this device and are not uploaded.</p>
+        <p style="color:#9badc7;font-size:11px;line-height:1.6">Chrome will ask you to choose the parent folder and approve read/write access. ASTRA will remember this permission when the browser allows it.</p>
         <div style="display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:18px">
           <button class="memory-open-button" type="button" id="astraStorageBankSetupLater">NOT NOW</button>
           <button class="memory-open-button" type="button" id="astraStorageBankSetup">ALLOW & CREATE FOLDERS</button>
@@ -81,23 +82,7 @@
         <p id="astraStorageBankQuota">Connect a folder to inspect local usage.</p>
         <div id="astraStorageBankFiles" aria-live="polite">No folder connected.</div>
       </section>
-<div class="sidebar-controls" aria-label="Appearance and account controls">
-        <div class="sidebar-controls-label">PREFERENCES & ACCOUNT</div>
-        <div class="astra-theme-picker" role="group" aria-label="Choose appearance">
-          <button class="astra-theme-option" type="button" data-theme-choice="light" aria-pressed="false">LIGHT</button>
-          <button class="astra-theme-option" type="button" data-theme-choice="dark" aria-pressed="false">ORIGINAL</button>
-          <button class="astra-theme-option" type="button" data-theme-choice="black" aria-pressed="false">DARK MODE</button>
-        </div>
-        <button class="install-app-button sidebar-control-button" id="installAstra" type="button" hidden>↓ INSTALL APP</button>
-        <button class="memory-open-button sidebar-control-button" id="astraAccountButton" type="button">SIGN IN</button>
-        <button class="memory-open-button sidebar-control-button" id="astraSkillsButton" type="button">✧ SKILLS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraPluginsButton" type="button">⚙ PLUGINS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraConnectedAppsButton" type="button">↗ CONNECTED APPS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraMemoryButton" type="button">✦ MEMORY</button>
-        <button class="memory-open-button sidebar-control-button" id="astraPersonalityButton" type="button">✧ ADJUST ASTRA</button>
-      </div>
-
-      <div class="sidebar-bottom">
+<button class="sidebar-settings-trigger" id="astraSettingsOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>Settings</span><kbd>⌘ ,</kbd></button><div class="sidebar-bottom">
         <div class="sidebar-orb">✦</div>
         <div>
           <strong>ASTRALORE INTELLIGENCE</strong>
@@ -106,7 +91,24 @@
       </div>
     </aside>
 
-<dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
+<dialog class="astra-settings-dialog" id="astraSettingsDialog" aria-labelledby="astraSettingsTitle">
+<header class="settings-page-header"><div><span class="settings-eyebrow">ASTRALORE · CONTROL CENTER</span><h2 id="astraSettingsTitle">Settings</h2><p>Manage your account, appearance, capabilities and connected services.</p></div><button type="button" class="settings-close" id="astraSettingsClose" aria-label="Close settings">×</button></header>
+<div class="settings-page-grid"><nav class="settings-page-nav" aria-label="Settings sections">
+<button type="button" class="settings-nav-item is-active" data-settings-target="appearance"><span>◐</span><span><b>Appearance</b><small>Theme and interface</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraAccountButton"><span>◉</span><span><b>Account</b><small>Sign-in and profile</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraSkillsButton"><span>✧</span><span><b>Skills</b><small>Agent knowledge</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraPluginsButton"><span>⌘</span><span><b>Plugins</b><small>Tools and permissions</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraConnectedAppsButton"><span>↗</span><span><b>Connected apps</b><small>External services</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraMemoryButton"><span>✦</span><span><b>Memory</b><small>Saved context</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraPersonalityButton"><span>✧</span><span><b>Adjust ASTRA</b><small>Response and voice</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-target="neural"><span>◈</span><span><b>Neural core</b><small>Model and execution status</small></span></button>
+</nav><section class="settings-page-content">
+<section class="settings-subpage is-active" data-settings-page="appearance"><span class="settings-eyebrow">PERSONALIZATION</span><h3>Appearance</h3><p>Choose how ASTRA looks across your workspace.</p><div class="settings-theme-options" role="group" aria-label="Appearance theme">
+<button type="button" class="settings-theme-card" data-theme-choice="light" aria-pressed="false"><span class="theme-preview theme-preview-light"><i></i><i></i><i></i></span><b>Light mode</b><small>Bright surfaces and dark text</small></button>
+<button type="button" class="settings-theme-card" data-theme-choice="dark" aria-pressed="true"><span class="theme-preview theme-preview-dark"><i></i><i></i><i></i></span><b>Dark mode</b><small>Balanced dark workspace</small></button></div></section>
+<section class="settings-subpage" data-settings-page="neural"><span class="settings-eyebrow">SYSTEM STATUS</span><h3>Neural core</h3><p>Runtime readiness for ASTRA and Nova. This page reports configured state; it does not imply a model or runner is online.</p><div class="neural-status-row"><span>Nova inference provider</span><b>Not connected</b></div><div class="neural-status-row"><span>Isolated execution runner</span><b>Not ready</b></div><div class="neural-status-row"><span>Workspace persistence</span><b>DEV configured</b></div><p class="settings-footnote">Live model hosting and public execution capacity are not yet configured.</p></section>
+</section></div>
+<div class="settings-hidden-actions" hidden><button type="button" id="astraAccountButton">Account</button><button type="button" id="astraSkillsButton">Skills</button><button type="button" id="astraPluginsButton">Plugins</button><button type="button" id="astraConnectedAppsButton">Connected Apps</button><button type="button" id="astraMemoryButton">Memory</button><button type="button" id="astraPersonalityButton">Adjust ASTRA</button></div></dialog><dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
     <div class="all-conversations-header">
       <div><span class="all-conversations-kicker">ASTRALORE · YOUR HISTORY</span><h2 id="astraAllConversationsTitle">All conversations</h2><p>Open any previous chat and continue where you left off.</p></div>
       <button type="button" class="all-conversations-close" id="astraAllConversationsClose" aria-label="Close conversations">×</button>
@@ -120,7 +122,7 @@
 
       <header class="topbar">
         <div>
-          <div class="topbar-kicker">AI SOFTWARE ENGINEERING WORKSPACE</div>
+          <div class="topbar-kicker">ASTRA SOFTWARE ENGINEERING</div>
           <h1>ASTRA <span>CODING AGENT</span></h1>
         </div>
 
@@ -131,7 +133,7 @@
             <i></i>
             <span id="astraStatus">CONNECTING</span>
           </div>
-          <button type="button" id="astraMenuToggle" class="astra-menu-toggle" aria-label="Open ASTRA menu" aria-expanded="false" aria-controls="astraSidebar">⋯</button>
+          <button type="button" id="astraMenuToggle" class="astra-menu-toggle" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="astraSidebar"><span class="sidebar-toggle-glyph" aria-hidden="true">‹</span></button>
         </div>
       </header>
 
@@ -139,16 +141,16 @@
 
         <div class="welcome-screen" id="astraWelcome">
           <div class="welcome-symbol">✦</div>
-          <div class="welcome-kicker">YOUR SOFTWARE ENGINEERING WORKSPACE</div>
+          <div class="welcome-kicker">A WORKSPACE FOR SERIOUS SOFTWARE</div>
 
           <h2>What are we<br><span>building today?</span></h2>
 
           <p>
-            Describe the software you want to build or the change you need. ASTRA plans the work, edits project files, runs checks and helps repair failures.
+            Start with a task. Nova can inspect your project, create a plan, propose file changes, and verify work when an isolated runner is available.
           </p>
 
           <div class="suggestion-grid" id="astraSuggestions">
-            <button type="button" data-prompt="Research why Venus is so hot and prepare a clear, cited explanation.">
+            <button type="button" data-prompt="Build a polished full-stack application with a clear architecture, working UI, and tests.">
               <span>01 / NOVA · NEW PROJECT</span>
               Build a complete application
               <b>↗</b>
@@ -191,7 +193,7 @@
             id="astraInput"
             rows="1"
             maxlength="80000"
-            placeholder="Describe the software task you want ASTRA to complete..."
+            placeholder="Ask Nova to plan, build, debug, or improve your software..."
             autocomplete="off"
             aria-label="Describe a coding task"
           ></textarea>
@@ -424,8 +426,8 @@
     </div>
     <h3 id="astraAgentApprovalTitle" style="margin:14px 0 6px"></h3>
     <p id="astraAgentApprovalDescription" class="memory-privacy-note"></p>
-    <p style="font-size:11px;letter-spacing:.08em;color:#b9a8df">EXACT ACTION DETAILS</p>
-    <pre id="astraAgentApprovalDetails" style="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #51436f;border-radius:10px;background:#090814;color:#e8defe;font-size:12px"></pre>
+    <p style="font-size:11px;letter-spacing:.08em;color:#a8bfdf">EXACT ACTION DETAILS</p>
+    <pre id="astraAgentApprovalDetails" style="max-height:220px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #43556f;border-radius:10px;background:#090814;color:#deebfe;font-size:12px"></pre>
     <p id="astraAgentApprovalStatus" class="memory-notice" aria-live="polite"></p>
     <div class="astra-auth-actions">
       <button type="button" id="astraAgentApprovalCancel">CANCEL</button>
@@ -435,25 +437,48 @@
 
   <script>
     (() => {
-      const toggle = document.getElementById("astraMenuToggle");
-      const sidebar = document.getElementById("astraSidebar");
-      if (!toggle || !sidebar) return;
-      const close = () => {
-        document.body.classList.remove("astra-menu-open");
-        toggle.setAttribute("aria-expanded", "false");
-        toggle.setAttribute("aria-label", "Open ASTRA menu");
+      const toggle=document.getElementById("astraMenuToggle");
+      const sidebar=document.getElementById("astraSidebar");
+      const settings=document.getElementById("astraSettingsDialog");
+      const settingsOpen=document.getElementById("astraSettingsOpen");
+      const settingsClose=document.getElementById("astraSettingsClose");
+      const isMobile=()=>window.matchMedia("(max-width: 760px)").matches;
+      const syncToggle=()=>{
+        const mobileOpen=document.body.classList.contains("astra-menu-open");
+        const collapsed=document.body.classList.contains("astra-sidebar-collapsed");
+        toggle?.setAttribute("aria-expanded",String(isMobile()?mobileOpen:!collapsed));
+        toggle?.setAttribute("aria-label",isMobile()?(mobileOpen?"Close sidebar":"Open sidebar"):(collapsed?"Expand sidebar":"Collapse sidebar"));
+        const glyph=toggle?.querySelector(".sidebar-toggle-glyph");
+        if(glyph) glyph.textContent=isMobile()?(mobileOpen?"×":"☰"):(collapsed?"›":"‹");
       };
-      toggle.addEventListener("click", () => {
-        const open = !document.body.classList.contains("astra-menu-open");
-        document.body.classList.toggle("astra-menu-open", open);
-        toggle.setAttribute("aria-expanded", String(open));
-        toggle.setAttribute("aria-label", open ? "Close ASTRA menu" : "Open ASTRA menu");
+      toggle?.addEventListener("click",()=>{
+        if(isMobile()) document.body.classList.toggle("astra-menu-open");
+        else document.body.classList.toggle("astra-sidebar-collapsed");
+        syncToggle();
       });
-      document.addEventListener("click", event => {
-        if (document.body.classList.contains("astra-menu-open") &&
-            !sidebar.contains(event.target) && !toggle.contains(event.target)) close();
+      document.addEventListener("click",event=>{
+        if(isMobile()&&document.body.classList.contains("astra-menu-open")&&!sidebar?.contains(event.target)&&!toggle?.contains(event.target)){
+          document.body.classList.remove("astra-menu-open");syncToggle();
+        }
       });
-      document.addEventListener("keydown", event => { if (event.key === "Escape") close(); });
+      document.addEventListener("keydown",event=>{
+        if(event.key==="Escape"){document.body.classList.remove("astra-menu-open");syncToggle();}
+        if((event.metaKey||event.ctrlKey)&&event.key===","){event.preventDefault();settings?.showModal?.();}
+      });
+      window.addEventListener("resize",syncToggle);syncToggle();
+      settingsOpen?.addEventListener("click",()=>settings?.showModal?.());
+      settingsClose?.addEventListener("click",()=>settings?.close());
+      settings?.addEventListener("click",event=>{if(event.target===settings)settings.close();});
+      settings?.querySelectorAll("[data-settings-target]").forEach(button=>button.addEventListener("click",()=>{
+        settings.querySelectorAll(".settings-nav-item").forEach(item=>item.classList.toggle("is-active",item===button));
+        settings.querySelectorAll("[data-settings-page]").forEach(page=>page.classList.toggle("is-active",page.dataset.settingsPage===button.dataset.settingsTarget));
+      }));
+      settings?.querySelectorAll("[data-settings-action]").forEach(button=>button.addEventListener("click",()=>{
+        const action=document.getElementById(button.dataset.settingsAction);
+        // Keep Settings open underneath the destination dialog so its back button
+        // returns to Settings instead of dropping the user back into chat.
+        action?.click();
+      }));
     })();
   </script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -467,13 +492,14 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-personality.js?v=2.0"></script>
-  <script src="astra-voice.js?v=14.0"></script>
+  <script src="astra-voice.js?v=15.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
   <script src="astra-project-preview-runtime.js?v=1.0"></script>
-  <script src="astra-page.js?v=51.0"></script>
+  <script src="astra-page.js?v=53.0"></script>
   <script src="astra-diagnostics.js?v=4.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
+  <script src="/astra-ui-polish.js" defer></script>
 </body>
 </html>

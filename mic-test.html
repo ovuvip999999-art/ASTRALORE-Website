@@ -4,15 +4,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ASTRA Microphone Diagnostics</title>
 <style>
-:root{color-scheme:dark;--bg:#090714;--panel:#151126;--line:#342653;--purple:#a78bfa;--muted:#b8b0ca}
-*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#25154a 0,transparent 55%),var(--bg);color:#f5f1ff;font:16px system-ui,sans-serif;padding:24px 16px 48px}
+:root{color-scheme:dark;--bg:#070c14;--panel:#111a26;--line:#263953;--purple:#8bb9fa;--muted:#b0bbca}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 0,#152b4a 0,transparent 55%),var(--bg);color:#f1f7ff;font:16px system-ui,sans-serif;padding:24px 16px 48px}
 main{max-width:650px;margin:auto}h1{font-size:27px;margin:0 0 8px}.sub{color:var(--muted);line-height:1.5}
-.panel{background:#151126;border:1px solid var(--line);border-radius:16px;padding:17px;margin:16px 0}
-.status{padding:12px;border-radius:10px;background:#0d0a18;color:#d8cdf5;min-height:46px;overflow-wrap:anywhere}
-button{background:#7045bd;color:white;border:0;border-radius:11px;padding:13px 16px;font-weight:650;font-size:15px;margin:6px 5px 0 0}
-button.secondary{background:#302447}button:disabled{opacity:.45}
+.panel{background:#111a26;border:1px solid var(--line);border-radius:16px;padding:17px;margin:16px 0}
+.status{padding:12px;border-radius:10px;background:#0a1018;color:#cddef5;min-height:46px;overflow-wrap:anywhere}
+button{background:#4577bd;color:white;border:0;border-radius:11px;padding:13px 16px;font-weight:650;font-size:15px;margin:6px 5px 0 0}
+button.secondary{background:#243347}button:disabled{opacity:.45}
 small{color:var(--muted)}.heard{font-size:18px;min-height:54px;overflow-wrap:anywhere}.good{color:#86efac}.bad{color:#fca5a5}
-</style></head>
+</style>  <link rel="stylesheet" href="/astra-ui-polish.css">
+</head>
 <body><main>
 <h1>ASTRA · Microphone Diagnostics</h1>
 <p class="sub">A temporary browser test to isolate microphone access, speech recognition, wake-phrase matching and spoken output. Audio is not uploaded or recorded by this page.</p>
@@ -48,4 +49,5 @@ small{color:var(--muted)}.heard{font-size:18px;min-height:54px;overflow-wrap:any
  if(!window.isSecureContext)set('micStatus','BLOCKED — this page is not in a secure context. Open it through HTTPS.');
  if(!navigator.mediaDevices?.getUserMedia){$('micStart').disabled=true;set('micStatus','UNSUPPORTED — getUserMedia is unavailable in this browser/context.');}
 })();
-</script></body></html>
+</script>  <script src="/astra-ui-polish.js" defer></script>
+</body></html>
