@@ -3867,8 +3867,10 @@
         const marker = document.createElement("small");
         row.append(name, marker);
         workList.appendChild(row);
-        entry = { row, marker };
+        entry = { row, marker, name };
         workRows.set(id, entry);
+      } else {
+        entry.name.textContent = label;
       }
       entry.row.dataset.state = state;
       entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
