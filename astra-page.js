@@ -296,7 +296,7 @@
       link.href = url;
       link.download = "astra-node-project-build.zip";
       link.textContent = "Download verified build artifact";
-      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700";
       link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
       statusLine.appendChild(link);
       const checksum = document.createElement("small");
@@ -365,7 +365,7 @@
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
-        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
+        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(59,130,246,.48);border-radius:12px";
         const heading = document.createElement("strong");
         if (data.projectArtifact.outputMode === "preview" || data.projectArtifact.outputMode === "both") {
           heading.textContent = "LIVE PROJECT PREVIEW";
@@ -378,7 +378,7 @@
           preview.title = "ASTRA interactive project preview";
           preview.setAttribute("sandbox", "allow-scripts allow-forms");
           preview.setAttribute("loading", "lazy");
-          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
+          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(59,130,246,.38);border-radius:10px;background:#fff";
           preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
           const previewStatus = document.createElement("p");
           previewStatus.setAttribute("role", "status");
@@ -422,7 +422,7 @@
         }
         if (data.projectPlan && typeof data.projectPlan === "object") {
           const plan = document.createElement("div");
-          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
+          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(37,99,235,.08);font-size:13px";
           const planTitle = document.createElement("strong");
           planTitle.textContent = "UNDERSTANDING & ARCHITECTURE";
           plan.appendChild(planTitle);
@@ -452,7 +452,7 @@
         const zipButton = document.createElement("button");
         zipButton.type = "button";
         zipButton.textContent = "Download complete project (.zip)";
-        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
         zipButton.addEventListener("click", () => {
           const archive = createAstraProjectZip(data.projectArtifact.files);
           const archiveUrl = URL.createObjectURL(archive);
@@ -473,7 +473,7 @@
           link.href = fileUrl;
           link.download = String(file.path || "astra-file.txt").split("/").pop();
           link.textContent = String(file.path || "Generated file");
-          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.style.cssText = "color:var(--astra-accent,#60a5fa);text-decoration:underline";
           link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(fileUrl), 30000), { once: true });
           item.appendChild(link);
           fileList.appendChild(item);
@@ -487,7 +487,7 @@
           const buildButton = document.createElement("button");
           buildButton.type = "button";
           buildButton.textContent = "Approve build + one repair attempt";
-          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:var(--astra-accent,#2563eb);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
           buildButton.addEventListener("click", async () => {
@@ -602,7 +602,7 @@
                   apkLink.href = apkUrl;
                   apkLink.download = "ASTRA-Android-App.apk";
                   apkLink.textContent = "Download verified APK (" + (apkBlob.size / 1024 / 1024).toFixed(2) + " MB)";
-                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700;text-decoration:underline";
                   apkLink.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(apkUrl), 60000), { once: true });
                   buildStatus.appendChild(apkLink);
                   const checksumLine = document.createElement("small");
@@ -652,7 +652,7 @@
           const savedApkButton = document.createElement("button");
           savedApkButton.type = "button";
           savedApkButton.textContent = "Download verified APK";
-          savedApkButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+          savedApkButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
           savedApkButton.addEventListener("click", async () => {
             savedApkButton.disabled = true;
             savedApkButton.textContent = "Preparing verified APK…";
@@ -703,7 +703,7 @@
           link.href = objectUrl;
           link.download = file.path.split("/").join("__") || "project-file.txt";
           link.textContent = "Download " + file.path;
-          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.style.cssText = "color:var(--astra-accent,#60a5fa);text-decoration:underline";
           link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 30000), { once: true });
           row.appendChild(link);
           section.appendChild(row);
@@ -733,7 +733,7 @@
           buildButton.type = "button";
           buildButton.textContent = "Approve isolated build";
           if (lastExecution) buildButton.textContent = "Resume isolated " + lastExecution.taskType + " tracking";
-          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:var(--astra-accent,#2563eb);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
           const api = API_URL.replace(/\/+$/, "");
@@ -747,7 +747,7 @@
             link.href = url.href;
             link.download = "astra-node-project-" + taskType + ".zip";
             link.textContent = "Download verified " + taskType + " output (.zip)";
-            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700;text-decoration:underline";
             link.rel = "noopener noreferrer";
             buildStatus.appendChild(link);
             const checksum = job?.result?.output?.sha256;
@@ -817,7 +817,7 @@
                     const testButton = document.createElement("button");
                     testButton.type = "button";
                     testButton.textContent = "Run isolated tests";
-                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
                     testButton.addEventListener("click", () => submitAndTrack("test", token, testButton));
                     buildStatus.appendChild(testButton);
                   }
@@ -1518,7 +1518,7 @@
       svg.appendChild(node);
       return node;
     };
-    const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
+    const palette = ["#3987c9", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
     add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
     const legendY = normalizedType === "pie" ? 350 : 392;
     if (normalizedType === "pie") {
@@ -1613,7 +1613,7 @@
     }
     const wrapper = document.createElement("section");
     wrapper.className = "astra-data-chart";
-    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(130,110,190,.38);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(59,130,246,.34);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
     wrapper.setAttribute("role", "group");
     wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
     wrapper.appendChild(svg);
@@ -3485,16 +3485,16 @@
   function renderChatActionProposal(bubble,proposal,archiveId=null) {
     if(!bubble||!proposal||!proposal.plan||!Array.isArray(proposal.plan.steps)||!Array.isArray(proposal.steps)||proposal.steps.length<1||proposal.steps.length>5)return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
-    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #3b82f6;border-radius:14px;background:rgba(37,99,235,.12)";
     if(archiveId)card.dataset.actionProposalId=archiveId;
     const heading=document.createElement("strong");heading.textContent="ASTRA ACTION PLAN · "+proposal.steps.length+" STEP"+(proposal.steps.length===1?"":"S");
-    const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
+    const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#bfdbfe";
     card.append(heading,description);
     proposal.steps.forEach((step,index)=>{
-      const section=document.createElement("section");section.style.cssText="margin-top:12px;padding-top:10px;border-top:1px solid #51436f";
+      const section=document.createElement("section");section.style.cssText="margin-top:12px;padding-top:10px;border-top:1px solid #355b88";
       const label=document.createElement("strong");label.textContent=(index+1)+". "+String(step.actionName||step.actionId||"Registered action")+" · "+String(step.appId||"app");
-      const summary=document.createElement("p");summary.textContent=String(step.description||"").slice(0,500);summary.style.cssText="font-size:12px;color:#c9c0dd";
-      const details=document.createElement("pre");details.textContent=JSON.stringify(step.actionInput,null,2);details.style.cssText="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
+      const summary=document.createElement("p");summary.textContent=String(step.description||"").slice(0,500);summary.style.cssText="font-size:12px;color:#bfdbfe";
+      const details=document.createElement("pre");details.textContent=JSON.stringify(step.actionInput,null,2);details.style.cssText="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#111827;color:#dbeafe;font-size:12px";
       section.append(label,summary,details);card.appendChild(section);
     });
     content.appendChild(card);
@@ -3574,7 +3574,7 @@
         if(contextText){
           const contextBubble=addMessage(contextText,"bot");
           const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
-          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
+          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #355b88;border-radius:9px;background:#111827;color:#dbeafe;font-size:12px";contextContent.replaceChildren(pre);}
           const contextSequence=history.length;
           history.push({role:"assistant",content:contextText});
           let contextPersisted=false;
