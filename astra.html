@@ -8,22 +8,22 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="apple-mobile-web-app-title" content="ASTRA AI">
+  <meta name="apple-mobile-web-app-title" content="Nova">
   <link rel="manifest" href="astra-manifest.webmanifest">
   <link rel="icon" type="image/svg+xml" href="astra-icon.svg">
   <link rel="apple-touch-icon" href="astra-icon.svg">
-  <meta name="description" content="ASTRA — an AI coding agent that plans, builds, tests and improves software projects.">
+  <meta name="description" content="Nova — an AI coding agent that plans, builds, tests and improves software projects.">
   <meta property="og:site_name" content="ASTRALORE">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ASTRA — AI Coding Agent">
-  <meta property="og:description" content="Build, debug, test and ship software with ASTRA's AI coding agent.">
+  <meta property="og:title" content="Nova — AI Coding Agent">
+  <meta property="og:description" content="Build, debug, test and ship software with Nova, your dedicated coding agent.">
   <meta property="og:image" content="https://img.youtube.com/vi/x1vVXVKu3aE/hqdefault.jpg">
   <meta property="og:image:alt" content="ASTRALORE — Explore Beyond">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="ASTRA AI — ASTRALORE">
-  <meta name="twitter:description" content="Meet ASTRA, ASTRALORE's AI-powered guide for curious questions about science, space and mythology.">
+  <meta name="twitter:title" content="Nova — ASTRALORE">
+  <meta name="twitter:description" content="Meet Nova, your dedicated AI coding agent.">
   <meta name="twitter:image" content="https://img.youtube.com/vi/x1vVXVKu3aE/hqdefault.jpg">
-  <title>ASTRA — AI Coding Agent</title>
+  <title>Nova — AI Coding Agent</title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -39,8 +39,8 @@
   <div class="astra-app">
 
     <aside class="astra-sidebar" id="astraSidebar" aria-label="ASTRA menu">
-      <div class="astra-logo" aria-label="ASTRA AI">
-        <span class="astra-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2.8 19.6 12.4 29.2 16 19.6 19.6 16 29.2 12.4 19.6 2.8 16 12.4 12.4Z" fill="currentColor"/><circle cx="16" cy="16" r="3.1" fill="var(--astra-logo-core)"/></svg></span> ASTRA
+      <div class="astra-logo" aria-label="Nova AI">
+        <span class="astra-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2.8 19.6 12.4 29.2 16 19.6 19.6 16 29.2 12.4 19.6 2.8 16 12.4 12.4Z" fill="currentColor"/><circle cx="16" cy="16" r="3.1" fill="var(--astra-logo-core)"/></svg></span> NOVA
       </div>
 
       <button class="new-chat-button" id="newChat" type="button">
@@ -123,7 +123,7 @@
       <header class="topbar">
         <div>
           <div class="topbar-kicker">ASTRA SOFTWARE ENGINEERING</div>
-          <h1>ASTRA <span>CODING AGENT</span></h1>
+          <h1>NOVA <span>CODING AGENT</span></h1>
         </div>
 
         <div class="topbar-actions">
@@ -183,19 +183,10 @@
           <div><strong id="astraAttachmentName"></strong><span id="astraAttachmentKind">Ready to analyse</span></div>
           <button type="button" id="astraRemoveAttachment" aria-label="Remove attachment">×</button>
         </div>
-        <div class="astra-agent-selector" id="astraAgentModeSelector" role="group" aria-label="Choose which assistant handles your message">
-          <span class="astra-agent-selector-label">AGENT</span>
-          <button type="button" data-agent-mode-select="nova" aria-pressed="true" disabled>
-            <span class="astra-agent-selector-dot" aria-hidden="true"></span> Nova <small>CODING AGENT</small>
-          </button>
-          <button type="button" data-agent-mode-select="astra" aria-pressed="false" disabled>
-            <span class="astra-agent-selector-dot" aria-hidden="true"></span> ASTRA <small>GENERAL ASSISTANT</small>
-          </button>
-        </div>
         <form class="astra-composer" id="astraForm">
           <input id="astraFileInput" type="file" accept="image/jpeg,image/png,image/webp,.pdf,.docx,.xlsx,.xls,.csv,.txt,.md" hidden>
           <button type="button" class="astra-attach-button" id="astraAttachButton" aria-label="Attach an image" title="Attach an image">＋</button>
-          <label class="sr-only" for="astraInput">Message ASTRA</label>
+          <label class="sr-only" for="astraInput">Message Nova</label>
 
           <textarea
             id="astraInput"

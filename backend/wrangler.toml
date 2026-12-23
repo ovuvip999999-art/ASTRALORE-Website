@@ -19,7 +19,7 @@ name = "astralore-astra-api-preview"
 
 
 # This is the canonical dev Supabase project for preview authentication.
-# Only feature/astra-core-ai-memory is allowed to deploy the shared preview Worker.
+# Only explicitly allowlisted preview integration branches may deploy the shared preview Worker.
 # Keep preview isolated: no production service-role key is configured here.
 [env.preview.vars]
 ASTRA_STORAGE_PROVIDER = "supabase"
