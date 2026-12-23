@@ -1090,7 +1090,7 @@
       const sessionResult = await window.ASTRASupabase.auth.getSession();
       const token = sessionResult?.data?.session?.access_token;
       if (!token) return null;
-      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/workspaces", {
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
         method: "POST",
         headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
         body: JSON.stringify({ name: "Nova coding workspace" })
