@@ -101,14 +101,17 @@ begin
   if p_worker_id is null or p_worker_id !~ '^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$'
      or p_protocol_version <> 1
      or p_metadata is null or jsonb_typeof(p_metadata) <> 'object'
+     or not (p_metadata ?& array['protocolVersion','workerId','models','hardware','capabilities'])
      or octet_length(p_metadata::text) > 16384
      or (p_metadata - array['protocolVersion','workerId','models','hardware','capabilities','verificationState','operatorApproved','heartbeatAt','benchmarks']) <> '{}'::jsonb
      or p_metadata->>'workerId' <> p_worker_id
      or coalesce((p_metadata->>'protocolVersion')::integer, 0) <> p_protocol_version
      or jsonb_typeof(p_metadata->'capabilities') <> 'object'
+     or not ((p_metadata->'capabilities') ?& array['maxConcurrency','supportsStreaming','supportsVision'])
      or (p_metadata->'capabilities' - array['maxConcurrency','supportsStreaming','supportsVision']) <> '{}'::jsonb
      or coalesce((p_metadata #>> '{capabilities,maxConcurrency}')::integer, 0) not between 1 and 64
      or jsonb_typeof(p_metadata->'hardware') <> 'object'
+     or not ((p_metadata->'hardware') ?& array['accelerator','vramMb','ramMb'])
      or (p_metadata->'hardware' - array['accelerator','vramMb','ramMb']) <> '{}'::jsonb
      or jsonb_typeof(p_metadata->'models') <> 'array'
      or jsonb_array_length(p_metadata->'models') not between 1 and 8 then
@@ -194,6 +197,7 @@ begin
      or p_model_revision is null or p_model_revision !~ '^sha256:[a-f0-9]{64}$'
      or p_consent_receipt_id is null or p_consent_receipt_id !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
+     or not (p_payload ?& array['messages','generation'])
      or octet_length(p_payload::text) > 65536
      or (p_payload - array['messages','generation']) <> '{}'::jsonb
      or jsonb_typeof(p_payload->'messages') <> 'array'
@@ -206,6 +210,7 @@ begin
   end if;
   for v_message in select value from jsonb_array_elements(p_payload->'messages') loop
     if jsonb_typeof(v_message) <> 'object'
+       or not (v_message ?& array['role','content'])
        or (v_message - array['role','content']) <> '{}'::jsonb
        or v_message->>'role' not in ('system','user','assistant')
        or jsonb_typeof(v_message->'content') <> 'string'
