@@ -1024,6 +1024,7 @@
     if (!token) throw new Error("Sign in to use Nova's coding workspace.");
     const userResult = await window.ASTRASupabase.auth.getUser();
     const userId = userResult?.data?.user?.id;
+    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova coding tasks are limited to 8,000 characters.");
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
     if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
     const storageKey = "astralore.nova.workspace.v1." + userId;
