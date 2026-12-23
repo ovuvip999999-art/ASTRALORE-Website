@@ -15,8 +15,20 @@ function config(env){
 }
 function headers(key,extra={}){return {apikey:key,Authorization:"Bearer "+key,Accept:"application/json",...extra};}
 async function readJson(response){try{return await response.json();}catch{return null;}}
+async function runnerHealthy(cfg,fetchImpl){
+ try{
+  const response=await fetchImpl(cfg.runnerUrl+"/healthz",{
+   method:"GET",redirect:"error",signal:AbortSignal.timeout(5000),
+   headers:{Authorization:"Bearer "+cfg.token,Accept:"application/json"}
+  });
+  if(!response.ok)return false;
+  const health=await readJson(response);
+  return health?.ok===true&&(!health.provider||health.provider===cfg.provider);
+ }catch{return false;}
+}
 export async function dispatchNextAstraExecutionJob(env,{fetchImpl=fetch,workerId="astra-preview-dispatcher"}={}){
  const cfg=config(env);if(!cfg)return {status:"disabled"};
+ if(!(await runnerHealthy(cfg,fetchImpl)))return {status:"runner_unavailable"};
  const job=await claimAstraExecutionJob(env,workerId,120,fetchImpl);
  if(!job)return {status:"idle"};
  try{
