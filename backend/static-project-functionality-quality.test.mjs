@@ -82,6 +82,19 @@ test("accepts a data-driven Canvas renderer without chart/canvas variable names"
   assert.equal(result.ok, true, result.feedback);
 });
 
+test("accepts a data-driven Canvas surface created by local JavaScript", () => {
+  const files = workingFiles.map(file => {
+    if (file.path === "index.html") return { ...file, content: file.content.replace('<canvas id="performance-chart"></canvas>', '') };
+    if (file.path === "app.js") return { ...file, content: file.content.replace(
+      'const canvas = document.getElementById("performance-chart");',
+      'const canvas = document.createElement("canvas"); canvas.id = "performance-chart"; document.body.appendChild(canvas);'
+    ) };
+    return file;
+  });
+  const result = auditStaticProjectFunctionality(files, request);
+  assert.equal(result.ok, true, result.feedback);
+});
+
 test("rejects a decorative canvas with no data-driven drawing", () => {
   const files = workingFiles.map(file => file.path === "app.js"
     ? {...file, content: file.content.replace('students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));', 'ctx.fillRect(0, 0, 12, 85);')}
