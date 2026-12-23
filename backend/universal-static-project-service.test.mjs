@@ -228,6 +228,7 @@ test("retries a malformed targeted JavaScript repair and preserves current sourc
   assert.equal(call, 5);
   assert.equal(repairRequests.length, 2);
   assert.match(repairRequests[0], /Existing JavaScript source/);
+  assert.match(repairRequests[0], /one fenced JavaScript code block/i);
   assert.match(repairRequests[1], /FUNCTIONALITY-ONLY REPAIR RETRY/);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, goodJs);
 });
