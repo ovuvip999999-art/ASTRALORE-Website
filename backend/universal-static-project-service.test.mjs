@@ -206,7 +206,7 @@ test("retries a malformed targeted JavaScript repair and preserves current sourc
     'document.getElementById("delete-student-btn").addEventListener("click", () => handleDeleteStudent(1));',
     'document.getElementById("search-input").addEventListener("input", event => render(students.filter(student => student.name.toLowerCase().includes(event.target.value.toLowerCase()))));',
     'render();'
-  ].join("\\n");
+  ].join("\n");
   const originalFiles = [
     {path:"index.html", content:html},
     {path:"styles.css", content:css},
