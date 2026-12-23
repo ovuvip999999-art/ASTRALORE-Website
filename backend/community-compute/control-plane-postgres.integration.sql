@@ -41,10 +41,6 @@ declare
     }],
     "hardware": {"accelerator": "CPU", "vramMb": 0, "ramMb": 8192},
     "capabilities": {"maxConcurrency": 1, "supportsStreaming": true, "supportsVision": false},
-    "verificationState": "unverified",
-    "operatorApproved": false,
-    "heartbeatAt": null,
-    "benchmarks": {}
   }'::jsonb;
   v_payload jsonb := '{
     "messages": [{"role": "user", "content": "hello"}],
