@@ -1028,6 +1028,9 @@
   }
 
   async function askNova(task, onStage) {
+    if (window.ASTRAWebLLM?.isEnabled?.()) {
+      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the repository-agent route when hosted inference is configured.");
+    }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
     if (!token) throw new Error("Sign in to use Nova's coding workspace.");
