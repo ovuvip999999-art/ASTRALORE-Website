@@ -286,7 +286,7 @@ export async function createStaticProjectArtifact({
                   }
                   const javascriptFiles = repairedFiles.filter(file =>
                     file && typeof file.path === "string" &&
-                    /\\.(?:m?js)$/i.test(file.path) &&
+                    /\.(?:m?js)$/i.test(file.path) &&
                     typeof file.content === "string" && file.content.trim()
                   );
                   const repairedScript = javascriptFiles.find(file =>
