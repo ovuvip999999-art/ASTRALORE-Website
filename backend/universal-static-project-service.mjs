@@ -39,14 +39,15 @@ function modelResponseText(value) {
 function extractRepairJavaScript(value) {
   const response = modelResponseText(value).trim();
   if (!response) return "";
-  const blocks = [...response.matchAll(/```(?:javascript|js|mjs)?[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n```/gi)];
+  const blocks = [...response.matchAll(/\x60{3}(?:javascript|js|mjs)?[ \t]*\r?\n([\s\S]*?)\r?\n\x60{3}/gi)];
   const fenced = blocks.map(match => match[1].trim()).find(source =>
-    /(?:addEventListener|function\\s+|=>|document\\s*\\.|querySelector|getElementById|\\b(?:const|let|var)\\s+)/.test(source)
+    /(?:addEventListener|function\s+|=>|document\s*\.|querySelector|getElementById|\b(?:const|let|var)\s+)/.test(source)
   );
-  const source = fenced || (/^```(?:javascript|js|mjs)?[ \\t]*\\r?\\n/i.test(response)
-    ? response.replace(/^```(?:javascript|js|mjs)?[ \\t]*\\r?\\n/i, "").replace(/\\r?\\n```\\s*$/, "").trim()
+  const source = fenced || (/^\x60{3}(?:javascript|js|mjs)?[ \t]*\r?\n/i.test(response)
+    ? response.replace(/^\x60{3}(?:javascript|js|mjs)?[ \t]*\r?\n/i, "").replace(/\r?\n\x60{3}\s*$/, "").trim()
     : response);
-  if (!source || /^[{[]/.test(source) || !/(?:addEventListener|function\\s+|=>|document\\s*\\.|querySelector|getElementById|\\b(?:const|let|var)\\s+)/.test(source)) return "";
+  if (!source || /^(?:\{|\[)/.test(source) ||
+      !/(?:addEventListener|function\s+|=>|document\s*\.|querySelector|getElementById|\b(?:const|let|var)\s+)/.test(source)) return "";
   return source;
 }
 

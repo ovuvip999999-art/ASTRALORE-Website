@@ -221,7 +221,7 @@ test("retries a malformed targeted JavaScript repair and preserves current sourc
       if (call <= 3) return JSON.stringify({files: originalFiles});
       repairRequests.push(prompt);
       if (call === 4) return '{"files":[{"path":"app.js","content":"function broken(){';
-      return "```javascript\\n" + goodJs + "\\n```";
+      return "```javascript\n" + goodJs + "\n```";
     }
   });
   assert.equal(result.ok, true, result.error);
