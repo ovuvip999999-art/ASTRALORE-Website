@@ -1313,7 +1313,7 @@ export default {
       return disconnectGoogle(request, env, origin);
     }
 
-    if (requestUrl.pathname === "/agent/nova/run" || requestUrl.pathname === "/agent/nova/workspaces") {
+    if (["/agent/nova/run", "/agent/nova/workspaces", "/agent/nova/repositories", "/agent/nova/repositories/import"].includes(requestUrl.pathname)) {
       if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed." }, 405, origin);
       const authorization = request.headers.get("Authorization") || "";
       if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use Nova." }, 401, origin);
@@ -1321,7 +1321,7 @@ export default {
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
-      const response = await handleNovaAgentRequest({ request, env, user, authorization });
+      const response = await handleNovaAgentRequest({ request, env, user, authorization, dependencies: { github: createGitHubToolHandlers(env, user.id) } });
       if (response) {
         const headers = new Headers(response.headers);
         headers.set("Access-Control-Allow-Origin", origin);

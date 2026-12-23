@@ -43,7 +43,7 @@ test("Nova migration enforces owner isolation and bounded workspace snapshots", 
 });
 
 
-function createMemoryStore() {
+function createMemoryStore({ initialFiles = [{ path: "src/index.js", content: "export const value = 1;\\n" }] } = {}) {
   const workspaces = new Map();
   const checkpoints = new Map();
   let nextId = 0;
@@ -52,7 +52,7 @@ function createMemoryStore() {
       const workspaceId = "aaaaaaaa-aaaa-4aaa-8aaa-" + String(++nextId).padStart(12, "0");
       const workspace = {
         ownerId, workspaceId, name, revision: 0,
-        files: [{ path: "src/index.js", content: "export const value = 1;\\n" }]
+        files: structuredClone(initialFiles)
       };
       workspaces.set(workspaceId, workspace);
       return structuredClone(workspace);
@@ -228,4 +228,80 @@ test("Nova API rolls the workspace back after all bounded repairs fail", async (
   assert.equal(restored.revision, 5);
   assert.equal(restored.files.length, 1);
   assert.equal(restored.files[0].content, "export const value = 1;\\n");
+});
+
+
+test("Nova lists repositories through the authenticated GitHub adapter", async () => {
+  const dependencies = {
+    github: { listRepositories: async ({ perPage }) => ({
+      repositories: [{ fullName: "owner/project", private: true }],
+      requestedPerPage: perPage
+    }) }
+  };
+  const response = await handleNovaAgentRequest({
+    request: new Request("https://worker.test/agent/nova/repositories", { method: "GET" }),
+    env: {}, user, authorization: "Bearer test", dependencies
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.repositories[0].fullName, "owner/project");
+  assert.equal(result.requestedPerPage, 20);
+});
+
+test("Nova imports a verified GitHub branch into an empty owned workspace", async () => {
+  const store = createMemoryStore({ initialFiles: [] });
+  const github = {
+    getRepository: async ({ repositoryFullName, ref }) => ({
+      fullName: repositoryFullName, ref, refVerified: true, treeAvailable: true,
+      filePaths: ["package.json", "src/index.js", ".env", "node_modules/pkg/index.js", "assets/logo.png"],
+      treeTruncated: false
+    }),
+    readFile: async ({ path }) => ({
+      path, content: path === "package.json" ? '{"scripts":{"test":"node --test"}}' : "export const ready = true;\\n"
+    })
+  };
+  const created = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/workspaces", { name: "Repository import" }),
+    env: {}, user, authorization: "Bearer test", dependencies: { createStore: () => store }
+  });
+  const { workspace } = await created.json();
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/repositories/import", {
+      workspaceId: workspace.workspaceId, repositoryFullName: "owner/project", ref: "main"
+    }),
+    env: {}, user, authorization: "Bearer test",
+    dependencies: { createStore: () => store, github }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.importedFiles, 2);
+  assert.equal(result.skippedFiles, 3);
+  const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: workspace.workspaceId });
+  assert.deepEqual(persisted.files.map(file => file.path), ["package.json", "src/index.js"]);
+  assert.equal(persisted.revision, 1);
+});
+
+test("Nova refuses to overwrite a non-empty workspace during repository import", async () => {
+  const store = createMemoryStore();
+  const workspace = await store.createWorkspace({ ownerId: user.id });
+  let repositoryReads = 0;
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/repositories/import", {
+      workspaceId: workspace.workspaceId,
+      repositoryFullName: "owner/project", ref: "main"
+    }),
+    env: {}, user, authorization: "Bearer test",
+    dependencies: {
+      createStore: () => store,
+      github: {
+        getRepository: async () => { repositoryReads++; },
+        readFile: async () => { repositoryReads++; }
+      }
+    }
+  });
+  assert.equal(response.status, 409);
+  assert.equal(repositoryReads, 0);
+  assert.match((await response.json()).error, /new empty workspace/);
 });
