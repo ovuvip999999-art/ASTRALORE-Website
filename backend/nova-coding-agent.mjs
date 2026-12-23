@@ -211,7 +211,8 @@ export function createNovaCodingAgent({
         trace.push(traceEntry("rollback", true));
         return {
           ok: false, status: "checks_failed", summary: plan.summary,
-          changedFiles: [], checks: lastChecks, repairIterations: maxRepairIterations, trace,
+          changedFiles: [], checks: lastChecks, repairIterations: maxRepairIterations,
+          rollbackConfirmed: true, trace,
           error: "The project did not pass verification after the bounded repair attempts; workspace changes were rolled back."
         };
       } catch (error) {
