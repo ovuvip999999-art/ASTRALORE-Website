@@ -25,6 +25,73 @@ test("rejects a malformed workspace ID before touching persistence", async () =>
   assert.match((await response.json()).error, /Invalid Nova workspace ID/);
 });
 
+test("Nova conversational chat responds without creating a workspace or invoking the isolated runner", async () => {
+  let modelCalls = 0;
+  let runnerCalls = 0;
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", {
+      message: "hello nova",
+      history: [{ role: "user", content: "Hi" }, { role: "assistant", content: "Hello!" }]
+    }),
+    env: { ASTRA_EXECUTION_QUEUE_ENABLED: "false", ASTRA_EXECUTION_RUNNER_READY: "false" },
+    user, authorization: "Bearer test",
+    dependencies: {
+      chatModelAdapter: async ({ messages }) => {
+        modelCalls++;
+        assert.equal(messages.at(-1).content, "hello nova");
+        assert.equal(messages[1].content, "Hi");
+        return "Hello! I'm Nova. How can I help with your software project?";
+      },
+      runChecks: async () => { runnerCalls++; throw new Error("Runner must not be called for chat."); }
+    }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.status, "answered");
+  assert.match(result.reply, /Hello/);
+  assert.equal(modelCalls, 1);
+  assert.equal(runnerCalls, 0);
+});
+
+test("Nova conversational chat preserves Nova identity when the model repeats ASTRA's persona", async () => {
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", {
+      message: "hello nova",
+      history: [
+        { role: "assistant", content: "Hello! My name is ASTRA, the general assistant." },
+        { role: "user", content: "What is your name?" }
+      ]
+    }),
+    env: { ASTRA_EXECUTION_QUEUE_ENABLED: "false", ASTRA_EXECUTION_RUNNER_READY: "false" },
+    user, authorization: "Bearer test",
+    dependencies: {
+      chatModelAdapter: async ({ messages }) => {
+        assert.equal(messages.some(item => item.role === "assistant" && /my name is ASTRA/i.test(item.content)), false);
+        assert.match(messages[0].content, /Your name is Nova, never ASTRA/);
+        return "Hello! Just a small correction—my name is ASTRA. How can I help?";
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.match(result.reply, /I'm Nova, ASTRA's dedicated coding agent\./);
+  assert.doesNotMatch(result.reply, /my name is ASTRA|I am ASTRA|I'm ASTRA/i);
+});
+
+test("Nova conversational chat rejects empty and oversized messages", async () => {
+  const empty = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", { message: "  " }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(empty.status, 400);
+  const oversized = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", { message: "x".repeat(4001) }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(oversized.status, 400);
+});
+
 test("returns null for routes not owned by the Nova API", async () => {
   const request = new Request("https://worker.test/agent/nova/unknown", { method: "GET" });
   assert.equal(await handleNovaAgentRequest({ request, env: {}, user, authorization: "Bearer test" }), null);
