@@ -19,15 +19,22 @@ function safePath(value) {
     !FORBIDDEN_SEGMENTS.has(part.toLowerCase()) && !part.startsWith(".env"));
 }
 function normalizePatch(value) {
-  if (!isRecord(value) || Object.keys(value).some(key => key !== "files") ||
-      !Array.isArray(value.files) || value.files.length < 1 || value.files.length > MAX_CHANGED_FILES) {
+  if (!isRecord(value) || Object.keys(value).some(key => !["files", "deletions"].includes(key)) ||
+      (value.files !== undefined && !Array.isArray(value.files)) ||
+      (value.deletions !== undefined && !Array.isArray(value.deletions))) {
     throw new TypeError("The coding agent returned an invalid file patch.");
+  }
+  const sourceFiles = value.files || [];
+  const deletions = value.deletions || [];
+  if (sourceFiles.length + deletions.length < 1 ||
+      sourceFiles.length + deletions.length > MAX_CHANGED_FILES) {
+    throw new TypeError("The coding agent returned an invalid number of file operations.");
   }
   const seen = new Set();
   let total = 0;
-  const files = value.files.map(file => {
-    if (!isRecord(file) || !safePath(file.path) ||
-        typeof file.content !== "string" || file.content.includes("\0") ||
+  const files = sourceFiles.map(file => {
+    if (!isRecord(file) || Object.keys(file).some(key => !["path", "content"].includes(key)) ||
+        !safePath(file.path) || typeof file.content !== "string" || file.content.includes("\\0") ||
         new TextEncoder().encode(file.content).byteLength > MAX_FILE_BYTES) {
       throw new TypeError("The coding agent returned an unsafe or oversized file.");
     }
@@ -37,8 +44,15 @@ function normalizePatch(value) {
     total += new TextEncoder().encode(file.content).byteLength;
     return Object.freeze({ path: file.path, content: file.content });
   });
+  const normalizedDeletions = deletions.map(path => {
+    if (!safePath(path)) throw new TypeError("The coding agent returned an unsafe deletion path.");
+    const key = path.toLocaleLowerCase("en-US");
+    if (seen.has(key)) throw new TypeError("The coding agent returned duplicate file operations.");
+    seen.add(key);
+    return path;
+  });
   if (total > MAX_TOTAL_BYTES) throw new TypeError("The coding agent patch exceeds the total size limit.");
-  return Object.freeze(files);
+  return Object.freeze({ files: Object.freeze(files), deletions: Object.freeze(normalizedDeletions) });
 }
 function normalizePlan(value) {
   if (!isRecord(value) || typeof value.summary !== "string" ||
@@ -137,17 +151,19 @@ export function createNovaCodingAgent({
             iteration, previousChecks: lastChecks, context, signal
           });
           const patch = normalizePatch(patchRaw);
+          const operationPaths = [...patch.files.map(file => file.path), ...patch.deletions];
           const applied = await applyPatch({
-            workspaceId, files: patch, checkpoint, iteration, context, signal
+            workspaceId, files: patch.files, deletions: patch.deletions,
+            checkpoint, iteration, context, signal
           });
           if (!isRecord(applied) || applied.ok !== true ||
               !Array.isArray(applied.changedFiles) ||
-              applied.changedFiles.length !== patch.length ||
-              applied.changedFiles.some(path => !patch.some(file => file.path === path))) {
+              applied.changedFiles.length !== operationPaths.length ||
+              applied.changedFiles.some(path => !operationPaths.includes(path))) {
             throw new Error("Workspace adapter did not confirm the exact applied patch.");
           }
           changedFiles = [...new Set([...changedFiles, ...applied.changedFiles])];
-          trace.push(traceEntry("edit", true, { iteration, fileCount: patch.length }));
+          trace.push(traceEntry("edit", true, { iteration, fileCount: operationPaths.length }));
 
           const checkResult = await runChecks({
             workspaceId, checks: plan.checks, context, signal
