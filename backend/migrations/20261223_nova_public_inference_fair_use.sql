@@ -29,6 +29,8 @@ create index if not exists astra_nova_credit_reservations_user_day_idx
   on private.astra_nova_credit_reservations(user_id, quota_date, status);
 create index if not exists astra_nova_credit_reservations_created_idx
   on private.astra_nova_credit_reservations(created_at);
+alter table private.astra_nova_credit_daily enable row level security;
+alter table private.astra_nova_credit_reservations enable row level security;
 revoke all on table private.astra_nova_credit_daily from public, anon, authenticated, service_role;
 revoke all on table private.astra_nova_credit_reservations from public, anon, authenticated, service_role;
 
@@ -187,4 +189,4 @@ comment on schema private is 'Private application state; do not expose directly 
 comment on table private.astra_nova_credit_daily is
   'Per-user UTC-day Nova Credit ledger. Free accounts receive 5,000; premium/paid accounts receive 10,000 application credits.';
 comment on table private.astra_nova_credit_reservations is
-  'Idempotent inference reservations settled against estimated token usage; abandoned reservations expire from accounting at the next UTC day.';
+  'Idempotent inference reservations settled against estimated token usage; old-day balances do not carry forward and stale reservation records are pruned after 30 days.';
