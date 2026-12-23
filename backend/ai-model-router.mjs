@@ -40,16 +40,20 @@ function assertNovaOnly(env) {
 }
 
 function readNovaEndpoint(env) {
-  if (env?.AI && typeof env.AI.run === "function") {
+  const raw = typeof env?.ASTRA_NOVA_API_URL === "string" ? env.ASTRA_NOVA_API_URL.trim() : "";
+  const apiKey = env?.ASTRA_NOVA_API_KEY;
+  const configuredModel = env?.ASTRA_NOVA_MODEL;
+  const hasExternalEndpoint = Boolean(raw && typeof apiKey === "string" && apiKey.trim() &&
+    typeof configuredModel === "string" && configuredModel.trim());
+  if (!hasExternalEndpoint && env?.AI && typeof env.AI.run === "function") {
     return {
       binding: env.AI,
-      model: typeof env.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim()
-        ? env.ASTRA_NOVA_MODEL.trim()
+      model: typeof configuredModel === "string" && configuredModel.trim()
+        ? configuredModel.trim()
         : DEFAULT_NOVA_WORKERS_AI_MODEL,
       provider: "cloudflare-workers-ai"
     };
   }
-  const raw = typeof env?.ASTRA_NOVA_API_URL === "string" ? env.ASTRA_NOVA_API_URL.trim() : "";
   if (!raw) {
     const error = new Error("Nova inference is not configured. Set the preview ASTRA_NOVA_API_URL, ASTRA_NOVA_API_KEY and ASTRA_NOVA_MODEL secrets/settings.");
     error.code = "ASTRA_NOVA_NOT_CONFIGURED";
@@ -65,7 +69,6 @@ function readNovaEndpoint(env) {
     const error = new Error("Nova endpoint must use HTTPS and must not embed credentials in its URL.");
     error.code = "ASTRA_NOVA_ENDPOINT_INVALID"; error.status = 500; throw error;
   }
-  const apiKey = env?.ASTRA_NOVA_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim()) {
     const error = new Error("ASTRA_NOVA_API_KEY is required when Nova is configured.");
     error.code = "ASTRA_NOVA_CREDENTIAL_MISSING"; error.status = 503; throw error;
@@ -236,13 +239,17 @@ export function runAstraModelCall(env, _model, input, options = {}) {
 export function hasAstraModelProvider(env) {
   try {
     assertNovaOnly(env);
-    if (env?.AI && typeof env.AI.run === "function") return true;
-    return Boolean(env?.ASTRA_NOVA_API_URL && typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
+    const externalConfigured = Boolean(env?.ASTRA_NOVA_API_URL &&
+      typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
       typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim());
+    return externalConfigured || Boolean(env?.AI && typeof env.AI.run === "function");
   } catch { return false; }
 }
 export function getAstraModelProviderStatus(env, now = Date.now()) {
-  const workersAi = Boolean(env?.AI && typeof env.AI.run === "function");
+  const externalConfigured = Boolean(env?.ASTRA_NOVA_API_URL &&
+    typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
+    typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim());
+  const workersAi = !externalConfigured && Boolean(env?.AI && typeof env.AI.run === "function");
   const configured = workersAi || Boolean(env?.ASTRA_NOVA_API_URL);
   const credential = workersAi || (typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim());
   const model = workersAi
@@ -269,7 +276,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
 export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeoutMs = 3500 } = {}) {
   const status = getAstraModelProviderStatus(env);
   if (status.novaV2 === "not-configured") return { novaV2: { state: "not-configured" } };
-  if (env?.AI && typeof env.AI.run === "function") {
+  if (status.inferenceProvider === "cloudflare-workers-ai" && env?.AI && typeof env.AI.run === "function") {
     return { novaV2: { state: "configured", transport: "workers-ai-binding", model: status.inferenceModel } };
   }
   try {
