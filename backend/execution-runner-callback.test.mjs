@@ -25,7 +25,17 @@ test("failure callbacks accept only safe error codes",async()=>{
  assert.equal(bad.status,400);
  let body;
  const good=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"SANDBOX_FAILED",retryable:false}),env,jobId,action:"fail",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response("failed");}});
- assert.equal(good.status,200);assert.equal(body.p_retryable,false);
+ assert.equal(good.status,200);assert.equal(body.p_retryable,false);assert.deepEqual(body.p_diagnostics,{});
+});
+test("persists sanitized diagnostics with the authenticated failure lease",async()=>{
+ let body;
+ const diagnostics={stdout:"API_KEY=do-not-store-this\\ncompile failed",stderr:"Authorization: Bearer hidden-token"};
+ const good=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"SANDBOX_FAILED",retryable:false,diagnostics}),env,jobId,action:"fail",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response("failed");}});
+ assert.equal(good.status,200);
+ assert.match(body.p_diagnostics.stdout,/REDACTED/);
+ assert.match(body.p_diagnostics.stderr,/REDACTED/);
+ assert.equal(JSON.stringify(body).includes("do-not-store-this"),false);
+ assert.equal(JSON.stringify(body).includes("hidden-token"),false);
 });
 test("fails closed if runner execution is disabled",async()=>{
  const r=await handleAstraExecutionRunnerCallback({request:req("heartbeat",{leaseToken}),env:{...env,ASTRA_EXECUTION_RUNNER_READY:"false"},jobId,action:"heartbeat"});
