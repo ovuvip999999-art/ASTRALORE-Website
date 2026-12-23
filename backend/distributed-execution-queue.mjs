@@ -90,10 +90,11 @@ export async function releaseAstraExecutionJob(env,jobId,leaseToken,claimedAttem
   const rows=await response.json();
   return Array.isArray(rows)&&rows.length===1;
 }
-export async function failAstraExecutionJob(env,jobId,leaseToken,errorCode,retryable=true,fetchImpl=fetch) {
+export async function failAstraExecutionJob(env,jobId,leaseToken,errorCode,retryable=true,fetchImpl=fetch,diagnostics={}) {
   validateLease(jobId,leaseToken);
   if(typeof errorCode!=="string"||!ERROR_CODE.test(errorCode)) throw new TypeError("Invalid ASTRA execution error code.");
-  return rpc(env,"astra_fail_execution_job",{p_job_id:jobId,p_lease_token:leaseToken,p_error_code:errorCode,p_retryable:retryable===true},fetchImpl);
+  const safeDiagnostics=boundedObject(diagnostics&&typeof diagnostics==="object"&&!Array.isArray(diagnostics)?diagnostics:{},6500,"diagnostics");
+  return rpc(env,"astra_fail_execution_job",{p_job_id:jobId,p_lease_token:leaseToken,p_error_code:errorCode,p_retryable:retryable===true,p_diagnostics:safeDiagnostics},fetchImpl);
 }
 export async function cancelAstraExecutionJob(env,jobId,userId,fetchImpl=fetch) {
   validateId(jobId,"job ID");validateId(userId,"user ID");
