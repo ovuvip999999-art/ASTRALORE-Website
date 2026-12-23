@@ -5012,3 +5012,59 @@ body[data-theme="light"] .archive-menu button:hover {
   color: #1d4ed8 !important;
   background: #eff6ff !important;
 }
+
+
+/* Issue #233: make the full ASTRA shell consistently light in Light Mode. */
+body[data-theme="light"] {
+  color-scheme: light !important;
+  background: #ffffff !important;
+  color: #202a36 !important;
+}
+body[data-theme="light"] .astra-app,
+body[data-theme="light"] .astra-main,
+body[data-theme="light"] .astra-main-content,
+body[data-theme="light"] .astra-sidebar,
+body[data-theme="light"] .astra-chat,
+body[data-theme="light"] .conversation,
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .astra-topbar,
+body[data-theme="light"] .composer-area,
+body[data-theme="light"] .astra-composer,
+body[data-theme="light"] .astra-voice-stage,
+body[data-theme="light"] .astra-voice-stage-content {
+  color: #202a36 !important;
+  background: #ffffff !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-sidebar {
+  border-right: 1px solid #e2e8f0 !important;
+}
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .astra-topbar {
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+body[data-theme="light"] .astra-composer,
+body[data-theme="light"] .composer-area {
+  border-color: #e2e8f0 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-message-user,
+body[data-theme="light"] .astra-message-assistant,
+body[data-theme="light"] .astra-message-content {
+  color: #263445 !important;
+  background: transparent !important;
+}
+body[data-theme="light"] .astra-sidebar button,
+body[data-theme="light"] .topbar button,
+body[data-theme="light"] .astra-composer button {
+  color: #334155 !important;
+}
+body[data-theme="light"] .astra-sidebar input,
+body[data-theme="light"] .topbar input,
+body[data-theme="light"] .astra-composer input,
+body[data-theme="light"] .astra-composer textarea {
+  color: #1f2937 !important;
+  background: #ffffff !important;
+  border-color: #cbd5e1 !important;
+}
