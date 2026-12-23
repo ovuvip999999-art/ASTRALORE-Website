@@ -2430,6 +2430,27 @@
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
+    // Explicitly enabled WebLLM mode keeps text prompts on the visitor's device.
+    // Attachments are not silently forwarded to the hosted API in local mode.
+    if (window.ASTRAWebLLM?.isEnabled?.()) {
+      if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
+      if (!window.ASTRAWebLLM.isSupported()) throw new Error("This browser does not support WebGPU for Nova Browser AI.");
+      if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
+      const localResult = await window.ASTRAWebLLM.chat({
+        question,
+        history: history.slice(-13, -1),
+        onToken,
+        signal
+      });
+      if (status) status.textContent = "NOVA · ON-DEVICE · " + String(localResult.model || "WEBLLM").slice(0, 48);
+      return {
+        reply: localResult.reply,
+        provider: localResult.provider,
+        model: localResult.model,
+        localInference: true
+      };
+    }
+
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
     let storedOriginalPath = attachment?.storagePath || null;
