@@ -79,7 +79,7 @@ begin
   if p_nonce is null or p_nonce !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'
      or p_expires_at is null
      or p_expires_at <= pg_catalog.clock_timestamp()
-     or p_expires_at > clock_timestamp() + interval '3 minutes' then
+     or p_expires_at > pg_catalog.clock_timestamp() + interval '3 minutes' then
     return false;
   end if;
   insert into private.astra_community_worker_nonces(nonce, expires_at)
@@ -89,13 +89,13 @@ begin
 end;
 $$;
 
-create or replace function public.astra_community_register_worker(
+create or replace function private.astra_community_register_worker(
   p_worker_id text,
   p_protocol_version integer,
   p_metadata jsonb
 ) returns text
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   if p_worker_id is null or p_worker_id !~ '^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$'
@@ -113,7 +113,7 @@ begin
   insert into private.astra_community_workers(worker_id, protocol_version, metadata)
   values (p_worker_id, p_protocol_version, p_metadata)
   on conflict (worker_id) do update
-    set metadata = excluded.metadata, updated_at = clock_timestamp()
+    set metadata = excluded.metadata, updated_at = pg_catalog.clock_timestamp()
     where private.astra_community_workers.state = 'pending'
       and private.astra_community_workers.protocol_version = excluded.protocol_version;
 
@@ -121,54 +121,54 @@ begin
 end;
 $$;
 
-create or replace function public.astra_community_approve_worker(
+create or replace function private.astra_community_approve_worker(
   p_worker_id text
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   update private.astra_community_workers
-     set state = 'approved', operator_approved_at = clock_timestamp(), updated_at = clock_timestamp()
+     set state = 'approved', operator_approved_at = pg_catalog.clock_timestamp(), updated_at = pg_catalog.clock_timestamp()
    where worker_id = p_worker_id and state = 'pending';
   return found;
 end;
 $$;
 
-create or replace function public.astra_community_revoke_worker(
+create or replace function private.astra_community_revoke_worker(
   p_worker_id text
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   update private.astra_community_workers
-     set state = 'revoked', updated_at = clock_timestamp()
+     set state = 'revoked', updated_at = pg_catalog.clock_timestamp()
    where worker_id = p_worker_id and state <> 'revoked';
   if not found then return false; end if;
   update private.astra_community_inference_jobs
      set state = 'queued', worker_id = null, lease_token = null, lease_expires_at = null,
-         updated_at = clock_timestamp()
+         updated_at = pg_catalog.clock_timestamp()
    where worker_id = p_worker_id and state = 'leased';
   return true;
 end;
 $$;
 
-create or replace function public.astra_community_worker_heartbeat(
+create or replace function private.astra_community_worker_heartbeat(
   p_worker_id text
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   update private.astra_community_workers
-     set heartbeat_at = clock_timestamp(), updated_at = clock_timestamp()
+     set heartbeat_at = pg_catalog.clock_timestamp(), updated_at = pg_catalog.clock_timestamp()
    where worker_id = p_worker_id and state = 'approved';
   return found;
 end;
 $$;
 
-create or replace function public.astra_community_enqueue_inference(
+create or replace function private.astra_community_enqueue_inference(
   p_request_id text,
   p_model_id text,
   p_model_revision text,
@@ -176,7 +176,7 @@ create or replace function public.astra_community_enqueue_inference(
   p_payload jsonb
 ) returns uuid
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 declare v_id uuid; v_message jsonb; v_total_chars integer := 0;
 begin
@@ -221,13 +221,13 @@ begin
 end;
 $$;
 
-create or replace function public.astra_community_claim_inference(
+create or replace function private.astra_community_claim_inference(
   p_worker_id text,
   p_model_id text,
   p_lease_seconds integer default 120
 ) returns table(job_id uuid, request_id text, model_revision text, payload jsonb, lease_token uuid, lease_expires_at timestamptz)
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 declare
   v_job private.astra_community_inference_jobs;
@@ -240,13 +240,13 @@ begin
   if not exists (
     select 1 from private.astra_community_workers w
      where w.worker_id = p_worker_id and w.state = 'approved'
-       and w.heartbeat_at > clock_timestamp() - interval '45 seconds'
+       and w.heartbeat_at > pg_catalog.clock_timestamp() - interval '45 seconds'
   ) then return; end if;
 
   update private.astra_community_inference_jobs
      set state = 'queued', worker_id = null, lease_token = null, lease_expires_at = null,
-         updated_at = clock_timestamp()
-   where state = 'leased' and lease_expires_at <= clock_timestamp();
+         updated_at = pg_catalog.clock_timestamp()
+   where state = 'leased' and lease_expires_at <= pg_catalog.clock_timestamp();
 
   select count(*)::integer into v_active_leases
     from private.astra_community_inference_jobs j
@@ -256,16 +256,16 @@ begin
 
   select j.* into v_job
     from private.astra_community_inference_jobs j
-   where j.state = 'queued' and j.model_id = p_model_id and j.expires_at > clock_timestamp()
+   where j.state = 'queued' and j.model_id = p_model_id and j.expires_at > pg_catalog.clock_timestamp()
    order by j.created_at
    for update skip locked
    limit 1;
   if not found then return; end if;
 
   update private.astra_community_inference_jobs j
-     set state = 'leased', worker_id = p_worker_id, lease_token = gen_random_uuid(),
-         lease_expires_at = clock_timestamp() + pg_catalog.make_interval(secs => p_lease_seconds),
-         updated_at = clock_timestamp()
+     set state = 'leased', worker_id = p_worker_id, lease_token = pg_catalog.gen_random_uuid(),
+         lease_expires_at = pg_catalog.clock_timestamp() + pg_catalog.pg_catalog.make_interval(secs => p_lease_seconds),
+         updated_at = pg_catalog.clock_timestamp()
    where j.id = v_job.id
    returning j.* into v_job;
 
@@ -274,108 +274,108 @@ begin
 end;
 $$;
 
-create or replace function public.astra_community_complete_inference(
+create or replace function private.astra_community_complete_inference(
   p_job_id uuid,
   p_worker_id text,
   p_lease_token uuid,
   p_result jsonb
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   if p_result is null or jsonb_typeof(p_result) <> 'object'
      or octet_length(p_result::text) > 65536 then return false; end if;
   update private.astra_community_inference_jobs
-     set state = 'completed', result = p_result, updated_at = clock_timestamp(),
+     set state = 'completed', result = p_result, updated_at = pg_catalog.clock_timestamp(),
          worker_id = null, lease_token = null, lease_expires_at = null
    where id = p_job_id and state = 'leased' and worker_id = p_worker_id
-     and lease_token = p_lease_token and lease_expires_at > clock_timestamp();
+     and lease_token = p_lease_token and lease_expires_at > pg_catalog.clock_timestamp();
   return found;
 end;
 $$;
 
-create or replace function public.astra_community_fail_inference(
+create or replace function private.astra_community_fail_inference(
   p_job_id uuid,
   p_worker_id text,
   p_lease_token uuid
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   update private.astra_community_inference_jobs
      set state = 'queued', worker_id = null, lease_token = null, lease_expires_at = null,
-         updated_at = clock_timestamp()
+         updated_at = pg_catalog.clock_timestamp()
    where id = p_job_id and state = 'leased' and worker_id = p_worker_id
-     and lease_token = p_lease_token and lease_expires_at > clock_timestamp();
+     and lease_token = p_lease_token and lease_expires_at > pg_catalog.clock_timestamp();
   return found;
 end;
 $$;
 
-create or replace function public.astra_community_take_result(
+create or replace function private.astra_community_take_result(
   p_request_id text,
   p_consent_receipt_id text
 ) returns jsonb
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 declare v_result jsonb;
 begin
   select result into v_result
     from private.astra_community_inference_jobs
    where request_id = p_request_id and consent_receipt_id = p_consent_receipt_id
-     and state = 'completed' and expires_at > clock_timestamp()
+     and state = 'completed' and expires_at > pg_catalog.clock_timestamp()
    for update;
   if not found then return null; end if;
   update private.astra_community_inference_jobs
-     set result = null, state = 'expired', updated_at = clock_timestamp()
+     set result = null, state = 'expired', updated_at = pg_catalog.clock_timestamp()
    where request_id = p_request_id and consent_receipt_id = p_consent_receipt_id;
   return v_result;
 end;
 $$;
 
 -- Keep nonce/job retention bounded. Call from the existing scheduled cleanup path.
-create or replace function public.astra_community_cleanup_expired()
+create or replace function private.astra_community_cleanup_expired()
 returns integer
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 declare v_count integer;
 begin
-  delete from private.astra_community_worker_nonces where expires_at < clock_timestamp();
+  delete from private.astra_community_worker_nonces where expires_at < pg_catalog.clock_timestamp();
   delete from private.astra_community_inference_jobs
-   where expires_at < clock_timestamp()
+   where expires_at < pg_catalog.clock_timestamp()
       or (state in ('completed','failed','cancelled','expired')
-          and updated_at < clock_timestamp() - interval '1 hour');
+          and updated_at < pg_catalog.clock_timestamp() - interval '1 hour');
   get diagnostics v_count = row_count;
   return v_count;
 end;
 $$;
 
-revoke all on function public.astra_community_consume_worker_nonce(text,timestamptz) from public, anon, authenticated;
-revoke all on function public.astra_community_register_worker(text,integer,jsonb) from public, anon, authenticated;
-revoke all on function public.astra_community_approve_worker(text) from public, anon, authenticated;
-revoke all on function public.astra_community_revoke_worker(text) from public, anon, authenticated;
-revoke all on function public.astra_community_worker_heartbeat(text) from public, anon, authenticated;
-revoke all on function public.astra_community_enqueue_inference(text,text,text,text,jsonb) from public, anon, authenticated;
-revoke all on function public.astra_community_claim_inference(text,text,integer) from public, anon, authenticated;
-revoke all on function public.astra_community_complete_inference(uuid,text,uuid,jsonb) from public, anon, authenticated;
-revoke all on function public.astra_community_fail_inference(uuid,text,uuid) from public, anon, authenticated;
-revoke all on function public.astra_community_take_result(text,text) from public, anon, authenticated;
-revoke all on function public.astra_community_cleanup_expired() from public, anon, authenticated;
+revoke all on function private.astra_community_consume_worker_nonce(text,timestamptz) from public, anon, authenticated;
+revoke all on function private.astra_community_register_worker(text,integer,jsonb) from public, anon, authenticated;
+revoke all on function private.astra_community_approve_worker(text) from public, anon, authenticated;
+revoke all on function private.astra_community_revoke_worker(text) from public, anon, authenticated;
+revoke all on function private.astra_community_worker_heartbeat(text) from public, anon, authenticated;
+revoke all on function private.astra_community_enqueue_inference(text,text,text,text,jsonb) from public, anon, authenticated;
+revoke all on function private.astra_community_claim_inference(text,text,integer) from public, anon, authenticated;
+revoke all on function private.astra_community_complete_inference(uuid,text,uuid,jsonb) from public, anon, authenticated;
+revoke all on function private.astra_community_fail_inference(uuid,text,uuid) from public, anon, authenticated;
+revoke all on function private.astra_community_take_result(text,text) from public, anon, authenticated;
+revoke all on function private.astra_community_cleanup_expired() from public, anon, authenticated;
 
-grant execute on function public.astra_community_consume_worker_nonce(text,timestamptz) to service_role;
-grant execute on function public.astra_community_register_worker(text,integer,jsonb) to service_role;
-grant execute on function public.astra_community_approve_worker(text) to service_role;
-grant execute on function public.astra_community_revoke_worker(text) to service_role;
-grant execute on function public.astra_community_worker_heartbeat(text) to service_role;
-grant execute on function public.astra_community_enqueue_inference(text,text,text,text,jsonb) to service_role;
-grant execute on function public.astra_community_claim_inference(text,text,integer) to service_role;
-grant execute on function public.astra_community_complete_inference(uuid,text,uuid,jsonb) to service_role;
-grant execute on function public.astra_community_fail_inference(uuid,text,uuid) to service_role;
-grant execute on function public.astra_community_take_result(text,text) to service_role;
-grant execute on function public.astra_community_cleanup_expired() to service_role;
+grant execute on function private.astra_community_consume_worker_nonce(text,timestamptz) to service_role;
+grant execute on function private.astra_community_register_worker(text,integer,jsonb) to service_role;
+grant execute on function private.astra_community_approve_worker(text) to service_role;
+grant execute on function private.astra_community_revoke_worker(text) to service_role;
+grant execute on function private.astra_community_worker_heartbeat(text) to service_role;
+grant execute on function private.astra_community_enqueue_inference(text,text,text,text,jsonb) to service_role;
+grant execute on function private.astra_community_claim_inference(text,text,integer) to service_role;
+grant execute on function private.astra_community_complete_inference(uuid,text,uuid,jsonb) to service_role;
+grant execute on function private.astra_community_fail_inference(uuid,text,uuid) to service_role;
+grant execute on function private.astra_community_take_result(text,text) to service_role;
+grant execute on function private.astra_community_cleanup_expired() to service_role;
 
 comment on schema private is 'Private ASTRA data and control-plane tables; no client direct access.';
 comment on table private.astra_community_inference_jobs is
