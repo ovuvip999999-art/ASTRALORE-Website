@@ -1469,15 +1469,14 @@ export default {
                   if (status === 429) return { code: "INFERENCE_QUEUE_RATE_LIMITED", message: "Preview Supabase rate-limited the ASTRA inference queue (HTTP 429)." };
                   return { code: "INFERENCE_QUEUE_UNAVAILABLE", message: "ASTRA could not reach its preview Supabase inference queue" + (status ? " (HTTP " + status + ")" : "") + "." };
                 }
-                if (code === "4006" || code === "3036" || /4006.*daily free allocation/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_DAILY_QUOTA_EXHAUSTED", message: "The Nova inference free daily allocation has been used. Configure ASTRA's private model endpoint or wait for the allowance reset; ASTRA will not enable paid billing." };
-                if (code.startsWith("ASTRA_MODEL_ENDPOINT_") || code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED") return { code, message: String(error?.message || "ASTRA's configured private model endpoint failed.").slice(0, 240) };
-                if (code === "3040" || status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "WORKERS_AI_CAPACITY", message: "Nova inference is temporarily at capacity. ASTRA will retry; no project files were saved." };
-                if (code === "5035") return { code: "WORKERS_AI_PLAN_RESTRICTION", message: "Cloudflare reports that the selected AI model requires a Workers Paid plan. ASTRA will not switch to a paid service automatically." };
-                if (code === "5028" || status === 410) return { code: "WORKERS_AI_MODEL_DEPRECATED", message: "Cloudflare reports that the configured Nova inference model has been deprecated." };
-                if (code === "5007" || code === "3042" || status === 404) return { code: "WORKERS_AI_MODEL_INVALID", message: "Cloudflare could not find the configured Nova inference model. Verify the model identifier in the preview Worker." };
-                if (status === 403) return { code: "WORKERS_AI_ACCESS_DENIED", message: "Nova inference rejected this model request (HTTP 403). Check the preview AI binding and account access." };
-                if (status === 408 || code === "3007" || code === "3008") return { code: "WORKERS_AI_TIMEOUT", message: "Nova inference timed out or aborted the model request. No project files were saved." };
-                return { code: "WORKERS_AI_INFERENCE_FAILED", message: "Nova inference did not complete the request" + (status ? " (HTTP " + status + ")" : code ? " (provider code " + code + ")" : "") + ". Check the preview AI binding and model response." };
+                if (code.startsWith("ASTRA_NOVA_")) return { code, message: String(error?.message || "Nova inference failed.").slice(0, 240) };
+                if (code.startsWith("ASTRA_MODEL_ENDPOINT_")") || code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED") return { code, message: String(error?.message || "ASTRA's configured private model endpoint failed.").slice(0, 240) };
+                if (status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "ASTRA_NOVA_CAPACITY", message: "Nova inference is temporarily at capacity. ASTRA will retry; no project files were saved." };
+                if (status === 410) return { code: "ASTRA_NOVA_MODEL_UNAVAILABLE", message: "The configured Nova model endpoint reports that this model is no longer available." };
+                if (status === 404) return { code: "ASTRA_NOVA_MODEL_NOT_FOUND", message: "The Nova endpoint could not find the configured model. Verify ASTRA_NOVA_MODEL." };
+                if (status === 403) return { code: "ASTRA_NOVA_ACCESS_DENIED", message: "The Nova inference endpoint rejected the request (HTTP 403). Check its server-side credentials and model access." };
+                if (status === 408) return { code: "ASTRA_NOVA_TIMEOUT", message: "Nova inference timed out. No project files were saved." };
+                return { code: "ASTRA_NOVA_INFERENCE_FAILED", message: "Nova inference did not complete the request" + (status ? " (HTTP " + status + ")" : "") + "." };
               };
               const runJsonStage = async ({ system, user, maxTokens, stage }) => {
                 let parsed = null;
@@ -3352,11 +3351,11 @@ export default {
       : "";
     let toolPlan = candidateToolPlan;
 
-    // Only compound requests incur a second, small Nova inference inference.
+    // Only compound requests incur a second, small Nova inference call.
     // The model may reorder/refine the already-detected read-only tools, but
     // cannot add tools, permissions, or side-effecting actions. Any failure
     // falls back to deterministic routing.
-    if (env.ASTRA_MODEL_ASSISTED_TOOL_PLANNING === "true" && candidateToolPlan.steps.length > 1 && env.AI?.run) {
+    if (env.ASTRA_MODEL_ASSISTED_TOOL_PLANNING === "true" && candidateToolPlan.steps.length > 1 && hasAstraModelProvider(env)) {
       toolPlan = await createModelAssistedToolPlan({
         query: message,
         candidatePlan: candidateToolPlan,
@@ -3745,7 +3744,7 @@ export default {
               console.error("ASTRA streamed model generation failed", providerMessage);
               try { await activeModelReader?.cancel(error); } catch {}
               const userError = quotaExhausted
-                ? "ASTRA's Nova inference free daily allocation is exhausted. Please try again after Cloudflare's daily reset. No paid upgrade or provider switch was made."
+                ? "Nova inference is temporarily unavailable or rate-limited. No alternate provider or paid service was used."
                 : capacityUnavailable
                   ? "ASTRA's AI provider is temporarily out of capacity. Please retry shortly. No paid provider switch was made."
                   : workersAiProviderFailed
