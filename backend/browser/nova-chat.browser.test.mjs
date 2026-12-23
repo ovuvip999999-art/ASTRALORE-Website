@@ -76,8 +76,6 @@ test("Nova conversational chat uses the authenticated unified Nova endpoint", as
   const calls = [];
   try {
     const page = await browser.newPage();
-    let releaseNovaRun;
-    const novaRunGate = new Promise(resolve => { releaseNovaRun = resolve; });
     await page.route("https://worker.example/**", async route => {
       const request = route.request();
       if (request.method() === "OPTIONS") {
@@ -130,6 +128,8 @@ test("Nova coding tasks stream real activity and a verified final result", async
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
   const calls = [];
+  let releaseNovaRun;
+  const novaRunGate = new Promise(resolve => { releaseNovaRun = resolve; });
   try {
     const page = await browser.newPage();
     await page.route("https://worker.example/**", async route => {
