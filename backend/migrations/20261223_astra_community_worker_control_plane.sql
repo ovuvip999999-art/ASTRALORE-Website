@@ -29,7 +29,7 @@ create index if not exists astra_community_worker_nonces_expiry_idx
   on private.astra_community_worker_nonces (expires_at);
 
 create table if not exists private.astra_community_inference_jobs (
-  id uuid primary key default gen_random_uuid(),
+  id uuid primary key default pg_catalog.gen_random_uuid(),
   request_id text not null unique check (request_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'),
   model_id text not null check (char_length(model_id) between 1 and 160),
   model_revision text not null check (model_revision ~ '^sha256:[a-f0-9]{64}$'),
@@ -43,7 +43,10 @@ create table if not exists private.astra_community_inference_jobs (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + interval '15 minutes'),
-  check ((state = 'leased') = (worker_id is not null and lease_token is not null and lease_expires_at is not null))
+  check (
+    (state = 'leased' and worker_id is not null and lease_token is not null and lease_expires_at is not null)
+    or (state <> 'leased' and worker_id is null and lease_token is null and lease_expires_at is null)
+  )
 );
 
 create index if not exists astra_community_jobs_dispatch_idx
@@ -53,19 +56,29 @@ create index if not exists astra_community_jobs_lease_expiry_idx
   on private.astra_community_inference_jobs (lease_expires_at)
   where state = 'leased';
 
-revoke all on all tables in schema private from public, anon, authenticated, service_role;
+revoke all on table
+  private.astra_community_workers,
+  private.astra_community_worker_nonces,
+  private.astra_community_inference_jobs
+from public, anon, authenticated, service_role;
 
-create or replace function public.astra_community_consume_worker_nonce(
+alter table private.astra_community_workers enable row level security;
+alter table private.astra_community_worker_nonces enable row level security;
+alter table private.astra_community_inference_jobs enable row level security;
+
+grant usage on schema private to service_role;
+
+create or replace function private.astra_community_consume_worker_nonce(
   p_nonce text,
   p_expires_at timestamptz
 ) returns boolean
 language plpgsql security definer
-set search_path = pg_catalog, public, private
+set search_path = ''
 as $$
 begin
   if p_nonce is null or p_nonce !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'
      or p_expires_at is null
-     or p_expires_at <= clock_timestamp()
+     or p_expires_at <= pg_catalog.clock_timestamp()
      or p_expires_at > clock_timestamp() + interval '3 minutes' then
     return false;
   end if;
@@ -88,7 +101,12 @@ begin
   if p_worker_id is null or p_worker_id !~ '^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$'
      or p_protocol_version <> 1
      or p_metadata is null or jsonb_typeof(p_metadata) <> 'object'
-     or octet_length(p_metadata::text) > 16384 then
+     or octet_length(p_metadata::text) > 16384
+     or (p_metadata - array['protocolVersion','workerId','models','hardware','capabilities','verificationState','operatorApproved','heartbeatAt','benchmarks']) <> '{}'::jsonb
+     or jsonb_typeof(p_metadata->'capabilities') <> 'object'
+     or coalesce((p_metadata #>> '{capabilities,maxConcurrency}')::integer, 0) not between 1 and 64
+     or jsonb_typeof(p_metadata->'models') <> 'array'
+     or jsonb_array_length(p_metadata->'models') not between 1 and 8 then
     raise exception 'Invalid community worker registration' using errcode = '22023';
   end if;
 
@@ -160,7 +178,7 @@ create or replace function public.astra_community_enqueue_inference(
 language plpgsql security definer
 set search_path = pg_catalog, public, private
 as $$
-declare v_id uuid;
+declare v_id uuid; v_message jsonb; v_total_chars integer := 0;
 begin
   if p_request_id is null or p_request_id !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'
      or p_model_id is null or char_length(p_model_id) not between 1 and 160
@@ -168,10 +186,29 @@ begin
      or p_consent_receipt_id is null or p_consent_receipt_id !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$'
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
      or octet_length(p_payload::text) > 65536
-     or not (p_payload ? 'messages')
-     or p_payload ?| array['userId','memory','connectedApps','toolCredentials','tools','authorization'] then
+     or (p_payload - array['messages','generation']) <> '{}'::jsonb
+     or jsonb_typeof(p_payload->'messages') <> 'array'
+     or jsonb_array_length(p_payload->'messages') not between 1 and 32
+     or jsonb_typeof(p_payload->'generation') <> 'object'
+     or (p_payload->'generation' - array['maxTokens','temperature']) <> '{}'::jsonb
+     or coalesce((p_payload #>> '{generation,maxTokens}')::integer, 0) not between 1 and 8192
+     or coalesce((p_payload #>> '{generation,temperature}')::numeric, -1) not between 0 and 2 then
     raise exception 'Invalid or privacy-unsafe community inference job' using errcode = '22023';
   end if;
+  for v_message in select value from jsonb_array_elements(p_payload->'messages') loop
+    if jsonb_typeof(v_message) <> 'object'
+       or (v_message - array['role','content']) <> '{}'::jsonb
+       or v_message->>'role' not in ('system','user','assistant')
+       or jsonb_typeof(v_message->'content') <> 'string'
+       or char_length(v_message->>'content') not between 1 and 32000 then
+      raise exception 'Invalid community inference message' using errcode = '22023';
+    end if;
+    v_total_chars := v_total_chars + char_length(v_message->>'content');
+  end loop;
+  if v_total_chars > 64000 then
+    raise exception 'Community inference messages exceed total content limit' using errcode = '22023';
+  end if;
+
   insert into private.astra_community_inference_jobs
     (request_id, model_id, model_revision, consent_receipt_id, payload)
   values (p_request_id, p_model_id, p_model_revision, p_consent_receipt_id, p_payload)
@@ -192,7 +229,10 @@ create or replace function public.astra_community_claim_inference(
 language plpgsql security definer
 set search_path = pg_catalog, public, private
 as $$
-declare v_job private.astra_community_inference_jobs;
+declare
+  v_job private.astra_community_inference_jobs;
+  v_max_concurrency integer;
+  v_active_leases integer;
 begin
   if p_lease_seconds is null or p_lease_seconds not between 15 and 300 then
     raise exception 'Invalid community lease duration' using errcode = '22023';
@@ -208,6 +248,12 @@ begin
          updated_at = clock_timestamp()
    where state = 'leased' and lease_expires_at <= clock_timestamp();
 
+  select count(*)::integer into v_active_leases
+    from private.astra_community_inference_jobs j
+   where j.worker_id = p_worker_id and j.state = 'leased'
+     and j.lease_expires_at > pg_catalog.clock_timestamp();
+  if v_active_leases >= v_max_concurrency then return; end if;
+
   select j.* into v_job
     from private.astra_community_inference_jobs j
    where j.state = 'queued' and j.model_id = p_model_id and j.expires_at > clock_timestamp()
@@ -218,7 +264,7 @@ begin
 
   update private.astra_community_inference_jobs j
      set state = 'leased', worker_id = p_worker_id, lease_token = gen_random_uuid(),
-         lease_expires_at = clock_timestamp() + make_interval(secs => p_lease_seconds),
+         lease_expires_at = clock_timestamp() + pg_catalog.make_interval(secs => p_lease_seconds),
          updated_at = clock_timestamp()
    where j.id = v_job.id
    returning j.* into v_job;
