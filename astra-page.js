@@ -1023,19 +1023,8 @@
       input?.focus();
     });
   }
-  // Route explicit changes to an existing repository through Nova. General
-  // conversation and standalone creation continue through ASTRA's existing
-  // assistant and creation pipelines.
-  function isNovaRepositoryCodingRequest(message) {
-    const value = String(message || "").trim();
-    const asksForChange = /\b(?:fix|debug|refactor|implement|modify|edit|update|review|test|run|inspect|analyze|understand|continue|improve|optimize|add|write|create|build|change|remove|delete)\b/i.test(value);
-    const namesExistingRepository = /\b(?:my|this|the|existing)\s+(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
-      /\b(?:in|inside|within|from|against)\s+(?:my\s+)?(?:github\s+)?(?:repo(?:sitory)?|codebase|project)\b/i.test(value) ||
-      /\bgithub\.com\/[\w.-]+\/[\w.-]+/i.test(value);
-    return asksForChange && namesExistingRepository &&
-      !/\b(?:create|start|scaffold)\s+(?:a|an|new)\s+(?:blank|empty|new)?\s*(?:project|repository|repo)\b/i.test(value);
-  }
-
+  // The selected agent owns the complete conversation turn. Do not silently
+  // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
   async function askNova(task, onStage) {
     if (window.ASTRAWebLLM?.isEnabled?.()) {
       throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the repository-agent route when hosted inference is configured.");
@@ -3933,7 +3922,7 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      const useNova = agentMode === "nova" && isNovaRepositoryCodingRequest(message);
+      const useNova = agentMode === "nova";
       if (useNova) {
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
