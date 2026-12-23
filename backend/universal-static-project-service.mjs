@@ -21,6 +21,35 @@ function modelText(value) {
     typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\n");
 }
 
+function modelResponseText(value) {
+  if (typeof value === "string") return value;
+  if (Array.isArray(value)) return modelText(value);
+  if (!value || typeof value !== "object") return "";
+  for (const candidate of [
+    value.response, value.output_text, value.text,
+    value.choices?.[0]?.message?.content, value.choices?.[0]?.text,
+    value.content
+  ]) {
+    const text = modelText(candidate);
+    if (text.trim()) return text;
+  }
+  return "";
+}
+
+function extractRepairJavaScript(value) {
+  const response = modelResponseText(value).trim();
+  if (!response) return "";
+  const blocks = [...response.matchAll(/```(?:javascript|js|mjs)?[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n```/gi)];
+  const fenced = blocks.map(match => match[1].trim()).find(source =>
+    /(?:addEventListener|function\\s+|=>|document\\s*\\.|querySelector|getElementById|\\b(?:const|let|var)\\s+)/.test(source)
+  );
+  const source = fenced || (/^```(?:javascript|js|mjs)?[ \\t]*\\r?\\n/i.test(response)
+    ? response.replace(/^```(?:javascript|js|mjs)?[ \\t]*\\r?\\n/i, "").replace(/\\r?\\n```\\s*$/, "").trim()
+    : response);
+  if (!source || /^[{[]/.test(source) || !/(?:addEventListener|function\\s+|=>|document\\s*\\.|querySelector|getElementById|\\b(?:const|let|var)\\s+)/.test(source)) return "";
+  return source;
+}
+
 function parseModelJson(value) {
   if (value && typeof value === "object" && !Array.isArray(value)) {
     if (hasManifestShape(value)) return value;
@@ -241,19 +270,30 @@ export async function createStaticProjectArtifact({
                     userRequest, writeStep.files, functionality, scriptPath, repairFeedback
                   );
                   const repairResponse = await generatePlan({ request: repairRequest, tools: [] });
-                  const repairedFiles = manifestFiles(parseModelJson(repairResponse));
-                  const repairedScript = repairedFiles.find(file =>
+                  let repairedFiles = [];
+                  let manifestError = "";
+                  try {
+                    repairedFiles = manifestFiles(parseModelJson(repairResponse));
+                  } catch (error) {
+                    manifestError = String(error?.message || error);
+                  }
+                  const javascriptFiles = repairedFiles.filter(file =>
                     file && typeof file.path === "string" &&
-                    normalizeLocalPath(file.path) === normalizeLocalPath(scriptPath) &&
+                    /\\.(?:m?js)$/i.test(file.path) &&
                     typeof file.content === "string" && file.content.trim()
                   );
-                  if (!repairedScript) {
-                    throw new Error("The targeted repair did not return the required non-empty JavaScript file at " + scriptPath + ".");
+                  const repairedScript = javascriptFiles.find(file =>
+                    normalizeLocalPath(file.path) === normalizeLocalPath(scriptPath)
+                  ) || (javascriptFiles.length === 1 ? javascriptFiles[0] : null);
+                  const repairedContent = repairedScript?.content || extractRepairJavaScript(repairResponse);
+                  if (!repairedContent) {
+                    throw new Error("The targeted repair returned neither a complete JavaScript file manifest nor recognizable JavaScript source." +
+                      (manifestError ? " " + manifestError : ""));
                   }
                   const mergedFiles = writeStep.files.filter(file =>
                     normalizeLocalPath(file?.path) !== normalizeLocalPath(scriptPath)
                   );
-                  mergedFiles.push({ path: scriptPath, content: repairedScript.content });
+                  mergedFiles.push({ path: scriptPath, content: repairedContent });
                   const linkedFiles = linkFunctionalityRepairScript(mergedFiles, scriptPath);
                   runner.stage({ files: linkedFiles });
                   const repairedDesign = auditStaticProjectDesign(linkedFiles);

@@ -221,7 +221,7 @@ test("retries a malformed targeted JavaScript repair and preserves current sourc
       if (call <= 3) return JSON.stringify({files: originalFiles});
       repairRequests.push(prompt);
       if (call === 4) return '{"files":[{"path":"app.js","content":"function broken(){';
-      return { response: JSON.stringify({files:[{path:"app.js",content:goodJs}]}) };
+      return "```javascript\\n" + goodJs + "\\n```";
     }
   });
   assert.equal(result.ok, true, result.error);
@@ -242,4 +242,28 @@ test("accepts a structured model response envelope containing a top-level file m
   });
   assert.equal(result.ok, true, result.error);
   assert.equal(result.artifact.files.length, 2);
+});
+
+
+test("accepts bare JavaScript source from targeted recovery when JSON formatting is omitted", async () => {
+  const request = "Create an interactive student manager. Add students.";
+  const html = '<!doctype html><html><head><title>Student manager</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student manager</h1><label for="student-name">Student name</label><input id="student-name"><button id="add-student">Add student</button><ul id="student-list"></ul></main></body></html>';
+  const css = ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 40rem; margin: 10vh auto; padding: 2rem; border-radius: 1rem; box-shadow: 0 1rem 2rem rgba(0,0,0,.1); } @media (max-width: 700px) { main { margin: 1rem; } }";
+  const broken = 'document.getElementById("add-student").addEventListener("click", () => alert("Coming soon"));';
+  const good = 'const students = []; const render = () => { document.getElementById("student-list").innerHTML = students.map(student => "<li>" + student + "</li>").join(""); }; function addStudent(name) { students.push(name); render(); } document.getElementById("add-student").addEventListener("click", () => { const name = document.getElementById("student-name").value.trim(); if (name) addStudent(name); });';
+  let calls = 0;
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({request: prompt}) => {
+      calls++;
+      if (calls <= 3) return JSON.stringify({files:[
+        {path:"index.html",content:html},{path:"styles.css",content:css},{path:"app.js",content:broken}
+      ]});
+      assert.match(prompt, /FUNCTIONALITY-ONLY REPAIR/);
+      return good;
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 4);
+  assert.equal(result.artifact.files.find(file => file.path === "app.js").content, good);
 });
