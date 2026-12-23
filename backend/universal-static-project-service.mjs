@@ -59,6 +59,14 @@ export async function createStaticProjectArtifact({
         try {
           plan = parseModelJson(response);
           steps = Array.isArray(plan.steps) ? plan.steps : [];
+          // Accept the common compact file-manifest shapes returned by models
+          // that omit the workflow wrapper but still provide actual source files.
+          if (steps.length === 0) {
+            const directFiles = Array.isArray(plan.files) ? plan.files :
+              (Array.isArray(plan.project?.files) ? plan.project.files :
+              (Array.isArray(plan.artifact?.files) ? plan.artifact.files : null));
+            if (directFiles?.length) steps = [{ kind: "write_files", files: directFiles }];
+          }
           const kinds = steps.map(item => item?.kind);
           const writeSteps = steps.filter(item => item?.kind === "write_files");
           const buildSteps = steps.filter(item => item?.kind === "build");
@@ -66,7 +74,7 @@ export async function createStaticProjectArtifact({
           const unsupported = steps.filter(item => !["write_files", "build", "test"].includes(item?.kind));
           if (unsupported.length || writeSteps.length !== 1 || buildSteps.length > 1 || testSteps.length > 1) {
             throw new Error("Expected exactly one write_files step and at most one each of build and test; received: " +
-              kinds.map(kind => String(kind || "missing-kind")).join(", ") +
+              (kinds.length ? kinds.map(kind => String(kind || "missing-kind")).join(", ") : "(no steps returned)") +
               ". Connected tools and other step types are unavailable in this workflow.");
           }
           // Some models return the source manifest correctly but omit the two
