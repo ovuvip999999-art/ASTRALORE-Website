@@ -162,10 +162,10 @@ async function generate(env, authorization, system, user, maxTokens = 6000) {
 function createModelAdapters(env, authorization) {
   return {
     planTask: async ({ task, workspace }) => generate(env, authorization,
-      "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. Always include both build and test. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
+      "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. The checks array must contain exactly [\"build\",\"test\"] in that order; this preview runner supports no other check types. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
       JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600),
     proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => generate(env, authorization,
-      "You are Nova's repository editing engine. Return JSON only: {files:[{path:string,content:string}],deletions:[string]}. Produce the complete contents of every created or changed file. Use only safe relative source paths. Do not include commands, secrets, hidden files, dependencies from the network, or deployment changes. The project is executed offline in a restricted Node 22 runner. Include package.json with no dependencies and exact scripts build='node --check src/index.js' and test='node --test'. Include src/index.js and meaningful node:test tests. Preserve unrelated existing files. If editing an existing project, return only changed files plus explicit deletions.",
+      "You are Nova's repository editing engine. Return JSON only: {files:[{path:string,content:string}],deletions:[string]}. Produce the complete contents of every created or changed file. Use only safe relative source paths. Do not include commands, secrets, hidden files, dependencies from the network, or deployment changes. The current preview execution lane is offline, dependency-free Node 22 and supports only build and test checks. For an empty workspace only, scaffold a minimal Node 22 project with no dependencies, package.json scripts build='node --check src/index.js' and test='node --test', src/index.js, and meaningful node:test tests. For a non-empty workspace, preserve its existing structure, framework, manifests, entry points, and conventions. Do not replace package.json, add src/index.js, rename entry points, or rewrite unrelated files unless the user's task requires it. If the existing project needs unavailable dependencies or a different toolchain, state that the current runner cannot verify it rather than pretending the checks passed. Return only files genuinely changed plus explicit deletions.",
       JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000),
     diagnoseFailures: async ({ task, plan, failedChecks, workspace, iteration }) => {
       const result = await generate(env, authorization,
@@ -204,9 +204,10 @@ async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Nova could not retrieve execution status.");
       const job = payload.job;
-      if (job?.status === "succeeded") { completed = { check, ok: true, summary: "Isolated " + check + " completed successfully.", jobId }; break; }
+      const diagnostics = job?.result?.diagnostics && typeof job.result.diagnostics === "object" && !Array.isArray(job.result.diagnostics) ? job.result.diagnostics : null;
+      if (job?.status === "succeeded") { completed = { check, ok: true, summary: "Isolated " + check + " completed successfully.", jobId, ...(diagnostics ? { diagnostics } : {}) }; break; }
       if (["failed", "cancelled", "canceled"].includes(job?.status)) {
-        completed = { check, ok: false, summary: "Isolated " + check + " failed: " + String(job.last_error_code || job.error_code || job.status).slice(0, 300), jobId };
+        completed = { check, ok: false, summary: "Isolated " + check + " failed: " + String(job.last_error_code || job.error_code || job.status).slice(0, 300), jobId, ...(diagnostics ? { diagnostics } : {}) };
         break;
       }
     }
@@ -215,14 +216,17 @@ async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }
   }
   return { results };
 }
-export async function handleNovaAgentRequest({ request, env, user, authorization }) {
+// Optional dependency overrides are an internal test seam. The Worker route never
+// forwards request data into this object; production always uses the real store,
+ // Nova model adapter, and authenticated isolated execution queue.
+export async function handleNovaAgentRequest({ request, env, user, authorization, dependencies = {} }) {
   const url = new URL(request.url);
   const path = url.pathname;
   try {
     if (path === "/agent/nova/workspaces" && request.method === "POST") {
       const body = await readBody(request);
       const context = ownerContext(user);
-      const store = createStore(env);
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       const workspace = await store.createWorkspace({ ownerId: context.userId, name: body.name || "Nova project" });
       return json({ ok: true, workspace });
     }
@@ -230,7 +234,8 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const context = ownerContext(user);
       const workspaceId = url.searchParams.get("workspaceId") || "";
       if (!/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "A valid workspace ID is required." }, 400);
-      const workspace = await createStore(env).readWorkspace({ ownerId: context.userId, workspaceId });
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
+      const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
       return workspace ? json({ ok: true, workspace }) : json({ error: "Nova workspace not found." }, 404);
     }
     if (path === "/agent/nova/run" && request.method === "POST") {
@@ -238,14 +243,17 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const task = typeof body.task === "string" ? body.task.trim() : "";
       if (!task || task.length > MAX_TASK) return json({ error: "Describe the coding task (maximum 8,000 characters)." }, 400);
       const context = ownerContext(user);
-      const store = createStore(env);
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       let workspaceId = body.workspaceId;
       if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
       if (!workspaceId) workspaceId = (await store.createWorkspace({ ownerId: context.userId })).workspaceId;
+      const modelAdapters = dependencies.modelAdapters || createModelAdapters(env, authorization);
+      const runChecks = dependencies.runChecks ||
+        (args => runIsolatedChecks({ env, user, ...args, store, task }));
       const adapters = createNovaPersistentWorkspaceAdapters({
         store,
-        runner: { runChecks: args => runIsolatedChecks({ env, user, ...args, store, task }) },
-        ...createModelAdapters(env, authorization)
+        runner: { runChecks },
+        ...modelAdapters
       });
       const agent = createNovaCodingAgent(adapters);
       const result = await agent.run({ task, workspaceId, signal: request.signal }, context);

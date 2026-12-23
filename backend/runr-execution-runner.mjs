@@ -3,6 +3,7 @@ import { createHash } from "node:crypto";
 import { deflateRawSync } from "node:zlib";
 import { validateNodeProjectFiles } from "./node-project-service.mjs";
 import { validateRunnerJob } from "./isolated-runner/runner.mjs";
+import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
 import { createRunrSandboxClient } from "./runr-sandbox-client.mjs";
 import { createRunnerLaunchSpec, validateRunnerOutputManifest, validateRunnerOutputPath } from "./runner-runtime-contract.mjs";
 
@@ -227,7 +228,7 @@ export async function executeRunrRunnerJob(body, env, {
   if (typeof runnerToken !== "string" || runnerToken.length < 32) throw new Error("Runner authentication is not configured");
   job.runnerToken = runnerToken;
   const started = now();
-  let sandboxId = null;
+  let sandboxId = null, diagnostics = null;
   const heartbeat = setIntervalImpl(async () => {
     try { await callback(job, "heartbeat", { leaseToken: job.leaseToken, leaseSeconds: 120 }, fetchImpl); } catch {}
   }, 30_000);
@@ -248,8 +249,9 @@ export async function executeRunrRunnerJob(body, env, {
     }
     const launch = createRunnerLaunchSpec(job.taskType);
     const execution = await client.exec(sandboxId, { cmd: [...launch.argv], cwd: launch.cwd, timeout: launch.timeoutSeconds });
+    diagnostics = normalizeExecutionDiagnostics({ stdout: execution?.stdout, stderr: execution?.stderr, truncated: execution?.truncated === true });
     if (execution?.timed_out || execution?.exit_code !== 0) {
-      throw Object.assign(new Error("RunR project command failed"), { code: job.taskType === "build" ? "BUILD_FAILED" : "TEST_FAILED" });
+      throw Object.assign(new Error("RunR project command failed"), { code: job.taskType === "build" ? "BUILD_FAILED" : "TEST_FAILED", stdout: execution?.stdout, stderr: execution?.stderr, outputTruncated: execution?.truncated === true });
     }
     const outputFiles = await collectRunrWorkspace(client, sandboxId);
     const outputBytes = zipFiles(outputFiles);
@@ -268,6 +270,7 @@ export async function executeRunrRunnerJob(body, env, {
       summary: job.taskType === "build" ? "Build completed in RunR isolated sandbox." : "Tests completed in RunR isolated sandbox.",
       checks: ["runr-tenant-isolation", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"],
       durationMs: Math.min(600000, now() - started),
+      ...(diagnostics ? { diagnostics } : {}),
       output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.length, contentType: "application/zip", fileName: "project.zip" }
     }, fetchImpl);
     return { ok: true };
@@ -277,7 +280,8 @@ export async function executeRunrRunnerJob(body, env, {
       await callback(job, "fail", {
         leaseToken: job.leaseToken,
         errorCode: code,
-        retryable: error?.retryable === true || ["RUNR_UNAVAILABLE", "RUNR_RATE_LIMITED", "ARTIFACT_DOWNLOAD_FAILED"].includes(code)
+        retryable: error?.retryable === true || ["RUNR_UNAVAILABLE", "RUNR_RATE_LIMITED", "ARTIFACT_DOWNLOAD_FAILED"].includes(code),
+        ...((normalizeExecutionDiagnostics({ stdout: error?.stdout ?? diagnostics?.stdout, stderr: error?.stderr ?? diagnostics?.stderr, truncated: error?.outputTruncated === true || diagnostics?.truncated === true })) ? { diagnostics: normalizeExecutionDiagnostics({ stdout: error?.stdout ?? diagnostics?.stdout, stderr: error?.stderr ?? diagnostics?.stderr, truncated: error?.outputTruncated === true || diagnostics?.truncated === true }) } : {})
       }, fetchImpl);
     } catch {}
     return { ok: false, errorCode: code };

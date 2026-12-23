@@ -1,3 +1,5 @@
+import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
+
 const MAX_TASK_LENGTH = 8000;
 const MAX_PLAN_STEPS = 20;
 const MAX_CHANGED_FILES = 100;
@@ -178,7 +180,8 @@ export function createNovaCodingAgent({
           }
           lastChecks = checkResult.results.map(item => ({
             check: item.check, ok: item.ok,
-            summary: typeof item.summary === "string" ? item.summary.slice(0, 2000) : ""
+            summary: typeof item.summary === "string" ? item.summary.slice(0, 2000) : "",
+            ...(normalizeExecutionDiagnostics(item.diagnostics) ? { diagnostics: normalizeExecutionDiagnostics(item.diagnostics) } : {})
           }));
           trace.push(traceEntry("verify", lastChecks.every(item => item.ok), {
             iteration, checks: lastChecks
@@ -208,7 +211,8 @@ export function createNovaCodingAgent({
         trace.push(traceEntry("rollback", true));
         return {
           ok: false, status: "checks_failed", summary: plan.summary,
-          changedFiles: [], checks: lastChecks, repairIterations: maxRepairIterations, trace,
+          changedFiles: [], checks: lastChecks, repairIterations: maxRepairIterations,
+          rollbackConfirmed: true, trace,
           error: "The project did not pass verification after the bounded repair attempts; workspace changes were rolled back."
         };
       } catch (error) {

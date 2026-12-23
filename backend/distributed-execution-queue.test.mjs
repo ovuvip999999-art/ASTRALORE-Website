@@ -52,7 +52,7 @@ test("releases a capacity-blocked lease back to queued without spending an attem
 });
 test("retries a transient failure through the bounded retry RPC",async()=>{
  let body;const status=await failAstraExecutionJob(env,jobId,lease,"RUNNER_UNAVAILABLE",true,async(_url,options)=>{body=JSON.parse(options.body);return response("queued");});
- assert.equal(status,"queued");assert.deepEqual(body,{p_job_id:jobId,p_lease_token:lease,p_error_code:"RUNNER_UNAVAILABLE",p_retryable:true});
+ assert.equal(status,"queued");assert.deepEqual(body,{p_job_id:jobId,p_lease_token:lease,p_error_code:"RUNNER_UNAVAILABLE",p_retryable:true,p_diagnostics:{}});
 });
 test("cancellation is scoped to the owning user",async()=>{
  let body;const ok=await cancelAstraExecutionJob(env,jobId,userId,async(_url,options)=>{body=JSON.parse(options.body);return response(true);});

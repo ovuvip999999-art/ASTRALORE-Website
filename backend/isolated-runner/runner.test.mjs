@@ -181,7 +181,11 @@ async function runLifecycle(exitCode = 0) {
     child.stdout = new PassThrough();
     child.stderr = new PassThrough();
     child.kill = () => {};
-    queueMicrotask(() => child.emit("close", exitCode));
+    queueMicrotask(() => {
+      child.stdout.emit("data", Buffer.from("Build output: all modules parsed\\n"));
+      child.stderr.emit("data", Buffer.from("Test diagnostic: assertion details\\n"));
+      child.emit("close", exitCode);
+    });
     return child;
   };
   const result = await executeRunnerJob({
@@ -222,6 +226,8 @@ test("runs a verified source artifact and persists heartbeat plus completion thr
   ]);
   assert.equal(rpcCalls[0].body.p_job_id, jobId);
   assert.equal(rpcCalls[1].body.p_result.summary, "Tests completed in isolated gVisor sandbox.");
+  assert.match(rpcCalls[1].body.p_result.diagnostics.stdout, /Build output/);
+  assert.match(rpcCalls[1].body.p_result.diagnostics.stderr, /Test diagnostic/);
 });
 
 test("reports sandbox failures through the real callback handler and queue failure RPC", async () => {
@@ -233,6 +239,8 @@ test("reports sandbox failures through the real callback handler and queue failu
   ]);
   assert.equal(rpcCalls[1].body.p_error_code, "SANDBOX_FAILED");
   assert.equal(rpcCalls[1].body.p_retryable, false);
+  assert.match(rpcCalls[1].body.p_diagnostics.stdout, /Build output/);
+  assert.match(rpcCalls[1].body.p_diagnostics.stderr, /Test diagnostic/);
 });
 
 

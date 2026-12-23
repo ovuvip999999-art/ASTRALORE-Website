@@ -20,12 +20,30 @@ test("completion callbacks persist bounded result metadata only",async()=>{
  const r=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,summary:"Build passed",durationMs:1200,checks:["syntax","tests"],rawOutput:"secret",output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}),env,jobId,action:"complete",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response(true);}});
  assert.equal(r.status,200);assert.deepEqual(body,{p_job_id:jobId,p_lease_token:leaseToken,p_result:{summary:"Build passed",checks:["syntax","tests"],durationMs:1200,output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}});
 });
+test("completion callbacks persist sanitized diagnostics with bounded output metadata",async()=>{
+ let body;
+ const diagnostics={stdout:"GITHUB_TOKEN=ghp_example-secret-token-value\\nBuild completed",stderr:"",truncated:false};
+ const r=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,summary:"Build passed",durationMs:1200,checks:["gvisor"],diagnostics,output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}),env,jobId,action:"complete",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response(true);}});
+ assert.equal(r.status,200);
+ assert.match(body.p_result.diagnostics.stdout,/REDACTED/);
+ assert.equal(JSON.stringify(body).includes("ghp_example-secret-token-value"),false);
+});
 test("failure callbacks accept only safe error codes",async()=>{
  const bad=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"runner failure",retryable:true}),env,jobId,action:"fail"});
  assert.equal(bad.status,400);
  let body;
  const good=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"SANDBOX_FAILED",retryable:false}),env,jobId,action:"fail",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response("failed");}});
- assert.equal(good.status,200);assert.equal(body.p_retryable,false);
+ assert.equal(good.status,200);assert.equal(body.p_retryable,false);assert.deepEqual(body.p_diagnostics,{});
+});
+test("persists sanitized diagnostics with the authenticated failure lease",async()=>{
+ let body;
+ const diagnostics={stdout:"API_KEY=do-not-store-this\\ncompile failed",stderr:"Authorization: Bearer hidden-token"};
+ const good=await handleAstraExecutionRunnerCallback({request:req("fail",{leaseToken,errorCode:"SANDBOX_FAILED",retryable:false,diagnostics}),env,jobId,action:"fail",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response("failed");}});
+ assert.equal(good.status,200);
+ assert.match(body.p_diagnostics.stdout,/REDACTED/);
+ assert.match(body.p_diagnostics.stderr,/REDACTED/);
+ assert.equal(JSON.stringify(body).includes("do-not-store-this"),false);
+ assert.equal(JSON.stringify(body).includes("hidden-token"),false);
 });
 test("fails closed if runner execution is disabled",async()=>{
  const r=await handleAstraExecutionRunnerCallback({request:req("heartbeat",{leaseToken}),env:{...env,ASTRA_EXECUTION_RUNNER_READY:"false"},jobId,action:"heartbeat"});
