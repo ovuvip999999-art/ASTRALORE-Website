@@ -154,10 +154,10 @@ export async function createStaticProjectArtifact({
           const testSteps = steps.filter(item => item?.kind === "test");
           const unsupported = steps.filter(item => !["write_files", "build", "test"].includes(item?.kind));
           if (unsupported.length || writeSteps.length !== 1 || buildSteps.length > 1 || testSteps.length > 1) {
-            throw new Error("Expected exactly one write_files step and at most one each of build and test; received: " +
+            throw new Error("Invalid static project manifest: received " +
               (kinds.length ? kinds.map(kind => String(kind || "missing-kind")).join(", ") : "(no workflow steps returned)") +
-              ". " + manifestShape(plan) +
-              ". Expected a non-empty top-level files array (or files inside a supported project/artifact/output/result/data/response envelope). ASTRA creates write/build/test stages locally; connected tools are unavailable.");
+              "; " + manifestShape(plan) +
+              ". Connected tools are not available in this workflow.");
           }
           // Some models return the source manifest correctly but omit the two
           // declarative validation stages. These stages are implemented locally
