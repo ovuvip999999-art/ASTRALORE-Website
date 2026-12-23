@@ -11,7 +11,7 @@ const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
 function fixtureHtml() {
-  return `<!doctype html><html><head><meta charset="utf-8"></head>
+  return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/astra-page.css"></head>
 <body data-authenticated="true">
 <form id="astraForm"><textarea id="astraInput" aria-label="Message Nova"></textarea><button type="submit">Send</button></form>
 <div id="astraChat" aria-live="polite"><section id="astraWelcome"></section><div id="astraSuggestions"></div></div>
@@ -44,9 +44,10 @@ async function startFixtureServer() {
       response.end(fixtureHtml());
       return;
     }
-    if (["/astra-page.js", "/astra-project-preview-runtime.js", "/astra-queue-client.mjs"].includes(pathname)) {
+    if (["/astra-page.js", "/astra-page.css", "/astra-project-preview-runtime.js", "/astra-queue-client.mjs"].includes(pathname)) {
       const content = await readFile(resolve(ROOT, pathname.slice(1)));
-      response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" });
+      const contentType = pathname.endsWith(".css") ? "text/css; charset=utf-8" : "text/javascript; charset=utf-8";
+      response.writeHead(200, { "Content-Type": contentType });
       response.end(content);
       return;
     }
