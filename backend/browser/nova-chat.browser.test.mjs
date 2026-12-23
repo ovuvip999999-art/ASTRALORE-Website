@@ -82,6 +82,15 @@ test("Nova conversational chat uses the authenticated unified Nova endpoint", as
         await route.fulfill({ status: 204, headers: corsHeaders() });
         return;
       }
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, status: "ready" })
+        });
+        return;
+      }
       calls.push({
         path: new URL(request.url()).pathname,
         authorization: request.headers()["authorization"],
@@ -125,6 +134,15 @@ test("Nova coding tasks stream real activity and a verified final result", async
       const request = route.request();
       if (request.method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, status: "ready" })
+        });
         return;
       }
       const path = new URL(request.url()).pathname;
