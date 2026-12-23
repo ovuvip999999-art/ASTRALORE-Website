@@ -165,7 +165,7 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
  };
  const spawnImpl=()=>{
   const child=new EventEmitter();child.stdout=new PassThrough();child.stderr=new PassThrough();child.kill=()=>{};
-  queueMicrotask(()=>child.emit("close",0));return child;
+  queueMicrotask(()=>{child.stdout.write("integration build output: modules parsed\\n");child.stderr.write("integration test output: 12 assertions passed\\n");child.emit("close",0);});return child;
  };
  const runner=createRunnerServer(runnerEnv,{fetchImpl:runnerFetch,spawnImpl,copyOutputImpl:async(_name,destination)=>{const {writeFile}=await import("node:fs/promises");await writeFile(destination,Buffer.from("zip-fixture"));}});
  await new Promise((resolve,reject)=>{runner.once("error",reject);runner.listen(0,"127.0.0.1",resolve);});
@@ -192,6 +192,9 @@ test("runs the full dispatcher-to-runner-to-callback lifecycle with a verified a
   assert.deepEqual(rpcCalls.map(call=>call.name),["astra_finish_execution_job"]);
   assert.equal(rpcCalls[0].body.p_job_id,sourceJob.id);
   assert.equal(rpcCalls[0].body.p_result.summary,"Tests completed in isolated gVisor sandbox.");
+  assert.match(rpcCalls[0].body.p_result.diagnostics.stdout,/integration build output/);
+  assert.match(rpcCalls[0].body.p_result.diagnostics.stderr,/integration test output/);
+  assert.equal(rpcCalls[0].body.p_result.diagnostics.truncated,false);
  }finally{
   await new Promise(resolve=>runner.close(resolve));
  }
