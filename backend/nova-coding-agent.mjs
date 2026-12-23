@@ -114,7 +114,7 @@ export function createNovaCodingAgent({
   }
 
   return Object.freeze({
-    async run({ task, workspaceId, signal } = {}, context = {}) {
+    async run({ task, workspaceId, signal, onEvent } = {}, context = {}) {
       if (typeof task !== "string" || !task.trim() || task.length > MAX_TASK_LENGTH ||
           typeof workspaceId !== "string" || !/^[A-Za-z0-9_-]{8,128}$/.test(workspaceId)) {
         return { ok: false, status: "invalid_request", trace: [], error: "A valid task and workspace are required." };
@@ -122,6 +122,13 @@ export function createNovaCodingAgent({
       if (signal?.aborted) return { ok: false, status: "cancelled", trace: [] };
 
       const trace = [];
+      const emit = async (stage, ok, details = {}) => {
+        const entry = traceEntry(stage, ok, details);
+        trace.push(entry);
+        if (typeof onEvent === "function") {
+          try { await onEvent(entry); } catch { /* Progress delivery must never break a coding task. */ }
+        }
+      };
       let checkpoint;
       let changedFiles = [];
       let workspace;
@@ -131,17 +138,17 @@ export function createNovaCodingAgent({
             !Array.isArray(workspace.files) || workspace.files.length > 5000) {
           throw new Error("Workspace inspection returned an invalid manifest.");
         }
-        trace.push(traceEntry("inspect", true, { fileCount: workspace.files.length }));
+        await emit("inspect", true, { fileCount: workspace.files.length });
 
         const planRaw = await planTask({ task: task.trim(), workspace, context, signal });
         const plan = normalizePlan(planRaw);
-        trace.push(traceEntry("plan", true, { stepCount: plan.steps.length, checks: plan.checks }));
+        await emit("plan", true, { stepCount: plan.steps.length, checks: plan.checks, summary: plan.summary, steps: plan.steps });
 
         checkpoint = await createCheckpoint({ workspaceId, workspace, context, signal });
         if (checkpoint === undefined || checkpoint === null) {
           throw new Error("Workspace checkpoint could not be created.");
         }
-        trace.push(traceEntry("checkpoint", true));
+        await emit("checkpoint", true);
 
         let diagnostics = [];
         let lastChecks = [];
@@ -165,7 +172,7 @@ export function createNovaCodingAgent({
             throw new Error("Workspace adapter did not confirm the exact applied patch.");
           }
           changedFiles = [...new Set([...changedFiles, ...applied.changedFiles])];
-          trace.push(traceEntry("edit", true, { iteration, fileCount: operationPaths.length }));
+          await emit("edit", true, { iteration, fileCount: operationPaths.length, files: operationPaths });
 
           const checkResult = await runChecks({
             workspaceId, checks: plan.checks, context, signal
@@ -183,9 +190,9 @@ export function createNovaCodingAgent({
             summary: typeof item.summary === "string" ? item.summary.slice(0, 2000) : "",
             ...(normalizeExecutionDiagnostics(item.diagnostics) ? { diagnostics: normalizeExecutionDiagnostics(item.diagnostics) } : {})
           }));
-          trace.push(traceEntry("verify", lastChecks.every(item => item.ok), {
+          await emit("verify", lastChecks.every(item => item.ok), {
             iteration, checks: lastChecks
-          }));
+          });
 
           if (lastChecks.every(item => item.ok)) {
             return {
@@ -204,11 +211,11 @@ export function createNovaCodingAgent({
             throw new Error("Failure diagnosis returned an invalid report.");
           }
           diagnostics = diagnosis;
-          trace.push(traceEntry("diagnose", true, { issueCount: diagnostics.length }));
+          await emit("diagnose", true, { issueCount: diagnostics.length, diagnostics });
         }
 
         await restoreCheckpoint({ workspaceId, checkpoint, context, signal });
-        trace.push(traceEntry("rollback", true));
+        await emit("rollback", true);
         return {
           ok: false, status: "checks_failed", summary: plan.summary,
           changedFiles: [], checks: lastChecks, repairIterations: maxRepairIterations,
@@ -223,7 +230,7 @@ export function createNovaCodingAgent({
             rollbackConfirmed = true;
             trace.push(traceEntry("rollback", true));
           } catch {
-            trace.push(traceEntry("rollback", false));
+            await emit("rollback", false);
           }
         }
         const cancelled = error?.code === "CANCELLED" || signal?.aborted;
