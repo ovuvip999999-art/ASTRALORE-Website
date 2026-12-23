@@ -3985,27 +3985,42 @@
       } else if (!reply) {
         reply = "ASTRA received a generation request, but no job was created.";
       }
-      if (data.documentContextAvailable) {
-        const state = data.documentPersistenceStatus === "SAVED" ? "SAVED" :
-          data.documentPersistenceStatus === "RESTORED" ? "RESTORED" : "AVAILABLE";
-        if (status) status.textContent = "DOCUMENT " + state + " · " + String(data.documentName || "ATTACHED FILE").slice(0, 48);
-      } else if (data.documentPersistenceStatus === "NOT_FOUND") {
-        if (status) status.textContent = "DOCUMENT NOT FOUND · REATTACH FILE";
-      } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
-        if (status) status.textContent = "DOCUMENT NOT LINKED TO CLOUD CHAT";
-      } else if (data.availability?.state === "offline") {
-        if (status) status.textContent = "IMAGE GENERATION OFFLINE";
-      } else if (status) {
-        status.textContent = "ONLINE";
-      }
-      if (status && data.skillDiagnostics) {
-        const diagnostics = data.skillDiagnostics;
-        const skillLabel = diagnostics.status === "loaded"
-          ? "SKILLS LOADED · " + diagnostics.enabledSkillCount + " · " + diagnostics.skillNames.join(", ")
-          : diagnostics.status === "none_enabled"
-            ? "NO ENABLED SKILLS"
-            : "SKILL LOAD ERROR · " + diagnostics.status + (diagnostics.httpStatus ? " · HTTP " + diagnostics.httpStatus : "");
-        status.textContent += " · " + skillLabel;
+      if (status) {
+        const visibleStatus = [];
+        const diagnosticDetails = [];
+        if (data.documentContextAvailable) {
+          const state = data.documentPersistenceStatus === "SAVED" ? "SAVED" :
+            data.documentPersistenceStatus === "RESTORED" ? "RESTORED" : "AVAILABLE";
+          visibleStatus.push("DOCUMENT " + state);
+          diagnosticDetails.push("DOCUMENT " + state + " · " + String(data.documentName || "ATTACHED FILE").slice(0, 120));
+        } else if (data.documentPersistenceStatus === "NOT_FOUND") {
+          visibleStatus.push("DOCUMENT MISSING");
+          diagnosticDetails.push("DOCUMENT NOT FOUND · REATTACH FILE");
+        } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
+          visibleStatus.push("DOCUMENT UNLINKED");
+          diagnosticDetails.push("DOCUMENT NOT LINKED TO CLOUD CHAT");
+        }
+        if (data.availability?.state === "offline") {
+          visibleStatus.push("GENERATION OFFLINE");
+          diagnosticDetails.push("IMAGE GENERATION OFFLINE");
+        }
+        if (data.skillDiagnostics) {
+          const diagnostics = data.skillDiagnostics;
+          if (diagnostics.status === "loaded") {
+            visibleStatus.push("SKILLS READY · " + diagnostics.enabledSkillCount);
+            diagnosticDetails.push("SKILLS LOADED · " + diagnostics.enabledSkillCount + " · " + diagnostics.skillNames.join(", "));
+          } else if (diagnostics.status === "none_enabled") {
+            visibleStatus.push("NO ENABLED SKILLS");
+            diagnosticDetails.push("NO ENABLED SKILLS");
+          } else {
+            visibleStatus.push("SKILLS UNAVAILABLE");
+            diagnosticDetails.push("SKILL LOAD ERROR · " + diagnostics.status +
+              (diagnostics.httpStatus ? " · HTTP " + diagnostics.httpStatus : ""));
+          }
+        }
+        status.textContent = visibleStatus.length ? visibleStatus.join(" · ") : "ONLINE";
+        status.title = diagnosticDetails.length ? diagnosticDetails.join("\\n") : "ASTRA service status";
+        status.setAttribute("aria-label", status.title);
       }
 
       typing.remove();
