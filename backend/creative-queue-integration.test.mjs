@@ -16,8 +16,13 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     calls.push({ url: target, options });
 
     if (target === "https://nova.example/v1/chat/completions") {
+      const body = JSON.parse(options.body || "{}");
+      const promptText = body.messages?.map(item => String(item.content || "")).join("\n") || "";
+      const answer = /intent classifier/i.test(promptText)
+        ? JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" })
+        : promptVerdict;
       return new Response(JSON.stringify({
-        choices: [{ message: { role: "assistant", content: JSON.stringify({ intent: "generate_image", aspectRatio: "1:1" }) } }]
+        choices: [{ message: { role: "assistant", content: answer } }]
       }), { status: 200, headers: { "Content-Type": "application/json" } });
     }
     if (target === "https://supabase.example/auth/v1/user") {
