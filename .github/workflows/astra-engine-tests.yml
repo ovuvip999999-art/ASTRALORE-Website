@@ -16,6 +16,7 @@ on:
       - feature/astra-runr-execution-adapter-preview
       - feature/astra-runr-tenant-provisioning-preview
       - feature/astra-community-worker-protocol-v2
+      - feature/astra-community-worker-durable-control-plane
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -94,6 +95,7 @@ jobs:
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
             backend/community-compute/worker-protocol.test.mjs \
+            backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
