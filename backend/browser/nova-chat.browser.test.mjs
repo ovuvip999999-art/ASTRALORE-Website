@@ -270,3 +270,65 @@ test("Nova creates a standalone HTML file without invoking the repository runner
     await fixture.close();
   }
 });
+
+test("Nova-selected standalone source files use the artifact pipeline instead of chat or repository execution", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, status: "ready" })
+        });
+        return;
+      }
+      const path = new URL(request.url()).pathname;
+      calls.push(path);
+      if (path === "/agent/create-artifact") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            mode: "local-artifact-source-only",
+            artifact: {
+              name: "Greeting Script",
+              files: [{ path: "hello.py", content: 'print("Hello from Nova")' }],
+              summary: { totalCharacters: 24 },
+              warnings: []
+            },
+            safety: "No generated code was executed."
+          })
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 404,
+        headers: corsHeaders(),
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Unexpected route: " + path })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Create a small Python file that prints a greeting");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText(/I've created/).waitFor({ timeout: 10000 });
+    assert.deepEqual(calls, ["/agent/create-artifact"]);
+    assert.equal(await page.locator(".astra-task-timeline").count(), 1);
+    assert.match(await page.locator(".astra-task-timeline").innerText(), /Files ready for download/);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
