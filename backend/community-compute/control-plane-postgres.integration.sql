@@ -40,7 +40,7 @@ declare
       "contextTokens": 32768
     }],
     "hardware": {"accelerator": "CPU", "vramMb": 0, "ramMb": 8192},
-    "capabilities": {"maxConcurrency": 1, "supportsStreaming": true, "supportsVision": false},
+    "capabilities": {"maxConcurrency": 1, "supportsStreaming": true, "supportsVision": false}
   }'::jsonb;
   v_payload jsonb := '{
     "messages": [{"role": "user", "content": "hello"}],
