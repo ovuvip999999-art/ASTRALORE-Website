@@ -141,7 +141,7 @@ button, a {
 
 .sidebar-section-label {
   margin: 38px 0 12px;
-  color: #77708f;
+  color: #707d8f;
   font: 10px 'DM Mono', monospace;
   letter-spacing: 1.5px;
 }
@@ -194,7 +194,7 @@ button, a {
 
 .sidebar-bottom span {
   margin-top: 5px;
-  color: #77728b;
+  color: #727c8b;
   font-size: 11px;
 }
 
@@ -306,7 +306,7 @@ button, a {
 .welcome-screen > p {
   max-width: 570px;
   margin: 0 auto;
-  color: #aaa4bd;
+  color: #a4aebd;
   font-size: 15px;
   line-height: 1.9;
 }
@@ -514,7 +514,7 @@ button, a {
 
 .astra-composer input::placeholder,
 .astra-composer textarea::placeholder {
-  color: #89829e;
+  color: #828e9e;
 }
 
 .astra-composer button {
@@ -543,7 +543,7 @@ button, a {
 
 .composer-note {
   margin: 12px 0 0;
-  color: #77718b;
+  color: #717c8b;
   text-align: center;
   font: 9px 'DM Mono', monospace;
   letter-spacing: 1px;
@@ -745,7 +745,7 @@ button, a {
 .memory-dialog-head h2 { margin:6px 0 0; font:800 23px "Manrope",sans-serif; letter-spacing:.06em; }
 .memory-dialog-kicker { color:#9ab7df; font:10px "DM Mono",monospace; letter-spacing:.12em; }
 .memory-dialog-close { border:0; background:transparent; color:#eee; font-size:28px; cursor:pointer; }
-.memory-privacy-note { color:#b9b6ca; font-size:12px; line-height:1.6; margin:16px 0 20px; }
+.memory-privacy-note { color:#b6beca; font-size:12px; line-height:1.6; margin:16px 0 20px; }
 .memory-add-form { display:grid; gap:9px; }
 .memory-add-form label { color:#d1e0f5; font-size:12px; font-weight:700; }
 .memory-add-form input { width:100%; box-sizing:border-box; border:1px solid rgba(153, 196, 255undefined); border-radius:10px; padding:13px; background:#090a16; color:#fff; font:14px "Manrope",sans-serif; }
@@ -755,7 +755,7 @@ button, a {
 .astra-memory-item { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:11px; border:1px solid rgba(255,255,255,.08); border-radius:10px; background:rgba(255,255,255,.035); }
 .astra-memory-item span { font-size:12px; line-height:1.5; overflow-wrap:anywhere; }
 .astra-memory-item button { flex:none; border:0; background:transparent; color:#e0a5b3; font:11px "DM Mono",monospace; cursor:pointer; }
-.memory-empty { color:#aaa6bb; font-size:12px; }
+.memory-empty { color:#a6afbb; font-size:12px; }
 .memory-clear-button { margin-top:14px; border-color:rgba(224,165,179,.25); color:#e0a5b3; }
 @media (max-width:600px) {
   .memory-open-button { padding:8px 10px; font-size:10px; }
@@ -781,7 +781,7 @@ button, a {
 /* Searchable conversation archive */
 .archive-heading {
   margin: 25px 0 10px;
-  color: #77708f;
+  color: #707d8f;
   font: 10px 'DM Mono', monospace;
   letter-spacing: 1.3px;
 }
@@ -796,7 +796,7 @@ button, a {
   font-size: 12px;
 }
 .archive-search:focus { border-color: #8bb3ea88; }
-.archive-search::placeholder { color: #77718b; }
+.archive-search::placeholder { color: #717c8b; }
 .archive-list {
   display: grid;
   gap: 6px;
@@ -833,12 +833,12 @@ button, a {
 }
 .archive-conversation small {
   flex: none;
-  color: #77718b;
+  color: #717c8b;
   font: 9px 'DM Mono', monospace;
 }
 .archive-empty {
   margin: 8px 2px;
-  color: #77718b;
+  color: #717c8b;
   font-size: 11px;
   line-height: 1.5;
 }
@@ -896,10 +896,10 @@ body[data-theme="light"] .astra-background { background:radial-gradient(ellipse 
 body[data-theme="light"] .astra-sidebar { background:rgba(249, 252, 255undefined); border-color:#d9e1ec; }
 body[data-theme="light"] .astra-logo,body[data-theme="light"] .topbar h1 { color:#242e3c; }
 body[data-theme="light"] .topbar { background:rgba(249, 252, 255undefined); border-color:#d9e1ec; }
-body[data-theme="light"] .connection-status { color:#655d7d; }
+body[data-theme="light"] .connection-status { color:#5d6a7d; }
 body[data-theme="light"] .conversation { color:#242e3c; }
 body[data-theme="light"] .welcome-screen h2 { color:#242e3c; }
-body[data-theme="light"] .welcome-screen > p { color:#625d72; }
+body[data-theme="light"] .welcome-screen > p { color:#5d6672; }
 body[data-theme="light"] .suggestion-grid button { background:#ffffffb8; border-color:#d5dfed; color:#323d4d; }
 body[data-theme="light"] .suggestion-grid button:hover { background:#e9f1fb; border-color:#83a8dc; }
 body[data-theme="light"] .astra-message-bot { background:#fff; border-color:#dce3ed; color:#2b3440; box-shadow:0 5px 22px #354b6b0d; }
@@ -913,22 +913,22 @@ body[data-theme="light"] .astra-message-content tr:first-child td { background:#
 body[data-theme="light"] .composer-area { background:linear-gradient(180deg,transparent,#f2f6fb 25%); }
 body[data-theme="light"] .astra-composer { background:#fff; border-color:#c8d5e8; box-shadow:0 8px 30px #354b6b12; }
 body[data-theme="light"] .astra-composer input { color:#242e3c; }
-body[data-theme="light"] .composer-note { color:#77718a; }
-body[data-theme="light"] .archive-heading,body[data-theme="light"] .sidebar-section-label { color:#817a96; }
+body[data-theme="light"] .composer-note { color:#717b8a; }
+body[data-theme="light"] .archive-heading,body[data-theme="light"] .sidebar-section-label { color:#7a8696; }
 body[data-theme="light"] .archive-search { background:#fff; color:#2b3440; border-color:#d8e0eb; }
-body[data-theme="light"] .archive-conversation { color:#514966; }
+body[data-theme="light"] .archive-conversation { color:#495566; }
 body[data-theme="light"] .archive-conversation:hover,body[data-theme="light"] .archive-conversation.active { background:#e9f0fa; border-color:#c9d9ef; }
 body[data-theme="light"] .sidebar-bottom { border-color:#dbe1ea; }
 body[data-theme="light"] .sidebar-bottom strong { color:#46566d; }
-body[data-theme="light"] .sidebar-bottom span { color:#77718a; }
+body[data-theme="light"] .sidebar-bottom span { color:#717b8a; }
 body[data-theme="light"] .memory-open-button { color:#445977; background:#e9f0fa; border-color:#c6d4e8; }
 body[data-theme="light"] .astra-memory-dialog { background:#fff; color:#242e3c; border-color:#d1dbe8; }
-body[data-theme="light"] .memory-privacy-note { color:#625d72; }
+body[data-theme="light"] .memory-privacy-note { color:#5d6672; }
 body[data-theme="light"] .astra-auth-form label { color:#57687f; }
 body[data-theme="light"] .astra-auth-form input { background:#f7f9fc; color:#242e3c; border-color:#d0d9e5; }
 body[data-theme="light"] .astra-auth-actions button { background:#e9f0fa; color:#35475f; border-color:#c5d4e8; }
 body[data-theme="light"] .astra-memory-item { background:#f7f9fc; border-color:#e1e7ef; }
-body[data-theme="light"] .memory-dialog-close { color:#4b455c; }
+body[data-theme="light"] .memory-dialog-close { color:#454f5c; }
 
 
 /* Per-conversation contextual actions */
@@ -1070,12 +1070,12 @@ body[data-theme="light"] .connection-status i { background:#5887c8; box-shadow:0
 body[data-theme="light"] .sidebar-controls { border-color:#d8e0eb; }
 body[data-theme="light"] .sidebar-controls-label { color:#57687f; }
 body[data-theme="light"] .sidebar-section-label,
-body[data-theme="light"] .archive-heading { color:#655b7b; }
+body[data-theme="light"] .archive-heading { color:#5b687b; }
 body[data-theme="light"] .sidebar-item { color:#3a5070; background:#e9f0fa; border-color:#c8d7ed; }
 body[data-theme="light"] .sidebar-item span { color:#557db4; }
-body[data-theme="light"] .archive-search::placeholder { color:#706783; opacity:1; }
-body[data-theme="light"] .archive-empty { color:#625873; }
-body[data-theme="light"] .archive-conversation small { color:#625873; }
+body[data-theme="light"] .archive-search::placeholder { color:#677383; opacity:1; }
+body[data-theme="light"] .archive-empty { color:#586373; }
+body[data-theme="light"] .archive-conversation small { color:#586373; }
 body[data-theme="light"] .install-app-button {
   color:#374e6f;
   background:#e9f0fa;
@@ -1084,7 +1084,7 @@ body[data-theme="light"] .install-app-button {
 body[data-theme="light"] .install-app-button:hover { color:#24364f; background:#dce7f7; border-color:#86a5d1; }
 body[data-theme="light"] .memory-auto-status { color:#40546f; background:#ebf2fb; border-color:#cbd9ed; }
 body[data-theme="light"] .memory-notice { color:#475e7f; }
-body[data-theme="light"] .memory-empty { color:#625873; }
+body[data-theme="light"] .memory-empty { color:#586373; }
 body[data-theme="light"] .memory-add-form label { color:#44556e; }
 body[data-theme="light"] .memory-add-form input { background:#fafcff; color:#242e3c; border-color:#cbd6e5; }
 body[data-theme="light"] .memory-add-form button,
@@ -1096,8 +1096,8 @@ body[data-theme="light"] .astra-auth-actions button { color:#314158; background:
 body[data-theme="light"] .memory-open-button { color:#34465f; background:#e9f0fa; border-color:#c2d1e7; }
 body[data-theme="light"] .memory-open-button:hover { color:#233144; background:#dce6f5; }
 body[data-theme="light"] .sidebar-bottom strong { color:#36475f; }
-body[data-theme="light"] .sidebar-bottom span { color:#625873; }
-body[data-theme="light"] .composer-note { color:#625873; }
+body[data-theme="light"] .sidebar-bottom span { color:#586373; }
+body[data-theme="light"] .composer-note { color:#586373; }
 body[data-theme="light"] .astra-message-user .astra-message-label { color:#eaf3ff; }
 body[data-theme="light"] .astra-message-action { color:#fff; border-color:#ffffff66; }
 
@@ -1151,7 +1151,7 @@ body[data-theme="light"] .new-chat-button:hover {
   cursor:text;
   scrollbar-width:thin;
 }
-.astra-composer textarea::placeholder { color:#918aa6; opacity:1; }
+.astra-composer textarea::placeholder { color:#8a96a6; opacity:1; }
 .astra-composer textarea:disabled { opacity:.58; cursor:wait; }
 .astra-composer button {
   flex:none;
@@ -1205,12 +1205,12 @@ body[data-theme="light"] .astra-composer:focus-within {
   box-shadow:0 14px 38px rgba(48, 69, 99undefined),0 0 0 3px rgba(105, 152, 218undefined);
 }
 body[data-theme="light"] .astra-composer textarea { color:#242e3c; }
-body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; }
+body[data-theme="light"] .astra-composer textarea::placeholder { color:#707b8a; }
 body[data-theme="light"] .astra-message-loading {
   background:#f0f5fc;
   border-color:#d7e1f0;
 }
-body[data-theme="light"] .astra-message-loading .astra-message-content { color:#655b79; }
+body[data-theme="light"] .astra-message-loading .astra-message-content { color:#5b6779; }
 @media(max-width:560px) {
   .astra-composer { padding:8px 9px 8px 15px; gap:8px; border-radius:22px; }
   .astra-composer textarea { min-height:42px; padding-top:10px; font-size:14px; }
@@ -1268,7 +1268,7 @@ body[data-theme="light"] .astra-composer {
   box-shadow:0 10px 30px rgba(63, 93, 135undefined),inset 0 1px rgba(255,255,255,.9);
 }
 body[data-theme="light"] .astra-composer textarea { color:#242e3c; }
-body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; }
+body[data-theme="light"] .astra-composer textarea::placeholder { color:#707b8a; }
 @media(max-width:560px) {
   .composer-area { padding:0 14px max(12px,env(safe-area-inset-bottom)); }
   .astra-composer { width:100%; padding:8px 9px 8px 14px; gap:8px; border-radius:21px; }
@@ -1312,7 +1312,7 @@ body[data-theme="light"] .astra-composer textarea::placeholder { color:#77708a; 
 .astra-user-attachment { display:block; width:auto; max-width:min(100%,360px); max-height:300px; margin-top:10px; border:1px solid rgba(146, 186, 242undefined); border-radius:13px; object-fit:contain; }
 body[data-theme="light"] .astra-attach-button { background:#e7effb; color:#4971a9; border-color:#c4d6ef; }
 body[data-theme="light"] .astra-attachment-preview { background:#f1f6fc; color:#242e3c; border-color:#cddbee; }
-body[data-theme="light"] .astra-attachment-preview span { color:#655b79; }
+body[data-theme="light"] .astra-attachment-preview span { color:#5b6779; }
 
 
 /* ASTRA document attachment support */
@@ -1352,7 +1352,7 @@ body[data-theme="light"] .astra-attachment-preview span { color:#655b79; }
 .astra-user-file-details small { color:#a9b9cf; font-size:11px; }
 body[data-theme="light"] .astra-user-file-attachment { background:#f1f6fc; color:#242e3c; border-color:#cddbee; }
 body[data-theme="light"] .astra-user-file-icon { background:#deeafb; color:#4971a9; }
-body[data-theme="light"] .astra-user-file-details small { color:#655b79; }
+body[data-theme="light"] .astra-user-file-details small { color:#5b6779; }
 
 
 /* ASTRA document editor */
@@ -1363,7 +1363,7 @@ body[data-theme="light"] .astra-user-file-details small { color:#655b79; }
 .astra-document-dialog::backdrop{background:#03040ecc;backdrop-filter:blur(8px)}
 .document-editor-head{display:flex;align-items:center;justify-content:space-between;gap:16px}
 .document-editor-head h2{margin:6px 0 0;font:800 20px 'Manrope',sans-serif;overflow-wrap:anywhere}
-.document-editor-note{color:#b9b6ca;font-size:12px;line-height:1.6}
+.document-editor-note{color:#b6beca;font-size:12px;line-height:1.6}
 .document-editor-text{display:block;width:100%;min-height:min(55vh,560px);resize:vertical;padding:14px;border:1px solid #ffffff25;border-radius:10px;outline:none;background:#080914;color:#eaf0f9;font:12px/1.7 'DM Mono',monospace;white-space:pre;tab-size:2}
 .document-editor-text:focus{border-color:#8bb3ea}
 .document-editor-actions{display:flex;flex-wrap:wrap;gap:9px}
@@ -1429,7 +1429,7 @@ body[data-theme="light"] .astra-user-file-details small { color:#655b79; }
 .astra-skill-delete { padding:7px 9px; color:#e0a5b3; border-color:#e0a5b344; }
 .astra-skills-empty { color:#a0acbd; font-size:12px; line-height:1.6; }
 body[data-theme="light"] .astra-skill-row { background:#f5f8fd; border-color:#d5dfee; }
-body[data-theme="light"] .astra-skill-details small,body[data-theme="light"] .astra-skills-limits,body[data-theme="light"] .astra-skills-empty { color:#655b79; }
+body[data-theme="light"] .astra-skill-details small,body[data-theme="light"] .astra-skills-limits,body[data-theme="light"] .astra-skills-empty { color:#5b6779; }
 body[data-theme="light"] .astra-skill-toggle { color:#415b7f; }
 @media(max-width:560px) {
   .astra-skill-row { align-items:flex-start; flex-direction:column; }
@@ -1444,7 +1444,7 @@ body[data-theme="light"] .astra-skill-toggle { color:#415b7f; }
 .astra-image-label { display:block; margin:14px 0 7px; color:#b8d0f1; font:10px 'DM Mono',monospace; letter-spacing:.7px; }
 .astra-image-prompt { display:block; width:100%; min-height:112px; resize:vertical; padding:12px; border:1px solid #ffffff25; border-radius:9px; outline:none; background:#080914; color:#eaf0f9; font:12px/1.6 'Manrope',sans-serif; }
 .astra-image-ratio { width:100%; padding:10px; border:1px solid #ffffff25; border-radius:8px; background:#080914; color:#eaf0f9; }
-.astra-image-cost-ack { display:flex; align-items:flex-start; gap:9px; margin:15px 0; color:#b9b6ca; font-size:11px; line-height:1.5; }
+.astra-image-cost-ack { display:flex; align-items:flex-start; gap:9px; margin:15px 0; color:#b6beca; font-size:11px; line-height:1.5; }
 .astra-image-cost-ack input { margin-top:2px; accent-color:#8bb3ea; flex:none; }
 .astra-image-generate,.astra-image-download { border:1px solid #8bb3ea66; border-radius:8px; padding:11px 15px; background:#608ac544; color:#e8f2ff; font:10px 'DM Mono',monospace; letter-spacing:.7px; cursor:pointer; }
 .astra-image-generate:disabled { opacity:.5; cursor:wait; }
@@ -1452,7 +1452,7 @@ body[data-theme="light"] .astra-skill-toggle { color:#415b7f; }
 .astra-image-download[hidden],.astra-image-preview[hidden] { display:none; }
 body[data-theme="light"] .astra-image-prompt,body[data-theme="light"] .astra-image-ratio { background:#fff; color:#242e3c; border-color:#cdd9e9; }
 body[data-theme="light"] .astra-image-label { color:#415b7f; }
-body[data-theme="light"] .astra-image-cost-ack { color:#655b79; }
+body[data-theme="light"] .astra-image-cost-ack { color:#5b6779; }
 @media(max-width:560px) { .astra-image-studio-dialog { padding:15px; } .astra-image-preview { max-height:48vh; } }
 
 
@@ -1981,7 +1981,7 @@ body.astra-menu-open .topbar {
 .astra-voice-stage-brand{margin-top:38px;font:800 23px 'Manrope',sans-serif;letter-spacing:7px}
 .astra-voice-stage-brand span{color:#9ac0f5}
 .astra-voice-stage-status{margin:18px 0 0;font:12px 'DM Mono',monospace;letter-spacing:2px;color:#cadefa;text-transform:uppercase}
-.astra-voice-stage-hint{margin:12px 0 0;font:9px 'DM Mono',monospace;letter-spacing:1.6px;color:#827b9f}
+.astra-voice-stage-hint{margin:12px 0 0;font:9px 'DM Mono',monospace;letter-spacing:1.6px;color:#7b8a9f}
 .astra-voice-stage[data-state="listening"] .astra-voice-orb{animation:astra-orb-listening 2.3s ease-in-out infinite}
 .astra-voice-stage[data-state="speaking"] .astra-voice-orb{animation:astra-orb-speaking .9s ease-in-out infinite alternate}
 .astra-voice-stage[data-state="thinking"] .astra-voice-orb{animation:astra-orb-thinking 2.8s ease-in-out infinite}
@@ -2418,7 +2418,7 @@ body.astra-menu-open .astra-menu-toggle {
   border-top: 1px solid rgba(255,255,255,.07);
 }
 .astra-activity-item > span { color: #dce6f4; }
-.astra-activity-item small { color: #958ba9; }
+.astra-activity-item small { color: #8b97a9; }
 .astra-activity-item a {
   color: #a5caff;
   text-decoration: underline;
@@ -2432,7 +2432,7 @@ body.astra-menu-open .astra-menu-toggle {
 .astra-logs-list { display:grid; gap:12px; max-height:55dvh; overflow:auto; padding-right:3px; }
 .astra-log-card { padding:14px; border:1px solid rgba(139, 175, 226undefined); border-radius:12px; background:rgba(255,255,255,.035); }
 .astra-log-card-head { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; color:#cee0fa; font:10px 'DM Mono',monospace; }
-.astra-log-card-head small,.astra-log-item small { color:#a49bb9; font-size:10px; overflow-wrap:anywhere; }
+.astra-log-card-head small,.astra-log-item small { color:#9ba7b9; font-size:10px; overflow-wrap:anywhere; }
 .astra-log-prompt { margin:10px 0; color:#ebf3ff; font-size:12px; line-height:1.55; overflow-wrap:anywhere; }
 .astra-log-item { display:grid; gap:5px; padding:10px 0 2px; border-top:1px solid rgba(255,255,255,.08); }
 .astra-log-item strong { color:#b9d6ff; font:10px 'DM Mono',monospace; }
@@ -2440,7 +2440,7 @@ body.astra-menu-open .astra-menu-toggle {
 .astra-log-item a:hover { color:#fff; }
 body[data-theme="light"] .astra-log-card { background:#f7f9fc; border-color:#dce3ed; }
 body[data-theme="light"] .astra-log-card-head,body[data-theme="light"] .astra-log-prompt { color:#2b3748; }
-body[data-theme="light"] .astra-log-item small { color:#665e78; }
+body[data-theme="light"] .astra-log-item small { color:#5e6978; }
 
 
 /* Dedicated full-height conversation library */
@@ -2463,7 +2463,7 @@ body[data-theme="light"] .astra-log-item small { color:#665e78; }
 .all-conversations-header{display:flex;justify-content:space-between;gap:18px;padding:25px 26px 18px;border-bottom:1px solid #ffffff16}
 .all-conversations-kicker{color:#95b1d8;font:10px 'DM Mono',monospace;letter-spacing:1.5px}
 .all-conversations-header h2{margin:9px 0 5px;font-size:24px;letter-spacing:-.5px}
-.all-conversations-header p{margin:0;color:#aaa4bd;font-size:12px;line-height:1.6}
+.all-conversations-header p{margin:0;color:#a4aebd;font-size:12px;line-height:1.6}
 .all-conversations-close{width:38px;height:38px;flex:none;border:1px solid #ffffff24;border-radius:10px;background:#ffffff0a;color:#eee;font-size:25px;cursor:pointer}
 .all-conversations-search-label{display:block;margin:20px 26px 8px;color:#8799b2;font:9px 'DM Mono',monospace;letter-spacing:1.3px}
 .all-conversations-search{display:block;width:calc(100% - 52px);margin:0 26px;padding:13px 14px;border:1px solid #ffffff24;border-radius:9px;outline:none;background:#ffffff09;color:#eaf0f9;font-size:13px}
@@ -2473,8 +2473,8 @@ body[data-theme="light"] .astra-log-item small { color:#665e78; }
 .all-conversation-item:hover,.all-conversation-item.active{border-color:#8bb3ea88;background:#6796d822}
 .all-conversation-details{display:grid;gap:5px;min-width:0}
 .all-conversation-details strong{overflow:hidden;color:#e8f2ff;font-size:13px;font-weight:700;text-overflow:ellipsis;white-space:nowrap}
-.all-conversation-details small{overflow:hidden;color:#938da7;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
-.all-conversation-item time{flex:none;color:#8d85a3;font:9px 'DM Mono',monospace}
+.all-conversation-details small{overflow:hidden;color:#8d98a7;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
+.all-conversation-item time{flex:none;color:#8591a3;font:9px 'DM Mono',monospace}
 @media(max-width:560px){
  .all-conversations-open{margin-top:10px}
  .astra-all-conversations-dialog{width:calc(100vw - 18px);height:calc(100dvh - 24px);max-height:calc(100dvh - 24px);border-radius:14px}
@@ -2949,8 +2949,8 @@ body[data-theme="black"] .astra-app ::selection {
 .astra-personality-note { grid-column:1/-1; margin:0; color:var(--text-muted,#999); font-size:10px; line-height:1.55; }
 body[data-theme="black"] .astra-personality-field select { background:#101317; border-color:#30343a; color:#f0f1f2; }
 body[data-theme="black"] .astra-personality-toggle { background:#101317; border-color:#30343a; color:#e5e7e9; }
-body[data-theme="light"] .astra-personality-field select { background:#fff; color:#27242e; border-color:#d9d5e0; }
-body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#34303d; border-color:#d8dde5; }
+body[data-theme="light"] .astra-personality-field select { background:#fff; color:#24282e; border-color:#d5dae0; }
+body[data-theme="light"] .astra-personality-toggle { background:#fff; color:#30353d; border-color:#d8dde5; }
 @media(max-width:520px) { .astra-personality-grid { grid-template-columns:1fr; } .astra-personality-wide { grid-column:auto; } }
 
 /* ASTRA expressive reaction settings and in-chat reaction chips */
@@ -3073,7 +3073,7 @@ body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
 .astra-message-content .astra-research-sources ol { margin:0; padding-left:22px; }
 .astra-message-content .astra-research-sources li { margin:6px 0; padding-left:3px; }
 .astra-message-content .astra-research-sources a { color:inherit; text-decoration:underline; text-decoration-color:#3b82f677; text-underline-offset:3px; }
-.astra-message-content .astra-research-sources small { display:block; margin-top:2px; color:#9691a5; font-size:10px; }
+.astra-message-content .astra-research-sources small { display:block; margin-top:2px; color:#9199a5; font-size:10px; }
 .astra-message-content .astra-diagram-card {
   margin:17px 0 20px; padding:14px; border:1px solid #ffffff20;
   border-radius:12px; background:linear-gradient(145deg,#141b25,#10111a);
@@ -3102,7 +3102,7 @@ body[data-theme="light"] .astra-reaction-sticker-label { color:#5a6470; }
   padding:6px 10px; border:1px solid #3b82f655; border-radius:999px;
   color:#bfdbfe; background:#3b82f612; font-size:11px; font-weight:650;
 }
-.astra-message-content .astra-diagram-source { margin-top:12px; color:#aaa2bb; font-size:11px; }
+.astra-message-content .astra-diagram-source { margin-top:12px; color:#a2acbb; font-size:11px; }
 .astra-message-content .astra-diagram-source summary { cursor:pointer; }
 .astra-message-content .astra-diagram-source pre {
   max-width:100%; overflow:auto; padding:10px; border-radius:7px;
@@ -3505,9 +3505,9 @@ body[data-theme="light"] .astra-message-content .astra-research-sources-toggle {
 .astra-live-operations-footer{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 22px;border-top:1px solid #ffffff1a;color:#9ba9bd;font-size:10px}
 .astra-live-operations-footer button{border:1px solid #3b82f6;border-radius:9px;background:#1e3a5f;color:#fff;padding:9px 13px;font-size:10px;font-weight:800;letter-spacing:.08em;cursor:pointer}
 body[data-theme="light"] .astra-live-operations-dialog{background:#fff;color:#242e3c;border-color:#c2d2e8}
-body[data-theme="light"] .astra-live-operations-dialog p,body[data-theme="light"] .astra-live-operation-event p,body[data-theme="light"] .astra-live-operations-footer{color:#625873}
+body[data-theme="light"] .astra-live-operations-dialog p,body[data-theme="light"] .astra-live-operation-event p,body[data-theme="light"] .astra-live-operations-footer{color:#586373}
 body[data-theme="light"] .astra-live-operation-event{background:#f5f8fc;border-color:#d9e3f0}
-body[data-theme="light"] .astra-live-operation-actions{color:#514966}
+body[data-theme="light"] .astra-live-operation-actions{color:#495566}
 @media(max-width:560px){.astra-live-operations-dialog{width:calc(100% - 16px)}.astra-live-operations-header{padding:17px}.astra-live-operations-list{padding:12px;max-height:60vh}.astra-live-operations-footer{padding:12px 15px}}
 
 
@@ -3746,7 +3746,7 @@ button { cursor:pointer; }
   background:#242424!important; color:#ddd!important; font-size:10px!important; font-weight:650!important;
 }
 .topbar-actions button:hover { border-color:#696969!important; background:#303030!important; }
-.astra-agent-mode-toggle[aria-pressed=true] { border-color:#625a7d!important; background:#2e2a3b!important; color:#dcebff!important; }
+.astra-agent-mode-toggle[aria-pressed=true] { border-color:#5a697d!important; background:#2a313b!important; color:#dcebff!important; }
 .connection-status { color:#999!important; font-size:9px!important; letter-spacing:.04em; }
 .connection-status i { width:7px; height:7px; background:#8a8a8a!important; box-shadow:none!important; }
 .astra-menu-toggle { display:none!important; }
