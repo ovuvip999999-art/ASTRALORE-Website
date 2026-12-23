@@ -39,7 +39,7 @@ export async function createStaticProjectArtifact({
         "- Do not use javascript: URLs, eval, or dynamic code execution.",
         "- Do not use inline script blocks. Static HTML may contain ordinary markup and non-executable content.",
         "- Keep the exact user-requested behavior; if it is interactive, use the separate local app.js file.",
-        "- Return source files only as JSON: {"files":[{"path":"index.html","content":"..."}]}. Do not generate workflow steps; ASTRA creates write/build/test stages locally."
+        'Return source files only as JSON: {"files":[{"path":"index.html","content":"..."}]}. Do not generate workflow steps; ASTRA creates write/build/test stages locally.'
       ].join("\n");
       let lastSafetyError = "";
       let lastDesignFeedback = "";
@@ -49,8 +49,8 @@ export async function createStaticProjectArtifact({
           userRequest,
           fileContract,
           lastSafetyError ? (attempt === 2
-            ? "FINAL COMPACT RECOVERY: Return a small complete project using exactly one write_files step with 1-3 concise local files, followed by build and test. Preserve the core requested features. Do not return an empty files array, markdown, explanations, or tools."
-            : "MANIFEST REPAIR REQUIRED: " + lastSafetyError + ". Return exactly one write_files step containing all requested source files, followed by build and test. No tools, markdown, or explanations.") : "",
+            ? `FINAL COMPACT RECOVERY: Return ONLY {"files":[{"path":"index.html","content":"..."}]}. Generate 1-3 concise complete local source files. Do not return workflow steps, an empty files array, markdown, explanations, or tools.`
+            : "SOURCE MANIFEST REPAIR REQUIRED: " + lastSafetyError + ". Return a non-empty top-level files array containing all requested source files. Do not return workflow steps, tools, markdown, or explanations.") : "",
           lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : "",
           "FUNCTIONAL APPLICATION CONTRACT: Treat every requested interaction as a required working feature, not decorative UI. Every visible button, link-like action, form, search box, filter, tab, and chart control must have a real event handler and a meaningful outcome. For CRUD, implement add, edit, and delete against the same in-memory data collection; re-render the table after every mutation; update totals, averages, and charts from the current data rather than hardcoded sample values. Search and filters must operate on the current collection. Use semantic forms and labels, validate user input, handle empty states, and provide visible success/error feedback. Never use placeholder alerts, dead buttons, TODOs, fake modal claims, or controls that do nothing. Include realistic sample data but compute all displayed totals from the data. The generated source is not executed during static validation, so do not claim runtime testing; still implement complete behavior in local JavaScript.",
           lastFunctionalityFeedback ? "FUNCTIONALITY REPAIR REQUIRED: " + lastFunctionalityFeedback + " Regenerate the project source and ensure every requested behavior is implemented, not merely described." : ""
@@ -89,9 +89,9 @@ export async function createStaticProjectArtifact({
           ];
           plan = { ...plan, steps };
         } catch (error) {
-          lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
+          lastSafetyError = "The planner returned an incomplete or invalid source manifest: " +
             String(error?.message || error).slice(0, 320) +
-            ". Return one write_files step with files, then build and test; no tools.";
+            ". Return a non-empty top-level files array; ASTRA constructs write/build/test stages locally.";
           if (attempt === 2) throw new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
           continue;
         }
