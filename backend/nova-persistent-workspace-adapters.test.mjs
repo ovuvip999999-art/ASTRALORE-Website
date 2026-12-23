@@ -127,6 +127,12 @@ test("only fixed allowlisted checks reach the trusted runner", async () => {
   );
 });
 
+test("preserves bounded runner diagnostics for Nova repair", async () => {
+  const { adapters } = fixture({ runner: { runChecks: async () => ({ results: [{ check: "test", ok: false, summary: "failed", diagnostics: { stdout: "expected 2, received 1", stderr: "AssertionError", truncated: false } }] }) } });
+  const report = await adapters.runChecks({ workspaceId: "workspace_123456", checks: ["test"], context });
+  assert.deepEqual(report.results[0].diagnostics, { stdout: "expected 2, received 1", stderr: "AssertionError", truncated: false });
+});
+
 test("rejects malformed runner reports", async () => {
   const { adapters } = fixture({
     runner: { runChecks: async () => ({ results: [{ check: "test", ok: "yes" }] }) }
