@@ -4184,3 +4184,341 @@ body[data-theme="light"] .astra-bunty-voice-settings small {
   .astra-bunty-voice-settings { padding: 14px; }
   .astra-bunty-voice-settings label { grid-template-columns: 1fr; gap: 6px; }
 }
+
+
+/* ASTRA LIGHT THEME — enforce a fully light, neutral surface system.
+   No dark panels and no purple/blue accent colours in Light Mode. */
+body[data-theme="light"] {
+  color-scheme: light !important;
+  --ui-bg: #fafafa !important;
+  --ui-panel: #ffffff !important;
+  --ui-panel-2: #f5f5f5 !important;
+  --ui-panel-3: #eeeeee !important;
+  --ui-border: #e2e2e2 !important;
+  --ui-border-strong: #d2d2d2 !important;
+  --ui-text: #242424 !important;
+  --ui-muted: #666666 !important;
+  --ui-dim: #858585 !important;
+  --ui-accent: #555555 !important;
+  --ui-accent-bg: #eeeeee !important;
+  --astra-logo-core: #ffffff !important;
+  background: #fafafa !important;
+  color: #242424 !important;
+}
+body[data-theme="light"] .astra-app,
+body[data-theme="light"] .astra-main,
+body[data-theme="light"] .conversation,
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .composer-area,
+body[data-theme="light"] .astra-sidebar,
+body[data-theme="light"] .settings-page-dialog,
+body[data-theme="light"] .astra-settings-dialog,
+body[data-theme="light"] .settings-page-content,
+body[data-theme="light"] .settings-page-nav {
+  background: #fafafa !important;
+  color: #242424 !important;
+  border-color: #e5e5e5 !important;
+}
+body[data-theme="light"] .astra-sidebar {
+  background: #ffffff !important;
+  border-right: 1px solid #e5e5e5 !important;
+}
+body[data-theme="light"] .topbar {
+  background: #ffffff !important;
+  border-bottom: 1px solid #e8e8e8 !important;
+}
+body[data-theme="light"] .sidebar-logo,
+body[data-theme="light"] .astra-logo,
+body[data-theme="light"] .topbar h1,
+body[data-theme="light"] .welcome-screen h2,
+body[data-theme="light"] .settings-page-header h2,
+body[data-theme="light"] .settings-page-content h3,
+body[data-theme="light"] .memory-dialog-head h2,
+body[data-theme="light"] .all-conversations-header h2,
+body[data-theme="light"] .astra-message-content h1,
+body[data-theme="light"] .astra-message-content h2,
+body[data-theme="light"] .astra-message-content h3,
+body[data-theme="light"] .astra-message-content h4 {
+  color: #242424 !important;
+}
+body[data-theme="light"] .astra-logo .astra-brand-mark,
+body[data-theme="light"] .astra-brand-mark {
+  background: #f0f0f0 !important;
+  color: #333333 !important;
+  border: 1px solid #e2e2e2 !important;
+}
+body[data-theme="light"] .archive-heading,
+body[data-theme="light"] .sidebar-section-label,
+body[data-theme="light"] .sidebar-controls-label,
+body[data-theme="light"] .topbar-kicker,
+body[data-theme="light"] .welcome-kicker,
+body[data-theme="light"] .welcome-screen h2 span,
+body[data-theme="light"] .welcome-screen > p,
+body[data-theme="light"] .sidebar-bottom strong,
+body[data-theme="light"] .sidebar-bottom span,
+body[data-theme="light"] .composer-note,
+body[data-theme="light"] .memory-dialog-kicker,
+body[data-theme="light"] .all-conversations-kicker,
+body[data-theme="light"] .settings-eyebrow,
+body[data-theme="light"] .settings-page-header p,
+body[data-theme="light"] .settings-page-content > section > p {
+  color: #707070 !important;
+}
+body[data-theme="light"] .new-chat-button,
+body[data-theme="light"] .topbar-actions button,
+body[data-theme="light"] .document-editor-open,
+body[data-theme="light"] .astra-agent-mode-toggle,
+body[data-theme="light"] .astra-menu-toggle,
+body[data-theme="light"] .sidebar-settings-trigger,
+body[data-theme="light"] .sidebar-controls .memory-open-button,
+body[data-theme="light"] .sidebar-controls .install-app-button,
+body[data-theme="light"] .astra-theme-picker,
+body[data-theme="light"] .astra-theme-option,
+body[data-theme="light"] .memory-dialog-close,
+body[data-theme="light"] .all-conversations-close,
+body[data-theme="light"] .settings-close,
+body[data-theme="light"] .settings-nav-item,
+body[data-theme="light"] .astra-composer button,
+body[data-theme="light"] .astra-attachment-preview button {
+  background: #ffffff !important;
+  color: #333333 !important;
+  border-color: #dedede !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .new-chat-button:hover,
+body[data-theme="light"] .topbar-actions button:hover,
+body[data-theme="light"] .sidebar-settings-trigger:hover,
+body[data-theme="light"] .sidebar-controls .memory-open-button:hover,
+body[data-theme="light"] .sidebar-controls .install-app-button:hover,
+body[data-theme="light"] .settings-nav-item:hover,
+body[data-theme="light"] .settings-nav-item.is-active,
+body[data-theme="light"] .astra-theme-option:hover {
+  background: #f1f1f1 !important;
+  color: #222222 !important;
+  border-color: #d5d5d5 !important;
+}
+body[data-theme="light"] .astra-theme-option[aria-pressed="true"],
+body[data-theme="light"] .astra-agent-mode-toggle[aria-pressed="true"],
+body[data-theme="light"] .settings-theme-card[aria-pressed="true"] {
+  background: #eeeeee !important;
+  color: #222222 !important;
+  border-color: #cfcfcf !important;
+  box-shadow: inset 0 0 0 1px #dedede !important;
+}
+body[data-theme="light"] .archive-search,
+body[data-theme="light"] .all-conversations-search,
+body[data-theme="light"] .astra-auth-form input,
+body[data-theme="light"] .astra-personality-field input,
+body[data-theme="light"] .astra-personality-field select,
+body[data-theme="light"] .astra-personality-field textarea,
+body[data-theme="light"] .astra-memory-dialog input:not([type="checkbox"]):not([type="range"]),
+body[data-theme="light"] .astra-memory-dialog select,
+body[data-theme="light"] .astra-memory-dialog textarea,
+body[data-theme="light"] .astra-settings-dialog input,
+body[data-theme="light"] .astra-settings-dialog select,
+body[data-theme="light"] .astra-settings-dialog textarea,
+body[data-theme="light"] input[type="text"],
+body[data-theme="light"] input[type="email"],
+body[data-theme="light"] input[type="password"],
+body[data-theme="light"] input[type="search"],
+body[data-theme="light"] input[type="url"],
+body[data-theme="light"] input[type="number"],
+body[data-theme="light"] input[type="file"],
+body[data-theme="light"] select,
+body[data-theme="light"] textarea {
+  color-scheme: light !important;
+  background: #ffffff !important;
+  color: #292929 !important;
+  border-color: #dddddd !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] input::placeholder,
+body[data-theme="light"] textarea::placeholder {
+  color: #929292 !important;
+  opacity: 1 !important;
+}
+body[data-theme="light"] input[type="file"]::file-selector-button {
+  background: #f0f0f0 !important;
+  color: #333333 !important;
+  border: 1px solid #dddddd !important;
+  border-radius: 6px !important;
+}
+body[data-theme="light"] .astra-composer {
+  background: #ffffff !important;
+  border: 1px solid #dddddd !important;
+  box-shadow: 0 5px 20px rgba(0,0,0,.06) !important;
+}
+body[data-theme="light"] .astra-composer:focus-within {
+  background: #ffffff !important;
+  border-color: #bdbdbd !important;
+  box-shadow: 0 0 0 2px rgba(80,80,80,.08) !important;
+}
+body[data-theme="light"] .astra-composer textarea {
+  background: transparent !important;
+  color: #242424 !important;
+}
+body[data-theme="light"] .astra-composer button[type="submit"] {
+  background: #303030 !important;
+  color: #ffffff !important;
+  border-color: #303030 !important;
+}
+body[data-theme="light"] .composer-area {
+  background: linear-gradient(180deg, rgba(250,250,250,0), #fafafa 20%) !important;
+}
+body[data-theme="light"] .suggestion-grid button,
+body[data-theme="light"] .all-conversations-list button,
+body[data-theme="light"] .settings-theme-card,
+body[data-theme="light"] .astra-attachment-preview,
+body[data-theme="light"] .storage-bank-status,
+body[data-theme="light"] .astra-storage-bank-browser {
+  background: #ffffff !important;
+  color: #292929 !important;
+  border: 1px solid #e2e2e2 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .suggestion-grid button:hover,
+body[data-theme="light"] .all-conversations-list button:hover {
+  background: #f5f5f5 !important;
+  border-color: #d4d4d4 !important;
+}
+body[data-theme="light"] .suggestion-grid button span,
+body[data-theme="light"] .suggestion-grid button b,
+body[data-theme="light"] .sidebar-item-link-arrow,
+body[data-theme="light"] .astra-storage-bank-browser-head,
+body[data-theme="light"] .astra-storage-bank-browser button {
+  color: #777777 !important;
+}
+body[data-theme="light"] .sidebar-item,
+body[data-theme="light"] .archive-list button,
+body[data-theme="light"] .archive-list a,
+body[data-theme="light"] .all-conversations-open {
+  color: #555555 !important;
+  background: transparent !important;
+  border-color: transparent !important;
+}
+body[data-theme="light"] .sidebar-item.active,
+body[data-theme="light"] .sidebar-item:hover,
+body[data-theme="light"] .archive-list button:hover,
+body[data-theme="light"] .archive-list a:hover,
+body[data-theme="light"] .all-conversations-open:hover {
+  background: #f0f0f0 !important;
+  color: #222222 !important;
+  border-color: #e2e2e2 !important;
+}
+body[data-theme="light"] .astra-message-user {
+  background: #f0f0f0 !important;
+  color: #242424 !important;
+  border: 1px solid #e2e2e2 !important;
+}
+body[data-theme="light"] .astra-message-bot {
+  background: transparent !important;
+  color: #292929 !important;
+  border: 0 !important;
+}
+body[data-theme="light"] .astra-message-label,
+body[data-theme="light"] .astra-personality-field,
+body[data-theme="light"] .astra-personality-toggle,
+body[data-theme="light"] .memory-privacy-note,
+body[data-theme="light"] .memory-notice,
+body[data-theme="light"] .astra-personality-note,
+body[data-theme="light"] .astra-settings-dialog label,
+body[data-theme="light"] .settings-nav-item,
+body[data-theme="light"] .settings-nav-item small {
+  color: #666666 !important;
+}
+body[data-theme="light"] .astra-message-content pre,
+body[data-theme="light"] .astra-message-content code {
+  background: #f1f1f1 !important;
+  color: #292929 !important;
+  border-color: #e0e0e0 !important;
+}
+body[data-theme="light"] .astra-message-content a,
+body[data-theme="light"] a:not(.sidebar-item):not(.new-chat-button) {
+  color: inherit !important;
+  text-decoration-color: #bdbdbd !important;
+}
+body[data-theme="light"] .astra-settings-dialog,
+body[data-theme="light"] dialog.astra-memory-dialog,
+body[data-theme="light"] dialog.astra-all-conversations-dialog,
+body[data-theme="light"] #astraStorageBankSetupDialog,
+body[data-theme="light"] #astraAccountDialog {
+  background: #ffffff !important;
+  color: #292929 !important;
+  border: 1px solid #e0e0e0 !important;
+  box-shadow: 0 12px 40px rgba(0,0,0,.10) !important;
+}
+body[data-theme="light"] dialog::backdrop {
+  background: rgba(245,245,245,.82) !important;
+  backdrop-filter: blur(4px);
+}
+body[data-theme="light"] .memory-dialog-head,
+body[data-theme="light"] .settings-page-header,
+body[data-theme="light"] .settings-page-nav,
+body[data-theme="light"] .sidebar-controls,
+body[data-theme="light"] .sidebar-bottom {
+  border-color: #e5e5e5 !important;
+}
+body[data-theme="light"] .memory-clear-button {
+  background: #f4f4f4 !important;
+  color: #555555 !important;
+  border: 1px solid #dddddd !important;
+}
+body[data-theme="light"] .astra-bunty-voice-settings,
+body[data-theme="light"] .astra-bunty-voice-settings label,
+body[data-theme="light"] .astra-bunty-voice-settings small {
+  background: #ffffff !important;
+  color: #555555 !important;
+  border-color: #e0e0e0 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-bunty-voice-settings select {
+  background: #ffffff !important;
+  color: #292929 !important;
+  border: 1px solid #dddddd !important;
+}
+body[data-theme="light"] .astra-voice-stage {
+  background: #fafafa !important;
+  color: #292929 !important;
+}
+body[data-theme="light"] .astra-voice-stage-brand,
+body[data-theme="light"] .astra-voice-stage-status,
+body[data-theme="light"] .astra-voice-stage-hint,
+body[data-theme="light"] .astra-voice-presets button,
+body[data-theme="light"] .astra-voice-stage-close {
+  color: #555555 !important;
+  background: #ffffff !important;
+  border-color: #e0e0e0 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-voice-stage-brand span,
+body[data-theme="light"] .astra-voice-presets button.is-selected {
+  color: #333333 !important;
+  background: #eeeeee !important;
+  border-color: #d6d6d6 !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-theme-option *,
+body[data-theme="light"] .sidebar-item *,
+body[data-theme="light"] .sidebar-settings-trigger *,
+body[data-theme="light"] .settings-nav-item *,
+body[data-theme="light"] .topbar-actions *,
+body[data-theme="light"] .astra-composer button *,
+body[data-theme="light"] .astra-message-content a,
+body[data-theme="light"] .sidebar-controls button {
+  color: inherit !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+body[data-theme="light"] :focus-visible {
+  outline: 2px solid #a8a8a8 !important;
+  outline-offset: 2px !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-typing-char {
+  color: inherit !important;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-message-typing-animated::after {
+  background: #555555 !important;
+}
