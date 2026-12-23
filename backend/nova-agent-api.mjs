@@ -9,7 +9,7 @@ const TABLE = "astra_nova_workspaces";
 const CHECKPOINTS = "astra_nova_workspace_checkpoints";
 const MAX_BODY = 12000;
 const MAX_TASK = 8000;
-const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+const MODEL = "";
 
 function json(body, status = 200) {
   return new Response(JSON.stringify(body), {
