@@ -7,8 +7,8 @@ export function chooseBrowserModel(modelList = []) {
   ) : [];
   const instruct = records.filter(item => /instruct|chat/i.test(item.model_id));
   const small = instruct.filter(item => /(?:0\\.5|1\\.0|1\\.1|1\\.5|2\\.0|3\\.0)B/i.test(item.model_id));
-  const pool = small.length ? small : instruct;
-  if (!pool.length) throw new Error("WebLLM has no compatible instruction model in its prebuilt model list.");
+  const pool = small;
+  if (!pool.length) throw new Error("WebLLM has no supported compact instruction model in its prebuilt model list; no large model was loaded.");
   const score = item => {
     const id = item.model_id;
     return (/(?:Qwen)/i.test(id) ? 0 : 100) +
@@ -19,14 +19,18 @@ export function chooseBrowserModel(modelList = []) {
 }
 
 export function buildBrowserChatMessages(history, question) {
-  const prior = Array.isArray(history) ? history.slice(-MAX_HISTORY_MESSAGES) : [];
+  const prior = Array.isArray(history) ? history.slice(-8) : [];
+  let remaining = 12000;
   const messages = prior
     .filter(item => item && (item.role === "user" || item.role === "assistant"))
     .map(item => ({
       role: item.role,
-      content: String(item.content || "").slice(0, MAX_MESSAGE_CHARS)
+      content: String(item.content || "").slice(-Math.min(MAX_MESSAGE_CHARS, remaining))
     }))
-    .filter(item => item.content.trim());
+    .filter(item => item.content.trim())
+    .reverse()
+    .map(item => { remaining = Math.max(0, remaining - item.content.length); return item; })
+    .reverse();
   messages.push({ role: "user", content: String(question || "").slice(0, MAX_MESSAGE_CHARS) });
   return messages;
 }
