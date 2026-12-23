@@ -204,9 +204,10 @@ async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.error || "Nova could not retrieve execution status.");
       const job = payload.job;
-      if (job?.status === "succeeded") { completed = { check, ok: true, summary: "Isolated " + check + " completed successfully.", jobId }; break; }
+      const diagnostics = job?.result?.diagnostics && typeof job.result.diagnostics === "object" && !Array.isArray(job.result.diagnostics) ? job.result.diagnostics : null;
+      if (job?.status === "succeeded") { completed = { check, ok: true, summary: "Isolated " + check + " completed successfully.", jobId, ...(diagnostics ? { diagnostics } : {}) }; break; }
       if (["failed", "cancelled", "canceled"].includes(job?.status)) {
-        completed = { check, ok: false, summary: "Isolated " + check + " failed: " + String(job.last_error_code || job.error_code || job.status).slice(0, 300), jobId };
+        completed = { check, ok: false, summary: "Isolated " + check + " failed: " + String(job.last_error_code || job.error_code || job.status).slice(0, 300), jobId, ...(diagnostics ? { diagnostics } : {}) };
         break;
       }
     }
