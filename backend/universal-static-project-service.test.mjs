@@ -85,7 +85,7 @@ test("reports an empty planner step list and identifies the missing file manifes
   assert.equal(result.ok, false);
   assert.match(result.error, /no workflow steps returned/);
   assert.match(result.error, /source file entries: 0/);
-  assert.match(result.error, /ASTRA constructs write\\/build\\/test stages locally/);
+  assert.ok(result.error.includes("ASTRA constructs write/build/test stages locally"));
 });
 
 test("recovers a valid static project on the third compact-prompt attempt", async () => {
