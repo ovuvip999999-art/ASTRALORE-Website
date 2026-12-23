@@ -241,13 +241,13 @@ function textFrom(result) {
 // Keep Nova's identity stable even if model output or imported chat history conflicts.
 function normalizeNovaIdentityReply(value) {
   return String(value || "").replace(
-    /(?:hello[!,. ]*|hi[!,. ]*)?(?:just a small correction[—,:-]\s*)?(?:actually[,: ]+)?(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\b[^.!?\\n]*[.!?]?/gi,
+    /(?:hello[!,. ]*|hi[!,. ]*)?(?:just a small correction[—,:-]\s*)?(?:actually[,: ]+)?(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\b[^.!?\n]*[.!?]?/gi,
     "I'm Nova, ASTRA's dedicated coding agent."
   );
 }
 function isConflictingNovaIdentityHistory(item) {
   return item?.role === "assistant" &&
-    /(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\\b/i.test(String(item.content || ""));
+    /(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\b/i.test(String(item.content || ""));
 }
 async function generateChat(env, authorization, messages) {
   const result = await runAstraAiWithInferenceSlot({
