@@ -9,7 +9,7 @@ import {
   signCommunityWorkerMessage,
   validateControllerBenchmark,
   verifyCommunityWorkerMessage
-} from "./community-compute/worker-protocol.mjs";
+} from "./worker-protocol.mjs";
 
 const NOW = 1_800_000_000_000;
 const MODEL = "Qwen/Qwen3.8-27B";
