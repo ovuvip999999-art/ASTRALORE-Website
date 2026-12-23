@@ -475,7 +475,8 @@
       }));
       settings?.querySelectorAll("[data-settings-action]").forEach(button=>button.addEventListener("click",()=>{
         const action=document.getElementById(button.dataset.settingsAction);
-        settings.close();
+        // Keep Settings open underneath the destination dialog so its back button
+        // returns to Settings instead of dropping the user back into chat.
         action?.click();
       }));
     })();
