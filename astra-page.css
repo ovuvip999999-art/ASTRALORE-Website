@@ -4728,3 +4728,75 @@ body[data-theme="light"] .astra-message-content .astra-highlight {
   background: #dbeafe !important;
   color: #1e3a8a !important;
 }
+
+
+/* Issue #231: make speech settings match the neutral Dark Mode surface. */
+body[data-theme="dark"] .astra-bunty-voice-settings,
+body:not([data-theme="light"]) .astra-bunty-voice-settings {
+  background: rgba(36, 36, 36, .94) !important;
+  color: #eeeeee !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .24) !important;
+}
+body[data-theme="dark"] .astra-bunty-voice-settings strong,
+body:not([data-theme="light"]) .astra-bunty-voice-settings strong,
+body[data-theme="dark"] .astra-bunty-voice-settings label,
+body:not([data-theme="light"]) .astra-bunty-voice-settings label,
+body[data-theme="dark"] .astra-bunty-voice-settings small,
+body:not([data-theme="light"]) .astra-bunty-voice-settings small {
+  color: #d0d0d0 !important;
+  background: transparent !important;
+}
+body[data-theme="dark"] .astra-bunty-voice-settings select,
+body:not([data-theme="light"]) .astra-bunty-voice-settings select {
+  color-scheme: dark !important;
+  background: #303030 !important;
+  color: #f0f0f0 !important;
+  border: 1px solid #555555 !important;
+  box-shadow: none !important;
+}
+
+/* Sweep all remaining answer-renderer violet accents to the requested blue. */
+.astra-message-content .astra-table-wrap th {
+  color: #bfdbfe !important;
+  background: rgba(37, 99, 235, .16) !important;
+}
+.astra-message-content .astra-answer-quote {
+  color: #dbeafe !important;
+  border-left-color: #60a5fa !important;
+  background: rgba(37, 99, 235, .12) !important;
+}
+.astra-message-content .astra-inline-citation {
+  color: #93c5fd !important;
+  border-color: rgba(96, 165, 250, .58) !important;
+  background: rgba(37, 99, 235, .16) !important;
+}
+.astra-message-content .astra-research-sources > strong,
+.astra-message-content .astra-diagram-heading,
+.astra-message-content .astra-code-language,
+.astra-message-content .astra-diagram-layer-connector {
+  color: #93c5fd !important;
+}
+.astra-message-content .astra-research-sources a {
+  text-decoration-color: rgba(96, 165, 250, .72) !important;
+}
+.astra-message-content .astra-diagram-node {
+  border-color: rgba(96, 165, 250, .58) !important;
+  box-shadow: 0 0 12px rgba(37, 99, 235, .12) !important;
+}
+.astra-message-content .astra-diagram-layer-connector {
+  text-shadow: 0 0 10px rgba(59, 130, 246, .22) !important;
+}
+.astra-message-content .astra-answer-card,
+.astra-message-content .astra-context-card {
+  border-color: rgba(96, 165, 250, .58) !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .06),
+              0 0 20px rgba(37, 99, 235, .12),
+              inset 0 0 18px rgba(59, 130, 246, .025) !important;
+}
+.astra-message-content .astra-answer-card::after {
+  box-shadow: 0 0 22px rgba(59, 130, 246, .12) !important;
+}
+.astra-message-content .astra-answer-card-header {
+  border-bottom-color: rgba(96, 165, 250, .28) !important;
+}
