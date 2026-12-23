@@ -39,7 +39,7 @@ export async function createStaticProjectArtifact({
         "- Do not use javascript: URLs, eval, or dynamic code execution.",
         "- Do not use inline script blocks. Static HTML may contain ordinary markup and non-executable content.",
         "- Keep the exact user-requested behavior; if it is interactive, use the separate local app.js file.",
-        "- Return exactly one write_files step, one build step, and one test step; no connected tools."
+        "- Return source files only as JSON: {"files":[{"path":"index.html","content":"..."}]}. Do not generate workflow steps; ASTRA creates write/build/test stages locally."
       ].join("\n");
       let lastSafetyError = "";
       let lastDesignFeedback = "";
