@@ -84,13 +84,15 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     if (!state.enabled) throw new Error("Enable Nova Browser AI in Settings first.");
     if (state.busy) throw new Error("Nova Browser AI is already generating a response.");
     if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
-    const engine = await loadEngine();
     state.busy = true;
     notify();
     let reply = "";
-    const abort = () => { try { engine.interruptGenerate?.(); } catch {} };
+    let engine = null;
+    const abort = () => { try { engine?.interruptGenerate?.(); } catch {} };
     signal?.addEventListener("abort", abort, { once: true });
     try {
+      engine = await loadEngine();
+      if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
       const stream = await engine.chat.completions.create({
         messages: [
           { role: "system", content: "You are Nova, ASTRA's browser-based coding assistant. Help users understand software, design solutions, and write code. This browser-chat prototype cannot inspect a repository, change workspace files, or run build/test commands. Never claim to have performed those actions. If asked to modify an existing repository, explain this limitation and provide a clearly labeled proposed patch or next step instead." },
@@ -132,9 +134,10 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     if (statusNode) {
       statusNode.textContent = value.loading ? value.progress :
         value.error ? "Unavailable · " + value.error :
-        value.ready ? "Ready · " + String(value.model || "WebLLM") :
+        !isSupported() ? "WebGPU unavailable in this browser" :
+        value.enabled && value.ready ? "Ready · " + String(value.model || "WebLLM") :
         value.enabled ? "Enabled · model loads on first message" :
-        isSupported() ? "Available · not enabled" : "WebGPU unavailable in this browser";
+        value.ready ? "Model cached · Browser AI off" : "Available · not enabled";
     }
     if (toggle) {
       toggle.disabled = !isSupported() && !value.enabled;
@@ -143,7 +146,6 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     }
   }
   toggle?.addEventListener("click", async () => {
-    toggle.disabled = true;
     try {
       if (state.enabled) disable();
       else await enable();
