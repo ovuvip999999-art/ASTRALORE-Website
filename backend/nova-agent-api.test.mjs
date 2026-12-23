@@ -285,16 +285,20 @@ test("Nova imports a verified GitHub branch into an empty owned workspace", asyn
 
 test("Nova refuses to overwrite a non-empty workspace during repository import", async () => {
   const store = createMemoryStore();
+  const workspace = await store.createWorkspace({ ownerId: user.id });
   let repositoryReads = 0;
   const response = await handleNovaAgentRequest({
     request: requestJson("/agent/nova/repositories/import", {
-      workspaceId: "aaaaaaaa-aaaa-4aaa-8aaa-000000000001",
+      workspaceId: workspace.workspaceId,
       repositoryFullName: "owner/project", ref: "main"
     }),
     env: {}, user, authorization: "Bearer test",
     dependencies: {
       createStore: () => store,
-      github: { getRepository: async () => { repositoryReads++; } }
+      github: {
+        getRepository: async () => { repositoryReads++; },
+        readFile: async () => { repositoryReads++; }
+      }
     }
   });
   assert.equal(response.status, 409);
