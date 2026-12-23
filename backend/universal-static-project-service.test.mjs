@@ -36,7 +36,7 @@ test("rejects plans that try to invoke a connected tool", async () => {
     ] })
   });
   assert.equal(result.ok, false);
-  assert.match(result.error, /Connected tools are not available/);
+  assert.match(result.error, /connected tools are not available/i);
 });
 
 test("fills in omitted static build and test stages for a source-only planner response", async () => {
