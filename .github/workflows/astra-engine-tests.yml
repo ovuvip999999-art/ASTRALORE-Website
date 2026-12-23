@@ -50,6 +50,7 @@ jobs:
           node --check backend/community-compute/benchmark.mjs
           node --check backend/community-compute/plan-capacity.mjs
           node --check backend/community-compute/worker-protocol.mjs
+          node --check backend/community-compute/ai-horde-adapter.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
@@ -93,6 +94,7 @@ jobs:
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
             backend/community-compute/worker-protocol.test.mjs \
+            backend/community-compute/ai-horde-adapter.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
             backend/github-project-commit.test.mjs \
