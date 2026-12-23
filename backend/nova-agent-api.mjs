@@ -139,6 +139,88 @@ function createStore(env) {
     }
   };
 }
+
+const MAX_REPOSITORY_IMPORT_FILES = 20;
+const MAX_REPOSITORY_IMPORT_BYTES = 180000;
+const IMPORTABLE_EXTENSIONS = new Set([
+  ".js", ".mjs", ".cjs", ".jsx", ".ts", ".tsx", ".json", ".html", ".css", ".scss",
+  ".md", ".yml", ".yaml", ".toml", ".sql", ".py", ".go", ".rs", ".java", ".kt",
+  ".sh", ".txt", ".xml"
+]);
+function isImportableRepositoryPath(value) {
+  if (typeof value !== "string" || !value || value.length > 180 || value.startsWith("/")) return false;
+  const parts = value.split("/");
+  if (parts.some(part => !part || part === "." || part === ".." || part.startsWith("."))) return false;
+  if (parts.some(part => ["node_modules", "vendor", "dist", "build", "coverage", ".next"].includes(part.toLowerCase()))) return false;
+  const name = parts[parts.length - 1].toLowerCase();
+  if (["package-lock.json", "pnpm-lock.yaml", "yarn.lock", "bun.lockb"].includes(name)) return false;
+  const dot = name.lastIndexOf(".");
+  return dot > 0 && IMPORTABLE_EXTENSIONS.has(name.slice(dot));
+}
+async function importGitHubRepository({ github, store, ownerId, body, signal }) {
+  if (!github || typeof github.getRepository !== "function" || typeof github.readFile !== "function") {
+    return json({ error: "GitHub repository access is unavailable. Connect GitHub in ASTRA Connected Apps first." }, 503);
+  }
+  const workspaceId = body.workspaceId;
+  const repositoryFullName = typeof body.repositoryFullName === "string" ? body.repositoryFullName.trim() : "";
+  const ref = typeof body.ref === "string" ? body.ref.trim() : "";
+  if (!/^[0-9a-f-]{36}$/i.test(workspaceId || "") ||
+      !/^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}\/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$/.test(repositoryFullName) ||
+      !ref || ref.length > 240 || ref.startsWith("/") || ref.endsWith("/") || ref.includes("..") ||
+      ref.includes("//") || /[ ~^:?*\[\]\\]/.test(ref)) {
+    return json({ error: "Choose a valid workspace, GitHub repository, and branch." }, 400);
+  }
+  const workspace = await store.readWorkspace({ ownerId, workspaceId });
+  if (!workspace) return json({ error: "Nova workspace not found." }, 404);
+  if (workspace.files.length) {
+    return json({ error: "This Nova workspace already contains files. Create a new empty workspace before importing a repository; existing files were not changed." }, 409);
+  }
+  const repository = await github.getRepository({ repositoryFullName, ref, branchPage: 1 }, signal);
+  if (repository?.status === "not_connected" || repository?.status === "permission_missing") {
+    return json({ error: repository.message || "Reconnect GitHub and grant repository read access." }, 424);
+  }
+  if (!repository || repository.fullName?.toLowerCase() !== repositoryFullName.toLowerCase() ||
+      repository.ref !== ref || repository.refVerified !== true || repository.treeAvailable !== true) {
+    return json({ error: "GitHub could not verify the selected branch and read its file inventory." }, 422);
+  }
+  const candidates = (Array.isArray(repository.filePaths) ? repository.filePaths : [])
+    .filter(isImportableRepositoryPath).slice(0, MAX_REPOSITORY_IMPORT_FILES);
+  const readResults = await Promise.all(candidates.map(async path => {
+    try {
+      const file = await github.readFile({ repositoryFullName, path, ref }, signal);
+      if (!file || file.path !== path || typeof file.content !== "string" || file.content.includes("\0")) return null;
+      return { path, content: file.content };
+    } catch { return null; }
+  }));
+  const files = [];
+  let totalBytes = 0;
+  for (const file of readResults) {
+    if (!file) continue;
+    const size = new TextEncoder().encode(file.content).byteLength;
+    if (size > 10000 || totalBytes + size > MAX_REPOSITORY_IMPORT_BYTES) continue;
+    files.push(file);
+    totalBytes += size;
+  }
+  if (!files.length) {
+    return json({ error: "No supported text source files could be imported from this branch. The workspace was left unchanged." }, 422);
+  }
+  const saved = await store.writeWorkspace({
+    ownerId, workspaceId, expectedRevision: workspace.revision, files
+  });
+  if (!saved?.ok) return json({ error: "The Nova workspace changed during repository import. Refresh it and try again." }, 409);
+  return json({
+    ok: true,
+    workspaceId,
+    repository: repository.fullName,
+    branch: ref,
+    importedFiles: files.length,
+    skippedFiles: Math.max(0, repository.filePaths.length - files.length),
+    totalBytes,
+    files: files.map(file => ({ path: file.path, bytes: new TextEncoder().encode(file.content).byteLength })),
+    treeTruncated: repository.treeTruncated === true
+  });
+}
+
 function textFrom(result) {
   if (typeof result?.response === "string") return result.response;
   if (typeof result?.output_text === "string") return result.output_text;
@@ -223,6 +305,23 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
   const url = new URL(request.url);
   const path = url.pathname;
   try {
+
+    if (path === "/agent/nova/repositories" && request.method === "GET") {
+      ownerContext(user);
+      if (typeof dependencies.github?.listRepositories !== "function") {
+        return json({ error: "GitHub repository access is unavailable. Connect GitHub in ASTRA Connected Apps first." }, 503);
+      }
+      const result = await dependencies.github.listRepositories({ perPage: 20 }, request.signal);
+      return json({ ok: result?.status !== "not_connected", ...result });
+    }
+    if (path === "/agent/nova/repositories/import" && request.method === "POST") {
+      const body = await readBody(request);
+      const context = ownerContext(user);
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
+      return await importGitHubRepository({
+        github: dependencies.github, store, ownerId: context.userId, body, signal: request.signal
+      });
+    }
     if (path === "/agent/nova/workspaces" && request.method === "POST") {
       const body = await readBody(request);
       const context = ownerContext(user);
