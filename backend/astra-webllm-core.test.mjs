@@ -6,13 +6,14 @@ test("browser model selection prefers a compact Qwen instruction model", () => {
   const selected = chooseBrowserModel([
     { model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" },
     { model_id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC" },
+    { model_id: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC" },
     { model_id: "Phi-3.5-mini-instruct-q4f16_1-MLC" }
   ]);
-  assert.equal(selected, "Qwen2.5-0.5B-Instruct-q4f16_1-MLC");
+  assert.equal(selected, "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC");
 });
 
 test("browser model selection fails clearly when no instruction model exists", () => {
-  assert.throws(() => chooseBrowserModel([{ model_id: "Embedding-Model" }]), /no compatible instruction model/i);
+  assert.throws(() => chooseBrowserModel([{ model_id: "Embedding-Model" }]), /no supported compact instruction model/i);
 });
 
 test("browser chat history keeps only user/assistant roles and appends the current prompt", () => {
