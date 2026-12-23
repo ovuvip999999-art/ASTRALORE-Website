@@ -423,28 +423,63 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
         ...modelAdapters
       });
       const agent = createNovaCodingAgent(adapters);
-      const result = await agent.run({ task, workspaceId, signal: request.signal }, context);
-      const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
-      return json({
-        ok: result.ok,
-        workspaceId,
-        status: result.status,
-        summary: result.summary || null,
-        changedFiles: result.changedFiles || [],
-        checks: result.checks || [],
-        trace: result.trace || [],
-        error: result.error || null,
-        rollbackConfirmed: result.rollbackConfirmed === true,
-        projectArtifact: result.ok && workspace ? {
-          name: "Nova workspace",
-          files: workspace.files,
-          totalBytes: workspace.files.reduce((sum, file) => sum + new TextEncoder().encode(file.content).byteLength, 0),
-          outputMode: "files"
-        } : null,
-        reply: result.ok
-          ? "Nova completed the coding task and verified the workspace with isolated build and test checks."
-          : "Nova could not verify this coding task. " + (result.error || "The workspace was left unchanged or rolled back.")
-      });
+      const run = async onEvent => {
+        const result = await agent.run({ task, workspaceId, signal: request.signal, onEvent }, context);
+        const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
+        return {
+          ok: result.ok,
+          workspaceId,
+          status: result.status,
+          summary: result.summary || null,
+          changedFiles: result.changedFiles || [],
+          checks: result.checks || [],
+          trace: result.trace || [],
+          error: result.error || null,
+          rollbackConfirmed: result.rollbackConfirmed === true,
+          projectArtifact: result.ok && workspace ? {
+            name: "Nova workspace",
+            files: workspace.files,
+            totalBytes: workspace.files.reduce((sum, file) => sum + new TextEncoder().encode(file.content).byteLength, 0),
+            outputMode: "files"
+          } : null,
+          reply: result.ok
+            ? "Nova completed the coding task and verified the workspace with isolated build and test checks."
+            : "Nova could not verify this coding task. " + (result.error || "The workspace was left unchanged or rolled back.")
+        };
+      };
+      if (request.headers.get("Accept")?.includes("text/event-stream")) {
+        const encoder = new TextEncoder();
+        const stream = new ReadableStream({
+          start(controller) {
+            const send = (event, payload) => {
+              try { controller.enqueue(encoder.encode("event: " + event + "\ndata: " + JSON.stringify(payload) + "\n\n")); return true; }
+              catch { return false; }
+            };
+            void (async () => {
+              send("started", { workspaceId, task: task.slice(0, 300) });
+              try {
+                const result = await run(event => send("activity", event));
+                send("result", result);
+              } catch (error) {
+                send("error", { error: String(error?.message || "Nova coding task failed.").slice(0, 420) });
+              } finally {
+                try { controller.close(); } catch {}
+              }
+            })();
+          }
+        });
+        return new Response(stream, {
+          status: 200,
+          headers: {
+            "Content-Type": "text/event-stream; charset=utf-8",
+            "Cache-Control": "no-store, no-transform",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no"
+          }
+        });
+      }
+      const result = await run();
+      return json(result);
     }
     return null;
   } catch (error) {
