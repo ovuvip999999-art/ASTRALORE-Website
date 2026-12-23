@@ -242,17 +242,171 @@ export async function createAiHordeChatCompletion(input, options = {}) {
     return result;
   }
 
-  // Preserve the OpenAI-compatible JSON or SSE response body. The consuming
-  // ASTRA route must still treat worker output as untrusted text and must not
-  // execute tool calls from this community-only adapter.
-  return new Response(response.body, {
-    status: response.status,
+  if (input.stream === false) {
+    const payload = await response.json().catch(() => null);
+    if (!isRecord(payload) || payload.error) {
+      return safeError(502, "AI_HORDE_INVALID_COMPLETION");
+    }
+    const choices = Array.isArray(payload.choices) ? payload.choices : [];
+    if (choices.some(choice =>
+      (Array.isArray(choice?.message?.tool_calls) && choice.message.tool_calls.length > 0) ||
+      Boolean(choice?.message?.function_call)
+    )) {
+      return safeError(502, "AI_HORDE_UNEXPECTED_TOOL_CALL");
+    }
+    return new Response(JSON.stringify(payload), {
+      status: 200,
+      headers: new Headers({
+        "Content-Type": "application/json",
+        "Cache-Control": "no-store",
+        "X-ASTRA-Community-Provider": "ai-horde"
+      })
+    });
+  }
+
+  const contentType = response.headers.get("Content-Type") || "";
+  if (!contentType.toLowerCase().includes("text/event-stream")) {
+    return safeError(502, "AI_HORDE_INVALID_STREAM_CONTENT_TYPE");
+  }
+  const safeBody = createSafeSseBody(response.body);
+  if (!safeBody) return safeError(502, "AI_HORDE_EMPTY_STREAM");
+
+  return new Response(safeBody, {
+    status: 200,
     headers: new Headers({
-      "Content-Type": response.headers.get("Content-Type") ||
-        (input.stream === false ? "application/json" : "text/event-stream"),
+      "Content-Type": "text/event-stream; charset=utf-8",
       "Cache-Control": "no-store",
       "X-ASTRA-Community-Provider": "ai-horde"
     })
+  });
+}
+
+
+function safeSseError(code) {
+  const payload = JSON.stringify({
+    error: {
+      message: "Community inference stream failed; discard any partial response.",
+      type: "community_inference_error",
+      code
+    }
+  });
+  return "data: " + payload + "\n\ndata: [DONE]\n\n";
+}
+
+function eventHasToolCalls(payload) {
+  const choices = Array.isArray(payload?.choices) ? payload.choices : [];
+  return choices.some(choice =>
+    (Array.isArray(choice?.delta?.tool_calls) && choice.delta.tool_calls.length > 0) ||
+    (Array.isArray(choice?.message?.tool_calls) && choice.message.tool_calls.length > 0) ||
+    Boolean(choice?.delta?.function_call) ||
+    Boolean(choice?.message?.function_call)
+  );
+}
+
+function createSafeSseBody(upstreamBody) {
+  if (!upstreamBody) return null;
+  const reader = upstreamBody.getReader();
+  const decoder = new TextDecoder();
+  const encoder = new TextEncoder();
+  const maxFrameBuffer = 256 * 1024;
+
+  return new ReadableStream({
+    async start(controller) {
+      let buffer = "";
+      let stopped = false;
+
+      const sendError = async code => {
+        if (stopped) return;
+        stopped = true;
+        try {
+          controller.enqueue(encoder.encode(safeSseError(code)));
+        } catch {}
+        try {
+          await reader.cancel();
+        } catch {}
+        try {
+          controller.close();
+        } catch {}
+      };
+
+      const processEvent = eventText => {
+        if (!eventText) return true;
+        const lines = eventText.split(/\r?\n/);
+        const dataLines = lines
+          .filter(line => line.startsWith("data:"))
+          .map(line => line.slice(5).replace(/^ /, ""));
+        if (dataLines.length === 0) {
+          controller.enqueue(encoder.encode(eventText + "\n\n"));
+          return true;
+        }
+
+        const data = dataLines.join("\n");
+        if (data.trim() === "[DONE]") {
+          controller.enqueue(encoder.encode(eventText + "\n\n"));
+          stopped = true;
+          return false;
+        }
+
+        let parsed;
+        try {
+          parsed = JSON.parse(data);
+        } catch {
+          controller.enqueue(encoder.encode(safeSseError("AI_HORDE_INVALID_STREAM_FRAME")));
+          stopped = true;
+          return false;
+        }
+
+        if (parsed?.error) {
+          controller.enqueue(encoder.encode(safeSseError("AI_HORDE_STREAM_FAILED")));
+          stopped = true;
+          return false;
+        }
+        if (eventHasToolCalls(parsed)) {
+          controller.enqueue(encoder.encode(safeSseError("AI_HORDE_UNEXPECTED_TOOL_CALL")));
+          stopped = true;
+          return false;
+        }
+
+        controller.enqueue(encoder.encode(eventText + "\n\n"));
+        return true;
+      };
+
+      try {
+        while (!stopped) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          if (buffer.length > maxFrameBuffer) {
+            await sendError("AI_HORDE_STREAM_FRAME_TOO_LARGE");
+            return;
+          }
+
+          while (!stopped) {
+            const match = /\r?\n\r?\n/.exec(buffer);
+            if (!match) break;
+            const eventText = buffer.slice(0, match.index);
+            buffer = buffer.slice(match.index + match[0].length);
+            if (!processEvent(eventText)) {
+              try { await reader.cancel(); } catch {}
+              break;
+            }
+          }
+        }
+
+        if (!stopped) {
+          buffer += decoder.decode();
+          if (buffer.trim()) processEvent(buffer);
+        }
+        try { controller.close(); } catch {}
+      } catch {
+        await sendError("AI_HORDE_STREAM_FAILED");
+      }
+    },
+    async cancel(reason) {
+      try {
+        await reader.cancel(reason);
+      } catch {}
+    }
   });
 }
 
