@@ -194,9 +194,23 @@ async function callWorkersAiBinding(endpoint, input, model) {
     error.status = 502;
     throw error;
   }
-  const content = typeof payload === "string"
-    ? payload
-    : payload?.response ?? payload?.choices?.[0]?.message?.content ?? payload?.result?.response;
+  const contentCandidates = [
+    payload?.choices?.[0]?.message?.content,
+    payload?.choices?.[0]?.text,
+    payload?.response,
+    payload?.result?.response,
+    payload?.output_text
+  ];
+  const contentValue = contentCandidates.find(value =>
+    (typeof value === "string" && value.trim()) ||
+    (Array.isArray(value) && value.some(part => typeof part?.text === "string" && part.text.trim()))
+  );
+  const content = typeof payload === "string" ? payload :
+    typeof contentValue === "string" ? contentValue :
+    Array.isArray(contentValue) ? contentValue.map(part => part?.text || "").join("\n") :
+    contentValue === undefined && payload?.response && typeof payload.response === "object"
+      ? JSON.stringify(payload.response)
+      : "";
   if (typeof content !== "string" || !content.trim()) {
     const error = new Error("Nova's Workers AI model returned no assistant content.");
     error.code = "ASTRA_NOVA_EMPTY_RESPONSE";
