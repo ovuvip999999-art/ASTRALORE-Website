@@ -7,6 +7,11 @@ import { chromium } from "playwright";
 const source = readFileSync(new URL("../../astra-page.js", import.meta.url), "utf8");
 const runtimePath = resolve(process.cwd(), "astra-project-preview-runtime.js");
 
+test("project creation requests bypass Storage Bank filename retrieval", () => {
+  assert.match(source, /const isCreationRequest = isStandaloneLocalArtifactRequest\(text\)/);
+  assert.match(source, /if \(!activeAttachment && !isCreationRequest\)\s*\{\s*const fileReference = await resolveStorageBankFileReference\(text\)/);
+});
+
 test("chat preview delegates to the shared runtime and reports isolated frame errors", () => {
   assert.match(source, /window\.ASTRAProjectPreviewRuntime/);
   assert.match(source, /event\.source !== preview\.contentWindow/);
