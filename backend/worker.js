@@ -1470,7 +1470,7 @@ export default {
                   return { code: "INFERENCE_QUEUE_UNAVAILABLE", message: "ASTRA could not reach its preview Supabase inference queue" + (status ? " (HTTP " + status + ")" : "") + "." };
                 }
                 if (code.startsWith("ASTRA_NOVA_")) return { code, message: String(error?.message || "Nova inference failed.").slice(0, 240) };
-                if (code.startsWith("ASTRA_MODEL_ENDPOINT_")") || code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED") return { code, message: String(error?.message || "ASTRA's configured private model endpoint failed.").slice(0, 240) };
+                if (code.startsWith("ASTRA_MODEL_ENDPOINT_") || code === "ASTRA_MODEL_PROVIDER_NOT_CONFIGURED") return { code, message: String(error?.message || "ASTRA's configured private model endpoint failed.").slice(0, 240) };
                 if (status === 429 || /capacity|overloaded|busy/i.test(String(error?.message || ""))) return { code: "ASTRA_NOVA_CAPACITY", message: "Nova inference is temporarily at capacity. ASTRA will retry; no project files were saved." };
                 if (status === 410) return { code: "ASTRA_NOVA_MODEL_UNAVAILABLE", message: "The configured Nova model endpoint reports that this model is no longer available." };
                 if (status === 404) return { code: "ASTRA_NOVA_MODEL_NOT_FOUND", message: "The Nova endpoint could not find the configured model. Verify ASTRA_NOVA_MODEL." };
