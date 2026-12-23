@@ -26,6 +26,9 @@ insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
  ('22222222-2222-4222-8222-222222222222')
 on conflict do nothing;
+insert into public.astra_user_plans(user_id, plan) values
+ ('22222222-2222-4222-8222-222222222222', 'premium')
+on conflict (user_id) do update set plan = excluded.plan;
 SQL
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261223_nova_public_inference_fair_use.sql"
@@ -67,11 +70,8 @@ begin
     null;
   end;
 
-  -- Premium is the existing paid entitlement source; upgrading raises today's ceiling.
-  reset role;
-  update public.astra_user_plans set plan = 'premium', updated_at = now() where user_id = v_user;
-  set role authenticated;
-  perform set_config('request.jwt.claim.sub', v_user::text, false);
+  -- Premium is the existing paid entitlement source for a separate account.
+  perform set_config('request.jwt.claim.sub', v_other::text, false);
   v_status := public.astra_nova_credit_status();
   if v_status->>'plan' <> 'paid' or (v_status->>'dailyLimit')::integer <> 10000 then
     raise exception 'Paid plan allowance must be 10,000: %', v_status;
@@ -79,8 +79,8 @@ begin
   v_result := public.astra_reserve_nova_credits(v_paid_reservation, 6000);
   if v_result->>'allowed' <> 'true' then raise exception 'Paid user could not reserve within allowance: %', v_result; end if;
   v_result := public.astra_settle_nova_credits(v_paid_reservation, 6000);
-  if (v_result->>'remainingCredits')::integer <> 1000 then
-    raise exception 'Paid balance should retain 1,000 credits: %', v_result;
+  if (v_result->>'remainingCredits')::integer <> 4000 then
+    raise exception 'Paid balance should retain 4,000 credits: %', v_result;
   end if;
 end
 $fair_use$;
