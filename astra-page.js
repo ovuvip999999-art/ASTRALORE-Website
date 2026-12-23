@@ -3872,7 +3872,7 @@
           throw builderError;
         }
       }
-      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+      if (!useNova && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
           !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your downloadable files", "active");
@@ -3884,7 +3884,7 @@
           throw builderError;
         }
       }
-      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
+      if (!useNova && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your Node.js software project", "active");
           data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
