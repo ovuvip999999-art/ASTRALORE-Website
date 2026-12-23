@@ -2,7 +2,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
 
 (() => {
   const STORAGE_KEY = "astralore.nova.browser-inference.v1";
-  const CDN_URL = "https://esm.run/@mlc-ai/web-llm";
+  const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
   const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized" };
   let enginePromise = null;
   const listeners = new Set();
