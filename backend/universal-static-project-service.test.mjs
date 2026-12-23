@@ -61,6 +61,31 @@ test("fills in omitted static build and test stages for a source-only planner re
   assert.equal(result.verification.artifactReady, true);
 });
 
+
+test("normalizes compact top-level file manifests into the static write pipeline", async () => {
+  const result = await createStaticProjectArtifact({
+    request: "Create a simple HTML file",
+    generatePlan: async () => JSON.stringify({ files: [
+      { path: "index.html", content: '<!doctype html><html><head><title>Hello</title></head><body><main><h1>Hello</h1><p>Welcome.</p></main></body></html>' },
+      { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } @media (max-width: 700px) { main { margin: 1rem; } }" }
+    ], steps: [] })
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.artifact.files.length, 2);
+  assert.equal(result.verification.artifactReady, true);
+});
+
+test("reports an empty planner step list explicitly and performs one repair attempt", async () => {
+  let calls = 0;
+  const result = await createStaticProjectArtifact({
+    request: "Create a small static website",
+    generatePlan: async () => { calls++; return JSON.stringify({ steps: [] }); }
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /no steps returned/);
+});
+
 test("does not require or accept a connected app registry", async () => {
   const result = await createStaticProjectArtifact({
     request: "Create a page",
