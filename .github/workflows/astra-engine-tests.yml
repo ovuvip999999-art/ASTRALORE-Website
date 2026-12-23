@@ -162,15 +162,9 @@ jobs:
           sudo apt-get install -y postgresql-client
       - name: Create Supabase-compatible database roles
         run: |
-          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
-          do $
-          begin
-            if not exists (select 1 from pg_roles where rolname = 'anon') then execute 'create role anon nologin'; end if;
-            if not exists (select 1 from pg_roles where rolname = 'authenticated') then execute 'create role authenticated nologin'; end if;
-            if not exists (select 1 from pg_roles where rolname = 'service_role') then execute 'create role service_role nologin'; end if;
-          end;
-          $;
-          SQL
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN"
       - name: Apply community control-plane migration to disposable PostgreSQL
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261223_astra_community_worker_control_plane.sql
       - name: Verify privileges, privacy validation, nonce replay, leases and one-time results
