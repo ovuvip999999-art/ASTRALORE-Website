@@ -103,16 +103,21 @@ begin
      or p_metadata is null or jsonb_typeof(p_metadata) <> 'object'
      or not (p_metadata ?& array['protocolVersion','workerId','models','hardware','capabilities'])
      or octet_length(p_metadata::text) > 16384
-     or (p_metadata - array['protocolVersion','workerId','models','hardware','capabilities','verificationState','operatorApproved','heartbeatAt','benchmarks']) <> '{}'::jsonb
-     or p_metadata->>'workerId' <> p_worker_id
+     or (p_metadata - array['protocolVersion','workerId','models','hardware','capabilities']) <> '{}'::jsonb
+     or p_metadata->>'workerId' is distinct from p_worker_id
      or coalesce((p_metadata->>'protocolVersion')::integer, 0) <> p_protocol_version
      or jsonb_typeof(p_metadata->'capabilities') <> 'object'
      or not ((p_metadata->'capabilities') ?& array['maxConcurrency','supportsStreaming','supportsVision'])
      or (p_metadata->'capabilities' - array['maxConcurrency','supportsStreaming','supportsVision']) <> '{}'::jsonb
      or coalesce((p_metadata #>> '{capabilities,maxConcurrency}')::integer, 0) not between 1 and 64
+     or jsonb_typeof(p_metadata #> '{capabilities,supportsStreaming}') <> 'boolean'
+     or jsonb_typeof(p_metadata #> '{capabilities,supportsVision}') <> 'boolean'
      or jsonb_typeof(p_metadata->'hardware') <> 'object'
      or not ((p_metadata->'hardware') ?& array['accelerator','vramMb','ramMb'])
      or (p_metadata->'hardware' - array['accelerator','vramMb','ramMb']) <> '{}'::jsonb
+     or coalesce(char_length(p_metadata #>> '{hardware,accelerator}'), 0) not between 1 and 100
+     or coalesce((p_metadata #>> '{hardware,vramMb}')::integer, -1) not between 0 and 2000000
+     or coalesce((p_metadata #>> '{hardware,ramMb}')::integer, 0) not between 512 and 4000000
      or jsonb_typeof(p_metadata->'models') <> 'array'
      or jsonb_array_length(p_metadata->'models') not between 1 and 8 then
     raise exception 'Invalid community worker registration' using errcode = '22023';
@@ -212,7 +217,7 @@ begin
     if jsonb_typeof(v_message) <> 'object'
        or not (v_message ?& array['role','content'])
        or (v_message - array['role','content']) <> '{}'::jsonb
-       or v_message->>'role' not in ('system','user','assistant')
+       or v_message->>'role' is null or v_message->>'role' not in ('system','user','assistant')
        or jsonb_typeof(v_message->'content') <> 'string'
        or char_length(v_message->>'content') not between 1 and 32000 then
       raise exception 'Invalid community inference message' using errcode = '22023';
