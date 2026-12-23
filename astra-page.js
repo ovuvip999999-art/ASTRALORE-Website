@@ -3866,6 +3866,7 @@
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
     activityPanel.append(workHeading, workList);
+    typing.appendChild(activityPanel);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
     // Detailed activity stays internal; the conversation shows only the compact animated dots.
