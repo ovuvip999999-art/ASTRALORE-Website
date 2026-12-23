@@ -1,5 +1,5 @@
 export const MAX_HISTORY_MESSAGES = 8;
-export const MAX_MESSAGE_CHARS = 12000;
+export const MAX_MESSAGE_CHARS = 6000;
 
 export function chooseBrowserModel(modelList = []) {
   const records = Array.isArray(modelList) ? modelList.filter(item =>
@@ -11,7 +11,7 @@ export function chooseBrowserModel(modelList = []) {
   if (!pool.length) throw new Error("WebLLM has no supported compact instruction model in its prebuilt model list; no large model was loaded.");
   const score = item => {
     const id = item.model_id;
-    return (/(?:Qwen2\\.5-Coder)/i.test(id) ? 0 : /(?:Qwen)/i.test(id) ? 10 : 100) +
+    return (/(?:Qwen2\.5-Coder)/i.test(id) ? 0 : /(?:Qwen)/i.test(id) ? 10 : 100) +
       (/(?:0\.5B)/i.test(id) ? 0 : /(?:1\.0|1\.1)B/i.test(id) ? 10 : /1\.5B/i.test(id) ? 20 : /2\.0B/i.test(id) ? 30 : 50) +
       (/(?:q4f16|q4f32)/i.test(id) ? 0 : 5);
   };
