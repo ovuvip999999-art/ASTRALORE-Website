@@ -76,9 +76,9 @@ test("Nova conversational chat uses the authenticated unified Nova endpoint", as
   const calls = [];
   try {
     const page = await browser.newPage();
-    await page.route("https://worker.example/**", async route => {
     let releaseNovaRun;
     const novaRunGate = new Promise(resolve => { releaseNovaRun = resolve; });
+    await page.route("https://worker.example/**", async route => {
       const request = route.request();
       if (request.method() === "OPTIONS") {
         await route.fulfill({ status: 204, headers: corsHeaders() });
@@ -202,6 +202,68 @@ test("Nova coding tasks stream real activity and a verified final result", async
     await savedTimeline.waitFor({ state: "visible" });
     assert.match(await savedTimeline.innerText(), /Updating src\/app\.js/);
     assert.match(await savedTimeline.innerText(), /Unit tests passed/);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("Nova creates a standalone HTML file without invoking the repository runner", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  try {
+    const page = await browser.newPage();
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, status: "ready" })
+        });
+        return;
+      }
+      const path = new URL(request.url()).pathname;
+      calls.push(path);
+      if (path === "/agent/create-project") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({
+            ok: true,
+            mode: "static-source-only",
+            artifact: {
+              name: "Simple HTML File",
+              files: [{ path: "index.html", content: "<!doctype html><html><body><h1>Hello</h1></body></html>" }],
+              summary: { totalBytes: 58 },
+              entry: "index.html",
+              warnings: []
+            }
+          })
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 404,
+        headers: corsHeaders(),
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Unexpected route: " + path })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Create a simple HTML file");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText(/I've created/).waitFor({ timeout: 10000 });
+    assert.deepEqual(calls, ["/agent/create-project"]);
+    assert.equal(await page.locator(".astra-task-timeline").count(), 1);
   } finally {
     await browser.close();
     await fixture.close();
