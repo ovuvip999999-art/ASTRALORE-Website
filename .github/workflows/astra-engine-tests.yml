@@ -16,6 +16,7 @@ on:
       - feature/astra-runr-execution-adapter-preview
       - feature/astra-runr-tenant-provisioning-preview
       - feature/nova-full-coding-agent-core
+      - feature/nova-persistent-workspace-adapters
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -23,6 +24,7 @@ on:
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
       - feature/nova-full-coding-agent-core
+      - feature/nova-persistent-workspace-adapters
   workflow_dispatch:
 
 permissions:
@@ -47,6 +49,7 @@ jobs:
         run: |
           node --input-type=module --check < backend/worker.js
           node --check backend/nova-coding-agent.mjs
+          node --check backend/nova-persistent-workspace-adapters.mjs
           node --check backend/ai-model-router.mjs
           node --check backend/community-compute/capacity.mjs
           node --check backend/community-compute/benchmark.mjs
@@ -91,6 +94,7 @@ jobs:
         run: |
           node --test \
             backend/nova-coding-agent.test.mjs \
+            backend/nova-persistent-workspace-adapters.test.mjs \
             backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
