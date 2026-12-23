@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=42.0">
+  <link rel="stylesheet" href="astra-page.css?v=43.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true">
@@ -62,6 +62,9 @@
       </div>
       <a class="sidebar-item sidebar-item-link" href="/workspace/" target="_blank" rel="noopener noreferrer">
         <span>▦</span> LIVE WORKSPACE <span class="sidebar-item-link-arrow">↗</span>
+      </a>
+      <a class="sidebar-item sidebar-item-link" href="software-builder.html" target="_blank" rel="noopener noreferrer">
+        <span>⌘</span> SOFTWARE BUILDER <span class="sidebar-item-link-arrow">↗</span>
       </a>
       <p id="astraStorageBankStatus" class="storage-bank-status" aria-live="polite">ASTRA Storage Bank checks this device for your saved folder permission.</p>
       <dialog id="astraStorageBankSetupDialog" aria-labelledby="astraStorageBankSetupTitle" style="width:min(440px,calc(100% - 32px));border:1px solid #8065b5;border-radius:16px;padding:24px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b">
@@ -106,7 +109,7 @@
       </div>
     </aside>
 
-  <dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
+<dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
     <div class="all-conversations-header">
       <div><span class="all-conversations-kicker">ASTRALORE · YOUR HISTORY</span><h2 id="astraAllConversationsTitle">All conversations</h2><p>Open any previous chat and continue where you left off.</p></div>
       <button type="button" class="all-conversations-close" id="astraAllConversationsClose" aria-label="Close conversations">×</button>
@@ -125,6 +128,7 @@
         </div>
 
         <div class="topbar-actions">
+          <button type="button" id="astraAgentModeToggle" class="astra-agent-mode-toggle" aria-pressed="false">ASTRA · GENERAL AGENT</button>
           <button type="button" id="astraDocumentEditorButton" class="document-editor-open">EDIT DOCUMENT</button>
           <div class="connection-status">
             <i></i>
@@ -140,36 +144,35 @@
           <div class="welcome-symbol">✦</div>
           <div class="welcome-kicker">A NEW SIGNAL HAS ARRIVED</div>
 
-          <h2>Where curiosity<br><span>meets intelligence.</span></h2>
+          <h2>What should we<br><span>get done today?</span></h2>
 
           <p>
-            I'm ASTRA, the ASTRALORE intelligence assistant.
-            Explore the cosmos, science, mythology, history
-            and the mysteries in between.
+            ASTRA is your general-purpose AI agent. Research, plan and get work done.
+            Switch to Nova when the task needs a dedicated software engineer.
           </p>
 
           <div class="suggestion-grid" id="astraSuggestions">
-            <button type="button" data-prompt="Why is Venus so hot?">
-              <span>01 / SPACE</span>
-              Why is Venus so hot?
+            <button type="button" data-prompt="Research why Venus is so hot and prepare a clear, cited explanation.">
+              <span>01 / ASTRA · RESEARCH</span>
+              Research a complex question
               <b>↗</b>
             </button>
 
-            <button type="button" data-prompt="How do black holes work?">
-              <span>02 / COSMOS</span>
-              How do black holes work?
+            <button type="button" data-prompt="Build a new Node.js software project with a clear architecture, complete source files and tests." data-agent-mode="nova">
+              <span>02 / NOVA · CREATE</span>
+              Build a software project
               <b>↗</b>
             </button>
 
-            <button type="button" data-prompt="Tell me a cosmic mystery.">
-              <span>03 / MYSTERIES</span>
-              A cosmic mystery
+            <button type="button" data-prompt="Review my existing project, find the most important bugs and implement safe fixes with tests." data-agent-mode="nova">
+              <span>03 / NOVA · ENGINEERING</span>
+              Debug and improve code
               <b>↗</b>
             </button>
 
-            <button type="button" data-prompt="Explore Hindu mythology.">
-              <span>04 / MYTHOLOGY</span>
-              Explore mythology
+            <button type="button" data-prompt="Help me plan a project, break it into practical steps and track the work.">
+              <span>04 / ASTRA · WORKFLOW</span>
+              Plan and complete a task
               <b>↗</b>
             </button>
           </div>
@@ -468,10 +471,12 @@
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
   <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
   <script src="astra-personality.js?v=2.0"></script>
-  <script src="astra-voice.js?v=12.0"></script>
+  <script src="astra-voice.js?v=14.0"></script>
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
-  <script src="astra-page.js?v=39.0"></script>
+  <script src="astra-project-preview-runtime.js?v=1.0"></script>
+  <script src="astra-page.js?v=51.0"></script>
+  <script src="astra-diagnostics.js?v=4.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
 </body>

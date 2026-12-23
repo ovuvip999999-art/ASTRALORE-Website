@@ -1,0 +1,91 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
+
+const request = "Build an interactive Student Management Dashboard. Add, edit and delete students, search records, calculate average marks and total students, and display an interactive performance chart.";
+const brokenFiles = [
+  { path: "index.html", content: '<html><head><script src="app.js" defer></script></head><body><input id="search-input"><button id="add-student-btn">Add Student</button><table><tbody></tbody></table></body></html>' },
+  { path: "styles.css", content: "body { display: flex; }" },
+  { path: "app.js", content: "document.addEventListener('DOMContentLoaded',()=>{const students=[{name:'Alice'}];const addBtn=document.getElementById('add-student-btn');addBtn.addEventListener('click',()=>{alert('Add Student Modal would open here.');});});" }
+];
+const workingJs = [
+  'const students = [{name:"Alice",marks:85}];',
+  'const addStudent = (student) => { students.push(student); render(); };',
+  'const editStudent = (id, changes) => { const index = students.findIndex(student => student.id === id); if(index >= 0) students[index] = {...students[index], ...changes}; render(); };',
+  'const deleteStudent = (id) => { const index = students.findIndex(student => student.id === id); if(index >= 0) students.splice(index, 1); render(); };',
+  'const render = () => { const average = students.reduce((sum, student) => sum + student.marks, 0) / Math.max(1, students.length); document.getElementById("average-marks").textContent = average.toFixed(1); document.getElementById("total-students").textContent = students.length; const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0, 0, canvas.width, canvas.height); students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks)); };',
+  'document.getElementById("add-student-btn").addEventListener("click", () => addStudent({name:"New",marks:0}));',
+  'document.getElementById("edit-student-btn").addEventListener("click", () => editStudent(students[0]?.id, {marks:90}));',
+  'document.getElementById("delete-student-btn").addEventListener("click", () => deleteStudent(students[0]?.id));',
+  'document.getElementById("search-input").addEventListener("input", event => students.filter(student => student.name.toLowerCase().includes(event.target.value.toLowerCase())));',
+  'render();'
+].join("\\n");
+const workingFiles = [
+  { path: "index.html", content: '<html><head><script src="app.js" defer></script></head><body><input id="search-input"><button id="add-student-btn">Add Student</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><canvas id="performance-chart"></canvas><table><tbody></tbody></table><output id="average-marks"></output><output id="total-students"></output></body></html>' },
+  { path: "styles.css", content: "body { display: grid; }" },
+  { path: "app.js", content: workingJs }
+];
+
+test("rejects the reported static dashboard with placeholder Add and no CRUD", () => {
+  const result = auditStaticProjectFunctionality(brokenFiles, request);
+  assert.equal(result.ok, false);
+  assert.ok(result.checks.some(item => item.id === "no-placeholder-actions" && !item.passed));
+  assert.ok(result.checks.some(item => item.id === "delete-operation" && !item.passed));
+  assert.ok(result.checks.some(item => item.id === "chart-implementation" && !item.passed));
+});
+test("accepts a project containing the requested interaction primitives", () => {
+  const result = auditStaticProjectFunctionality(workingFiles, request);
+  assert.equal(result.ok, true, result.feedback);
+  assert.ok(result.checks.every(item => item.passed));
+});
+test("rejects projects with visible buttons but no event-handling path", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button>Delete record</button><div role="button">Open reports</div><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'const state = { records: [] };' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive records dashboard.");
+  assert.ok(result.checks.some(item => item.id === "interactive-control-events" && !item.passed));
+});
+
+test("rejects a button that is merely referenced but never receives a click handler", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button id="save">Save</button><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'const save = document.getElementById("save"); save.textContent = "Save"; document.addEventListener("change", () => {});' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive editor.");
+  assert.ok(result.checks.some(item => item.id === "button-event-wiring" && !item.passed));
+});
+
+test("accepts delegated click handling for controls without individual IDs", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button data-action="delete">Delete record</button><div role="button" data-action="reports">Open reports</div><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'document.addEventListener("click", event => { const action = event.target.closest("[data-action]")?.dataset.action; if (action === "delete") event.target.remove(); if (action === "reports") document.body.dataset.view = "reports"; });' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive records dashboard.");
+  assert.equal(result.ok, true, result.feedback);
+});
+
+test("skips interaction checks for a plain informational document", () => {
+  const result = auditStaticProjectFunctionality([{path:"index.html",content:"<h1>Hello</h1>"}], "Create a plain informational HTML page.");
+  assert.equal(result.ok, true);
+  assert.equal(result.skipped, true);
+});
+
+// Regression fixture covers the reported inert Add Student control and missing CRUD implementation.
+
+
+test("accepts a data-driven Canvas renderer without chart/canvas variable names", () => {
+  const files = workingFiles.map(file => file.path === "app.js"
+    ? {...file, content: file.content.replace('const chart = canvas.getContext("2d");', 'const ctx = canvas.getContext("2d"); students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));')}
+    : file);
+  const result = auditStaticProjectFunctionality(files, request);
+  assert.equal(result.ok, true, result.feedback);
+});
+
+test("rejects a decorative canvas with no data-driven drawing", () => {
+  const files = workingFiles.map(file => file.path === "app.js"
+    ? {...file, content: file.content.replace('students.forEach((student, index) => ctx.fillRect(index * 20, 0, 12, student.marks));', 'ctx.fillRect(0, 0, 12, 85);')}
+    : file);
+  const result = auditStaticProjectFunctionality(files, request);
+  assert.ok(result.checks.some(item => item.id === "chart-implementation" && !item.passed));
+});

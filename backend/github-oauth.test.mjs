@@ -5,12 +5,13 @@ const token="gho_"+("x".repeat(40));
 function response(data,status=200){return new Response(JSON.stringify(data),{status,headers:{"Content-Type":"application/json"}});}
 test("builds least-required GitHub OAuth URL with PKCE and explicit scopes",()=>{
  const url=new URL(buildGitHubAuthorizationUrl({clientId:"client",redirectUri:"https://worker.example/oauth/github/callback",state:"signed",codeChallenge:"challenge"}));
- assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("scope"),"repo read:user user:email");assert.equal(url.searchParams.get("code_challenge_method"),"S256");
+ assert.equal(url.origin,"https://github.com");assert.equal(url.searchParams.get("scope"),"repo read:user user:email workflow");assert.equal(url.searchParams.get("code_challenge_method"),"S256");
 });
 test("exchanges OAuth code and rejects missing repository scope",async()=>{
- const result=await exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user"})});
+ const result=await exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user workflow"})});
  assert.equal(result.access_token,token);assert.ok(result.scope.includes("repo"));
- await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user"})}),/insufficient scope/i);
+ await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"read:user workflow"})}),/insufficient scope/i);
+ await assert.rejects(()=>exchangeGitHubAuthorizationCode({code:"code",verifier:"verifier",clientId:"id",clientSecret:"secret",redirectUri:"https://worker.example/cb",fetchImpl:async()=>response({access_token:token,scope:"repo read:user"})}),/insufficient scope/i);
 });
 test("verifies GitHub identity using numeric account id and login",async()=>{
  const calls=[];const account=await fetchGitHubAccount(token,async (url,options)=>{calls.push({url:String(url),headers:options.headers});return String(url).endsWith("/emails")?response([{primary:true,verified:true,email:"dev@example.com"}]):response({id:42,login:"octocat"});});
@@ -48,12 +49,58 @@ test("lists private repositories and returns bounded metadata",async()=>{
  const result=await listGitHubRepositories({accessToken:token,fetchImpl:async()=>response([{id:1,full_name:"owner/private",private:true,default_branch:"main",permissions:{pull:true,push:false}}])});
  assert.equal(result.repositories[0].private,true);assert.equal(result.repositories[0].permissions.pull,true);
 });
-test("reads repository metadata and bounded UTF-8 file contents",async()=>{
- const repo=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/private",fetchImpl:async()=>response({full_name:"owner/private",private:true,default_branch:"main"})});
- assert.equal(repo.private,true);
+test("reads repository metadata, verified branch names, and bounded UTF-8 file contents",async()=>{
+ const repoCalls=[];
+ const repo=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/private",fetchImpl:async url=>{repoCalls.push(String(url));const parsed=new URL(String(url));return parsed.pathname.endsWith("/branches")?response(parsed.searchParams.get("page")==="1"?[{name:"main"},{name:"feature/demo"}]:[]):response({full_name:"owner/private",private:true,default_branch:"main"});}});
+ assert.equal(repo.private,true);assert.equal(repo.defaultBranch,"main");assert.deepEqual(repo.branches,["main","feature/demo"]);assert.equal(repoCalls.length,2);
  const file=await readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"src/index.js",fetchImpl:async()=>response({type:"file",sha:"abc",size:3,content:btoa("hey"),html_url:"https://github.com/owner/private/blob/main/src/index.js"})});
  assert.equal(file.content,"hey");
  await assert.rejects(()=>readGitHubFile({accessToken:token,repositoryFullName:"owner/private",path:"../secret",fetchImpl:async()=>response({})}),/path is invalid/i);
+});
+test("reads source files larger than 5 KB within the bounded 10 KB limit",async()=>{
+ const source="export const source = \""+("x".repeat(6000))+"\";";
+ const file=await readGitHubFile({
+  accessToken:token,repositoryFullName:"owner/private",path:"backend/intent-router.mjs",
+  ref:"preview/astra-neural-core-integration-2026-12-20",
+  fetchImpl:async url=>{
+   const parsed=new URL(String(url));
+   assert.equal(parsed.searchParams.get("ref"),"preview/astra-neural-core-integration-2026-12-20");
+   return response({type:"file",sha:"d".repeat(40),size:source.length,content:btoa(source),html_url:"https://github.com/owner/private/blob/preview/backend/intent-router.mjs"});
+  }
+ });
+ assert.equal(file.content,source);
+ assert.ok(file.size>5000);
+ assert.ok(file.size<=10000);
+});
+
+test("paginates repository branches in bounded pages",async()=>{
+ const calls=[];
+ const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",branchPage:2,fetchImpl:async url=>{calls.push(String(url));const parsed=new URL(String(url));return parsed.pathname.endsWith("/branches")?response([{name:"feature/21"},{name:"feature/22"}]):response({full_name:"owner/project",private:false,default_branch:"main"});}});
+ assert.equal(calls.length,2);assert.match(calls[1],/per_page=20/);assert.match(calls[1],/page=2/);
+ assert.deepEqual(result.branches,["feature/21","feature/22"]);assert.equal(result.branchPage,2);assert.equal(result.branchPageSize,20);assert.equal(result.hasMoreBranches,false);assert.equal(result.branchListingAvailable,true);
+});
+
+test("reports whether another branch page exists using GitHub pagination headers",async()=>{
+ const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",fetchImpl:async url=>String(url).endsWith("/branches?per_page=20&page=1")
+  ?new Response(JSON.stringify([{name:"main"}]),{status:200,headers:{"Content-Type":"application/json","Link":"<https://api.github.com/repos/owner/project/branches?per_page=20&page=2>; rel=\"next\""}})
+  :response({full_name:"owner/project",private:false,default_branch:"main"})});
+ assert.equal(result.hasMoreBranches,true);
+});
+
+test("verifies an explicitly selected branch and returns a bounded recursive file inventory",async()=>{
+ const calls=[];
+ const result=await getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",ref:"feature/demo",fetchImpl:async(url)=>{
+  const value=String(url);calls.push(value);const parsed=new URL(value);
+  if(parsed.pathname.endsWith("/branches/feature%2Fdemo"))return response({name:"feature/demo",commit:{sha:"a".repeat(40)}});
+  if(parsed.pathname.endsWith("/git/commits/"+"a".repeat(40)))return response({tree:{sha:"b".repeat(40)}}); if(parsed.pathname.endsWith("/git/trees/"+"b".repeat(40)))return response({tree:[{type:"tree",path:"src"},{type:"blob",path:"src/index.js"},{type:"blob",path:"package.json"}]});
+  if(parsed.pathname.endsWith("/branches"))return response([{name:"main"}]);
+  return response({full_name:"owner/project",private:false,default_branch:"main"});
+ }});
+ assert.equal(result.ref,"feature/demo");assert.equal(result.refVerified,true);assert.equal(result.treeAvailable,true);
+ assert.deepEqual(result.filePaths,["src/index.js","package.json"]);assert.equal(result.treeTruncated,false);
+ assert.ok(calls.some(url=>url.includes("/branches/feature%2Fdemo")));
+ assert.ok(calls.some(url=>url.includes("/git/commits/"+"a".repeat(40)))); assert.ok(calls.some(url=>url.includes("/git/trees/"+"b".repeat(40)+"?recursive=1")));
+ await assert.rejects(()=>getGitHubRepository({accessToken:token,repositoryFullName:"owner/project",ref:"bad ref",fetchImpl:async()=>response({})}),/branch name is invalid/i);
 });
 test("searches issues in a fixed repository scope",async()=>{
  let requested="";const result=await searchGitHubIssues({accessToken:token,repositoryFullName:"owner/private",query:"bug",fetchImpl:async url=>{requested=String(url);return response({total_count:1,items:[{number:3,title:"Bug",state:"open",html_url:"https://github.com/owner/private/issues/3"}]});}});
@@ -128,4 +175,29 @@ test("lists build runs and exposes artifact metadata without leaking signed down
  assert.equal(runs.runs[0].id,22);assert.equal(runs.runs[0].conclusion,"success");
  const artifacts=await listGitHubBuildArtifacts({accessToken:token,repositoryFullName:"owner/private",runId:22,fetchImpl:async url=>{assert.match(String(url),/actions\/runs\/22\/artifacts/);return response({artifacts:[{id:9,name:"astra-node-build",size_in_bytes:100,expired:false,expires_at:"2026-12-22T00:00:00Z"}]});}});
  assert.equal(artifacts.artifacts[0].id,9);assert.match(artifacts.artifacts[0].downloadPageUrl,/actions\/runs\/22$/);
+});
+
+test("preserves slash-containing branch refs and reports the exact file-read 404 target",async()=>{
+ const expectedRef="preview/astra-neural-core-integration-2026-12-20";
+ let requestedUrl="";
+ const notFound={
+  ok:false,status:404,
+  url:"https://api.github.com/repos/owner/project/contents/backend/worker.js?ref=preview%2Fastra-neural-core-integration-2026-12-20",
+  headers:new Headers({"Content-Type":"application/json","X-GitHub-Request-Id":"READ404:TRACE"}),
+  text:async()=>JSON.stringify({message:"Not Found"})
+ };
+ await assert.rejects(()=>readGitHubFile({
+  accessToken:token,repositoryFullName:"owner/project",path:"backend/worker.js",ref:expectedRef,
+  fetchImpl:async url=>{requestedUrl=String(url);return notFound;}
+ }),error=>{
+  const parsed=new URL(requestedUrl);
+  assert.equal(parsed.searchParams.get("ref"),expectedRef);
+  assert.equal(error.code,"GITHUB_API_HTTP_404");
+  assert.equal(error.httpStatus,404);
+  assert.equal(error.githubDiagnostics.endpoint,"GET /contents/backend/worker.js");
+  assert.ok(error.githubDiagnostics.resourcePath.endsWith("/contents/backend/worker.js"));
+  assert.equal(error.githubDiagnostics.requestedRef,expectedRef);
+  assert.equal(error.githubDiagnostics.requestId,"READ404:TRACE");
+  return true;
+ });
 });

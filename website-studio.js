@@ -444,7 +444,7 @@ $("delete-file").addEventListener("click", () => {
 });
 $("ask-astra").addEventListener("click", async () => {
   const prompt = $("astra-prompt").value.trim();
-  if (prompt.length < 8 || prompt.length > 300) { $("astra-result").textContent = "Describe the website you want ASTRA to create."; return; }
+  if (prompt.length < 8 || prompt.length > 2000) { $("astra-result").textContent = "Describe the website you want ASTRA to create (8–2,000 characters)."; return; }
   const api = typeof window.ASTRA_API_URL === "string" ? window.ASTRA_API_URL.trim() : "";
   if (!api) { $("astra-result").textContent = "ASTRA API is not configured on this page."; return; }
   $("ask-astra").disabled = true; $("astra-result").textContent = "Checking your ASTRA account…";
@@ -460,28 +460,43 @@ $("ask-astra").addEventListener("click", async () => {
     const sessionResult = await authClient.auth.getSession();
     const accessToken = sessionResult.data?.session?.access_token;
     if (sessionResult.error || !accessToken) throw new Error("Sign in to your ASTRA account first, then return here.");
-    $("astra-result").textContent = "ASTRA is planning your website…";
-    const response = await fetch(api, { method:"POST", headers:{"Content-Type":"application/json","Authorization":"Bearer " + accessToken}, body:JSON.stringify({
-      message: "Create a small static website project from this request: " + prompt + "\n\nReturn ONLY valid JSON with this exact shape: {\"name\":\"Project name\",\"files\":[{\"path\":\"index.html\",\"content\":\"complete file content\"}]}. Include index.html and any required CSS/JS files. Allowed extensions: html, css, js, mjs, json, md, txt, svg. No package manager, server code, external scripts, remote dependencies, tracking, forms, or network calls. Keep the result concise and functional. Do not wrap JSON in markdown.",
-      history: [], memory: [], conversationId: null, stream: false
-    })});
+    const projectEndpoint = new URL("/agent/create-project", api).toString();
+    $("astra-result").textContent = "ASTRA is planning the project, generating files, and running static validation…";
+    const response = await fetch(projectEndpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + accessToken },
+      body: JSON.stringify({ message: "Create a static website project from this request: " + prompt })
+    });
     const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "ASTRA request failed (" + response.status + ").");
-    if (typeof data.reply !== "string") throw new Error("ASTRA returned no project text.");
-    const cleaned = data.reply.trim().replace(/^\u0060{3}(?:json)?\s*/i, "").replace(/\u0060{3}$/, "");
-    const firstBrace = cleaned.indexOf("{"), lastBrace = cleaned.lastIndexOf("}");
-    if (firstBrace < 0 || lastBrace <= firstBrace) throw new Error("ASTRA did not return a JSON project manifest.");
-    const project = JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
-    if (!project || !Array.isArray(project.files) || project.files.length < 1) throw new Error("ASTRA did not return a valid project manifest.");
+    if (!response.ok || data.ok !== true) {
+      const detail = data.error || "ASTRA project creation failed (" + response.status + ").";
+      const code = data.diagnosticCode ? " [" + data.diagnosticCode + "]" : "";
+      throw new Error(detail + code);
+    }
+    if (data.mode !== "static-source-only" || data.execution !== "not-executed" ||
+        !Array.isArray(data.artifact?.files) || data.artifact.files.length < 1) {
+      throw new Error("ASTRA returned an unsupported or incomplete project artifact. Your current project was preserved.");
+    }
     const previous = state.files;
-    state.files = project.files.map(file => ({path:file.path,content:file.content}));
+    state.files = data.artifact.files.map(file => ({ path: file.path, content: file.content }));
     try { validProject(); } catch (error) { state.files = previous; throw error; }
     state.active = "index.html";
-    if (typeof project.name === "string") $("project-name").value = project.name.slice(0,80);
-    render(); await storeProject(); $("astra-result").textContent = "Project generated and saved on this device. Review the files, then run the sandboxed preview.";
+    $("project-name").value = prompt.replace(/\s+/g, " ").slice(0, 60) || "ASTRA website";
+    render();
+    await storeProject();
+    const completedStages = Array.isArray(data.trace) ? data.trace.filter(item => item?.ok).map(item => item.stage) : [];
+    const warningCount = Array.isArray(data.artifact.warnings) ? data.artifact.warnings.length : 0;
+    $("astra-result").textContent =
+      "ASTRA generated " + state.files.length + " files. Validated stages: " +
+      (completedStages.join(", ") || "project validation") +
+      ". " + warningCount + " warning(s). Review the files, then run the isolated browser preview. Generated code was not executed on the server.";
     setStatus("ASTRA project ready");
-  } catch (error) { $("astra-result").textContent = error.message || "Could not generate the project."; setStatus("ASTRA generation failed", true); }
-  finally { $("ask-astra").disabled = false; }
+  } catch (error) {
+    $("astra-result").textContent = error.message || "Could not generate the project.";
+    setStatus("ASTRA generation failed", true);
+  } finally {
+    $("ask-astra").disabled = false;
+  }
 });
 $("new-project").addEventListener("click", async () => {
   try {

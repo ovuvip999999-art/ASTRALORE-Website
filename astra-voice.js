@@ -295,6 +295,48 @@
     speak(greeting);
   }
 
+  function speakWithBrowser(spoken, speechPreferences) {
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      setStatus("SPOKEN REPLIES ARE NOT AVAILABLE");
+      restartListening();
+      return;
+    }
+    const synthesis = window.speechSynthesis;
+    // Avoid cancelling an empty speech queue: Chrome can drop the first utterance
+    // when cancel() and speak() are called back-to-back during voice startup.
+    if (synthesis.speaking || synthesis.pending) synthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(spoken.slice(0, 12000));
+    let started = false;
+    utterance.lang = responseLocale();
+    utterance.voice = getBuntyVoice();
+    utterance.rate = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechRate) || 0.97));
+    utterance.pitch = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechPitch) || 0.94));
+    utterance.onstart = () => {
+      started = true;
+      setButton("ASTRA IS SPEAKING", true);
+      setStatus("ASTRA IS SPEAKING");
+    };
+    utterance.onend = () => {
+      setStatus("VOICE READY · SPEAK AGAIN");
+      restartListening();
+    };
+    utterance.onerror = () => {
+      setStatus("SPEECH PLAYBACK INTERRUPTED · CHECK DEVICE AUDIO");
+      restartListening();
+    };
+    // Update the visible state before playback so it cannot remain stuck on CONNECTING.
+    setButton("ASTRA IS SPEAKING", true);
+    setStatus("ASTRA IS SPEAKING");
+    synthesis.resume?.();
+    synthesis.speak(utterance);
+    window.setTimeout(() => {
+      if (voiceConversation && !started && !synthesis.speaking) {
+        setStatus("VOICE OUTPUT DID NOT START · CHECK DEVICE AUDIO");
+        restartListening();
+      }
+    }, 4000);
+  }
+
   function speak(text) {
     if (!voiceConversation) return;
     const fence = String.fromCharCode(96).repeat(3);
@@ -308,41 +350,50 @@
       restartListening();
       return;
     }
-    if (nativeAvailable) {
-      setButton("ASTRA IS SPEAKING", true);
-      setStatus("ASTRA IS SPEAKING");
-      const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
-      if (typeof window.AstraNativeVoice.setSpeechParameters === "function") {
-        window.AstraNativeVoice.setSpeechParameters(speechPreferences.speechRate ?? 0.97, speechPreferences.speechPitch ?? 0.94);
-      }
-      if (typeof window.AstraNativeVoice.setVoiceStyle === "function") {
-        window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
-      }
-      applyResponseLanguage();
-      window.AstraNativeVoice.speak(spoken.slice(0, 12000));
-      return;
-    }
-    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
-      setStatus("SPOKEN REPLIES ARE NOT AVAILABLE");
-      return;
-    }
-    stopSpeaking();
-    const utterance = new SpeechSynthesisUtterance(spoken.slice(0, 12000));
     const speechPreferences = window.ASTRAPersonality?.getSettings?.() || {};
-    utterance.lang = responseLocale();
-    utterance.voice = getBuntyVoice();
-    utterance.rate = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechRate) || 0.97));
-    utterance.pitch = Math.max(0.8, Math.min(1.2, Number(speechPreferences.speechPitch) || 0.94));
-    utterance.onstart = () => {
-      setButton("ASTRA IS SPEAKING", true);
-      setStatus("ASTRA IS SPEAKING");
-    };
-    utterance.onend = () => {
-      setStatus("VOICE READY · SPEAK AGAIN");
-      restartListening();
-    };
-    utterance.onerror = () => setStatus("SPEECH PLAYBACK INTERRUPTED");
-    window.speechSynthesis.speak(utterance);
+    if (nativeAvailable && typeof window.AstraNativeVoice.speak === "function") {
+      try {
+        let nativeAudioConfirmed = false;
+        const fallbackToBrowser = () => {
+          if (nativeAudioConfirmed || !voiceConversation) return;
+          nativeAudioConfirmed = true;
+          speakWithBrowser(spoken, speechPreferences);
+        };
+        setButton("ASTRA IS SPEAKING", true);
+        setStatus("ASTRA IS CONNECTING");
+        if (typeof window.AstraNativeVoice.setSpeechParameters === "function") {
+          window.AstraNativeVoice.setSpeechParameters(speechPreferences.speechRate ?? 0.97, speechPreferences.speechPitch ?? 0.94);
+        }
+        if (typeof window.AstraNativeVoice.setVoiceStyle === "function") {
+          window.AstraNativeVoice.setVoiceStyle(selectedVoiceStyle);
+        }
+        applyResponseLanguage();
+        // A UI status such as "ASTRA IS SPEAKING" is not proof that audio
+        // reached the device speakers. Suppress fallback only on explicit audio confirmation.
+        const confirmNativePlayback = event => {
+          if (event.detail?.audioStarted === true) {
+            nativeAudioConfirmed = true;
+            document.removeEventListener("astra:native-voice-status", confirmNativePlayback);
+          }
+        };
+        document.addEventListener("astra:native-voice-status", confirmNativePlayback);
+        const nativeResult = window.AstraNativeVoice.speak(spoken.slice(0, 12000));
+        if (nativeResult && typeof nativeResult.then === "function") {
+          nativeResult.then(result => {
+            if (result === true || result?.audioStarted === true) nativeAudioConfirmed = true;
+          }).catch(fallbackToBrowser);
+        } else if (nativeResult === true) {
+          nativeAudioConfirmed = true;
+        }
+        // If the bridge only updates the visible status, browser TTS takes over.
+        window.setTimeout(fallbackToBrowser, 1800);
+        window.setTimeout(() => document.removeEventListener("astra:native-voice-status", confirmNativePlayback), 5000);
+        return;
+      } catch (error) {
+        console.warn("ASTRA native speech failed; using browser speech", error);
+      }
+    }
+    speakWithBrowser(spoken, speechPreferences);
   }
 
   document.addEventListener("astra:native-voice-activated", () => {

@@ -5,9 +5,26 @@ on:
     branches:
       - feature/astra-universal-execution-core
       - feature/astra-project-diagnostics
+      - preview/astra-all-updates-2026-12-20
+      - preview/astra-neural-core-integration-2026-12-20
+      - feature/astra-local-first-creation-engine
+      - feature/astra-distributed-execution-core
+      - feature/astra-durable-execution-queue
+      - feature/astra-isolated-execution-runner
+      - feature/astra-isolated-runner-preview
+      - feature/astra-agent-execution-routing-preview
+      - feature/astra-runr-execution-adapter-preview
+      - feature/astra-runr-tenant-provisioning-preview
+      - feature/nova-full-coding-agent-core
+      - feature/nova-persistent-workspace-adapters
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - preview/astra-neural-core-integration-2026-12-20
+      - feature/astra-agent-execution-routing-preview
+      - feature/astra-runr-execution-adapter-preview
+      - feature/nova-full-coding-agent-core
+      - feature/nova-persistent-workspace-adapters
   workflow_dispatch:
 
 permissions:
@@ -30,24 +47,150 @@ jobs:
           node-version: "22"
       - name: Check worker and frontend syntax
         run: |
-          node --check backend/worker.js
+          node --input-type=module --check < backend/worker.js
+          node --check backend/nova-coding-agent.mjs
+          node --check backend/nova-agent-api.mjs
+          node --check backend/nova-persistent-workspace-adapters.mjs
           node --check backend/ai-model-router.mjs
+          node --check backend/community-compute/capacity.mjs
+          node --check backend/community-compute/benchmark.mjs
+          node --check backend/community-compute/plan-capacity.mjs
+          node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
+          node --check astra-project-preview-runtime.js
+          node --check astra-agent-approval.js
+          node --check astra-live-operations.js
+          node --check website-studio.js
+          node --check software-builder.js
+          node --check astra-diagnostics.js
           node --check backend/github-build-runner.mjs
           node --check backend/github-project-commit.mjs
           node --check backend/universal-project-target.mjs
+          node --check backend/node-project-service.mjs
           node --check backend/universal-android-project-service.mjs
+          node --check backend/agent-runtime.mjs
+          node --check backend/github-oauth.mjs
+          node --check backend/github-agent-adapter.mjs
+          node --check backend/agent-connectors.mjs
+          node --check backend/agent-connector-catalog.mjs
+          node --check backend/agent-tool-adapter.mjs
+          node --check backend/tool-planner.mjs
+          node --check backend/intent-router.mjs
+          node --check backend/github-request-parser.mjs
+          node --check backend/live-operations.mjs
           node --check backend/zip-apk-extract.mjs
-      - name: Run universal creation engine tests
+          node --check backend/local-artifact-service.mjs
+          node --check backend/distributed-execution-policy.mjs
+          node --check backend/distributed-execution-queue.mjs
+          node --check backend/execution-queue-api.mjs
+          node --check backend/execution-runner-dispatcher.mjs
+          node --check backend/execution-runner-callback.mjs
+          node --check backend/isolated-runner/runner.mjs
+          node --check backend/isolated-runner/execute.mjs
+          node --check backend/runr-sandbox-client.mjs
+          node --check backend/runr-tenant-provisioner.mjs
+          node --check backend/runr-execution-runner.mjs
+      - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
+            backend/nova-coding-agent.test.mjs \
+            backend/nova-persistent-workspace-adapters.test.mjs \
+            backend/nova-agent-api.test.mjs \
+            backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
+            backend/community-compute.test.mjs \
             backend/universal-project-target.test.mjs \
+            backend/node-project-service.test.mjs \
             backend/github-project-commit.test.mjs \
             backend/github-build-runner.test.mjs \
             backend/universal-android-project-service.test.mjs \
             backend/zip-apk-extract.test.mjs \
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
-            backend/restricted-static-project-runner.test.mjs
+            backend/local-artifact-service.test.mjs \
+            backend/distributed-execution-policy.test.mjs \
+            backend/distributed-execution-queue.test.mjs \
+            backend/execution-queue-api.test.mjs \
+            backend/execution-agent-router.test.mjs \
+            backend/execution-runner-dispatcher.test.mjs \
+            backend/execution-runner-callback.test.mjs \
+            backend/isolated-runner/runner.test.mjs \
+            backend/runr-sandbox-client.test.mjs \
+            backend/runr-tenant-provisioner.test.mjs \
+            backend/runr-execution-runner.test.mjs \
+            backend/restricted-static-project-runner.test.mjs \
+            backend/agent-runtime.test.mjs \
+            backend/agent-intent-orchestration.test.mjs \
+            backend/agent-approval-execution.test.mjs \
+            backend/agent-approvals.test.mjs \
+            backend/agent-connection-registry.test.mjs \
+            backend/agent-connector-catalog.test.mjs \
+            backend/agent-connectors.test.mjs \
+            backend/agent-tool-adapter.test.mjs \
+            backend/tool-planner.test.mjs \
+            backend/intent-router.test.mjs \
+            backend/plugin-management.test.mjs \
+            backend/google-agent-adapter.test.mjs \
+            backend/github-agent-adapter.test.mjs \
+            backend/github-oauth.test.mjs \
+            backend/github-request-parser.test.mjs \
+            backend/live-operations.test.mjs
+
+  chat-preview-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser test runtime
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install isolated Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Exercise generated projects in isolated browser previews
+        run: node --test backend/browser/astra-project-preview-runtime.browser.test.mjs
+
+  gvisor-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install gVisor runsc runtime
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ca-certificates curl gnupg
+          curl -fsSL https://gvisor.dev/archive.key | sudo gpg --dearmor -o /usr/share/keyrings/gvisor-archive-keyring.gpg
+          echo "deb [arch=amd64 signed-by=/usr/share/keyrings/gvisor-archive-keyring.gpg] https://storage.googleapis.com/gvisor/releases release main" | sudo tee /etc/apt/sources.list.d/gvisor.list
+          sudo apt-get update
+          sudo apt-get install -y runsc
+          sudo runsc install
+          sudo systemctl restart docker
+          docker info --format '{{json .Runtimes}}' | jq -e '.runsc'
+      - name: Build isolated runner image
+        run: docker build --pull -t astra-runner:ci backend/isolated-runner
+      - name: Run real gVisor build smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs build
+      - name: Run real gVisor test smoke test
+        run: |
+          docker run --rm --pull=never --runtime=runsc --network=none --read-only \
+            --memory=512m --memory-swap=512m --cpus=1 --pids-limit=64 \
+            --user=10001:10001 --cap-drop=ALL --security-opt=no-new-privileges \
+            --tmpfs /tmp:rw,nosuid,nodev,noexec,size=64m,uid=10001,gid=10001 \
+            --mount "type=bind,src=$PWD/.github/fixtures/astra-runner-smoke,dst=/input,readonly" \
+            --tmpfs /workspace:rw,nosuid,nodev,size=256m,uid=10001,gid=10001 \
+            --tmpfs /output:rw,nosuid,nodev,size=16m,uid=10001,gid=10001 \
+            --workdir /workspace astra-runner:ci node /opt/astra-runner/execute.mjs test

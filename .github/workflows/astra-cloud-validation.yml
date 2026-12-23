@@ -122,7 +122,7 @@ jobs:
           node --check astra-cloud-store.js
           node --check astra-config.js
       - name: Test document retrieval
-        run: node --test backend/*.test.mjs
+        run: node --test backend/*.test.mjs backend/isolated-runner/*.test.mjs
       - name: Check patch whitespace
         run: git diff --check
 

@@ -18,6 +18,8 @@ test("detects Android requests and selects the APK build runner", () => {
 
 test("detects Node, Windows and static web projects", () => {
   assert.equal(resolveUniversalProjectTarget({ request: "Create a Node.js API server" }).id, "node");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a Node.js CLI application named TaskFlow" }).id, "node");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a Node.js task manager application" }).id, "node");
   assert.equal(resolveUniversalProjectTarget({ request: "Build a Windows desktop application" }).id, "windows");
   assert.equal(resolveUniversalProjectTarget({ request: "Create a responsive website" }).id, "web");
 });
@@ -34,4 +36,11 @@ test("rejects unsupported and conflicting explicit targets", () => {
   assert.throws(() => resolveUniversalProjectTarget({ request: "Build an Android app", target: "ios" }));
   assert.throws(() => resolveUniversalProjectTarget({ request: "Build an Android app", target: "windows" }));
   assert.throws(() => resolveUniversalProjectTarget({ request: "" }));
+});
+
+test("recognizes explicit web-app requests without confusing them with native mobile apps", () => {
+  const result = resolveUniversalProjectTarget({ request: "Create a responsive web app calculator." });
+  assert.equal(result.id, "web");
+  assert.equal(result.execution, "static-validation-only");
+  assert.equal(resolveUniversalProjectTarget({ request: "Build a native Android calculator app." }).id, "android");
 });

@@ -10,7 +10,7 @@ function validToken(value) { return typeof value === "string" && value.length >=
 export function buildGitHubAuthorizationUrl({clientId,redirectUri,state,codeChallenge}) {
   if (![clientId,redirectUri,state,codeChallenge].every(v=>typeof v==="string"&&v.length)) throw new Error("GitHub OAuth configuration is incomplete.");
   const url=new URL(AUTHORIZE);
-  url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,scope:"repo read:user user:email",state,code_challenge:codeChallenge,code_challenge_method:"S256"}).toString();
+  url.search=new URLSearchParams({client_id:clientId,redirect_uri:redirectUri,scope:"repo read:user user:email workflow",state,code_challenge:codeChallenge,code_challenge_method:"S256"}).toString();
   return url.toString();
 }
 export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,clientSecret,redirectUri,fetchImpl=fetch}) {
@@ -19,7 +19,7 @@ export async function exchangeGitHubAuthorizationCode({code,verifier,clientId,cl
   if(!response.ok||data.error) { const error=new Error("GitHub authorization token exchange failed.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"token_exchange_failed";throw error; }
   if(!validToken(data.access_token)) throw new Error("GitHub did not return a valid access token.");
   const scopes=typeof data.scope==="string"?data.scope.split(/[ ,]+/).filter(Boolean):[];
-  if(!scopes.includes("repo")||!scopes.includes("read:user")) {const error=new Error("GitHub returned an insufficient scope set.");error.code="scope_mismatch";throw error;}
+  if(!scopes.includes("repo")||!scopes.includes("read:user")||!scopes.includes("workflow")) {const error=new Error("GitHub returned an insufficient scope set.");error.code="scope_mismatch";throw error;}
   return {access_token:data.access_token,token_type:"Bearer",scope:scopes.join(" "),expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):null,refresh_token:validToken(data.refresh_token)?data.refresh_token:null,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
 }
 function htmlDiagnostics(raw) {
@@ -48,7 +48,9 @@ async function githubJson(response, endpoint="unknown") {
     try { responseHost=new URL(response.url).hostname; } catch {}
     const html=isHtml?htmlDiagnostics(rawBody):{htmlTitle:"",htmlText:""};
     error.githubDiagnostics={
-      endpoint:safeText(endpoint,40),
+      endpoint:safeText(endpoint,180),
+      resourcePath:(()=>{try{return safeText(new URL(response.url).pathname,300);}catch{return "";}})(),
+      requestedRef:(()=>{try{return safeText(new URL(response.url).searchParams.get("ref")||"",240);}catch{return "";}})(),
       contentType,
       responseHost:safeText(responseHost,100),
       server:safeText(response.headers?.get?.("server")||"",100),
@@ -92,7 +94,7 @@ export async function refreshGitHubAccessToken({refreshToken,clientId,clientSecr
  const data=await response.json().catch(()=>({}));
  if(!response.ok||data.error){const error=new Error("GitHub refresh token was rejected.");error.code=typeof data.error==="string"&&/^[a-z_]{2,48}$/.test(data.error)?data.error:"refresh_failed";throw error;}
  if(!validToken(data.access_token)||!validToken(data.refresh_token))throw new Error("GitHub returned an incomplete refreshed-token response.");
- return {access_token:data.access_token,refresh_token:data.refresh_token,token_type:"Bearer",scope:typeof data.scope==="string"?data.scope:"repo read:user user:email",expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):28800,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
+ return {access_token:data.access_token,refresh_token:data.refresh_token,token_type:"Bearer",scope:typeof data.scope==="string"?data.scope:"repo read:user user:email workflow",expires_in:Number.isFinite(data.expires_in)?Math.min(Math.max(data.expires_in,60),31536000):28800,refresh_token_expires_in:Number.isFinite(data.refresh_token_expires_in)?data.refresh_token_expires_in:null};
 }
 export async function fetchGitHubAccount(accessToken,fetchImpl=fetch) {
   if(!validToken(accessToken)) throw new Error("GitHub access token is invalid.");
@@ -119,21 +121,56 @@ export async function listGitHubRepositories({accessToken,fetchImpl=fetch,signal
   const rows=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
   return {repositories:(Array.isArray(rows)?rows:[]).slice(0,count).map(repo=>({id:repo.id,fullName:safeText(repo.full_name,200),name:safeText(repo.name,100),private:repo.private===true,defaultBranch:safeText(repo.default_branch,100),description:safeText(repo.description,240),htmlUrl:safeText(repo.html_url,500),permissions:repo.permissions&&typeof repo.permissions==="object"?{pull:repo.permissions.pull===true,push:repo.permissions.push===true,admin:repo.permissions.admin===true}:null}))};
 }
-export async function getGitHubRepository({accessToken,repositoryFullName,fetchImpl=fetch,signal}) {
+export async function getGitHubRepository({accessToken,repositoryFullName,fetchImpl=fetch,signal,branchPage=1,ref}) {
   const repo=repository(repositoryFullName);if(!repo)throw new Error("A valid owner/repository name is required.");
-  const data=await fetchImpl(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/"),{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
-  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
+  const page=Number.isInteger(branchPage)?Math.min(Math.max(branchPage,1),100):1;
+  const pageSize=20;
+  const endpoint=API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/");
+  const data=await fetchImpl(endpoint,{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /repos"));
+  let branches=[],hasMoreBranches=false,branchListingAvailable=true;
+  try {
+    const branchResponse=await fetchImpl(endpoint+"/branches?"+new URLSearchParams({per_page:String(pageSize),page:String(page)}),{headers:headers(accessToken),...(signal?{signal}:{})});
+    const branchRows=await githubJson(branchResponse,"GET /branches");
+    branches=Array.isArray(branchRows)?[...new Set(branchRows.map(item=>safeText(item?.name,120)).filter(Boolean))]:[];
+    hasMoreBranches=/rel="next"/i.test(branchResponse.headers?.get?.("link")||"");
+  } catch { branchListingAvailable=false; /* Repository metadata remains useful if branch listing is unavailable. */ }
+  let refVerified=false,filePaths=[],treeAvailable=false,treeTruncated=false;
+  const selectedRef=typeof ref==="string"&&ref.trim()?safeText(ref.trim(),240):"";
+  if(selectedRef){
+    if(!validGitRef(selectedRef))throw new Error("The requested GitHub branch name is invalid.");
+    const branchInfo=await fetchImpl(endpoint+"/branches/"+encodeURIComponent(selectedRef),{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /branches/{branch}"));
+    const commitSha=branchInfo?.commit?.sha;
+    if(typeof commitSha!=="string"||!/^[0-9a-f]{40}$/i.test(commitSha))throw new Error("GitHub did not return a valid commit SHA for the requested branch.");
+    refVerified=true;
+    try{
+      const commit=await fetchImpl(endpoint+"/git/commits/"+commitSha,{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/commits"));
+      const treeSha=commit?.tree?.sha;
+      if(typeof treeSha!=="string"||!/^[0-9a-f]{40}$/i.test(treeSha))throw new Error("GitHub did not return a valid tree SHA for the requested branch.");
+      const tree=await fetchImpl(endpoint+"/git/trees/"+treeSha+"?recursive=1",{headers:headers(accessToken),...(signal?{signal}:{})}).then(response=>githubJson(response,"GET /git/trees"));
+      const entries=Array.isArray(tree.tree)?tree.tree:[];
+      const files=entries.filter(item=>item&&item.type==="blob"&&typeof item.path==="string");
+      filePaths=files.slice(0,40).map(item=>safeText(item.path,180)).filter(Boolean);
+      treeTruncated=tree.truncated===true||files.length>filePaths.length;
+      treeAvailable=true;
+    }catch{treeAvailable=false;}
+  }
+  return {fullName:safeText(data.full_name,200),private:data.private===true,description:safeText(data.description,400),defaultBranch:safeText(data.default_branch,100),branches,branchPage:page,branchPageSize:pageSize,hasMoreBranches,branchListingAvailable,ref:selectedRef||null,refVerified,filePaths,treeAvailable,treeTruncated,htmlUrl:safeText(data.html_url,500),permissions:data.permissions&&typeof data.permissions==="object"?{pull:data.permissions.pull===true,push:data.permissions.push===true,admin:data.permissions.admin===true}:null};
 }
 export async function readGitHubFile({accessToken,repositoryFullName,path,ref,fetchImpl=fetch,signal}) {
   const repo=repository(repositoryFullName),file=safeText(path,500);
   if(!repo||!file||file.startsWith("/")||file.split("/").some(part=>!part||part==="."||part===".."))throw new Error("Repository file path is invalid.");
   const url=new URL(API+"/repos/"+repo.split("/").map(encodeURIComponent).join("/")+"/contents/"+file.split("/").map(encodeURIComponent).join("/"));
-  if(typeof ref==="string"&&ref.trim())url.searchParams.set("ref",safeText(ref,120));
-  const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})}).then(githubJson);
-  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>12000)throw new Error("GitHub file is not a supported text file or exceeds the read limit.");
+  const selectedRef=typeof ref==="string"&&ref.trim()?safeText(ref.trim(),240):"";
+  if(selectedRef&&!validGitRef(selectedRef))throw new Error("The requested GitHub file ref is invalid.");
+  if(selectedRef)url.searchParams.set("ref",selectedRef);
+  const data=await fetchImpl(url,{headers:headers(accessToken),...(signal?{signal}:{})})
+    .then(response=>githubJson(response,"GET /contents/"+file));
+  if(data.type!=="file"||typeof data.content!=="string"||data.content.length>16000)throw new Error("GitHub file is not a supported text file or exceeds the 10 KB read limit.");
   const binary=atob(data.content.replace(/\s/g,""));
   const bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));
-  if(bytes.length>5000)throw new Error("GitHub file exceeds the 40 KB read limit.");
+  // Keep the decoded file below the agent runtime output budget while allowing
+  // normal source files such as intent-router.mjs (which exceeds 5 KB).
+  if(bytes.length>10000)throw new Error("GitHub file exceeds the 10 KB read limit.");
   return {repository:repo,path:file,sha:safeText(data.sha,80),size:bytes.length,content:new TextDecoder("utf-8",{fatal:false}).decode(bytes),htmlUrl:safeText(data.html_url,500)};
 }
 export async function searchGitHubIssues({accessToken,repositoryFullName,query,fetchImpl=fetch,signal,perPage=8}) {

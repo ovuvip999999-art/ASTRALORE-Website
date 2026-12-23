@@ -100,6 +100,22 @@ export async function releaseAstraAiInferenceSlot({ env, authorization, requestI
   return result.ok && result.data === true;
 }
 
+/**
+ * Keep the response stream alive until its database lease has been released.
+ * Cloudflare may end a detached stream task once the response is closed, so
+ * cleanup must finish before closeStream is called.
+ */
+export async function finalizeAstraAiInferenceStream({ release, closeStream }) {
+  let released = false;
+  try {
+    released = typeof release === "function" && await release() === true;
+  } catch {
+    released = false;
+  }
+  try { if (typeof closeStream === "function") closeStream(); } catch {}
+  return released;
+}
+
 export const ASTRA_AI_INFERENCE_QUEUE = Object.freeze({
   concurrentSlots: 4,
   maximumWaiting: 40,

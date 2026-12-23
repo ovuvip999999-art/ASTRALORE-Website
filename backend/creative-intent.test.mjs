@@ -24,6 +24,13 @@ test("candidate filter catches common natural-language image requests", () => {
   assert.equal(isImageIntentCandidate("I like this picture"), false);
 });
 
+test("programmatic game and website requests bypass the image engine", () => {
+  assert.equal(isImageIntentCandidate("Create a polished original 2D side-scrolling platform adventure game with original artwork, enemies, and collectibles."), false);
+  assert.equal(isImageIntentCandidate("Build a wedding invitation website with original floral SVG artwork and animations."), false);
+  assert.equal(isImageIntentCandidate("Create a calculator app with a beautiful visual design."), false);
+  assert.equal(isImageIntentCandidate("Create an original illustration of a fantasy castle."), true);
+});
+
 test("intent parser accepts only the exact structured schema", () => {
   assert.deepEqual(
     parseCreativeIntent('{"intent":"generate_image","aspectRatio":"9:16"}'),

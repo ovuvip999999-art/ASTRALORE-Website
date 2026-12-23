@@ -29,6 +29,10 @@ on:
       - "backend/agent-connection-registry.test.mjs"
       - "backend/agent-runtime.mjs"
       - "backend/agent-runtime.test.mjs"
+      - "backend/intent-router.mjs"
+      - "backend/intent-router.test.mjs"
+      - "backend/live-operations.mjs"
+      - "backend/live-operations.test.mjs"
       - "backend/agent-tool-adapter.mjs"
       - "backend/agent-tool-adapter.test.mjs"
       - "backend/agent-approval-execution.mjs"
@@ -40,6 +44,7 @@ on:
       - "backend/connected-apps.mjs"
       - "backend/connected-apps.test.mjs"
       - "backend/migrations/20261220_astra_github_oauth.sql"
+      - "backend/migrations/20261220_astra_live_operations.sql"
       - "backend/worker.js"
       - "astra-page.js"
       - "astra-agent-approval.js"
@@ -65,6 +70,8 @@ jobs:
           node --check backend/agent-connector-catalog.mjs
           node --check backend/agent-connection-registry.mjs
           node --check backend/agent-runtime.mjs
+          node --check backend/intent-router.mjs
+          node --check backend/live-operations.mjs
           node --check backend/agent-tool-adapter.mjs
           node --check backend/agent-approval-execution.mjs
           node --check backend/github-oauth.mjs
@@ -76,6 +83,6 @@ jobs:
           node --check astra-agent-approval.js
       - name: Test providers, permissions and multi-step execution
         run: |
-          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs backend/agent-runtime.test.mjs backend/agent-tool-adapter.test.mjs backend/agent-approval-execution.test.mjs backend/github-oauth.test.mjs backend/github-agent-adapter.test.mjs backend/connected-apps.test.mjs
+          node --test backend/github-public.test.mjs backend/public-developer-tools.test.mjs backend/research-catalog-tools.test.mjs backend/web-search.test.mjs backend/tool-registry.test.mjs backend/tool-planner.test.mjs backend/plugin-management.test.mjs backend/agent-connectors.test.mjs backend/agent-connector-catalog.test.mjs backend/agent-connection-registry.test.mjs backend/agent-runtime.test.mjs backend/intent-router.test.mjs backend/live-operations.test.mjs backend/agent-tool-adapter.test.mjs backend/agent-approval-execution.test.mjs backend/github-oauth.test.mjs backend/github-agent-adapter.test.mjs backend/connected-apps.test.mjs
       - name: Check patch whitespace
         run: git diff --check

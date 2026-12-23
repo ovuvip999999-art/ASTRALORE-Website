@@ -82,6 +82,35 @@
     return String(conversationId || "local") + "::assistant::" + String(sequence);
   }
 
+  const ASTRA_ACTION_PROPOSALS_KEY = "astralore.astra.action-proposals.v1";
+  function readAstraActionProposals() {
+    try {
+      const rows = JSON.parse(localStorage.getItem(ASTRA_ACTION_PROPOSALS_KEY) || "[]");
+      return Array.isArray(rows) ? rows.filter(row => row && typeof row.id === "string").slice(0, 20) : [];
+    } catch { return []; }
+  }
+  function saveAstraActionProposal(id, proposal) {
+    if (!id || !proposal?.plan || !Array.isArray(proposal.plan.steps) || !Array.isArray(proposal.steps)) return false;
+    const record = { id, proposal: { plan: proposal.plan, steps: proposal.steps }, updatedAt: new Date().toISOString() };
+    try {
+      const rows = readAstraActionProposals().filter(row => row.id !== id);
+      localStorage.setItem(ASTRA_ACTION_PROPOSALS_KEY, JSON.stringify([record, ...rows].slice(0, 20)));
+      return true;
+    } catch (error) {
+      console.warn("ASTRA pending action plan could not be saved", error);
+      return false;
+    }
+  }
+  function loadAstraActionProposal(id) {
+    return readAstraActionProposals().find(row => row.id === id) || null;
+  }
+  function removeAstraActionProposal(id) {
+    if (!id) return;
+    try {
+      localStorage.setItem(ASTRA_ACTION_PROPOSALS_KEY, JSON.stringify(readAstraActionProposals().filter(row => row.id !== id)));
+    } catch {}
+  }
+
   function saveAstraProjectArchive(id, patch) {
     if (!id || !patch || typeof patch !== "object") return false;
     const records = readAstraProjectArchives();
@@ -100,14 +129,297 @@
     return readAstraProjectArchives().find(item => item.id === id) || null;
   }
 
+  function isExplicitStaticWebBuildRequest(message) {
+    const value = String(message || "").trim();
+    const creation = /\b(?:build|create|generate|make|develop)\b/i.test(value);
+    const webTarget = /\b(?:website|web site|webpage|web page|landing page|static site|html site|html website|frontend)\b/i.test(value);
+    const repoTarget = /\b(?:in my (?:github )?repo(?:sitory)?|inside (?:the )?repo(?:sitory)?|existing codebase|existing project|specific repo(?:sitory)?|github repo(?:sitory)?|branch\s*:|pull request)\b/i.test(value);
+    return creation && webTarget && !repoTarget &&
+      !/\b(?:how to|what is|explain|teach me|example of)\b/i.test(value);
+  }
+
+  function isInteractiveWebProjectRequest(message) {
+    const value = String(message || "").trim();
+    const directCreation = /\b(?:create|make|build|generate|develop|design)\b/i.test(value);
+    // Educational wording still requests a runnable artifact when the user explicitly
+    // asks to explain or demonstrate a topic WITH an interactive simulation/visual.
+    const explanatoryInteractiveRequest = /\b(?:explain|teach|demonstrate|show)\b/i.test(value) &&
+      /\binteractive\b/i.test(value) &&
+      /\b(?:simulation|simulator|visualizer|visualiser|visualization|visualisation|experience|tool)\b/i.test(value);
+    const creates = directCreation || explanatoryInteractiveRequest;
+    const visualTarget = /\b(?:interactive\s+(?:experience|tool|simulation|simulator|visualizer|visualiser)|simulator|simulation|visualizer|visualiser|platformer|game|dashboard|admin(?:istration)?\s+panel|management\s+(?:system|portal|dashboard))\b/i.test(value) ||
+      (/\b3d\b/i.test(value) && /\b(?:explorer|simulation|simulator|solar system)\b/i.test(value));
+    const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const documentDraft = /\b(?:pdf|docx|proposal|report|resume|invoice|letter|essay)\b/i.test(value);
+    return creates && visualTarget && !external && !documentDraft;
+  }
+
+  async function createStaticWebProjectInChat(message, onStage, outputMode = "files") {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create a website.");
+    onStage?.("Planning the website structure", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message, target: "web" })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate the website files.");
+    }
+    onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
+    return {
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your website") + "**. Try it in the live preview below."
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your website") + "**. Try the live preview and download the complete source files below."
+          : "I've created **" + String(data.artifact.name || "your website") +
+            "** with " + data.artifact.files.length + " validated source files. Download each file below and open the HTML entry point in your browser. No code was executed and nothing was deployed.",
+      projectArtifact: {
+        outputMode,
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalBytes || 0,
+        warnings: data.artifact.warnings || [],
+        entry: data.artifact.entry || ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
+  async function createLocalArtifactInChat(message, onStage, outputMode = "files") {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before asking ASTRA to create downloadable files.");
+    onStage?.("Generating your files locally", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-artifact", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.mode !== "local-artifact-source-only" ||
+        !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
+      throw new Error(data.error || "ASTRA could not generate these files.");
+    }
+    onStage?.("Validating file types, paths and source content", "completed");
+    return {
+      reply: outputMode === "preview"
+        ? "I've created **" + String(data.artifact.name || "your interactive project") + "**. Try it in the live preview below."
+        : outputMode === "both"
+          ? "I've created **" + String(data.artifact.name || "your project") + "**. Try the live preview and download the complete ZIP or individual files below."
+          : "I've created **" + String(data.artifact.name || "your files") +
+            "** with " + data.artifact.files.length + " validated files. Download the complete ZIP or individual files below. Generated code was not executed.",
+      projectArtifact: {
+        outputMode,
+        files: data.artifact.files,
+        totalBytes: data.artifact.summary?.totalCharacters || 0,
+        warnings: data.artifact.warnings || [],
+        entry: ""
+      },
+      projectRequest: message,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
+  function isExplicitNodeBuildRequest(message) {
+    const value = String(message || "").trim();
+    return /\b(?:build|create|generate|make|develop)\b/i.test(value) &&
+      /\b(?:node(?:\.js)?|javascript\s+(?:app|application|project)|server[- ]side\s+app|cli\s+app)\b/i.test(value) &&
+      !/\b(?:how\s+to|what\s+is|explain|teach\s+me|example\s+of)\b/i.test(value);
+  }
+
+  async function createNodeProjectInChat(message, onStage) {
+    const session = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = session?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in again before creating a software project.");
+    onStage?.("Planning the Node.js project", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+      body: JSON.stringify({ message, target: "node" })
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || data.ok !== true || data.target !== "node" || !Array.isArray(data.project?.files)) {
+      throw new Error(data.error || "ASTRA could not generate this Node.js project.");
+    }
+    onStage?.("Generating and validating project files", "completed");
+    return {
+      reply: "I've prepared **" + String(data.project.name || "your Node.js project") +
+        "** with " + data.project.files.length + " files. Review the file list below. Nothing is committed or executed until you approve the isolated build.",
+      projectArtifact: { files: data.project.files, totalBytes: data.project.totalBytes },
+      projectRequest: message,
+      executionProposal: data.executionProposal,
+      projectPlan: null,
+      activity: []
+    };
+  }
+
+  async function resumeNodeBuildTracking(section, archiveId, savedBuild) {
+    if (!section || !archiveId || !savedBuild?.branch || section.dataset.nodeBuildRecovery === "active") return;
+    section.dataset.nodeBuildRecovery = "active";
+    const statusLine = document.createElement("p");
+    statusLine.style.cssText = "font-size:13px;white-space:pre-wrap;margin:10px 0";
+    statusLine.textContent = "Restoring Node.js build status from GitHub…";
+    section.appendChild(statusLine);
+    const api = API_URL.replace(/\/+$/, "");
+    const appendRunLink = run => {
+      if (!run?.htmlUrl) return;
+      const link = document.createElement("a");
+      link.href = run.htmlUrl;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open GitHub build logs";
+      link.style.cssText = "display:block;margin-top:8px";
+      statusLine.appendChild(document.createTextNode(" "));
+      statusLine.appendChild(link);
+    };
+    const appendVerifiedDownload = async (token, run) => {
+      if (!run?.id) throw new Error("GitHub completed the build but did not return a run ID.");
+      statusLine.textContent = "Build and tests passed. Verifying and restoring the ZIP artifact…";
+      const query = new URLSearchParams({ target: "node", branch: savedBuild.branch, runId: String(run.id) });
+      const response = await fetch(api + "/agent/build-download?" + query.toString(), {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      if (!response.ok) {
+        const failure = await response.json().catch(() => ({}));
+        throw new Error(failure.error || "The verified project ZIP is not available yet.");
+      }
+      const blob = await response.blob();
+      if (!blob.size) throw new Error("The verified project ZIP was empty.");
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "astra-node-project-build.zip";
+      link.textContent = "Download verified build artifact";
+      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+      link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
+      statusLine.appendChild(link);
+      const checksum = document.createElement("small");
+      checksum.textContent = "SHA-256: " + (response.headers.get("X-ASTRA-SHA256") || "unavailable");
+      checksum.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+      statusLine.appendChild(checksum);
+      appendRunLink(run);
+    };
+    try {
+      const session = await window.ASTRASupabase?.auth?.getSession?.();
+      const token = session?.data?.session?.access_token;
+      if (!token) {
+        statusLine.textContent = "Sign in to ASTRA to restore this build's live status and verified ZIP.";
+        section.dataset.nodeBuildRecovery = "needs-auth";
+        return;
+      }
+      for (let attempt = 0; attempt < 120; attempt++) {
+        if (!section.isConnected) return;
+        const query = new URLSearchParams({ target: "node", branch: savedBuild.branch });
+        const response = await fetch(api + "/agent/build-status?" + query.toString(), {
+          headers: { "Authorization": "Bearer " + token }
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "ASTRA could not restore the GitHub build status.");
+        const run = result.run || null;
+        const nextBuild = {
+          ...savedBuild,
+          target: "node",
+          runId: run?.id || savedBuild.runId || null,
+          htmlUrl: run?.htmlUrl || savedBuild.htmlUrl || "",
+          status: result.status || savedBuild.status || "running",
+          conclusion: result.conclusion || null,
+          verified: Boolean(result.verified && result.conclusion === "success")
+        };
+        saveAstraProjectArchive(archiveId, { savedBuild: nextBuild });
+        if (result.status === "succeeded" || result.status === "failed" || result.status === "completed") {
+          const succeeded = (result.status === "succeeded" || result.status === "completed") &&
+            result.conclusion === "success" && result.verified && run?.id;
+          if (succeeded) {
+            await appendVerifiedDownload(token, run);
+          } else {
+            statusLine.textContent = "Build finished: " + (result.conclusion || "unsuccessful") + ". The source remains saved on its development branch.";
+            appendRunLink(run);
+          }
+          return;
+        }
+        statusLine.textContent = "Node.js build is " + (result.status || "queued") + "… ASTRA will keep checking automatically.";
+        await new Promise(resolve => setTimeout(resolve, 5000));
+      }
+      statusLine.textContent = "The build is still running. Its branch and tracking details are saved; reopen this chat to resume checking.";
+    } catch (error) {
+      statusLine.textContent = "Build tracking paused: " + String(error?.message || "status unavailable");
+      section.dataset.nodeBuildRecovery = "needs-retry";
+    }
+  }
+
+  function buildAstraProjectPreviewDocument(files) {
+    const runtime = window.ASTRAProjectPreviewRuntime;
+    if (!runtime || typeof runtime.buildDocument !== "function") {
+      return "<!doctype html><meta charset=utf-8><main><h1>Preview runtime unavailable</h1><p>Reload ASTRA to load the secure project preview runtime.</p></main>";
+    }
+    return runtime.buildDocument(files);
+  }
+
   function renderProjectArtifactPanel(bubble, data, archiveId) {
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
         section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
         const heading = document.createElement("strong");
-        heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
-        section.appendChild(heading);
+        if (data.projectArtifact.outputMode === "preview" || data.projectArtifact.outputMode === "both") {
+          heading.textContent = "LIVE PROJECT PREVIEW";
+          section.appendChild(heading);
+          const previewNote = document.createElement("p");
+          previewNote.textContent = "Interactive preview · generated code runs in an isolated sandbox.";
+          previewNote.style.cssText = "font-size:12px;opacity:.78;margin:6px 0 10px";
+          section.appendChild(previewNote);
+          const preview = document.createElement("iframe");
+          preview.title = "ASTRA interactive project preview";
+          preview.setAttribute("sandbox", "allow-scripts allow-forms");
+          preview.setAttribute("loading", "lazy");
+          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
+          preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
+          const previewStatus = document.createElement("p");
+          previewStatus.setAttribute("role", "status");
+          previewStatus.setAttribute("aria-live", "polite");
+          previewStatus.textContent = "Loading isolated project preview…";
+          previewStatus.style.cssText = "font-size:12px;line-height:1.45;white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0 0;opacity:.82";
+          let previewReadyMessage = "Loading isolated project preview…";
+          const previewDiagnostics = [];
+          const onPreviewMessage = event => {
+            if (event.source !== preview.contentWindow || event.data?.source !== "ASTRA_PROJECT_PREVIEW") return;
+            const detail = String(event.data.detail || "");
+            if (event.data.kind === "ready") previewReadyMessage = detail || "Preview loaded. Test the controls.";
+            else if (event.data.kind === "diagnostics") previewDiagnostics.push(detail);
+            else if (event.data.kind === "error") {
+              previewDiagnostics.push("Runtime error: " + detail);
+              previewStatus.style.color = "#d45b5b";
+            }
+            previewStatus.textContent = [previewReadyMessage, ...previewDiagnostics].filter(Boolean).join("\n");
+          };
+          window.addEventListener("message", onPreviewMessage);
+          preview.addEventListener("load", () => {
+            if (!preview.isConnected) window.removeEventListener("message", onPreviewMessage);
+          }, { once: true });
+          section.appendChild(preview);
+          section.appendChild(previewStatus);
+          if (data.projectArtifact.outputMode === "preview") {
+            content.appendChild(section);
+            return;
+          }
+          const fileHeading = document.createElement("strong");
+          fileHeading.textContent = "DOWNLOADABLE PROJECT FILES · " + data.projectArtifact.files.length;
+          fileHeading.style.cssText = "display:block;margin-top:14px";
+          section.appendChild(fileHeading);
+          heading.textContent = "LIVE PREVIEW + DOWNLOADS";
+        } else {
+          heading.textContent = "PROJECT FILES · " + data.projectArtifact.files.length;
+          section.appendChild(heading);
+        }
+        if (data.savedBuild?.target === "node" && data.savedBuild?.branch) {
+          resumeNodeBuildTracking(section, archiveId, data.savedBuild);
+        }
         if (data.projectPlan && typeof data.projectPlan === "object") {
           const plan = document.createElement("div");
           plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
@@ -151,6 +463,22 @@
           setTimeout(() => URL.revokeObjectURL(archiveUrl), 30000);
         });
         section.appendChild(zipButton);
+        const fileList = document.createElement("ul");
+        fileList.style.cssText = "margin:8px 0;padding-left:20px;font-size:13px;line-height:1.7";
+        data.projectArtifact.files.slice(0, 40).forEach(file => {
+          const item = document.createElement("li");
+          const link = document.createElement("a");
+          const blob = new Blob([String(file.content || "")], { type: file.mimeType || "text/plain;charset=utf-8" });
+          const fileUrl = URL.createObjectURL(blob);
+          link.href = fileUrl;
+          link.download = String(file.path || "astra-file.txt").split("/").pop();
+          link.textContent = String(file.path || "Generated file");
+          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(fileUrl), 30000), { once: true });
+          item.appendChild(link);
+          fileList.appendChild(item);
+        });
+        section.appendChild(fileList);
         if (data.buildProposal?.target === "android" && data.buildProposal?.approvalToken && (!Number.isFinite(data.buildProposal.expiresAt) || data.buildProposal.expiresAt > Date.now())) {
           const buildNote = document.createElement("p");
           buildNote.textContent = "Android source is ready. Approval creates a development branch and starts an isolated APK build. ASTRA may make one bounded repair attempt if the build fails. No production deployment will occur.";
@@ -171,6 +499,9 @@
               const token = session?.data?.session?.access_token;
               if (!token) throw new Error("Sign in again before starting the APK build.");
               const api = API_URL.replace(/\/+$/, "");
+          let lastExecution = data.savedExecution?.jobId && ["build", "test"].includes(data.savedExecution.taskType)
+            ? { jobId: data.savedExecution.jobId, taskType: data.savedExecution.taskType }
+            : null;
               const startedResponse = await fetch(api + "/agent/build-project", {
                 method: "POST",
                 headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
@@ -393,6 +724,151 @@
           warning.appendChild(list);
           section.appendChild(warning);
         }
+        if (data.executionProposal?.target === "node" && data.projectArtifact.files.length) {
+          const note = document.createElement("p");
+          note.textContent = "The project is ready. Approve an isolated build to upload its source privately to ASTRA's execution queue. No GitHub connection or deployment is required.";
+          note.style.cssText = "font-size:12px;opacity:.85;margin:10px 0";
+          section.appendChild(note);
+          const buildButton = document.createElement("button");
+          buildButton.type = "button";
+          buildButton.textContent = "Approve isolated build";
+          if (lastExecution) buildButton.textContent = "Resume isolated " + lastExecution.taskType + " tracking";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          const buildStatus = document.createElement("p");
+          buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
+          const api = API_URL.replace(/\/+$/, "");
+          const appendDownload = (job, taskType) => {
+            const rawUrl = job?.downloadUrl;
+            if (typeof rawUrl !== "string") return false;
+            let url;
+            try { url = new URL(rawUrl); } catch { return false; }
+            if (url.protocol !== "https:" || !/(?:^|\.)supabase\.co$/i.test(url.hostname) || url.username || url.password) return false;
+            const link = document.createElement("a");
+            link.href = url.href;
+            link.download = "astra-node-project-" + taskType + ".zip";
+            link.textContent = "Download verified " + taskType + " output (.zip)";
+            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+            link.rel = "noopener noreferrer";
+            buildStatus.appendChild(link);
+            const checksum = job?.result?.output?.sha256;
+            if (typeof checksum === "string" && /^[a-f0-9]{64}$/i.test(checksum)) {
+              const line = document.createElement("small");
+              line.textContent = "SHA-256: " + checksum;
+              line.style.cssText = "display:block;margin-top:6px;word-break:break-all;opacity:.8";
+              buildStatus.appendChild(line);
+            }
+            return true;
+          };
+          const submitAndTrack = async (taskType, token, button) => {
+            const resumeJobId = lastExecution?.taskType === taskType ? lastExecution.jobId : null;
+            button.disabled = true;
+            button.textContent = resumeJobId ? "Resuming execution…" : (taskType === "build" ? "Submitting build…" : "Submitting tests…");
+            buildStatus.textContent = resumeJobId
+              ? "Restoring the existing ASTRA execution job…"
+              : "Submitting the approved project to ASTRA's private execution queue…";
+            try {
+              let jobId = resumeJobId;
+              if (!jobId) {
+                const key = window.crypto?.randomUUID?.() || (Date.now().toString(36) + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2));
+                const submittedResponse = await fetch(api + "/agent/execution-submit", {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+                  body: JSON.stringify({
+                    message: String(data.projectRequest || "Node project").slice(0, 8000),
+                    taskType,
+                    files: data.projectArtifact.files,
+                    idempotencyKey: key
+                  })
+                });
+                const submitted = await submittedResponse.json().catch(() => ({}));
+                if (!submittedResponse.ok || submitted.ok !== true || !submitted.job?.id) {
+                  throw new Error(submitted.error || submitted.routing?.reason || "ASTRA could not queue this execution task.");
+                }
+                jobId = submitted.job.id;
+                lastExecution = { jobId, taskType };
+                saveAstraProjectArchive(archiveId, {
+                  savedExecution: { target: "node", jobId, taskType, status: submitted.job.status || "queued" }
+                });
+              }
+              buildStatus.textContent = "Your job is safely queued. ASTRA will start it automatically when an execution slot becomes available.";
+              let finished = false;
+              let lastStatus = "queued";
+              for (let attempt = 0; attempt < 240; attempt++) {
+                await new Promise(resolve => setTimeout(resolve, 2500));
+                const statusResponse = await fetch(api + "/agent/execution-jobs/" + encodeURIComponent(jobId), {
+                  headers: { "Authorization": "Bearer " + token }
+                });
+                const statusData = await statusResponse.json().catch(() => ({}));
+                if (!statusResponse.ok || !statusData.job) throw new Error(statusData.error || "ASTRA could not read the execution status.");
+                const job = statusData.job;
+                const status = String(job.status || "unknown").toLowerCase();
+                lastStatus = status;
+                saveAstraProjectArchive(archiveId, {
+                  savedExecution: { target: "node", jobId, taskType, status }
+                });
+                if (status === "succeeded") {
+                  finished = true;
+                  lastExecution = null;
+                  buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " completed successfully.";
+                  if (!appendDownload(job, taskType)) {
+                    buildStatus.appendChild(document.createTextNode(" The private output download is not available yet."));
+                  }
+                  if (taskType === "build") {
+                    const testButton = document.createElement("button");
+                    testButton.type = "button";
+                    testButton.textContent = "Run isolated tests";
+                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+                    testButton.addEventListener("click", () => submitAndTrack("test", token, testButton));
+                    buildStatus.appendChild(testButton);
+                  }
+                  button.textContent = taskType === "build" ? "Build completed" : "Tests completed";
+                  break;
+                }
+                if (["failed", "cancelled", "canceled", "expired"].includes(status)) {
+                  finished = true;
+                  lastExecution = null;
+                  buildStatus.textContent = (taskType === "build" ? "Build" : "Tests") + " finished: " +
+                    String(job.error_code || job.last_error_code || job.result?.summary || status).slice(0, 240) +
+                    ". Your original project files remain available above.";
+                  button.disabled = false;
+                  button.textContent = taskType === "build" ? "Retry isolated build" : "Retry isolated tests";
+                  break;
+                }
+                if (status === "queued") {
+                  buildStatus.textContent = job.queueMessage || "Your job is safely queued. ASTRA will start it automatically when an execution slot becomes available.";
+                } else if (status === "running") {
+                  buildStatus.textContent = job.queueMessage || ((taskType === "build" ? "Build" : "Tests") + " are running in an isolated execution slot…");
+                } else {
+                  buildStatus.textContent = (taskType === "build" ? "Isolated build: " : "Isolated tests: ") + status + "…";
+                }
+              }
+              if (!finished) {
+                buildStatus.textContent = lastStatus === "queued"
+                  ? "Your job is still safely queued and will start automatically when capacity is available. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job."
+                  : "Your job is still processing. Job ID: " + jobId + ". You can resume tracking without submitting a duplicate job.";
+                button.disabled = false;
+                button.textContent = "Resume queue tracking";
+              }
+            } catch (error) {
+              buildStatus.textContent = String(error?.message || "ASTRA execution could not be completed.");
+              button.disabled = false;
+              button.textContent = taskType === "build" ? "Retry isolated build" : "Retry isolated tests";
+            }
+          };
+          buildButton.addEventListener("click", async () => {
+            try {
+              const session = await window.ASTRASupabase?.auth?.getSession?.();
+              const token = session?.data?.session?.access_token;
+              if (!token) throw new Error("Sign in again before starting the isolated build.");
+              await submitAndTrack(lastExecution?.taskType || "build", token, buildButton);
+            } catch (error) {
+              buildStatus.textContent = String(error?.message || "ASTRA could not start the isolated build.");
+              buildButton.disabled = false;
+              buildButton.textContent = "Retry isolated build";
+            }
+          });
+          section.append(buildButton, buildStatus);
+        }
         content.appendChild(section);  }
 
   function readAstraLogs() {
@@ -523,6 +999,71 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
+  let agentMode = "astra";
+  let novaWorkspaceId = null;
+  let novaWorkspaceOwnerId = null;
+  const agentModeToggle = document.getElementById("astraAgentModeToggle");
+  function setAgentMode(mode) {
+    agentMode = mode === "nova" ? "nova" : "astra";
+    if (agentModeToggle) {
+      agentModeToggle.textContent = agentMode === "nova" ? "NOVA · CODING AGENT" : "ASTRA · GENERAL AGENT";
+      agentModeToggle.setAttribute("aria-pressed", agentMode === "nova" ? "true" : "false");
+    }
+    if (input) input.placeholder = agentMode === "nova"
+      ? "Describe the software task Nova should build, edit or debug…"
+      : "Message ASTRA...";
+    if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
+  }
+  if (agentModeToggle) agentModeToggle.addEventListener("click", () => {
+    if (busy) return;
+    setAgentMode(agentMode === "nova" ? "astra" : "nova");
+  });
+  async function askNova(task, onStage) {
+    const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = sessionResult?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to use Nova's coding workspace.");
+    const userResult = await window.ASTRASupabase.auth.getUser();
+    const userId = userResult?.data?.user?.id;
+    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova coding tasks are limited to 8,000 characters.");
+    if (!userId) throw new Error("Your ASTRA account could not be verified.");
+    if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
+    const storageKey = "astralore.nova.workspace.v1." + userId;
+    try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
+    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (!novaWorkspaceId) {
+      onStage?.("Creating your private Nova workspace", "active");
+      const created = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
+        method: "POST", headers, body: JSON.stringify({ name: "Nova coding workspace" }),
+        signal: activeRequestController?.signal
+      });
+      const createdData = await created.json().catch(() => ({}));
+      if (!created.ok || !createdData.workspace?.workspaceId) throw new Error(createdData.error || "Nova could not create your private workspace.");
+      novaWorkspaceId = createdData.workspace.workspaceId;
+      try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
+    }
+    onStage?.("Inspecting repository workspace and planning the change", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
+      method: "POST", headers,
+      body: JSON.stringify({ task, workspaceId: novaWorkspaceId }),
+      signal: activeRequestController?.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Nova coding request failed.");
+    for (const item of Array.isArray(data.trace) ? data.trace : []) {
+      const labels = {
+        inspect: "Inspecting project files",
+        plan: "Planning the engineering task",
+        checkpoint: "Creating a rollback checkpoint",
+        edit: "Applying multi-file changes",
+        verify: "Running isolated build and test checks",
+        diagnose: "Diagnosing verification failures",
+        rollback: "Restoring the last safe checkpoint"
+      };
+      onStage?.(labels[item.stage] || "Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+    }
+    onStage?.(data.ok ? "Verified project changes are ready" : "Nova could not verify the project", data.ok ? "completed" : "failed");
+    return data;
+  }
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
     if (cloudInitPromise) return cloudInitPromise;
@@ -933,6 +1474,144 @@
     container.appendChild(panel);
   }
 
+
+  function renderAstraChart(container, source) {
+    let chart;
+    try {
+      if (String(source || "").length > 30000) return false;
+      chart = JSON.parse(source);
+    } catch { return false; }
+    if (!chart || typeof chart !== "object" || !Array.isArray(chart.data) ||
+        !chart.data.length || chart.data.length > 80 || !Array.isArray(chart.series) ||
+        !chart.series.length || chart.series.length > 6) return false;
+    const type = String(chart.chartType || "").toLowerCase();
+    const normalizedType = type === "histogram" ? "bar" : type;
+    if (!["bar", "line", "scatter", "pie"].includes(normalizedType)) return false;
+    const xKey = String(chart.xKey || "");
+    if (normalizedType !== "pie" && (!xKey || !chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, xKey)))) return false;
+    const series = chart.series.filter(item => item && typeof item.dataKey === "string" &&
+      chart.data.every(row => row && Object.prototype.hasOwnProperty.call(row, item.dataKey) &&
+        row[item.dataKey] !== null && row[item.dataKey] !== "" && Number.isFinite(Number(row[item.dataKey]))));
+    if (!series.length || (normalizedType === "pie" && series.length !== 1)) return false;
+    const values = series.flatMap(item => chart.data.map(row => Number(row[item.dataKey])));
+    if (!values.every(Number.isFinite) || (normalizedType === "pie" && values.some(value => value < 0))) return false;
+    const width = 760, height = normalizedType === "pie" ? 380 : 420;
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 " + width + " " + height);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    svg.style.cssText = "display:block;width:100%;height:auto;max-height:430px;overflow:visible";
+    const add = (tag, attrs, text) => {
+      const node = document.createElementNS(ns, tag);
+      Object.entries(attrs || {}).forEach(([key, value]) => node.setAttribute(key, String(value)));
+      if (text !== undefined) node.textContent = String(text);
+      svg.appendChild(node);
+      return node;
+    };
+    const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
+    add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
+    const legendY = normalizedType === "pie" ? 350 : 392;
+    if (normalizedType === "pie") {
+      const key = series[0].dataKey;
+      const total = chart.data.reduce((sum, row) => sum + Math.max(0, Number(row[key])), 0);
+      if (!(total > 0)) return false;
+      let angle = -Math.PI / 2;
+      const cx = 300, cy = 190, radius = 132;
+      chart.data.forEach((row, index) => {
+        const value = Math.max(0, Number(row[key]));
+        if (!value) return;
+        const next = angle + value / total * Math.PI * 2;
+        const x1 = cx + radius * Math.cos(angle), y1 = cy + radius * Math.sin(angle);
+        const x2 = cx + radius * Math.cos(next), y2 = cy + radius * Math.sin(next);
+        const large = next - angle > Math.PI ? 1 : 0;
+        add("path", { d: "M " + cx + " " + cy + " L " + x1 + " " + y1 + " A " + radius + " " + radius + " 0 " + large + " 1 " + x2 + " " + y2 + " Z", fill: palette[index % palette.length], stroke: "white", "stroke-width": 2 });
+        angle = next;
+      });
+      chart.data.forEach((row, index) => {
+        const y = 78 + index * 30;
+        add("rect", { x: 500, y: y - 12, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: 520, y, fill: "currentColor", "font-size": 13 }, String(row[xKey] ?? row.label ?? ("Item " + (index + 1))) + " · " + Number(row[key]));
+      });
+    } else {
+      const left = 78, right = 730, top = 64, bottom = 300;
+      const minValue = Math.min(0, ...values), maxValue = Math.max(0, ...values);
+      const range = maxValue - minValue || 1;
+      const y = value => bottom - (value - minValue) / range * (bottom - top);
+      const scatterXValues = normalizedType === "scatter" ? chart.data.map(row => Number(row[xKey])) : [];
+      if (normalizedType === "scatter" && !scatterXValues.every(Number.isFinite)) return false;
+      const scatterMinX = normalizedType === "scatter" ? Math.min(...scatterXValues) : 0;
+      const scatterRangeX = normalizedType === "scatter" ? (Math.max(...scatterXValues) - scatterMinX || 1) : 1;
+      for (let tick = 0; tick <= 4; tick++) {
+        const value = minValue + range * tick / 4;
+        const py = y(value);
+        add("line", { x1: left, y1: py, x2: right, y2: py, stroke: "currentColor", "stroke-opacity": .14, "stroke-dasharray": "3 5" });
+        add("text", { x: left - 10, y: py + 4, fill: "currentColor", "font-size": 11, "text-anchor": "end" }, Number(value.toPrecision(3)).toString());
+        if (normalizedType === "scatter") {
+          const xValue = scatterMinX + scatterRangeX * tick / 4;
+          const px = left + (right - left) * tick / 4;
+          add("line", { x1: px, y1: top, x2: px, y2: bottom, stroke: "currentColor", "stroke-opacity": .10, "stroke-dasharray": "3 5" });
+          add("text", { x: px, y: bottom + 22, fill: "currentColor", "font-size": 10, "text-anchor": "middle" }, Number(xValue.toPrecision(3)).toString());
+        }
+      }
+      add("line", { x1: left, y1: bottom, x2: right, y2: bottom, stroke: "currentColor", "stroke-opacity": .5 });
+      const x = index => left + (chart.data.length <= 1 ? .5 : index / (chart.data.length - 1)) * (right - left);
+      const categoryX = index => left + ((index + .5) / chart.data.length) * (right - left);
+      const pointX = (row, index) => normalizedType === "scatter"
+        ? left + (Number(row[xKey]) - scatterMinX) / scatterRangeX * (right - left)
+        : x(index);
+      const groupWidth = (right - left) / chart.data.length;
+      const formatValue = value => Number(value.toPrecision(4)).toString();
+      if (normalizedType === "bar") {
+        chart.data.forEach((row, index) => series.forEach((item, seriesIndex) => {
+          const value = Number(row[item.dataKey]), baseY = y(0), valueY = y(value);
+          const barWidth = Math.max(8, Math.min(72, groupWidth * .68 / series.length));
+          const barX = categoryX(index) - (barWidth * series.length) / 2 + seriesIndex * barWidth;
+          const bar = add("rect", { x: barX, y: Math.min(baseY, valueY), width: Math.max(4, barWidth - 6), height: Math.max(1, Math.abs(baseY - valueY)), rx: 5, fill: palette[seriesIndex % palette.length] });
+          const tip = document.createElementNS(ns, "title");
+          tip.textContent = String(row[xKey] ?? "Item") + ": " + formatValue(value);
+          bar.appendChild(tip);
+          add("text", { x: barX + (barWidth - 6) / 2, y: value >= 0 ? valueY - 9 : valueY + 17, fill: "currentColor", "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, formatValue(value));
+        }));
+      } else {
+        series.forEach((item, seriesIndex) => {
+          const points = chart.data.map((row, index) => [pointX(row, index), y(Number(row[item.dataKey]))]);
+          if (normalizedType === "line") add("polyline", { points: points.map(point => point.join(",")).join(" "), fill: "none", stroke: palette[seriesIndex % palette.length], "stroke-width": 3, "stroke-linecap": "round", "stroke-linejoin": "round" });
+          points.forEach(([px, py], index) => {
+            const value = Number(chart.data[index][item.dataKey]);
+            const point = add("circle", { cx: px, cy: py, r: normalizedType === "scatter" ? 5 : 4, fill: palette[seriesIndex % palette.length], stroke: "white", "stroke-width": 1.5 });
+            const tip = document.createElementNS(ns, "title");
+            tip.textContent = String(chart.data[index][xKey] ?? "Point") + ": " + formatValue(value);
+            point.appendChild(tip);
+            if (normalizedType === "line") add("text", { x: px, y: py - 11, fill: "currentColor", "font-size": 12, "font-weight": 700, "text-anchor": "middle" }, formatValue(value));
+          });
+        });
+      }
+      if (normalizedType !== "scatter") chart.data.forEach((row, index) => {
+        if (chart.data.length > 18 && index % Math.ceil(chart.data.length / 12) !== 0 && index !== chart.data.length - 1) return;
+        const label = String(row[xKey] ?? "");
+        add("text", { x: normalizedType === "bar" ? categoryX(index) : x(index), y: bottom + 23, fill: "currentColor", "font-size": 11, "text-anchor": "middle" }, label.length > 14 ? label.slice(0, 12) + "…" : label);
+      });
+      const yTitle = chart.yAxisLabel || series[0].label || series[0].dataKey;
+      const xTitle = chart.xAxisLabel || xKey;
+      if (yTitle) add("text", { x: 18, y: 190, fill: "currentColor", "font-size": 12, transform: "rotate(-90 18 190)", "text-anchor": "middle" }, yTitle);
+      if (xTitle) add("text", { x: (left + right) / 2, y: 350, fill: "currentColor", "font-size": 12, "text-anchor": "middle" }, xTitle);
+      series.forEach((item, index) => {
+        const xPos = left + index * 160;
+        add("rect", { x: xPos, y: legendY, width: 12, height: 12, rx: 3, fill: palette[index % palette.length] });
+        add("text", { x: xPos + 18, y: legendY + 10, fill: "currentColor", "font-size": 12 }, item.label || item.dataKey);
+      });
+    }
+    const wrapper = document.createElement("section");
+    wrapper.className = "astra-data-chart";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(130,110,190,.38);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.setAttribute("role", "group");
+    wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
+    wrapper.appendChild(svg);
+    container.appendChild(wrapper);
+    return true;
+  }
+
   function renderAnswer(container, text, researchSources = []) {
   function normalizeAnswerSource(value) {
     let source = String(value ?? "");
@@ -997,6 +1676,12 @@
     splitTableRow(line).every(cell => /^:?-{3,}:?$/.test(cell));
 
   function finishCodeBlock() {
+    if (["astra-chart", "json", "jsonc", ""].includes(codeLanguage.toLowerCase()) && renderAstraChart(container, codeLines.join("\n"))) {
+      codeLines = null;
+      codeLanguage = "";
+      fenceMarker = "";
+      return;
+    }
     if (codeLanguage.toLowerCase() === "mermaid" && renderMermaidDiagram(container, codeLines.join("\n"))) {
       codeLines = null;
       codeLanguage = "";
@@ -1374,6 +2059,8 @@
       const archiveId = projectArchiveId(cloudConversation?.id || currentConversationKey(), index);
       const archivedProject = loadAstraProjectArchive(archiveId);
       if (archivedProject) renderProjectArtifactPanel(bubble, archivedProject, archiveId);
+      const archivedActionProposal = loadAstraActionProposal(archiveId);
+      if (archivedActionProposal?.proposal) renderChatActionProposal(bubble, archivedActionProposal.proposal, archiveId);
     }
   }
 
@@ -1617,7 +2304,7 @@
           // Remove only bold standalone reaction labels when a visual reaction
           // is actually rendered; preserve ordinary prose mentioning these words.
           const reactionLabels = "CELEBRATION|CURIOUS|IDEA SPARK|HELLO|GOOD VIBES|GOT IT|REQUESTED GIF";
-          const markerPattern = new RegExp("\\*\\*\\s*(?:" + reactionLabels + ")\\s*\\*\\*", "gi");
+          const markerPattern = new RegExp("\\*\\*\s*(?:" + reactionLabels + ")\s*\\*\\*", "gi");
           for (const node of [...content.childNodes]) {
             if (node.nodeType === Node.TEXT_NODE) {
               node.textContent = node.textContent.replace(markerPattern, "").replace(/[ \\t]{2,}/g, " ").replace(/\\n{3,}/g, "\\n\\n").trim();
@@ -1693,6 +2380,10 @@
   function isClearImageGenerationRequest(question) {
     if (typeof question !== "string") return false;
     const value = question.trim();
+    // Code-first projects can mention artwork or visuals as implementation details.
+    // Route those requests to the project builder before checking image availability.
+    const codeProject = /\b(?:build|develop|code|program|implement|create|make|generate)\b[\s\S]{0,140}\b(?:game|platformer|website|web\s*app|application|app|software|project|calculator|dashboard|tool|html|css|javascript|svg|canvas)\b/i.test(value);
+    if (codeProject) return false;
     const target = /\b(image|picture|illustration|artwork|drawing|wallpaper|poster|painting|thumbnail)\b/i.test(value);
     const action = /\b(create|generate|draw|make|paint|render|illustrate|produce)\b/i.test(value);
     const directPrompt = /^\s*(?:(?:a|an|the)\s+)?(?:cinematic|realistic|detailed|beautiful|stylized|digital)\s+(?:image|picture|illustration|artwork|drawing|wallpaper|poster|painting)\b/i.test(value) ||
@@ -1714,7 +2405,7 @@
     }
   }
 
-  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null) {
+  async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null, onProgress = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
     if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
 
@@ -1754,7 +2445,33 @@
     } else if (!signedIn && window.ASTRAMemory) {
       requestMemories = window.ASTRAMemory.getMemories().map(item => item.text);
     }
-    const response = await fetch(API_URL, {
+    const progressStartedAt = Date.now() - 1500;
+    const seenProgressEvents = new Set();
+    let progressPollBusy = false;
+    const pollChatProgress = async () => {
+      if (progressPollBusy || typeof onProgress !== "function" || !accessToken) return;
+      progressPollBusy = true;
+      try {
+        const feed = await fetch(API_URL.replace(/\/+$/, "") + "/operations/events?limit=30", {
+          headers: { "Authorization": "Bearer " + accessToken, "Accept": "application/json" },
+          cache: "no-store"
+        });
+        if (!feed.ok) return;
+        const payload = await feed.json().catch(() => ({}));
+        for (const event of (Array.isArray(payload.events) ? payload.events : []).reverse()) {
+          const createdAt = Date.parse(event.createdAt || "");
+          if (!event.id || seenProgressEvents.has(event.id) || !Number.isFinite(createdAt) || createdAt < progressStartedAt) continue;
+          if (event.component !== "chat_tools" || !["agent_plan_started","agent_plan_completed","agent_plan_failed"].includes(event.eventType)) continue;
+          seenProgressEvents.add(event.id);
+          try { onProgress(event); } catch {}
+        }
+      } catch {} finally { progressPollBusy = false; }
+    };
+    const progressTimer = typeof window.setInterval === "function"
+      ? window.setInterval(pollChatProgress, 1100) : null;
+    let response;
+    try {
+      response = await fetch(API_URL, {
       method: "POST",
       signal,
       headers: {
@@ -1776,7 +2493,11 @@
         conversationId: cloudConversation?.id || null,
         stream: requestStreaming
       })
-    });
+      });
+    } finally {
+      if (progressTimer !== null) window.clearInterval(progressTimer);
+      await pollChatProgress();
+    }
 
     let data = {};
     if (response.ok && response.headers.get("content-type")?.includes("text/event-stream")) {
@@ -2664,51 +3385,91 @@
     }
   }
 
+  function isCodeProjectCreationRequest(message) {
+    const value = String(message || "").trim();
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(value) &&
+      /\b(?:create|make|build|generate|write|draft|prepare|export)\b/i.test(value);
+    if (documentDraft) return false;
+    const creates = /\b(?:create|make|build|generate|develop|design|code|program|implement|explain)\b/i.test(value);
+    const target = /\b(?:game|platformer|website|web\s*app|webpage|application|app|calculator|dashboard|simulator|simulation|interactive\s+(?:tool|project|experience|demo)|quiz|tool|black\s*hole|visuali[sz]er)\b/i.test(value);
+    const external = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);
+    const explanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return creates && target && !external && !explanation;
+  }
+
+  function classifyCreationOutputMode(message) {
+    const value = String(message || "").trim();
+    const explicitBoth = /\b(?:both|in chat and (?:as|in|with) (?:a )?(?:download|file)|(?:preview|show|display).{0,55}(?:download|file)|(?:download|file).{0,55}(?:preview|chat))\b/i.test(value);
+    const explicitPreview = /\b(?:in chat|inside (?:this|the) chat|directly (?:in|inside) (?:this )?chat|right here|live preview|interactive preview|show it here|no (?:files|downloads))\b/i.test(value) ||
+      /\blive\b[^.!?\n]{0,40}\bpreview\b/i.test(value);
+    // File mentions inside explicit negative instructions describe what NOT to
+    // deliver; they must not override a request for an in-chat preview.
+    const positiveFileIntent = value.replace(/\b(?:do not|don't|never|no)\b[^.!?\n]{0,180}\b(?:files?|downloads?|source code|zip)\b[^.!?\n]*(?:[.!?]|$)/gi, " ");
+    const explicitFiles = /\b(?:download|downloadable|zip|files?|source code|complete project|full project|all files|offline|deliver|package|export)\b/i.test(positiveFileIntent) ||
+      /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(positiveFileIntent);
+    const detailed = value.length > 280 ||
+      /\b(?:complete|full|multiple levels|keyboard controls|mobile controls|technical requirements|game[- ]over|victory screen|responsive layout|offline)\b/i.test(value) ||
+      (value.match(/\b(?:include|must|should|with|support|ensure)\b/gi) || []).length >= 3;
+    if (explicitBoth) return "both";
+    if (explicitPreview && !explicitFiles) return "preview";
+    return explicitFiles || detailed ? "files" : "preview";
+  }
+
+  function isStandaloneLocalArtifactRequest(message) {
+    const value = String(message || "").trim();
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(value) &&
+      /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(value);
+    if (documentDraft) return false;
+    const asksForInteractiveVisual = /\b(?:interactive|visual)\b/i.test(value) && /\b(?:simulation|simulator|visualization|visualiser|visualizer)\b/i.test(value);
+    const asksToCreate = /\b(create|make|generate|write|export|prepare|build)\b/i.test(value) || asksForInteractiveVisual;
+    const namesArtifact = /\b(html file|css file|javascript file|typescript file|python file|script file|csv file|markdown file|text file|json file|xml file|svg file|sql file|yaml file|toml file|downloadable file|source file)\b/i.test(value) || /\b[\w.-]+\.(?:html?|css|m?js|cjs|ts|tsx|jsx|py|csv|md|json|xml|svg|sql|ya?ml|toml)\b/i.test(value);
+    const explicitlyExternal = /\b(?:in|to|inside|on)\s+(?:my\s+)?(?:github|gitlab|repository|repo|google drive|dropbox|onedrive|notion|slack)\b/i.test(value);
+    const asksForExplanation = /\b(?:how to|what is|explain|teach me|example of)\b/i.test(value) && !asksForInteractiveVisual && !/\b(?:make|create|build|generate)\b/i.test(value);
+    return (asksToCreate && (namesArtifact || isCodeProjectCreationRequest(value))) && !explicitlyExternal && !asksForExplanation;
+  }
+
   async function requestChatAgentPlan(message) {
-    const staticProjectIntent = /\b(create|make|build|generate|write)\b/i.test(message) &&
-      /\b(website|web site|webpage|web page|landing page|static site|html page|frontend|android|apk|mobile app)\b/i.test(message);
-    if (staticProjectIntent) {
-      const session = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : null;
-      const token = session?.data?.session?.access_token;
-      if (!token) return { handled: true, reply: "Sign in before asking ASTRA to create a downloadable project." };
-      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/create-project", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
-        body: JSON.stringify({ message: String(message || "").slice(0, 4000) })
-      });
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result.ok !== true) {
-        return { handled: true, reply: result.error || "ASTRA could not safely create this static project. No generated code was executed." };
-      }
-      const count = result.artifact?.summary?.fileCount || 0;
-      return {
-        handled: true,
-        reply: result.buildProposal ? "I generated and validated the Android project source (" + count + " files). Review the files, then explicitly approve the isolated APK build below. Cloud services still need your own authorized project credentials." : "I created and statically validated your project source (" + count + " files). Generated code was not executed. Download the files below.",
-        projectArtifact: result.artifact,
-        projectPlan: result.plan || null,
-        buildProposal: result.buildProposal || null,
-        projectRequest: result.projectRequest || String(message || "").trim().slice(0, 4000)
-      };
-    }
-    const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download)\b/i;
+    // Explanations and how-to questions must never be interpreted as account actions.
+    if (/^(?:(?:please\s+)?(?:(?:can|could|would)\s+you\s+)?(?:explain|describe|teach)\b|(?:can|could|would)\s+you\s+tell me\s+how\b|why\b|how\s+(?:does|do|is|are|can|could|would|to)\b|what\s+(?:is|are|does|do|happens)\b)/i.test(String(message || "").trim())) return null;
+    const documentDraft = /\b(?:pdf|docx|word document|proposal|report|resume|cv|invoice|letter|essay|white paper)\b/i.test(String(message || "")) &&
+      /\b(?:create|make|generate|write|draft|prepare|export)\b/i.test(String(message || ""));
+    if (documentDraft) return null;
+    // Self-contained artifact creation must not be converted into connected-app actions.
+    if (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message) || isStandaloneLocalArtifactRequest(message)) return null;
+    // Route read-only GitHub diagnostics to the connected-app planner.
+    // "Do not create files" must never accidentally trigger project generation.
+    const githubReadOnlyIntent = /\b(github|repository|repo)\b/i.test(message) &&
+      /\b(read-only|read only|diagnostic|inspect|branches|branch names|repository metadata|read the file)\b/i.test(message);
+    // Coding requests now use the connected-repository agent. ASTRA must inspect and edit
+    // the user's authorized GitHub project rather than silently generating a standalone ZIP.
+    const codingProjectIntent = !githubReadOnlyIntent &&
+      /\b(create|make|build|generate|write|implement|develop)\b/i.test(message) &&
+      /\b(website|web site|webpage|web page|web app|web application|landing page|frontend|android|apk|mobile app|calculator|software|codebase|source code)\b/i.test(message);
+    const actionVerb=/\b(create|make|build|draft|compose|write|add|schedule|plan|search|find|read|summarize|update|edit|delete|remove|open|close|comment|review|test|run|deploy|publish|commit|push|pull|merge|install|connect|upload|download|fix|debug|refactor|implement|improve|optimize|modify|rewrite)\b/i;
     const appOrResource=/\b(github|gitlab|repository|repo|pull request|issue|gmail|e-?mail|calendar|event|meeting|drive|document|file|slack|notion|trello|linear|database|project|model|workflow|connected app)\b/i;
-    const recent=history.slice(-6,-1);
-    const latestHasIntent=actionVerb.test(message)&&appOrResource.test(message);
-    const awaitingDetails=recent.slice(-2).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&/\b(need|missing|provide|tell me|still require|which|what date|what time|recipient|subject|message text)\b/i.test(item.content));
+    const recent=history.slice(-6);
+    const latestHasIntent=(actionVerb.test(message)&&appOrResource.test(message))||codingProjectIntent;
+    const lastRecent=recent.at(-1), previousRecent=recent.at(-2);
+    const awaitingDetails=lastRecent?.role==="assistant"&&typeof lastRecent.content==="string"&&
+      /\b(?:before I can|to proceed|please provide|which (?:date|time|recipient|subject)|what (?:date|time|recipient|subject))\b/i.test(lastRecent.content)&&/\?\s*$/.test(lastRecent.content.trim());
     const isShortClarification=typeof message==="string"&&message.length>0&&message.length<=240&&!/\b(thanks|thank you|thx|hello|hi|hey|good morning|good evening|bye)\b/i.test(message);
-    const priorIntent=awaitingDetails&&isShortClarification&&recent.some(item=>item?.role==="user"&&typeof item.content==="string"&&actionVerb.test(item.content)&&appOrResource.test(item.content));
-    if(!latestHasIntent&&!priorIntent) return null;
+    const priorIntent=awaitingDetails&&isShortClarification&&previousRecent?.role==="user"&&typeof previousRecent.content==="string"&&actionVerb.test(previousRecent.content)&&appOrResource.test(previousRecent.content);
+    const hasGitHubCodeContext=history.slice(-5,-1).some(item=>item?.role==="assistant"&&typeof item.content==="string"&&item.content.startsWith("GITHUB FILE CONTEXT"));
+    const codeFollowUp=hasGitHubCodeContext&&actionVerb.test(message);
+    if(!latestHasIntent&&!priorIntent&&!codeFollowUp) return null;
     const session=window.ASTRASupabase?await window.ASTRASupabase.auth.getSession():null, token=session?.data?.session?.access_token;
     if(!token) return {handled:true,reply:"Sign in before asking ASTRA to create connected-app items."};
-    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,1200)}))})});
+    const response=await fetch(API_URL.replace(/\/+$/,"")+"/agent/plan",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+token},body:JSON.stringify({message,timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone||"UTC",history:recent.map(item=>({role:item.role,content:String(item.content||"").slice(0,9000)}))})});
     const result=await response.json().catch(()=>({}));
     if(!response.ok&&!result.handled) throw new Error(result.error||"ASTRA could not prepare the connected-app action.");
     return result;
   }
-  function renderChatActionProposal(bubble,proposal) {
+  function renderChatActionProposal(bubble,proposal,archiveId=null) {
     if(!bubble||!proposal||!proposal.plan||!Array.isArray(proposal.plan.steps)||!Array.isArray(proposal.steps)||proposal.steps.length<1||proposal.steps.length>5)return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
     card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    if(archiveId)card.dataset.actionProposalId=archiveId;
     const heading=document.createElement("strong");heading.textContent="ASTRA ACTION PLAN · "+proposal.steps.length+" STEP"+(proposal.steps.length===1?"":"S");
     const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
     card.append(heading,description);
@@ -2721,12 +3482,108 @@
     });
     content.appendChild(card);
     if(!window.ASTRA||typeof window.ASTRA.executeApprovedAction!=="function"){const p=document.createElement("p");p.textContent="Secure approval is unavailable. Refresh ASTRA; no action was executed.";card.appendChild(p);return;}
-    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card}).then(result=>{
+    const liveProgress = document.createElement("section");
+    liveProgress.className = "astra-inline-work-progress";
+    liveProgress.setAttribute("aria-live", "polite");
+    const liveHeading = document.createElement("strong");
+    liveHeading.textContent = "LIVE WORK";
+    const liveList = document.createElement("ol");
+    liveProgress.append(liveHeading, liveList);
+    card.appendChild(liveProgress);
+    const progressRows = new Map();
+    proposal.steps.forEach((step, index) => {
+      const row = document.createElement("li");
+      const name = document.createElement("span");
+      name.textContent = String(step.actionName || step.actionId || "Agent action");
+      const state = document.createElement("small");
+      state.textContent = "Waiting for approval";
+      row.append(name, state);
+      liveList.appendChild(row);
+      progressRows.set(step.actionId, { row, state, index });
+    });
+    const updateLiveProgress = event => {
+      const action = Array.isArray(event?.details?.actions) ? event.details.actions[0] : null;
+      if (!action?.id) return;
+      const entry = progressRows.get(action.id);
+      if (!entry) return;
+      entry.row.dataset.state = event.status || "started";
+      entry.state.textContent = event.status === "started" ? "In progress" :
+        event.status === "succeeded" ? "Completed" :
+        event.status === "failed" ? "Failed" : "Waiting";
+    };
+    window.ASTRA.executeApprovedAction({plan:proposal.plan,approvalHost:card,message:proposal.message,onProgress:updateLiveProgress}).then(async result=>{
       const p=document.createElement("p");p.setAttribute("aria-live","polite");
-      if(!result)p.textContent="Cancelled. No connected-app action was executed.";
-      else if(result.ok)p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Verify the results in the connected apps.";
+      if(!result){p.textContent="Cancelled. No connected-app action was executed.";removeAstraActionProposal(archiveId);}
+      else if(result.ok){p.textContent="ASTRA completed "+result.results.length+" of "+proposal.steps.length+" approved plan step(s). Review the returned repository context below before requesting the next coding change.";removeAstraActionProposal(archiveId);}
       else {const failed=result.results?.find(item=>!item.ok);p.textContent="ASTRA stopped safely: "+(failed?.error||"a plan step did not complete")+". Later steps were not run.";}
       card.appendChild(p);
+      if(result?.ok&&Array.isArray(result.results)){
+        const githubContext=result.results.filter(item=>item?.appId==="github"&&item.ok&&item.output&&typeof item.output==="object");
+        const contextEntries=[];
+        for(const item of githubContext){
+          const output=item.output;
+          if(item.action==="github_read_file"&&typeof output.content==="string"){
+            const step=proposal.steps.find(candidate=>candidate.actionId===item.action&&candidate.actionInput?.path===output.path);
+            contextEntries.push("GITHUB FILE CONTEXT · "+String(output.repository||"repository")+"/"+String(output.path||"file")+"\nBRANCH/REF: "+String(step?.actionInput?.ref||"not specified")+"\nCURRENT BLOB SHA: "+String(output.sha||"unavailable")+"\n\n"+output.content);
+          }else if(item.action==="github_list_repositories"&&Array.isArray(output.repositories)){
+            contextEntries.push("CONNECTED GITHUB REPOSITORIES\n"+output.repositories.slice(0,20).map(repo=>String(repo.fullName||repo.name||"repository")+" · default branch: "+String(repo.defaultBranch||"unknown")+" · "+(repo.permissions?.push?"write access":"read access")).join("\n"));
+          }else if(item.action==="github_get_repository"){
+            const branches=Array.isArray(output.branches)?output.branches.slice(0,20).map(name=>"  - "+String(name).slice(0,120)):[];
+            const permissions=output.permissions&&typeof output.permissions==="object"?output.permissions:{};
+            const details=[
+              "GITHUB REPOSITORY DETAILS",
+              "Repository: "+String(output.fullName||"unknown"),
+              "Visibility: "+(output.private===true?"Private":"Public"),
+              "Default branch: "+String(output.defaultBranch||"unknown"),
+              "Description: "+String(output.description||"(none)"),
+              "Permissions: "+["read="+(permissions.pull===true),"write="+(permissions.push===true),"admin="+(permissions.admin===true)].join(", "),
+              "Branch page: "+String(Number.isInteger(output.branchPage)?output.branchPage:1)+" · "+String(branches.length)+" branches shown",
+              "Branches:",
+              ...(branches.length?branches:["  (No branch names returned.)"]),
+              "More branches available: "+(output.hasMoreBranches===true?"yes":"no"),
+              ...(output.hasMoreBranches===true?["Next page: "+String((Number.isInteger(output.branchPage)?output.branchPage:1)+1)]:[]),
+              "Branch listing available: "+(output.branchListingAvailable===false?"no":"yes"),
+              ...(output.ref?["Requested branch: "+String(output.ref),"Exact branch verified: "+(output.refVerified===true?"yes":"no")]:[]),
+              ...(output.ref?["Recursive file inventory: "+(output.treeAvailable===true?"available":"unavailable")]:[]),
+              ...(output.ref&&output.treeAvailable===true?[
+                "Tracked files"+(output.treeTruncated===true?" (first 40; inventory truncated)":"")+":",
+                ...(Array.isArray(output.filePaths)&&output.filePaths.length?output.filePaths.slice(0,40).map(path=>"  - "+String(path).slice(0,180)):["  (No tracked file paths returned.)"])
+              ]:output.ref?["File inventory could not be retrieved for this branch."]:[])
+            ];
+            contextEntries.push(details.join("\n"));
+          }
+        }
+        const contextText=contextEntries.join("\n\n---\n\n").slice(0,9000);
+        if(contextText){
+          const contextBubble=addMessage(contextText,"bot");
+          const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
+          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
+          const contextSequence=history.length;
+          history.push({role:"assistant",content:contextText});
+          let contextPersisted=false;
+          if(window.ASTRACloud&&cloudReady&&cloudConversation?.id){
+            try{
+              await window.ASTRACloud.appendMessages(cloudConversation,[
+                {role:"assistant",content:contextText,sequence_no:contextSequence}
+              ]);
+              await refreshCloudArchive();
+              contextPersisted=true;
+            }catch(saveError){
+              console.warn("ASTRA GitHub repository context cloud save failed",saveError);
+            }
+          }
+          if(window.ASTRAMemory){
+            const localSaved=window.ASTRAMemory.saveCurrentMessages(history)===true;
+            contextPersisted=contextPersisted||localSaved;
+          }
+          if(!contextPersisted){
+            const persistenceNotice=document.createElement("p");
+            persistenceNotice.textContent="Repository results are visible now, but ASTRA could not save them to this conversation. Keep this chat open and retry the repository inspection.";
+            persistenceNotice.setAttribute("role","status");
+            card.appendChild(persistenceNotice);
+          }
+        }
+      }
       if(result?.ok&&Array.isArray(result.results)&&typeof window.ASTRA?.downloadBuildArtifact==="function"){
         result.results.forEach(item=>{
           const output=item?.output;
@@ -2818,20 +3675,48 @@
     const typing = addMessage("Connecting to ASTRA…", "bot");
     typing.classList.add("astra-message-loading");
     const activityPanel = document.createElement("div");
-    activityPanel.className = "astra-activity-panel";
+    activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
-    activityPanel.textContent = "Connecting to ASTRA";
+    const workHeading = document.createElement("strong");
+    workHeading.textContent = "ASTRA IS WORKING";
+    const workList = document.createElement("ol");
+    workList.className = "astra-live-work-steps";
+    const workRows = new Map();
+    const addWorkStep = (id, label, state = "active") => {
+      let entry = workRows.get(id);
+      if (!entry) {
+        const row = document.createElement("li");
+        row.dataset.step = id;
+        const name = document.createElement("span");
+        name.textContent = label;
+        const marker = document.createElement("small");
+        row.append(name, marker);
+        workList.appendChild(row);
+        entry = { row, marker };
+        workRows.set(id, entry);
+      }
+      entry.row.dataset.state = state;
+      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      return entry.row;
+    };
+    addWorkStep("understanding", "Understanding your request", "completed");
+    addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
+    activityPanel.append(workHeading, workList);
+    const toolActivityList = document.createElement("div");
+    toolActivityList.className = "astra-live-work-tools";
     typing.appendChild(activityPanel);
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
-      activityPanel.replaceChildren();
+      addWorkStep("context", "Checking conversation context and available tools", "completed");
+      toolActivityList.replaceChildren();
       const heading = document.createElement("strong");
-      heading.textContent = "ACTIVITY";
-      activityPanel.appendChild(heading);
+      heading.textContent = "TOOLS ACTUALLY USED";
+      toolActivityList.appendChild(heading);
       if (!Array.isArray(items) || !items.length) {
         const line = document.createElement("div");
         line.textContent = "No external tools used for this answer.";
         activityPanel.appendChild(line);
+        activityPanel.appendChild(toolActivityList);
         return;
       }
       items.forEach(item => {
@@ -2905,11 +3790,41 @@
           link.textContent = String(source.title || "Source").slice(0, 180) + (source.provider ? " · " + String(source.provider).slice(0, 40) : "");
           row.appendChild(link);
         });
-        activityPanel.appendChild(row);
+        toolActivityList.appendChild(row);
       });
+      activityPanel.appendChild(toolActivityList);
     };
     const setActivityPhase = message => {
-      activityPanel.textContent = message;
+      if (/Generating response/i.test(message)) {
+        addWorkStep("context", "Checking conversation context and available tools", "completed");
+        addWorkStep("response", "Generating ASTRA's response", "active");
+      } else if (/Response received/i.test(message)) {
+        for (const [id, entry] of workRows) {
+          entry.row.dataset.state = "completed";
+          entry.marker.textContent = "DONE";
+        }
+      }
+    };
+    const updateWorkProgress = event => {
+      const action = Array.isArray(event?.details?.actions) ? event.details.actions[0] : null;
+      if (!action?.id) return;
+      const toolNames = {
+        web_search: "Searching the web",
+        github_repo_search: "Searching GitHub repositories",
+        github_repo_details: "Inspecting GitHub repository",
+        gmail_search: "Searching Gmail",
+        calendar_events: "Checking Google Calendar",
+        calculator: "Running calculation",
+        text_analyze: "Analyzing text",
+        npm_package_search: "Searching npm packages",
+        gitlab_project_search: "Searching GitLab projects",
+        arxiv_paper_search: "Searching research papers",
+        huggingface_model_search: "Searching AI models",
+        huggingface_dataset_search: "Searching AI datasets"
+      };
+      const label = toolNames[action.id] || ("Running " + action.id.replaceAll("_", " "));
+      const state = event.status === "started" ? "active" : event.status === "succeeded" ? "completed" : "failed";
+      addWorkStep("tool:" + action.id, label, state);
     };
 
     // These values are also needed by the catch handler. Keep them in the
@@ -2923,25 +3838,83 @@
       let firstTokenMs = null;
       if (isClearImageGenerationRequest(message)) await verifyPrivateImageBackend();
       let data;
-      const plannedChatAction=await requestChatAgentPlan(message);
-      if(plannedChatAction?.handled) data={...plannedChatAction,activity:[]};
-      else {
+      addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
+      let builderHandled = false;
+      if (agentMode === "nova") {
+        if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
+        try {
+          addWorkStep("nova", "Nova coding agent · inspect, plan, edit and verify", "active");
+          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state));
+          builderHandled = true;
+        } catch (novaError) {
+          addWorkStep("nova", "Nova coding task could not complete", "failed");
+          throw novaError;
+        }
+      }
+      if (agentMode !== "nova" && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+        try {
+          addWorkStep("builder", "Preparing your HTML website project", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Website files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your downloadable files", "active");
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your Node.js software project", "active");
+          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          addWorkStep("builder", "Project files ready for your review", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Software Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      }
+      const plannedChatAction=builderHandled || agentMode === "nova" ? null : await requestChatAgentPlan(message);
+      addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
+      if (builderHandled) { /* project proposal is already in data */ }
+      else if(plannedChatAction?.handled) {
+        data={...plannedChatAction,activity:[]};
+        if (plannedChatAction.actionProposal) {
+          addWorkStep("plan", "Preparing an approved action plan", "completed");
+        }
+      } else {
+        addWorkStep("context", "Checking conversation context and available tools", "active");
         data=await askAstra(message,attachmentForSend,partial=>{
         if (!typing.isConnected || !typingContent) return;
         if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
         renderAnswer(typingContent, partial);
         setActivityPhase("Generating response · live stream");
         chat.scrollTop = chat.scrollHeight;
-      },showActivity,activeRequestController.signal);
+      },showActivity,activeRequestController.signal,updateWorkProgress);
       }
       const totalResponseMs = Math.round(performance.now() - requestStartedAt);
       if (Array.isArray(data.activity)) showActivity(data.activity);
       else setActivityPhase("Response received");
       let reply = typeof data.reply === "string" ? data.reply : "";
       if (data.complete === false) {
-        const reason = data.responseLimitReached
-          ? "ASTRA reached its 80,000-character response ceiling."
-          : "ASTRA could not finish all continuation rounds.";
+        const reason = typeof data.streamError === "string" && data.streamError.trim()
+          ? data.streamError.trim()
+          : typeof data.failureReason === "string" && data.failureReason.trim()
+            ? data.failureReason.trim()
+            : data.responseLimitReached
+              ? "ASTRA reached its 80,000-character response ceiling."
+              : "ASTRA could not finish all continuation rounds.";
         reply += "\n\n⚠️ RESPONSE INCOMPLETE — " + reason + " The text above is preserved; ask ASTRA to continue from the last point.";
       }
       let completedQueueAsset = null;
@@ -3022,7 +3995,12 @@
       typing.remove();
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
-      if(data.actionProposal) renderChatActionProposal(answerBubble,data.actionProposal);
+      if(data.actionProposal) {
+        const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
+        data.actionProposal.message=String(message||"").slice(0,8000);
+        saveAstraActionProposal(actionProposalId,data.actionProposal);
+        renderChatActionProposal(answerBubble,data.actionProposal,actionProposalId);
+      }
       if (data.projectArtifact && Array.isArray(data.projectArtifact.files)) {
         const archiveId = projectArchiveId(cloudConversation?.id || currentConversationKey(), history.length);
         const saved = saveAstraProjectArchive(archiveId, {
@@ -3035,7 +4013,12 @@
             approvalToken: data.buildProposal.approvalToken || null,
             expiresAt: Date.now() + Math.max(0, Number(data.buildProposal.expiresInSeconds || 0)) * 1000
           } : null,
-          savedBuild: null
+          executionProposal: data.executionProposal ? {
+            target: data.executionProposal.target,
+            requiresExplicitApproval: data.executionProposal.requiresExplicitApproval
+          } : null,
+          savedBuild: null,
+          savedExecution: null
         });
         if (!saved && status) status.textContent = "PROJECT READY · LOCAL ARCHIVE FULL · DOWNLOAD NOW";
         renderProjectArtifactPanel(answerBubble, data, archiveId);
@@ -3303,6 +4286,7 @@
       const button = event.target.closest("button[data-prompt]");
 
       if (button) {
+        if (button.dataset.agentMode) setAgentMode(button.dataset.agentMode);
         send(button.dataset.prompt);
       }
     });

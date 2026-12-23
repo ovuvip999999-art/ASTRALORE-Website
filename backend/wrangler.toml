@@ -11,6 +11,8 @@ SUPABASE_URL = "https://zsmryvlnhjsrneuppsle.supabase.co"
 SUPABASE_ANON_KEY = "sb_publishable_m0h-9tkb8Y-lABu34mZJbQ_5MA1wEx8"
 ASTRA_CREATIVE_ENABLED = "false"
 ASTRA_VIDEO_ENABLED = "false"
+ASTRA_EXECUTION_QUEUE_ENABLED = "false"
+ASTRA_EXECUTION_RUNNER_READY = "false"
 
 # Isolated preview Worker. Deliberately no Supabase variables or production secrets.
 # Deploy with: wrangler deploy --env preview
@@ -30,6 +32,15 @@ SUPABASE_ANON_KEY = "sb_publishable_7QxF_6stO4EcHcqYrKAHPg_hlKOA87p"
 ASTRA_CREATIVE_ENABLED = "false"
 ASTRA_VIDEO_ENABLED = "false"
 ASTRA_MODEL_ASSISTED_TOOL_PLANNING = "false"
+ASTRA_EXECUTION_QUEUE_ENABLED = "false"
+ASTRA_EXECUTION_RUNNER_READY = "false"
 
 [env.preview.triggers]
 crons = ["*/1 * * * *"]
+
+
+# NOVA ACS-011 persistent state — preview environment only.
+[[env.preview.d1_databases]]
+binding = "NOVA_DB"
+database_name = "astra-nova-acs011-preview"
+database_id = "0be76c13-3e14-45a1-a964-e01f47223646"

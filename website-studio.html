@@ -15,6 +15,7 @@
     <a class="brand" href="index.html"><span class="mark">✦</span> ASTRALORE <span class="muted">/ ASTRA STUDIO</span></a>
     <div class="actions">
       <span id="status" class="status" role="status">Local workspace</span>
+      <a class="quiet" href="software-builder.html">Software Builder ↗</a>
       <button id="new-file" class="quiet">＋ New file</button>
       <button id="download" class="quiet">↓ Export ZIP</button>
       <button id="import-zip-button" class="quiet">↑ Import ZIP</button>
@@ -32,7 +33,7 @@
       <button id="delete-project" class="quiet full">Delete selected project</button>
       <button id="check-project" class="quiet full">Run static checks</button>
       <div id="project-checks" class="project-checks hint" role="status" aria-live="polite">Static checks inspect files without executing them.</div>
-      <div class="ai-box"><div class="eyebrow">BUILD WITH ASTRA</div><textarea id="astra-prompt" rows="5" maxlength="300" placeholder="Describe the website you want…"></textarea><button id="ask-astra" class="primary full">Generate website</button><p id="astra-result" class="hint" role="status">ASTRA can generate a starter project. Review generated code before previewing.</p></div>
+      <div class="ai-box"><div class="eyebrow">BUILD WITH ASTRA</div><textarea id="astra-prompt" rows="5" maxlength="2000" placeholder="Describe the website, pages, features, and design you want…"></textarea><button id="ask-astra" class="primary full">Generate &amp; validate</button><p id="astra-result" class="hint" role="status">ASTRA plans the project, generates multiple files, and validates them without executing code on the server. Review the files, then run the sandboxed browser preview.</p></div>
       <div class="section-heading">FILES <span id="file-count">3</span></div>
       <nav id="file-list" aria-label="Project files"></nav>
       <p class="hint">Projects autosave on this device. Use Cloud Save to sync across devices after the database migration is applied.</p>

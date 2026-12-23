@@ -181,7 +181,9 @@ export function createAgentActionRegistry({ timeoutMs = 20000 } = {}) {
     } catch (error) {
       const code = typeof error?.code === "string" && /^[A-Z0-9_]{2,64}$/.test(error.code) ? error.code : "AGENT_ACTION_FAILED";
       const httpStatus = Number.isInteger(error?.httpStatus) && error.httpStatus >= 400 && error.httpStatus <= 599 ? error.httpStatus : null;
-      return { ok: false, error: "Agent action failed or timed out.", diagnostic: { code, ...(httpStatus ? { httpStatus } : {}) } };
+      const provider = error?.githubDiagnostics && typeof error.githubDiagnostics === "object" ? error.githubDiagnostics : null;
+      const safeProvider = provider ? Object.fromEntries(["endpoint","resourcePath","requestedRef","contentType","responseHost","server","via","cfRay","xCache","xServedBy","bodyType","message","htmlTitle","htmlText","requestId","upstreamRequestId","rateLimitResource","rateLimitLimit","rateLimitRemaining","rateLimitReset","retryAfter","ssoRequired"].filter(key => (typeof provider[key] === "string" && provider[key].length > 0) || typeof provider[key] === "boolean").map(key => [key, typeof provider[key] === "string" ? provider[key].slice(0, 180) : provider[key]])) : null;
+      return { ok: false, error: "Agent action failed or timed out.", diagnostic: { code, ...(httpStatus ? { httpStatus } : {}), ...(safeProvider && Object.keys(safeProvider).length ? { provider: safeProvider } : {}) } };
     } finally {
       if (timeoutId !== undefined) clearTimeout(timeoutId);
     }
@@ -351,7 +353,8 @@ export async function executeAgentPlan(plan, registry, {
   userId = null,
   intent = "connected_app",
   workflow = "connected_app",
-  agentRoles = ["integration"]
+  agentRoles = ["integration"],
+  onStep = null
 } = {}) {
   const validated = validateAgentPlan(plan, registry);
   if (!validated.ok) return validated;
@@ -388,6 +391,9 @@ export async function executeAgentPlan(plan, registry, {
     }
 
     const actionInfo = registry.describe().find(action => action.id === step.action);
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, action: step.action, appId: actionInfo?.appId || null, status: "started" }); } catch {}
+    }
     const permissions = typeof permissionsForAction === "function"
       ? permissionsForAction(step.action)
       : [];
@@ -417,6 +423,9 @@ export async function executeAgentPlan(plan, registry, {
         })
     });
     results[index].stepIndex = index;
+    if (typeof onStep === "function") {
+      try { await onStep({ stepIndex: index, totalSteps: validated.steps.length, action: step.action, appId: actionInfo?.appId || null, status: result.ok ? "succeeded" : "failed" }); } catch {}
+    }
     if (!result.ok) break;
   }
   return {

@@ -1,0 +1,24 @@
+name: NOVA ACS-011 preview tests
+
+on:
+  push:
+    branches:
+      - feature/astra-nova-acs011-preview
+    paths:
+      - "backend/nova-acs011.js"
+      - "backend/nova-acs011.test.mjs"
+      - ".github/workflows/nova-acs011-test.yml"
+  pull_request:
+    paths:
+      - "backend/nova-acs011.js"
+      - "backend/nova-acs011.test.mjs"
+
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test backend/nova-acs011.test.mjs

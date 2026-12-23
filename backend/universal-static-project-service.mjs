@@ -1,54 +1,110 @@
+import { extractFirstJsonObject } from "./json-extraction.mjs";
 import { createUniversalCreationPipeline } from "./universal-creation-pipeline.mjs";
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
+import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
+import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 
 function parseModelJson(value) {
-  const raw = typeof value === "string" ? value : "";
-  const start = raw.indexOf("{");
-  const end = raw.lastIndexOf("}");
-  if (start < 0 || end <= start) throw new Error("The project planner did not return a structured plan.");
-  return JSON.parse(raw.slice(start, end + 1));
+  const parsed = extractFirstJsonObject(typeof value === "string" ? value : "");
+  if (!parsed) throw new Error("The project planner did not return a complete valid JSON plan.");
+  return parsed;
 }
 
 /**
- * Executes only a static-source project workflow. Connected tools are
- * discovered dynamically but only read-only tools with explicit grants are
- * exposed to the planner. No generated code is executed.
+ * Standalone static project creation. This path deliberately has no connected
+ * app registry, plugin permissions, GitHub access, or external tool discovery.
+ * It generates, stages, and validates source files only; generated code is
+ * never executed by the Worker.
  */
 export async function createStaticProjectArtifact({
-  request, context = {}, registry, permissionsForTool = () => [],
-  generatePlan, timeoutMs = 45000
+  request, context = {}, generatePlan, timeoutMs = 45000, planTimeoutMs = 600000
 } = {}) {
-  if (!registry || typeof registry.describe !== "function" ||
-      typeof registry.validate !== "function" || typeof registry.execute !== "function") {
-    throw new TypeError("A connected ASTRA tool registry is required.");
-  }
   if (typeof generatePlan !== "function") throw new TypeError("A project planning provider is required.");
-  const catalog = registry.describe().filter(tool => tool.sideEffect !== true &&
-    tool.permissions.every(permission => permissionsForTool(tool.id).includes(permission)));
-  const toolAdapters = new Map(catalog.map(tool => [tool.id, tool]));
   const runner = createRestrictedStaticProjectRunner();
   let staged = null;
+  let buildPassed = false;
+  let testPassed = false;
+  let designReview = null;
+  let functionalityReview = null;
   const pipeline = createUniversalCreationPipeline({
-    discoverTools: async () => catalog.map(tool => ({
-      id: tool.id, name: tool.name, description: tool.description,
-      sideEffect: false,
-      execute: async (input) => {
-        const validation = registry.validate(tool.id, input);
-        if (!validation.ok) throw new Error("A discovered read-only tool rejected its input.");
-        const result = await registry.execute(tool.id, validation.input, {
-          permissions: permissionsForTool(tool.id), approved: false,
-          userId: context.userId, requestId: context.requestId
-        });
-        if (!result.ok) throw new Error(result.error || "Read-only tool failed.");
-        return result.output;
+    discoverTools: async () => [],
+    planProject: async ({ request: userRequest }) => {
+      const fileContract = [
+        "STATIC WEBSITE FILE-SAFETY CONTRACT:",
+        "- Generate HTML, CSS, and JavaScript as separate local files.",
+        "- Never put executable JavaScript inside HTML script tags; put it in a local app.js file.",
+        "- Link local JavaScript with <script src=\"app.js\" defer></script> and local CSS with <link rel=\"stylesheet\" href=\"styles.css\">.",
+        "- Implement interactions in app.js with addEventListener; never use inline onclick/onchange/on* attributes.",
+        "- Do not load executable scripts from remote URLs, CDNs, or third-party hosts.",
+        "- Do not use javascript: URLs, eval, or dynamic code execution.",
+        "- Do not use inline script blocks. Static HTML may contain ordinary markup and non-executable content.",
+        "- Keep the exact user-requested behavior; if it is interactive, use the separate local app.js file.",
+        "- Return exactly one write_files step, one build step, and one test step; no connected tools."
+      ].join("\n");
+      let lastSafetyError = "";
+      let lastDesignFeedback = "";
+      let lastFunctionalityFeedback = "";
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const plannerRequest = [
+          userRequest,
+          fileContract,
+          lastSafetyError ? "REPAIR REQUIRED: Your previous files failed ASTRA static safety validation: " + lastSafetyError + ". Regenerate all files to satisfy the file contract." : "",
+          lastDesignFeedback ? "VISUAL DESIGN REPAIR REQUIRED: " + lastDesignFeedback + " Regenerate all project files with a stronger visual system while preserving functionality and safety." : "",
+          "FUNCTIONAL APPLICATION CONTRACT: Treat every requested interaction as a required working feature, not decorative UI. Every visible button, link-like action, form, search box, filter, tab, and chart control must have a real event handler and a meaningful outcome. For CRUD, implement add, edit, and delete against the same in-memory data collection; re-render the table after every mutation; update totals, averages, and charts from the current data rather than hardcoded sample values. Search and filters must operate on the current collection. Use semantic forms and labels, validate user input, handle empty states, and provide visible success/error feedback. Never use placeholder alerts, dead buttons, TODOs, fake modal claims, or controls that do nothing. Include realistic sample data but compute all displayed totals from the data. The generated source is not executed during static validation, so do not claim runtime testing; still implement complete behavior in local JavaScript.",
+          lastFunctionalityFeedback ? "FUNCTIONALITY REPAIR REQUIRED: " + lastFunctionalityFeedback + " Regenerate the project source and ensure every requested behavior is implemented, not merely described." : ""
+        ].filter(Boolean).join("\n\n");
+        const response = await generatePlan({ request: plannerRequest, tools: [] });
+        let plan;
+        let steps;
+        try {
+          plan = parseModelJson(response);
+          steps = Array.isArray(plan.steps) ? plan.steps : [];
+          const kinds = steps.map(item => item?.kind);
+          if (steps.some(item => item?.kind === "tool") ||
+              kinds.filter(kind => kind === "write_files").length !== 1 ||
+              kinds.filter(kind => kind === "build").length !== 1 ||
+              kinds.filter(kind => kind === "test").length !== 1) {
+            throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+          }
+        } catch (error) {
+          lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
+            String(error?.message || error).slice(0, 220);
+          if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after one automatic manifest repair: " + lastSafetyError);
+          continue;
+        }
+        try {
+          const writeStep = steps.find(item => item?.kind === "write_files");
+          runner.stage({ files: writeStep.files });
+          const review = auditStaticProjectDesign(writeStep.files);
+          designReview = review;
+          if (!review.ok) {
+            lastDesignFeedback = review.feedback;
+            if (attempt === 1) {
+              const error = new Error("ASTRA could not produce a visually complete static project after automatic design repair: " + review.feedback);
+              error.code = "STATIC_PROJECT_DESIGN_QUALITY_FAILED";
+              throw error;
+            }
+            continue;
+          }
+          const functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
+          functionalityReview = functionality;
+          if (!functionality.ok) {
+            lastFunctionalityFeedback = functionality.feedback;
+            if (attempt === 1) {
+              const error = new Error("ASTRA could not produce a functionally complete static project after automatic repair: " + functionality.feedback);
+              error.code = "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED";
+              throw error;
+            }
+            continue;
+          }
+          return plan;
+        } catch (error) {
+          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED") throw error;
+          lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
+          if (attempt === 1) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
+        }
       }
-    })),
-    planProject: async ({ request: userRequest, tools }) => {
-      const response = await generatePlan({
-        request: userRequest,
-        tools: tools.map(({ id, name, description }) => ({ id, name, description }))
-      });
-      return parseModelJson(response);
+      throw new Error("ASTRA could not produce a valid static project.");
     },
     createWorkspace: async () => ({
       files: [],
@@ -59,18 +115,23 @@ export async function createStaticProjectArtifact({
     }),
     buildProject: async ({ workspace }) => {
       staged = runner.stage({ files: workspace.files });
+      buildPassed = true;
       return { ok: true, mode: staged.mode, fileCount: staged.summary.fileCount };
     },
     testProject: async ({ workspace }) => {
       if (!staged || staged.files.length !== workspace.files.length) throw new Error("Static staging verification failed.");
+      testPassed = true;
       return { ok: true, checks: ["manifest-limits", "file-types", "html-safety", "local-references"], warnings: staged.warnings.length };
     },
     verifyProject: async ({ workspace, results }) => ({
-      ok: Boolean(staged && workspace.files.length > 0 && results.some(item => item?.ok === true)),
+      ok: Boolean(staged && workspace.files.length > 0 &&
+        staged.files.length === workspace.files.length && buildPassed && testPassed &&
+        results.some(item => item?.checks?.includes("manifest-limits"))),
       artifactReady: Boolean(staged),
       fileCount: workspace.files.length
     }),
-    timeoutMs
+    timeoutMs,
+    planTimeoutMs
   });
   const result = await pipeline.run(request, context);
   if (!result.ok) return result;
@@ -87,6 +148,8 @@ export async function createStaticProjectArtifact({
       warnings: staged.warnings
     },
     trace: result.trace,
-    verification: result.verification
+    verification: result.verification,
+    qualityReview: designReview,
+    functionalityReview
   };
 }

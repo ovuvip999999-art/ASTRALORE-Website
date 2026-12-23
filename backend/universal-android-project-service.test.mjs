@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, normalizeAndroidTestResourceReferences, normalizeAndroidNavigationIdReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
+import { createAndroidProjectProposal, validateAndroidProjectFiles, normalizeAndroidGenerationPaths, normalizeAndroidKotlinPackages, formatAndroidKotlinDeclarationInventory, formatAndroidViewIdInventory, normalizeAndroidTestResourceReferences, normalizeAndroidNavigationIdReferences, normalizeAndroidLauncherIconReferences, MAX_ANDROID_GENERATION_FILES } from "./universal-android-project-service.mjs";
 
 function validFiles() {
   return [
@@ -192,4 +192,17 @@ test("formats declared Android view IDs from already generated XML resources", (
   assert.match(inventory, /R\.id\.tv_total_workouts/);
   assert.match(inventory, /R\.id\.nav_dashboard/);
   assert.doesNotMatch(inventory, /ignored/);
+});
+
+
+test("repairs a missing default launcher mipmap reference with a local vector drawable", () => {
+  const files = validFiles();
+  files[3].content = files[3].content.replace("<application ", '<application android:icon="@mipmap/ic_launcher" ');
+  const normalized = normalizeAndroidLauncherIconReferences(files);
+  const manifest = normalized.find(file => file.path === "app/src/main/AndroidManifest.xml");
+  const icon = normalized.find(file => file.path === "app/src/main/res/drawable/ic_launcher.xml");
+  assert.match(manifest.content, /@drawable\/ic_launcher/);
+  assert.ok(icon);
+  assert.match(icon.content, /<vector/);
+  assert.equal(validateAndroidProjectFiles(normalized).fileCount, 8);
 });

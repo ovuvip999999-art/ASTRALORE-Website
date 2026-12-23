@@ -145,9 +145,40 @@
     if(!window.ASTRASupabase?.auth||!apiUrl)throw new Error("Sign in and connect to ASTRA before executing actions.");
     const {data,error}=await window.ASTRASupabase.auth.getSession();
     if(error||!data.session?.access_token)throw new Error("Your ASTRA session has expired. Sign in again.");
-    const response=await fetch(apiUrl.replace(/\/+$/,"")+"/agent/execute",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({plan:input.plan,approvals:approval.approvals})});
-    const result=await response.json().catch(()=>({}));
-    if(!response.ok)throw new Error(result.error||"ASTRA could not execute the approved plan.");
-    return result;
+    const apiBase = apiUrl.replace(/\/+$/, "");
+    const startedAt = Date.now() - 3000;
+    const seen = new Set();
+    let pollBusy = false;
+    const publishProgress = async () => {
+      if (pollBusy || typeof input.onProgress !== "function") return;
+      pollBusy = true;
+      try {
+        const feed = await fetch(apiBase + "/operations/events?limit=30", {
+          headers: { "Authorization": "Bearer " + data.session.access_token, "Accept": "application/json" },
+          cache: "no-store"
+        });
+        if (!feed.ok) return;
+        const payload = await feed.json().catch(() => ({}));
+        for (const event of (Array.isArray(payload.events) ? payload.events : []).reverse()) {
+          const createdAt = Date.parse(event.createdAt || "");
+          if (!event.id || seen.has(event.id) || !Number.isFinite(createdAt) || createdAt < startedAt) continue;
+          if (event.component !== "agent_runtime" || !["agent_plan_started","agent_plan_completed","agent_plan_failed"].includes(event.eventType)) continue;
+          seen.add(event.id);
+          try { input.onProgress(event); } catch {}
+        }
+      } catch {} finally { pollBusy = false; }
+    };
+    await publishProgress();
+    const progressTimer = typeof window.setInterval === "function" ? window.setInterval(publishProgress, 1200) : null;
+    try {
+      const response=await fetch(apiBase+"/agent/execute",{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+data.session.access_token},body:JSON.stringify({plan:input.plan,approvals:approval.approvals,message:typeof input.message==="string"?input.message.slice(0,8000):""})});
+      const result=await response.json().catch(()=>({}));
+      await publishProgress();
+      if(!response.ok)throw new Error(result.error||"ASTRA could not execute the approved plan.");
+      return result;
+    } finally {
+      if (progressTimer !== null) window.clearInterval(progressTimer);
+      await publishProgress();
+    }
   };
 })();

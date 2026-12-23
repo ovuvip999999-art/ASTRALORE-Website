@@ -1,0 +1,7 @@
+{
+  "defaultAction": "SCMP_ACT_ERRNO",
+  "architectures": ["SCMP_ARCH_X86_64", "SCMP_ARCH_AARCH64"],
+  "syscalls": [
+    { "names": ["read", "write", "readv", "writev", "close", "fstat", "newfstatat", "stat", "lstat", "open", "openat", "access", "faccessat", "lseek", "mmap", "mprotect", "munmap", "brk", "rt_sigaction", "rt_sigprocmask", "rt_sigreturn", "ioctl", "pread64", "pwrite64", "readlink", "readlinkat", "getcwd", "chdir", "fchdir", "getpid", "getppid", "getuid", "geteuid", "getgid", "getegid", "getrandom", "clock_gettime", "clock_nanosleep", "nanosleep", "futex", "sched_yield", "sched_getaffinity", "set_tid_address", "set_robust_list", "rseq", "arch_prctl", "prlimit64", "getrlimit", "setrlimit", "uname", "sysinfo", "getdents64", "dup", "dup2", "dup3", "fcntl", "pipe", "pipe2", "poll", "ppoll", "epoll_create1", "epoll_ctl", "epoll_wait", "eventfd2", "socket", "socketpair", "connect", "bind", "listen", "accept4", "getsockname", "getpeername", "sendto", "recvfrom", "sendmsg", "recvmsg", "shutdown", "getsockopt", "setsockopt", "clone", "clone3", "fork", "vfork", "execve", "execveat", "wait4", "waitid", "kill", "tgkill", "exit", "exit_group", "prctl", "setuid", "setgid", "setgroups", "umask", "gettimeofday", "times", "ftruncate", "fsync", "fdatasync", "rename", "renameat", "unlink", "unlinkat", "mkdir", "mkdirat", "rmdir", "chmod", "fchmod", "chown", "fchown", "utimensat", "fallocate", "memfd_create", "statx", "madvise", "mincore", "mlock", "munlock", "mremap", "getdents", "fcntl64", "waitpid"], "action": "SCMP_ACT_ALLOW" }
+  ]
+}
