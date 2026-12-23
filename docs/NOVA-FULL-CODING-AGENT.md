@@ -88,3 +88,25 @@ The model never supplies shell commands, runner credentials, user identity, perm
 10. Capacity and reliability evidence for the intended public workload before enabling public execution.
 
 No individual foundation PR should claim these gates are complete until the full end-to-end product has passed them.
+
+
+## First ASTRA integration slice (PR #226)
+
+The first end-to-end integration is being developed on the preview branch:
+
+- ASTRA's existing AI page has a unified mode switch: ASTRA general agent / Nova coding agent.
+- Nova workspace creation and coding requests are authenticated Worker routes under `/agent/nova/*`.
+- Workspace source and checkpoints are stored in `astra_nova_workspaces` and `astra_nova_workspace_checkpoints`, scoped to the verified Supabase user.
+- Writes use a revision compare-and-swap. Checkpoint retention is capped at 20 per workspace.
+- Nova uses the configured ASTRA model router for structured plans, patches and failure diagnoses.
+- Build and test checks are submitted to ASTRA's existing isolated execution queue. The first integrated runner lane is Node 22, offline, dependency-free, and uses the existing gVisor/RunR infrastructure.
+- On failed verification, Nova attempts bounded repair; if it cannot verify the result, it restores the checkpoint.
+- Verified files are returned to the existing project artifact panel. Nova does not push, commit, merge or deploy.
+
+### Preview activation gates
+
+The migration `backend/migrations/20261223_astra_nova_workspaces.sql` is part of the code review and must be explicitly applied to the DEV Supabase project before live workspace requests can succeed. It has not been applied automatically.
+
+The existing isolated execution queue must also be configured and marked ready. If it is unavailable, Nova refuses to represent code as tested and rolls back unverified edits.
+
+This slice is not yet a universal multi-language coding platform. Expanding supported toolchains, persistent repository indexing, richer file navigation, streaming task events and public multi-tenant capacity proof remain subsequent engineering work.

@@ -999,6 +999,71 @@
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
+  let agentMode = "astra";
+  let novaWorkspaceId = null;
+  let novaWorkspaceOwnerId = null;
+  const agentModeToggle = document.getElementById("astraAgentModeToggle");
+  function setAgentMode(mode) {
+    agentMode = mode === "nova" ? "nova" : "astra";
+    if (agentModeToggle) {
+      agentModeToggle.textContent = agentMode === "nova" ? "NOVA · CODING AGENT" : "ASTRA · GENERAL AGENT";
+      agentModeToggle.setAttribute("aria-pressed", agentMode === "nova" ? "true" : "false");
+    }
+    if (input) input.placeholder = agentMode === "nova"
+      ? "Describe the software task Nova should build, edit or debug…"
+      : "Message ASTRA...";
+    if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
+  }
+  if (agentModeToggle) agentModeToggle.addEventListener("click", () => {
+    if (busy) return;
+    setAgentMode(agentMode === "nova" ? "astra" : "nova");
+  });
+  async function askNova(task, onStage) {
+    const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
+    const token = sessionResult?.data?.session?.access_token;
+    if (!token) throw new Error("Sign in to use Nova's coding workspace.");
+    const userResult = await window.ASTRASupabase.auth.getUser();
+    const userId = userResult?.data?.user?.id;
+    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova coding tasks are limited to 8,000 characters.");
+    if (!userId) throw new Error("Your ASTRA account could not be verified.");
+    if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
+    const storageKey = "astralore.nova.workspace.v1." + userId;
+    try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
+    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (!novaWorkspaceId) {
+      onStage?.("Creating your private Nova workspace", "active");
+      const created = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
+        method: "POST", headers, body: JSON.stringify({ name: "Nova coding workspace" }),
+        signal: activeRequestController?.signal
+      });
+      const createdData = await created.json().catch(() => ({}));
+      if (!created.ok || !createdData.workspace?.workspaceId) throw new Error(createdData.error || "Nova could not create your private workspace.");
+      novaWorkspaceId = createdData.workspace.workspaceId;
+      try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
+    }
+    onStage?.("Inspecting repository workspace and planning the change", "active");
+    const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
+      method: "POST", headers,
+      body: JSON.stringify({ task, workspaceId: novaWorkspaceId }),
+      signal: activeRequestController?.signal
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || "Nova coding request failed.");
+    for (const item of Array.isArray(data.trace) ? data.trace : []) {
+      const labels = {
+        inspect: "Inspecting project files",
+        plan: "Planning the engineering task",
+        checkpoint: "Creating a rollback checkpoint",
+        edit: "Applying multi-file changes",
+        verify: "Running isolated build and test checks",
+        diagnose: "Diagnosing verification failures",
+        rollback: "Restoring the last safe checkpoint"
+      };
+      onStage?.(labels[item.stage] || "Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+    }
+    onStage?.(data.ok ? "Verified project changes are ready" : "Nova could not verify the project", data.ok ? "completed" : "failed");
+    return data;
+  }
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
     if (cloudInitPromise) return cloudInitPromise;
@@ -3775,7 +3840,18 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+      if (agentMode === "nova") {
+        if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
+        try {
+          addWorkStep("nova", "Nova coding agent · inspect, plan, edit and verify", "active");
+          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state));
+          builderHandled = true;
+        } catch (novaError) {
+          addWorkStep("nova", "Nova coding task could not complete", "failed");
+          throw novaError;
+        }
+      }
+      if (agentMode !== "nova" && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your HTML website project", "active");
           data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
@@ -3786,7 +3862,7 @@
           throw builderError;
         }
       }
-      if (!builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
           !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your downloadable files", "active");
@@ -3798,7 +3874,7 @@
           throw builderError;
         }
       }
-      if (!builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
+      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your Node.js software project", "active");
           data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
@@ -3809,7 +3885,7 @@
           throw builderError;
         }
       }
-      const plannedChatAction=builderHandled ? null : await requestChatAgentPlan(message);
+      const plannedChatAction=builderHandled || agentMode === "nova" ? null : await requestChatAgentPlan(message);
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
       if (builderHandled) { /* project proposal is already in data */ }
       else if(plannedChatAction?.handled) {
@@ -4210,6 +4286,7 @@
       const button = event.target.closest("button[data-prompt]");
 
       if (button) {
+        if (button.dataset.agentMode) setAgentMode(button.dataset.agentMode);
         send(button.dataset.prompt);
       }
     });
