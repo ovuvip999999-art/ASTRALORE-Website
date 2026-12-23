@@ -1020,6 +1020,17 @@
     return (softwareTarget && changeIntent) || explicitProjectBuild;
   }
 
+  // Standalone HTML source files do not need a repository build runner.
+  // Generate and validate their source through the static-project lane instead.
+  function isStandaloneHtmlFileRequest(message) {
+    const value = String(message || "").trim();
+    const asksToCreate = /\\b(?:create|make|generate|write|build)\\b/i.test(value);
+    const asksForHtmlFile = /\\b(?:html|htm)\\s+(?:file|page|document)\\b/i.test(value) ||
+      /\\b(?:file|page|document)\\s+(?:in|using|with)\\s+html\\b/i.test(value);
+    const repositoryTask = /\\b(?:repository|repo|codebase|workspace|pull request|branch)\\b/i.test(value);
+    return asksToCreate && asksForHtmlFile && !repositoryTask;
+  }
+
   // The selected agent owns the complete conversation turn. Do not silently
   // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
   async function askNova(task, onStage, options = {}) {
@@ -3842,7 +3853,7 @@
     activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
     const workHeading = document.createElement("strong");
-    workHeading.textContent = "ASTRA IS WORKING";
+    workHeading.textContent = "NOVA IS WORKING";
     const workList = document.createElement("ol");
     workList.className = "astra-live-work-steps";
     const workRows = new Map();
@@ -3861,12 +3872,17 @@
       }
       entry.row.dataset.state = state;
       entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      if (chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180) {
+        requestAnimationFrame(() => chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" }));
+      }
       return entry.row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
     activityPanel.append(workHeading, workList);
-    typing.appendChild(activityPanel);
+    // Keep progress independent from the transient typing bubble so it paints and
+    // updates throughout the request, even while the assistant bubble is replaced.
+    chat.appendChild(activityPanel);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
     // Tool payload details stay internal; the chat shows real Nova work stages.
@@ -4006,7 +4022,18 @@
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
       const useNova = true; // Single-pipeline invariant: never fall back to the retired ASTRA assistant.
-      if (useNova) {
+      const standaloneHtmlRequest = isStandaloneHtmlFileRequest(message);
+      if (standaloneHtmlRequest) {
+        try {
+          addWorkStep("builder", "Preparing your standalone HTML file", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), "files");
+          addWorkStep("builder", "HTML source generated and structurally validated", "completed");
+          builderHandled = true;
+        } catch (htmlError) {
+          addWorkStep("builder", "HTML file creation could not complete", "failed");
+          throw htmlError;
+        }
+      } else if (useNova) {
         workHeading.textContent = "NOVA IS WORKING";
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
@@ -4180,9 +4207,9 @@
         status.setAttribute("aria-label", status.title);
       }
 
-      const completedTimeline = activityPanel.cloneNode(true);
+      const completedTimeline = activityPanel;
       completedTimeline.classList.remove("astra-live-work-panel");
-      completedTimeline.classList.add("astra-task-timeline");
+      completedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-complete");
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
       typing.remove();
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
@@ -4274,6 +4301,10 @@
     } catch (error) {
       if (error?.name === "AbortError") {
         typing.remove();
+        activityPanel.classList.remove("astra-live-work-panel");
+        activityPanel.classList.add("astra-task-timeline", "astra-task-timeline-failed");
+        workHeading.textContent = "NOVA TASK STOPPED";
+        addWorkStep("stopped", "Request cancelled", "failed");
         if (status) status.textContent = "RESPONSE STOPPED";
         return;
       }
@@ -4281,9 +4312,9 @@
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
-      const failedTimeline = activityPanel.cloneNode(true);
+      const failedTimeline = activityPanel;
       failedTimeline.classList.remove("astra-live-work-panel");
-      failedTimeline.classList.add("astra-task-timeline");
+      failedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-failed");
       typing.remove();
       const visibleError = queueAssistantPersisted
         ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
