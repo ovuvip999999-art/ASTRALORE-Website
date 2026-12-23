@@ -93,7 +93,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   if (requested.average) check("calculation-operation", "Average is computed from record values",
     /\.(?:reduce|map)\s*\(/.test(js) &&
     /\b(?:average|avg|mean)[\w$]*/i.test(html + js) &&
-    /\b(?:marks?|scores?)[\\w$]*/i.test(html + js));
+    /\b(?:marks?|scores?)[\w$]*/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
     /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
   if (requested.chart) {

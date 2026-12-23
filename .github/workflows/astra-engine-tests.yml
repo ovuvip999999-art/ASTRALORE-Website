@@ -14,6 +14,7 @@ on:
       - feature/astra-isolated-runner-preview
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
+      - feature/nova-unified-assistant
       - feature/astra-runr-tenant-provisioning-preview
       - feature/nova-full-coding-agent-core
       - fix/static-project-functionality-recovery
@@ -22,6 +23,7 @@ on:
       - feature/astra-full-agent-workspace-v2
       - feature/astra-agent-first-ui
       - feature/nova-coding-loop-v1
+      - feature/nova-public-inference-fair-use
   pull_request:
     branches:
       - feature/astra-core-ai-memory
