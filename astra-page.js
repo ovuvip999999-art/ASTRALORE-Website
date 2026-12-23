@@ -4180,9 +4180,13 @@
         status.setAttribute("aria-label", status.title);
       }
 
-      typing.remove();
+      const completedTimeline = activityPanel.cloneNode(true);
+      completedTimeline.classList.remove("astra-live-work-panel");
+      completedTimeline.classList.add("astra-task-timeline");
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
+      typing.remove();
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
+      answerBubble.appendChild(completedTimeline);
       if(data.actionProposal) {
         const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
         data.actionProposal.message=String(message||"").slice(0,8000);
@@ -4277,11 +4281,15 @@
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
+      const failedTimeline = activityPanel.cloneNode(true);
+      failedTimeline.classList.remove("astra-live-work-panel");
+      failedTimeline.classList.add("astra-task-timeline");
       typing.remove();
       const visibleError = queueAssistantPersisted
         ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
         : (error.message || "Connection interrupted. Please try again.");
       const errorBubble = addMessage(visibleError, "bot");
+      errorBubble.appendChild(failedTimeline);
       errorBubble.dataset.astraLogId = errorLogId;
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
