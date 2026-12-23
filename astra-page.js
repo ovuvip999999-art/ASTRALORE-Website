@@ -3681,8 +3681,14 @@
     }
 
     currentActivityItems = [];
-    const typing = addMessage("Connecting to ASTRA…", "bot");
+    const typing = addMessage("", "bot");
     typing.classList.add("astra-message-loading");
+    const thinkingDots = document.createElement("span");
+    thinkingDots.className = "astra-thinking-dots";
+    thinkingDots.setAttribute("role", "status");
+    thinkingDots.setAttribute("aria-label", "ASTRA is responding");
+    thinkingDots.innerHTML = "<span></span><span></span><span></span>";
+    typing.appendChild(thinkingDots);
     const activityPanel = document.createElement("div");
     activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
@@ -3713,7 +3719,7 @@
     activityPanel.append(workHeading, workList);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
-    typing.appendChild(activityPanel);
+    // Detailed activity stays internal; the conversation shows only the compact animated dots.
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
       addWorkStep("context", "Checking conversation context and available tools", "completed");
@@ -4627,20 +4633,18 @@
     }
   });
 
-  // Persistent three-way appearance preference.
+  // Two clear appearance modes: Light and Dark (legacy "black" maps to Dark).
   const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
+    const selected = theme === "light" ? "light" : "dark";
     document.body.dataset.theme = selected;
     themeOptions.forEach(option => {
       const active = option.dataset.themeChoice === selected;
       option.setAttribute("aria-pressed", active ? "true" : "false");
       option.classList.toggle("is-active", active);
     });
-    if (themeColorMeta) {
-      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
-    }
+    if (themeColorMeta) themeColorMeta.setAttribute("content", selected === "light" ? "#f6f6f6" : "#171717");
     try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
   }
   let initialTheme = "dark";
