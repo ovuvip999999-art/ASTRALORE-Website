@@ -2,9 +2,9 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { normalizeExecutionDiagnostics, EXECUTION_DIAGNOSTIC_LIMITS } from "./execution-diagnostics.mjs";
 test("redacts credentials, bearer tokens, JWTs, and private keys", () => {
-  const diagnostics = normalizeExecutionDiagnostics({ stdout: "API_KEY=super-secret-value\nAuthorization: Bearer abc.def.ghi\n", stderr: "eyJabcdefgh.abcdefgh.abcdefgh\n-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----" });
+  const diagnostics = normalizeExecutionDiagnostics({ stdout: "API_KEY=super-secret-value\nGITHUB_TOKEN=ghp_example-secret-token-value\nAuthorization: Bearer abc.def.ghi\n", stderr: "eyJabcdefgh.abcdefgh.abcdefgh\n-----BEGIN PRIVATE KEY-----\nprivate-material\n-----END PRIVATE KEY-----" });
   const combined = diagnostics.stdout + diagnostics.stderr;
-  for (const secret of ["super-secret-value", "abc.def.ghi", "eyJabcdefgh", "private-material"]) assert.equal(combined.includes(secret), false);
+  for (const secret of ["super-secret-value", "ghp_example-secret-token-value", "abc.def.ghi", "eyJabcdefgh", "private-material"]) assert.equal(combined.includes(secret), false);
   assert.match(combined, /REDACTED/);
 });
 test("truncates each stream by UTF-8 byte count and records truncation", () => {
