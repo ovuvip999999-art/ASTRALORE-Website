@@ -19,7 +19,7 @@ const workingJs = [
   'document.getElementById("delete-student-btn").addEventListener("click", () => deleteStudent(students[0]?.id));',
   'document.getElementById("search-input").addEventListener("input", event => students.filter(student => student.name.toLowerCase().includes(event.target.value.toLowerCase())));',
   'render();'
-].join("\\n");
+].join("\n");
 const workingFiles = [
   { path: "index.html", content: '<html><head><script src="app.js" defer></script></head><body><input id="search-input"><button id="add-student-btn">Add Student</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><canvas id="performance-chart"></canvas><table><tbody></tbody></table><output id="average-marks"></output><output id="total-students"></output></body></html>' },
   { path: "styles.css", content: "body { display: grid; }" },
