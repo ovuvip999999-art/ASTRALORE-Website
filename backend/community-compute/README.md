@@ -38,11 +38,12 @@ Run the benchmark only against a machine or endpoint you own or are explicitly a
 - rejects URLs containing credentials, query parameters or fragments;
 - caps one run at 32 concurrent requests, 64 total requests and 512 requested output tokens;
 - uses synthetic prompts and never records response text or the API key;
+- measures completion tokens divided by total request latency, including prefill and network time (a conservative end-to-end rate, not true streaming decode speed);
 - requires provider-reported completion-token usage instead of guessing token counts.
 
 The benchmark itself is a bounded experiment, not a 1,000-request load test. Do not point it at a shared free API or volunteer network unless its operator explicitly permits load testing. Start with concurrency 1, then repeat at 2, 4, 8, 16 and 32 only when the machine operator has approved that load. Use a separate output file for each run.
 
-A result is suitable for fleet planning only when at least 99% of its requests succeed and its p10 per-generation speed meets the 10 tokens/second planning target.
+A result is suitable for fleet planning only when at least 99% of its requests succeed and its p10 end-to-end effective output rate meets the 10 tokens/second planning target.
 
 ## 2. Estimate worker count from measured output
 
@@ -54,7 +55,7 @@ The calculator sizes identical workers against both:
 - active generation slots; and
 - aggregate output tokens/second.
 
-It applies 25% headroom. It deliberately refuses to size a fleet from a worker result that has less than 99% success or a p10 per-generation speed below target.
+It applies 25% headroom. It deliberately refuses to size a fleet from a worker result that has less than 99% success or a p10 end-to-end effective output rate below target. The estimate is not a streaming-capacity measurement.
 
 The worker count is an estimate only. It assumes independent workers and linear scaling. Network saturation, request routing, shared storage, model warmup, memory pressure, correlated volunteer departures, and scheduler/database contention can all invalidate linear scaling. A multi-worker sustained load test is required.
 
@@ -90,7 +91,7 @@ Encryption in transit does not prevent a worker operator from seeing plaintext a
 Nova V2 is not public-capacity-ready until all of these are independently measured:
 
 1. Model worker: sustained measured per-worker inference at the exact model and concurrency to be deployed.
-2. Fleet: 1,000 simultaneous streaming generations, each meeting the selected minimum stream speed, with 25% spare capacity.
+2. Fleet: 1,000 simultaneous streaming generations, each meeting the selected minimum stream speed, with 25% spare capacity. The current non-streaming benchmark does not validate this gate.
 3. Sessions: 10,000 authenticated connected sessions against the real API/control plane.
 4. Recovery: worker loss, stale lease expiry, duplicate completion, cancellation and reconnect tests.
 5. Privacy and isolation: account isolation, consent enforcement, worker sandboxing, and no secrets or private memory exposed to workers.
