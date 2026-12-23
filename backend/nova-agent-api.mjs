@@ -1,0 +1,280 @@
+import { createNovaCodingAgent } from "./nova-coding-agent.mjs";
+import { createNovaPersistentWorkspaceAdapters } from "./nova-persistent-workspace-adapters.mjs";
+import { extractFirstJsonObject } from "./json-extraction.mjs";
+import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
+import { runAstraModelCall } from "./ai-model-router.mjs";
+import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
+
+const TABLE = "astra_nova_workspaces";
+const CHECKPOINTS = "astra_nova_workspace_checkpoints";
+const MAX_BODY = 12000;
+const MAX_TASK = 8000;
+const MODEL = "@cf/google/gemma-4-26b-a4b-it";
+
+function json(body, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
+  });
+}
+function dbConfig(env) {
+  const baseUrl = String(env?.SUPABASE_URL || "").replace(/\/+$/, "");
+  const key = env?.SUPABASE_SERVICE_ROLE_KEY;
+  if (!/^https:\/\//i.test(baseUrl) || typeof key !== "string" || key.length < 32) {
+    throw new Error("Nova's private workspace database is not configured.");
+  }
+  return { baseUrl, key };
+}
+async function db(env, table, query = "", init = {}) {
+  const { baseUrl, key } = dbConfig(env);
+  const response = await fetch(baseUrl + "/rest/v1/" + table + (query ? "?" + query : ""), {
+    ...init,
+    headers: {
+      apikey: key,
+      Authorization: "Bearer " + key,
+      Accept: "application/json",
+      ...(init.headers || {})
+    }
+  });
+  if (!response.ok) {
+    const detail = (await response.text().catch(() => "")).slice(0, 220);
+    const error = new Error("Nova workspace storage request failed (" + response.status + "). " + detail);
+    error.status = response.status;
+    throw error;
+  }
+  if (response.status === 204) return [];
+  const text = await response.text();
+  return text ? JSON.parse(text) : [];
+}
+async function readBody(request) {
+  const raw = await request.text();
+  if (raw.length > MAX_BODY) throw Object.assign(new Error("Nova request is too large."), { status: 413 });
+  try { return JSON.parse(raw); }
+  catch { throw Object.assign(new Error("Nova request must be valid JSON."), { status: 400 }); }
+}
+function ownerContext(user) {
+  if (!user?.id || !/^[0-9a-f-]{36}$/i.test(user.id)) throw new Error("A verified account is required.");
+  return { userId: user.id };
+}
+function firstRow(value) { return Array.isArray(value) ? value[0] || null : value || null; }
+function normalizeWorkspace(row) {
+  if (!row) return null;
+  return {
+    ownerId: row.user_id,
+    workspaceId: row.id,
+    revision: Number(row.revision),
+    files: Array.isArray(row.files) ? row.files : []
+  };
+}
+function createStore(env) {
+  return {
+    async createWorkspace({ ownerId, name = "Nova project" }) {
+      const id = crypto.randomUUID();
+      const rows = await db(env, TABLE, "", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify([{ id, user_id: ownerId, name: String(name).slice(0, 80), revision: 0, files: [] }])
+      });
+      const row = firstRow(rows);
+      if (!row?.id) throw new Error("Nova workspace could not be created.");
+      return normalizeWorkspace(row);
+    },
+    async readWorkspace({ ownerId, workspaceId }) {
+      const query = new URLSearchParams({
+        select: "id,user_id,name,revision,files,updated_at",
+        id: "eq." + workspaceId,
+        user_id: "eq." + ownerId,
+        limit: "1"
+      });
+      return normalizeWorkspace(firstRow(await db(env, TABLE, query.toString())));
+    },
+    async writeWorkspace({ ownerId, workspaceId, expectedRevision, files }) {
+      const query = new URLSearchParams({
+        id: "eq." + workspaceId,
+        user_id: "eq." + ownerId,
+        revision: "eq." + expectedRevision,
+        select: "id,revision"
+      });
+      const rows = await db(env, TABLE, query.toString(), {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify({ files, revision: expectedRevision + 1, updated_at: new Date().toISOString() })
+      });
+      const row = firstRow(rows);
+      return row ? { ok: true, revision: Number(row.revision) } : { ok: false };
+    },
+    async createCheckpoint({ ownerId, workspaceId, expectedRevision }) {
+      const workspace = await this.readWorkspace({ ownerId, workspaceId });
+      if (!workspace || workspace.revision !== expectedRevision) {
+        throw new Error("Workspace changed before Nova could create a checkpoint.");
+      }
+      const checkpointId = crypto.randomUUID();
+      const rows = await db(env, CHECKPOINTS, "", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Prefer: "return=representation" },
+        body: JSON.stringify([{
+          id: checkpointId, user_id: ownerId, workspace_id: workspaceId,
+          source_revision: expectedRevision, files: workspace.files
+        }])
+      });
+      const row = firstRow(rows);
+      return row?.id ? { checkpointId: row.id } : null;
+    },
+    async restoreCheckpoint({ ownerId, workspaceId, checkpointId }) {
+      const checkpointQuery = new URLSearchParams({
+        select: "id,user_id,workspace_id,files",
+        id: "eq." + checkpointId,
+        user_id: "eq." + ownerId,
+        workspace_id: "eq." + workspaceId,
+        limit: "1"
+      });
+      const checkpoint = firstRow(await db(env, CHECKPOINTS, checkpointQuery.toString()));
+      if (!checkpoint) return false;
+      const current = await this.readWorkspace({ ownerId, workspaceId });
+      if (!current) return false;
+      const restored = await this.writeWorkspace({
+        ownerId, workspaceId, expectedRevision: current.revision, files: checkpoint.files
+      });
+      return restored.ok === true;
+    }
+  };
+}
+function textFrom(result) {
+  if (typeof result?.response === "string") return result.response;
+  if (typeof result?.output_text === "string") return result.output_text;
+  const content = result?.choices?.[0]?.message?.content;
+  return typeof content === "string" ? content :
+    Array.isArray(content) ? content.map(part => part?.text || "").join("\n") : "";
+}
+async function generate(env, authorization, system, user, maxTokens = 6000) {
+  const result = await runAstraAiWithInferenceSlot({
+    env, authorization,
+    run: () => runAstraModelCall(env, MODEL, {
+      messages: [{ role: "system", content: system }, { role: "user", content: user }],
+      max_tokens: maxTokens, temperature: 0.1, stream: false,
+      chat_template_kwargs: { enable_thinking: false }
+    })
+  });
+  const parsed = extractFirstJsonObject(textFrom(result), { maxLength: 300000 });
+  if (!parsed) throw new Error("Nova's model returned an invalid structured response. No unverified changes were committed.");
+  return parsed;
+}
+function createModelAdapters(env, authorization) {
+  return {
+    planTask: async ({ task, workspace }) => generate(env, authorization,
+      "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. Always include both build and test. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
+      JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600),
+    proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => generate(env, authorization,
+      "You are Nova's repository editing engine. Return JSON only: {files:[{path:string,content:string}],deletions:[string]}. Produce the complete contents of every created or changed file. Use only safe relative source paths. Do not include commands, secrets, hidden files, dependencies from the network, or deployment changes. The project is executed offline in a restricted Node 22 runner. Include package.json with no dependencies and exact scripts build='node --check src/index.js' and test='node --test'. Include src/index.js and meaningful node:test tests. Preserve unrelated existing files. If editing an existing project, return only changed files plus explicit deletions.",
+      JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000),
+    diagnoseFailures: async ({ task, plan, failedChecks, workspace, iteration }) => {
+      const result = await generate(env, authorization,
+        "You are Nova's build-failure diagnostician. Return JSON only as {diagnostics:[string]}. Explain only failures supported by the check output. Do not propose commands or unrelated rewrites.",
+        JSON.stringify({ task, plan, failedChecks, iteration, files: workspace.files }).slice(0, 90000), 1600);
+      return Array.isArray(result.diagnostics) ? result.diagnostics.slice(0, 20) : [];
+    }
+  };
+}
+async function runIsolatedChecks({ env, user, workspaceId, checks, store, task }) {
+  if (env.ASTRA_EXECUTION_QUEUE_ENABLED !== "true" || env.ASTRA_EXECUTION_RUNNER_READY !== "true") {
+    throw new Error("Nova's isolated build/test runner is not enabled in this preview. Source was not executed; enable the existing gVisor/RunR execution lane before running coding tasks.");
+  }
+  const workspace = await store.readWorkspace({ ownerId: user.id, workspaceId });
+  if (!workspace) throw new Error("Nova workspace was not found.");
+  const results = [];
+  for (const check of checks) {
+    if (!["build", "test"].includes(check)) throw new Error("Nova requested an unsupported execution check.");
+    const idempotencyKey = crypto.randomUUID().replace(/-/g, "");
+    const submit = new Request("https://astra.internal/agent/execution-submit", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: task, files: workspace.files, taskType: check, idempotencyKey })
+    });
+    const submitted = await handleAstraExecutionQueueRequest({ request: submit, env, user });
+    const submission = await submitted.json().catch(() => ({}));
+    if (!submitted.ok || !submission.job?.id) {
+      throw new Error(submission.error || "Nova could not submit the isolated " + check + " check.");
+    }
+    const jobId = submission.job.id;
+    let completed = null;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      await new Promise(resolve => setTimeout(resolve, 1500));
+      const poll = new Request("https://astra.internal/agent/execution-jobs/" + jobId, { method: "GET" });
+      const response = await handleAstraExecutionQueueRequest({ request: poll, env, user });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.error || "Nova could not retrieve execution status.");
+      const job = payload.job;
+      if (job?.status === "succeeded") { completed = { check, ok: true, summary: "Isolated " + check + " completed successfully.", jobId }; break; }
+      if (["failed", "cancelled", "canceled"].includes(job?.status)) {
+        completed = { check, ok: false, summary: "Isolated " + check + " failed: " + String(job.last_error_code || job.error_code || job.status).slice(0, 300), jobId };
+        break;
+      }
+    }
+    if (!completed) throw new Error("Nova's isolated " + check + " job is still running. Check the ASTRA execution queue before retrying.");
+    results.push(completed);
+    if (!completed.ok) break;
+  }
+  return { results };
+}
+export async function handleNovaAgentRequest({ request, env, user, authorization }) {
+  const url = new URL(request.url);
+  const path = url.pathname;
+  try {
+    if (path === "/agent/nova/workspaces" && request.method === "POST") {
+      const body = await readBody(request);
+      const context = ownerContext(user);
+      const store = createStore(env);
+      const workspace = await store.createWorkspace({ ownerId: context.userId, name: body.name || "Nova project" });
+      return json({ ok: true, workspace });
+    }
+    if (path === "/agent/nova/workspaces" && request.method === "GET") {
+      const context = ownerContext(user);
+      const workspaceId = url.searchParams.get("workspaceId") || "";
+      if (!/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "A valid workspace ID is required." }, 400);
+      const workspace = await createStore(env).readWorkspace({ ownerId: context.userId, workspaceId });
+      return workspace ? json({ ok: true, workspace }) : json({ error: "Nova workspace not found." }, 404);
+    }
+    if (path === "/agent/nova/run" && request.method === "POST") {
+      const body = await readBody(request);
+      const task = typeof body.task === "string" ? body.task.trim() : "";
+      if (!task || task.length > MAX_TASK) return json({ error: "Describe the coding task (maximum 8,000 characters)." }, 400);
+      const context = ownerContext(user);
+      const store = createStore(env);
+      let workspaceId = body.workspaceId;
+      if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
+      if (!workspaceId) workspaceId = (await store.createWorkspace({ ownerId: context.userId })).workspaceId;
+      const adapters = createNovaPersistentWorkspaceAdapters({
+        store,
+        runner: { runChecks: args => runIsolatedChecks({ env, user, ...args, store, task }) },
+        ...createModelAdapters(env, authorization)
+      });
+      const agent = createNovaCodingAgent(adapters);
+      const result = await agent.run({ task, workspaceId, signal: request.signal }, context);
+      const workspace = await store.readWorkspace({ ownerId: context.userId, workspaceId });
+      return json({
+        ok: result.ok,
+        workspaceId,
+        status: result.status,
+        summary: result.summary || null,
+        changedFiles: result.changedFiles || [],
+        checks: result.checks || [],
+        trace: result.trace || [],
+        error: result.error || null,
+        rollbackConfirmed: result.rollbackConfirmed === true,
+        projectArtifact: result.ok && workspace ? {
+          name: "Nova workspace",
+          files: workspace.files,
+          totalBytes: workspace.files.reduce((sum, file) => sum + new TextEncoder().encode(file.content).byteLength, 0),
+          outputMode: "files"
+        } : null,
+        reply: result.ok
+          ? "Nova completed the coding task and verified the workspace with isolated build and test checks."
+          : "Nova could not verify this coding task. " + (result.error || "The workspace was left unchanged or rolled back.")
+      });
+    }
+    return null;
+  } catch (error) {
+    const status = Number.isInteger(error?.status) ? error.status : 503;
+    return json({ error: status === 503 ? String(error?.message || "Nova is temporarily unavailable.").slice(0, 420) : error.message }, status);
+  }
+}
