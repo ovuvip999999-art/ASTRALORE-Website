@@ -260,7 +260,7 @@ async function generateChat(env, authorization, messages) {
       chat_template_kwargs: { enable_thinking: false }
     })
   });
-  const reply = normalizeNovaIdentityReply(textFrom(result).trim());
+  const reply = textFrom(result).trim();
   if (!reply) throw new Error("Nova returned an empty conversational response.");
   return reply.slice(0, 12000);
 }
@@ -396,12 +396,13 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
         ...safeHistory,
         { role: "user", content: message }
       ];
-      const reply = typeof dependencies.chatModelAdapter === "function"
+      const modelReply = typeof dependencies.chatModelAdapter === "function"
         ? await dependencies.chatModelAdapter({ messages, user, signal: request.signal })
         : await generateChat(env, authorization, messages);
-      if (typeof reply !== "string" || !reply.trim()) {
+      if (typeof modelReply !== "string" || !modelReply.trim()) {
         throw new Error("Nova could not generate a conversational response.");
       }
+      const reply = normalizeNovaIdentityReply(modelReply.trim());
       return json({ ok: true, status: "answered", reply: reply.slice(0, 12000), activity: [], trace: [] });
     }
     if (path === "/agent/nova/run" && request.method === "POST") {
