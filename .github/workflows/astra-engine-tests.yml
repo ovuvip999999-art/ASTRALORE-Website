@@ -16,9 +16,11 @@ on:
       - feature/astra-runr-execution-adapter-preview
       - feature/astra-runr-tenant-provisioning-preview
       - feature/astra-community-worker-protocol-v2
+      - feature/astra-community-worker-durable-control-plane
   pull_request:
     branches:
       - feature/astra-core-ai-memory
+      - feature/astra-community-worker-protocol-v2
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
@@ -94,6 +96,7 @@ jobs:
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
             backend/community-compute/worker-protocol.test.mjs \
+            backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
@@ -131,6 +134,41 @@ jobs:
             backend/github-oauth.test.mjs \
             backend/github-request-parser.test.mjs \
             backend/live-operations.test.mjs
+
+  community-control-plane-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: astra_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:astra_ci_password@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create Supabase-compatible database roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN"
+      - name: Apply community control-plane migration to disposable PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261223_astra_community_worker_control_plane.sql
+      - name: Verify privileges, privacy validation, nonce replay, leases and one-time results
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/control-plane-postgres.integration.sql
 
   chat-preview-browser:
     runs-on: ubuntu-latest
