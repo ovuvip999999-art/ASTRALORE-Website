@@ -15,6 +15,7 @@ on:
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
       - feature/astra-runr-tenant-provisioning-preview
+      - feature/astra-community-worker-protocol-v2
   pull_request:
     branches:
       - feature/astra-core-ai-memory
