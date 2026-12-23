@@ -39,6 +39,28 @@ test("rejects plans that try to invoke a connected tool", async () => {
   assert.match(result.error, /Connected tools are not available/);
 });
 
+test("fills in omitted static build and test stages for a source-only planner response", async () => {
+  let offeredTools;
+  const result = await createStaticProjectArtifact({
+    request: "Create a simple HTML file with a heading, paragraph and working button.",
+    generatePlan: async ({ tools }) => {
+      offeredTools = tools;
+      return JSON.stringify({ steps: [
+        { kind: "write_files", files: [
+          { path: "index.html", content: '<!doctype html><html><head><title>Simple page</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Hello</h1><p>A simple page.</p><button id="action" type="button">Click me</button><output id="result"></output></main></body></html>' },
+          { path: "styles.css", content: ":root { --paper: #fffaf2; --ink: #24212a; --space: 1rem; } body { color: var(--ink); font-family: Georgia, serif; line-height: 1.6; background: linear-gradient(135deg, var(--paper), #eee2d8); } main { display: grid; gap: var(--space); max-width: 48rem; margin: 10vh auto; padding: 2rem; } button { padding: .8rem 1.2rem; border-radius: 999px; } @media (max-width: 700px) { main { margin: 1rem; } }" },
+          { path: "app.js", content: 'document.querySelector("#action").addEventListener("click", () => { document.querySelector("#result").textContent = "Button works!"; });' }
+        ] }
+      ] });
+    }
+  });
+  assert.deepEqual(offeredTools, []);
+  assert.equal(result.ok, true);
+  assert.equal(result.execution, "not-executed");
+  assert.equal(result.artifact.files.length, 3);
+  assert.equal(result.verification.artifactReady, true);
+});
+
 test("does not require or accept a connected app registry", async () => {
   const result = await createStaticProjectArtifact({
     request: "Create a page",
