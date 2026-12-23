@@ -3550,3 +3550,129 @@ body[data-theme="light"] .astra-live-work-steps li>span,body[data-theme="light"]
 @media (max-width: 720px) {
   .astra-agent-mode-toggle { order: 2; padding: 8px 10px; font-size: 9px; }
 }
+
+
+/* ASTRA agent-first workspace refresh — neutral, task-focused interface */
+:root { color-scheme: dark; }
+html, body { background: #1b1b1b !important; color: #e8e8e8; }
+body { font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.astra-background { display: none !important; }
+.astra-app { background: #1b1b1b; }
+.astra-sidebar {
+  width: 264px; min-height: 100vh; padding: 18px 12px 14px;
+  background: #171717; border-right: 1px solid #303030; backdrop-filter: none;
+  overflow-y: auto;
+}
+.astra-logo { gap: 10px; padding: 3px 10px 18px; color: #f2f2f2; font-size: 19px; letter-spacing: -.4px; }
+.astra-logo .astra-brand-mark {
+  width: 27px; height: 27px; display: inline-grid; place-items: center;
+  border-radius: 8px; background: #e7e7e7; color: #171717; font-size: 15px; font-weight: 800;
+}
+.logo-muted { color: #999; }
+.new-chat-button {
+  margin: 3px 0 19px; padding: 11px 12px; border: 1px solid #454545;
+  border-radius: 9px; background: #242424; color: #f0f0f0; font-size: 13px;
+}
+.new-chat-button:hover { border-color: #777; background: #2d2d2d; }
+.new-chat-button span { margin-right: 8px; font-size: 17px; }
+.archive-heading, .sidebar-section-label, .sidebar-controls-label {
+  color: #929292; font: 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em;
+}
+.archive-heading { margin: 5px 9px 9px; }
+.archive-search {
+  width: 100%; padding: 9px 10px; border: 1px solid #353535; border-radius: 8px;
+  background: #202020; color: #eee; font-size: 12px;
+}
+.archive-list { max-height: 32vh; overflow: auto; }
+.archive-list button, .archive-list a { border-radius: 7px; color: #c9c9c9; }
+.archive-list button:hover, .archive-list a:hover { background: #292929; }
+.sidebar-section-label { margin: 22px 9px 9px; }
+.sidebar-item {
+  display: flex; align-items: center; gap: 9px; margin: 3px 0; padding: 10px 11px;
+  border: 1px solid transparent; border-radius: 8px; background: transparent; color: #d0d0d0; font-size: 13px;
+}
+.sidebar-item.active, .sidebar-item:hover { border-color: #383838; background: #292929; color: #fff; }
+.sidebar-item-link { text-decoration: none; }
+.sidebar-item-link-arrow { margin-left: auto; color: #858585; }
+.storage-bank-status, .astra-storage-bank-browser { border-color: #343434; color: #a9a9a9; background: #1d1d1d; }
+.sidebar-controls { margin-top: 18px; border-color: #343434; }
+.sidebar-controls .memory-open-button, .sidebar-controls .install-app-button {
+  min-height: 35px; border: 1px solid #383838; border-radius: 8px; background: #202020;
+  color: #d0d0d0; font: 500 11px ui-sans-serif, system-ui, sans-serif; letter-spacing: 0;
+}
+.sidebar-controls .memory-open-button:hover, .sidebar-controls .install-app-button:hover { background: #2b2b2b; border-color: #555; }
+.sidebar-bottom { border-color: #333; }
+.sidebar-orb { border-color: #555; background: #292929; color: #eee; }
+.sidebar-bottom strong { color: #c7c7c7; }
+.sidebar-bottom span { color: #858585; }
+.astra-main { background: #1b1b1b; }
+.topbar {
+  min-height: 68px; padding: 13px 28px; border-bottom: 1px solid #303030; background: #1b1b1b;
+}
+.topbar-kicker { color: #999; font: 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .09em; }
+.topbar h1 { margin-top: 4px; color: #f0f0f0; font-size: 18px; font-weight: 650; letter-spacing: -.3px; }
+.topbar h1 span { color: #aaa; font-weight: 500; }
+.topbar-actions { gap: 12px; }
+.astra-agent-mode-toggle {
+  border: 1px solid #414141; border-radius: 8px; padding: 8px 11px;
+  background: #252525; color: #ddd; font: 600 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .02em;
+}
+.astra-agent-mode-toggle[aria-pressed="true"] { border-color: #555; background: #2b2b2b; color: #f2f2f2; }
+.connection-status { color: #aaa; font: 10px ui-sans-serif, system-ui, sans-serif; }
+.connection-status i { background: #8a8a8a; box-shadow: none; }
+.conversation { max-width: 940px; padding: 36px 34px 48px; scrollbar-color: #555 transparent; }
+.welcome-screen { max-width: 720px; margin: 8vh auto 32px; text-align: left; }
+.welcome-symbol { display: none; }
+.welcome-kicker { color: #999; font: 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .1em; }
+.welcome-screen h2 { margin: 18px 0 12px; color: #f2f2f2; font-size: clamp(34px, 5vw, 48px); line-height: 1.12; letter-spacing: -1.8px; }
+.welcome-screen h2 span { color: #bdbdbd; }
+.welcome-screen > p { max-width: 620px; margin: 0; color: #aaa; font-size: 14px; line-height: 1.75; }
+.suggestion-grid { gap: 10px; margin-top: 30px; }
+.suggestion-grid button {
+  min-height: 91px; padding: 15px; border: 1px solid #383838; border-radius: 10px;
+  background: #222; color: #e0e0e0; font-size: 13px;
+}
+.suggestion-grid button:hover { transform: translateY(-1px); border-color: #666; background: #292929; }
+.suggestion-grid button span { color: #999; font: 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; }
+.suggestion-grid button b { color: #aaa; }
+.astra-message { max-width: 90%; border-radius: 12px; font-size: 14px; line-height: 1.8; }
+.astra-message-user { border: 1px solid #4a4a4a; background: #303030; color: #f1f1f1; }
+.astra-message-bot { border: 1px solid #343434; background: #222; color: #e4e4e4; }
+.astra-message-label { color: #aaa; font: 10px ui-sans-serif, system-ui, sans-serif; letter-spacing: .08em; }
+.astra-message-content h4 { color: #f1f1f1; }
+.astra-message-content a { color: #c6c6c6; }
+.astra-message-content code { background: #303030; color: #e4e4e4; }
+.astra-message-content tr:first-child td { background: #2b2b2b; color: #eee; }
+.composer-area { max-width: 940px; padding: 0 34px 20px; }
+.astra-composer {
+  gap: 9px; padding: 8px; border: 1px solid #444; border-radius: 13px;
+  background: #252525; box-shadow: 0 8px 30px #0003;
+}
+.astra-composer:focus-within { border-color: #777; box-shadow: 0 0 0 1px #555; }
+.astra-composer input, .astra-composer textarea { color: #f2f2f2; font-size: 14px; }
+.astra-composer input::placeholder, .astra-composer textarea::placeholder { color: #898989; }
+.astra-composer button { border-radius: 9px; background: #dedede; color: #171717; }
+.astra-composer button:hover { filter: brightness(1.05); transform: none; }
+.composer-note { color: #777; font: 9px ui-sans-serif, system-ui, sans-serif; letter-spacing: .03em; }
+@media (max-width: 760px) {
+  .astra-sidebar { width: 240px; }
+  .topbar { padding: 12px 18px; }
+  .conversation { padding: 28px 20px 35px; }
+  .composer-area { padding: 0 18px 16px; }
+}
+@media (max-width: 560px) {
+  .astra-app { display: flex; }
+  .astra-sidebar { width: min(82vw, 290px); min-height: 100vh; max-height: 100vh; position: fixed; z-index: 30; left: 0; top: 0; transform: translateX(-105%); transition: transform .2s ease; display: flex; }
+  .astra-sidebar.open, .astra-sidebar[aria-expanded="true"] { transform: translateX(0); }
+  .astra-main { width: 100%; min-height: 100dvh; }
+  .topbar { min-height: 62px; padding: 10px 13px; }
+  .topbar h1 { font-size: 16px; }
+  .topbar-actions { gap: 7px; }
+  .astra-agent-mode-toggle { font-size: 8px; padding: 7px 8px; }
+  .connection-status { display: none; }
+  .conversation { padding: 24px 15px 30px; }
+  .welcome-screen { margin-top: 7vh; }
+  .welcome-screen h2 { font-size: 35px; }
+  .suggestion-grid { grid-template-columns: 1fr; }
+  .composer-area { padding: 0 12px 13px; }
+}
