@@ -11,10 +11,30 @@ function parseModelJson(value) {
 }
 
 function manifestFiles(plan) {
-  if (Array.isArray(plan?.files)) return plan.files;
-  if (Array.isArray(plan?.project?.files)) return plan.project.files;
-  if (Array.isArray(plan?.artifact?.files)) return plan.artifact.files;
+  // Providers sometimes wrap otherwise-valid JSON in an output/result/data
+  // envelope. Unwrap only known manifest containers; never infer files from
+  // arbitrary strings or execute returned content.
+  const queue = [{ value: plan, depth: 0 }];
+  const seen = new Set();
+  while (queue.length) {
+    const current = queue.shift();
+    const value = current?.value;
+    if (!value || typeof value !== "object" || seen.has(value) || current.depth > 3) continue;
+    seen.add(value);
+    if (Array.isArray(value.files)) return value.files;
+    for (const key of ["project", "artifact", "output", "result", "data", "response"]) {
+      if (value[key] && typeof value[key] === "object") {
+        queue.push({ value: value[key], depth: current.depth + 1 });
+      }
+    }
+  }
   return [];
+}
+
+function manifestShape(plan) {
+  const keys = plan && typeof plan === "object" ? Object.keys(plan).slice(0, 12).join(", ") : typeof plan;
+  const files = manifestFiles(plan);
+  return "parsed keys: [" + keys + "]; source file entries: " + files.length;
 }
 
 function normalizeLocalPath(value) {
@@ -90,6 +110,8 @@ export async function createStaticProjectArtifact({
     planProject: async ({ request: userRequest }) => {
       const fileContract = [
         "STATIC WEBSITE FILE-SAFETY CONTRACT:",
+        "- The only valid model response is a JSON object with a non-empty files array. Never return steps, even if a user request mentions steps.",
+        "- Each files item must contain a relative path and complete string content. Do not wrap the manifest in markdown or prose.",
         "- Generate HTML, CSS, and JavaScript as separate local files.",
         "- Never put executable JavaScript inside HTML script tags; put it in a local app.js file.",
         "- Link local JavaScript with <script src=\"app.js\" defer></script> and local CSS with <link rel=\"stylesheet\" href=\"styles.css\">.",
@@ -123,10 +145,8 @@ export async function createStaticProjectArtifact({
           // Accept the common compact file-manifest shapes returned by models
           // that omit the workflow wrapper but still provide actual source files.
           if (steps.length === 0) {
-            const directFiles = Array.isArray(plan.files) ? plan.files :
-              (Array.isArray(plan.project?.files) ? plan.project.files :
-              (Array.isArray(plan.artifact?.files) ? plan.artifact.files : null));
-            if (directFiles?.length) steps = [{ kind: "write_files", files: directFiles }];
+            const directFiles = manifestFiles(plan);
+            if (directFiles.length) steps = [{ kind: "write_files", files: directFiles }];
           }
           const kinds = steps.map(item => item?.kind);
           const writeSteps = steps.filter(item => item?.kind === "write_files");
@@ -135,8 +155,9 @@ export async function createStaticProjectArtifact({
           const unsupported = steps.filter(item => !["write_files", "build", "test"].includes(item?.kind));
           if (unsupported.length || writeSteps.length !== 1 || buildSteps.length > 1 || testSteps.length > 1) {
             throw new Error("Expected exactly one write_files step and at most one each of build and test; received: " +
-              (kinds.length ? kinds.map(kind => String(kind || "missing-kind")).join(", ") : "(no steps returned)") +
-              ". Connected tools are not available in this workflow; other step types are unsupported.");
+              (kinds.length ? kinds.map(kind => String(kind || "missing-kind")).join(", ") : "(no workflow steps returned)") +
+              ". " + manifestShape(plan) +
+              ". Expected a non-empty top-level files array (or files inside a supported project/artifact/output/result/data/response envelope). ASTRA creates write/build/test stages locally; connected tools are unavailable.");
           }
           // Some models return the source manifest correctly but omit the two
           // declarative validation stages. These stages are implemented locally
