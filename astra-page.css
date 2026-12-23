@@ -3529,3 +3529,24 @@ body[data-theme="light"] .astra-live-operation-actions{color:#514966}
 .astra-inline-work-progress li[data-state="succeeded"] small{color:#79d9a8}
 .astra-inline-work-progress li[data-state="failed"] small{color:#ff9292}
 body[data-theme="light"] .astra-live-work-steps li>span,body[data-theme="light"] .astra-inline-work-progress li{color:#39304f}
+
+/* Unified agent mode switch */
+.astra-agent-mode-toggle {
+  border: 1px solid rgba(172,153,255,.38);
+  border-radius: 999px;
+  padding: 9px 13px;
+  background: rgba(130,105,220,.13);
+  color: #e7ddff;
+  font: 600 10px "DM Mono",monospace;
+  letter-spacing: .06em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.astra-agent-mode-toggle[aria-pressed="true"] {
+  border-color: rgba(114,205,255,.65);
+  background: rgba(63,150,205,.18);
+  color: #d8f2ff;
+}
+@media (max-width: 720px) {
+  .astra-agent-mode-toggle { order: 2; padding: 8px 10px; font-size: 9px; }
+}
