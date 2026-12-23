@@ -92,7 +92,7 @@ export async function createStaticProjectArtifact({
           lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
             String(error?.message || error).slice(0, 320) +
             ". Return one write_files step with files, then build and test; no tools.";
-          if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
+          if (attempt === 2) throw new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
           continue;
         }
         try {
@@ -102,7 +102,7 @@ export async function createStaticProjectArtifact({
           designReview = review;
           if (!review.ok) {
             lastDesignFeedback = review.feedback;
-            if (attempt === 1) {
+            if (attempt === 2) {
               const error = new Error("ASTRA could not produce a visually complete static project after automatic design repair: " + review.feedback);
               error.code = "STATIC_PROJECT_DESIGN_QUALITY_FAILED";
               throw error;
@@ -113,7 +113,7 @@ export async function createStaticProjectArtifact({
           functionalityReview = functionality;
           if (!functionality.ok) {
             lastFunctionalityFeedback = functionality.feedback;
-            if (attempt === 1) {
+            if (attempt === 2) {
               const error = new Error("ASTRA could not produce a functionally complete static project after automatic repair: " + functionality.feedback);
               error.code = "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED";
               throw error;
@@ -124,7 +124,7 @@ export async function createStaticProjectArtifact({
         } catch (error) {
           if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED") throw error;
           lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
-          if (attempt === 1) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
+          if (attempt === 2) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
         }
       }
       throw new Error("ASTRA could not produce a valid static project.");
