@@ -183,7 +183,6 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     selectedProvider: "nova-v2",
     novaV2: configured ? (credential && model ? "configured" : "incomplete") : "not-configured",
     novaV2Circuit: { state: remaining > 0 ? "open" : "closed", cooldownSeconds: Math.ceil(remaining / 1000) },
-    workersAi: "removed",
     fallbackProvider: null,
     providerMode: configured && credential && model ? "nova-only" : "nova-only-unconfigured",
     modelRouting: {
@@ -196,7 +195,7 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
 }
 export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeoutMs = 3500 } = {}) {
   const status = getAstraModelProviderStatus(env);
-  if (status.novaV2 === "not-configured") return { novaV2: { state: "not-configured" }, workersAi: { state: "removed" } };
+  if (status.novaV2 === "not-configured") return { novaV2: { state: "not-configured" } };
   try {
     const response = await fetchImpl(env.ASTRA_NOVA_API_URL, {
       method: "HEAD", redirect: "manual",
