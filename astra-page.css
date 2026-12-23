@@ -3881,7 +3881,7 @@ body.astra-sidebar-collapsed .sidebar-toggle-glyph{transform:rotate(180deg)}
 .settings-page-content h3{margin:10px 0 8px;font-size:23px;letter-spacing:-.5px}
 .settings-theme-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
 .settings-theme-card{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:13px;border:1px solid #393939;border-radius:12px;background:#202020;color:#eee;text-align:left}
-.settings-theme-card[aria-pressed=true]{border-color:#8b83a8;box-shadow:0 0 0 1px #8b83a8}
+.settings-theme-card[aria-pressed=true]{border-color:#3b82f6;box-shadow:0 0 0 1px #3b82f6}
 .settings-theme-card b{font-size:13px}.settings-theme-card small{color:#999;font-size:10px}
 .theme-preview{display:flex;gap:5px;width:100%;height:90px;padding:10px;border-radius:7px}
 .theme-preview i{display:block;width:22%;height:100%;border-radius:4px}
@@ -4799,4 +4799,64 @@ body:not([data-theme="light"]) .astra-bunty-voice-settings select {
 }
 .astra-message-content .astra-answer-card-header {
   border-bottom-color: rgba(96, 165, 250, .28) !important;
+}
+
+
+/* Issue #232: eliminate the remaining violet styles, including dynamically
+   generated project, chart, action-plan and settings components. */
+.astra-chat-action-card,
+.astra-chat-action-card section,
+.astra-chat-action-card pre {
+  border-color: rgba(96, 165, 250, .48) !important;
+}
+.astra-chat-action-card {
+  background: rgba(37, 99, 235, .10) !important;
+  color: inherit !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .06) !important;
+}
+.astra-chat-action-card strong,
+.astra-chat-action-card p {
+  color: inherit !important;
+}
+.astra-chat-action-card pre {
+  background: rgba(15, 23, 42, .82) !important;
+  color: #dbeafe !important;
+}
+.astra-data-chart {
+  border-color: rgba(96, 165, 250, .38) !important;
+  background: rgba(37, 99, 235, .045) !important;
+}
+.astra-auth-actions button,
+.astra-live-operations-footer button,
+.settings-theme-card[aria-pressed="true"] {
+  border-color: #3b82f6 !important;
+  box-shadow: 0 0 0 1px rgba(59, 130, 246, .10) !important;
+}
+.astra-auth-actions button {
+  background: rgba(37, 99, 235, .10) !important;
+  color: #dbeafe !important;
+}
+.astra-live-operations-footer button {
+  background: #1e3a5f !important;
+  color: #eff6ff !important;
+}
+body[data-theme="light"] .astra-chat-action-card,
+body[data-theme="light"] .astra-chat-action-card section,
+body[data-theme="light"] .astra-data-chart {
+  background: #f3f8ff !important;
+  color: #263b57 !important;
+  border-color: #bfdbfe !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] .astra-chat-action-card pre {
+  background: #eff6ff !important;
+  color: #1e3a8a !important;
+}
+body[data-theme="light"] .astra-auth-actions button,
+body[data-theme="light"] .astra-live-operations-footer button,
+body[data-theme="light"] .settings-theme-card[aria-pressed="true"] {
+  background: #ffffff !important;
+  color: #1d4ed8 !important;
+  border-color: #93c5fd !important;
+  box-shadow: none !important;
 }
