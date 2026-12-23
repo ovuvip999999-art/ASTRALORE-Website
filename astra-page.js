@@ -2367,7 +2367,7 @@
     }
     if (who === "user" && Number.isInteger(messageIndex)) {
       const actions = document.createElement("div");
-      actions.className = "astra-message-actions";
+      actions.className = "astra-message-actions astra-message-user-actions";
       [["edit","Edit"],["delete","Delete"],["share","Share"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
