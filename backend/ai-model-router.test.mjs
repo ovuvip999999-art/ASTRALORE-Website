@@ -58,7 +58,7 @@ test("Nova tool-call-only responses are valid", async () => {
 });
 
 test("Workers AI accepts structured response objects when assistant message content is present", async () => {
-  const assistantText = "{\\"files\\":[{\\"path\\":\\"index.html\\",\\"content\\":\\"<h1>Hello</h1>\\"}],\\"deletions\\":[]}";
+  const assistantText = JSON.stringify({ files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] });
   const result = await runAstraModel({
     env: { AI: { run: async () => ({
       response: { files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] },
