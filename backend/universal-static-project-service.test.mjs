@@ -75,13 +75,13 @@ test("normalizes compact top-level file manifests into the static write pipeline
   assert.equal(result.verification.artifactReady, true);
 });
 
-test("reports an empty planner step list explicitly and performs one repair attempt", async () => {
+test("reports an empty planner step list after all bounded recovery attempts", async () => {
   let calls = 0;
   const result = await createStaticProjectArtifact({
     request: "Create a small static website",
     generatePlan: async () => { calls++; return JSON.stringify({ steps: [] }); }
   });
-  assert.equal(calls, 2);
+  assert.equal(calls, 3);
   assert.equal(result.ok, false);
   assert.match(result.error, /no steps returned/);
 });
