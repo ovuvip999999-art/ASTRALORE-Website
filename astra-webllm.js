@@ -92,7 +92,10 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     signal?.addEventListener("abort", abort, { once: true });
     try {
       const stream = await engine.chat.completions.create({
-        messages: buildBrowserChatMessages(history, question),
+        messages: [
+          { role: "system", content: "You are Nova, ASTRA's browser-based coding assistant. Help users understand software, design solutions, and write code. This browser-chat prototype cannot inspect a repository, change workspace files, or run build/test commands. Never claim to have performed those actions. If asked to modify an existing repository, explain this limitation and provide a clearly labeled proposed patch or next step instead." },
+          ...buildBrowserChatMessages(history, question)
+        ],
         temperature: 0.35,
         top_p: 0.9,
         max_tokens: 700,
