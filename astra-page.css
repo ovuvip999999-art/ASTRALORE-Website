@@ -4860,3 +4860,71 @@ body[data-theme="light"] .settings-theme-card[aria-pressed="true"] {
   border-color: #93c5fd !important;
   box-shadow: none !important;
 }
+
+
+/* Issue #232: remove the remaining violet UI chrome in Dark Mode.
+   Keep the workspace palette graphite; reserve yellow only for the voice spectrum. */
+body[data-theme="dark"] .astra-message-menu-toggle,
+body:not([data-theme="light"]) .astra-message-menu-toggle {
+  color: #e5e5e5 !important;
+  background: #292929 !important;
+  border-color: #4a4a4a !important;
+  box-shadow: 0 5px 18px rgba(0,0,0,.22) !important;
+}
+body[data-theme="dark"] .astra-message-menu-toggle:hover,
+body[data-theme="dark"] .astra-message-menu-toggle[aria-expanded="true"],
+body:not([data-theme="light"]) .astra-message-menu-toggle:hover,
+body:not([data-theme="light"]) .astra-message-menu-toggle[aria-expanded="true"] {
+  color: #ffffff !important;
+  background: #353535 !important;
+  border-color: #666666 !important;
+}
+body[data-theme="dark"] .astra-message-action-menu,
+body:not([data-theme="light"]) .astra-message-action-menu {
+  background: rgba( thirty, thirty, thirty, .98) !important;
+  background: rgba(30, 30, 30, .98) !important;
+  border-color: #484848 !important;
+  box-shadow: 0 12px 34px rgba(0,0,0,.42) !important;
+}
+body[data-theme="dark"] .astra-message-action-menu .astra-message-action,
+body:not([data-theme="light"]) .astra-message-action-menu .astra-message-action {
+  color: #dedede !important;
+  background: transparent !important;
+}
+body[data-theme="dark"] .astra-message-action-menu .astra-message-action:hover,
+body[data-theme="dark"] .astra-message-action-menu .astra-message-action.is-selected,
+body:not([data-theme="light"]) .astra-message-action-menu .astra-message-action:hover,
+body:not([data-theme="light"]) .astra-message-action-menu .astra-message-action.is-selected {
+  color: #ffffff !important;
+  background: #383838 !important;
+}
+body[data-theme="dark"] .astra-agent-mode-toggle,
+body:not([data-theme="light"]) .astra-agent-mode-toggle {
+  color: #e0e0e0 !important;
+  background: #252525 !important;
+  border-color: #454545 !important;
+}
+body[data-theme="dark"] .astra-agent-mode-toggle[aria-pressed="true"],
+body:not([data-theme="light"]) .astra-agent-mode-toggle[aria-pressed="true"] {
+  color: #f0f0f0 !important;
+  background: #303030 !important;
+  border-color: #5b5b5b !important;
+}
+body[data-theme="dark"] #astraStorageBankSetupDialog button,
+body:not([data-theme="light"]) #astraStorageBankSetupDialog button {
+  color: #e5e5e5 !important;
+  background: #292929 !important;
+  border-color: #505050 !important;
+  box-shadow: none !important;
+}
+body[data-theme="dark"] #astraStorageBankSetupDialog button:hover,
+body:not([data-theme="light"]) #astraStorageBankSetupDialog button:hover {
+  color: #ffffff !important;
+  background: #363636 !important;
+  border-color: #696969 !important;
+}
+body[data-theme="dark"] .astra-message-typing-animated::after,
+body:not([data-theme="light"]) .astra-message-typing-animated::after {
+  background: #bdbdbd !important;
+  box-shadow: none !important;
+}
