@@ -3921,3 +3921,120 @@ body[data-theme="light"] .astra-memory-dialog,body[data-theme="light"] .astra-al
 .astra-settings-dialog::backdrop,.astra-memory-dialog::backdrop{background:#000b}
 body[data-theme="light"] .astra-memory-dialog,body[data-theme="light"] .astra-plugins-dialog,body[data-theme="light"] .astra-personality-dialog,body[data-theme="light"] .astra-all-conversations-dialog{background:#f7f7f7!important;color:#222!important}
 @media(max-width:760px){.astra-memory-dialog,.astra-plugins-dialog,.astra-personality-dialog,.astra-all-conversations-dialog{padding:20px 16px!important}}
+
+
+/* ASTRA unified theme correction: neutral surfaces, no legacy purple UI. */
+body[data-theme="light"]{
+ color-scheme:light!important;
+ --ui-bg:#f7f8fa!important;--ui-panel:#fff!important;--ui-panel-2:#f0f2f5!important;
+ --ui-panel-3:#e8ebef!important;--ui-border:#dfe3e8!important;--ui-border-strong:#cbd2da!important;
+ --ui-text:#202833!important;--ui-muted:#586474!important;--ui-dim:#788494!important;
+ --astra-logo-core:#fff!important;
+ background:#f7f8fa!important;color:#202833!important;
+}
+body[data-theme="light"] .astra-app,
+body[data-theme="light"] .astra-main,
+body[data-theme="light"] .astra-chat,
+body[data-theme="light"] .chat-container,
+body[data-theme="light"] .conversation,
+body[data-theme="light"] .workspace-main,
+body[data-theme="light"] main{background:#f7f8fa!important;color:#202833!important}
+body[data-theme="light"] .astra-sidebar,
+body[data-theme="light"] #astraSidebar,
+body[data-theme="light"] .topbar,
+body[data-theme="light"] .astra-topbar,
+body[data-theme="light"] header.topbar{background:#fff!important;color:#202833!important;border-color:#e1e5ea!important;box-shadow:none!important}
+body[data-theme="light"] .sidebar-orb,
+body[data-theme="light"] .sidebar-bottom,
+body[data-theme="light"] .sidebar-controls,
+body[data-theme="light"] .sidebar-footer,
+body[data-theme="light"] .sidebar-section,
+body[data-theme="light"] .astra-sidebar-footer{background:transparent!important;color:#566171!important;border-color:#e1e5ea!important}
+body[data-theme="light"] button,
+body[data-theme="light"] input,
+body[data-theme="light"] select,
+body[data-theme="light"] textarea{color:#202833}
+body[data-theme="light"] .sidebar-item,
+body[data-theme="light"] .sidebar-item span,
+body[data-theme="light"] .topbar button,
+body[data-theme="light"] .connection-status,
+body[data-theme="light"] .composer-note{color:#586474!important}
+body[data-theme="light"] .astra-composer,
+body[data-theme="light"] .astra-composer textarea,
+body[data-theme="light"] .archive-search,
+body[data-theme="light"] .sidebar-settings-trigger{background:#fff!important;color:#202833!important;border-color:#dfe3e8!important}
+body[data-theme="light"] .astra-composer button:not([type="submit"]){background:#f0f2f5!important;color:#253244!important;border-color:#dfe3e8!important}
+body[data-theme="light"] .astra-composer button[type="submit"]{background:#202833!important;color:#fff!important}
+body[data-theme="light"] .astra-agent-mode-toggle,
+body[data-theme="light"] .document-editor-open,
+body[data-theme="light"] .astra-menu-toggle{background:#fff!important;color:#263445!important;border-color:#d7dde5!important}
+body[data-theme="light"] .astra-message-bot .astra-message-content,
+body[data-theme="light"] .astra-message-content,
+body[data-theme="light"] .welcome-screen h2{color:#202833!important}
+body[data-theme="light"] .astra-message-user{background:#eceff3!important;color:#202833!important;border-color:#dfe3e8!important}
+body[data-theme="light"] .astra-typing-char,
+body[data-theme="light"] .astra-message-typing-animated::after{color:#2563eb!important;background:#2563eb!important}
+body[data-theme="light"] .astra-settings-dialog,
+body[data-theme="light"] .astra-memory-dialog,
+body[data-theme="light"] .astra-plugins-dialog,
+body[data-theme="light"] .astra-personality-dialog,
+body[data-theme="light"] .astra-all-conversations-dialog{background:#f8f9fb!important;color:#202833!important;border-color:#dfe3e8!important}
+body[data-theme="light"] .astra-memory-dialog *,
+body[data-theme="light"] .astra-plugins-dialog *,
+body[data-theme="light"] .astra-personality-dialog *,
+body[data-theme="light"] .astra-all-conversations-dialog *{border-color:#dfe3e8}
+body[data-theme="light"] .astra-memory-dialog button,
+body[data-theme="light"] .astra-plugins-dialog button,
+body[data-theme="light"] .astra-personality-dialog button{background:#fff!important;color:#263445!important}
+body[data-theme="light"] .astra-memory-dialog input,
+body[data-theme="light"] .astra-memory-dialog select,
+body[data-theme="light"] .astra-personality-dialog input,
+body[data-theme="light"] .astra-personality-dialog select{background:#fff!important;color:#202833!important;border-color:#dfe3e8!important}
+
+/* Voice conversation: a frequency-responsive blue spectrum replaces the orb. */
+.astra-voice-stage{
+ background:radial-gradient(ellipse at 50% 43%,#102b50 0%,#081a32 48%,#061225 100%)!important;
+ color:#eaf4ff!important;
+}
+.astra-voice-stage:before,.astra-voice-stage:after{border-color:rgba(73,157,255,.16)!important}
+.astra-voice-stage-close{border-color:rgba(104,177,255,.45)!important;color:#eaf4ff!important;background:rgba(30,78,132,.22)!important}
+.astra-voice-spectrum{
+ position:relative;width:min(78vw,620px);height:clamp(150px,26vw,230px);
+ display:flex;align-items:center;justify-content:center;margin:0 auto 24px;
+ isolation:isolate;
+}
+.astra-spectrum-bars{
+ position:relative;z-index:2;display:flex;align-items:center;justify-content:center;
+ gap:clamp(2px,.48vw,5px);width:100%;height:100%;
+}
+.astra-spectrum-bars i{
+ display:block;flex:1 1 0;max-width:8px;min-width:2px;height:calc(12% + var(--bar-level,.08)*82%);
+ border-radius:999px;
+ background:linear-gradient(180deg,#d9f2ff 0%,#83caff 27%,#328ff0 65%,#1452b8 100%);
+ box-shadow:0 0 7px rgba(66,157,255,.35),0 0 16px rgba(37,120,235,.2);
+ transform:scaleY(var(--bar-level,.08));transform-origin:center;
+ transition:transform 70ms linear,height 70ms linear,opacity 100ms linear;
+ opacity:calc(.48 + var(--bar-level,.08)*.5);
+}
+.astra-spectrum-glow{
+ position:absolute;z-index:1;inset:35% 5%;border-radius:50%;
+ background:radial-gradient(ellipse,rgba(33,123,232,.32),rgba(23,87,169,.08) 48%,transparent 75%);
+ filter:blur(22px);pointer-events:none;
+}
+.astra-voice-stage-brand{margin-top:8px!important;color:#eaf4ff!important;letter-spacing:6px!important}
+.astra-voice-stage-brand span{color:#80c5ff!important}
+.astra-voice-stage-status{color:#b8dcff!important}
+.astra-voice-stage-hint{color:#83a9d0!important}
+.astra-voice-presets button{
+ border-color:rgba(102,174,255,.42)!important;background:rgba(37,104,177,.16)!important;color:#e2f1ff!important;
+}
+.astra-voice-presets button.is-selected{
+ border-color:#8ac8ff!important;background:rgba(44,133,225,.32)!important;box-shadow:0 0 18px rgba(51,143,240,.2)!important;
+}
+.astra-bunty-voice-settings{color:#d9eaff!important}
+.astra-bunty-voice-settings label{color:#d9eaff!important}
+.astra-bunty-voice-settings select{background:#0d2544!important;color:#edf7ff!important;border:1px solid #356da8!important}
+.astra-voice-stage[data-state="speaking"] .astra-spectrum-bars i{filter:brightness(1.18)}
+.astra-voice-stage[data-state="thinking"] .astra-spectrum-bars i{opacity:.68}
+@media(max-width:560px){.astra-voice-spectrum{width:min(88vw,520px);height:150px;gap:2px}}
+@media(prefers-reduced-motion:reduce){.astra-spectrum-bars i{transition:none!important}}
