@@ -4286,6 +4286,7 @@
       const button = event.target.closest("button[data-prompt]");
 
       if (button) {
+        if (button.dataset.agentMode) setAgentMode(button.dataset.agentMode);
         send(button.dataset.prompt);
       }
     });
