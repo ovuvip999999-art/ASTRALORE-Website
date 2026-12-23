@@ -4522,3 +4522,44 @@ body[data-theme="light"] .astra-typing-char {
 body[data-theme="light"] .astra-message-typing-animated::after {
   background: #555555 !important;
 }
+
+
+/* Final neutral accent sweep for theme-sensitive and dynamically rendered controls. */
+body[data-theme="light"] button,
+body[data-theme="light"] [role="button"] {
+  color: #444444 !important;
+  background-color: #ffffff !important;
+  border-color: #dedede !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] button:hover,
+body[data-theme="light"] [role="button"]:hover {
+  color: #222222 !important;
+  background-color: #f1f1f1 !important;
+  border-color: #d2d2d2 !important;
+}
+body[data-theme="light"] button[type="submit"],
+body[data-theme="light"] .astra-composer button[type="submit"] {
+  color: #ffffff !important;
+  background-color: #333333 !important;
+  border-color: #333333 !important;
+}
+body[data-theme="light"] button svg,
+body[data-theme="light"] [role="button"] svg {
+  color: currentColor !important;
+  fill: currentColor !important;
+  stroke: currentColor !important;
+}
+body[data-theme="light"] mark,
+body[data-theme="light"] .highlight,
+body[data-theme="light"] .text-highlight,
+body[data-theme="light"] .search-highlight,
+body[data-theme="light"] .astra-highlight {
+  color: inherit !important;
+  background: #eeeeee !important;
+  box-shadow: none !important;
+}
+body[data-theme="light"] ::selection {
+  color: #222222 !important;
+  background: #e5e5e5 !important;
+}
