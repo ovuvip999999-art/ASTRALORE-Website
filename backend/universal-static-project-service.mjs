@@ -60,15 +60,28 @@ export async function createStaticProjectArtifact({
           plan = parseModelJson(response);
           steps = Array.isArray(plan.steps) ? plan.steps : [];
           const kinds = steps.map(item => item?.kind);
-          if (steps.some(item => item?.kind === "tool") ||
-              kinds.filter(kind => kind === "write_files").length !== 1 ||
-              kinds.filter(kind => kind === "build").length !== 1 ||
-              kinds.filter(kind => kind === "test").length !== 1) {
-            throw new Error("Standalone project plans must contain source files, build, and test steps only. Connected tools are not available in this workflow.");
+          const writeSteps = steps.filter(item => item?.kind === "write_files");
+          const buildSteps = steps.filter(item => item?.kind === "build");
+          const testSteps = steps.filter(item => item?.kind === "test");
+          const unsupported = steps.filter(item => !["write_files", "build", "test"].includes(item?.kind));
+          if (unsupported.length || writeSteps.length !== 1 || buildSteps.length > 1 || testSteps.length > 1) {
+            throw new Error("Expected exactly one write_files step and at most one each of build and test; received: " +
+              kinds.map(kind => String(kind || "missing-kind")).join(", ") +
+              ". Connected tools and other step types are unavailable in this workflow.");
           }
+          // Some models return the source manifest correctly but omit the two
+          // declarative validation stages. These stages are implemented locally
+          // and never execute generated source, so safely supply missing stages.
+          steps = [
+            writeSteps[0],
+            buildSteps[0] || { kind: "build" },
+            testSteps[0] || { kind: "test" }
+          ];
+          plan = { ...plan, steps };
         } catch (error) {
           lastSafetyError = "The planner returned an incomplete or invalid project manifest: " +
-            String(error?.message || error).slice(0, 220);
+            String(error?.message || error).slice(0, 320) +
+            ". Return one write_files step with files, then build and test; no tools.";
           if (attempt === 1) throw new Error("ASTRA could not produce a valid static project after one automatic manifest repair: " + lastSafetyError);
           continue;
         }
