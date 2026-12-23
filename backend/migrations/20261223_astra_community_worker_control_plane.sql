@@ -103,18 +103,18 @@ begin
      or p_metadata is null or jsonb_typeof(p_metadata) <> 'object'
      or not (p_metadata ?& array['protocolVersion','workerId','models','hardware','capabilities'])
      or octet_length(p_metadata::text) > 16384
-     or (p_metadata - array['protocolVersion','workerId','models','hardware','capabilities']) <> '{}'::jsonb
+     or (p_metadata - 'protocolVersion' - 'workerId' - 'models' - 'hardware' - 'capabilities') <> '{}'::jsonb
      or p_metadata->>'workerId' is distinct from p_worker_id
      or coalesce((p_metadata->>'protocolVersion')::integer, 0) <> p_protocol_version
      or jsonb_typeof(p_metadata->'capabilities') <> 'object'
      or not ((p_metadata->'capabilities') ?& array['maxConcurrency','supportsStreaming','supportsVision'])
-     or (p_metadata->'capabilities' - array['maxConcurrency','supportsStreaming','supportsVision']) <> '{}'::jsonb
+     or ((p_metadata->'capabilities') - 'maxConcurrency' - 'supportsStreaming' - 'supportsVision') <> '{}'::jsonb
      or coalesce((p_metadata #>> '{capabilities,maxConcurrency}')::integer, 0) not between 1 and 64
      or jsonb_typeof(p_metadata #> '{capabilities,supportsStreaming}') <> 'boolean'
      or jsonb_typeof(p_metadata #> '{capabilities,supportsVision}') <> 'boolean'
      or jsonb_typeof(p_metadata->'hardware') <> 'object'
      or not ((p_metadata->'hardware') ?& array['accelerator','vramMb','ramMb'])
-     or (p_metadata->'hardware' - array['accelerator','vramMb','ramMb']) <> '{}'::jsonb
+     or ((p_metadata->'hardware') - 'accelerator' - 'vramMb' - 'ramMb') <> '{}'::jsonb
      or coalesce(char_length(p_metadata #>> '{hardware,accelerator}'), 0) not between 1 and 100
      or coalesce((p_metadata #>> '{hardware,vramMb}')::integer, -1) not between 0 and 2000000
      or coalesce((p_metadata #>> '{hardware,ramMb}')::integer, 0) not between 512 and 4000000
@@ -126,7 +126,7 @@ begin
   for v_model in select value from jsonb_array_elements(p_metadata->'models') loop
     if jsonb_typeof(v_model) <> 'object'
        or not (v_model ?& array['id','revision','license','runtime','contextTokens'])
-       or (v_model - array['id','revision','license','runtime','contextTokens']) <> '{}'::jsonb
+       or (v_model - 'id' - 'revision' - 'license' - 'runtime' - 'contextTokens') <> '{}'::jsonb
        or coalesce(char_length(v_model->>'id'), 0) not between 1 and 160
        or v_model->>'revision' is null
        or v_model->>'revision' !~ '^sha256:[a-f0-9]{64}$'
@@ -217,12 +217,12 @@ begin
      or p_payload is null or jsonb_typeof(p_payload) <> 'object'
      or not (p_payload ?& array['messages','generation'])
      or octet_length(p_payload::text) > 65536
-     or (p_payload - array['messages','generation']) <> '{}'::jsonb
+     or (p_payload - 'messages' - 'generation') <> '{}'::jsonb
      or jsonb_typeof(p_payload->'messages') <> 'array'
      or jsonb_array_length(p_payload->'messages') not between 1 and 32
      or jsonb_typeof(p_payload->'generation') <> 'object'
      or not ((p_payload->'generation') ?& array['maxTokens','temperature'])
-     or (p_payload->'generation' - array['maxTokens','temperature']) <> '{}'::jsonb
+     or ((p_payload->'generation') - 'maxTokens' - 'temperature') <> '{}'::jsonb
      or coalesce((p_payload #>> '{generation,maxTokens}')::integer, 0) not between 1 and 8192
      or coalesce((p_payload #>> '{generation,temperature}')::numeric, -1) not between 0 and 2 then
     raise exception 'Invalid or privacy-unsafe community inference job' using errcode = '22023';
@@ -231,7 +231,7 @@ begin
   for v_message in select value from jsonb_array_elements(p_payload->'messages') loop
     if jsonb_typeof(v_message) <> 'object'
        or not (v_message ?& array['role','content'])
-       or (v_message - array['role','content']) <> '{}'::jsonb
+       or (v_message - 'role' - 'content') <> '{}'::jsonb
        or v_message->>'role' is null
        or v_message->>'role' not in ('system','user','assistant')
        or jsonb_typeof(v_message->'content') <> 'string'
