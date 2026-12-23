@@ -30,7 +30,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
-  <link rel="stylesheet" href="astra-page.css?v=43.0">
+  <link rel="stylesheet" href="astra-page.css?v=44.0">
 </head>
 <body>
   <div class="astra-background" aria-hidden="true"></div>
@@ -39,7 +39,7 @@
 
     <aside class="astra-sidebar" id="astraSidebar" aria-label="ASTRA menu">
       <div class="astra-logo" aria-label="ASTRA AI">
-        <span class="astra-brand-mark">A</span> ASTRA
+        <span class="astra-brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M16 2.8 19.6 12.4 29.2 16 19.6 19.6 16 29.2 12.4 19.6 2.8 16 12.4 12.4Z" fill="currentColor"/><circle cx="16" cy="16" r="3.1" fill="var(--astra-logo-core)"/></svg></span> ASTRA
       </div>
 
       <button class="new-chat-button" id="newChat" type="button">
@@ -81,23 +81,7 @@
         <p id="astraStorageBankQuota">Connect a folder to inspect local usage.</p>
         <div id="astraStorageBankFiles" aria-live="polite">No folder connected.</div>
       </section>
-<div class="sidebar-controls" aria-label="Appearance and account controls">
-        <div class="sidebar-controls-label">PREFERENCES & ACCOUNT</div>
-        <div class="astra-theme-picker" role="group" aria-label="Choose appearance">
-          <button class="astra-theme-option" type="button" data-theme-choice="light" aria-pressed="false">LIGHT</button>
-          <button class="astra-theme-option" type="button" data-theme-choice="dark" aria-pressed="false">ORIGINAL</button>
-          <button class="astra-theme-option" type="button" data-theme-choice="black" aria-pressed="false">DARK MODE</button>
-        </div>
-        <button class="install-app-button sidebar-control-button" id="installAstra" type="button" hidden>↓ INSTALL APP</button>
-        <button class="memory-open-button sidebar-control-button" id="astraAccountButton" type="button">SIGN IN</button>
-        <button class="memory-open-button sidebar-control-button" id="astraSkillsButton" type="button">✧ SKILLS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraPluginsButton" type="button">⚙ PLUGINS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraConnectedAppsButton" type="button">↗ CONNECTED APPS</button>
-        <button class="memory-open-button sidebar-control-button" id="astraMemoryButton" type="button">✦ MEMORY</button>
-        <button class="memory-open-button sidebar-control-button" id="astraPersonalityButton" type="button">✧ ADJUST ASTRA</button>
-      </div>
-
-      <div class="sidebar-bottom">
+<button class="sidebar-settings-trigger" id="astraSettingsOpen" type="button" aria-haspopup="dialog"><span aria-hidden="true">⚙</span><span>Settings</span><kbd>⌘ ,</kbd></button><div class="sidebar-bottom">
         <div class="sidebar-orb">✦</div>
         <div>
           <strong>ASTRALORE INTELLIGENCE</strong>
@@ -106,7 +90,24 @@
       </div>
     </aside>
 
-<dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
+<dialog class="astra-settings-dialog" id="astraSettingsDialog" aria-labelledby="astraSettingsTitle">
+<header class="settings-page-header"><div><span class="settings-eyebrow">ASTRALORE · CONTROL CENTER</span><h2 id="astraSettingsTitle">Settings</h2><p>Manage your account, appearance, capabilities and connected services.</p></div><button type="button" class="settings-close" id="astraSettingsClose" aria-label="Close settings">×</button></header>
+<div class="settings-page-grid"><nav class="settings-page-nav" aria-label="Settings sections">
+<button type="button" class="settings-nav-item is-active" data-settings-target="appearance"><span>◐</span><span><b>Appearance</b><small>Theme and interface</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraAccountButton"><span>◉</span><span><b>Account</b><small>Sign-in and profile</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraSkillsButton"><span>✧</span><span><b>Skills</b><small>Agent knowledge</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraPluginsButton"><span>⌘</span><span><b>Plugins</b><small>Tools and permissions</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraConnectedAppsButton"><span>↗</span><span><b>Connected apps</b><small>External services</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraMemoryButton"><span>✦</span><span><b>Memory</b><small>Saved context</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-action="astraPersonalityButton"><span>✧</span><span><b>Adjust ASTRA</b><small>Response and voice</small></span></button>
+<button type="button" class="settings-nav-item" data-settings-target="neural"><span>◈</span><span><b>Neural core</b><small>Model and execution status</small></span></button>
+</nav><section class="settings-page-content">
+<section class="settings-subpage is-active" data-settings-page="appearance"><span class="settings-eyebrow">PERSONALIZATION</span><h3>Appearance</h3><p>Choose how ASTRA looks across your workspace.</p><div class="settings-theme-options" role="group" aria-label="Appearance theme">
+<button type="button" class="settings-theme-card" data-theme-choice="light" aria-pressed="false"><span class="theme-preview theme-preview-light"><i></i><i></i><i></i></span><b>Light mode</b><small>Bright surfaces and dark text</small></button>
+<button type="button" class="settings-theme-card" data-theme-choice="dark" aria-pressed="true"><span class="theme-preview theme-preview-dark"><i></i><i></i><i></i></span><b>Dark mode</b><small>Balanced dark workspace</small></button></div></section>
+<section class="settings-subpage" data-settings-page="neural"><span class="settings-eyebrow">SYSTEM STATUS</span><h3>Neural core</h3><p>Runtime readiness for ASTRA and Nova. This page reports configured state; it does not imply a model or runner is online.</p><div class="neural-status-row"><span>Nova inference provider</span><b>Not connected</b></div><div class="neural-status-row"><span>Isolated execution runner</span><b>Not ready</b></div><div class="neural-status-row"><span>Workspace persistence</span><b>DEV configured</b></div><p class="settings-footnote">Live model hosting and public execution capacity are not yet configured.</p></section>
+</section></div>
+<div class="settings-hidden-actions" hidden><button type="button" id="astraAccountButton">Account</button><button type="button" id="astraSkillsButton">Skills</button><button type="button" id="astraPluginsButton">Plugins</button><button type="button" id="astraConnectedAppsButton">Connected Apps</button><button type="button" id="astraMemoryButton">Memory</button><button type="button" id="astraPersonalityButton">Adjust ASTRA</button></div></dialog><dialog class="astra-all-conversations-dialog" id="astraAllConversationsDialog" aria-labelledby="astraAllConversationsTitle">
     <div class="all-conversations-header">
       <div><span class="all-conversations-kicker">ASTRALORE · YOUR HISTORY</span><h2 id="astraAllConversationsTitle">All conversations</h2><p>Open any previous chat and continue where you left off.</p></div>
       <button type="button" class="all-conversations-close" id="astraAllConversationsClose" aria-label="Close conversations">×</button>
@@ -131,7 +132,7 @@
             <i></i>
             <span id="astraStatus">CONNECTING</span>
           </div>
-          <button type="button" id="astraMenuToggle" class="astra-menu-toggle" aria-label="Open ASTRA menu" aria-expanded="false" aria-controls="astraSidebar">⋯</button>
+          <button type="button" id="astraMenuToggle" class="astra-menu-toggle" aria-label="Collapse sidebar" aria-expanded="true" aria-controls="astraSidebar"><span class="sidebar-toggle-glyph" aria-hidden="true">‹</span></button>
         </div>
       </header>
 
@@ -471,7 +472,7 @@
   <script src="astra-storage-client.js?v=1.2"></script>
   <script src="astra-storage-bank.js?v=1.8"></script>
   <script src="astra-project-preview-runtime.js?v=1.0"></script>
-  <script src="astra-page.js?v=51.0"></script>
+  <script src="astra-page.js?v=52.0"></script>
   <script src="astra-diagnostics.js?v=4.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
