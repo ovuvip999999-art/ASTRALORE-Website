@@ -466,7 +466,7 @@ export async function createStaticProjectArtifact({
             // repairs, and compact recovery. Stop asking for workflow JSON:
             // generate each source file independently, then assemble the
             // write/build/test stages locally.
-            const interactiveRequest = /\\b(interactive|dashboard|web app|application|manage|management|calculator|form|button|search|filter|chart|graph|game|crud|add|edit|delete)\\b/i.test(userRequest);
+            const interactiveRequest = /\b(interactive|dashboard|web app|application|manage|management|calculator|form|button|search|filter|chart|graph|game|crud|add|edit|delete)\b/i.test(userRequest);
             const targetPaths = interactiveRequest ? ["index.html", "styles.css", "app.js"] : ["index.html", "styles.css"];
             const recoveredFiles = [];
             try {
