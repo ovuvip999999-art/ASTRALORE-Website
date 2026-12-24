@@ -50,7 +50,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   const check = (id, label, passed) => checks.push({ id, label, passed: Boolean(passed) });
   const resolveLocal = (owner, raw) => {
     const value = String(raw || "").trim().split(/[?#]/, 1)[0];
-    if (!value || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(value)) return null;
+    if (!value || /^(?:[a-z]+:|https?:|\/\/|#|data:|blob:)/i.test(value)) return null;
     let decoded = value;
     try { decoded = decodeURIComponent(value); } catch {}
     const base = path.dirname(owner);
