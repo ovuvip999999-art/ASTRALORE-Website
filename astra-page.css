@@ -5365,3 +5365,6 @@ body[data-theme="light"] .astra-agent-selector button small { color: #64748b; }
 .nova-stars-card button{margin-top:10px}
 @media(max-width:560px){.nova-stars-details{grid-template-columns:1fr}.nova-stars-card{padding:16px}}
 .astra-composer.nova-account-locked{border-color:rgba(245,158,11,.55);opacity:.82}
+
+.nova-account-status{margin:0 0 8px;padding:10px 14px;border:1px solid rgba(245,158,11,.48);border-radius:10px;background:rgba(120,75,18,.16);color:#f6d28b;font:12px/1.5 'DM Mono',monospace;text-align:center}
+.nova-account-status[hidden]{display:none}
