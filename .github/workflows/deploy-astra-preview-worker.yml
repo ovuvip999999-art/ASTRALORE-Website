@@ -10,6 +10,7 @@ on:
       - feature/nova-unified-assistant-2026-12-20
       - feature/nova-unified-assistant
       - feature/nova-public-inference-fair-use
+      - fix/static-project-staged-generation-default
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
