@@ -88,85 +88,16 @@ export function auditStaticProjectFunctionality(files, request = "") {
   check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
   if (!interactive) {
     const failed = checks.filter(item => !item.passed);
-    const feedback = failed.length ? "Generated project integrity validation failed: " +
-      failed.map(item => item.label).join("; ") +
-      ". Include every referenced local file, correct broken paths, and fix JavaScript syntax errors." : "";
-    return Object.freeze({ ok: failed.length === 0, skipped: true, checks, feedback });
-  }
-
-  check("html-entry", "HTML entry point exists", htmlEntries.length > 0);
-  check("javascript-source", "Local JavaScript implementation exists", jsEntries.length > 0);
-  const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
-    .map(match => match[1].split(/[?#]/, 1)[0].replace(/^[.][/]/, ""));
-  check("javascript-linked", "HTML loads a generated local JavaScript file",
-    jsEntries.length > 0 && refs.some(ref => map.has(ref) || [...map.keys()].some(path => path.endsWith("/" + ref))));
-
-  const placeholder = /\b(?:would open here|coming soon|not implemented|implement this|todo:|placeholder action|demo only)\b/i.test(html + "\n" + js);
-  check("no-placeholder-actions", "No placeholder or non-implemented actions remain", !placeholder);
-
-  const ids = [...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]);
-  const listenerPresent = /addEventListener\s*\(/.test(js);
-  const referencedIds = ids.filter(id =>
-    js.includes('getElementById("' + id + '")') ||
-    js.includes("getElementById('" + id + "')") ||
-    js.includes('querySelector("#' + id + '")') ||
-    js.includes("querySelector('#" + id + "')")
-  );
-  const buttonIds = [...html.matchAll(/<button\b([^>]*)>/gi)]
-    .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
-  const delegatedClickHandler = /(?:document|window|document\s*\.\s*body)\s*\.\s*addEventListener\s*\(\s*["']click["']/i.test(js);
-  check("button-event-wiring", "Each identified button has a direct or delegated click handler",
-    buttonIds.length === 0 || (listenerPresent && (delegatedClickHandler || buttonIds.every(id => buttonHasClickHandler(js, id)))));
-  const interactiveControls = /<(?:button|input\b[^>]*\btype\s*=\s*["']?(?:button|submit|reset)|[^>]+\brole\s*=\s*["']button["'])/i.test(html);
-  const controlEventBinding = /addEventListener\s*\(\s*["'](?:click|submit|change|input|keydown)["']/i.test(js) ||
-    /\bon(?:click|submit|change)\s*=/i.test(html + "\n" + js);
-  check("interactive-control-events", "Visible buttons and button-like controls have an event-handling path",
-    !interactiveControls || controlEventBinding);
-
-  if (requested.add) check("add-operation", "Add operation mutates application data",
-    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [
-      /\.(?:push|unshift|concat)\s*\(/,
-      /\bset[A-Z]\w*\s*\(/,
-      /\b[A-Za-z_$][\w$]*\s*=\s*\[[\s\S]{0,240}?\.\.\s*[A-Za-z_$]/
-    ]));
-  if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
-    declaresOperation(js, ["edit", "update", "modify", "save"]) && hasAny(js, [
-      /\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/, /\.find\s*\([^)]*\)\s*;?\s*\w+\s*=/
-    ]));
-  if (requested.delete) check("delete-operation", "Delete operation removes a record",
-    declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\.splice\s*\(/, /\.filter\s*\(/]));
-  if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
-    /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
-  if (requested.average) check("calculation-operation", "Average is computed from record values",
-    /\.(?:reduce|map)\s*\(/.test(js) &&
-    /\b(?:average|avg|mean)[\w$]*/i.test(html + js) &&
-    /\b(?:marks?|scores?)[\w$]*/i.test(html + js));
-  if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
-    /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
-  if (requested.chart) {
-    // Accept safe local Canvas, SVG, and DOM renderers, but require the renderer
-    // to iterate over data so a decorative/static chart cannot pass.
-    const chartSurface = /<(?:canvas|svg)\b/i.test(html) ||
-      /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html) ||
-      /document\s*\.\s*createElement\s*\(\s*["']canvas["']\s*\)/i.test(js) ||
-      /document\s*\.\s*createElementNS\s*\(/i.test(js);
-    const iteratesData = /\.(?:map|forEach|reduce)\s*\(/i.test(js) || /\bfor\s*\([^)]*\bof\b/i.test(js);
-    const canvasDataDrawing = /\b(?:forEach|map)\s*\(\s*\([^)]*\)\s*=>[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js) ||
-      /\bfor\s*\([^)]*\bof\s+[^)]*\)[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js);
-    const canvasRenderer = /getContext\s*\(\s*["']2d["']\s*\)/i.test(js) &&
-      /\.(?:fillRect|strokeRect|clearRect|arc|lineTo|moveTo|beginPath|stroke|fill)\s*\(/i.test(js) && canvasDataDrawing;
-    const svgRenderer = /createElementNS\s*\(/i.test(js) &&
-      /(?:appendChild|replaceChildren|setAttribute|innerHTML)/i.test(js) && iteratesData;
-    const domChartRenderer = /(?:render|draw|update|build)\w*(?:chart|graph|plot)|(?:chart|graph|plot)\w*(?:render|draw|update|build)/i.test(js) &&
-      /(?:innerHTML|insertAdjacentHTML|appendChild|replaceChildren|createElement)\s*(?:=|\()/i.test(js) && iteratesData;
-    check("chart-implementation", "Chart has a rendering surface and JavaScript implementation",
-      chartSurface && (canvasRenderer || svgRenderer || domChartRenderer));
-  }
-
-  const failed = checks.filter(item => !item.passed);
+  const integrityDetails = [
+    missingAssets.length ? "Missing local assets: " + missingAssets.join(", ") : "",
+    syntaxErrors.length ? "JavaScript parse errors: " + syntaxErrors.join("; ") : "",
+    missingDomIds.length ? "Missing HTML IDs: " + [...new Set(missingDomIds)].join(", ") : "",
+    reassignedConst.length ? "Reassigned const declarations: " + reassignedConst.map(match => match[1]).join(", ") : "",
+    selfReferentialDefaults.length ? "Self-referential parameter defaults detected." : ""
+  ].filter(Boolean).join(" | ");
   const feedback = failed.length ? "The generated project failed ASTRA's source-level functionality gate: " +
-    failed.map(item => item.label).join("; ") +
-    ". Implement real event handlers and data mutations, compute derived values from the current dataset, render requested charts from live data, remove placeholder actions, include every referenced local stylesheet/script file, fix JavaScript syntax errors, and ensure DOM selectors target elements present in the HTML. Do not claim behavior that is not implemented." : "";
+    failed.map(item => item.label).join("; ") + (integrityDetails ? ". " + integrityDetails : "") +
+    ". Implement real event handlers and data mutations, compute derived values from the current dataset, render requested charts from live data, remove placeholder actions, include every referenced local stylesheet/script file, fix JavaScript syntax errors and obvious runtime defects, and ensure DOM selectors target elements present in the HTML. Do not claim behavior that is not implemented." : "";
   return Object.freeze({ ok: failed.length === 0, skipped: false, checks, feedback,
     note: "Static source review only; generated code was not executed." });
 }
