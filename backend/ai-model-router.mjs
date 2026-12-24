@@ -181,7 +181,7 @@ async function callWorkersAiBinding(endpoint, input, model) {
         ? "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset."
         : "Nova's Cloudflare Workers AI inference request failed."
     );
-    error.code = status === 429 || /limit|quota|neuron/i.test(message)
+    error.code = status === 429 || /limit|quota|neuron|capacity/i.test(message)
       ? "NOVA_WORKERS_AI_DAILY_CAPACITY"
       : "NOVA_WORKERS_AI_INFERENCE_FAILED";
     error.status = status === 429 ? 429 : 503;
