@@ -239,8 +239,36 @@ function renderGenerationDiagnostics(report) {
     output.textContent = "";
     return;
   }
-  output.textContent = JSON.stringify(report, null, 2);
+  const lines = [
+    "DIAGNOSTIC ID: " + (report.diagnosticId || "unavailable"),
+    "STATUS: " + (report.status || "unknown").toUpperCase(),
+    "",
+    "PRIMARY FINDING",
+    (report.primaryFailure?.code || "UNKNOWN") + " · " + (report.primaryFailure?.stage || "unknown stage"),
+    report.primaryFailure?.summary || "No summary available.",
+    "",
+    "ROOT-CAUSE HYPOTHESES"
+  ];
+  for (const item of report.hypotheses || []) {
+    lines.push("- [" + (item.confidence || "unknown") + "] " + item.cause);
+    if (Array.isArray(item.evidence) && item.evidence.length) lines.push("  Evidence events: " + item.evidence.join(", "));
+  }
+  lines.push("", "REPEATED FAILED CHECKS");
+  for (const item of report.repeatedFailedChecks || []) lines.push("- " + item.id + " · failed " + item.count + " times");
+  lines.push("", "RECOMMENDED NEXT ACTIONS");
+  for (const item of report.recommendations || []) lines.push("- " + item);
+  lines.push("", "STAGE TIMELINE");
+  for (const item of report.timeline || []) {
+    lines.push("#" + item.sequence + " +" + item.elapsedMs + "ms · " + item.stage + " · " + item.type + " · " + (item.ok === null ? "INFO" : item.ok ? "PASS" : "FAIL"));
+    if (item.code) lines.push("  Code: " + item.code);
+    if (item.message) lines.push("  Detail: " + item.message);
+    if (item.failedCheckIds?.length) lines.push("  Failed checks: " + item.failedCheckIds.join(", "));
+    if (item.responseShape) lines.push("  Response: " + item.responseShape);
+  }
+  lines.push("", report.privacy || "Diagnostic report contains limited metadata.");
+  output.textContent = lines.join("\\n");
   panel.hidden = false;
+  panel.open = report.status === "failed";
 }
 const encoder = new TextEncoder();
 
