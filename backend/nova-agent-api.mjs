@@ -6,6 +6,7 @@ import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runAstraModelCall } from "./ai-model-router.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
 import { getNovaCreditStatus, runNovaModelWithCredits } from "./nova-credits.mjs";
+import { getNovaProviderCapacityStatus } from "./nova-provider-capacity.mjs";
 
 const TABLE = "astra_nova_workspaces";
 const CHECKPOINTS = "astra_nova_workspace_checkpoints";
@@ -394,6 +395,13 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
   const path = url.pathname;
   try {
 
+    if (path === "/agent/nova/provider-capacity" && request.method === "GET") {
+      ownerContext(user);
+      const capacity = typeof dependencies.providerCapacityStatusAdapter === "function"
+        ? await dependencies.providerCapacityStatusAdapter({ env, user, now: Date.now() })
+        : await getNovaProviderCapacityStatus(env);
+      return json({ ok: true, capacity });
+    }
     if (path === "/agent/nova/credits" && request.method === "GET") {
       ownerContext(user);
       const status = typeof dependencies.creditStatusAdapter === "function"
@@ -435,6 +443,16 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     if (path === "/agent/nova/chat" && request.method === "POST") {
       const body = await readBody(request);
       ownerContext(user);
+      const providerCapacity = typeof dependencies.providerCapacityStatusAdapter === "function"
+        ? await dependencies.providerCapacityStatusAdapter({ env, user, now: Date.now() })
+        : await getNovaProviderCapacityStatus(env);
+      if (providerCapacity?.available === false) {
+        return json({
+          error: "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset.",
+          code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
+          capacity: providerCapacity
+        }, 429);
+      }
       const message = typeof body.message === "string" ? body.message.trim() : "";
       if (!message || message.length > 4000) {
         return json({ error: "Send a message between 1 and 4,000 characters." }, 400);
@@ -468,6 +486,16 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const task = typeof body.task === "string" ? body.task.trim() : "";
       if (!task || task.length > MAX_TASK) return json({ error: "Describe the coding task (maximum 8,000 characters)." }, 400);
       const context = ownerContext(user);
+      const providerCapacity = typeof dependencies.providerCapacityStatusAdapter === "function"
+        ? await dependencies.providerCapacityStatusAdapter({ env, user, now: Date.now() })
+        : await getNovaProviderCapacityStatus(env);
+      if (providerCapacity?.available === false) {
+        return json({
+          error: "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset.",
+          code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
+          capacity: providerCapacity
+        }, 429);
+      }
       const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       let workspaceId = body.workspaceId;
       if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
@@ -519,7 +547,14 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
                 const result = await run(event => send("activity", event));
                 send("result", result);
               } catch (error) {
-                send("error", { error: String(error?.message || "Nova coding task failed.").slice(0, 420) });
+                const capacity = error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY"
+                  ? await getNovaProviderCapacityStatus(env).catch(() => null)
+                  : null;
+                send("error", {
+                  error: String(error?.message || "Nova coding task failed.").slice(0, 420),
+                  ...(error?.code ? { code: error.code } : {}),
+                  ...(capacity ? { capacity } : {})
+                });
               } finally {
                 try { controller.close(); } catch {}
               }
@@ -542,6 +577,14 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     return null;
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : 503;
-    return json({ error: status === 503 ? String(error?.message || "Nova is temporarily unavailable.").slice(0, 420) : error.message }, status);
+    return json({
+      error: status === 503 || status === 429
+        ? String(error?.message || "Nova is temporarily unavailable.").slice(0, 420)
+        : error.message,
+      ...(error?.code ? { code: error.code } : {}),
+      ...(error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY"
+        ? { capacity: await getNovaProviderCapacityStatus(env).catch(() => null) }
+        : {})
+    }, status);
   }
 }

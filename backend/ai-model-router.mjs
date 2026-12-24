@@ -1,3 +1,4 @@
+import { recordNovaProviderCapacityExhaustion } from "./nova-provider-capacity.mjs";
 const REQUEST_TIMEOUT_MS = 120000;
 export const DEFAULT_NOVA_WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const CIRCUIT_FAILURE_THRESHOLD = 2;
@@ -177,10 +178,10 @@ async function callWorkersAiBinding(endpoint, input, model) {
     const status = Number(cause?.status || cause?.statusCode || 0);
     const error = new Error(
       status === 429 || /limit|quota|neuron|capacity/i.test(message)
-        ? "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset."
-        : "Nova's Cloudflare Workers AI inference request failed."
+        ? "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset."
+        : "Nova AI couldn't complete this request."
     );
-    error.code = status === 429 || /limit|quota|neuron/i.test(message)
+    error.code = status === 429 || /limit|quota|neuron|capacity/i.test(message)
       ? "NOVA_WORKERS_AI_DAILY_CAPACITY"
       : "NOVA_WORKERS_AI_INFERENCE_FAILED";
     error.status = status === 429 ? 429 : 503;
@@ -243,6 +244,9 @@ export async function runAstraModel(args = {}) {
     recordProviderSuccess(provider);
     return result;
   } catch (error) {
+    if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY") {
+      await recordNovaProviderCapacityExhaustion(env, error).catch(() => null);
+    }
     recordProviderFailure(provider, error);
     throw error;
   }

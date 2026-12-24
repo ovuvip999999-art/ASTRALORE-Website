@@ -112,3 +112,33 @@ test("Nova reports a clear shared-capacity error when Workers AI is exhausted", 
     error => error.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" && error.status === 429
   );
 });
+
+
+test("Nova persists a shared cooldown when Workers AI reports capacity without an HTTP status", async () => {
+  resetAstraProviderCircuits();
+  let row = null;
+  const db = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async run() {
+          if (/^INSERT INTO nova_provider_capacity/i.test(sql)) {
+            row = { reset_at_ms: values[0], updated_at_ms: values[1] };
+          }
+          return { success: true };
+        },
+        async first() { return row; }
+      };
+    }
+  };
+  const env = {
+    NOVA_DB: db,
+    AI: { async run() { throw new Error("Shared provider capacity exhausted"); } }
+  };
+  await assert.rejects(
+    () => runAstraModel({ env, input: { messages: [{ role: "user", content: "Hello" }] } }),
+    error => error.code === "NOVA_WORKERS_AI_DAILY_CAPACITY"
+  );
+  assert.ok(row?.reset_at_ms > Date.now());
+});
