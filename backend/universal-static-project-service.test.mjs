@@ -2,6 +2,7 @@ import test from "node:test";
 import vm from "node:vm";
 import assert from "node:assert/strict";
 import { createStaticProjectArtifact, ensureStaticProjectDesignFoundation } from "./universal-static-project-service.mjs";
+import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 
 test("creates a statically validated project without connected apps or external tools", async () => {
   let offeredTools = null;
@@ -588,5 +589,5 @@ test("deterministic CSS foundation repairs weak visual styles without replacing 
   assert.match(repaired[1].content, /--nova-accent/);
   assert.match(repaired[1].content, /display:\s*grid/);
   assert.match(repaired[1].content, /@media/);
-  assert.equal((awaitAudit => awaitAudit.ok)(auditStaticProjectDesignForTest(repaired)), true);
+  assert.equal(auditStaticProjectDesign(repaired).ok, true);
 });
