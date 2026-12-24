@@ -346,3 +346,38 @@ test("repairs missing stylesheet and JavaScript by regenerating the complete pro
   assert.match(repairedHtml, /href="styles\.css"/);
   assert.match(repairedHtml, /src="app\.js" defer/);
 });
+
+
+test("uses a targeted CSS-only repair when all full-project design retries remain visually weak", async () => {
+  let calls = 0;
+  const requests = [];
+  const files = [
+    { path: "index.html", content: '<!doctype html><html lang="en"><head><title>Studio</title><link rel="stylesheet" href="styles.css"></head><body><main><section class="hero"><h1>Studio</h1><p>Welcome to the studio.</p></section><article class="card"><h2>Our work</h2></article></main></body></html>' },
+    { path: "styles.css", content: "body { color: #333; font-family: Arial; }" }
+  ];
+  const polishedCss = `:root { --ink: #18202c; --paper: #f4f1eb; --surface: rgba(255,255,255,.86); --accent: #a45c42; --space: clamp(1rem, 3vw, 2rem); }
+* { box-sizing: border-box; }
+body { margin: 0; color: var(--ink); background: radial-gradient(circle at 90% 8%, rgba(164,92,66,.18), transparent 32%), linear-gradient(135deg, #f4f1eb, #e8edf0); font-family: Georgia, serif; font-size: 1rem; line-height: 1.65; }
+main { display: grid; gap: var(--space); width: min(100% - 2rem, 70rem); margin: clamp(2rem, 8vh, 6rem) auto; }
+.hero, .card { padding: clamp(1.5rem, 4vw, 3rem); border: 1px solid rgba(24,32,44,.1); border-radius: 1.5rem; background: var(--surface); box-shadow: 0 1.5rem 4rem rgba(24,32,44,.12); }
+h1 { font-size: clamp(2.5rem, 7vw, 5rem); line-height: 1.05; letter-spacing: -.04em; }
+.hero::before { content: ""; display: block; width: 4rem; height: .25rem; margin-bottom: 1.5rem; border-radius: 99px; background: linear-gradient(90deg, var(--accent), transparent); }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+@media (max-width: 700px) { main { width: min(100% - 1rem, 70rem); margin: 1rem auto; } .hero, .card { border-radius: 1rem; } }`;
+  const result = await createStaticProjectArtifact({
+    request: "Create a polished studio landing page.",
+    generatePlan: async ({ request }) => {
+      calls++;
+      requests.push(request);
+      if (calls <= 3) return JSON.stringify({ files });
+      assert.match(request, /VISUAL DESIGN-ONLY REPAIR/);
+      assert.match(request, /Preserve the existing HTML structure/);
+      return "```css\\n" + polishedCss + "\\n```";
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 4);
+  assert.equal(result.qualityReview.ok, true);
+  assert.equal(result.artifact.files.find(file => file.path === "styles.css").content, polishedCss);
+  assert.equal(result.artifact.files.find(file => file.path === "index.html").content, files[0].content);
+});
