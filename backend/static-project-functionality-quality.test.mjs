@@ -156,3 +156,16 @@ test("resolves nested local asset references relative to their HTML file", () =>
   assert.equal(result.ok, true, result.feedback);
   assert.ok(result.checks.some(item => item.id === "local-asset-references" && item.passed));
 });
+
+
+test("rejects the reported const reassignment and missing DOM element defects", () => {
+  const files = [
+    { path: "index.html", content: '<html><head><link rel="stylesheet" href="styles.css"><script src="app.js"></script></head><body><section id="chart"></section></body></html>' },
+    { path: "styles.css", content: "body { color: black; }" },
+    { path: "app.js", content: 'const chartSurface = document.getElementById("chart"); chartSurface = document.createElementNS("svg"); document.getElementById("add-button").addEventListener("click", () => {}); function renderStudents(students = students) {}' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive student management dashboard.");
+  assert.equal(result.ok, false);
+  assert.ok(result.checks.some(item => item.id === "dom-targets-exist" && !item.passed));
+  assert.ok(result.checks.some(item => item.id === "obvious-runtime-defects" && !item.passed));
+});
