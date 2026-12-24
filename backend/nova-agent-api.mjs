@@ -553,6 +553,8 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
                 send("error", {
                   error: String(error?.message || "Nova coding task failed.").slice(0, 420),
                   ...(error?.code ? { code: error.code } : {}),
+      ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
+                  ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
                   ...(capacity ? { capacity } : {})
                 });
               } finally {
