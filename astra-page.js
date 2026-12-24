@@ -1022,7 +1022,7 @@
   function isNovaWorkspaceTask(message) {
     const value = String(message || "").trim();
     if (!value) return false;
-    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
+    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web page|landing page|static site|dashboard|admin panel|management system|portal|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
     const changeIntent = /\b(build|create|implement|edit|modify|change|update|fix|debug|repair|refactor|add|remove|delete|replace|migrate|upgrade|scaffold|run|execute|compile|test)\b/i.test(value);
     const explicitProjectBuild = /\b(build|create|scaffold|generate)\b.{0,45}\b(website|web app|application|app|project|repository|codebase)\b/i.test(value);
     return (softwareTarget && changeIntent) || explicitProjectBuild;
@@ -4043,7 +4043,7 @@
           addWorkStep("builder", "HTML file creation could not complete", "failed");
           throw htmlError;
         }
-      } else if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+      } else if (!attachmentForSend && !useNova && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your website project", "active");
           const previewOnly = /\b(?:preview only|only (?:a )?(?:live )?preview|no (?:files|downloads))\b/i.test(message);
