@@ -100,6 +100,38 @@ function manifestFiles(plan) {
   return [];
 }
 
+function extractSingleRepairFile(value, targetPath) {
+  // Prefer structured manifests, but do not discard usable source when a
+  // provider ignores the JSON-only instruction and returns a code block/raw file.
+  try {
+    const parsed = parseModelJson(value);
+    const match = manifestFiles(parsed).find(file =>
+      normalizeLocalPath(file?.path) === normalizeLocalPath(targetPath) &&
+      typeof file?.content === "string" && file.content.trim()
+    );
+    if (match) return { path: targetPath, content: match.content };
+  } catch {}
+
+  const response = modelResponseText(value).trim();
+  if (!response) return null;
+  const extension = String(targetPath).split(".").pop().toLowerCase();
+  const languagePattern = extension === "html" ? "(?:html|htm)" :
+    extension === "css" ? "css" : "(?:javascript|js|mjs)";
+  const fenced = [...response.matchAll(/\x60{3}([a-zA-Z0-9_-]*)[ \\t]*\\r?\\n([\\s\\S]*?)\\r?\\n\\x60{3}/g)];
+  const preferred = fenced.find(match => new RegExp("^" + languagePattern + "$", "i").test(match[1] || ""));
+  const candidate = (preferred || fenced[0])?.[2]?.trim() ||
+    response.replace(/^\x60{3}[^\\r\\n]*\\r?\\n/, "").replace(/\\r?\\n\x60{3}\\s*$/, "").trim();
+
+  if (!candidate || candidate.length > 40000) return null;
+  const validSource = extension === "html"
+    ? /<(?:!doctype|html|head|body|main|div|section|button|form|table|canvas)\\b/i.test(candidate)
+    : extension === "css"
+      ? /(?:^|})\\s*[^{}]+\\s*{[^{}]*}/s.test(candidate)
+      : /(?:addEventListener|function\\s+|=>|querySelector|getElementById|\\b(?:const|let|var)\\s+)/.test(candidate);
+  if (!validSource) return null;
+  return { path: targetPath, content: candidate };
+}
+
 function manifestShape(plan) {
   const keys = plan && typeof plan === "object" ? Object.keys(plan).slice(0, 12).join(", ") : typeof plan;
   const files = manifestFiles(plan);
@@ -331,16 +363,15 @@ export async function createStaticProjectArtifact({
                         userRequest, writeStep.files, functionality, targetPath, normalizedFiles, repairFeedback
                       );
                       const repairResponse = await generatePlan({ request: repairRequest, tools: [] });
-                      const returnedFiles = manifestFiles(parseModelJson(repairResponse));
-                      const exactFile = returnedFiles.find(file =>
-                        normalizeLocalPath(file?.path) === targetPath &&
-                        typeof file?.content === "string" && file.content.trim()
-                      );
+                      const exactFile = extractSingleRepairFile(repairResponse, targetPath);
                       if (!exactFile) {
+                        let responseShape = "unrecognized response";
+                        try { responseShape = manifestShape(parseModelJson(repairResponse)); }
+                        catch (parseError) { responseShape = String(parseError?.message || parseError).slice(0, 180); }
                         throw new Error("Single-file repair for " + targetPath +
-                          " did not return the required path and complete content; " + manifestShape(parseModelJson(repairResponse)));
+                          " did not return valid file content; " + responseShape);
                       }
-                      normalizedFiles.push({ path: targetPath, content: exactFile.content });
+                      normalizedFiles.push(exactFile);
                     }
                     runner.stage({ files: normalizedFiles });
                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
