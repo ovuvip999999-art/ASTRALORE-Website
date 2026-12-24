@@ -177,17 +177,17 @@ function sanitizeGeneratedHtmlForStaticProject(content) {
   // Model-generated HTML is untrusted. Keep markup, but deterministically remove
   // executable behavior that belongs in the separately generated local app.js.
   let html = String(content || "");
-  html = html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, "");
-  html = html.replace(/<script\\b[^>]*\\/?\\s*>/gi, "");
-  html = html.replace(/\\s+on[a-z][\\w:-]*\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)/gi, "");
-  html = html.replace(/\\s+(?:href|src|action|formaction)\\s*=\\s*(?:"\\s*javascript:[^"]*"|'\\s*javascript:[^']*'|javascript:[^\\s>]+)/gi, "");
-  html = html.replace(/<link\\b(?=[^>]*\\brel\\s*=\\s*["'][^"']*stylesheet)[^>]*>/gi, "");
+  html = html.replace(/<script\b[^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  html = html.replace(/<script\b[^>]*\/?\s*>/gi, "");
+  html = html.replace(/\s+on[a-z][\w:-]*\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, "");
+  html = html.replace(/\s+(?:href|src|action|formaction)\s*=\s*(?:"\s*javascript:[^"]*"|'\s*javascript:[^']*'|javascript:[^\s>]+)/gi, "");
+  html = html.replace(/<link\b(?=[^>]*\brel\s*=\s*["'][^"']*stylesheet)[^>]*>/gi, "");
   const stylesheet = '<link rel="stylesheet" href="styles.css">';
   const script = '<script src="app.js" defer></script>';
-  if (/<\\/head\\s*>/i.test(html)) {
-    html = html.replace(/<\\/head\\s*>/i, stylesheet + "\\n" + script + "\\n</head>");
+  if (/<\/head\s*>/i.test(html)) {
+    html = html.replace(/<\/head\s*>/i, stylesheet + "\n" + script + "\n</head>");
   } else {
-    html = stylesheet + "\\n" + script + "\\n" + html;
+    html = stylesheet + "\n" + script + "\n" + html;
   }
   return html;
 }
