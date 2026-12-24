@@ -104,10 +104,8 @@ export async function runNovaModelWithCredits({
 }
 
 export const NOVA_CREDIT_POLICY = Object.freeze({
-  freeNeuronQuota: 5000,
-  paidNeuronQuota: 10000,
   freeCooldownHours: 24,
   paidCooldownHours: 10,
-  estimatedTokensPerNeuron: CREDITS_PER_ESTIMATED_TOKENS,
+  estimatedTokensPerStar: CREDITS_PER_ESTIMATED_TOKENS,
   resetPolicy: "cooldown starts when the account Stars allowance is exhausted"
 });
