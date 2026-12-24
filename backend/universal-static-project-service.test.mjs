@@ -24,6 +24,8 @@ test("creates a statically validated project without connected apps or external 
   assert.equal(result.artifact.entry, "index.html");
   assert.equal(result.artifact.files.length, 2);
   assert.equal(result.verification.artifactReady, true);
+  assert.equal(result.diagnosticReport.status, "succeeded");
+  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "PLANNING" && item.type === "MODEL_RESPONSE"));
 });
 
 test("rejects plans that try to invoke a connected tool", async () => {
@@ -380,4 +382,19 @@ h1 { font-size: clamp(2.5rem, 7vw, 5rem); line-height: 1.05; letter-spacing: -.0
   assert.equal(result.qualityReview.ok, true);
   assert.equal(result.artifact.files.find(file => file.path === "styles.css").content, polishedCss);
   assert.equal(result.artifact.files.find(file => file.path === "index.html").content, files[0].content);
+});
+
+
+test("returns a structured diagnostic report when the planner repeatedly violates the manifest contract", async () => {
+  const result = await createStaticProjectArtifact({
+    request: "Create a small static website",
+    diagnosticId: "static-diagnostic-regression",
+    generatePlan: async () => JSON.stringify({ files: [] })
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.diagnosticId, "static-diagnostic-regression");
+  assert.equal(result.diagnosticReport.primaryFailure.code, "PLANNER_OUTPUT_CONTRACT_MISMATCH");
+  assert.ok(result.diagnosticReport.timeline.some(item => item.code === "INVALID_MANIFEST"));
+  assert.ok(result.diagnosticReport.recommendations.some(item => item.includes("parser")));
+  assert.equal(JSON.stringify(result.diagnosticReport).includes("files: []"), false);
 });
