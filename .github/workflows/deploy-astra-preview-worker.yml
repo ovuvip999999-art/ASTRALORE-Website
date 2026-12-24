@@ -1,6 +1,18 @@
 name: Deploy ASTRA Preview Worker
 
 on:
+  pull_request:
+    branches:
+      - feature/nova-error-diagnostics-auto-repair
+    paths:
+      - "backend/worker.js"
+      - "backend/wrangler.toml"
+      - "backend/*.js"
+      - "backend/*.mjs"
+      - "backend/storage-engine/**"
+      - "backend/migrations/**"
+      - "astra-config.js"
+      - ".github/workflows/deploy-astra-preview-worker.yml"
   push:
     # One branch owns the shared preview Worker. Older feature branches must
     # not overwrite its Supabase project bindings with stale configuration.
