@@ -1093,15 +1093,14 @@
   }
 
   async function refreshNovaProviderCapacity() {
-    if (!window.ASTRASupabase || !API_URL) return;
+    if (!API_URL) return;
     if (novaCapacityRefreshInFlight) { novaCapacityRefreshQueued = true; return; }
     novaCapacityRefreshInFlight = true;
     try {
-      const session = await window.ASTRASupabase.auth.getSession();
-      const token = session?.data?.session?.access_token;
-      if (!token) return;
-      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/provider-capacity", {
-        headers: { "Authorization": "Bearer " + token }
+      // This endpoint exposes only shared provider availability, not account data.
+      // Fetch it independently of Supabase so the countdown appears during auth boot.
+      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/provider-capacity", {
+        cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
       if (!response.ok || !data?.capacity) return;
