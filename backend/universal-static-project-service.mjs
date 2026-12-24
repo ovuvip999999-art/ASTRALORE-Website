@@ -563,7 +563,8 @@ export async function createStaticProjectArtifact({
                   );
                   repairedFiles.push(repairedStylesheet);
                   runner.stage({ files: repairedFiles });
-                  const designReadyFiles = ensureStaticProjectDesignFoundation(repairedFiles);\n                   const repairedDesign = auditStaticProjectDesign(designReadyFiles);
+                  const designReadyFiles = ensureStaticProjectDesignFoundation(repairedFiles);
+                   const repairedDesign = auditStaticProjectDesign(designReadyFiles);
                   diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: repairedFiles });
                   if (!repairedDesign.ok) { const error = new Error(repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                   const repairedFunctionality = auditStaticProjectFunctionality(designReadyFiles, userRequest);
@@ -626,7 +627,8 @@ export async function createStaticProjectArtifact({
                         : exactFile);
                     }
                     runner.stage({ files: normalizedFiles });
-                    normalizedFiles = ensureStaticProjectDesignFoundation(normalizedFiles);\n                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
+                    normalizedFiles = ensureStaticProjectDesignFoundation(normalizedFiles);
+                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
                     diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
                     if (!repairedDesign.ok) { const error = new Error("Repaired project failed design review: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                     const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
