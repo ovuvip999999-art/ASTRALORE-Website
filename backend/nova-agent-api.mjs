@@ -448,7 +448,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
         : await getNovaProviderCapacityStatus(env);
       if (providerCapacity?.available === false) {
         return json({
-          error: "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset.",
+          error: "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset.",
           code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
           capacity: providerCapacity
         }, 429);
@@ -491,7 +491,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
         : await getNovaProviderCapacityStatus(env);
       if (providerCapacity?.available === false) {
         return json({
-          error: "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset.",
+          error: "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset.",
           code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
           capacity: providerCapacity
         }, 429);
