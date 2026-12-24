@@ -74,7 +74,10 @@ export function createStaticProjectDiagnosticRecorder({ diagnosticId, startedAt 
       const mapped = terminalMap[terminalCode];
       if (mapped) {
         primaryFailure = { code: mapped[0], stage: mapped[1], summary: safeText(finalError || "The generation pipeline stopped at its terminal failure.") };
-      } else if (providerFailures.length && !latestAuditFailure) {
+      } else if (terminalCode === "GENERATION_FAILED" && transientManifestFailures.length &&
+        !events.some(event => ["STAGING", "FUNCTIONALITY_AUDIT", "DESIGN_AUDIT", "RECOVERY"].includes(event.stage))) {
+        primaryFailure = { code: "PLANNER_OUTPUT_CONTRACT_MISMATCH", stage: "PLANNING", summary: "The planner never produced a valid source-file manifest." };
+      } else if (providerFailures.length && !latestAuditFailure && !transientManifestFailures.length) {
         primaryFailure = { code: "INFERENCE_PROVIDER_FAILURE", stage: "MODEL_CALL", summary: safeText(finalError || "The inference provider failed before source validation.") };
       } else {
         primaryFailure = { code: terminalCode, stage: latestFailedEvent?.stage || "UNKNOWN_STAGE", summary: safeText(finalError || latestFailedEvent?.message || "Generation failed; the trace does not isolate a more specific cause.") };
@@ -88,12 +91,13 @@ export function createStaticProjectDiagnosticRecorder({ diagnosticId, startedAt 
         hypotheses.push({ cause: "The latest recorded source audit still rejected required checks; compare this event with earlier audits to identify what recovery changed.", confidence: repeated.length ? "medium" : "high", evidence: [latestAuditFailure.sequence] });
         recommendations.push("Use the latest failed check IDs as the repair target; keep earlier failed checks in history rather than repeating them as current failures.");
       }
-      if (providerFailures.length) hypotheses.push({ cause: "One or more model calls also failed or returned no usable text during the run.", confidence: "medium", evidence: providerFailures.map(event => event.sequence) });
+      if (providerFailures.length) hypotheses.push({ cause: "One or more model calls also failed or returned no usable text during the run.", confidence: latestAuditFailure || transientManifestFailures.length ? "medium" : "high", evidence: providerFailures.map(event => event.sequence) });
       if (repeated.length) {
         hypotheses.push({ cause: "Some checks failed on multiple attempts, which may indicate ineffective recovery or a source-audit heuristic that does not recognize an equivalent implementation.", confidence: "medium", evidence: auditFailures.map(event => event.sequence) });
         recommendations.push("Compare source fingerprints and failed-check deltas between each repair attempt before changing the validator.");
       }
       if (!hypotheses.length) hypotheses.push({ cause: "The available trace does not isolate a more specific cause.", confidence: "low", evidence: failures.map(event => event.sequence) });
+      recommendations.push("For functionality failures, exercise each requested operation in a runtime test after static checks; static source review alone cannot prove behavior.");
       recommendations.push("Keep static validation as a delivery gate; add a deterministic fixture for the terminal failure before changing acceptance rules.");
     }
 
