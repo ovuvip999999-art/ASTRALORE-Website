@@ -1042,9 +1042,9 @@
       : "Available";
     if (active) {
       form?.classList.add("nova-account-locked");
-      if (novaCapacityStatus) {
-        novaCapacityStatus.hidden = false;
-        novaCapacityStatus.textContent = "NOVA ACCOUNT LIMIT · YOUR STARS HAVE RUN OUT · RESET IN " +
+      if (novaAccountStatusBanner) {
+        novaAccountStatusBanner.hidden = false;
+        novaAccountStatusBanner.textContent = "NOVA ACCOUNT LIMIT · YOUR STARS HAVE RUN OUT · RESET IN " +
           formatNovaCapacityCountdown(novaAccountResetAt - Date.now());
       }
       if (!busy) {
@@ -1057,8 +1057,8 @@
       return true;
     }
     form?.classList.remove("nova-account-locked");
+    if (novaAccountStatusBanner) novaAccountStatusBanner.hidden = true;
     if (novaCapacityResetAt <= Date.now()) {
-      if (novaCapacityStatus && !novaCapacityResetAt) novaCapacityStatus.hidden = true;
       if (!busy) {
         if (input) input.disabled = false;
         const submit = form?.querySelector("button[type='submit']");
