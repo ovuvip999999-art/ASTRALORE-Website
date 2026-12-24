@@ -62,10 +62,14 @@ export function createStaticProjectDiagnosticRecorder({ diagnosticId, startedAt 
     const invalidManifest = events.some(event => event.code === "INVALID_MANIFEST" || event.code === "PLANNER_OUTPUT_INVALID");
     const designFailure = events.some(event => event.code === "DESIGN_QUALITY_FAILED" || event.failedCheckIds?.some(id => id.startsWith("DESIGN_")));
     const functionalityFailure = auditFailures.some(event => event.stage.includes("FUNCTIONALITY") || event.failedCheckIds?.length);
-    const safetyFailure = events.some(event => event.code === "STATIC_HTML_UNSAFE" || event.code === "UNSAFE_FILE" || event.stage === "STAGING");
+    const safetyFailure = events.some(event => event.ok === false && (event.code === "STATIC_HTML_UNSAFE" || event.code === "UNSAFE_FILE" || event.stage === "STAGING"));
     const providerFailure = events.some(event => event.code === "INFERENCE_FAILED" || event.code === "PROVIDER_TIMEOUT" || event.code === "PROVIDER_EMPTY_RESPONSE");
 
-    if (providerFailure) {
+    if (status === "succeeded") {
+      primaryFailure = { code: "RECOVERED", stage: "COMPLETE", summary: failures.length ? "The project passed final validation after one or more earlier failures or repair attempts." : "The project passed the available static validation stages." };
+      if (failures.length) hypotheses.push({ cause: "An earlier generation or quality issue was corrected by a later generation/recovery attempt; inspect the timeline to identify the change that resolved it", confidence: "medium", evidence: failures.map(event => event.sequence) });
+      recommendations.push("Retain this report as a regression fixture if the same failure pattern appears again.");
+    } else if (providerFailure) {
       primaryFailure = { code: "INFERENCE_PROVIDER_FAILURE", stage: "MODEL_CALL", summary: "The inference provider failed, timed out, or returned no usable response before source validation." };
       hypotheses.push({ cause: "Inference/provider availability or response delivery failure", confidence: "high", evidence: events.filter(event => event.code?.startsWith("PROVIDER") || event.code === "INFERENCE_FAILED").map(event => event.sequence) });
       recommendations.push("Inspect provider status, timeout, queue-slot outcome, and response metadata before changing project-generation prompts.");
