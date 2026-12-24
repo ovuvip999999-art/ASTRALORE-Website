@@ -81,7 +81,7 @@ test("normalizes compact top-level file manifests into the static write pipeline
 test("falls back to staged source generation after repeated empty planner manifests", async () => {
   let calls = 0;
   const fence = String.fromCharCode(96).repeat(3);
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fallback site</title></head><body><main><h1>Recovered site</h1><p>Generated one file at a time.</p></main></body></html>';
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Fallback site</title><link rel="stylesheet" href="styles.css"></head><body><main><h1>Recovered site</h1><p>Generated one file at a time.</p></main></body></html>';
   const css = ':root { --paper:#fffaf2; --ink:#24212a; --space:1rem; } * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:linear-gradient(135deg,var(--paper),#e8e0d8); font-family:Georgia,serif; line-height:1.6; } main { display:grid; gap:var(--space); max-width:48rem; margin:10vh auto; padding:2rem; border:1px solid rgba(0,0,0,.1); border-radius:1.25rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } @media (max-width:700px) { main { margin:1rem; } }';
   const result = await createStaticProjectArtifact({
     request: "Create a small static website",
