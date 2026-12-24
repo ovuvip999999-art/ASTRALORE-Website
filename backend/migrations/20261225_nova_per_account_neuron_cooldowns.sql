@@ -69,10 +69,13 @@ begin
   end if;
   return jsonb_build_object(
     'plan', v_row.plan_tier,
-    'starLimit', v_row.neuron_limit,\n    'starLimit', v_row.neuron_limit,\n      'neuronLimit', v_row.neuron_limit,
+    'starLimit', v_row.neuron_limit,
+    'starLimit', v_row.neuron_limit,
+      'neuronLimit', v_row.neuron_limit,
     'usedNeurons', v_row.used_neurons,
     'reservedNeurons', v_row.reserved_neurons,
-    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),\n    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'cooldownActive', v_row.cooldown_until is not null and v_row.cooldown_until > v_now,
     'cooldownStartedAt', v_row.cooldown_started_at,
     'resetAt', v_row.cooldown_until,
@@ -137,7 +140,7 @@ begin
   end if;
   if v_row.used_neurons + v_row.reserved_neurons + p_credits > v_row.neuron_limit then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'neuronLimit', v_row.neuron_limit,
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'neuronLimit', v_row.neuron_limit,
       'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'cooldownActive', false, 'pendingReservations', v_row.reserved_neurons > 0
