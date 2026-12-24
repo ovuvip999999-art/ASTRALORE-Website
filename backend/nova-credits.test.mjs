@@ -12,10 +12,13 @@ import {
 const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" };
 const authorization = "Bearer user-jwt";
 
-test("Nova daily policy is 5,000 free and 10,000 paid credits", () => {
-  assert.equal(NOVA_CREDIT_POLICY.freeDailyCredits, 5000);
-  assert.equal(NOVA_CREDIT_POLICY.paidDailyCredits, 10000);
-  assert.equal(NOVA_CREDIT_POLICY.resetTimezone, "UTC");
+test("Nova neuron policy is 5,000 free and 10,000 paid with account cooldowns", () => {
+  assert.equal(NOVA_CREDIT_POLICY.freeNeuronQuota, 5000);
+  assert.equal(NOVA_CREDIT_POLICY.paidNeuronQuota, 10000);
+  assert.equal(NOVA_CREDIT_POLICY.freeCooldownHours, 24);
+  assert.equal(NOVA_CREDIT_POLICY.paidCooldownHours, 10);
+  assert.equal(NOVA_CREDIT_POLICY.estimatedTokensPerNeuron, 10);
+  assert.equal(NOVA_CREDIT_POLICY.resetPolicy, "cooldown starts when the account quota is exhausted");
 });
 
 test("credit estimates include prompt and maximum completion tokens", () => {
