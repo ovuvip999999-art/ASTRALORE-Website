@@ -1,3 +1,5 @@
+import { Script } from "node:vm";
+import { posix as path } from "node:path";
 function fileMap(files) {
   return new Map((Array.isArray(files) ? files : []).filter(file =>
     file && typeof file.path === "string" && typeof file.content === "string"
@@ -41,12 +43,44 @@ export function auditStaticProjectFunctionality(files, request = "") {
     total: /\b(total|count)\b/.test(prompt),
     chart: /\b(chart|graph|plot|visuali[sz]ation)\b/.test(prompt)
   };
-  const interactive = /\b(interactive|dashboard|web app|application|manage|management)\b/.test(prompt) ||
+  const interactive = /\\b(interactive|dashboard|web app|application|manage|management)\\b/.test(prompt) ||
     Object.values(requested).some(Boolean);
-  if (!interactive) return Object.freeze({ ok: true, skipped: true, checks: [], feedback: "" });
 
   const checks = [];
   const check = (id, label, passed) => checks.push({ id, label, passed: Boolean(passed) });
+  const resolveLocal = (owner, raw) => {
+    const value = String(raw || "").trim().split(/[?#]/, 1)[0];
+    if (!value || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(value)) return null;
+    let decoded = value;
+    try { decoded = decodeURIComponent(value); } catch {}
+    const base = path.dirname(owner);
+    const resolved = path.normalize(path.join(base === "." ? "" : base, decoded)).replace(/^\\.\\//, "");
+    return resolved.startsWith("../") || resolved === ".." ? null : resolved;
+  };
+  const missingAssets = [];
+  for (const [owner, content] of htmlEntries) {
+    for (const match of content.matchAll(/<(?:script|link)\\b[^>]*?(?:src|href)\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) {
+      const tag = match[0];
+      if (/^<link\\b/i.test(tag) && !/\\bstylesheet\\b/i.test(tag) && !/\\bicon\\b/i.test(tag)) continue;
+      const resolved = resolveLocal(owner, match[1]);
+      if (resolved && !map.has(resolved)) missingAssets.push(owner + " -> " + match[1]);
+    }
+  }
+  check("local-asset-references", "Every local HTML stylesheet and script reference resolves to a generated file", missingAssets.length === 0);
+  const syntaxErrors = [];
+  for (const [filePath, source] of jsEntries) {
+    try { new Script(source, { filename: filePath }); }
+    catch (error) { syntaxErrors.push(filePath + ": " + String(error?.message || error)); }
+  }
+  check("javascript-syntax", "All generated JavaScript files parse without syntax errors", syntaxErrors.length === 0);
+  if (!interactive) {
+    const failed = checks.filter(item => !item.passed);
+    const feedback = failed.length ? "Generated project integrity validation failed: " +
+      failed.map(item => item.label).join("; ") +
+      ". Include every referenced local file, correct broken paths, and fix JavaScript syntax errors." : "";
+    return Object.freeze({ ok: failed.length === 0, skipped: true, checks, feedback });
+  }
+
   check("html-entry", "HTML entry point exists", htmlEntries.length > 0);
   check("javascript-source", "Local JavaScript implementation exists", jsEntries.length > 0);
   const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
@@ -119,7 +153,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   const failed = checks.filter(item => !item.passed);
   const feedback = failed.length ? "The generated project failed ASTRA's source-level functionality gate: " +
     failed.map(item => item.label).join("; ") +
-    ". Implement real event handlers and data mutations, compute derived values from the current dataset, render requested charts from live data, remove placeholder actions, and link all local source files. Do not claim behavior that is not implemented." : "";
+    ". Implement real event handlers and data mutations, compute derived values from the current dataset, render requested charts from live data, remove placeholder actions, include every referenced local stylesheet/script file, fix JavaScript syntax errors, and ensure DOM selectors target elements present in the HTML. Do not claim behavior that is not implemented." : "";
   return Object.freeze({ ok: failed.length === 0, skipped: false, checks, feedback,
     note: "Static source review only; generated code was not executed." });
 }
