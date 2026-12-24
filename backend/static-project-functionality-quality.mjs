@@ -80,9 +80,9 @@ export function auditStaticProjectFunctionality(files, request = "") {
     if (!declaredIds.has(id)) missingDomIds.push(id);
   }
   check("dom-targets-exist", "Static DOM selectors target IDs present in the HTML", missingDomIds.length === 0);
-  const constNames = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)].map(match => match[1]);
-  const reassignedConst = constNames.filter(name =>
-    new RegExp("\\b" + name + "\\s*=(?!=|>)").test(js.slice(js.indexOf(name) + name.length))
+  const constDeclarations = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)];
+  const reassignedConst = constDeclarations.filter(match =>
+    new RegExp("\\b" + match[1] + "\\s*=(?!=|>)").test(js.slice(match.index + match[0].length))
   );
   const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b|(?:const|let|var)\s+[\w$]+\s*=\s*\([^)]*?([\w$]+)\s*=\s*\2\b/g)];
   check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
