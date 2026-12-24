@@ -398,3 +398,40 @@ test("returns a structured diagnostic report when the planner repeatedly violate
   assert.ok(result.diagnosticReport.recommendations.some(item => item.includes("parser")));
   assert.equal(JSON.stringify(result.diagnosticReport).includes("files: []"), false);
 });
+
+test("accepts common provider response envelopes while preserving the static manifest contract", async () => {
+  const { parseStaticProjectModelResponse } = await import("./universal-static-project-service.mjs");
+  const manifest = { files: [{ path: "index.html", content: "<!doctype html><title>Provider envelope</title>" }] };
+  const json = JSON.stringify(manifest);
+  const responses = [
+    { response: json },
+    { choices: [{ message: { content: json } }] },
+    { candidates: [{ content: { parts: [{ text: json }] } }] },
+    { output: [{ content: [{ type: "output_text", text: json }] }] },
+    { content: [{ type: "text", text: json }] }
+  ];
+  for (const response of responses) assert.deepEqual(parseStaticProjectModelResponse(response), manifest);
+  assert.throws(() => parseStaticProjectModelResponse("not json"), /complete valid JSON plan/);
+});
+
+test("terminal recovery failure outranks a transient planner parse error in diagnostics", async () => {
+  const { createStaticProjectDiagnosticRecorder } = await import("./static-project-diagnostics.mjs");
+  const recorder = createStaticProjectDiagnosticRecorder({ diagnosticId: "terminal-priority-regression" });
+  recorder.record({ stage: "PLANNING", type: "PARSE_ERROR", ok: false, attempt: 1, code: "INVALID_MANIFEST" });
+  recorder.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: false, failedCheckIds: ["EDIT_OPERATION", "CALCULATION_OPERATION"] });
+  recorder.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: false, failedCheckIds: ["DESIGN_TOKENS", "TYPOGRAPHIC_HIERARCHY"] });
+  const report = recorder.buildReport({ finalCode: "STATIC_PROJECT_INTEGRITY_FAILED", finalError: "Recovery failed its final design review." });
+  assert.equal(report.primaryFailure.code, "PROJECT_INTEGRITY_GATE_FAILURE");
+  assert.equal(report.primaryFailure.stage, "RECOVERY");
+  assert.deepEqual(report.latestFailedChecks.ids, ["DESIGN_TOKENS", "TYPOGRAPHIC_HIERARCHY"]);
+  assert.equal(report.historicalPlannerFailures.length, 1);
+});
+
+test("recovery failures are not mislabeled as HTML safety violations", async () => {
+  const { createStaticProjectDiagnosticRecorder } = await import("./static-project-diagnostics.mjs");
+  const recorder = createStaticProjectDiagnosticRecorder();
+  recorder.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, code: "FULL_PROJECT_REPAIR_FAILED", message: "Functionality review failed: event handlers are missing." });
+  const report = recorder.buildReport({ finalCode: "STATIC_PROJECT_INTEGRITY_FAILED", finalError: "Functionality recovery failed." });
+  assert.notEqual(report.primaryFailure.code, "STATIC_SOURCE_SAFETY_REJECTION");
+  assert.equal(report.primaryFailure.code, "PROJECT_INTEGRITY_GATE_FAILURE");
+});
