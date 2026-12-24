@@ -130,7 +130,7 @@ begin
   end if;
   if v_row.cooldown_until is not null and v_row.cooldown_until > v_now then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'neuronLimit', v_row.neuron_limit,
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'neuronLimit', v_row.neuron_limit,
       'remainingStars', 0, 'remainingNeurons', 0, 'cooldownActive', true,
       'cooldownStartedAt', v_row.cooldown_started_at, 'resetAt', v_row.cooldown_until
     );
@@ -138,6 +138,7 @@ begin
   if v_row.used_neurons + v_row.reserved_neurons + p_credits > v_row.neuron_limit then
     return jsonb_build_object(
       'allowed', false, 'plan', v_row.plan_tier, 'neuronLimit', v_row.neuron_limit,
+      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'cooldownActive', false, 'pendingReservations', v_row.reserved_neurons > 0
     );
@@ -152,7 +153,9 @@ begin
    where user_id = v_user returning * into v_row;
   return jsonb_build_object(
     'allowed', true, 'reservationId', p_reservation_id, 'plan', v_row.plan_tier,
+    'starLimit', v_row.neuron_limit,
     'neuronLimit', v_row.neuron_limit,
+    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'reservedNeurons', p_credits
   );
@@ -188,6 +191,7 @@ begin
     select * into v_row from private.astra_nova_credit_accounts where user_id = v_user;
     return jsonb_build_object('settled', true, 'alreadySettled', true,
       'chargedStars', v_res.settled_credits,
+      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'resetAt', v_row.cooldown_until);
   end if;
