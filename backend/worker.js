@@ -35,6 +35,7 @@ import { acquireAstraAiInferenceSlot, renewAstraAiInferenceSlot, releaseAstraAiI
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runNovaCommand } from "./nova-acs011.js";
 import { getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, runAstraModel, runAstraModelCall } from "./ai-model-router.mjs";
+import { getNovaProviderCapacityStatus } from "./nova-provider-capacity.mjs";
 import { createSupabaseAgentApprovalStore, issueAgentApproval, verifyAndConsumeAgentApproval } from "./agent-approvals.mjs";
 import { createAgentApprovalExecutionContext, validateAgentApprovalEnvelopes } from "./agent-approval-execution.mjs";
 import { createAgentActionRegistry, executeAgentPlan, validateAgentPlan, createDeterministicGitHubIssuePlan } from "./agent-runtime.mjs";
@@ -1311,6 +1312,15 @@ export default {
     if (requestUrl.pathname === "/oauth/google/disconnect") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return disconnectGoogle(request, env, origin);
+    }
+
+    // Provider capacity is shared across all preview users and contains no account data.
+    // Keep this read-only status endpoint public so the composer countdown can render
+    // even before Supabase authentication finishes bootstrapping.
+    if (requestUrl.pathname === "/agent/nova/provider-capacity") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const capacity = await getNovaProviderCapacityStatus(env);
+      return json({ ok: true, capacity }, 200, origin);
     }
 
     if (["/agent/nova/run", "/agent/nova/chat", "/agent/nova/credits", "/agent/nova/provider-capacity", "/agent/nova/workspaces", "/agent/nova/repositories", "/agent/nova/repositories/import"].includes(requestUrl.pathname)) {
