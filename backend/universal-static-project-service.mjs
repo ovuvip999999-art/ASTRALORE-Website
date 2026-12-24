@@ -394,14 +394,14 @@ export async function createStaticProjectArtifact({
           const writeStep = steps.find(item => item?.kind === "write_files");
           try {
             runner.stage({ files: writeStep.files });
-            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: true, fileCount: writeStep.files.length, filePaths: writeStep.files.map(file => file.path) });
+            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: true, fileCount: writeStep.files.length, filePaths: writeStep.files.map(file => file.path), files: writeStep.files });
           } catch (stageError) {
             diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: /inline executable|event handlers|remote scripts/i.test(String(stageError?.message || stageError)) ? "STATIC_HTML_UNSAFE" : "UNSAFE_FILE", message: String(stageError?.message || stageError).slice(0, 300) });
             throw stageError;
           }
           const review = auditStaticProjectDesign(writeStep.files);
           designReview = review;
-          diagnostics.record({ stage: "DESIGN_AUDIT", type: "QUALITY_CHECKS", ok: review.ok, attempt: attempt + 1, failedCheckIds: (review.checks || []).filter(item => !item.passed).map(item => item.label), passedCheckIds: (review.checks || []).filter(item => item.passed).map(item => item.label) });
+          diagnostics.record({ stage: "DESIGN_AUDIT", type: "QUALITY_CHECKS", ok: review.ok, attempt: attempt + 1, failedCheckIds: (review.checks || []).filter(item => !item.passed).map(item => item.label), passedCheckIds: (review.checks || []).filter(item => item.passed).map(item => item.label), files: writeStep.files });
           if (!review.ok) {
             lastDesignFeedback = review.feedback;
             if (attempt === 2) {
@@ -442,7 +442,7 @@ export async function createStaticProjectArtifact({
           }
           const functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
           functionalityReview = functionality;
-          diagnostics.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: functionality.ok, attempt: attempt + 1, failedCheckIds: (functionality.checks || []).filter(item => !item.passed).map(item => item.id), passedCheckIds: (functionality.checks || []).filter(item => item.passed).map(item => item.id) });
+          diagnostics.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: functionality.ok, attempt: attempt + 1, failedCheckIds: (functionality.checks || []).filter(item => !item.passed).map(item => item.id), passedCheckIds: (functionality.checks || []).filter(item => item.passed).map(item => item.id), files: writeStep.files });
           if (!functionality.ok) {
             lastFunctionalityFeedback = functionality.feedback;
             if (attempt === 2) {
