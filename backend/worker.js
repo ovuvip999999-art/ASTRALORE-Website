@@ -1313,7 +1313,7 @@ export default {
       return disconnectGoogle(request, env, origin);
     }
 
-    if (["/agent/nova/run", "/agent/nova/chat", "/agent/nova/credits", "/agent/nova/workspaces", "/agent/nova/repositories", "/agent/nova/repositories/import"].includes(requestUrl.pathname)) {
+    if (["/agent/nova/run", "/agent/nova/chat", "/agent/nova/credits", "/agent/nova/provider-capacity", "/agent/nova/workspaces", "/agent/nova/repositories", "/agent/nova/repositories/import"].includes(requestUrl.pathname)) {
       if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed." }, 405, origin);
       const authorization = request.headers.get("Authorization") || "";
       if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to use Nova." }, 401, origin);
