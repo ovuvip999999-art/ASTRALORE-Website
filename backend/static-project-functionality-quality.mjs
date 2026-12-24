@@ -8,8 +8,6 @@ function declaresOperation(js, verbs) {
   return verbs.some(verb => new RegExp("\\b[\\w$]*" + verb + "[\\w$]*\\s*(?:=|\\()", "i").test(js));
 }
 
-function buttonHasClickHandler}
-
 function buttonHasClickHandler(js, id) {
   const escaped = String(id).replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
   const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
@@ -60,11 +58,6 @@ export function auditStaticProjectFunctionality(files, request = "") {
   });
   check("javascript-linked", "HTML loads a generated local JavaScript file when required",
     !requiresJavaScript || (jsEntries.length > 0 && linkedJavaScript));
-  const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
-    .map(match => match[1].split(/[?#]/, 1)[0].replace(/^[.][/]/, ""));
-  check("javascript-linked", "HTML loads a generated local JavaScript file",
-    jsEntries.length > 0 && refs.some(ref => map.has(ref) || [...map.keys()].some(path => path.endsWith("/" + ref))));
-
   const placeholder = /\b(?:would open here|coming soon|not implemented|implement this|todo:|placeholder action|demo only)\b/i.test(html + "\n" + js);
   check("no-placeholder-actions", "No placeholder or non-implemented actions remain", !placeholder);
 
