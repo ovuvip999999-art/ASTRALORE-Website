@@ -73,6 +73,19 @@ export function auditStaticProjectFunctionality(files, request = "") {
     catch (error) { syntaxErrors.push(filePath + ": " + String(error?.message || error)); }
   }
   check("javascript-syntax", "All generated JavaScript files parse without syntax errors", syntaxErrors.length === 0);
+  const declaredIds = new Set([...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]));
+  const missingDomIds = [];
+  for (const match of js.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
+    const id = match[1] || match[2];
+    if (!declaredIds.has(id)) missingDomIds.push(id);
+  }
+  check("dom-targets-exist", "Static DOM selectors target IDs present in the HTML", missingDomIds.length === 0);
+  const constNames = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)].map(match => match[1]);
+  const reassignedConst = constNames.filter(name =>
+    new RegExp("\\b" + name + "\\s*=(?!=|>)").test(js.slice(js.indexOf(name) + name.length))
+  );
+  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b|(?:const|let|var)\s+[\w$]+\s*=\s*\([^)]*?([\w$]+)\s*=\s*\2\b/g)];
+  check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
   if (!interactive) {
     const failed = checks.filter(item => !item.passed);
     const feedback = failed.length ? "Generated project integrity validation failed: " +
