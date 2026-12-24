@@ -104,6 +104,8 @@ export async function runNovaModelWithCredits({
 }
 
 export const NOVA_CREDIT_POLICY = Object.freeze({
+  freeStarAllowance: 5000,
+  paidStarAllowance: 10000,
   freeCooldownHours: 24,
   paidCooldownHours: 10,
   estimatedTokensPerStar: CREDITS_PER_ESTIMATED_TOKENS,
