@@ -1014,6 +1014,7 @@
   let novaCapacityResetAt = 0;
   let novaCapacityTicker = null;
   let novaCapacityRefreshInFlight = false;
+  let novaCapacityRefreshQueued = false;
 
   function nextEstimatedNovaResetAt(now = Date.now()) {
     const reset = new Date(now);
@@ -1092,7 +1093,8 @@
   }
 
   async function refreshNovaProviderCapacity() {
-    if (novaCapacityRefreshInFlight || !window.ASTRASupabase || !API_URL) return;
+    if (!window.ASTRASupabase || !API_URL) return;
+    if (novaCapacityRefreshInFlight) { novaCapacityRefreshQueued = true; return; }
     novaCapacityRefreshInFlight = true;
     try {
       const session = await window.ASTRASupabase.auth.getSession();
@@ -1112,6 +1114,10 @@
       console.warn("Nova provider-capacity status is temporarily unavailable.", error);
     } finally {
       novaCapacityRefreshInFlight = false;
+      if (novaCapacityRefreshQueued) {
+        novaCapacityRefreshQueued = false;
+        refreshNovaProviderCapacity();
+      }
     }
   }
 
@@ -4940,6 +4946,7 @@
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      refreshNovaProviderCapacity();
       setAgentMode("nova");
       initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
@@ -4949,6 +4956,7 @@
   window.addEventListener("astra-auth-changed", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      refreshNovaProviderCapacity();
       setAgentMode("nova");
       initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
