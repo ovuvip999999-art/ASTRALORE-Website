@@ -146,7 +146,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
     const assignment = new RegExp("(?:^|[;{}\\n])\\s*" + match[1] + "\\s*=(?!=|>)", "m");
     return assignment.test(js.slice(match.index + match[0].length));
   });
-  const selfReferentialDefaults =  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b/g)];
+  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b/g)];
   check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
 
   const failed = checks.filter(item => !item.passed);
@@ -157,6 +157,6 @@ export function auditStaticProjectFunctionality(files, request = "") {
     (reassignedConst.length ? ". Reassigned const declarations: " + reassignedConst.map(match => match[1]).join(", ") : "") +
     (selfReferentialDefaults.length ? ". Self-referential parameter defaults detected" : "") +
     ". Implement real event handlers and data mutations, compute derived values from the current dataset, render requested charts from live data, remove placeholder actions, and link all local source files. Do not claim behavior that is not implemented." : "";
-  return Object.freeze({ ok: failed.length === 0, skipped: false, checks, feedback,
+  return Object.freeze({ ok: failed.length === 0, skipped: !interactive, checks, feedback,
     note: "Static source review only; generated code was not executed." });
 }
