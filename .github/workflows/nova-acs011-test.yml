@@ -1,4 +1,4 @@
-name: NOVA ACS-011 preview tests
+name: NOVA preview tests
 
 on:
   push:
@@ -7,11 +7,27 @@ on:
     paths:
       - "backend/nova-acs011.js"
       - "backend/nova-acs011.test.mjs"
+      - "backend/nova-agent-api.mjs"
+      - "backend/nova-agent-api.test.mjs"
+      - "backend/nova-coding-agent.mjs"
+      - "backend/nova-coding-agent.test.mjs"
+      - "backend/nova-persistent-workspace-adapters.mjs"
+      - "backend/nova-persistent-workspace-adapters.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/universal-static-project-service.test.mjs"
       - ".github/workflows/nova-acs011-test.yml"
   pull_request:
     paths:
       - "backend/nova-acs011.js"
       - "backend/nova-acs011.test.mjs"
+      - "backend/nova-agent-api.mjs"
+      - "backend/nova-agent-api.test.mjs"
+      - "backend/nova-coding-agent.mjs"
+      - "backend/nova-coding-agent.test.mjs"
+      - "backend/nova-persistent-workspace-adapters.mjs"
+      - "backend/nova-persistent-workspace-adapters.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/universal-static-project-service.test.mjs"
 
 jobs:
   node-tests:
@@ -21,4 +37,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node --test backend/nova-acs011.test.mjs
+      - name: Check Nova and ASTRA generator syntax
+        run: |
+          node --check backend/nova-agent-api.mjs
+          node --check backend/nova-agent-api.test.mjs
+          node --check backend/nova-coding-agent.mjs
+          node --check backend/nova-persistent-workspace-adapters.mjs
+          node --check backend/universal-static-project-service.mjs
+      - name: Run Nova and ASTRA generation regression tests
+        run: node --test backend/nova-acs011.test.mjs backend/nova-agent-api.test.mjs backend/nova-coding-agent.test.mjs backend/nova-persistent-workspace-adapters.test.mjs backend/universal-static-project-service.test.mjs

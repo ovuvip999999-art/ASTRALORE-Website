@@ -167,7 +167,15 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
         !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
-      throw new Error(data.error || "ASTRA could not generate the website files.");
+      const failure = new Error(data.error || "ASTRA could not generate the website files.");
+      // Preserve the server-side trace so the chat's diagnostic action can inspect
+      // the actual failed stages instead of receiving only a flattened message.
+      failure.code = String(data.errorCode || data.code || "STATIC_PROJECT_GENERATION_FAILED");
+      failure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+      failure.diagnosticReport = data.diagnosticReport || null;
+      failure.responseStatus = response.status;
+      failure.requestContext = { target: "web", request: String(message || "").slice(0, 4000) };
+      throw failure;
     }
     onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
     return {
@@ -1014,7 +1022,7 @@
   function isNovaWorkspaceTask(message) {
     const value = String(message || "").trim();
     if (!value) return false;
-    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
+    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web page|landing page|static site|dashboard|admin panel|management system|portal|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
     const changeIntent = /\b(build|create|implement|edit|modify|change|update|fix|debug|repair|refactor|add|remove|delete|replace|migrate|upgrade|scaffold|run|execute|compile|test)\b/i.test(value);
     const explicitProjectBuild = /\b(build|create|scaffold|generate)\b.{0,45}\b(website|web app|application|app|project|repository|codebase)\b/i.test(value);
     return (softwareTarget && changeIntent) || explicitProjectBuild;
@@ -4035,7 +4043,7 @@
           addWorkStep("builder", "HTML file creation could not complete", "failed");
           throw htmlError;
         }
-      } else if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+      } else if (!attachmentForSend && !useNova && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
           addWorkStep("builder", "Preparing your website project", "active");
           const previewOnly = /\b(?:preview only|only (?:a )?(?:live )?preview|no (?:files|downloads))\b/i.test(message);
@@ -4080,6 +4088,22 @@
             mode: workspaceTask ? "coding" : "chat",
             history: history.slice(0, -1)
           });
+          // Nova's coding endpoint can return HTTP 200 with ok:false when the
+          // model cannot verify/complete a task. Convert that application-level
+          // failure into the shared error path so the diagnostic action is shown.
+          const novaResultState = String(data?.status || data?.state || "").toLowerCase();
+          if (data && (data.ok === false || data.success === false ||
+              novaResultState === "failed" || novaResultState === "error")) {
+            const novaFailure = new Error(String(
+              data.error || data.message || data.reply || data.summary ||
+              "Nova could not verify or complete this coding task."
+            ).slice(0, 1200));
+            novaFailure.code = String(data.errorCode || data.code || "NOVA_TASK_UNVERIFIED");
+            novaFailure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+            novaFailure.diagnosticReport = data.diagnosticReport || data.diagnostics || data.trace || null;
+            novaFailure.responseStatus = Number(data.responseStatus || 200);
+            throw novaFailure;
+          }
           builderHandled = true;
         } catch (novaError) {
           addWorkStep("nova", "Nova coding task could not complete", "failed");
@@ -4323,6 +4347,28 @@
       const errorBubble = addMessage(visibleError, "bot");
       errorBubble.appendChild(failedTimeline);
       errorBubble.dataset.astraLogId = errorLogId;
+      // Offer an evidence-led diagnostic run for the exact failed request.
+      // Keep the captured context on this error bubble so it survives chat scrolling.
+      errorBubble.dataset.astraDiagnostic = JSON.stringify({
+        prompt: String(message || "").slice(0, 4000),
+        error: String(error?.message || "Request failed").slice(0, 1200),
+        code: String(error?.code || error?.cause?.code || "").slice(0, 120),
+        status: Number(error?.responseStatus || error?.status || error?.statusCode || 0) || null,
+        diagnosticId: String(error?.diagnosticId || "").slice(0, 120),
+        report: error?.diagnosticReport || null,
+        timeline: [...workRows.entries()].map(([id, entry]) => ({
+          stage: id, label: entry.name?.textContent || "",
+          state: entry.row?.dataset?.state || "unknown"
+        })).slice(0, 30),
+        timestamp: new Date().toISOString()
+      });
+      const diagnosticButton = document.createElement("button");
+      diagnosticButton.type = "button";
+      diagnosticButton.className = "astra-diagnostic-trigger";
+      diagnosticButton.dataset.astraAction = "diagnose";
+      diagnosticButton.textContent = "Diagnose & fix this error";
+      diagnosticButton.setAttribute("aria-label", "Run Nova diagnostics and attempt a verified fix for this error");
+      errorBubble.appendChild(diagnosticButton);
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
       }
@@ -4358,6 +4404,37 @@
     if (!action) return;
     event.stopPropagation();
     const operation = action.dataset.astraAction;
+    if (operation === "diagnose") {
+      if (busy) return;
+      const bubble = action.closest(".astra-message");
+      let captured = {};
+      try { captured = JSON.parse(bubble?.dataset?.astraDiagnostic || "{}"); } catch {}
+      // Nova's hosted coding lane currently enforces an 8,000-character task
+      // ceiling. Bound the evidence packet so the diagnostic action itself cannot
+      // fail before reaching Nova.
+      const evidence = {
+        prompt: String(captured.prompt || "").slice(0, 1400),
+        error: String(captured.error || "").slice(0, 700),
+        code: String(captured.code || "").slice(0, 100),
+        status: captured.status || null,
+        diagnosticId: String(captured.diagnosticId || "").slice(0, 100),
+        report: captured.report ? JSON.stringify(captured.report).slice(0, 1400) : null,
+        timeline: Array.isArray(captured.timeline) ? captured.timeline.slice(0, 12) : [],
+        timestamp: captured.timestamp || null
+      };
+      const diagnosticPrompt = [
+        "NOVA DEEP DIAGNOSTIC AND VERIFIED REPAIR REQUEST",
+        "Investigate this real failed request using repository files and available runtime/provider evidence. Trace the complete model, project and API pipeline.",
+        "Explicitly inspect input/output token budgets, context-window limits, finish reasons, truncation, model/provider identity, inference queue/capacity, planner parsing, retries, fallback paths, API/Worker routing, environment configuration and tests.",
+        "Do not guess. If repository access and write/test tools are available, prove the exact root cause, implement the smallest safe fix, add a regression test and run relevant tests/build. Report exact evidence and results. Never claim a fix unless verified. State missing evidence precisely. Do not deploy production or merge a PR.",
+        "FAILED REQUEST EVIDENCE:",
+        JSON.stringify(evidence)
+      ].join("\n\n");
+      action.disabled = true;
+      action.textContent = "Starting Nova diagnostics…";
+      send(diagnosticPrompt);
+      return;
+    }
     const actionMenu = action.closest(".astra-message-action-menu");
     if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }

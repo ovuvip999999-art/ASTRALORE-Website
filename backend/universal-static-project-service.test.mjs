@@ -1,7 +1,8 @@
 import test from "node:test";
 import vm from "node:vm";
 import assert from "node:assert/strict";
-import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
+import { createStaticProjectArtifact, ensureStaticProjectDesignFoundation } from "./universal-static-project-service.mjs";
+import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 
 test("creates a statically validated project without connected apps or external tools", async () => {
   let offeredTools = null;
@@ -574,4 +575,19 @@ test("generates interactive web projects file by file and preserves cross-file D
   assert.deepEqual(result.artifact.files.map(file => file.path), ["index.html", "styles.css", "app.js"]);
   assert.equal(result.functionalityReview.ok, true);
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "SOURCE_FILE_STAGED"));
+});
+
+
+test("deterministic CSS foundation repairs weak visual styles without replacing generated styling", () => {
+  const files = [
+    { path: "index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="styles.css"></head><body><main><h1>Student dashboard</h1></main></body></html>' },
+    { path: "styles.css", content: "body { color: #333; } .student-card { padding: 1rem; }" }
+  ];
+  const repaired = ensureStaticProjectDesignFoundation(files);
+  assert.equal(repaired.length, 2);
+  assert.match(repaired[1].content, /\.student-card\s*\{/);
+  assert.match(repaired[1].content, /--nova-accent/);
+  assert.match(repaired[1].content, /display:\s*grid/);
+  assert.match(repaired[1].content, /@media/);
+  assert.equal(auditStaticProjectDesign(repaired).ok, true);
 });
