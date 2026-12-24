@@ -589,6 +589,7 @@ export async function createStaticProjectArtifact({
                     const error = new Error("The repaired source no longer passes the design gate: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error;
                   }
                   let finalFiles = linkedFiles;
+                  let finalDesignReview = repairedDesign;
                   let repairedReview = auditStaticProjectFunctionality(finalFiles, userRequest);
                   if (!repairedReview.ok && repairedReview.checks?.some(item => item.id === "dom-targets-exist" && !item.passed)) {
                     const htmlPath = finalFiles.find(file => /\.html?$/i.test(String(file?.path || "")))?.path || "index.html";
@@ -605,6 +606,7 @@ export async function createStaticProjectArtifact({
                     const reconciledDesign = auditStaticProjectDesign(finalFiles);
                     diagnostics.record({ stage: "DOM_RECOVERY", type: "DESIGN_VALIDATION", ok: reconciledDesign.ok, failedCheckIds: (reconciledDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: finalFiles });
                     if (!reconciledDesign.ok) throw new Error("HTML reconciliation did not preserve the design gate: " + reconciledDesign.feedback);
+                    finalDesignReview = reconciledDesign;
                     repairedReview = auditStaticProjectFunctionality(finalFiles, userRequest);
                     diagnostics.record({ stage: "DOM_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: finalFiles });
                   }
@@ -612,8 +614,8 @@ export async function createStaticProjectArtifact({
                   functionalityReview = repairedReview;
                   if (!repairedReview.ok) { const error = new Error(repairedReview.feedback); error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED"; throw error; }
                   writeStep.files = finalFiles;
-                  plan = { ...plan, steps: [ { ...writeStep, files: linkedFiles }, ...steps.filter(item => item?.kind !== "write_files") ] };
-                  designReview = repairedDesign;
+                  plan = { ...plan, steps: [ { ...writeStep, files: finalFiles }, ...steps.filter(item => item?.kind !== "write_files") ] };
+                  designReview = finalDesignReview;
                   return plan;
                 } catch (repairError) {
                   diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: repairError?.code || "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
