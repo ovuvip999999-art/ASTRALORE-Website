@@ -4331,6 +4331,28 @@
       const errorBubble = addMessage(visibleError, "bot");
       errorBubble.appendChild(failedTimeline);
       errorBubble.dataset.astraLogId = errorLogId;
+      // Offer an evidence-led diagnostic run for the exact failed request.
+      // Keep the captured context on this error bubble so it survives chat scrolling.
+      errorBubble.dataset.astraDiagnostic = JSON.stringify({
+        prompt: String(message || "").slice(0, 4000),
+        error: String(error?.message || "Request failed").slice(0, 1200),
+        code: String(error?.code || error?.cause?.code || "").slice(0, 120),
+        status: Number(error?.responseStatus || error?.status || error?.statusCode || 0) || null,
+        diagnosticId: String(error?.diagnosticId || "").slice(0, 120),
+        report: error?.diagnosticReport || null,
+        timeline: [...workRows.entries()].map(([id, entry]) => ({
+          stage: id, label: entry.name?.textContent || "",
+          state: entry.row?.dataset?.state || "unknown"
+        })).slice(0, 30),
+        timestamp: new Date().toISOString()
+      });
+      const diagnosticButton = document.createElement("button");
+      diagnosticButton.type = "button";
+      diagnosticButton.className = "astra-diagnostic-trigger";
+      diagnosticButton.dataset.astraAction = "diagnose";
+      diagnosticButton.textContent = "Diagnose & fix this error";
+      diagnosticButton.setAttribute("aria-label", "Run Nova diagnostics and attempt a verified fix for this error");
+      errorBubble.appendChild(diagnosticButton);
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
       }
@@ -4366,6 +4388,25 @@
     if (!action) return;
     event.stopPropagation();
     const operation = action.dataset.astraAction;
+    if (operation === "diagnose") {
+      if (busy) return;
+      const bubble = action.closest(".astra-message");
+      let captured = {};
+      try { captured = JSON.parse(bubble?.dataset?.astraDiagnostic || "{}"); } catch {}
+      const diagnosticPrompt = [
+        "NOVA DEEP DIAGNOSTIC AND VERIFIED REPAIR REQUEST",
+        "Investigate the failure below using actual repository files, runtime/provider configuration, model limits, request/response metadata, and the complete project-generation or chat pipeline.",
+        "Do not guess. Trace the failing request end-to-end. Check input/output token budgets, context-window limits, finish reasons, truncation, model/provider identity, queue/capacity, planner parsing, retries, fallback paths, API/Worker routing, environment configuration, and relevant tests.",
+        "If repository access and write/test tools are available, identify the exact root cause, implement the smallest safe fix, add a regression test, run the relevant tests/build, and report exact evidence and results. Do not claim a fix unless it passes. If evidence or permissions are missing, say precisely what is missing and collect the next useful diagnostic data. Never fabricate logs or test results. Do not deploy production or merge a PR.",
+        "FAILED REQUEST EVIDENCE:",
+        JSON.stringify(captured, null, 2),
+        "The original request was: " + String(captured.prompt || "").slice(0, 4000)
+      ].join("\n\n");
+      action.disabled = true;
+      action.textContent = "Starting Nova diagnostics…";
+      send(diagnosticPrompt);
+      return;
+    }
     const actionMenu = action.closest(".astra-message-action-menu");
     if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
