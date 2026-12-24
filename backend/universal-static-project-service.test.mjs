@@ -1,4 +1,5 @@
 import test from "node:test";
+import vm from "node:vm";
 import assert from "node:assert/strict";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
 
@@ -504,4 +505,36 @@ test("reconciles HTML IDs introduced by a targeted JavaScript repair before acce
   assert.equal(result.functionalityReview.ok, true);
   assert.match(result.artifact.files.find(file => file.path === "index.html").content, /id="average-grade"/);
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DOM_RECOVERY" && item.ok));
+
+  const drawCalls = [];
+  const context2d = {
+    clearRect: (...args) => drawCalls.push(["clear", ...args]),
+    fillRect: (...args) => drawCalls.push(["bar", ...args])
+  };
+  const elements = new Map();
+  for (const id of ["student-list", "average-grade", "total-students", "student-name", "student-marks", "search-input", "add-student-btn", "edit-student-btn", "delete-student-btn", "performance-chart"]) {
+    const listeners = new Map();
+    elements.set(id, {
+      id, value: "", textContent: "", innerHTML: "", width: 600, height: 260,
+      addEventListener: (type, handler) => listeners.set(type, handler),
+      dispatch: (type, event = {}) => listeners.get(type)?.({ target: event.target || elements.get(id) }),
+      getContext: () => context2d
+    });
+  }
+  const document = { getElementById: id => elements.get(id) || null };
+  const appSource = result.artifact.files.find(file => file.path === "app.js").content;
+  vm.runInNewContext(appSource, { document, Date, Math, Number });
+  elements.get("student-name").value = "New";
+  elements.get("student-marks").value = "70";
+  elements.get("add-student-btn").dispatch("click");
+  assert.equal(elements.get("total-students").textContent, 2);
+  elements.get("student-marks").value = "90";
+  elements.get("edit-student-btn").dispatch("click");
+  assert.equal(elements.get("average-grade").textContent, "80.0");
+  elements.get("delete-student-btn").dispatch("click");
+  assert.equal(elements.get("total-students").textContent, 1);
+  assert.equal(elements.get("average-grade").textContent, "70.0");
+  elements.get("search-input").dispatch("input", {target:{value:"New"}});
+  assert.match(elements.get("student-list").innerHTML, /New/);
+  assert.ok(drawCalls.some(call => call[0] === "bar"), "chart must draw bars from student records");
 });
