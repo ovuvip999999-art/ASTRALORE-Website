@@ -461,3 +461,13 @@ test("Nova keeps existing repositories on its repository-aware patch path", asyn
   assert.equal(patch, null);
   assert.equal(generatorCalls, 0);
 });
+
+
+test("Nova chat routes new static dashboards through Nova coding instead of the legacy ASTRA web builder", async () => {
+  const page = await readFile(new URL("../astra-page.js", import.meta.url), "utf8");
+  assert.match(page, /const useNova = true/);
+  assert.match(page, /!useNova && \(isExplicitStaticWebBuildRequest\(message\) \|\| isInteractiveWebProjectRequest\(message\)\)/);
+  assert.match(page, /website\|web page\|landing page\|static site\|dashboard\|admin panel\|management system\|portal/);
+  assert.match(page, /const workspaceTask = isNovaWorkspaceTask\(message\)/);
+  assert.match(page, /mode: workspaceTask \? "coding" : "chat"/);
+});
