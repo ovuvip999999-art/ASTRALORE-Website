@@ -1049,8 +1049,8 @@
     if (novaCapacityStatus) {
       novaCapacityStatus.hidden = false;
       novaCapacityStatus.textContent =
-        "CLOUDFLARE WORKERS AI DAILY CAPACITY REACHED · ESTIMATED RESET IN " +
-        formatNovaCapacityCountdown(remaining) + " · TEXT INPUT PAUSED UNTIL RESET";
+        "CLOUDFLARE WORKERS AI · 10,000 NEURONS/DAY SHARED FREE LIMIT REACHED · ESTIMATED RESET IN " +
+        formatNovaCapacityCountdown(remaining) + " UTC · TEXT INPUT PAUSED UNTIL RESET";
     }
     form?.classList.add("nova-capacity-locked");
     if (!busy) {
