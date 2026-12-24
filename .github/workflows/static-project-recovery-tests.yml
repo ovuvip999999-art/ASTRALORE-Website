@@ -1,4 +1,5 @@
 name: Static project recovery tests
+# Re-run PR validation against the latest recovery regression fixtures.
 
 on:
   pull_request:
