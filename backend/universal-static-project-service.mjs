@@ -405,7 +405,11 @@ export async function createStaticProjectArtifact({
           lastSafetyError = "The planner returned an incomplete or invalid source manifest: " +
             String(error?.message || error).slice(0, 320) +
             ". Return a non-empty top-level files array; ASTRA constructs write/build/test stages locally.";
-          if (attempt === 2) throw new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
+          if (attempt === 2) {
+            const planningError = new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
+            planningError.code = "STATIC_PROJECT_PLANNING_FAILED";
+            throw planningError;
+          }
           continue;
         }
         try {
