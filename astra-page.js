@@ -1098,7 +1098,7 @@
       const session = await window.ASTRASupabase.auth.getSession();
       const token = session?.data?.session?.access_token;
       if (!token) return;
-      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/provider-capacity", {
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/provider-capacity", {
         headers: { "Authorization": "Bearer " + token }
       });
       const data = await response.json().catch(() => ({}));
