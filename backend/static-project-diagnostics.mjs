@@ -9,6 +9,16 @@ function safeText(value, limit = MAX_MESSAGE) {
     .replace(/[\r\n\t]+/g, " ").slice(0, limit);
 }
 
+function fingerprint(value) {
+  let hash = 2166136261;
+  const source = String(value ?? "");
+  for (let index = 0; index < source.length; index++) {
+    hash ^= source.charCodeAt(index);
+    hash = Math.imul(hash, 16777619);
+  }
+  return (hash >>> 0).toString(16).padStart(8, "0");
+}
+
 function safeCode(value, fallback = "UNCLASSIFIED") {
   const code = String(value || "").toUpperCase().replace(/[^A-Z0-9_:-]/g, "_").slice(0, 80);
   return SAFE_CODE.test(code) ? code : fallback;
@@ -34,6 +44,7 @@ export function createStaticProjectDiagnosticRecorder({ diagnosticId, startedAt 
       responseShape: event.responseShape ? safeText(event.responseShape, 180) : null,
       fileCount: Number.isInteger(event.fileCount) ? event.fileCount : null,
       filePaths: Array.isArray(event.filePaths) ? event.filePaths.slice(0, 20).map(path => safeText(path, 120)) : null,
+      fileMetrics: Array.isArray(event.files) ? event.files.slice(0, 20).map(file => ({ path: safeText(file?.path, 120), characters: String(file?.content ?? "").length, fingerprint: fingerprint(file?.content) })) : null,
       failedCheckIds: Array.isArray(event.failedCheckIds) ? event.failedCheckIds.slice(0, 30).map(id => safeCode(id)) : null,
       passedCheckIds: Array.isArray(event.passedCheckIds) ? event.passedCheckIds.slice(0, 30).map(id => safeCode(id)) : null
     }));
