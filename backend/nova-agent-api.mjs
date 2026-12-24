@@ -420,16 +420,6 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     if (path === "/agent/nova/repositories/import" && request.method === "POST") {
       const body = await readBody(request);
       const context = ownerContext(user);
-      const providerCapacity = typeof dependencies.providerCapacityStatusAdapter === "function"
-        ? await dependencies.providerCapacityStatusAdapter({ env, user, now: Date.now() })
-        : await getNovaProviderCapacityStatus(env);
-      if (providerCapacity?.available === false) {
-        return json({
-          error: "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset.",
-          code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
-          capacity: providerCapacity
-        }, 429);
-      }
       const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       return await importGitHubRepository({
         github: dependencies.github, store, ownerId: context.userId, body, signal: request.signal
