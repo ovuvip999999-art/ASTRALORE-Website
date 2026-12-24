@@ -1729,6 +1729,7 @@ export default {
         if (!hasAstraModelProvider(env)) return json({ error: "ASTRA's project planner is unavailable. No project was created." }, 503, origin);
         const result = await createStaticProjectArtifact({
           request: projectRequest,
+          diagnosticId: crypto.randomUUID(),
           context: { userId: user.id },
           generatePlan: async ({ request: userRequest }) => {
             // Allow long-form project planning up to ten minutes; downstream stages keep their own bounds.
