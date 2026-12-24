@@ -24,9 +24,9 @@ test("prioritizes inference failures over downstream generic generation failures
 
 test("does not include prompt or source contents and redacts credential-like values", () => {
   const recorder = createStaticProjectDiagnosticRecorder({ diagnosticId: "diag-safe", startedAt: 1000 });
-  recorder.record({ stage: "PLANNING", type: "ERROR", ok: false, message: "token=secret-value response contained private prompt text" });
+  recorder.record({ stage: "PLANNING", type: "MODEL_RESPONSE", ok: false, code: "INVALID_MANIFEST", responseShape: "textChars=1200", message: "token=secret-value private prompt text" });
   const serialized = JSON.stringify(recorder.buildReport({ finalError: "failed" }));
   assert.equal(serialized.includes("secret-value"), false);
-  assert.equal(serialized.includes("private prompt text"), true);
+  assert.equal(serialized.includes("private prompt text"), false);
   assert.equal(serialized.includes("Bearer [redacted]"), false);
 });
