@@ -608,7 +608,7 @@ export async function createStaticProjectArtifact({
                     // JSON manifest was being truncated/ignored by some inference
                     // providers, leaving ASTRA with only the original HTML file.
                     const targetPaths = ["index.html", "styles.css", "app.js"];
-                    const normalizedFiles = [];
+                    let normalizedFiles = [];
                     for (const targetPath of targetPaths) {
                       const repairRequest = buildFullProjectRepairFileRequest(
                         userRequest, writeStep.files, functionality, targetPath, normalizedFiles, repairFeedback
