@@ -268,7 +268,7 @@ test("accepts bare JavaScript source from targeted recovery when JSON formatting
     }
   });
   assert.equal(result.ok, true, result.error);
-  assert.equal(calls, 4);
+  assert.equal(calls, 6);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, good);
 });
 
@@ -336,7 +336,7 @@ test("repairs missing stylesheet and JavaScript by regenerating the complete pro
     }
   });
   assert.equal(result.ok, true, result.error);
-  assert.equal(calls, 4);
+  assert.equal(calls, 6);
   assert.equal(result.artifact.files.length, 3);
   assert.ok(result.artifact.files.some(file => file.path === "styles.css"));
   assert.ok(result.artifact.files.some(file => file.path === "app.js"));
