@@ -88,8 +88,8 @@ test("falls back to staged source generation after repeated empty planner manife
     generatePlan: async ({ request }) => {
       calls++;
       if (calls <= 3) return JSON.stringify({ steps: [] });
-      if (/index\.html/i.test(request)) return fence + "html\\n" + html + "\\n" + fence;
-      if (/styles\.css/i.test(request)) return fence + "css\\n" + css + "\\n" + fence;
+      if (/index\.html/i.test(request)) return fence + "html\n" + html + "\n" + fence;
+      if (/styles\.css/i.test(request)) return fence + "css\n" + css + "\n" + fence;
       throw new Error("Unexpected staged fallback request.");
     }
   });
