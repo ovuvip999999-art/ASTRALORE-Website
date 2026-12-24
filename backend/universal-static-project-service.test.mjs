@@ -268,7 +268,7 @@ test("accepts bare JavaScript source from targeted recovery when JSON formatting
     }
   });
   assert.equal(result.ok, true, result.error);
-  assert.equal(calls, 6);
+  assert.equal(calls, 4);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, good);
 });
 
