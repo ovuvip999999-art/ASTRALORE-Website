@@ -3,6 +3,7 @@ import { createUniversalCreationPipeline } from "./universal-creation-pipeline.m
 import { createRestrictedStaticProjectRunner } from "./restricted-static-project-runner.mjs";
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
+import { createStaticProjectDiagnosticRecorder } from "./static-project-diagnostics.mjs";
 
 function hasManifestShape(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4 || seen.has(value)) return false;
@@ -286,7 +287,7 @@ function buildFunctionalityRepairRequest(userRequest, files, review, scriptPath,
  * never executed by the Worker.
  */
 export async function createStaticProjectArtifact({
-  request, context = {}, generatePlan, timeoutMs = 45000, planTimeoutMs = 600000
+  request, context = {}, generatePlan, diagnosticId = null, timeoutMs = 45000, planTimeoutMs = 600000
 } = {}) {
   if (typeof generatePlan !== "function") throw new TypeError("A project planning provider is required.");
   const runner = createRestrictedStaticProjectRunner();
@@ -295,9 +296,32 @@ export async function createStaticProjectArtifact({
   let testPassed = false;
   let designReview = null;
   let functionalityReview = null;
+  const diagnostics = createStaticProjectDiagnosticRecorder({ diagnosticId: diagnosticId || context.diagnosticId || "static-project-" + Date.now() });
+  diagnostics.record({ stage: "REQUEST", type: "START", ok: true });
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
+      let modelCallCount = 0;
+      const callModel = async (prompt, stage, attempt) => {
+        modelCallCount++;
+        diagnostics.record({ stage, type: "MODEL_REQUEST", ok: true, attempt });
+        try {
+          const response = await generatePlan({ request: prompt, tools: [] });
+          const responseText = modelResponseText(response);
+          const responseShape = "type=" + (Array.isArray(response) ? "array" : typeof response) +
+            "; keys=" + (response && typeof response === "object" ? Object.keys(response).slice(0, 10).join(",") : "none") +
+            "; textChars=" + responseText.length;
+          diagnostics.record({ stage, type: "MODEL_RESPONSE", ok: Boolean(responseText.trim()), attempt,
+            code: responseText.trim() ? null : "PROVIDER_EMPTY_RESPONSE", responseShape });
+          if (!responseText.trim()) diagnostics.record({ stage: "MODEL_CALL", type: "PROVIDER_ERROR", ok: false, attempt, code: "PROVIDER_EMPTY_RESPONSE", message: "Inference provider returned no usable text." });
+          return response;
+        } catch (error) {
+          diagnostics.record({ stage: "MODEL_CALL", type: "PROVIDER_ERROR", ok: false, attempt,
+            code: /timeout/i.test(String(error?.message || error)) ? "PROVIDER_TIMEOUT" : "INFERENCE_FAILED",
+            message: String(error?.message || error).slice(0, 300) });
+          throw error;
+        }
+      };
       const fileContract = [
         "STATIC WEBSITE FILE-SAFETY CONTRACT:",
         "- The only valid model response is a JSON object with a non-empty files array. Never return steps, even if a user request mentions steps.",
@@ -326,7 +350,7 @@ export async function createStaticProjectArtifact({
           "FUNCTIONAL APPLICATION CONTRACT: Treat every requested interaction as a required working feature, not decorative UI. Every visible button, link-like action, form, search box, filter, tab, and chart control must have a real event handler and a meaningful outcome. For CRUD, implement add, edit, and delete against the same in-memory data collection; re-render the table after every mutation; update totals, averages, and charts from the current data rather than hardcoded sample values. Search and filters must operate on the current collection. Use semantic forms and labels, validate user input, handle empty states, and provide visible success/error feedback. Never use placeholder alerts, dead buttons, TODOs, fake modal claims, or controls that do nothing. Include realistic sample data but compute all displayed totals from the data. The generated source is not executed during static validation, so do not claim runtime testing; still implement complete behavior in local JavaScript.",
           lastFunctionalityFeedback ? "FUNCTIONALITY REPAIR REQUIRED: " + lastFunctionalityFeedback + " Regenerate the project source and ensure every requested behavior is implemented, not merely described." : ""
         ].filter(Boolean).join("\n\n");
-        const response = await generatePlan({ request: plannerRequest, tools: [] });
+        const response = await callModel(plannerRequest, "PLANNING", attempt + 1);
         let plan;
         let steps;
         try {
@@ -359,6 +383,7 @@ export async function createStaticProjectArtifact({
           ];
           plan = { ...plan, steps };
         } catch (error) {
+          diagnostics.record({ stage: "PLANNING", type: "PARSE_ERROR", ok: false, attempt: attempt + 1, code: "INVALID_MANIFEST", message: String(error?.message || error).slice(0, 300) });
           lastSafetyError = "The planner returned an incomplete or invalid source manifest: " +
             String(error?.message || error).slice(0, 320) +
             ". Return a non-empty top-level files array; ASTRA constructs write/build/test stages locally.";
@@ -367,9 +392,16 @@ export async function createStaticProjectArtifact({
         }
         try {
           const writeStep = steps.find(item => item?.kind === "write_files");
-          runner.stage({ files: writeStep.files });
+          try {
+            runner.stage({ files: writeStep.files });
+            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: true, fileCount: writeStep.files.length, filePaths: writeStep.files.map(file => file.path) });
+          } catch (stageError) {
+            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: /inline executable|event handlers|remote scripts/i.test(String(stageError?.message || stageError)) ? "STATIC_HTML_UNSAFE" : "UNSAFE_FILE", message: String(stageError?.message || stageError).slice(0, 300) });
+            throw stageError;
+          }
           const review = auditStaticProjectDesign(writeStep.files);
           designReview = review;
+          diagnostics.record({ stage: "DESIGN_AUDIT", type: "QUALITY_CHECKS", ok: review.ok, attempt: attempt + 1, failedCheckIds: (review.checks || []).filter(item => !item.passed).map(item => item.label), passedCheckIds: (review.checks || []).filter(item => item.passed).map(item => item.label) });
           if (!review.ok) {
             lastDesignFeedback = review.feedback;
             if (attempt === 2) {
@@ -377,7 +409,7 @@ export async function createStaticProjectArtifact({
               for (let designAttempt = 0; designAttempt < 2; designAttempt++) {
                 try {
                   const designRequest = buildDesignRepairFileRequest(userRequest, writeStep.files, review, designRecoveryFeedback);
-                  const designResponse = await generatePlan({ request: designRequest, tools: [] });
+                  const designResponse = await callModel(designRequest, "DESIGN_RECOVERY", designAttempt + 1);
                   const repairedStylesheet = extractSingleRepairFile(designResponse, "styles.css");
                   if (!repairedStylesheet) throw new Error("The visual repair did not return a complete styles.css file.");
                   const repairedFiles = writeStep.files.filter(file =>
@@ -397,6 +429,7 @@ export async function createStaticProjectArtifact({
                   functionalityReview = repairedFunctionality;
                   return plan;
                 } catch (designError) {
+                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: designAttempt + 1, code: "DESIGN_REPAIR_FAILED", message: String(designError?.message || designError).slice(0, 300) });
                   designRecoveryFeedback = String(designError?.message || designError).slice(0, 900);
                 }
               }
@@ -409,6 +442,7 @@ export async function createStaticProjectArtifact({
           }
           const functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
           functionalityReview = functionality;
+          diagnostics.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: functionality.ok, attempt: attempt + 1, failedCheckIds: (functionality.checks || []).filter(item => !item.passed).map(item => item.id), passedCheckIds: (functionality.checks || []).filter(item => item.passed).map(item => item.id) });
           if (!functionality.ok) {
             lastFunctionalityFeedback = functionality.feedback;
             if (attempt === 2) {
@@ -429,7 +463,7 @@ export async function createStaticProjectArtifact({
                       const repairRequest = buildFullProjectRepairFileRequest(
                         userRequest, writeStep.files, functionality, targetPath, normalizedFiles, repairFeedback
                       );
-                      const repairResponse = await generatePlan({ request: repairRequest, tools: [] });
+                      const repairResponse = await callModel(repairRequest, "FULL_PROJECT_RECOVERY", repairAttempt + 1);
                       const exactFile = extractSingleRepairFile(repairResponse, targetPath);
                       if (!exactFile) {
                         let responseShape = "unrecognized response";
@@ -453,6 +487,7 @@ export async function createStaticProjectArtifact({
                     designReview = repairedDesign;
                     return plan;
                   } catch (repairError) {
+                    diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: "FULL_PROJECT_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                     repairFeedback = String(repairError?.message || repairError).slice(0, 900);
                     recoveryFeedback = repairFeedback;
                   }
@@ -470,7 +505,7 @@ export async function createStaticProjectArtifact({
                   const repairRequest = buildFunctionalityRepairRequest(
                     userRequest, writeStep.files, functionality, scriptPath, repairFeedback
                   );
-                  const repairResponse = await generatePlan({ request: repairRequest, tools: [] });
+                  const repairResponse = await callModel(repairRequest, "FUNCTIONALITY_RECOVERY", repairAttempt + 1);
                   let repairedFiles = [];
                   let manifestError = "";
                   try {
@@ -509,6 +544,7 @@ export async function createStaticProjectArtifact({
                   designReview = repairedDesign;
                   return plan;
                 } catch (repairError) {
+                  diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                   repairFeedback = String(repairError?.message || repairError).slice(0, 700);
                   recoveryFeedback = repairFeedback;
                 }
@@ -557,7 +593,7 @@ export async function createStaticProjectArtifact({
     planTimeoutMs
   });
   const result = await pipeline.run(request, context);
-  if (!result.ok) return result;
+  if (!result.ok) return { ...result, diagnosticId: diagnostics.buildReport({ finalError: result.error, finalCode: result.errorCode }).diagnosticId, diagnosticReport: diagnostics.buildReport({ finalError: result.error, finalCode: result.errorCode }) };
   const manifest = staged.files.map(file => ({ path: file.path, content: file.content }));
   return {
     ok: true,
@@ -573,6 +609,7 @@ export async function createStaticProjectArtifact({
     trace: result.trace,
     verification: result.verification,
     qualityReview: designReview,
-    functionalityReview
+    functionalityReview,
+    diagnosticReport: diagnostics.buildReport({ status: "succeeded" })
   };
 }
