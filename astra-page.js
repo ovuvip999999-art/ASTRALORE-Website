@@ -1122,7 +1122,7 @@
         syncNovaAccountLock();
         return;
       }
-      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/credits", {
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/credits", {
         headers: { Authorization: "Bearer " + token, Accept: "application/json" },
         cache: "no-store"
       });
@@ -1158,6 +1158,7 @@
       try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
       if (novaCapacityStatus) novaCapacityStatus.hidden = true;
       form?.classList.remove("nova-capacity-locked");
+      if (novaAccountResetAt > Date.now()) { syncNovaAccountLock(); return false; }
       if (!busy) {
         if (input) input.disabled = false;
         const submit = form?.querySelector("button[type='submit']");
@@ -1257,7 +1258,25 @@
     console.warn("Nova provider-capacity auth subscription is unavailable.", error);
   }
   refreshNovaProviderCapacity();
+  refreshNovaStarsStatus();
+  novaStarsRefresh?.addEventListener("click", refreshNovaStarsStatus);
   setInterval(refreshNovaProviderCapacity, 60000);
+  setInterval(refreshNovaStarsStatus, 60000);
+  try {
+    window.ASTRASupabase?.auth?.onAuthStateChange?.((_event, session) => {
+      if (session?.access_token) refreshNovaStarsStatus();
+      else {
+        novaAccountResetAt = 0;
+        novaAccountStatus = null;
+        if (novaStarsRemaining) novaStarsRemaining.textContent = "—";
+        if (novaStarsAllowance) novaStarsAllowance.textContent = "Sign in to view your allowance.";
+        if (novaStarsPlan) novaStarsPlan.textContent = "—";
+        if (novaStarsReset) novaStarsReset.textContent = "—";
+        if (novaStarsNotice) novaStarsNotice.textContent = "Your Stars balance is private to your signed-in account.";
+        syncNovaAccountLock();
+      }
+    });
+  } catch (error) { console.warn("Nova Stars auth listener unavailable.", error); }
   // Nova is the single assistant and owns every conversation turn.
   // ASTRA's existing account, storage and service infrastructure remains intact.
   let agentMode = "nova";
@@ -4591,6 +4610,10 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") {
+        if (error?.creditStatus) renderNovaStarsStatus(error.creditStatus);
+        else await refreshNovaStarsStatus();
+      }
       if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" ||
           /Cloudflare Workers AI has reached its shared free daily capacity/i.test(String(error?.message || ""))) {
         activateNovaCapacityLock(error?.capacity || {});
