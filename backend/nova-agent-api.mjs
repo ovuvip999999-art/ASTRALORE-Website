@@ -496,6 +496,16 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       const task = typeof body.task === "string" ? body.task.trim() : "";
       if (!task || task.length > MAX_TASK) return json({ error: "Describe the coding task (maximum 8,000 characters)." }, 400);
       const context = ownerContext(user);
+      const providerCapacity = typeof dependencies.providerCapacityStatusAdapter === "function"
+        ? await dependencies.providerCapacityStatusAdapter({ env, user, now: Date.now() })
+        : await getNovaProviderCapacityStatus(env);
+      if (providerCapacity?.available === false) {
+        return json({
+          error: "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset.",
+          code: "NOVA_WORKERS_AI_DAILY_CAPACITY",
+          capacity: providerCapacity
+        }, 429);
+      }
       const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
       let workspaceId = body.workspaceId;
       if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
