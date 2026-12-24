@@ -5,8 +5,10 @@ function fileMap(files) {
 }
 function hasAny(text, patterns) { return patterns.some(pattern => pattern.test(text)); }
 function declaresOperation(js, verbs) {
-  return verbs.some(verb => new RegExp("\\b" + verb + "\\w*\\s*(?:=|\\()", "i").test(js));
+  return verbs.some(verb => new RegExp("\\b[\\w$]*" + verb + "[\\w$]*\\s*(?:=|\\()", "i").test(js));
 }
+
+function buttonHasClickHandler}
 
 function buttonHasClickHandler(js, id) {
   const escaped = String(id).replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
@@ -38,12 +40,26 @@ export function auditStaticProjectFunctionality(files, request = "") {
   };
   const interactive = /\b(interactive|dashboard|web app|application|manage|management)\b/.test(prompt) ||
     Object.values(requested).some(Boolean);
-
+  const requiresJavaScript = interactive || /<script\b[^>]*\bsrc\s*=/i.test(html) || jsEntries.length > 0;
 
   const checks = [];
   const check = (id, label, passed) => checks.push({ id, label, passed: Boolean(passed) });
   check("html-entry", "HTML entry point exists", htmlEntries.length > 0);
-  check("javascript-source", "Local JavaScript implementation exists", jsEntries.length > 0);
+  check("javascript-source", "Local JavaScript implementation exists when required", !requiresJavaScript || jsEntries.length > 0);
+  const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
+    .map(match => match[1].split(/[?#]/, 1)[0].replace(/^[.][/]/, ""));
+  const linkedJavaScript = refs.some(ref => {
+    const owner = htmlEntries.find(([path]) => /\.html?$/i.test(path))?.[0] || "";
+    const base = owner.includes("/") ? owner.slice(0, owner.lastIndexOf("/")) : "";
+    const normalized = [];
+    for (const part of ((base ? base + "/" : "") + ref).split("/")) {
+      if (!part || part === ".") continue;
+      if (part === "..") normalized.pop(); else normalized.push(part);
+    }
+    return jsEntries.some(([path]) => path === normalized.join("/"));
+  });
+  check("javascript-linked", "HTML loads a generated local JavaScript file when required",
+    !requiresJavaScript || (jsEntries.length > 0 && linkedJavaScript));
   const refs = [...html.matchAll(/<script\b[^>]*\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi)]
     .map(match => match[1].split(/[?#]/, 1)[0].replace(/^[.][/]/, ""));
   check("javascript-linked", "HTML loads a generated local JavaScript file",
@@ -124,7 +140,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
       if (!map.has(resolved)) missingAssets.push(owner + " -> " + raw);
     }
   }
-  check("local-asset-references", "Every local HTML stylesheet and script reference resolves to a generated file", missingAssets.length === 0);
+  check("local-asset-references", "Every local HTML stylesheet/script file reference resolves to a generated file", missingAssets.length === 0);
   const declaredIds = new Set([...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]));
   const missingDomIds = [];
   for (const match of js.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
@@ -133,10 +149,11 @@ export function auditStaticProjectFunctionality(files, request = "") {
   }
   check("dom-targets-exist", "Static DOM selectors target IDs present in the HTML", missingDomIds.length === 0);
   const constDeclarations = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)];
-  const reassignedConst = constDeclarations.filter(match =>
-    new RegExp("\\b" + match[1] + "\\s*=(?!=|>)").test(js.slice(match.index + match[0].length))
-  );
-  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b/g)];
+  const reassignedConst = constDeclarations.filter(match => {
+    const assignment = new RegExp("(?:^|[;{}\\n])\\s*" + match[1] + "\\s*=(?!=|>)", "m");
+    return assignment.test(js.slice(match.index + match[0].length));
+  });
+  const selfReferentialDefaults =  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b/g)];
   check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
 
   const failed = checks.filter(item => !item.passed);
