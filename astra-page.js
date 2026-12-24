@@ -1050,7 +1050,7 @@
     if (novaCapacityStatus) {
       novaCapacityStatus.hidden = false;
       novaCapacityStatus.textContent =
-        "CLOUDFLARE WORKERS AI · 10,000 NEURONS/DAY SHARED FREE LIMIT REACHED · ESTIMATED RESET IN " +
+        "NOVA AI · SHARED DAILY USAGE LIMIT REACHED · ESTIMATED RESET IN " +
         formatNovaCapacityCountdown(remaining) + " UTC · TEXT INPUT PAUSED UNTIL RESET";
     }
     form?.classList.add("nova-capacity-locked");
