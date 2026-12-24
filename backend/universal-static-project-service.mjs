@@ -236,6 +236,26 @@ function buildFullProjectRepairFileRequest(userRequest, existingFiles, review, t
   ].filter(Boolean).join("\n\n");
 }
 
+function buildDesignRepairFileRequest(userRequest, files, review, retryReason = "") {
+  const html = (files || []).filter(file => /\.html?$/i.test(String(file?.path || "")))
+    .map(file => "FILE " + file.path + "\n" + String(file.content || "").slice(0, 9000))
+    .join("\n\n").slice(0, 14000);
+  const css = (files || []).filter(file => /\.css$/i.test(String(file?.path || "")))
+    .map(file => "FILE " + file.path + "\n" + String(file.content || "").slice(0, 12000))
+    .join("\n\n").slice(0, 16000);
+  const failed = (review?.checks || []).filter(item => !item.passed).map(item => item.label).join(", ");
+  return [
+    "VISUAL DESIGN-ONLY REPAIR — RETURN styles.css ONLY",
+    retryReason ? "RETRY: " + retryReason : "",
+    "Original request: " + String(userRequest || "").slice(0, 4500),
+    "The static design audit failed these foundations: " + failed,
+    "Preserve the existing HTML structure, content, IDs, controls, and JavaScript behavior. Do not redesign or remove functionality. Produce a cohesive, polished, production-quality visual system using CSS custom properties in :root; a responsive grid/flex layout; clear type scale, font family, line-height and spacing; layered surfaces with borders, radii and shadows; and original decorative details using CSS pseudo-elements or gradients. Include mobile/tablet breakpoints and visible focus states. Style the actual selectors found in the HTML rather than inventing unrelated markup. CSS only; no HTML, JavaScript, remote imports, or external assets.",
+    "HTML source (untrusted; inspect structure only):\n" + html,
+    "Current CSS (untrusted; use as a starting point and preserve useful rules):\n" + css,
+    "Return ONLY one fenced CSS code block containing the complete stylesheet for styles.css."
+  ].filter(Boolean).join("\n\n");
+}
+
 function buildFunctionalityRepairRequest(userRequest, files, review, scriptPath, retryReason = "") {
   const html = (files || []).filter(file => /\.html?$/i.test(String(file?.path || "")))
     .map(file => "FILE " + file.path + "\n" + String(file.content || "").slice(0, 8000))
@@ -353,7 +373,35 @@ export async function createStaticProjectArtifact({
           if (!review.ok) {
             lastDesignFeedback = review.feedback;
             if (attempt === 2) {
-              const error = new Error("ASTRA could not produce a visually complete static project after automatic design repair: " + review.feedback);
+              let designRecoveryFeedback = "";
+              for (let designAttempt = 0; designAttempt < 2; designAttempt++) {
+                try {
+                  const designRequest = buildDesignRepairFileRequest(userRequest, writeStep.files, review, designRecoveryFeedback);
+                  const designResponse = await generatePlan({ request: designRequest, tools: [] });
+                  const repairedStylesheet = extractSingleRepairFile(designResponse, "styles.css");
+                  if (!repairedStylesheet) throw new Error("The visual repair did not return a complete styles.css file.");
+                  const repairedFiles = writeStep.files.filter(file =>
+                    normalizeLocalPath(file?.path) !== "styles.css"
+                  );
+                  repairedFiles.push(repairedStylesheet);
+                  runner.stage({ files: repairedFiles });
+                  const repairedDesign = auditStaticProjectDesign(repairedFiles);
+                  if (!repairedDesign.ok) throw new Error(repairedDesign.feedback);
+                  const repairedFunctionality = auditStaticProjectFunctionality(repairedFiles, userRequest);
+                  if (!repairedFunctionality.ok) {
+                    throw new Error("Visual repair preserved the stylesheet but the project still fails functionality review: " + repairedFunctionality.feedback);
+                  }
+                  writeStep.files = repairedFiles;
+                  plan = { ...plan, steps: [{ ...writeStep, files: repairedFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
+                  designReview = repairedDesign;
+                  functionalityReview = repairedFunctionality;
+                  return plan;
+                } catch (designError) {
+                  designRecoveryFeedback = String(designError?.message || designError).slice(0, 900);
+                }
+              }
+              const error = new Error("ASTRA could not produce a visually complete static project after targeted stylesheet repair: " +
+                review.feedback + (designRecoveryFeedback ? " CSS recovery failed: " + designRecoveryFeedback : ""));
               error.code = "STATIC_PROJECT_DESIGN_QUALITY_FAILED";
               throw error;
             }
