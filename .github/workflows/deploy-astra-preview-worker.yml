@@ -49,3 +49,5 @@ jobs:
           fi
           npx --yes wrangler@4.170.0 deploy --env preview --config wrangler.toml
 # Preview deployment trigger refreshed after Answer Engine 3.0 merge.
+
+# Trigger preview-only Worker deployment for Nova structured-output recovery.
