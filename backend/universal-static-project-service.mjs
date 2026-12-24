@@ -26,16 +26,25 @@ function modelText(value) {
     typeof part?.text === "string" ? part.text : "").filter(Boolean).join("\n");
 }
 
-function modelResponseText(value) {
+function modelResponseText(value, depth = 0, seen = new Set()) {
   if (typeof value === "string") return value;
-  if (Array.isArray(value)) return modelText(value);
-  if (!value || typeof value !== "object") return "";
-  for (const candidate of [
-    value.response, value.output_text, value.text,
-    value.choices?.[0]?.message?.content, value.choices?.[0]?.text,
-    value.content
-  ]) {
-    const text = modelText(candidate);
+  if (!value || typeof value !== "object" || depth > 6 || seen.has(value)) return "";
+  seen.add(value);
+  if (Array.isArray(value)) {
+    return value.map(item => modelResponseText(item, depth + 1, seen)).filter(Boolean).join("\\n");
+  }
+  // Common provider envelopes: OpenAI chat/responses, Gemini candidates/parts,
+  // Anthropic content blocks, and worker wrappers. Never inspect arbitrary keys.
+  const direct = [value.output_text, value.text];
+  for (const candidate of direct) if (typeof candidate === "string" && candidate.trim()) return candidate;
+  const nested = [
+    value.response, value.message?.content, value.choices?.[0]?.message?.content,
+    value.choices?.[0]?.text, value.candidates?.[0]?.content?.parts,
+    value.output?.flatMap?.(item => item?.content || []),
+    value.content, value.parts, value.data
+  ];
+  for (const candidate of nested) {
+    const text = modelResponseText(candidate, depth + 1, seen);
     if (text.trim()) return text;
   }
   return "";
@@ -73,9 +82,14 @@ function parseModelJson(value) {
       if (parsed) return parsed;
     }
   }
-  const parsed = extractFirstJsonObject(modelText(value));
+  const responseText = modelResponseText(value);
+  const parsed = extractFirstJsonObject(responseText);
   if (!parsed) throw new Error("The project planner did not return a complete valid JSON plan.");
   return parsed;
+}
+
+export function parseStaticProjectModelResponse(value) {
+  return parseModelJson(value);
 }
 
 function manifestFiles(plan) {
@@ -485,17 +499,17 @@ export async function createStaticProjectArtifact({
                     runner.stage({ files: normalizedFiles });
                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
                     diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
-                    if (!repairedDesign.ok) throw new Error("Repaired project failed design review: " + repairedDesign.feedback);
+                    if (!repairedDesign.ok) { const error = new Error("Repaired project failed design review: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                     const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
                     diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: normalizedFiles });
                     functionalityReview = repairedReview;
-                    if (!repairedReview.ok) throw new Error("Repaired project failed functionality review: " + repairedReview.feedback);
+                    if (!repairedReview.ok) { const error = new Error("Repaired project failed functionality review: " + repairedReview.feedback); error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED"; throw error; }
                     writeStep.files = normalizedFiles;
                     plan = { ...plan, steps: [{ ...writeStep, files: normalizedFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
                     designReview = repairedDesign;
                     return plan;
                   } catch (repairError) {
-                    diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(repairError?.message || repairError)) ? "STATIC_HTML_UNSAFE" : "FULL_PROJECT_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
+                    diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: repairError?.code || "FULL_PROJECT_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                     repairFeedback = String(repairError?.message || repairError).slice(0, 900);
                     recoveryFeedback = repairFeedback;
                   }
@@ -543,18 +557,18 @@ export async function createStaticProjectArtifact({
                   const repairedDesign = auditStaticProjectDesign(linkedFiles);
                   diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: linkedFiles });
                   if (!repairedDesign.ok) {
-                    throw new Error("The repaired source no longer passes the design gate: " + repairedDesign.feedback);
+                    const error = new Error("The repaired source no longer passes the design gate: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error;
                   }
                   const repairedReview = auditStaticProjectFunctionality(linkedFiles, userRequest);
                   diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: linkedFiles });
                   functionalityReview = repairedReview;
-                  if (!repairedReview.ok) throw new Error(repairedReview.feedback);
+                  if (!repairedReview.ok) { const error = new Error(repairedReview.feedback); error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED"; throw error; }
                   writeStep.files = linkedFiles;
                   plan = { ...plan, steps: [ { ...writeStep, files: linkedFiles }, ...steps.filter(item => item?.kind !== "write_files") ] };
                   designReview = repairedDesign;
                   return plan;
                 } catch (repairError) {
-                  diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(repairError?.message || repairError)) ? "STATIC_HTML_UNSAFE" : "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
+                  diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: repairError?.code || "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                   repairFeedback = String(repairError?.message || repairError).slice(0, 700);
                   recoveryFeedback = repairFeedback;
                 }
