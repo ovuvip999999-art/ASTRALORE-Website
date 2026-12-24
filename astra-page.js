@@ -10,6 +10,120 @@
   const welcome = document.getElementById("astraWelcome");
   const suggestions = document.getElementById("astraSuggestions");
   const status = document.getElementById("astraStatus");
+  const novaCapacityStatus = document.getElementById("novaCapacityStatus");
+  const novaCapacityStorageKey = "astralore.nova.provider-capacity-reset.v1";
+  let novaCapacityResetAt = 0;
+  let novaCapacityTicker = null;
+  let novaCapacityRefreshInFlight = false;
+
+  function nextEstimatedNovaResetAt(now = Date.now()) {
+    const reset = new Date(now);
+    reset.setUTCHours(24, 0, 0, 0);
+    return reset.getTime();
+  }
+
+  function formatNovaCapacityCountdown(milliseconds) {
+    const total = Math.max(0, Math.ceil(milliseconds / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
+  }
+
+  function renderNovaCapacityLock() {
+    const remaining = novaCapacityResetAt - Date.now();
+    const locked = novaCapacityResetAt > 0 && remaining > 0;
+    if (!locked) {
+      novaCapacityResetAt = 0;
+      try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
+      if (novaCapacityStatus) novaCapacityStatus.hidden = true;
+      form?.classList.remove("nova-capacity-locked");
+      if (!busy) {
+        if (input) input.disabled = false;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = false;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = false;
+      }
+      return false;
+    }
+    if (novaCapacityStatus) {
+      novaCapacityStatus.hidden = false;
+      novaCapacityStatus.textContent =
+        "CLOUDFLARE WORKERS AI DAILY CAPACITY REACHED · ESTIMATED RESET IN " +
+        formatNovaCapacityCountdown(remaining) + " · TEXT INPUT PAUSED UNTIL RESET";
+    }
+    form?.classList.add("nova-capacity-locked");
+    if (!busy) {
+      if (input) input.disabled = true;
+      const submit = form?.querySelector("button[type='submit']");
+      if (submit) submit.disabled = true;
+      const attach = document.getElementById("astraAttachButton");
+      if (attach) attach.disabled = true;
+    }
+    return true;
+  }
+
+  function activateNovaCapacityLock(capacity = {}) {
+    const suppliedReset = Number(capacity?.resetAt);
+    novaCapacityResetAt = Number.isFinite(suppliedReset) && suppliedReset > Date.now()
+      ? suppliedReset
+      : nextEstimatedNovaResetAt();
+    try { localStorage.setItem(novaCapacityStorageKey, String(novaCapacityResetAt)); } catch {}
+    renderNovaCapacityLock();
+    if (!novaCapacityTicker) {
+      novaCapacityTicker = setInterval(() => {
+        if (!renderNovaCapacityLock()) {
+          clearInterval(novaCapacityTicker);
+          novaCapacityTicker = null;
+          refreshNovaProviderCapacity();
+        }
+      }, 1000);
+    }
+  }
+
+  function clearNovaCapacityLock() {
+    novaCapacityResetAt = 0;
+    try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
+    renderNovaCapacityLock();
+    if (novaCapacityTicker) {
+      clearInterval(novaCapacityTicker);
+      novaCapacityTicker = null;
+    }
+  }
+
+  async function refreshNovaProviderCapacity() {
+    if (novaCapacityRefreshInFlight || !window.ASTRASupabase || !API_URL) return;
+    novaCapacityRefreshInFlight = true;
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) return;
+      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/provider-capacity", {
+        headers: { "Authorization": "Bearer " + token }
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.capacity) return;
+      if (data.capacity.available === false) {
+        activateNovaCapacityLock(data.capacity);
+      } else if (data.capacity.supported === true) {
+        clearNovaCapacityLock();
+      }
+    } catch (error) {
+      console.warn("Nova provider-capacity status is temporarily unavailable.", error);
+    } finally {
+      novaCapacityRefreshInFlight = false;
+    }
+  }
+
+  try {
+    const savedReset = Number(localStorage.getItem(novaCapacityStorageKey) || 0);
+    if (savedReset > Date.now()) activateNovaCapacityLock({ resetAt: savedReset });
+    else localStorage.removeItem(novaCapacityStorageKey);
+  } catch {}
+  refreshNovaProviderCapacity();
+  setInterval(refreshNovaProviderCapacity, 60000);
+
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
 
@@ -1065,7 +1179,13 @@
         signal: activeRequestController?.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Nova conversation failed.");
+      if (!response.ok) {
+        const failure = new Error(data.error || "Nova conversation failed.");
+        failure.code = data.code || "";
+        failure.capacity = data.capacity || null;
+        failure.responseStatus = response.status;
+        throw failure;
+      }
       onStage?.("Nova response received", "completed");
       return data;
     }
@@ -1092,7 +1212,11 @@
     });
     if (!response.ok) {
       const failure = await response.json().catch(() => ({}));
-      throw new Error(failure.error || "Nova coding request failed.");
+      const error = new Error(failure.error || "Nova coding request failed.");
+      error.code = failure.code || "";
+      error.capacity = failure.capacity || null;
+      error.responseStatus = response.status;
+      throw error;
     }
     let data = null;
     if (response.headers.get("content-type")?.includes("text/event-stream") && response.body?.getReader) {
@@ -1135,7 +1259,10 @@
         } else if (eventName === "result") {
           data = payload;
         } else if (eventName === "error") {
-          throw new Error(payload.error || "Nova coding task failed.");
+          const failure = new Error(payload.error || "Nova coding task failed.");
+          failure.code = payload.code || "";
+          failure.capacity = payload.capacity || null;
+          throw failure;
         }
       };
       while (true) {
@@ -3777,6 +3904,10 @@
   }
 
   async function send(text) {
+    if (renderNovaCapacityLock()) {
+      if (status) status.textContent = "NOVA PAUSED · WAIT FOR THE PROVIDER RESET COUNTDOWN";
+      return;
+    }
     if (!signedIn) {
       const accountDialog = document.getElementById("astraAccountDialog");
       if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
@@ -4324,6 +4455,10 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" ||
+          /Cloudflare Workers AI has reached its shared free daily capacity/i.test(String(error?.message || ""))) {
+        activateNovaCapacityLock(error?.capacity || {});
+      }
       if (error?.name === "AbortError") {
         typing.remove();
         activityPanel.classList.remove("astra-live-work-panel");
@@ -4383,7 +4518,8 @@
         sendButton.setAttribute("aria-label", "Send message");
         sendButton.title = "Send message";
       }
-      input.placeholder = "Message ASTRA...";
+      renderNovaCapacityLock();
+      input.placeholder = "Message Nova...";
       resizeComposer();
       if (queuedVoiceTranscript) {
         const nextTranscript = queuedVoiceTranscript;
