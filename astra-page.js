@@ -1015,6 +1015,126 @@
   let novaCapacityTicker = null;
   let novaCapacityRefreshInFlight = false;
   let novaCapacityRefreshQueued = false;
+  const novaStarsRemaining = document.getElementById("novaStarsRemaining");
+  const novaStarsAllowance = document.getElementById("novaStarsAllowance");
+  const novaStarsPlan = document.getElementById("novaStarsPlan");
+  const novaStarsCooldown = document.getElementById("novaStarsCooldown");
+  const novaStarsReset = document.getElementById("novaStarsReset");
+  const novaStarsNotice = document.getElementById("novaStarsNotice");
+  const novaStarsMeterFill = document.getElementById("novaStarsMeterFill");
+  const novaStarsRefresh = document.getElementById("novaStarsRefresh");
+  const novaAccountStatusBanner = document.getElementById("novaAccountStatus");
+  let novaAccountResetAt = 0;
+  let novaAccountStatus = null;
+  let novaAccountTicker = null;
+  let novaAccountRefreshInFlight = false;
+
+
+  function formatNovaResetDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Not scheduled" : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function syncNovaAccountLock() {
+    const active = novaAccountResetAt > Date.now();
+    if (novaStarsCooldown) novaStarsCooldown.textContent = active
+      ? "Resets in " + formatNovaCapacityCountdown(novaAccountResetAt - Date.now())
+      : "Available";
+    if (active) {
+      form?.classList.add("nova-account-locked");
+      if (novaAccountStatusBanner) {
+        novaAccountStatusBanner.hidden = false;
+        novaAccountStatusBanner.textContent = "NOVA ACCOUNT LIMIT · YOUR STARS HAVE RUN OUT · RESET IN " +
+          formatNovaCapacityCountdown(novaAccountResetAt - Date.now());
+      }
+      if (!busy) {
+        if (input) input.disabled = true;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = true;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = true;
+      }
+      return true;
+    }
+    form?.classList.remove("nova-account-locked");
+    if (novaAccountStatusBanner) novaAccountStatusBanner.hidden = true;
+    if (novaCapacityResetAt <= Date.now()) {
+      if (!busy) {
+        if (input) input.disabled = false;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = false;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = false;
+      }
+    }
+    return false;
+  }
+
+  function renderNovaStarsStatus(status) {
+    if (!status) return;
+    novaAccountStatus = status;
+    const limit = Number(status.starLimit ?? 0);
+    const remaining = Math.max(0, Number(status.remainingStars ?? 0));
+    const used = Math.max(0, limit - remaining);
+    const plan = String(status.plan || "free").toLowerCase();
+    const resetAt = status.resetAt ? new Date(status.resetAt).getTime() : 0;
+    novaAccountResetAt = status.cooldownActive && Number.isFinite(resetAt) ? resetAt : 0;
+    if (novaStarsRemaining) novaStarsRemaining.textContent = remaining.toLocaleString();
+    if (novaStarsAllowance) novaStarsAllowance.textContent = "of " + limit.toLocaleString() + " Stars";
+    if (novaStarsPlan) novaStarsPlan.textContent = plan === "paid" ? "Paid" : "Free";
+    if (novaStarsReset) novaStarsReset.textContent = novaAccountResetAt > Date.now() ? formatNovaResetDate(novaAccountResetAt) : "Not scheduled";
+    if (novaStarsMeterFill) novaStarsMeterFill.style.width = (limit > 0 ? Math.min(100, (used / limit) * 100) : 0) + "%";
+    if (novaStarsNotice) novaStarsNotice.textContent = novaAccountResetAt > Date.now()
+      ? "Your allowance is exhausted. Nova will be available again when this account's cooldown ends."
+      : "Stars are account-specific. Shared Nova provider availability is tracked separately.";
+    syncNovaAccountLock();
+    if (novaAccountTicker) clearInterval(novaAccountTicker);
+    if (novaAccountResetAt > Date.now()) {
+      novaAccountTicker = setInterval(() => {
+        if (!syncNovaAccountLock()) {
+          clearInterval(novaAccountTicker);
+          novaAccountTicker = null;
+          refreshNovaStarsStatus();
+        }
+        if (novaStarsReset && novaAccountResetAt > Date.now()) {
+          novaStarsReset.textContent = formatNovaResetDate(novaAccountResetAt);
+        }
+      }, 1000);
+    }
+  }
+
+  async function refreshNovaStarsStatus() {
+    if (!API_URL || novaAccountRefreshInFlight) return;
+    const auth = window.ASTRASupabase?.auth;
+    if (!auth) return;
+    novaAccountRefreshInFlight = true;
+    if (novaStarsNotice) novaStarsNotice.textContent = "Loading your Stars balance…";
+    try {
+      const session = await auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) {
+        if (novaStarsRemaining) novaStarsRemaining.textContent = "—";
+        if (novaStarsAllowance) novaStarsAllowance.textContent = "Sign in to view your allowance.";
+        if (novaStarsPlan) novaStarsPlan.textContent = "—";
+        if (novaStarsReset) novaStarsReset.textContent = "—";
+        if (novaStarsNotice) novaStarsNotice.textContent = "Your Stars balance is private to your signed-in account.";
+        novaAccountResetAt = 0;
+        syncNovaAccountLock();
+        return;
+      }
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/credits", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.credits) throw new Error(payload.error || "Stars balance is temporarily unavailable.");
+      renderNovaStarsStatus(payload.credits);
+    } catch (error) {
+      if (novaStarsNotice) novaStarsNotice.textContent = error.message || "Stars balance is temporarily unavailable.";
+    } finally {
+      novaAccountRefreshInFlight = false;
+    }
+  }
 
   function nextEstimatedNovaResetAt(now = Date.now()) {
     const reset = new Date(now);
@@ -1038,6 +1158,7 @@
       try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
       if (novaCapacityStatus) novaCapacityStatus.hidden = true;
       form?.classList.remove("nova-capacity-locked");
+      if (novaAccountResetAt > Date.now()) { syncNovaAccountLock(); return false; }
       if (!busy) {
         if (input) input.disabled = false;
         const submit = form?.querySelector("button[type='submit']");
@@ -1137,7 +1258,26 @@
     console.warn("Nova provider-capacity auth subscription is unavailable.", error);
   }
   refreshNovaProviderCapacity();
+  refreshNovaStarsStatus();
+  novaStarsRefresh?.addEventListener("click", refreshNovaStarsStatus);
+  document.querySelectorAll('[data-settings-target="stars"]').forEach(button => button.addEventListener("click", refreshNovaStarsStatus));
   setInterval(refreshNovaProviderCapacity, 60000);
+  setInterval(refreshNovaStarsStatus, 60000);
+  try {
+    window.ASTRASupabase?.auth?.onAuthStateChange?.((_event, session) => {
+      if (session?.access_token) refreshNovaStarsStatus();
+      else {
+        novaAccountResetAt = 0;
+        novaAccountStatus = null;
+        if (novaStarsRemaining) novaStarsRemaining.textContent = "—";
+        if (novaStarsAllowance) novaStarsAllowance.textContent = "Sign in to view your allowance.";
+        if (novaStarsPlan) novaStarsPlan.textContent = "—";
+        if (novaStarsReset) novaStarsReset.textContent = "—";
+        if (novaStarsNotice) novaStarsNotice.textContent = "Your Stars balance is private to your signed-in account.";
+        syncNovaAccountLock();
+      }
+    });
+  } catch (error) { console.warn("Nova Stars auth listener unavailable.", error); }
   // Nova is the single assistant and owns every conversation turn.
   // ASTRA's existing account, storage and service infrastructure remains intact.
   let agentMode = "nova";
@@ -4426,6 +4566,7 @@
         totalResponseMs
       });
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
+      refreshNovaStarsStatus();
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
           url: completedQueueAsset.url,
@@ -4471,6 +4612,10 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED" || /Nova Stars allowance is exhausted/i.test(String(error?.message || ""))) {
+        if (error?.creditStatus) renderNovaStarsStatus(error.creditStatus);
+        else await refreshNovaStarsStatus();
+      }
       if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" ||
           /Cloudflare Workers AI has reached its shared free daily capacity/i.test(String(error?.message || ""))) {
         activateNovaCapacityLock(error?.capacity || {});

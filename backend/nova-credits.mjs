@@ -73,7 +73,7 @@ export async function runNovaModelWithCredits({
     body: { p_reservation_id: reservationId, p_credits: reservedCredits }
   });
   if (!reservation?.allowed) {
-    const error = new Error("Your daily Nova Credit allowance is used up. Your allowance resets at 00:00 UTC.");
+    const error = new Error("Your Nova Stars allowance is exhausted. Your account cooldown is active; check the returned reset time.");
     error.status = 429;
     error.code = "NOVA_DAILY_CREDITS_EXHAUSTED";
     error.creditStatus = reservation;
@@ -104,8 +104,10 @@ export async function runNovaModelWithCredits({
 }
 
 export const NOVA_CREDIT_POLICY = Object.freeze({
-  freeDailyCredits: 5000,
-  paidDailyCredits: 10000,
-  estimatedTokensPerCredit: CREDITS_PER_ESTIMATED_TOKENS,
-  resetTimezone: "UTC"
+  freeStarAllowance: 5000,
+  paidStarAllowance: 10000,
+  freeCooldownHours: 24,
+  paidCooldownHours: 10,
+  estimatedTokensPerStar: CREDITS_PER_ESTIMATED_TOKENS,
+  resetPolicy: "cooldown starts when the account Stars allowance is exhausted"
 });
