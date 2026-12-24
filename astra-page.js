@@ -1023,6 +1023,7 @@
   const novaStarsNotice = document.getElementById("novaStarsNotice");
   const novaStarsMeterFill = document.getElementById("novaStarsMeterFill");
   const novaStarsRefresh = document.getElementById("novaStarsRefresh");
+  const novaAccountStatusBanner = document.getElementById("novaAccountStatus");
   let novaAccountResetAt = 0;
   let novaAccountStatus = null;
   let novaAccountTicker = null;
