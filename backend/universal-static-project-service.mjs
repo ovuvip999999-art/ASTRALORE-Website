@@ -464,7 +464,7 @@ export async function createStaticProjectArtifact({
             }
             continue;
           }
-          const functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
+          let functionality = auditStaticProjectFunctionality(writeStep.files, userRequest);
           functionalityReview = functionality;
           diagnostics.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: functionality.ok, attempt: attempt + 1, failedCheckIds: (functionality.checks || []).filter(item => !item.passed).map(item => item.id), passedCheckIds: (functionality.checks || []).filter(item => item.passed).map(item => item.id), files: writeStep.files });
           if (!functionality.ok) {
@@ -476,6 +476,7 @@ export async function createStaticProjectArtifact({
               if (integrityFailure) {
                 let repairFeedback = "";
                 let recoveryFeedback = "";
+                let recoveredFilesForTargetedRepair = false;
                 for (let repairAttempt = 0; repairAttempt < 2; repairAttempt++) {
                   try {
                     // Generate each required file independently. A single large
@@ -507,7 +508,27 @@ export async function createStaticProjectArtifact({
                     const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
                     diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: normalizedFiles });
                     functionalityReview = repairedReview;
-                    if (!repairedReview.ok) { const error = new Error("Repaired project failed functionality review: " + repairedReview.feedback); error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED"; throw error; }
+                    if (!repairedReview.ok) {
+                      // Once the complete HTML/CSS/JS set passes integrity and design,
+                      // behavior-only failures should continue to targeted JS repair.
+                      const failedIds = repairedReview.checks.filter(item => !item.passed).map(item => item.id);
+                      const behaviorChecks = new Set([
+                        "button-event-wiring", "interactive-control-events", "add-operation",
+                        "edit-operation", "delete-operation", "search-operation",
+                        "calculation-operation", "total-count-operation", "chart-implementation",
+                        "no-placeholder-actions"
+                      ]);
+                      if (failedIds.length && failedIds.every(id => behaviorChecks.has(id))) {
+                        writeStep.files = normalizedFiles;
+                        functionality = repairedReview;
+                        designReview = repairedDesign;
+                        recoveredFilesForTargetedRepair = true;
+                        break;
+                      }
+                      const error = new Error("Repaired project failed functionality integrity review: " + repairedReview.feedback);
+                      error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED";
+                      throw error;
+                    }
                     writeStep.files = normalizedFiles;
                     plan = { ...plan, steps: [{ ...writeStep, files: normalizedFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
                     designReview = repairedDesign;
@@ -518,10 +539,13 @@ export async function createStaticProjectArtifact({
                     recoveryFeedback = repairFeedback;
                   }
                 }
-                const error = new Error("ASTRA refused to deliver an incomplete or unsafe-to-preview project after full-project repair attempts: " +
-                  functionality.feedback + (recoveryFeedback ? " Full-project recovery failed: " + recoveryFeedback : ""));
-                error.code = "STATIC_PROJECT_INTEGRITY_FAILED";
-                throw error;
+                if (!recoveredFilesForTargetedRepair) {
+                  const error = new Error("ASTRA refused to deliver an incomplete or unsafe-to-preview project after full-project repair attempts: " +
+                    functionality.feedback + (recoveryFeedback ? " Full-project recovery failed: " + recoveryFeedback : ""));
+                  error.code = "STATIC_PROJECT_INTEGRITY_FAILED";
+                  throw error;
+                }
+                // Keep the recovered HTML/CSS and repair only its JavaScript below.
               }
               let recoveryFeedback = "";
               const scriptPath = functionalityRepairScriptPath(writeStep.files);
