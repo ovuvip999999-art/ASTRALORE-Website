@@ -431,7 +431,7 @@ export async function createStaticProjectArtifact({
                   functionalityReview = repairedFunctionality;
                   return plan;
                 } catch (designError) {
-                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: designAttempt + 1, code: "DESIGN_REPAIR_FAILED", message: String(designError?.message || designError).slice(0, 300) });
+                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: designAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(designError?.message || designError)) ? "STATIC_HTML_UNSAFE" : "DESIGN_REPAIR_FAILED", message: String(designError?.message || designError).slice(0, 300) });
                   designRecoveryFeedback = String(designError?.message || designError).slice(0, 900);
                 }
               }
@@ -491,7 +491,7 @@ export async function createStaticProjectArtifact({
                     designReview = repairedDesign;
                     return plan;
                   } catch (repairError) {
-                    diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: "FULL_PROJECT_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
+                    diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(repairError?.message || repairError)) ? "STATIC_HTML_UNSAFE" : "FULL_PROJECT_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                     repairFeedback = String(repairError?.message || repairError).slice(0, 900);
                     recoveryFeedback = repairFeedback;
                   }
@@ -550,7 +550,7 @@ export async function createStaticProjectArtifact({
                   designReview = repairedDesign;
                   return plan;
                 } catch (repairError) {
-                  diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
+                  diagnostics.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: repairAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(repairError?.message || repairError)) ? "STATIC_HTML_UNSAFE" : "FUNCTIONALITY_REPAIR_FAILED", message: String(repairError?.message || repairError).slice(0, 300) });
                   repairFeedback = String(repairError?.message || repairError).slice(0, 700);
                   recoveryFeedback = repairFeedback;
                 }
