@@ -1,5 +1,5 @@
--- Nova per-account neuron quotas with exhaustion-triggered rolling cooldowns.
--- Free: 5,000 neurons, then 24 hours. Paid: 10,000 neurons, then 10 hours.
+-- Nova per-account Stars allowances with exhaustion-triggered rolling cooldowns.
+-- Free: 5,000 Stars, then 24 hours. Paid: 10,000 Stars, then 10 hours.
 -- Provider-wide capacity is tracked separately and is not changed by this migration.
 
 create table if not exists private.astra_nova_credit_accounts (
@@ -71,11 +71,11 @@ begin
     'plan', v_row.plan_tier,
     'starLimit', v_row.neuron_limit,
     'starLimit', v_row.neuron_limit,
-      'neuronLimit', v_row.neuron_limit,
-    'usedNeurons', v_row.used_neurons,
-    'reservedNeurons', v_row.reserved_neurons,
+      'starLimit', v_row.neuron_limit,
+    'usedStars', v_row.used_neurons,
+    'reservedStars', v_row.reserved_neurons,
     'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'cooldownActive', v_row.cooldown_until is not null and v_row.cooldown_until > v_now,
     'cooldownStartedAt', v_row.cooldown_started_at,
     'resetAt', v_row.cooldown_until,
@@ -133,16 +133,16 @@ begin
   end if;
   if v_row.cooldown_until is not null and v_row.cooldown_until > v_now then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'neuronLimit', v_row.neuron_limit,
-      'remainingStars', 0, 'remainingNeurons', 0, 'cooldownActive', true,
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'starLimit', v_row.neuron_limit,
+      'remainingStars', 0, 'remainingStars', 0, 'cooldownActive', true,
       'cooldownStartedAt', v_row.cooldown_started_at, 'resetAt', v_row.cooldown_until
     );
   end if;
   if v_row.used_neurons + v_row.reserved_neurons + p_credits > v_row.neuron_limit then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'neuronLimit', v_row.neuron_limit,
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'starLimit', v_row.neuron_limit,
       'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-      'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'cooldownActive', false, 'pendingReservations', v_row.reserved_neurons > 0
     );
   end if;
@@ -157,10 +157,10 @@ begin
   return jsonb_build_object(
     'allowed', true, 'reservationId', p_reservation_id, 'plan', v_row.plan_tier,
     'starLimit', v_row.neuron_limit,
-    'neuronLimit', v_row.neuron_limit,
+    'starLimit', v_row.neuron_limit,
     'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-    'reservedNeurons', p_credits
+    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+    'reservedStars', p_credits
   );
 end;
 $$;
@@ -184,18 +184,18 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required' using errcode = '42501'; end if;
   if p_reservation_id is null or p_actual_credits is null or p_actual_credits < 0 then
-    raise exception 'Invalid Nova neuron settlement' using errcode = '22023';
+    raise exception 'Invalid Nova Stars settlement' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtext(v_user::text), 20481);
   select * into v_res from private.astra_nova_credit_reservations
    where reservation_id = p_reservation_id and user_id = v_user for update;
-  if not found then raise exception 'Nova neuron reservation not found' using errcode = 'P0002'; end if;
+  if not found then raise exception 'Nova Stars reservation not found' using errcode = 'P0002'; end if;
   if v_res.status = 'settled' then
     select * into v_row from private.astra_nova_credit_accounts where user_id = v_user;
     return jsonb_build_object('settled', true, 'alreadySettled', true,
       'chargedStars', v_res.settled_credits,
       'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-      'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'resetAt', v_row.cooldown_until);
   end if;
   if v_res.ledger_version = 2 then
@@ -228,7 +228,7 @@ begin
    where reservation_id = p_reservation_id and user_id = v_user;
   return jsonb_build_object(
     'settled', true, 'alreadySettled', false,
-    'chargedNeurons', case when v_res.ledger_version = 2 then v_actual else least(p_actual_credits, v_res.reserved_credits) end,
+    'chargedStars', case when v_res.ledger_version = 2 then v_actual else least(p_actual_credits, v_res.reserved_credits) end,
     'remainingStars', case when v_res.ledger_version = 2
       then greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons)
       else null end,
@@ -245,4 +245,4 @@ grant execute on function public.astra_reserve_nova_credits(uuid,integer) to aut
 grant execute on function public.astra_settle_nova_credits(uuid,integer) to authenticated;
 
 comment on table private.astra_nova_credit_accounts is
-  'Per-account Nova neuron ledger. Free: 5,000 then 24-hour cooldown. Paid: 10,000 then 10-hour cooldown. Cooldown begins at the settlement that exhausts the account quota.';
+  'Per-account Nova Stars ledger. Free: 5,000 then 24-hour cooldown. Paid: 10,000 then 10-hour cooldown. Cooldown begins at the settlement that exhausts the account quota.';
