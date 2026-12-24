@@ -230,6 +230,18 @@ async function deleteSelectedProject() {
 }
 
 const $ = id => document.getElementById(id);
+function renderGenerationDiagnostics(report) {
+  const panel = $("generation-diagnostics");
+  const output = $("generation-diagnostic-report");
+  if (!panel || !output) return;
+  if (!report || typeof report !== "object") {
+    panel.hidden = true;
+    output.textContent = "";
+    return;
+  }
+  output.textContent = JSON.stringify(report, null, 2);
+  panel.hidden = false;
+}
 const encoder = new TextEncoder();
 
 function validatePath(raw) {
@@ -468,6 +480,7 @@ $("ask-astra").addEventListener("click", async () => {
       body: JSON.stringify({ message: "Create a static website project from this request: " + prompt })
     });
     const data = await response.json().catch(() => ({}));
+    renderGenerationDiagnostics(data.diagnosticReport);
     if (!response.ok || data.ok !== true) {
       const detail = data.error || "ASTRA project creation failed (" + response.status + ").";
       const code = data.diagnosticCode ? " [" + data.diagnosticCode + "]" : "";
