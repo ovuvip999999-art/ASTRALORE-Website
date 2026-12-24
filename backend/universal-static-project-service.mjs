@@ -173,6 +173,25 @@ function linkFunctionalityRepairScript(files, scriptPath) {
   });
 }
 
+function sanitizeGeneratedHtmlForStaticProject(content) {
+  // Model-generated HTML is untrusted. Keep markup, but deterministically remove
+  // executable behavior that belongs in the separately generated local app.js.
+  let html = String(content || "");
+  html = html.replace(/<script\\b[^>]*>[\\s\\S]*?<\\/script\\s*>/gi, "");
+  html = html.replace(/<script\\b[^>]*\\/?\\s*>/gi, "");
+  html = html.replace(/\\s+on[a-z][\\w:-]*\\s*=\\s*(?:"[^"]*"|'[^']*'|[^\\s>]+)/gi, "");
+  html = html.replace(/\\s+(?:href|src|action|formaction)\\s*=\\s*(?:"\\s*javascript:[^"]*"|'\\s*javascript:[^']*'|javascript:[^\\s>]+)/gi, "");
+  html = html.replace(/<link\\b(?=[^>]*\\brel\\s*=\\s*["'][^"']*stylesheet)[^>]*>/gi, "");
+  const stylesheet = '<link rel="stylesheet" href="styles.css">';
+  const script = '<script src="app.js" defer></script>';
+  if (/<\\/head\\s*>/i.test(html)) {
+    html = html.replace(/<\\/head\\s*>/i, stylesheet + "\\n" + script + "\\n</head>");
+  } else {
+    html = stylesheet + "\\n" + script + "\\n" + html;
+  }
+  return html;
+}
+
 function buildFullProjectRepairRequest(userRequest, files, review, retryReason = "") {
   const source = (files || []).map(file =>
     "FILE " + String(file?.path || "unknown") + "\n" + String(file?.content || "").slice(0, 9000)
@@ -371,7 +390,9 @@ export async function createStaticProjectArtifact({
                         throw new Error("Single-file repair for " + targetPath +
                           " did not return valid file content; " + responseShape);
                       }
-                      normalizedFiles.push(exactFile);
+                      normalizedFiles.push(targetPath === "index.html"
+                        ? { ...exactFile, content: sanitizeGeneratedHtmlForStaticProject(exactFile.content) }
+                        : exactFile);
                     }
                     runner.stage({ files: normalizedFiles });
                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
