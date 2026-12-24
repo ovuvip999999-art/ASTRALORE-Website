@@ -266,7 +266,7 @@ function renderGenerationDiagnostics(report) {
     if (item.responseShape) lines.push("  Response: " + item.responseShape);
   }
   lines.push("", report.privacy || "Diagnostic report contains limited metadata.");
-  output.textContent = lines.join("\\n");
+  output.textContent = lines.join("\n");
   panel.hidden = false;
   panel.open = report.status === "failed";
 }
