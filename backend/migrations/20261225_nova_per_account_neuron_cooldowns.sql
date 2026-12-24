@@ -38,6 +38,7 @@ on conflict (user_id) do nothing;
 update private.astra_nova_credit_reservations r
    set ledger_version = 2
  where r.status = 'reserved'
+   and r.quota_date = (clock_timestamp() at time zone 'UTC')::date
    and exists (select 1 from private.astra_nova_credit_accounts a where a.user_id = r.user_id);
 
 create or replace function public.astra_nova_credit_status()
@@ -140,7 +141,7 @@ begin
   end if;
   if v_row.cooldown_until is not null and v_row.cooldown_until > v_now then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'starLimit', v_row.neuron_limit,
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit,
       'remainingStars', 0, 'cooldownActive', true,
       'cooldownStartedAt', v_row.cooldown_started_at, 'resetAt', v_row.cooldown_until
     );
