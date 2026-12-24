@@ -418,8 +418,10 @@ export async function createStaticProjectArtifact({
                   repairedFiles.push(repairedStylesheet);
                   runner.stage({ files: repairedFiles });
                   const repairedDesign = auditStaticProjectDesign(repairedFiles);
+                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: repairedFiles });
                   if (!repairedDesign.ok) throw new Error(repairedDesign.feedback);
                   const repairedFunctionality = auditStaticProjectFunctionality(repairedFiles, userRequest);
+                  diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedFunctionality.ok, failedCheckIds: (repairedFunctionality.checks || []).filter(item => !item.passed).map(item => item.id), files: repairedFiles });
                   if (!repairedFunctionality.ok) {
                     throw new Error("Visual repair preserved the stylesheet but the project still fails functionality review: " + repairedFunctionality.feedback);
                   }
@@ -478,8 +480,10 @@ export async function createStaticProjectArtifact({
                     }
                     runner.stage({ files: normalizedFiles });
                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
+                    diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
                     if (!repairedDesign.ok) throw new Error("Repaired project failed design review: " + repairedDesign.feedback);
                     const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
+                    diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: normalizedFiles });
                     functionalityReview = repairedReview;
                     if (!repairedReview.ok) throw new Error("Repaired project failed functionality review: " + repairedReview.feedback);
                     writeStep.files = normalizedFiles;
@@ -533,10 +537,12 @@ export async function createStaticProjectArtifact({
                   const linkedFiles = linkFunctionalityRepairScript(mergedFiles, scriptPath);
                   runner.stage({ files: linkedFiles });
                   const repairedDesign = auditStaticProjectDesign(linkedFiles);
+                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: linkedFiles });
                   if (!repairedDesign.ok) {
                     throw new Error("The repaired source no longer passes the design gate: " + repairedDesign.feedback);
                   }
                   const repairedReview = auditStaticProjectFunctionality(linkedFiles, userRequest);
+                  diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: linkedFiles });
                   functionalityReview = repairedReview;
                   if (!repairedReview.ok) throw new Error(repairedReview.feedback);
                   writeStep.files = linkedFiles;
