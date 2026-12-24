@@ -471,6 +471,13 @@ test("Nova chat routes new static dashboards through Nova coding instead of the 
   assert.match(page, /website\|web page\|landing page\|static site\|dashboard\|admin panel\|management system\|portal/);
   assert.match(page, /const workspaceTask = isNovaWorkspaceTask\(message\)/);
   assert.match(page, /mode: workspaceTask \? "coding" : "chat"/);
+  assert.match(page, /novaCapacityStatus/);
+  assert.match(page, /refreshNovaProviderCapacity/);
+  assert.match(page, /renderNovaCapacityLock\(\)/);
+  assert.match(page, /NOVA_WORKERS_AI_DAILY_CAPACITY/);
+  const html = await readFile(new URL("../astra.html", import.meta.url), "utf8");
+  assert.match(html, /id="novaCapacityStatus"/);
+  assert.ok(html.indexOf('id="novaCapacityStatus"') < html.indexOf('id="astraForm"'));
 });
 
 
