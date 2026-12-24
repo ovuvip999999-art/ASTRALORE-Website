@@ -152,7 +152,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
       if (!map.has(resolved)) missingAssets.push(owner + " -> " + raw);
     }
   }
-  check("local-asset-references", "Every local HTML stylesheet/script file reference resolves to a generated file", missingAssets.length === 0);
+  check("local-asset-references", "Every local stylesheet/script file reference resolves to a generated file", missingAssets.length === 0);
   const declaredIds = new Set([...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]));
   const missingDomIds = [];
   for (const match of js.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
