@@ -123,3 +123,36 @@ test("recognizes camel-case event handlers and immutable collection updates", ()
     "Build an interactive Student Management Dashboard. Add, edit and delete students, search records, calculate average marks and total students, and display an interactive performance chart.");
   assert.equal(result.ok, true, result.feedback);
 });
+
+
+test("rejects an HTML stylesheet reference when styles.css is missing", () => {
+  const files = [
+    { path: "index.html", content: '<html><head><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><h1>Dashboard</h1></body></html>' },
+    { path: "app.js", content: 'document.querySelector("h1").textContent = "Ready";' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create a simple website.");
+  assert.equal(result.ok, false);
+  assert.ok(result.checks.some(item => item.id === "local-asset-references" && !item.passed));
+  assert.match(result.feedback, /local stylesheet\/script file/i);
+});
+
+test("rejects invalid JavaScript syntax before artifact delivery", () => {
+  const files = [
+    { path: "index.html", content: '<html><head><script src="app.js"></script></head><body><h1>Broken</h1></body></html>' },
+    { path: "app.js", content: "function broken( {" }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create a simple website.");
+  assert.equal(result.ok, false);
+  assert.ok(result.checks.some(item => item.id === "javascript-syntax" && !item.passed));
+});
+
+test("resolves nested local asset references relative to their HTML file", () => {
+  const files = [
+    { path: "pages/index.html", content: '<html><head><link rel="stylesheet" href="../styles/site.css"><script src="../scripts/app.js"></script></head><body><h1>Nested</h1></body></html>' },
+    { path: "styles/site.css", content: "body { color: black; }" },
+    { path: "scripts/app.js", content: "document.querySelector('h1');" }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create a simple website.");
+  assert.equal(result.ok, true, result.feedback);
+  assert.ok(result.checks.some(item => item.id === "local-asset-references" && item.passed));
+});
