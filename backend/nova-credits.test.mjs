@@ -13,11 +13,11 @@ const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "a
 const authorization = "Bearer user-jwt";
 
 test("Nova Stars policy is 5,000 free and 10,000 paid with account cooldowns", () => {
-  assert.equal(NOVA_CREDIT_POLICY.freeNeuronQuota, 5000);
-  assert.equal(NOVA_CREDIT_POLICY.paidNeuronQuota, 10000);
+  assert.equal(NOVA_CREDIT_POLICY.freeStarAllowance, 5000);
+  assert.equal(NOVA_CREDIT_POLICY.paidStarAllowance, 10000);
   assert.equal(NOVA_CREDIT_POLICY.freeCooldownHours, 24);
   assert.equal(NOVA_CREDIT_POLICY.paidCooldownHours, 10);
-  assert.equal(NOVA_CREDIT_POLICY.estimatedTokensPerNeuron, 10);
+  assert.equal(NOVA_CREDIT_POLICY.estimatedTokensPerStar, 10);
   assert.equal(NOVA_CREDIT_POLICY.resetPolicy, "cooldown starts when the account Stars allowance is exhausted");
 });
 
