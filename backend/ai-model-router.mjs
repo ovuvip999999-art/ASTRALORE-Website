@@ -1,3 +1,4 @@
+import { recordNovaProviderCapacityExhaustion } from "./nova-provider-capacity.mjs";
 const REQUEST_TIMEOUT_MS = 120000;
 export const DEFAULT_NOVA_WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const CIRCUIT_FAILURE_THRESHOLD = 2;
@@ -243,6 +244,9 @@ export async function runAstraModel(args = {}) {
     recordProviderSuccess(provider);
     return result;
   } catch (error) {
+    if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY") {
+      await recordNovaProviderCapacityExhaustion(env, error).catch(() => null);
+    }
     recordProviderFailure(provider, error);
     throw error;
   }
