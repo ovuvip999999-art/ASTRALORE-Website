@@ -297,7 +297,7 @@ async function generate(env, authorization, userId, system, user, maxTokens = 60
  * non-static projects remain on Nova's repository-aware patch path.
  */
 export async function createNovaStaticProjectPatch({ task, workspace, generatePlan, context = {} } = {}) {
-  const staticWebsiteRequest = /\\b(?:website|web site|webpage|web page|landing page|static site|dashboard|web app|web application|frontend)\\b/i.test(String(task || ""));
+  const staticWebsiteRequest = /\b(?:website|web site|webpage|web page|landing page|static site|dashboard|web app|web application|frontend)\b/i.test(String(task || ""));
   if (!staticWebsiteRequest || !Array.isArray(workspace?.files) || workspace.files.length !== 0) return null;
   if (typeof generatePlan !== "function") throw new TypeError("Nova requires ASTRA's static-project model adapter.");
   const result = await createStaticProjectArtifact({
