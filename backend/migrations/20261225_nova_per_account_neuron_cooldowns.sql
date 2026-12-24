@@ -69,15 +69,15 @@ begin
   end if;
   return jsonb_build_object(
     'plan', v_row.plan_tier,
-    'neuronLimit', v_row.neuron_limit,
+    'starLimit', v_row.neuron_limit,\n    'starLimit', v_row.neuron_limit,\n      'neuronLimit', v_row.neuron_limit,
     'usedNeurons', v_row.used_neurons,
     'reservedNeurons', v_row.reserved_neurons,
-    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
+    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),\n    'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'cooldownActive', v_row.cooldown_until is not null and v_row.cooldown_until > v_now,
     'cooldownStartedAt', v_row.cooldown_started_at,
     'resetAt', v_row.cooldown_until,
     'cooldownHours', case when v_row.plan_tier = 'paid' then 10 else 24 end,
-    'unit', 'Nova Neurons; estimated token usage divided by 10'
+    'unit', 'Nova Stars; estimated token usage divided by 10'
   );
 end;
 $$;
@@ -100,7 +100,7 @@ declare
 begin
   if v_user is null then raise exception 'Authentication required' using errcode = '42501'; end if;
   if p_reservation_id is null or p_credits is null or p_credits not between 1 and 50000 then
-    raise exception 'Invalid Nova neuron reservation' using errcode = '22023';
+    raise exception 'Invalid Nova Stars reservation' using errcode = '22023';
   end if;
   perform pg_advisory_xact_lock(hashtext(v_user::text), 20481);
   delete from private.astra_nova_credit_reservations
@@ -131,7 +131,7 @@ begin
   if v_row.cooldown_until is not null and v_row.cooldown_until > v_now then
     return jsonb_build_object(
       'allowed', false, 'plan', v_row.plan_tier, 'neuronLimit', v_row.neuron_limit,
-      'remainingNeurons', 0, 'cooldownActive', true,
+      'remainingStars', 0, 'remainingNeurons', 0, 'cooldownActive', true,
       'cooldownStartedAt', v_row.cooldown_started_at, 'resetAt', v_row.cooldown_until
     );
   end if;
@@ -187,7 +187,7 @@ begin
   if v_res.status = 'settled' then
     select * into v_row from private.astra_nova_credit_accounts where user_id = v_user;
     return jsonb_build_object('settled', true, 'alreadySettled', true,
-      'chargedNeurons', v_res.settled_credits,
+      'chargedStars', v_res.settled_credits,
       'remainingNeurons', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
       'resetAt', v_row.cooldown_until);
   end if;
@@ -222,7 +222,7 @@ begin
   return jsonb_build_object(
     'settled', true, 'alreadySettled', false,
     'chargedNeurons', case when v_res.ledger_version = 2 then v_actual else least(p_actual_credits, v_res.reserved_credits) end,
-    'remainingNeurons', case when v_res.ledger_version = 2
+    'remainingStars', case when v_res.ledger_version = 2
       then greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons)
       else null end,
     'resetAt', v_row.cooldown_until
