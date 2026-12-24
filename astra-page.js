@@ -4088,6 +4088,22 @@
             mode: workspaceTask ? "coding" : "chat",
             history: history.slice(0, -1)
           });
+          // Nova's coding endpoint can return HTTP 200 with ok:false when the
+          // model cannot verify/complete a task. Convert that application-level
+          // failure into the shared error path so the diagnostic action is shown.
+          const novaResultState = String(data?.status || data?.state || "").toLowerCase();
+          if (data && (data.ok === false || data.success === false ||
+              novaResultState === "failed" || novaResultState === "error")) {
+            const novaFailure = new Error(String(
+              data.error || data.message || data.reply || data.summary ||
+              "Nova could not verify or complete this coding task."
+            ).slice(0, 1200));
+            novaFailure.code = String(data.errorCode || data.code || "NOVA_TASK_UNVERIFIED");
+            novaFailure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+            novaFailure.diagnosticReport = data.diagnosticReport || data.diagnostics || data.trace || null;
+            novaFailure.responseStatus = Number(data.responseStatus || 200);
+            throw novaFailure;
+          }
           builderHandled = true;
         } catch (novaError) {
           addWorkStep("nova", "Nova coding task could not complete", "failed");
