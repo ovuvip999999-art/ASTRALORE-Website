@@ -113,7 +113,11 @@ function extractSingleRepairFile(value, targetPath) {
     if (match) return { path: targetPath, content: match.content };
   } catch {}
 
-  const response = modelResponseText(value).trim();
+  // Some inference wrappers serialize fence-boundary newlines as literal \\n.
+  // Normalize only those boundary markers, never escaped sequences inside source code.
+  const response = modelResponseText(value).trim()
+    .replace(/^(\x60{3}[a-zA-Z0-9_-]*)\\n/, "$1\n")
+    .replace(/\\n(\x60{3})\s*$/, "\n$1");
   if (!response) return null;
   const extension = String(targetPath).split(".").pop().toLowerCase();
   const languagePattern = extension === "html" ? "(?:html|htm)" :
