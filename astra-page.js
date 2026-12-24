@@ -4393,14 +4393,26 @@
       const bubble = action.closest(".astra-message");
       let captured = {};
       try { captured = JSON.parse(bubble?.dataset?.astraDiagnostic || "{}"); } catch {}
+      // Nova's hosted coding lane currently enforces an 8,000-character task
+      // ceiling. Bound the evidence packet so the diagnostic action itself cannot
+      // fail before reaching Nova.
+      const evidence = {
+        prompt: String(captured.prompt || "").slice(0, 1400),
+        error: String(captured.error || "").slice(0, 700),
+        code: String(captured.code || "").slice(0, 100),
+        status: captured.status || null,
+        diagnosticId: String(captured.diagnosticId || "").slice(0, 100),
+        report: captured.report ? JSON.stringify(captured.report).slice(0, 1400) : null,
+        timeline: Array.isArray(captured.timeline) ? captured.timeline.slice(0, 12) : [],
+        timestamp: captured.timestamp || null
+      };
       const diagnosticPrompt = [
         "NOVA DEEP DIAGNOSTIC AND VERIFIED REPAIR REQUEST",
-        "Investigate the failure below using actual repository files, runtime/provider configuration, model limits, request/response metadata, and the complete project-generation or chat pipeline.",
-        "Do not guess. Trace the failing request end-to-end. Check input/output token budgets, context-window limits, finish reasons, truncation, model/provider identity, queue/capacity, planner parsing, retries, fallback paths, API/Worker routing, environment configuration, and relevant tests.",
-        "If repository access and write/test tools are available, identify the exact root cause, implement the smallest safe fix, add a regression test, run the relevant tests/build, and report exact evidence and results. Do not claim a fix unless it passes. If evidence or permissions are missing, say precisely what is missing and collect the next useful diagnostic data. Never fabricate logs or test results. Do not deploy production or merge a PR.",
+        "Investigate this real failed request using repository files and available runtime/provider evidence. Trace the complete model, project and API pipeline.",
+        "Explicitly inspect input/output token budgets, context-window limits, finish reasons, truncation, model/provider identity, inference queue/capacity, planner parsing, retries, fallback paths, API/Worker routing, environment configuration and tests.",
+        "Do not guess. If repository access and write/test tools are available, prove the exact root cause, implement the smallest safe fix, add a regression test and run relevant tests/build. Report exact evidence and results. Never claim a fix unless verified. State missing evidence precisely. Do not deploy production or merge a PR.",
         "FAILED REQUEST EVIDENCE:",
-        JSON.stringify(captured, null, 2),
-        "The original request was: " + String(captured.prompt || "").slice(0, 4000)
+        JSON.stringify(evidence)
       ].join("\n\n");
       action.disabled = true;
       action.textContent = "Starting Nova diagnostics…";
