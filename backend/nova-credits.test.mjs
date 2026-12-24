@@ -12,13 +12,13 @@ import {
 const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" };
 const authorization = "Bearer user-jwt";
 
-test("Nova neuron policy is 5,000 free and 10,000 paid with account cooldowns", () => {
+test("Nova Stars policy is 5,000 free and 10,000 paid with account cooldowns", () => {
   assert.equal(NOVA_CREDIT_POLICY.freeNeuronQuota, 5000);
   assert.equal(NOVA_CREDIT_POLICY.paidNeuronQuota, 10000);
   assert.equal(NOVA_CREDIT_POLICY.freeCooldownHours, 24);
   assert.equal(NOVA_CREDIT_POLICY.paidCooldownHours, 10);
   assert.equal(NOVA_CREDIT_POLICY.estimatedTokensPerNeuron, 10);
-  assert.equal(NOVA_CREDIT_POLICY.resetPolicy, "cooldown starts when the account quota is exhausted");
+  assert.equal(NOVA_CREDIT_POLICY.resetPolicy, "cooldown starts when the account Stars allowance is exhausted");
 });
 
 test("credit estimates include prompt and maximum completion tokens", () => {
@@ -98,6 +98,19 @@ test("credit status calls the authenticated status RPC", async () => {
   assert.equal(status.dailyLimit, 5000);
   assert.equal(seen.url.endsWith("/rpc/astra_nova_credit_status"), true);
   assert.equal(seen.authorization, authorization);
+});
+
+test("Nova Stars cooldown migration exposes Stars fields and per-account cooldowns", async () => {
+  const sql = await readFile(new URL("./migrations/20261225_nova_per_account_neuron_cooldowns.sql", import.meta.url), "utf8");
+  assert.match(sql, /private\.astra_nova_credit_accounts/i);
+  assert.match(sql, /'starLimit'/i);
+  assert.match(sql, /'remainingStars'/i);
+  assert.match(sql, /'resetAt'/i);
+  assert.match(sql, /interval '24 hours'/i);
+  assert.match(sql, /interval '10 hours'/i);
+  assert.match(sql, /pg_advisory_xact_lock/i);
+  assert.match(sql, /auth\.uid\(\)/i);
+  assert.match(sql, /grant execute on function public\.astra_nova_credit_status/i);
 });
 
 test("Nova fair-use migration keeps the ledger private and RPCs authenticated", async () => {
