@@ -3,10 +3,10 @@ const MAX_MESSAGE = 360;
 const SAFE_CODE = /^[A-Z0-9_:-]{1,80}$/;
 
 function safeText(value, limit = MAX_MESSAGE) {
-  return String(value ?? "").replace(/https?:\\/\\/\\S+/gi, "[url]")
-    .replace(/Bearer\\s+\\S+/gi, "Bearer [redacted]")
-    .replace(/(?:api[_-]?key|token|secret|password)\\s*[:=]\\s*[^\\s,;]+/gi, "[credential redacted]")
-    .replace(/[\\r\\n\\t]+/g, " ").slice(0, limit);
+  return String(value ?? "").replace(/https?:\/\/\S+/gi, "[url]")
+    .replace(/Bearer\s+\S+/gi, "Bearer [redacted]")
+    .replace(/(?:api[_-]?key|token|secret|password)\s*[:=]\s*[^\s,;]+/gi, "[credential redacted]")
+    .replace(/[\r\n\t]+/g, " ").slice(0, limit);
 }
 function fingerprint(value) {
   let hash = 2166136261;
