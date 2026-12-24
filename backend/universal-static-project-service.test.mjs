@@ -464,3 +464,44 @@ test("continues to targeted JavaScript repair when full-project recovery fixes a
   assert.equal(result.artifact.files.length, 3);
   assert.match(result.artifact.files.find(file => file.path === "app.js").content, /function editStudent/);
 });
+
+
+test("reconciles HTML IDs introduced by a targeted JavaScript repair before accepting the project", async () => {
+  const request = "Build an interactive Student Management Dashboard. Add, edit and delete students, search records, calculate average marks and total students, and display an interactive performance chart.";
+  const html = '<!doctype html><html lang="en"><head><title>Student Dashboard</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><label for="student-name">Student name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><input id="search-input" aria-label="Search"><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart" width="600" height="260"></canvas></main></body></html>';
+  const css = ':root { --paper:#f7f4ed; --ink:#222; --accent:#315b75; --space:1rem; } body { color:var(--ink); font-family:Georgia,serif; line-height:1.6; background:radial-gradient(circle at top right,#dce8ef,transparent 45%),var(--paper); } main { display:grid; gap:var(--space); max-width:60rem; margin:5vh auto; padding:2rem; background:white; border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } button { border-radius:.6rem; padding:.7rem 1rem; } @media(max-width:700px) { main { margin:1rem; padding:1rem; } }';
+  const initialJs = 'let students = [{id:1,name:"Aarav",marks:80}]; function renderStudents(){document.getElementById("student-list").innerHTML=students.map(s=>"<li>"+s.name+"</li>").join("");} function addStudent(s){students.push(s);render();} function editStudent(id,patch){const i=students.findIndex(s=>s.id===id);if(i>=0)students[i]={...students[i],...patch};render();} function deleteStudent(id){const i=students.findIndex(s=>s.id===id);if(i>=0)students.splice(i,1);render();} function searchStudents(q){renderStudents(students.filter(s=>s.name.includes(q)));} function render(){renderStudents();document.getElementById("total-students").textContent=students.length;} document.getElementById("add-student-btn").addEventListener("click",()=>addStudent({id:2,name:"New",marks:70})); document.getElementById("edit-student-btn").addEventListener("click",()=>editStudent(1,{marks:90})); document.getElementById("delete-student-btn").addEventListener("click",()=>deleteStudent(1)); document.getElementById("search-input").addEventListener("input",e=>searchStudents(e.target.value)); render();';
+  const repairedJs = 'let students = [{id:1,name:"Aarav",marks:80}]; function renderStudents(){document.getElementById("student-list").innerHTML=students.map(s=>"<li>"+s.name+"</li>").join("");} function addStudent(s){students.push(s);render();} function editStudent(id,patch){const i=students.findIndex(s=>s.id===id);if(i>=0)students[i]={...students[i],...patch};render();} function deleteStudent(id){const i=students.findIndex(s=>s.id===id);if(i>=0)students.splice(i,1);render();} function searchStudents(q){renderStudents(students.filter(s=>s.name.includes(q)));} function calculateAverage(){const average=students.length?students.reduce((sum,s)=>sum+s.marks,0)/students.length:0;document.getElementById("average-grade").textContent=average.toFixed(1);} function drawChart(){const canvas=document.getElementById("performance-chart");const ctx=canvas.getContext("2d");ctx.clearRect(0,0,canvas.width,canvas.height);students.forEach((s,i)=>ctx.fillRect(i*30,canvas.height-s.marks,20,s.marks));} function render(){renderStudents();calculateAverage();document.getElementById("total-students").textContent=students.length;drawChart();} document.getElementById("add-student-btn").addEventListener("click",()=>addStudent({id:2,name:"New",marks:70})); document.getElementById("edit-student-btn").addEventListener("click",()=>editStudent(1,{marks:90})); document.getElementById("delete-student-btn").addEventListener("click",()=>deleteStudent(1)); document.getElementById("search-input").addEventListener("input",e=>searchStudents(e.target.value)); render();';
+  const reconciledHtml = html.replace('<output id="avg-marks"></output>', '<output id="average-grade"></output>');
+  const fence = String.fromCharCode(96).repeat(3);
+  let calls = 0;
+  const stages = [];
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({request: prompt, stage}) => {
+      calls++;
+      stages.push(stage);
+      if (calls <= 3) return JSON.stringify({files:[
+        {path:"index.html",content:html},
+        {path:"styles.css",content:css},
+        {path:"app.js",content:initialJs}
+      ]});
+      if (prompt.includes("FUNCTIONALITY-ONLY REPAIR")) {
+        assert.match(prompt, /HTML ID CONTRACT/);
+        assert.match(prompt, /average-grade/);
+        return fence + "javascript\\n" + repairedJs + "\\n" + fence;
+      }
+      if (prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) {
+        assert.match(prompt, /Regenerate ONLY the HTML file/);
+        assert.match(prompt, /average-grade/);
+        return fence + "html\\n" + reconciledHtml + "\\n" + fence;
+      }
+      throw new Error("Unexpected recovery stage: " + String(stage));
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 5);
+  assert.equal(result.functionalityReview.ok, true);
+  assert.match(result.artifact.files.find(file => file.path === "index.html").content, /id="average-grade"/);
+  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DOM_RECOVERY" && item.ok));
+});
