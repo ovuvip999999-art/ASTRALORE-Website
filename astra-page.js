@@ -1073,8 +1073,8 @@
   function renderNovaStarsStatus(status) {
     if (!status) return;
     novaAccountStatus = status;
-    const limit = Number(status.starLimit ?? status.neuronLimit ?? 0);
-    const remaining = Math.max(0, Number(status.remainingStars ?? status.remainingNeurons ?? 0));
+    const limit = Number(status.starLimit ?? 0);
+    const remaining = Math.max(0, Number(status.remainingStars ?? 0));
     const used = Math.max(0, limit - remaining);
     const plan = String(status.plan || "free").toLowerCase();
     const resetAt = status.resetAt ? new Date(status.resetAt).getTime() : 0;
@@ -1260,6 +1260,7 @@
   refreshNovaProviderCapacity();
   refreshNovaStarsStatus();
   novaStarsRefresh?.addEventListener("click", refreshNovaStarsStatus);
+  document.querySelectorAll('[data-settings-target="stars"]').forEach(button => button.addEventListener("click", refreshNovaStarsStatus));
   setInterval(refreshNovaProviderCapacity, 60000);
   setInterval(refreshNovaStarsStatus, 60000);
   try {
@@ -4565,6 +4566,7 @@
         totalResponseMs
       });
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
+      refreshNovaStarsStatus();
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
           url: completedQueueAsset.url,
@@ -4610,7 +4612,7 @@
         }
       }
     } catch (error) {
-      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED" || /Nova Stars allowance is exhausted/i.test(String(error?.message || ""))) {
         if (error?.creditStatus) renderNovaStarsStatus(error.creditStatus);
         else await refreshNovaStarsStatus();
       }
