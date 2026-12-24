@@ -398,3 +398,69 @@ test("returns a structured diagnostic report when the planner repeatedly violate
   assert.ok(result.diagnosticReport.recommendations.some(item => item.includes("parser")));
   assert.equal(JSON.stringify(result.diagnosticReport).includes("files: []"), false);
 });
+
+test("accepts common provider response envelopes while preserving the static manifest contract", async () => {
+  const { parseStaticProjectModelResponse } = await import("./universal-static-project-service.mjs");
+  const manifest = { files: [{ path: "index.html", content: "<!doctype html><title>Provider envelope</title>" }] };
+  const json = JSON.stringify(manifest);
+  const responses = [
+    { response: json },
+    { choices: [{ message: { content: json } }] },
+    { candidates: [{ content: { parts: [{ text: json }] } }] },
+    { output: [{ content: [{ type: "output_text", text: json }] }] },
+    { content: [{ type: "text", text: json }] }
+  ];
+  for (const response of responses) assert.deepEqual(parseStaticProjectModelResponse(response), manifest);
+  assert.throws(() => parseStaticProjectModelResponse("not json"), /complete valid JSON plan/);
+});
+
+test("terminal recovery failure outranks a transient planner parse error in diagnostics", async () => {
+  const { createStaticProjectDiagnosticRecorder } = await import("./static-project-diagnostics.mjs");
+  const recorder = createStaticProjectDiagnosticRecorder({ diagnosticId: "terminal-priority-regression" });
+  recorder.record({ stage: "PLANNING", type: "PARSE_ERROR", ok: false, attempt: 1, code: "INVALID_MANIFEST" });
+  recorder.record({ stage: "FUNCTIONALITY_AUDIT", type: "QUALITY_CHECKS", ok: false, failedCheckIds: ["EDIT_OPERATION", "CALCULATION_OPERATION"] });
+  recorder.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: false, failedCheckIds: ["DESIGN_TOKENS", "TYPOGRAPHIC_HIERARCHY"] });
+  const report = recorder.buildReport({ finalCode: "STATIC_PROJECT_INTEGRITY_FAILED", finalError: "Recovery failed its final design review." });
+  assert.equal(report.primaryFailure.code, "PROJECT_INTEGRITY_GATE_FAILURE");
+  assert.equal(report.primaryFailure.stage, "RECOVERY");
+  assert.deepEqual(report.latestFailedChecks.ids, ["DESIGN_TOKENS", "TYPOGRAPHIC_HIERARCHY"]);
+  assert.equal(report.historicalPlannerFailures.length, 1);
+});
+
+test("recovery failures are not mislabeled as HTML safety violations", async () => {
+  const { createStaticProjectDiagnosticRecorder } = await import("./static-project-diagnostics.mjs");
+  const recorder = createStaticProjectDiagnosticRecorder();
+  recorder.record({ stage: "RECOVERY", type: "REPAIR_ATTEMPT", ok: false, code: "FULL_PROJECT_REPAIR_FAILED", message: "Functionality review failed: event handlers are missing." });
+  const report = recorder.buildReport({ finalCode: "STATIC_PROJECT_INTEGRITY_FAILED", finalError: "Functionality recovery failed." });
+  assert.notEqual(report.primaryFailure.code, "STATIC_SOURCE_SAFETY_REJECTION");
+  assert.equal(report.primaryFailure.code, "PROJECT_INTEGRITY_GATE_FAILURE");
+});
+
+test("continues to targeted JavaScript repair when full-project recovery fixes assets but misses behaviors", async () => {
+  const request = "Build an interactive Student Management Dashboard with Add, Edit, Delete, Search, total students, average marks, and a live performance chart.";
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Dashboard</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><label for="student-name">Student name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><label for="search-input">Search</label><input id="search-input"><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart" width="600" height="260"></canvas></main></body></html>';
+  const css = ':root { --ink:#18202c; --paper:#f4f1eb; --surface:rgba(255,255,255,.9); --accent:#a45c42; --space:clamp(1rem,3vw,2rem); }\n* { box-sizing:border-box; }\nbody { margin:0; color:var(--ink); background:radial-gradient(circle at 90% 8%,rgba(164,92,66,.18),transparent 32%),linear-gradient(135deg,#f4f1eb,#e8edf0); font-family:Georgia,serif; font-size:1rem; line-height:1.65; }\nmain { display:grid; gap:var(--space); width:min(100% - 2rem,70rem); margin:clamp(2rem,8vh,6rem) auto; padding:2rem; border:1px solid rgba(24,32,44,.1); border-radius:1.5rem; background:var(--surface); box-shadow:0 1.5rem 4rem rgba(24,32,44,.12); }\nh1 { font-size:clamp(2.5rem,7vw,5rem); line-height:1.05; letter-spacing:-.04em; }\nmain::before { content:""; display:block; width:4rem; height:.25rem; border-radius:99px; background:linear-gradient(90deg,var(--accent),transparent); }\n:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }\n@media(max-width:700px) { main { width:min(100% - 1rem,70rem); margin:1rem auto; padding:1rem; } }';
+  const incompleteJs = 'let students = [{id:1,name:"Aarav",marks:80}];\nfunction renderStudents(list = students) { document.getElementById("student-list").innerHTML = list.map(student => "<li>" + student.name + "</li>").join(""); }\nfunction addStudent(student) { students.push(student); render(); }\nfunction deleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }\nfunction searchStudents(query) { renderStudents(students.filter(student => student.name.toLowerCase().includes(query.toLowerCase()))); }\nfunction calculateTotal() { document.getElementById("total-students").textContent = students.length; }\nfunction render() { renderStudents(); calculateTotal(); }\ndocument.getElementById("add-student-btn").addEventListener("click", () => addStudent({id:Date.now(),name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}));\ndocument.getElementById("delete-student-btn").addEventListener("click", () => { if (students.length) deleteStudent(students[0].id); });\ndocument.getElementById("search-input").addEventListener("input", event => searchStudents(event.target.value));\nrender();';
+  const repairedJs = 'let students = [{id:1,name:"Aarav",marks:80},{id:2,name:"Riya",marks:90}];\nfunction renderStudents(list = students) { document.getElementById("student-list").innerHTML = list.map(student => "<li>" + student.name + " — " + student.marks + "</li>").join(""); }\nfunction addStudent(student) { students.push(student); render(); }\nfunction editStudent(id, updates) { const index = students.findIndex(student => student.id === id); if (index >= 0) students[index] = {...students[index], ...updates}; render(); }\nfunction deleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }\nfunction searchStudents(query) { renderStudents(students.filter(student => student.name.toLowerCase().includes(query.toLowerCase()))); }\nfunction calculateAverage() { const average = students.length ? students.reduce((sum, student) => sum + student.marks, 0) / students.length : 0; document.getElementById("avg-marks").textContent = average.toFixed(1); }\nfunction calculateTotal() { const total = students.length; document.getElementById("total-students").textContent = total; }\nfunction drawChart() { const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); students.forEach((student,index) => { ctx.fillRect(index * 35, canvas.height - student.marks, 24, student.marks); }); }\nfunction render() { renderStudents(); calculateAverage(); calculateTotal(); drawChart(); }\ndocument.getElementById("add-student-btn").addEventListener("click", () => addStudent({id:Date.now(),name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}));\ndocument.getElementById("edit-student-btn").addEventListener("click", () => { if (students.length) editStudent(students[0].id,{name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}); });\ndocument.getElementById("delete-student-btn").addEventListener("click", () => { if (students.length) deleteStudent(students[0].id); });\ndocument.getElementById("search-input").addEventListener("input", event => searchStudents(event.target.value));\nrender();';
+  const fence = String.fromCharCode(96).repeat(3);
+  let calls = 0;
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({ request: prompt }) => {
+      calls++;
+      if (calls <= 3) return JSON.stringify({ files: [{ path: "index.html", content: '<!doctype html><html lang="en"><head><title>Incomplete</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><input id="search-input"><canvas id="performance-chart"></canvas><output id="avg-marks"></output><output id="total-students"></output></main></body></html>' }] });
+      if (prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) {
+        if (prompt.includes("— index.html")) return fence + "html\n" + html + "\n" + fence;
+        if (prompt.includes("— styles.css")) return fence + "css\n" + css + "\n" + fence;
+        if (prompt.includes("— app.js")) return fence + "javascript\n" + incompleteJs + "\n" + fence;
+      }
+      if (prompt.includes("FUNCTIONALITY-ONLY REPAIR")) return fence + "javascript\n" + repairedJs + "\n" + fence;
+      throw new Error("Unexpected generation request.");
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 7);
+  assert.equal(result.functionalityReview.ok, true);
+  assert.equal(result.artifact.files.length, 3);
+  assert.match(result.artifact.files.find(file => file.path === "app.js").content, /function editStudent/);
+});
