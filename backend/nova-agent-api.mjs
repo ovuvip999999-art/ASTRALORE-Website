@@ -318,7 +318,7 @@ export async function createNovaStaticProjectPatch({ task, workspace, generatePl
 function createModelAdapters(env, authorization, userId) {
   return {
     planTask: async ({ task, workspace }) => generate(env, authorization, userId,
-      "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\\"build\\",\\"test\\"]}. The checks array must contain exactly [\\"build\\",\\"test\\"] in that order; this preview runner supports no other check types. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
+      "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. The checks array must contain exactly [\"build\",\"test\"] in that order; this preview runner supports only build and test checks. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
       JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600),
     proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => {
       const staticProjectPatch = await createNovaStaticProjectPatch({
