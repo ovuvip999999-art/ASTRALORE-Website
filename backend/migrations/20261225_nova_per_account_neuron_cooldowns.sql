@@ -23,14 +23,22 @@ revoke all on table private.astra_nova_credit_accounts from public, anon, authen
 -- Carry forward today's usage so applying the migration does not silently refill
 -- accounts that have already consumed part of their current daily allowance.
 insert into private.astra_nova_credit_accounts (
-  user_id, plan_tier, neuron_limit, used_neurons, updated_at
+  user_id, plan_tier, neuron_limit, used_neurons, reserved_neurons, updated_at
 )
 select distinct on (d.user_id)
-  d.user_id, d.plan_tier, d.daily_limit, least(d.used_credits, d.daily_limit), clock_timestamp()
+  d.user_id, d.plan_tier, d.daily_limit, least(d.used_credits, d.daily_limit),
+  least(d.reserved_credits, greatest(0, d.daily_limit - d.used_credits)), clock_timestamp()
 from private.astra_nova_credit_daily d
 where d.quota_date = (clock_timestamp() at time zone 'UTC')::date
 order by d.user_id, d.updated_at desc
 on conflict (user_id) do nothing;
+
+-- Existing pending reservations move to the account ledger together with their
+-- reserved balance, so they settle against the same quota after migration.
+update private.astra_nova_credit_reservations r
+   set ledger_version = 2
+ where r.status = 'reserved'
+   and exists (select 1 from private.astra_nova_credit_accounts a where a.user_id = r.user_id);
 
 create or replace function public.astra_nova_credit_status()
 returns jsonb
@@ -70,11 +78,9 @@ begin
   return jsonb_build_object(
     'plan', v_row.plan_tier,
     'starLimit', v_row.neuron_limit,
-    'starLimit', v_row.neuron_limit,
       'starLimit', v_row.neuron_limit,
     'usedStars', v_row.used_neurons,
     'reservedStars', v_row.reserved_neurons,
-    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
     'cooldownActive', v_row.cooldown_until is not null and v_row.cooldown_until > v_now,
     'cooldownStartedAt', v_row.cooldown_started_at,
@@ -99,6 +105,7 @@ declare
   v_plan text;
   v_limit integer;
   v_now timestamptz := clock_timestamp();
+  v_reserved integer;
   v_row private.astra_nova_credit_accounts;
 begin
   if v_user is null then raise exception 'Authentication required' using errcode = '42501'; end if;
@@ -134,33 +141,31 @@ begin
   if v_row.cooldown_until is not null and v_row.cooldown_until > v_now then
     return jsonb_build_object(
       'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'starLimit', v_row.neuron_limit,
-      'remainingStars', 0, 'remainingStars', 0, 'cooldownActive', true,
+      'remainingStars', 0, 'cooldownActive', true,
       'cooldownStartedAt', v_row.cooldown_started_at, 'resetAt', v_row.cooldown_until
     );
   end if;
-  if v_row.used_neurons + v_row.reserved_neurons + p_credits > v_row.neuron_limit then
+  v_reserved := least(p_credits, greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons));
+  if v_reserved <= 0 then
     return jsonb_build_object(
-      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit, 'starLimit', v_row.neuron_limit,
-      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-      'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-      'cooldownActive', false, 'pendingReservations', v_row.reserved_neurons > 0
+      'allowed', false, 'plan', v_row.plan_tier, 'starLimit', v_row.neuron_limit,
+      'remainingStars', 0, 'cooldownActive', false,
+      'pendingReservations', v_row.reserved_neurons > 0
     );
   end if;
   insert into private.astra_nova_credit_reservations(
     reservation_id, user_id, quota_date, reserved_credits, ledger_version
   ) values (
-    p_reservation_id, v_user, (v_now at time zone 'UTC')::date, p_credits, 2
+    p_reservation_id, v_user, (v_now at time zone 'UTC')::date, v_reserved, 2
   );
   update private.astra_nova_credit_accounts
-     set reserved_neurons = reserved_neurons + p_credits, updated_at = v_now
+     set reserved_neurons = reserved_neurons + v_reserved, updated_at = v_now
    where user_id = v_user returning * into v_row;
   return jsonb_build_object(
     'allowed', true, 'reservationId', p_reservation_id, 'plan', v_row.plan_tier,
     'starLimit', v_row.neuron_limit,
-    'starLimit', v_row.neuron_limit,
     'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-    'remainingStars', greatest(0, v_row.neuron_limit - v_row.used_neurons - v_row.reserved_neurons),
-    'reservedStars', p_credits
+    'reservedStars', v_reserved
   );
 end;
 $$;
