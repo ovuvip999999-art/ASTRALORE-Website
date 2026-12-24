@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { handleNovaAgentRequest, createNovaStaticProjectPatch } from "./nova-agent-api.mjs";
+import { nextNovaProviderResetAt, getNovaProviderCapacityStatus, recordNovaProviderCapacityExhaustion } from "./nova-provider-capacity.mjs";
 
 const user = { id: "123e4567-e89b-42d3-a456-426614174000" };
 
@@ -470,4 +471,75 @@ test("Nova chat routes new static dashboards through Nova coding instead of the 
   assert.match(page, /website\|web page\|landing page\|static site\|dashboard\|admin panel\|management system\|portal/);
   assert.match(page, /const workspaceTask = isNovaWorkspaceTask\(message\)/);
   assert.match(page, /mode: workspaceTask \? "coding" : "chat"/);
+});
+
+
+test("Nova shared Workers AI capacity lock persists a UTC reset countdown in D1", async () => {
+  let row = null;
+  const db = {
+    prepare(sql) {
+      let values = [];
+      return {
+        bind(...args) { values = args; return this; },
+        async run() {
+          if (/^INSERT INTO nova_provider_capacity/i.test(sql)) {
+            row = { reset_at_ms: values[0], updated_at_ms: values[1] };
+          } else if (/^DELETE FROM nova_provider_capacity/i.test(sql)) {
+            row = null;
+          }
+          return { success: true };
+        },
+        async first() { return row; }
+      };
+    }
+  };
+  const now = Date.UTC(2026, 11, 25, 1, 15, 0);
+  const error = Object.assign(new Error("daily limit reached"), { code: "NOVA_WORKERS_AI_DAILY_CAPACITY" });
+  const recorded = await recordNovaProviderCapacityExhaustion({ NOVA_DB: db }, error, now);
+  assert.equal(recorded.available, false);
+  assert.equal(recorded.resetAt, nextNovaProviderResetAt(now));
+  assert.equal(recorded.remainingMs, recorded.resetAt - now);
+  const restored = await getNovaProviderCapacityStatus({ NOVA_DB: db }, now + 1000);
+  assert.equal(restored.available, false);
+  assert.equal(restored.resetAt, recorded.resetAt);
+  const afterReset = await getNovaProviderCapacityStatus({ NOVA_DB: db }, recorded.resetAt + 1);
+  assert.equal(afterReset.available, true);
+  assert.equal(row, null);
+});
+
+test("Nova conversational chat is rejected while shared provider capacity is exhausted", async () => {
+  let modelCalls = 0;
+  const resetAt = Date.now() + 60_000;
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/chat", { message: "Hello Nova" }),
+    env: {}, user, authorization: "Bearer test",
+    dependencies: {
+      providerCapacityStatusAdapter: async () => ({
+        available: false, supported: true, resetAt, remainingMs: 60_000, estimated: true
+      }),
+      chatModelAdapter: async () => { modelCalls++; return "Hello"; }
+    }
+  });
+  assert.equal(response.status, 429);
+  const result = await response.json();
+  assert.equal(result.code, "NOVA_WORKERS_AI_DAILY_CAPACITY");
+  assert.equal(result.capacity.resetAt, resetAt);
+  assert.equal(modelCalls, 0);
+});
+
+test("Nova coding requests are rejected while shared provider capacity is exhausted", async () => {
+  let workspaceCalls = 0;
+  const response = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/run", { task: "Build a dashboard" }),
+    env: {}, user, authorization: "Bearer test",
+    dependencies: {
+      providerCapacityStatusAdapter: async () => ({
+        available: false, supported: true, resetAt: Date.now() + 60_000, remainingMs: 60_000, estimated: true
+      }),
+      createStore: () => { workspaceCalls++; throw new Error("Workspace must not be created during provider lockout."); }
+    }
+  });
+  assert.equal(response.status, 429);
+  assert.equal((await response.json()).code, "NOVA_WORKERS_AI_DAILY_CAPACITY");
+  assert.equal(workspaceCalls, 0);
 });
