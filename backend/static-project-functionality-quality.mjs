@@ -81,7 +81,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
     !interactiveControls || controlEventBinding);
 
   if (requested.add) check("add-operation", "Add operation mutates application data",
-    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/]));
+    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/, /\b[A-Za-z_$][\w$]*\s*=\s*\[\s*\.\.\./]));
   if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
     declaresOperation(js, ["edit", "update", "modify"]) && hasAny(js, [/\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/]));
   if (requested.delete) check("delete-operation", "Delete operation removes a record",
