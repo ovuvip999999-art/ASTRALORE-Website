@@ -1,6 +1,6 @@
 import { createNovaCodingAgent } from "./nova-coding-agent.mjs";
 import { createNovaPersistentWorkspaceAdapters } from "./nova-persistent-workspace-adapters.mjs";
-import { extractFirstJsonObject } from "./json-extraction.mjs";
+import { generateStructuredOutput } from "./nova-structured-output.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runAstraModelCall } from "./ai-model-router.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
@@ -269,35 +269,36 @@ async function generateChat(env, authorization, userId, messages) {
   return reply.slice(0, 12000);
 }
 
-async function generate(env, authorization, userId, system, user, maxTokens = 6000) {
+async function generate(env, authorization, userId, system, user, maxTokens = 6000, validate = () => true) {
   const messages = [{ role: "system", content: system }, { role: "user", content: user }];
-  const result = await runNovaModelWithCredits({
+  const requestModel = messages => runNovaModelWithCredits({
     env, authorization, userId, messages, maxTokens,
     run: () => runAstraAiWithInferenceSlot({
       env, authorization,
       run: () => runAstraModelCall(env, MODEL, {
-        messages,
-        max_tokens: maxTokens, temperature: 0.1, stream: false,
+        messages, max_tokens: maxTokens, temperature: 0.1, stream: false,
         chat_template_kwargs: { enable_thinking: false }
       })
     })
   });
-  const parsed = extractFirstJsonObject(textFrom(result), { maxLength: 300000 });
-  if (!parsed) throw new Error("Nova's model returned an invalid structured response. No unverified changes were committed.");
-  return parsed;
+  return generateStructuredOutput({ messages, requestModel, validate, maxLength: 300000 });
 }
+
 function createModelAdapters(env, authorization, userId) {
   return {
     planTask: async ({ task, workspace }) => generate(env, authorization, userId,
       "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. The checks array must contain exactly [\"build\",\"test\"] in that order; this preview runner supports no other check types. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
-      JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600),
+      JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600,
+      value => typeof value.summary === "string" && Array.isArray(value.steps) && value.steps.every(step => typeof step?.title === "string" && typeof step?.description === "string") && Array.isArray(value.checks) && value.checks.length === 2 && value.checks[0] === "build" && value.checks[1] === "test")),
     proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => generate(env, authorization, userId,
       "You are Nova's repository editing engine. Return JSON only: {files:[{path:string,content:string}],deletions:[string]}. Produce the complete contents of every created or changed file. Use only safe relative source paths. Do not include commands, secrets, hidden files, dependencies from the network, or deployment changes. The current preview execution lane is offline, dependency-free Node 22 and supports only build and test checks. For an empty workspace only, scaffold a minimal Node 22 project with no dependencies, package.json scripts build='node --check src/index.js' and test='node --test', src/index.js, and meaningful node:test tests. For a non-empty workspace, preserve its existing structure, framework, manifests, entry points, and conventions. Do not replace package.json, add src/index.js, rename entry points, or rewrite unrelated files unless the user's task requires it. If the existing project needs unavailable dependencies or a different toolchain, state that the current runner cannot verify it rather than pretending the checks passed. Return only files genuinely changed plus explicit deletions.",
-      JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000),
+      JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000,
+      value => Array.isArray(value.files) && value.files.every(file => typeof file?.path === "string" && typeof file?.content === "string") && (value.deletions === undefined || Array.isArray(value.deletions) && value.deletions.every(path => typeof path === "string"))),
     diagnoseFailures: async ({ task, plan, failedChecks, workspace, iteration }) => {
       const result = await generate(env, authorization, userId,
         "You are Nova's build-failure diagnostician. Return JSON only as {diagnostics:[string]}. Explain only failures supported by the check output. Do not propose commands or unrelated rewrites.",
-        JSON.stringify({ task, plan, failedChecks, iteration, files: workspace.files }).slice(0, 90000), 1600);
+        JSON.stringify({ task, plan, failedChecks, iteration, files: workspace.files }).slice(0, 90000), 1600,
+        value => Array.isArray(value.diagnostics) && value.diagnostics.every(item => typeof item === "string"));
       return Array.isArray(result.diagnostics) ? result.diagnostics.slice(0, 20) : [];
     }
   };
