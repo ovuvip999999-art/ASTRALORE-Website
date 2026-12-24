@@ -178,8 +178,8 @@ async function callWorkersAiBinding(endpoint, input, model) {
     const status = Number(cause?.status || cause?.statusCode || 0);
     const error = new Error(
       status === 429 || /limit|quota|neuron|capacity/i.test(message)
-        ? "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset."
-        : "Nova's Cloudflare Workers AI inference request failed."
+        ? "Nova AI has reached its shared daily usage limit. It will be available again after the daily reset."
+        : "Nova AI couldn't complete this request."
     );
     error.code = status === 429 || /limit|quota|neuron|capacity/i.test(message)
       ? "NOVA_WORKERS_AI_DAILY_CAPACITY"
