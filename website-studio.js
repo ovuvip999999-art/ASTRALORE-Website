@@ -264,6 +264,7 @@ function renderGenerationDiagnostics(report) {
     if (item.message) lines.push("  Detail: " + item.message);
     if (item.failedCheckIds?.length) lines.push("  Failed checks: " + item.failedCheckIds.join(", "));
     if (item.responseShape) lines.push("  Response: " + item.responseShape);
+    if (item.fileMetrics?.length) for (const file of item.fileMetrics) lines.push("  File: " + file.path + " · " + file.characters + " chars · fingerprint " + file.fingerprint);
   }
   lines.push("", report.privacy || "Diagnostic report contains limited metadata.");
   output.textContent = lines.join("\n");
