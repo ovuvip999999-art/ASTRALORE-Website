@@ -462,11 +462,44 @@ export async function createStaticProjectArtifact({
             String(error?.message || error).slice(0, 320) +
             ". Return a non-empty top-level files array; ASTRA constructs write/build/test stages locally.";
           if (attempt === 2) {
-            const planningError = new Error("ASTRA could not produce a valid static project after two repairs and compact recovery: " + lastSafetyError);
-            planningError.code = "STATIC_PROJECT_PLANNING_FAILED";
-            throw planningError;
+            // The manifest planner has now failed its initial response, two
+            // repairs, and compact recovery. Stop asking for workflow JSON:
+            // generate each source file independently, then assemble the
+            // write/build/test stages locally.
+            const interactiveRequest = /\\b(interactive|dashboard|web app|application|manage|management|calculator|form|button|search|filter|chart|graph|game|crud|add|edit|delete)\\b/i.test(userRequest);
+            const targetPaths = interactiveRequest ? ["index.html", "styles.css", "app.js"] : ["index.html", "styles.css"];
+            const recoveredFiles = [];
+            try {
+              for (const targetPath of targetPaths) {
+                const filePrompt = buildInitialProjectFileRequest(userRequest, targetPath, recoveredFiles);
+                const fileResponse = await callModel(filePrompt, "PLANNING_FILE_FALLBACK", recoveredFiles.length + 1);
+                const exactFile = extractSingleRepairFile(fileResponse, targetPath);
+                if (!exactFile) throw new Error("Fallback source generation did not return complete valid content for " + targetPath + ".");
+                recoveredFiles.push(targetPath === "index.html" && interactiveRequest
+                  ? { ...exactFile, content: sanitizeGeneratedHtmlForStaticProject(exactFile.content) }
+                  : exactFile);
+                diagnostics.record({ stage: "PLANNING_FILE_FALLBACK", type: "FILE_GENERATION", ok: true,
+                  filePath: targetPath, fileCount: recoveredFiles.length, files: recoveredFiles });
+              }
+              plan = { steps: [
+                { kind: "write_files", files: recoveredFiles },
+                { kind: "build" },
+                { kind: "test" }
+              ] };
+              steps = plan.steps;
+              diagnostics.record({ stage: "PLANNING_FALLBACK_ASSEMBLY", type: "SOURCE_VALIDATION", ok: true,
+                fileCount: recoveredFiles.length, filePaths: recoveredFiles.map(file => file.path) });
+            } catch (fallbackError) {
+              diagnostics.record({ stage: "PLANNING_FILE_FALLBACK", type: "FALLBACK_FAILED", ok: false,
+                code: "STATIC_PROJECT_FILE_FALLBACK_FAILED", message: String(fallbackError?.message || fallbackError).slice(0, 300) });
+              const planningError = new Error("ASTRA could not produce a valid static project after manifest recovery and staged-file fallback: " +
+                lastSafetyError + " Staged fallback failed: " + String(fallbackError?.message || fallbackError).slice(0, 240));
+              planningError.code = "STATIC_PROJECT_PLANNING_FAILED";
+              throw planningError;
+            }
+          } else {
+            continue;
           }
-          continue;
         }
         try {
           const writeStep = steps.find(item => item?.kind === "write_files");
