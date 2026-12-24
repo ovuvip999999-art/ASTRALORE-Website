@@ -54,7 +54,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
     let decoded = value;
     try { decoded = decodeURIComponent(value); } catch {}
     const base = path.dirname(owner);
-    const resolved = path.normalize(path.join(base === "." ? "" : base, decoded)).replace(/^\\.\\//, "");
+    const resolved = path.normalize(path.join(base === "." ? "" : base, decoded)).replace(/^\.\//, "");
     return resolved.startsWith("../") || resolved === ".." ? null : resolved;
   };
   const missingAssets = [];
