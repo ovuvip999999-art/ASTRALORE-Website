@@ -211,6 +211,41 @@ function sanitizeGeneratedHtmlForStaticProject(content) {
   return html;
 }
 
+/**
+ * Deterministic visual-foundation fallback for weak model CSS.
+ * Preserve generated styling and add baseline foundations only when the
+ * ordinary design audit reports gaps; the audit remains authoritative.
+ */
+export function ensureStaticProjectDesignFoundation(files) {
+  if (auditStaticProjectDesign(files).ok) return files;
+  const cssIndex = (files || []).findIndex(file => /(?:^|\\/)styles\\.css$/i.test(String(file?.path || "")));
+  if (cssIndex < 0) return files;
+  const foundation = `
+/* ASTRA deterministic design foundation — added only after a failed design audit. */
+:root {
+  --nova-surface: #fff;
+  --nova-ink: #172033;
+  --nova-muted: #667085;
+  --nova-accent: #5267d8;
+  --nova-border: rgba(23, 32, 51, .12);
+  --nova-radius: 1rem;
+  --nova-space: 1rem;
+}
+*, *::before, *::after { box-sizing: border-box; }
+body { color: var(--nova-ink); font-family: Inter, ui-sans-serif, system-ui, sans-serif; font-size: 1rem; line-height: 1.55; }
+main, .app, .dashboard, .container { display: grid; gap: var(--nova-space); }
+main, .card, .panel, section { border-radius: var(--nova-radius); box-shadow: 0 1rem 2.5rem rgba(23, 32, 51, .10); }
+main::before { content: ""; display: block; height: .25rem; border-radius: 999px; background: radial-gradient(circle at 20% 50%, var(--nova-accent), transparent 70%); }
+button, input, select, textarea { font: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--nova-accent); outline-offset: 2px; }
+@media (max-width: 720px) { main, .app, .dashboard, .container { grid-template-columns: minmax(0, 1fr); } body { padding: .75rem; } }
+`;
+  const next = files.slice();
+  next[cssIndex] = { ...files[cssIndex], content: String(files[cssIndex].content || "") + "\\n" + foundation };
+  return next;
+}
+
 function buildInitialProjectFileRequest(userRequest, targetPath, generatedFiles = []) {
   const source = generatedFiles.map(file =>
     "FILE " + file.path + "\n" + file.content.slice(0, 12000)
@@ -528,16 +563,16 @@ export async function createStaticProjectArtifact({
                   );
                   repairedFiles.push(repairedStylesheet);
                   runner.stage({ files: repairedFiles });
-                  const repairedDesign = auditStaticProjectDesign(repairedFiles);
+                  const designReadyFiles = ensureStaticProjectDesignFoundation(repairedFiles);\n                   const repairedDesign = auditStaticProjectDesign(designReadyFiles);
                   diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: repairedFiles });
                   if (!repairedDesign.ok) { const error = new Error(repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
-                  const repairedFunctionality = auditStaticProjectFunctionality(repairedFiles, userRequest);
+                  const repairedFunctionality = auditStaticProjectFunctionality(designReadyFiles, userRequest);
                   diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedFunctionality.ok, failedCheckIds: (repairedFunctionality.checks || []).filter(item => !item.passed).map(item => item.id), files: repairedFiles });
                   if (!repairedFunctionality.ok) {
                     throw new Error("Visual repair preserved the stylesheet but the project still fails functionality review: " + repairedFunctionality.feedback);
                   }
-                  writeStep.files = repairedFiles;
-                  plan = { ...plan, steps: [{ ...writeStep, files: repairedFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
+                  writeStep.files = designReadyFiles;
+                  plan = { ...plan, steps: [{ ...writeStep, files: designReadyFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
                   designReview = repairedDesign;
                   functionalityReview = repairedFunctionality;
                   return plan;
@@ -591,7 +626,7 @@ export async function createStaticProjectArtifact({
                         : exactFile);
                     }
                     runner.stage({ files: normalizedFiles });
-                    const repairedDesign = auditStaticProjectDesign(normalizedFiles);
+                    normalizedFiles = ensureStaticProjectDesignFoundation(normalizedFiles);\n                     const repairedDesign = auditStaticProjectDesign(normalizedFiles);
                     diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
                     if (!repairedDesign.ok) { const error = new Error("Repaired project failed design review: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                     const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
