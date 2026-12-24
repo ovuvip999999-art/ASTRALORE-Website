@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { handleNovaAgentRequest } from "./nova-agent-api.mjs";
+import { handleNovaAgentRequest, createNovaStaticProjectPatch } from "./nova-agent-api.mjs";
 
 const user = { id: "123e4567-e89b-42d3-a456-426614174000" };
 
@@ -422,4 +422,42 @@ test("Nova refuses to overwrite a non-empty workspace during repository import",
   assert.equal(response.status, 409);
   assert.equal(repositoryReads, 0);
   assert.match((await response.json()).error, /new empty workspace/);
+});
+
+
+test("Nova reuses ASTRA's unchanged staged generator for a new static dashboard", async () => {
+  const requests = [];
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Dashboard</title></head><body><main><h1>Dashboard</h1><button id="refresh" type="button">Refresh</button><output id="status">Ready</output></main></body></html>';
+  const css = ':root { --paper:#fffaf2; --ink:#24212a; --space:1rem; } * { box-sizing:border-box; } body { color:var(--ink); background:linear-gradient(135deg,var(--paper),#e8e0d8); font-family:Georgia,serif; font-size:1rem; line-height:1.6; } main { display:grid; gap:var(--space); max-width:48rem; margin:10vh auto; padding:2rem; border-radius:1.25rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } main::before { content:""; background:radial-gradient(circle,#ddd,transparent); } @media (max-width:700px) { main { margin:1rem; } }';
+  const js = 'document.querySelector("#refresh").addEventListener("click", () => { document.querySelector("#status").textContent = "Dashboard refreshed"; });';
+  const patch = await createNovaStaticProjectPatch({
+    task: "Build a dashboard website with a refresh button.",
+    workspace: { files: [] },
+    generatePlan: async ({ request, tools }) => {
+      requests.push(request);
+      assert.deepEqual(tools, []);
+      if (/^GENERATE EXACT SOURCE FILE: index\\.html$/m.test(request)) return "\`\`\`html\\n" + html + "\\n\`\`\`";
+      if (/^GENERATE EXACT SOURCE FILE: styles\\.css$/m.test(request)) return "\`\`\`css\\n" + css + "\\n\`\`\`";
+      if (/^GENERATE EXACT SOURCE FILE: app\\.js$/m.test(request)) return "\`\`\`javascript\\n" + js + "\\n\`\`\`";
+      throw new Error("Unexpected ASTRA staged-generation request.");
+    }
+  });
+  assert.deepEqual(requests.map(request => request.match(/^GENERATE EXACT SOURCE FILE: ([^\\n]+)/m)?.[1]), [
+    "index.html", "styles.css", "app.js"
+  ]);
+  assert.deepEqual(patch.files.map(file => file.path), ["index.html", "styles.css", "app.js"]);
+  assert.deepEqual(patch.deletions, []);
+  assert.match(patch.files[0].content, /href="styles\\.css"/);
+  assert.match(patch.files[0].content, /src="app\\.js" defer/);
+});
+
+test("Nova keeps existing repositories on its repository-aware patch path", async () => {
+  let generatorCalls = 0;
+  const patch = await createNovaStaticProjectPatch({
+    task: "Build a dashboard website",
+    workspace: { files: [{ path: "src/index.js", content: "export {};\\n" }] },
+    generatePlan: async () => { generatorCalls++; throw new Error("Must not run for an existing repository."); }
+  });
+  assert.equal(patch, null);
+  assert.equal(generatorCalls, 0);
 });
