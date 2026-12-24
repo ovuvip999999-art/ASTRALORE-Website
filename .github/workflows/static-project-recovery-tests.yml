@@ -1,4 +1,5 @@
 name: Static project recovery tests
+# Re-run PR validation against the latest recovery regression fixtures.
 
 on:
   pull_request:
@@ -16,18 +17,15 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - name: Check out source
-        uses: actions/checkout@v4
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check JavaScript syntax
+      - name: Syntax validation
         run: |
           node --check backend/static-project-functionality-quality.mjs
           node --check backend/universal-static-project-service.mjs
           node --check backend/static-project-functionality-quality.test.mjs
           node --check backend/universal-static-project-service.test.mjs
-      - name: Run static project quality and recovery tests
-        run: |
-          node --test backend/static-project-functionality-quality.test.mjs backend/universal-static-project-service.test.mjs
+      - name: Static project regression tests
+        run: node --test backend/static-project-functionality-quality.test.mjs backend/universal-static-project-service.test.mjs
