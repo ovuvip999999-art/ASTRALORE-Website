@@ -405,7 +405,7 @@ export async function createStaticProjectArtifact({
             const fileResponse = await callModel(filePrompt, "SOURCE_FILE_GENERATION", generatedFiles.length + 1);
             const exactFile = extractSingleRepairFile(fileResponse, targetPath);
             if (!exactFile) throw new Error("Staged source generation did not return complete valid content for " + targetPath + ".");
-            generatedFiles.push(targetPath === "index.html"
+            generatedFiles.push(targetPath === "index.html" && interactiveRequest
               ? { ...exactFile, content: sanitizeGeneratedHtmlForStaticProject(exactFile.content) }
               : exactFile);
             diagnostics.record({
