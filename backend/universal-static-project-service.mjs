@@ -269,6 +269,14 @@ export async function createStaticProjectArtifact({
           if (!functionality.ok) {
             lastFunctionalityFeedback = functionality.feedback;
             if (attempt === 2) {
+              const integrityFailure = functionality.checks?.some(item =>
+                !item.passed && ["local-asset-references", "javascript-syntax", "dom-targets-exist", "obvious-runtime-defects"].includes(item.id)
+              );
+              if (integrityFailure) {
+                const error = new Error("ASTRA refused to deliver an incomplete or unsafe-to-preview project after automatic full-project repair attempts: " + functionality.feedback);
+                error.code = "STATIC_PROJECT_INTEGRITY_FAILED";
+                throw error;
+              }
               let recoveryFeedback = "";
               const scriptPath = functionalityRepairScriptPath(writeStep.files);
               let repairFeedback = "";
