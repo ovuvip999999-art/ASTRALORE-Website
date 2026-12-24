@@ -19,6 +19,25 @@ function buttonHasClickHandler(js, id) {
   return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
 }
 
+function hasBalancedJavaScriptDelimiters(source) {
+  const stack = [];
+  let quote = 0, escaped = false, lineComment = false, blockComment = false;
+  for (let i = 0; i < source.length; i++) {
+    const code = source.charCodeAt(i), next = source.charCodeAt(i + 1);
+    if (lineComment) { if (code === 10) lineComment = false; continue; }
+    if (blockComment) { if (code === 42 && next === 47) { blockComment = false; i++; } continue; }
+    if (quote) { if (escaped) { escaped = false; continue; } if (code === 92) { escaped = true; continue; } if (code === quote) quote = 0; continue; }
+    if (code === 47 && next === 47) { lineComment = true; i++; continue; }
+    if (code === 47 && next === 42) { blockComment = true; i++; continue; }
+    if (code === 34 || code === 39 || code === 96) { quote = code; continue; }
+    if (code === 40 || code === 91 || code === 123) stack.push(code);
+    else if (code === 41 || code === 93 || code === 125) {
+      const expected = code === 41 ? 40 : code === 93 ? 91 : 123;
+      if (stack.pop() !== expected) return false;
+    }
+  }
+  return quote === 0 && !blockComment && stack.length === 0;
+}
 /** Static source review only: this module never executes generated project code. */
 export function auditStaticProjectFunctionality(files, request = "") {
   const map = fileMap(files);
@@ -141,6 +160,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
     if (!declaredIds.has(id)) missingDomIds.push(id);
   }
   check("dom-targets-exist", "Static DOM selectors target IDs present in the HTML", missingDomIds.length === 0);
+  check("javascript-syntax", "JavaScript source has balanced delimiters and strings", jsEntries.length === 0 || hasBalancedJavaScriptDelimiters(js));
   const constDeclarations = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)];
   const reassignedConst = constDeclarations.filter(match => {
     const assignment = new RegExp("(?:^|[;{}\\n])\\s*" + match[1] + "\\s*=(?!=|>)", "m");
