@@ -268,7 +268,7 @@ test("accepts bare JavaScript source from targeted recovery when JSON formatting
     }
   });
   assert.equal(result.ok, true, result.error);
-  assert.equal(calls, 4);
+  assert.equal(calls, 6);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, good);
 });
 
@@ -327,13 +327,12 @@ test("repairs missing stylesheet and JavaScript by regenerating the complete pro
       calls++;
       prompts.push(prompt);
       if (calls <= 3) return JSON.stringify({files:[{path:"index.html",content:incompleteHtml}]});
-      assert.match(prompt, /FULL STATIC PROJECT REPAIR/);
-      assert.match(prompt, /ENTIRE project manifest/);
-      return JSON.stringify({files:[
-        {path:"index.html",content:completeHtml},
-        {path:"styles.css",content:css},
-        {path:"app.js",content:js}
-      ]});
+      assert.match(prompt, /GENERATE ONE REQUIRED PROJECT FILE/);
+      assert.match(prompt, /single requested file/);
+      if (prompt.includes("— index.html")) return JSON.stringify({path:"index.html",content:completeHtml});
+      if (prompt.includes("— styles.css")) return JSON.stringify({path:"styles.css",content:css});
+      if (prompt.includes("— app.js")) return JSON.stringify({path:"app.js",content:js});
+      throw new Error("Unexpected repair target in prompt.");
     }
   });
   assert.equal(result.ok, true, result.error);
