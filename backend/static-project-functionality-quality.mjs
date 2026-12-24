@@ -114,7 +114,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   if (requested.chart) {
     // Accept safe local Canvas, SVG, and DOM renderers, but require the renderer
     // to iterate over data so a decorative/static chart cannot pass.
-    const chartSurface = /<(?:canvas|svg)\b/i.test(html) ||
+    const chartSurface = /<(?:canvas|svg)\b/i.test(html) || /createElement\s*\(\s*["\x27]canvas["\x27]\s*\)/i.test(js) ||
       /<(?:div|section)\b[^>]*(?:id|class)\s*=\s*["'][^"']*(?:chart|graph|plot|performance)[^"']*["']/i.test(html);
     const iteratesData = /\.(?:map|forEach|reduce)\s*\(/i.test(js) || /\bfor\s*\([^)]*\bof\b/i.test(js);
     const canvasDataDrawing = /\b(?:forEach|map)\s*\(\s*\([^)]*\)\s*=>[\s\S]{0,240}?\.(?:fillRect|strokeRect|arc|lineTo|moveTo)\s*\(/i.test(js) ||
