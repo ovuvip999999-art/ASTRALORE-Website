@@ -16,7 +16,7 @@ function declaresOperation(js, verbs) {
 function buttonHasClickHandler(js, id) {
   const escaped = String(id).replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
   const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
-  const listener = "(?:\\?\\.)?\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)";
+  const listener = "\\s*(?:\\.\\s*|\\?\\.\\s*)(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)";
   if (new RegExp(selector + listener, "i").test(js)) return true;
   const assignment = new RegExp("(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:document\\s*\\.\\s*)?" + selector, "i").exec(js);
   if (assignment) {
@@ -28,7 +28,7 @@ function buttonHasClickHandler(js, id) {
 
 function hasDelegatedClickHandler(js) {
   const source = String(js || "");
-  const clickListener = /\b[A-Za-z_$][\w$]*\s*(?:\?\.)?\.\s*addEventListener\s*\(\s*['"]click['"]/i.test(source);
+  const clickListener = /\b[A-Za-z_$][\w$]*(?:\s*\?\s*\.\s*|\s*\.\s*)addEventListener\s*\(\s*['"]click['"]/i.test(source);
   if (!clickListener) return false;
   const targetRouting = /\.\s*(?:closest|matches)\s*\(\s*['"][^'"]*(?:button|data-action|role)/i.test(source) ||
     /\bdataset\s*\.\s*(?:action|role)\b/i.test(source) ||
@@ -120,9 +120,19 @@ export function auditStaticProjectFunctionality(files, request = "") {
 
   if (requested.add) check("add-operation", "Add operation mutates application data",
     declaresOperation(js, ["add", "create", "insert", "enroll"]) &&
-    hasAny(js, [/\\.(?:push|unshift)\\s*\\(/, /\\bset[A-Z]\\w*\\s*\\(/, /\\b[A-Za-z_$][\\w$]*\\s*=\\s*\\[\\s*\\.\\.\\.\\s*[A-Za-z_$][\\w$]*\\s*,/]));\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")) &&
-    /\b(?:marks?|scores?)\b/i.test((html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")));
-    /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
+    hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/, /\b[A-Za-z_$][\w$]*\s*=\s*\[\s*\.\.\.\s*[A-Za-z_$][\w$]*\s*,/]));
+  if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
+    declaresOperation(js, ["edit", "update", "modify", "save"]) &&
+    hasAny(js, [/\.findIndex\s*\(/, /\.find\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/, /Object\.assign\s*\(/]));
+  if (requested.delete) check("delete-operation", "Delete operation removes a record",
+    declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\.splice\s*\(/, /\.filter\s*\(/]));
+  if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
+    /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
+  if (requested.average) {
+    const expanded = (html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+    check("calculation-operation", "Average is computed from record values",
+      /\.reduce\s*\(/.test(js) && /\b(?:average|avg|mean)\b/i.test(expanded) && /\b(?:marks?|scores?)\b/i.test(expanded));
+  }
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
     /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));
   if (requested.chart) {
