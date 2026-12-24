@@ -436,19 +436,19 @@ test("Nova reuses ASTRA's unchanged staged generator for a new static dashboard"
     generatePlan: async ({ request, tools }) => {
       requests.push(request);
       assert.deepEqual(tools, []);
-      if (/^GENERATE EXACT SOURCE FILE: index\\.html$/m.test(request)) return "\`\`\`html\\n" + html + "\\n\`\`\`";
-      if (/^GENERATE EXACT SOURCE FILE: styles\\.css$/m.test(request)) return "\`\`\`css\\n" + css + "\\n\`\`\`";
-      if (/^GENERATE EXACT SOURCE FILE: app\\.js$/m.test(request)) return "\`\`\`javascript\\n" + js + "\\n\`\`\`";
+      if (/^GENERATE EXACT SOURCE FILE: index\.html$/m.test(request)) return "```html\n" + html + "\n```";
+      if (/^GENERATE EXACT SOURCE FILE: styles\.css$/m.test(request)) return "```css\n" + css + "\n```";
+      if (/^GENERATE EXACT SOURCE FILE: app\.js$/m.test(request)) return "```javascript\n" + js + "\n```";
       throw new Error("Unexpected ASTRA staged-generation request.");
     }
   });
-  assert.deepEqual(requests.map(request => request.match(/^GENERATE EXACT SOURCE FILE: ([^\\n]+)/m)?.[1]), [
+  assert.deepEqual(requests.map(request => request.match(/^GENERATE EXACT SOURCE FILE: ([^\n]+)/m)?.[1]), [
     "index.html", "styles.css", "app.js"
   ]);
   assert.deepEqual(patch.files.map(file => file.path), ["index.html", "styles.css", "app.js"]);
   assert.deepEqual(patch.deletions, []);
-  assert.match(patch.files[0].content, /href="styles\\.css"/);
-  assert.match(patch.files[0].content, /src="app\\.js" defer/);
+  assert.match(patch.files[0].content, /href="styles\.css"/);
+  assert.match(patch.files[0].content, /src="app\.js" defer/);
 });
 
 test("Nova keeps existing repositories on its repository-aware patch path", async () => {
