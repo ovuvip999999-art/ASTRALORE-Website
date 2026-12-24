@@ -1126,6 +1126,17 @@
     if (savedReset > Date.now()) activateNovaCapacityLock({ resetAt: savedReset });
     else localStorage.removeItem(novaCapacityStorageKey);
   } catch {}
+  // Subscribe directly to Supabase as well as the page-level auth events. The
+  // auth bootstrap script can emit its one-time "astra-auth-ready" event before
+  // this large page script has finished loading, so this subscription guarantees
+  // an INITIAL_SESSION callback even when that custom event was missed.
+  try {
+    window.ASTRASupabase?.auth?.onAuthStateChange((_event, session) => {
+      if (session?.access_token) refreshNovaProviderCapacity();
+    });
+  } catch (error) {
+    console.warn("Nova provider-capacity auth subscription is unavailable.", error);
+  }
   refreshNovaProviderCapacity();
   setInterval(refreshNovaProviderCapacity, 60000);
   // Nova is the single assistant and owns every conversation turn.
