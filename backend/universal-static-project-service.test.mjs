@@ -329,9 +329,9 @@ test("repairs missing stylesheet and JavaScript by regenerating the complete pro
       if (calls <= 3) return JSON.stringify({files:[{path:"index.html",content:incompleteHtml}]});
       assert.match(prompt, /GENERATE ONE REQUIRED PROJECT FILE/);
       assert.match(prompt, /single requested file/);
-      if (prompt.includes("— index.html")) return "```html\\n" + completeHtml + "\\n```";
-      if (prompt.includes("— styles.css")) return "```css\\n" + css + "\\n```";
-      if (prompt.includes("— app.js")) return "```javascript\\n" + js + "\\n```";
+      if (prompt.includes("— index.html")) return "```html\n" + completeHtml + "\n```";
+      if (prompt.includes("— styles.css")) return "```css\n" + css + "\n```";
+      if (prompt.includes("— app.js")) return "```javascript\n" + js + "\n```";
       throw new Error("Unexpected repair target in prompt.");
     }
   });
