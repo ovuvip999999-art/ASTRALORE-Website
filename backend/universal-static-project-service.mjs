@@ -593,7 +593,11 @@ export async function createStaticProjectArtifact({
     planTimeoutMs
   });
   const result = await pipeline.run(request, context);
-  if (!result.ok) return { ...result, diagnosticId: diagnostics.buildReport({ finalError: result.error, finalCode: result.errorCode }).diagnosticId, diagnosticReport: diagnostics.buildReport({ finalError: result.error, finalCode: result.errorCode }) };
+  for (const item of result.trace || []) diagnostics.record({ stage: item.stage, type: "PIPELINE_STAGE", ok: item.ok });
+  if (!result.ok) {
+    const diagnosticReport = diagnostics.buildReport({ finalError: result.error, finalCode: result.errorCode });
+    return { ...result, diagnosticId: diagnosticReport.diagnosticId, diagnosticReport };
+  }
   const manifest = staged.files.map(file => ({ path: file.path, content: file.content }));
   return {
     ok: true,
