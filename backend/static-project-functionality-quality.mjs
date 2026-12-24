@@ -5,18 +5,37 @@ function fileMap(files) {
 }
 function hasAny(text, patterns) { return patterns.some(pattern => pattern.test(text)); }
 function declaresOperation(js, verbs) {
-  return verbs.some(verb => new RegExp("\\b[\\w$]*" + verb + "[\\w$]*\\s*(?:=|\\()", "i").test(js));
+  // Expand camelCase and inspect declarations, avoiding false matches such as
+  // addEventListener itself being mistaken for an Add operation.
+  const expanded = String(js || "").replace(/([a-z0-9])([A-Z])/g, "$1 $2");
+  const declarations = [...expanded.matchAll(/(?:function\s+|(?:const|let|var)\s+)([A-Za-z_$][\w$]*(?:\s+[A-Za-z_$][\w$]*){0,4})\s*(?=\(|=)/gi)]
+    .map(match => match[1].toLowerCase().split(/\s+/));
+  return declarations.some(tokens => verbs.some(verb => tokens.includes(verb.toLowerCase())));
 }
 
 function buttonHasClickHandler(js, id) {
   const escaped = String(id).replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
   const selector = "(?:getElementById\\s*\\(\\s*['\"]" + escaped + "['\"]\\s*\\)|querySelector\\s*\\(\\s*['\"]#" + escaped + "['\"]\\s*\\))";
-  const direct = new RegExp(selector + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i");
-  if (direct.test(js)) return true;
+  const listener = "(?:\\?\\.)?\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)";
+  if (new RegExp(selector + listener, "i").test(js)) return true;
   const assignment = new RegExp("(?:const|let|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*(?:document\\s*\\.\\s*)?" + selector, "i").exec(js);
-  if (!assignment) return false;
-  const variable = assignment[1].replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
-  return new RegExp("\\b" + variable + "\\s*\\.\\s*(?:addEventListener\\s*\\(\\s*['\"]click['\"]|onclick\\s*=)", "i").test(js);
+  if (assignment) {
+    const variable = assignment[1].replace(/[^\w-]/g, character => String.fromCharCode(92) + character);
+    if (new RegExp("\\b" + variable + listener, "i").test(js)) return true;
+  }
+  return false;
+}
+
+function hasDelegatedClickHandler(js) {
+  const source = String(js || "");
+  const clickListener = /\b[A-Za-z_$][\w$]*\s*(?:\?\.)?\.\s*addEventListener\s*\(\s*['"]click['"]/i.test(source);
+  if (!clickListener) return false;
+  const targetRouting = /\.\s*(?:closest|matches)\s*\(\s*['"][^'"]*(?:button|data-action|role)/i.test(source) ||
+    /\bdataset\s*\.\s*(?:action|role)\b/i.test(source) ||
+    /\bgetAttribute\s*\(\s*['"]data-action['"]/i.test(source);
+  const collectionBinding = /querySelectorAll\s*\(\s*['"][^'"]*(?:button|data-action|role)/i.test(source) &&
+    /\.\s*forEach\s*\(/i.test(source);
+  return targetRouting || collectionBinding;
 }
 
 function hasBalancedJavaScriptDelimiters(source) {
@@ -90,7 +109,7 @@ export function auditStaticProjectFunctionality(files, request = "") {
   );
   const buttonIds = [...html.matchAll(/<button\b([^>]*)>/gi)]
     .map(match => match[1].match(/\bid\s*=\s*["']([^"']+)["']/i)?.[1]).filter(Boolean);
-  const delegatedClickHandler = /(?:document|window|document\s*\.\s*body)\s*\.\s*addEventListener\s*\(\s*["']click["']/i.test(js);
+  const delegatedClickHandler = /(?:document|window|document\s*\.\s*(?:body|documentElement))\s*\.\s*addEventListener\s*\(\s*["']click["']/i.test(js) || hasDelegatedClickHandler(js);
   check("button-event-wiring", "Each identified button has a direct or delegated click handler",
     buttonIds.length === 0 || (listenerPresent && (delegatedClickHandler || buttonIds.every(id => buttonHasClickHandler(js, id)))));
   const interactiveControls = /<(?:button|input\b[^>]*\btype\s*=\s*["']?(?:button|submit|reset)|[^>]+\brole\s*=\s*["']button["'])/i.test(html);
@@ -108,6 +127,9 @@ export function auditStaticProjectFunctionality(files, request = "") {
   if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
     /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
   if (requested.average) check("calculation-operation", "Average is computed from record values",
+    /\.reduce\s*\(/.test(js) &&
+    /\b(?:average|avg|mean)\b/i.test((html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")) &&
+    /\b(?:marks?|scores?)\b/i.test((html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")));
     /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
     /\.length\b/.test(js) && /\b(total|count|students|records)\b/i.test(html + js));

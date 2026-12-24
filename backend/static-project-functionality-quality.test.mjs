@@ -169,3 +169,22 @@ test("rejects the reported const reassignment and missing DOM element defects", 
   assert.ok(result.checks.some(item => item.id === "dom-targets-exist" && !item.passed));
   assert.ok(result.checks.some(item => item.id === "obvious-runtime-defects" && !item.passed));
 });
+
+
+test("accepts delegated click handling on a component container", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><section id="student-actions"><button id="add-student">Add</button><button id="edit-student">Edit</button></section><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'const actions = document.querySelector("#student-actions"); actions.addEventListener("click", event => { const button = event.target.closest("button"); if (!button) return; if (button.id === "add-student") addStudent(); if (button.id === "edit-student") editStudent(); }); function addStudent(){ students.push({name:"New",marks:0}); } function editStudent(){ const index = students.findIndex(item => item.id === "a"); if (index >= 0) students[index] = {...students[index], marks:90}; } const averageMarks = students.reduce((sum, item) => sum + item.marks, 0) / Math.max(1, students.length);' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive student dashboard. Add and edit students and calculate average marks.");
+  assert.equal(result.ok, true, result.feedback);
+});
+
+test("accepts camelCase operation names and querySelectorAll button wiring", () => {
+  const files = [
+    { path: "index.html", content: '<html><body><button id="add">Add</button><button id="edit">Edit</button><button id="delete">Delete</button><output>Average Marks</output><script src="app.js"></script></body></html>' },
+    { path: "app.js", content: 'let students = [{id:1,marks:70}]; function handleAddStudent(){ students = [...students, {id:2,marks:80}]; } function handleEditStudent(id, updates){ const index = students.findIndex(item => item.id === id); if(index >= 0) students[index] = {...students[index], ...updates}; } function handleDeleteStudent(id){ students = students.filter(item => item.id !== id); } function calculateAverageMarks(){ return students.reduce((sum,item) => sum + item.marks,0) / Math.max(1,students.length); } document.querySelectorAll("button").forEach(button => button.addEventListener("click", event => { event.currentTarget.dataset.clicked = "true"; }));' }
+  ];
+  const result = auditStaticProjectFunctionality(files, "Create an interactive student management dashboard. Add, edit, delete students and calculate average marks.");
+  assert.equal(result.ok, true, result.feedback);
+});
