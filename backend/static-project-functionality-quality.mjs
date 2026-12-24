@@ -105,31 +105,38 @@ export function auditStaticProjectFunctionality(files, request = "") {
   // Integrity checks run for every generated static project, including non-interactive sites.
   const missingAssets = [];
   for (const [owner, content] of htmlEntries) {
-    for (const match of content.matchAll(/<(?:script|link)\\b[^>]*?(?:src|href)\\s*=\\s*["']([^"']+)["'][^>]*>/gi)) {
+    for (const match of content.matchAll(/<(?:script|link)\b[^>]*?(?:src|href)\s*=\s*["']([^"']+)["'][^>]*>/gi)) {
       const tag = match[0];
-      if (/^<link\\b/i.test(tag) && !/\\bstylesheet\\b/i.test(tag) && !/\\bicon\\b/i.test(tag)) continue;
+      if (/^<link\b/i.test(tag) && !/\bstylesheet\b/i.test(tag) && !/\bicon\b/i.test(tag)) continue;
       const raw = String(match[1] || "").trim().split(/[?#]/, 1)[0];
-      if (!raw || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(raw)) continue;
+      if (!raw || /^(?:[a-z]+:|\/\/|#|data:|blob:)/i.test(raw)) continue;
       let decoded = raw;
       try { decoded = decodeURIComponent(raw); } catch {}
-      const base = path.dirname(owner);
-      const resolved = path.normalize(path.join(base === "." ? "" : base, decoded)).replace(/^\\.\\//, "");
-      if (!resolved.startsWith("../") && resolved !== ".." && !map.has(resolved)) missingAssets.push(owner + " -> " + raw);
+      const base = owner.includes("/") ? owner.slice(0, owner.lastIndexOf("/")) : "";
+      const parts = (base ? base + "/" : "") + decoded;
+      const normalized = [];
+      for (const part of parts.split("/")) {
+        if (!part || part === ".") continue;
+        if (part === "..") normalized.pop();
+        else normalized.push(part);
+      }
+      const resolved = normalized.join("/");
+      if (!map.has(resolved)) missingAssets.push(owner + " -> " + raw);
     }
   }
   check("local-asset-references", "Every local HTML stylesheet and script reference resolves to a generated file", missingAssets.length === 0);
-  const declaredIds = new Set([...html.matchAll(/\\bid\\s*=\\s*["']([^"']+)["']/gi)].map(match => match[1]));
+  const declaredIds = new Set([...html.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)].map(match => match[1]));
   const missingDomIds = [];
-  for (const match of js.matchAll(/(?:getElementById\\s*\\(\\s*["']([^"']+)["']\\s*\\)|querySelector(?:All)?\\s*\\(\\s*["']#([\\w-]+)["']\\s*\\))/g)) {
+  for (const match of js.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
     const id = match[1] || match[2];
     if (!declaredIds.has(id)) missingDomIds.push(id);
   }
   check("dom-targets-exist", "Static DOM selectors target IDs present in the HTML", missingDomIds.length === 0);
-  const constDeclarations = [...js.matchAll(/\\bconst\\s+([A-Za-z_$][\\w$]*)\\s*=/g)];
+  const constDeclarations = [...js.matchAll(/\bconst\s+([A-Za-z_$][\w$]*)\s*=/g)];
   const reassignedConst = constDeclarations.filter(match =>
-    new RegExp("\\\\b" + match[1] + "\\\\s*=(?!=|>)").test(js.slice(match.index + match[0].length))
+    new RegExp("\\b" + match[1] + "\\s*=(?!=|>)").test(js.slice(match.index + match[0].length))
   );
-  const selfReferentialDefaults = [...js.matchAll(/function\\s+[\\w$]+\\s*\\(\\s*([\\w$]+)\\s*=\\s*\\1\\b/g)];
+  const selfReferentialDefaults = [...js.matchAll(/function\s+[\w$]+\s*\(\s*([\w$]+)\s*=\s*\1\b/g)];
   check("obvious-runtime-defects", "No obvious const reassignment or self-referential parameter defaults", reassignedConst.length === 0 && selfReferentialDefaults.length === 0);
 
   const failed = checks.filter(item => !item.passed);
