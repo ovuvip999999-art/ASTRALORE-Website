@@ -218,7 +218,7 @@ function sanitizeGeneratedHtmlForStaticProject(content) {
  */
 export function ensureStaticProjectDesignFoundation(files) {
   if (auditStaticProjectDesign(files).ok) return files;
-  const cssIndex = (files || []).findIndex(file => /(?:^|\\/)styles\\.css$/i.test(String(file?.path || "")));
+  const cssIndex = (files || []).findIndex(file => /(?:^|\/)styles\.css$/i.test(String(file?.path || "")));
   if (cssIndex < 0) return files;
   const foundation = `
 /* ASTRA deterministic design foundation — added only after a failed design audit. */
@@ -242,7 +242,7 @@ button { cursor: pointer; }
 @media (max-width: 720px) { main, .app, .dashboard, .container { grid-template-columns: minmax(0, 1fr); } body { padding: .75rem; } }
 `;
   const next = files.slice();
-  next[cssIndex] = { ...files[cssIndex], content: String(files[cssIndex].content || "") + "\\n" + foundation };
+  next[cssIndex] = { ...files[cssIndex], content: String(files[cssIndex].content || "") + "\n" + foundation };
   return next;
 }
 
