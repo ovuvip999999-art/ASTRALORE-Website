@@ -73,7 +73,7 @@ export async function runNovaModelWithCredits({
     body: { p_reservation_id: reservationId, p_credits: reservedCredits }
   });
   if (!reservation?.allowed) {
-    const error = new Error("Your Nova neuron quota is exhausted. Your account cooldown is active; check the returned reset time.");
+    const error = new Error("Your Nova Stars allowance is exhausted. Your account cooldown is active; check the returned reset time.");
     error.status = 429;
     error.code = "NOVA_DAILY_CREDITS_EXHAUSTED";
     error.creditStatus = reservation;
@@ -109,5 +109,5 @@ export const NOVA_CREDIT_POLICY = Object.freeze({
   freeCooldownHours: 24,
   paidCooldownHours: 10,
   estimatedTokensPerNeuron: CREDITS_PER_ESTIMATED_TOKENS,
-  resetPolicy: "cooldown starts when the account quota is exhausted"
+  resetPolicy: "cooldown starts when the account Stars allowance is exhausted"
 });
