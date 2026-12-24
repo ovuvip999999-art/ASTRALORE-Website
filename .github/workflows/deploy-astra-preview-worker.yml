@@ -11,6 +11,7 @@ on:
       - feature/nova-unified-assistant
       - feature/nova-public-inference-fair-use
       - fix/static-project-staged-generation-default
+      - feature/nova-provider-capacity-countdown
     paths:
       - "backend/worker.js"
       - "backend/wrangler.toml"
