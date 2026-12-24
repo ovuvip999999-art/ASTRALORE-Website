@@ -490,12 +490,12 @@ test("reconciles HTML IDs introduced by a targeted JavaScript repair before acce
       if (prompt.includes("FUNCTIONALITY-ONLY REPAIR")) {
         assert.match(prompt, /HTML ID CONTRACT/);
         assert.match(prompt, /average-grade/);
-        return fence + "javascript\n" + repairedJs + "\\n" + fence;
+        return fence + "javascript\n" + repairedJs + "\n" + fence;
       }
       if (prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) {
         assert.match(prompt, /Regenerate ONLY the HTML file/);
         assert.match(prompt, /average-grade/);
-        return fence + "html\n" + reconciledHtml + "\\n" + fence;
+        return fence + "html\n" + reconciledHtml + "\n" + fence;
       }
       throw new Error("Unexpected recovery stage: " + String(stage));
     }
