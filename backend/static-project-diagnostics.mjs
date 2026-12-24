@@ -30,7 +30,7 @@ export function createStaticProjectDiagnosticRecorder({ diagnosticId, startedAt 
       ok: typeof event.ok === "boolean" ? event.ok : null,
       attempt: Number.isInteger(event.attempt) ? event.attempt : null,
       code: event.code ? safeCode(event.code) : null,
-      message: event.message ? safeText(event.message) : null,
+      message: event.message && !["MODEL_REQUEST", "MODEL_RESPONSE"].includes(String(event.type || "").toUpperCase()) ? safeText(event.message) : null,
       responseShape: event.responseShape ? safeText(event.responseShape, 180) : null,
       fileCount: Number.isInteger(event.fileCount) ? event.fileCount : null,
       filePaths: Array.isArray(event.filePaths) ? event.filePaths.slice(0, 20).map(path => safeText(path, 120)) : null,
