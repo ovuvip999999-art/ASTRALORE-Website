@@ -414,7 +414,7 @@ export async function createStaticProjectArtifact({
             runner.stage({ files: writeStep.files });
             diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: true, fileCount: writeStep.files.length, filePaths: writeStep.files.map(file => file.path), files: writeStep.files });
           } catch (stageError) {
-            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: /inline executable|event handlers|remote scripts/i.test(String(stageError?.message || stageError)) ? "STATIC_HTML_UNSAFE" : "UNSAFE_FILE", message: String(stageError?.message || stageError).slice(0, 300) });
+            diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: "STATIC_SOURCE_VALIDATION_FAILED", message: String(stageError?.message || stageError).slice(0, 300) });
             throw stageError;
           }
           const review = auditStaticProjectDesign(writeStep.files);
@@ -437,7 +437,7 @@ export async function createStaticProjectArtifact({
                   runner.stage({ files: repairedFiles });
                   const repairedDesign = auditStaticProjectDesign(repairedFiles);
                   diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: repairedFiles });
-                  if (!repairedDesign.ok) throw new Error(repairedDesign.feedback);
+                  if (!repairedDesign.ok) { const error = new Error(repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                   const repairedFunctionality = auditStaticProjectFunctionality(repairedFiles, userRequest);
                   diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedFunctionality.ok, failedCheckIds: (repairedFunctionality.checks || []).filter(item => !item.passed).map(item => item.id), files: repairedFiles });
                   if (!repairedFunctionality.ok) {
@@ -449,7 +449,7 @@ export async function createStaticProjectArtifact({
                   functionalityReview = repairedFunctionality;
                   return plan;
                 } catch (designError) {
-                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: designAttempt + 1, code: /inline executable|event handlers|remote scripts/i.test(String(designError?.message || designError)) ? "STATIC_HTML_UNSAFE" : "DESIGN_REPAIR_FAILED", message: String(designError?.message || designError).slice(0, 300) });
+                  diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_ATTEMPT", ok: false, attempt: designAttempt + 1, code: designError?.code || "DESIGN_REPAIR_FAILED", message: String(designError?.message || designError).slice(0, 300) });
                   designRecoveryFeedback = String(designError?.message || designError).slice(0, 900);
                 }
               }
