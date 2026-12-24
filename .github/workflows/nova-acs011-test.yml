@@ -11,6 +11,7 @@ on:
       - "backend/nova-agent-api.test.mjs"
       - "backend/nova-provider-capacity.mjs"
       - "backend/ai-model-router.mjs"
+      - "backend/ai-model-router-workers-ai.test.mjs"
       - "astra-page.js"
       - "astra-page.css"
       - "astra.html"
@@ -29,6 +30,7 @@ on:
       - "backend/nova-agent-api.test.mjs"
       - "backend/nova-provider-capacity.mjs"
       - "backend/ai-model-router.mjs"
+      - "backend/ai-model-router-workers-ai.test.mjs"
       - "astra-page.js"
       - "astra-page.css"
       - "astra.html"
@@ -53,8 +55,9 @@ jobs:
           node --check backend/nova-agent-api.test.mjs
           node --check backend/nova-provider-capacity.mjs
           node --check backend/ai-model-router.mjs
+          node --check backend/ai-model-router-workers-ai.test.mjs
           node --check backend/nova-coding-agent.mjs
           node --check backend/nova-persistent-workspace-adapters.mjs
           node --check backend/universal-static-project-service.mjs
       - name: Run Nova and ASTRA generation regression tests
-        run: node --test backend/nova-acs011.test.mjs backend/nova-agent-api.test.mjs backend/nova-coding-agent.test.mjs backend/nova-persistent-workspace-adapters.test.mjs backend/universal-static-project-service.test.mjs
+        run: node --test backend/ai-model-router-workers-ai.test.mjs backend/nova-acs011.test.mjs backend/nova-agent-api.test.mjs backend/nova-coding-agent.test.mjs backend/nova-persistent-workspace-adapters.test.mjs backend/universal-static-project-service.test.mjs
