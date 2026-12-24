@@ -31,7 +31,7 @@ function modelResponseText(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || depth > 6 || seen.has(value)) return "";
   seen.add(value);
   if (Array.isArray(value)) {
-    return value.map(item => modelResponseText(item, depth + 1, seen)).filter(Boolean).join("\\n");
+    return value.map(item => modelResponseText(item, depth + 1, seen)).filter(Boolean).join("\n");
   }
   // Common provider envelopes: OpenAI chat/responses, Gemini candidates/parts,
   // Anthropic content blocks, and worker wrappers. Never inspect arbitrary keys.
