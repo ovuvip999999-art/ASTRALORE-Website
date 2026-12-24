@@ -296,3 +296,50 @@ test("normalizes a structured response envelope containing one path/content obje
   assert.equal(result.artifact.files[0].path, "index.html");
   assert.equal(result.artifact.files[0].content, html);
 });
+
+test("repairs missing stylesheet and JavaScript by regenerating the complete project manifest", async () => {
+  const request = "Build a complete interactive Student Management Dashboard. Include Add, Edit, Delete, Search, total students, average marks, and a live performance chart.";
+  const incompleteHtml = '<!doctype html><html lang="en"><head><title>Student Dashboard</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><input id="search-input" aria-label="Search students"><button id="add-student-btn">Add student</button><button id="edit-student-btn">Edit student</button><button id="delete-student-btn">Delete student</button><canvas id="performance-chart"></canvas><output id="avg-marks"></output><output id="total-students"></output></main></body></html>';
+  const completeHtml = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Dashboard</title><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><h1>Student Dashboard</h1><label for="student-name">Student name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><input id="search-input" aria-label="Search students"><button id="add-student-btn">Add student</button><button id="edit-student-btn">Edit student</button><button id="delete-student-btn">Delete student</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart"></canvas></main></body></html>';
+  const css = ':root { --paper:#f7f4ed; --ink:#222; --accent:#315b75; --space:1rem; } body { color:var(--ink); font-family:Arial,sans-serif; line-height:1.6; background:radial-gradient(circle at top right,#dce8ef,transparent 45%),var(--paper); } main { display:grid; gap:var(--space); max-width:60rem; margin:5vh auto; padding:2rem; background:white; border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } button { border-radius:.6rem; padding:.7rem 1rem; } @media(max-width:700px) { main { margin:1rem; padding:1rem; } }';
+  const js = [
+    'let students = [{id:1,name:"Aarav",marks:80},{id:2,name:"Riya",marks:90}];',
+    'function renderStudents(list = students) { document.getElementById("student-list").innerHTML = list.map(student => "<li>" + student.name + " — " + student.marks + "</li>").join(""); }',
+    'function addStudent(student) { students.push(student); render(); }',
+    'function editStudent(id, updates) { const index = students.findIndex(student => student.id === id); if (index >= 0) students[index] = {...students[index], ...updates}; render(); }',
+    'function deleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }',
+    'function searchStudents(query) { const filtered = students.filter(student => student.name.toLowerCase().includes(query.toLowerCase())); renderStudents(filtered); }',
+    'function calculateAverage() { const average = students.length ? students.reduce((sum, student) => sum + student.marks, 0) / students.length : 0; document.getElementById("avg-marks").textContent = "Average: " + average.toFixed(1); }',
+    'function calculateTotal() { const total = students.length; document.getElementById("total-students").textContent = "Total students: " + total; }',
+    'function drawChart() { const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); students.forEach((student,index) => { ctx.fillRect(index * 35, canvas.height - student.marks, 24, student.marks); }); }',
+    'function render() { renderStudents(); calculateAverage(); calculateTotal(); drawChart(); }',
+    'document.getElementById("add-student-btn").addEventListener("click", () => addStudent({id:Date.now(),name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}));',
+    'document.getElementById("edit-student-btn").addEventListener("click", () => { if (students.length) editStudent(students[0].id,{name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}); });',
+    'document.getElementById("delete-student-btn").addEventListener("click", () => { if (students.length) deleteStudent(students[0].id); });',
+    'document.getElementById("search-input").addEventListener("input", event => searchStudents(event.target.value));',
+    'render();'
+  ].join("\n");
+  let calls = 0;
+  const prompts = [];
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({request: prompt}) => {
+      calls++;
+      prompts.push(prompt);
+      if (calls <= 3) return JSON.stringify({files:[{path:"index.html",content:incompleteHtml}]});
+      assert.match(prompt, /FULL STATIC PROJECT REPAIR/);
+      assert.match(prompt, /ENTIRE project manifest/);
+      return JSON.stringify({files:[
+        {path:"index.html",content:completeHtml},
+        {path:"styles.css",content:css},
+        {path:"app.js",content:js}
+      ]});
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.equal(calls, 4);
+  assert.equal(result.artifact.files.length, 3);
+  assert.ok(result.artifact.files.some(file => file.path === "styles.css"));
+  assert.ok(result.artifact.files.some(file => file.path === "app.js"));
+  assert.equal(result.functionalityReview.ok, true);
+});
