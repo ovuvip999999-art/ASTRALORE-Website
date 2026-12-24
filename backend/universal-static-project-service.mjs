@@ -602,6 +602,9 @@ export async function createStaticProjectArtifact({
                     finalFiles = finalFiles.map(file => normalizeLocalPath(file.path) === normalizeLocalPath(htmlPath) ? safeHtml : file);
                     finalFiles = linkFunctionalityRepairScript(finalFiles, scriptPath);
                     runner.stage({ files: finalFiles });
+                    const reconciledDesign = auditStaticProjectDesign(finalFiles);
+                    diagnostics.record({ stage: "DOM_RECOVERY", type: "DESIGN_VALIDATION", ok: reconciledDesign.ok, failedCheckIds: (reconciledDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: finalFiles });
+                    if (!reconciledDesign.ok) throw new Error("HTML reconciliation did not preserve the design gate: " + reconciledDesign.feedback);
                     repairedReview = auditStaticProjectFunctionality(finalFiles, userRequest);
                     diagnostics.record({ stage: "DOM_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: finalFiles });
                   }
