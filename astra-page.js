@@ -1099,7 +1099,7 @@
     try {
       // This endpoint exposes only shared provider availability, not account data.
       // Fetch it independently of Supabase so the countdown appears during auth boot.
-      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/provider-capacity", {
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/provider-capacity", {
         cache: "no-store"
       });
       const data = await response.json().catch(() => ({}));
