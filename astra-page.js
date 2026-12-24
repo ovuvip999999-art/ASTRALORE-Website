@@ -167,7 +167,15 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
         !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
-      throw new Error(data.error || "ASTRA could not generate the website files.");
+      const failure = new Error(data.error || "ASTRA could not generate the website files.");
+      // Preserve the server-side trace so the chat's diagnostic action can inspect
+      // the actual failed stages instead of receiving only a flattened message.
+      failure.code = String(data.errorCode || data.code || "STATIC_PROJECT_GENERATION_FAILED");
+      failure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+      failure.diagnosticReport = data.diagnosticReport || null;
+      failure.responseStatus = response.status;
+      failure.requestContext = { target: "web", request: String(message || "").slice(0, 4000) };
+      throw failure;
     }
     onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
     return {
