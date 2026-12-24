@@ -337,7 +337,7 @@ export async function createStaticProjectArtifact({
           }
           return plan;
         } catch (error) {
-          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED") throw error;
+          if (error?.code === "STATIC_PROJECT_DESIGN_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_FUNCTIONALITY_QUALITY_FAILED" || error?.code === "STATIC_PROJECT_INTEGRITY_FAILED") throw error;
           lastSafetyError = error instanceof Error ? error.message : "Static project safety validation failed.";
           if (attempt === 2) throw new Error("ASTRA could not produce a safe static project after one automatic repair: " + lastSafetyError);
         }
