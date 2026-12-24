@@ -119,16 +119,8 @@ export function auditStaticProjectFunctionality(files, request = "") {
     !interactiveControls || controlEventBinding);
 
   if (requested.add) check("add-operation", "Add operation mutates application data",
-    declaresOperation(js, ["add", "create", "insert", "enroll"]) && hasAny(js, [/\.(?:push|unshift)\s*\(/, /\bset[A-Z]\w*\s*\(/, /\b[A-Za-z_$][\w$]*\s*=\s*\[\s*\.\.\./]));
-  if (requested.edit) check("edit-operation", "Edit operation updates an existing record",
-    declaresOperation(js, ["edit", "update", "modify"]) && hasAny(js, [/\.findIndex\s*\(/, /\.map\s*\(/, /\[[^\]]+\]\s*=/]));
-  if (requested.delete) check("delete-operation", "Delete operation removes a record",
-    declaresOperation(js, ["delete", "remove"]) && hasAny(js, [/\.splice\s*\(/, /\.filter\s*\(/]));
-  if (requested.search) check("search-operation", "Search/filter uses input events and data filtering",
-    /addEventListener\s*\(\s*['"]input['"]/.test(js) && /\.filter\s*\(/.test(js) && /\b(search|filter)\b/i.test(html + js));
-  if (requested.average) check("calculation-operation", "Average is computed from record values",
-    /\.reduce\s*\(/.test(js) &&
-    /\b(?:average|avg|mean)\b/i.test((html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")) &&
+    declaresOperation(js, ["add", "create", "insert", "enroll"]) &&
+    hasAny(js, [/\\.(?:push|unshift)\\s*\\(/, /\\bset[A-Z]\\w*\\s*\\(/, /\\b[A-Za-z_$][\\w$]*\\s*=\\s*\\[\\s*\\.\\.\\.\\s*[A-Za-z_$][\\w$]*\\s*,/]));\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")) &&
     /\b(?:marks?|scores?)\b/i.test((html + "\n" + js).replace(/([a-z0-9])([A-Z])/g, "$1 $2")));
     /\.reduce\s*\(/.test(js) && /\b(average|avg|mean)\b/i.test(html + js) && /\b(marks?|scores?)\b/i.test(html + js));
   if (requested.total) check("total-count-operation", "Displayed total is derived from the current collection",
