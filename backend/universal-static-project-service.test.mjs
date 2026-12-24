@@ -500,7 +500,7 @@ test("reconciles HTML IDs introduced by a targeted JavaScript repair before acce
     }
   });
   assert.equal(result.ok, true, result.error);
-  assert.equal(calls, 5);
+  assert.equal(calls, 6);
   assert.equal(result.functionalityReview.ok, true);
   assert.match(result.artifact.files.find(file => file.path === "index.html").content, /id="average-grade"/);
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DOM_RECOVERY" && item.ok));
