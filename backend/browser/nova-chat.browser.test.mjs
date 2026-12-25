@@ -41,7 +41,8 @@ async function startFixtureServer() {
     const pathname = new URL(request.url, "http://localhost").pathname;
     if (pathname === "/") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      const url = new URL(request.url, "http://localhost");\n      response.end(fixtureHtml(url.searchParams.get("token") || TOKEN, url.searchParams.get("user") || USER_ID));
+      const url = new URL(request.url, "http://localhost");
+      response.end(fixtureHtml(url.searchParams.get("token") || TOKEN, url.searchParams.get("user") || USER_ID));
       return;
     }
     if (["/astra-page.js", "/astra-page.css", "/astra-project-preview-runtime.js", "/astra-queue-client.mjs"].includes(pathname)) {
