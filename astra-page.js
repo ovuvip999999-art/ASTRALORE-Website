@@ -62,7 +62,7 @@
         headers: { Accept: "application/json", Authorization: "Bearer " + token }
       });
       const payload = await response.json().catch(() => ({}));
-      if (response.ok) applyNovaCooldown(payload.credits?.cooldownUntil || payload.credits?.resetsAt || null);
+      if (response.ok) applyNovaCooldown(payload.credits?.isCoolingDown ? payload.credits?.cooldownUntil : null);
     } catch {}
   }
 
