@@ -172,7 +172,7 @@ async function callWorkersAiBinding(endpoint, input, model) {
     const status = Number(cause?.status || cause?.statusCode || 0);
     const providerCode = String(cause?.code || cause?.error?.code || "");
     const capacityFailure = status === 429 ||
-      /(?:daily|shared|account|provider)[\\s_-]*(?:inference[\\s_-]*)?(?:capacity|quota|limit)|(?:quota|capacity|rate[\\s_-]*limit)[\\s_-]*(?:exceeded|reached|exhausted)|neuron[\\s_-]*(?:quota|limit)/i.test(message) ||
+      /(?:daily|shared|account|provider)[\s_-]*(?:inference[\s_-]*)?(?:capacity|quota|limit)|(?:quota|capacity|rate[\s_-]*limit)[\s_-]*(?:exceeded|reached|exhausted)|neuron[\s_-]*(?:quota|limit)/i.test(message) ||
       /(?:rate[_-]?limit|quota[_-]?(?:exceeded|exhausted)|capacity[_-]?(?:exceeded|exhausted))/i.test(providerCode);
     const error = new Error(
       capacityFailure
