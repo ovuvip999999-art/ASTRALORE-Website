@@ -192,6 +192,60 @@ function linkFunctionalityRepairScript(files, scriptPath) {
   });
 }
 
+function buildStructuralFallbackStylesheet(existingCss = "") {
+  return `:root {
+  --color-bg: #f4f6fb;
+  --color-surface: #ffffff;
+  --color-ink: #182033;
+  --color-muted: #667085;
+  --color-line: #e3e8f1;
+  --color-accent: #5267d8;
+  --space-1: .5rem;
+  --space-2: 1rem;
+  --space-3: 1.5rem;
+  --space-4: 2rem;
+  --radius-md: 1rem;
+  --radius-lg: 1.4rem;
+  --shadow-card: 0 1rem 2.5rem rgba(24,32,51,.08);
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: var(--color-ink);
+}
+* { box-sizing: border-box; }
+html { min-width: 320px; background: var(--color-bg); }
+body { margin: 0; min-height: 100vh; color: var(--color-ink); background: radial-gradient(ellipse at 90% 0%, rgba(82,103,216,.12), transparent 34rem), var(--color-bg); font-size: 1rem; line-height: 1.6; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: 18rem; pointer-events: none; opacity: .45; background: linear-gradient(120deg, rgba(82,103,216,.10), transparent 65%); z-index: -1; }
+main, .app, .app-shell, .dashboard, .container { width: min(100% - 2rem, 76rem); margin-inline: auto; padding-block: var(--space-4); }
+header, nav, section, form, .toolbar, .stats, .kpis, .cards, .content-grid { min-width: 0; }
+main, .dashboard, .app-shell, .content-grid, .cards, .stats, .kpis { display: grid; gap: var(--space-3); }
+.cards, .stats, .kpis, .content-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+section, article, .card, .panel, form, table, .chart-container { background: var(--color-surface); border: 1px solid var(--color-line); border-radius: var(--radius-lg); box-shadow: var(--shadow-card); padding: var(--space-3); }
+h1, h2, h3 { margin: 0 0 .65em; line-height: 1.15; letter-spacing: -.035em; }
+h1 { font-size: clamp(2rem, 5vw, 3.25rem); }
+h2 { font-size: clamp(1.35rem, 3vw, 1.8rem); }
+p { color: var(--color-muted); }
+button, input, select, textarea { max-width: 100%; font: inherit; }
+button { border: 0; border-radius: 999px; padding: .7rem 1.1rem; color: white; background: var(--color-accent); cursor: pointer; transition: transform .18s ease, filter .18s ease; }
+button:hover { filter: brightness(1.08); transform: translateY(-1px); }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 3px solid rgba(82,103,216,.35); outline-offset: 3px; }
+input, select, textarea { width: 100%; border: 1px solid var(--color-line); border-radius: .75rem; padding: .7rem .85rem; color: var(--color-ink); background: white; }
+label { display: grid; gap: .4rem; color: var(--color-muted); font-size: .9rem; }
+table { width: 100%; border-collapse: collapse; overflow: hidden; }
+th, td { padding: .85rem; border-bottom: 1px solid var(--color-line); text-align: left; }
+@media (max-width: 760px) { main, .app, .app-shell, .dashboard, .container { width: min(100% - 1rem, 100%); padding-block: var(--space-2); } section, article, .card, .panel, form { padding: var(--space-2); } .toolbar, nav { flex-wrap: wrap; } table { display: block; overflow-x: auto; white-space: nowrap; } }
+${String(existingCss || "")}`;
+}
+
+function reconcileStaticProjectAssets(files) {
+  const next = (files || []).map(file => ({ ...file, path: normalizeLocalPath(file.path) }));
+  const htmlFiles = next.filter(file => /\\.html?$/i.test(file.path));
+  for (const file of htmlFiles) {
+    file.content = sanitizeGeneratedHtmlForStaticProject(file.content);
+  }
+  const hasStylesheet = next.some(file => file.path === "styles.css");
+  if (!hasStylesheet) next.push({ path: "styles.css", content: buildStructuralFallbackStylesheet() });
+  return next;
+}
+
 function sanitizeGeneratedHtmlForStaticProject(content) {
   // Model-generated HTML is untrusted. Keep markup, but deterministically remove
   // executable behavior that belongs in the separately generated local app.js.
@@ -502,11 +556,24 @@ export async function createStaticProjectArtifact({
                         ? { ...exactFile, content: sanitizeGeneratedHtmlForStaticProject(exactFile.content) }
                         : exactFile);
                     }
-                    runner.stage({ files: normalizedFiles });
-                    const repairedDesign = auditStaticProjectDesign(normalizedFiles);
+                    const reconciledFiles = reconcileStaticProjectAssets(normalizedFiles);
+                    runner.stage({ files: reconciledFiles });
+                    let repairedDesign = auditStaticProjectDesign(reconciledFiles);
+                    if (!repairedDesign.ok) {
+                      const stylesheet = reconciledFiles.find(file => file.path === "styles.css");
+                      const fallbackCss = buildStructuralFallbackStylesheet(stylesheet?.content || "");
+                      const withFallbackDesign = reconciledFiles.map(file =>
+                        file.path === "styles.css" ? { ...file, content: fallbackCss } : file
+                      );
+                      repairedDesign = auditStaticProjectDesign(withFallbackDesign);
+                      if (repairedDesign.ok) {
+                        reconciledFiles.splice(0, reconciledFiles.length, ...withFallbackDesign);
+                        runner.stage({ files: reconciledFiles });
+                      }
+                    }
                     diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
                     if (!repairedDesign.ok) { const error = new Error("Repaired project failed design review: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
-                    const repairedReview = auditStaticProjectFunctionality(normalizedFiles, userRequest);
+                    const repairedReview = auditStaticProjectFunctionality(reconciledFiles, userRequest);
                     diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: normalizedFiles });
                     functionalityReview = repairedReview;
                     if (!repairedReview.ok) {
@@ -520,7 +587,7 @@ export async function createStaticProjectArtifact({
                         "no-placeholder-actions"
                       ]);
                       if (failedIds.length && failedIds.every(id => behaviorChecks.has(id))) {
-                        writeStep.files = normalizedFiles;
+                        writeStep.files = reconciledFiles;
                         functionality = repairedReview;
                         designReview = repairedDesign;
                         recoveredFilesForTargetedRepair = true;
@@ -531,7 +598,7 @@ export async function createStaticProjectArtifact({
                       throw error;
                     }
                     writeStep.files = normalizedFiles;
-                    plan = { ...plan, steps: [{ ...writeStep, files: normalizedFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
+                    plan = { ...plan, steps: [{ ...writeStep, files: reconciledFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
                     designReview = repairedDesign;
                     return plan;
                   } catch (repairError) {
