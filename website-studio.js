@@ -230,6 +230,47 @@ async function deleteSelectedProject() {
 }
 
 const $ = id => document.getElementById(id);
+function renderGenerationDiagnostics(report) {
+  const panel = $("generation-diagnostics");
+  const output = $("generation-diagnostic-report");
+  if (!panel || !output) return;
+  if (!report || typeof report !== "object") {
+    panel.hidden = true;
+    output.textContent = "";
+    return;
+  }
+  const lines = [
+    "DIAGNOSTIC ID: " + (report.diagnosticId || "unavailable"),
+    "STATUS: " + (report.status || "unknown").toUpperCase(),
+    "",
+    "PRIMARY FINDING",
+    (report.primaryFailure?.code || "UNKNOWN") + " · " + (report.primaryFailure?.stage || "unknown stage"),
+    report.primaryFailure?.summary || "No summary available.",
+    "",
+    "ROOT-CAUSE HYPOTHESES"
+  ];
+  for (const item of report.hypotheses || []) {
+    lines.push("- [" + (item.confidence || "unknown") + "] " + item.cause);
+    if (Array.isArray(item.evidence) && item.evidence.length) lines.push("  Evidence events: " + item.evidence.join(", "));
+  }
+  lines.push("", "REPEATED FAILED CHECKS");
+  for (const item of report.repeatedFailedChecks || []) lines.push("- " + item.id + " · failed " + item.count + " times");
+  lines.push("", "RECOMMENDED NEXT ACTIONS");
+  for (const item of report.recommendations || []) lines.push("- " + item);
+  lines.push("", "STAGE TIMELINE");
+  for (const item of report.timeline || []) {
+    lines.push("#" + item.sequence + " +" + item.elapsedMs + "ms · " + item.stage + " · " + item.type + " · " + (item.ok === null ? "INFO" : item.ok ? "PASS" : "FAIL"));
+    if (item.code) lines.push("  Code: " + item.code);
+    if (item.message) lines.push("  Detail: " + item.message);
+    if (item.failedCheckIds?.length) lines.push("  Failed checks: " + item.failedCheckIds.join(", "));
+    if (item.responseShape) lines.push("  Response: " + item.responseShape);
+    if (item.fileMetrics?.length) for (const file of item.fileMetrics) lines.push("  File: " + file.path + " · " + file.characters + " chars · fingerprint " + file.fingerprint);
+  }
+  lines.push("", report.privacy || "Diagnostic report contains limited metadata.");
+  output.textContent = lines.join("\n");
+  panel.hidden = false;
+  panel.open = report.status === "failed";
+}
 const encoder = new TextEncoder();
 
 function validatePath(raw) {
@@ -468,6 +509,7 @@ $("ask-astra").addEventListener("click", async () => {
       body: JSON.stringify({ message: "Create a static website project from this request: " + prompt })
     });
     const data = await response.json().catch(() => ({}));
+    renderGenerationDiagnostics(data.diagnosticReport);
     if (!response.ok || data.ok !== true) {
       const detail = data.error || "ASTRA project creation failed (" + response.status + ").";
       const code = data.diagnosticCode ? " [" + data.diagnosticCode + "]" : "";

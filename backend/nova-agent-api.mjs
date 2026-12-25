@@ -1,9 +1,10 @@
 import { createNovaCodingAgent } from "./nova-coding-agent.mjs";
 import { createNovaPersistentWorkspaceAdapters } from "./nova-persistent-workspace-adapters.mjs";
-import { extractFirstJsonObject } from "./json-extraction.mjs";
+import { generateStructuredOutput } from "./nova-structured-output.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runAstraModelCall } from "./ai-model-router.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
+import { getNovaCreditStatus, runNovaModelWithCredits } from "./nova-credits.mjs";
 
 const TABLE = "astra_nova_workspaces";
 const CHECKPOINTS = "astra_nova_workspace_checkpoints";
@@ -249,15 +250,18 @@ function isConflictingNovaIdentityHistory(item) {
   return item?.role === "assistant" &&
     /(?:my name is|i am|i'm|i’m)\s+(?:the\s+)?(?:ai assistant(?: of)?\s+)?astra\b/i.test(String(item.content || ""));
 }
-async function generateChat(env, authorization, messages) {
-  const result = await runAstraAiWithInferenceSlot({
-    env, authorization,
-    run: () => runAstraModelCall(env, MODEL, {
-      messages,
-      max_tokens: 1200,
-      temperature: 0.35,
-      stream: false,
-      chat_template_kwargs: { enable_thinking: false }
+async function generateChat(env, authorization, userId, messages) {
+  const result = await runNovaModelWithCredits({
+    env, authorization, userId, messages, maxTokens: 1200,
+    run: () => runAstraAiWithInferenceSlot({
+      env, authorization,
+      run: () => runAstraModelCall(env, MODEL, {
+        messages,
+        max_tokens: 1200,
+        temperature: 0.35,
+        stream: false,
+        chat_template_kwargs: { enable_thinking: false }
+      })
     })
   });
   const reply = textFrom(result).trim();
@@ -265,31 +269,36 @@ async function generateChat(env, authorization, messages) {
   return reply.slice(0, 12000);
 }
 
-async function generate(env, authorization, system, user, maxTokens = 6000) {
-  const result = await runAstraAiWithInferenceSlot({
-    env, authorization,
-    run: () => runAstraModelCall(env, MODEL, {
-      messages: [{ role: "system", content: system }, { role: "user", content: user }],
-      max_tokens: maxTokens, temperature: 0.1, stream: false,
-      chat_template_kwargs: { enable_thinking: false }
+async function generate(env, authorization, userId, system, user, maxTokens = 6000, validate = () => true) {
+  const messages = [{ role: "system", content: system }, { role: "user", content: user }];
+  const requestModel = messages => runNovaModelWithCredits({
+    env, authorization, userId, messages, maxTokens,
+    run: () => runAstraAiWithInferenceSlot({
+      env, authorization,
+      run: () => runAstraModelCall(env, MODEL, {
+        messages, max_tokens: maxTokens, temperature: 0.1, stream: false,
+        chat_template_kwargs: { enable_thinking: false }
+      })
     })
   });
-  const parsed = extractFirstJsonObject(textFrom(result), { maxLength: 300000 });
-  if (!parsed) throw new Error("Nova's model returned an invalid structured response. No unverified changes were committed.");
-  return parsed;
+  return generateStructuredOutput({ messages, requestModel, validate, maxLength: 300000 });
 }
-function createModelAdapters(env, authorization) {
+
+function createModelAdapters(env, authorization, userId) {
   return {
-    planTask: async ({ task, workspace }) => generate(env, authorization,
+    planTask: async ({ task, workspace }) => generate(env, authorization, userId,
       "You are Nova, ASTRA's software engineering agent. Inspect the supplied project manifest and task. Return JSON only: {summary:string,steps:[{title:string,description:string}],checks:[\"build\",\"test\"]}. The checks array must contain exactly [\"build\",\"test\"] in that order; this preview runner supports no other check types. Keep the plan concise and technically specific. Never include shell commands, secrets, deployment, or Git operations.",
-      JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600),
-    proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => generate(env, authorization,
+      JSON.stringify({ task, files: workspace.files }).slice(0, 90000), 1600,
+      value => typeof value.summary === "string" && Array.isArray(value.steps) && value.steps.every(step => typeof step?.title === "string" && typeof step?.description === "string") && Array.isArray(value.checks) && value.checks.length === 2 && value.checks[0] === "build" && value.checks[1] === "test"),
+    proposePatch: async ({ task, workspace, plan, diagnostics, iteration, previousChecks }) => generate(env, authorization, userId,
       "You are Nova's repository editing engine. Return JSON only: {files:[{path:string,content:string}],deletions:[string]}. Produce the complete contents of every created or changed file. Use only safe relative source paths. Do not include commands, secrets, hidden files, dependencies from the network, or deployment changes. The current preview execution lane is offline, dependency-free Node 22 and supports only build and test checks. For an empty workspace only, scaffold a minimal Node 22 project with no dependencies, package.json scripts build='node --check src/index.js' and test='node --test', src/index.js, and meaningful node:test tests. For a non-empty workspace, preserve its existing structure, framework, manifests, entry points, and conventions. Do not replace package.json, add src/index.js, rename entry points, or rewrite unrelated files unless the user's task requires it. If the existing project needs unavailable dependencies or a different toolchain, state that the current runner cannot verify it rather than pretending the checks passed. Return only files genuinely changed plus explicit deletions.",
-      JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000),
+      JSON.stringify({ task, plan, iteration, previousChecks, diagnostics, existingFiles: workspace.files }).slice(0, 100000), 9000,
+      value => Array.isArray(value.files) && value.files.every(file => typeof file?.path === "string" && typeof file?.content === "string") && (value.deletions === undefined || Array.isArray(value.deletions) && value.deletions.every(path => typeof path === "string"))),
     diagnoseFailures: async ({ task, plan, failedChecks, workspace, iteration }) => {
-      const result = await generate(env, authorization,
+      const result = await generate(env, authorization, userId,
         "You are Nova's build-failure diagnostician. Return JSON only as {diagnostics:[string]}. Explain only failures supported by the check output. Do not propose commands or unrelated rewrites.",
-        JSON.stringify({ task, plan, failedChecks, iteration, files: workspace.files }).slice(0, 90000), 1600);
+        JSON.stringify({ task, plan, failedChecks, iteration, files: workspace.files }).slice(0, 90000), 1600,
+        value => Array.isArray(value.diagnostics) && value.diagnostics.every(item => typeof item === "string"));
       return Array.isArray(result.diagnostics) ? result.diagnostics.slice(0, 20) : [];
     }
   };
@@ -343,6 +352,13 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
   const path = url.pathname;
   try {
 
+    if (path === "/agent/nova/credits" && request.method === "GET") {
+      ownerContext(user);
+      const status = typeof dependencies.creditStatusAdapter === "function"
+        ? await dependencies.creditStatusAdapter({ user, env, authorization })
+        : await getNovaCreditStatus({ env, authorization });
+      return json({ ok: true, credits: status });
+    }
     if (path === "/agent/nova/repositories" && request.method === "GET") {
       ownerContext(user);
       if (typeof dependencies.github?.listRepositories !== "function") {
@@ -398,7 +414,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       ];
       const modelReply = typeof dependencies.chatModelAdapter === "function"
         ? await dependencies.chatModelAdapter({ messages, user, signal: request.signal })
-        : await generateChat(env, authorization, messages);
+        : await generateChat(env, authorization, user.id, messages);
       if (typeof modelReply !== "string" || !modelReply.trim()) {
         throw new Error("Nova could not generate a conversational response.");
       }
@@ -414,7 +430,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       let workspaceId = body.workspaceId;
       if (workspaceId !== undefined && !/^[0-9a-f-]{36}$/i.test(workspaceId)) return json({ error: "Invalid Nova workspace ID." }, 400);
       if (!workspaceId) workspaceId = (await store.createWorkspace({ ownerId: context.userId })).workspaceId;
-      const modelAdapters = dependencies.modelAdapters || createModelAdapters(env, authorization);
+      const modelAdapters = dependencies.modelAdapters || createModelAdapters(env, authorization, user.id);
       const runChecks = dependencies.runChecks ||
         (args => runIsolatedChecks({ env, user, ...args, store, task }));
       const adapters = createNovaPersistentWorkspaceAdapters({
@@ -461,7 +477,12 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
                 const result = await run(event => send("activity", event));
                 send("result", result);
               } catch (error) {
-                send("error", { error: String(error?.message || "Nova coding task failed.").slice(0, 420) });
+                send("error", {
+                  error: String(error?.message || "Nova coding task failed.").slice(0, 420),
+                  ...(error?.code ? { code: error.code } : {}),
+                  ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
+                  ...(error?.resetsAt ? { resetsAt: error.resetsAt } : {})
+                });
               } finally {
                 try { controller.close(); } catch {}
               }
@@ -484,6 +505,11 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     return null;
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : 503;
-    return json({ error: status === 503 ? String(error?.message || "Nova is temporarily unavailable.").slice(0, 420) : error.message }, status);
+    return json({
+      error: String(error?.message || "Nova is temporarily unavailable.").slice(0, 420),
+      ...(error?.code ? { code: error.code } : {}),
+      ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
+      ...(error?.resetsAt ? { resetsAt: error.resetsAt } : {})
+    }, status);
   }
 }

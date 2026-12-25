@@ -1,4 +1,5 @@
 const REQUEST_TIMEOUT_MS = 120000;
+export const DEFAULT_NOVA_WORKERS_AI_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast";
 const CIRCUIT_FAILURE_THRESHOLD = 2;
 const CIRCUIT_COOLDOWN_MS = 30_000;
 const providerCircuits = new Map();
@@ -30,17 +31,24 @@ function assertNovaOnly(env) {
     error.status = 503;
     throw error;
   }
-  if (env?.ASTRA_MODEL_FALLBACK_PROVIDER || env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === true ||
-      env?.ASTRA_ALLOW_WORKERS_AI_FALLBACK === "true") {
-    const error = new Error("External inference fallbacks are disabled. ASTRA uses Nova only.");
-    error.code = "ASTRA_NOVA_FALLBACK_DISABLED";
-    error.status = 503;
-    throw error;
-  }
+
 }
 
 function readNovaEndpoint(env) {
   const raw = typeof env?.ASTRA_NOVA_API_URL === "string" ? env.ASTRA_NOVA_API_URL.trim() : "";
+  const apiKey = env?.ASTRA_NOVA_API_KEY;
+  const configuredModel = env?.ASTRA_NOVA_MODEL;
+  const hasExternalEndpoint = Boolean(raw && typeof apiKey === "string" && apiKey.trim() &&
+    typeof configuredModel === "string" && configuredModel.trim());
+  if (!hasExternalEndpoint && env?.AI && typeof env.AI.run === "function") {
+    return {
+      binding: env.AI,
+      model: typeof configuredModel === "string" && configuredModel.trim()
+        ? configuredModel.trim()
+        : DEFAULT_NOVA_WORKERS_AI_MODEL,
+      provider: "cloudflare-workers-ai"
+    };
+  }
   if (!raw) {
     const error = new Error("Nova inference is not configured. Set the preview ASTRA_NOVA_API_URL, ASTRA_NOVA_API_KEY and ASTRA_NOVA_MODEL secrets/settings.");
     error.code = "ASTRA_NOVA_NOT_CONFIGURED";
@@ -56,7 +64,6 @@ function readNovaEndpoint(env) {
     const error = new Error("Nova endpoint must use HTTPS and must not embed credentials in its URL.");
     error.code = "ASTRA_NOVA_ENDPOINT_INVALID"; error.status = 500; throw error;
   }
-  const apiKey = env?.ASTRA_NOVA_API_KEY;
   if (typeof apiKey !== "string" || !apiKey.trim()) {
     const error = new Error("ASTRA_NOVA_API_KEY is required when Nova is configured.");
     error.code = "ASTRA_NOVA_CREDENTIAL_MISSING"; error.status = 503; throw error;
@@ -143,6 +150,94 @@ async function callNovaEndpoint(endpoint, input, model, fetchImpl, timeoutMs) {
   return { ...payload, response: typeof content === "string" ? content : "", provider: "astra-nova-v2", model: payload?.model || model };
 }
 
+
+async function callWorkersAiBinding(endpoint, input, model) {
+  if (!model) {
+    const error = new Error("Nova requires ASTRA_NOVA_MODEL or a task-specific ASTRA_NOVA_MODEL_* setting.");
+    error.code = "ASTRA_NOVA_MODEL_NOT_CONFIGURED";
+    error.status = 503;
+    throw error;
+  }
+  const body = {
+    messages: Array.isArray(input?.messages) ? input.messages : [],
+    max_tokens: Number.isFinite(input?.max_tokens) ? input.max_tokens : 2048,
+    temperature: Number.isFinite(input?.temperature) ? input.temperature : 0.1,
+    stream: input?.stream === true
+  };
+  let payload;
+  try {
+    payload = await endpoint.binding.run(model, body);
+  } catch (cause) {
+    const message = String(cause?.message || "");
+    const status = Number(cause?.status || cause?.statusCode || 0);
+    const error = new Error(
+      status === 429 || /limit|quota|neuron|capacity/i.test(message)
+        ? "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset."
+        : "Nova's Cloudflare Workers AI inference request failed."
+    );
+    error.code = status === 429 || /limit|quota|neuron/i.test(message)
+      ? "NOVA_WORKERS_AI_DAILY_CAPACITY"
+      : "NOVA_WORKERS_AI_INFERENCE_FAILED";
+    error.status = status === 429 ? 429 : 503;
+    throw error;
+  }
+  if (body.stream) {
+    if (payload instanceof ReadableStream) return payload;
+    if (payload?.stream instanceof ReadableStream) return payload.stream;
+    const error = new Error("Nova's Workers AI model did not return a stream.");
+    error.code = "ASTRA_NOVA_EMPTY_STREAM";
+    error.status = 502;
+    throw error;
+  }
+  const contentCandidates = [
+    payload?.choices?.[0]?.message?.content,
+    payload?.choices?.[0]?.text,
+    payload?.response,
+    payload?.result?.response,
+    payload?.output_text
+  ];
+  const contentValue = contentCandidates.find(value =>
+    (typeof value === "string" && value.trim()) ||
+    (Array.isArray(value) && value.some(part => typeof part?.text === "string" && part.text.trim()))
+  );
+  const content = typeof payload === "string" ? payload :
+    typeof contentValue === "string" ? contentValue :
+    Array.isArray(contentValue) ? contentValue.map(part => part?.text || "").join("\n") :
+    contentValue === undefined && payload?.response && typeof payload.response === "object"
+      ? JSON.stringify(payload.response)
+      : "";
+  if (typeof content !== "string" || !content.trim()) {
+    const error = new Error("Nova's Workers AI model returned no assistant content.");
+    error.code = "ASTRA_NOVA_EMPTY_RESPONSE";
+    error.status = 502;
+    throw error;
+  }
+  return {
+    ...(payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {}),
+    response: content,
+    provider: "cloudflare-workers-ai",
+    model: payload?.model || model
+  };
+}
+
+function readNovaFallbackEndpoint(env) {
+  const url = String(env?.ASTRA_NOVA_FALLBACK_API_URL || "").trim();
+  const apiKey = env?.ASTRA_NOVA_FALLBACK_API_KEY;
+  const model = String(env?.ASTRA_NOVA_FALLBACK_MODEL || "").trim();
+  if (!url && !apiKey && !model) return null;
+  if (!url || typeof apiKey !== "string" || !apiKey.trim() || !model) {
+    const error = new Error("Nova's configured fallback provider is incomplete.");
+    error.code = "ASTRA_NOVA_FALLBACK_INCOMPLETE"; error.status = 503; throw error;
+  }
+  let parsed;
+  try { parsed = new URL(url); } catch {}
+  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) {
+    const error = new Error("Nova's fallback endpoint must be a valid HTTPS URL.");
+    error.code = "ASTRA_NOVA_FALLBACK_INVALID"; error.status = 500; throw error;
+  }
+  return { url: parsed.toString(), apiKey: apiKey.trim(), provider: "nova-fallback" , model };
+}
+
 export async function runAstraModel(args = {}) {
   const env = args.env || {};
   assertNovaOnly(env);
@@ -150,17 +245,32 @@ export async function runAstraModel(args = {}) {
   const endpoint = readNovaEndpoint(env);
   const model = selectAstraNovaModelForTask(env, profile, endpoint.model || "");
   const provider = endpoint.provider;
-  if (providerCircuitOpen(provider)) {
-    const error = new Error("Nova is temporarily unavailable while its provider circuit is open.");
-    error.code = "ASTRA_NOVA_CIRCUIT_OPEN"; error.status = 503; throw error;
-  }
   try {
-    const result = await callNovaEndpoint(endpoint, args.input || {}, model, args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS);
+    if (providerCircuitOpen(provider)) {
+      const error = new Error("Nova's primary inference provider is temporarily paused.");
+      error.code = "ASTRA_NOVA_CIRCUIT_OPEN"; error.status = 503; throw error;
+    }
+    const result = endpoint.binding
+      ? await callWorkersAiBinding(endpoint, args.input || {}, model)
+      : await callNovaEndpoint(endpoint, args.input || {}, model, args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS);
     recordProviderSuccess(provider);
     return result;
-  } catch (error) {
-    recordProviderFailure(provider, error);
-    throw error;
+  } catch (primaryError) {
+    recordProviderFailure(provider, primaryError);
+    const fallback = readNovaFallbackEndpoint(env);
+    if (!fallback || primaryError?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") throw primaryError;
+    try {
+      const fallbackResult = await callNovaEndpoint(
+        fallback, args.input || {}, fallback.model,
+        args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS
+      );
+      recordProviderSuccess(fallback.provider);
+      return { ...fallbackResult, provider: fallback.provider, fallbackFrom: provider };
+    } catch (fallbackError) {
+      recordProviderFailure(fallback.provider, fallbackError);
+      fallbackError.primaryProviderError = primaryError?.code || "PRIMARY_PROVIDER_FAILED";
+      throw fallbackError;
+    }
   }
 }
 export function runAstraModelCall(env, _model, input, options = {}) {
@@ -169,22 +279,33 @@ export function runAstraModelCall(env, _model, input, options = {}) {
 export function hasAstraModelProvider(env) {
   try {
     assertNovaOnly(env);
-    return Boolean(env?.ASTRA_NOVA_API_URL && typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
+    const externalConfigured = Boolean(env?.ASTRA_NOVA_API_URL &&
+      typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
       typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim());
+    return externalConfigured || Boolean(env?.AI && typeof env.AI.run === "function");
   } catch { return false; }
 }
 export function getAstraModelProviderStatus(env, now = Date.now()) {
-  const configured = Boolean(env?.ASTRA_NOVA_API_URL);
-  const credential = typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim();
-  const model = typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim();
-  const state = providerCircuits.get("astra-nova-v2");
+  const externalConfigured = Boolean(env?.ASTRA_NOVA_API_URL &&
+    typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim() &&
+    typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim());
+  const workersAi = !externalConfigured && Boolean(env?.AI && typeof env.AI.run === "function");
+  const configured = workersAi || Boolean(env?.ASTRA_NOVA_API_URL);
+  const credential = workersAi || (typeof env?.ASTRA_NOVA_API_KEY === "string" && env.ASTRA_NOVA_API_KEY.trim());
+  const model = workersAi
+    ? (typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim()) || DEFAULT_NOVA_WORKERS_AI_MODEL
+    : typeof env?.ASTRA_NOVA_MODEL === "string" && env.ASTRA_NOVA_MODEL.trim();
+  const state = providerCircuits.get(workersAi ? "cloudflare-workers-ai" : "astra-nova-v2");
   const remaining = Math.max(0, Number(state?.openUntil || 0) - now);
   return {
     selectedProvider: "nova-v2",
     novaV2: configured ? (credential && model ? "configured" : "incomplete") : "not-configured",
+    inferenceProvider: workersAi ? "cloudflare-workers-ai" : configured ? "openai-compatible" : "unconfigured",
+    inferenceModel: model || null,
     novaV2Circuit: { state: remaining > 0 ? "open" : "closed", cooldownSeconds: Math.ceil(remaining / 1000) },
-    fallbackProvider: null,
-    providerMode: configured && credential && model ? "nova-only" : "nova-only-unconfigured",
+    fallbackProvider: env?.ASTRA_NOVA_FALLBACK_API_URL ? "configured-openai-compatible" : null,
+    providerMode: configured && credential && model ? (workersAi ? "workers-ai-binding" : "nova-only") : "nova-only-unconfigured",
+    fallbackConfigured: Boolean(env?.ASTRA_NOVA_FALLBACK_API_URL && env?.ASTRA_NOVA_FALLBACK_API_KEY && env?.ASTRA_NOVA_FALLBACK_MODEL),
     modelRouting: {
       fastConfigured: Boolean(env?.ASTRA_NOVA_MODEL_FAST),
       reasoningConfigured: Boolean(env?.ASTRA_NOVA_MODEL_REASONING),
@@ -196,6 +317,9 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
 export async function probeAstraModelProviders(env, { fetchImpl = fetch, timeoutMs = 3500 } = {}) {
   const status = getAstraModelProviderStatus(env);
   if (status.novaV2 === "not-configured") return { novaV2: { state: "not-configured" } };
+  if (status.inferenceProvider === "cloudflare-workers-ai" && env?.AI && typeof env.AI.run === "function") {
+    return { novaV2: { state: "configured", transport: "workers-ai-binding", model: status.inferenceModel } };
+  }
   try {
     const response = await fetchImpl(env.ASTRA_NOVA_API_URL, {
       method: "HEAD", redirect: "manual",

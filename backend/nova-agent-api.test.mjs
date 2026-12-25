@@ -92,6 +92,27 @@ test("Nova conversational chat rejects empty and oversized messages", async () =
   assert.equal(oversized.status, 400);
 });
 
+test("Nova exposes the authenticated per-account daily credit balance", async () => {
+  const response = await handleNovaAgentRequest({
+    request: new Request("https://worker.test/agent/nova/credits", { method: "GET" }),
+    env: {}, user, authorization: "Bearer test",
+    dependencies: {
+      creditStatusAdapter: async ({ user: authenticatedUser }) => {
+        assert.equal(authenticatedUser.id, user.id);
+        return {
+          plan: "free", dailyLimit: 5000, usedCredits: 125,
+          reservedCredits: 50, remainingCredits: 4825
+        };
+      }
+    }
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.equal(result.ok, true);
+  assert.equal(result.credits.dailyLimit, 5000);
+  assert.equal(result.credits.remainingCredits, 4825);
+});
+
 test("returns null for routes not owned by the Nova API", async () => {
   const request = new Request("https://worker.test/agent/nova/unknown", { method: "GET" });
   assert.equal(await handleNovaAgentRequest({ request, env: {}, user, authorization: "Bearer test" }), null);

@@ -14,13 +14,16 @@ on:
       - feature/astra-isolated-runner-preview
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
+      - feature/nova-unified-assistant
       - feature/astra-runr-tenant-provisioning-preview
       - feature/nova-full-coding-agent-core
+      - fix/static-project-functionality-recovery
       - feature/nova-persistent-workspace-adapters
       - feature/astra-nova-only-coding-agent
       - feature/astra-full-agent-workspace-v2
       - feature/astra-agent-first-ui
       - feature/nova-coding-loop-v1
+      - feature/nova-public-inference-fair-use
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -115,6 +118,7 @@ jobs:
             backend/zip-apk-extract.test.mjs \
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
+            backend/static-project-functionality-quality.test.mjs \
             backend/local-artifact-service.test.mjs \
             backend/distributed-execution-policy.test.mjs \
             backend/distributed-execution-queue.test.mjs \

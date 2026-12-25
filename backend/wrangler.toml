@@ -31,6 +31,10 @@ ASTRA_MODEL_ASSISTED_TOOL_PLANNING = "false"
 ASTRA_EXECUTION_QUEUE_ENABLED = "false"
 ASTRA_EXECUTION_RUNNER_READY = "false"
 ASTRA_MODEL_PROVIDER = "nova-v2"
+ASTRA_NOVA_MODEL = "@cf/meta/llama-3.1-8b-instruct-fp8-fast"
+
+[env.preview.ai]
+binding = "AI"
 
 [env.preview.triggers]
 crons = ["*/1 * * * *"]

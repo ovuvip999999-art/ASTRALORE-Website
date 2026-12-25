@@ -3904,7 +3904,7 @@ body.astra-sidebar-collapsed .sidebar-toggle-glyph{transform:rotate(180deg)}
 .astra-thinking-dots span{width:6px;height:6px;border-radius:50%;background:#aaa;animation:astra-dot-morph 1.05s ease-in-out infinite}
 .astra-thinking-dots span:nth-child(2){animation-delay:.14s}.astra-thinking-dots span:nth-child(3){animation-delay:.28s}
 @keyframes astra-dot-morph{0%,60%,100%{transform:translateY(0) scale(.72);opacity:.48;border-radius:50%}30%{transform:translateY(-5px) scale(1);opacity:1;border-radius:2px}}
-.astra-live-work-panel{display:none!important}
+.astra-live-work-panel{display:grid!important}
 .astra-settings-dialog{position:fixed;inset:0;width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;border:0!important;border-radius:0!important;background:#171717!important;color:#eee!important}
 .astra-settings-dialog[open]{display:flex;flex-direction:column}
 .settings-page-header{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:34px max(28px,calc((100vw - 1160px)/2));border-bottom:1px solid #333}
@@ -5228,3 +5228,124 @@ body[data-theme="light"] .astra-agent-selector button small { color: #64748b; }
   .astra-agent-selector button { padding: 6px 8px; font-size: 10px; }
   .astra-agent-selector button small { font-size: 7px; }
 }
+
+
+/* Nova's activity timeline stays visible and grows progressively during work. */
+.astra-live-work-panel {
+  position: relative;
+  opacity: 1;
+  transform-origin: top left;
+  animation: nova-work-panel-enter .38s cubic-bezier(.2,.75,.25,1) both;
+  will-change: opacity, transform;
+}
+.astra-live-work-panel > strong,
+.astra-task-timeline > strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.astra-live-work-panel > strong::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 50%;
+  background: #79d9a8;
+  box-shadow: 0 0 0 0 rgba(121,217,168,.5);
+  animation: nova-work-live-pulse 1.8s ease-out infinite;
+}
+.astra-live-work-steps li {
+  transition: background-color .24s ease, border-color .24s ease, transform .24s ease;
+  animation: nova-work-step-enter .32s cubic-bezier(.2,.75,.25,1) both;
+}
+.astra-live-work-steps li[data-state="active"] {
+  border-color: rgba(139,175,226,.42);
+  background: rgba(91,137,201,.09);
+}
+.astra-live-work-steps li[data-state="completed"] {
+  border-color: rgba(121,217,168,.2);
+}
+.astra-live-work-steps li[data-state="failed"] {
+  border-color: rgba(255,146,146,.32);
+  background: rgba(255,100,100,.06);
+}
+.astra-live-work-steps li[data-state="active"] > small {
+  animation: nova-work-status-pulse 1.25s ease-in-out infinite alternate;
+}
+.astra-task-timeline {
+  animation: nova-work-panel-settle .32s ease both;
+}
+@keyframes nova-work-panel-enter {
+  from { opacity: 0; transform: translateY(9px) scale(.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes nova-work-step-enter {
+  from { opacity: 0; transform: translateY(7px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes nova-work-live-pulse {
+  0% { box-shadow: 0 0 0 0 rgba(121,217,168,.45); }
+  75%, 100% { box-shadow: 0 0 0 7px rgba(121,217,168,0); }
+}
+@keyframes nova-work-status-pulse {
+  from { opacity: .62; }
+  to { opacity: 1; }
+}
+@keyframes nova-work-panel-settle {
+  from { opacity: .88; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .astra-live-work-panel,
+  .astra-live-work-steps li,
+  .astra-live-work-steps li[data-state="active"] > small,
+  .astra-live-work-panel > strong::before,
+  .astra-task-timeline {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+}
+
+
+/* Nova per-account Stars cooldown above the composer. */
+.nova-cooldown-banner {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(226, 164, 72, .42);
+  border-radius: 12px;
+  background: rgba(226, 164, 72, .10);
+  color: #f3c77e;
+  text-align: center;
+  font: 700 11px "DM Mono", monospace;
+  letter-spacing: .045em;
+  font-variant-numeric: tabular-nums;
+}
+.nova-cooldown-banner[hidden] { display: none; }
+body[data-theme="light"] .nova-cooldown-banner {
+  color: #8a520d;
+  background: #fff8e9;
+  border-color: #f0d39c;
+}
+
+
+/* Nova Stars account allowance in Settings */
+.nova-stars-card{margin-top:24px;padding:24px;border:1px solid #393939;border-radius:16px;background:linear-gradient(145deg,#222 0%,#191919 100%);color:#eee}
+.nova-stars-main{display:flex;flex-direction:column;gap:7px}
+.nova-stars-main>span{font-size:10px;font-weight:700;letter-spacing:.13em;color:#aaa}
+.nova-stars-main>strong{font-size:42px;line-height:1.1;letter-spacing:-1.5px}
+.nova-stars-main>small{font-size:12px;color:#999}
+.nova-stars-progress{height:8px;margin:22px 0 18px;border-radius:99px;background:#3b3b3b;overflow:hidden}
+.nova-stars-progress>span{display:block;width:0;height:100%;border-radius:inherit;background:#8b9cff;transition:width .25s ease}
+.nova-stars-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nova-stars-meta>div,.nova-stars-reset{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #383838;border-radius:10px;background:#202020}
+.nova-stars-meta span,.nova-stars-reset span{font-size:10px;color:#999}
+.nova-stars-meta b,.nova-stars-reset b{font-size:12px;color:#eee}
+.nova-stars-reset{margin-top:12px}
+.nova-stars-note{margin:16px 0!important;font-size:11px!important;color:#aaa!important}
+body[data-theme="light"] .nova-stars-card{background:#fff;color:#222;border-color:#ddd}
+body[data-theme="light"] .nova-stars-main>span,body[data-theme="light"] .nova-stars-main>small,body[data-theme="light"] .nova-stars-meta span,body[data-theme="light"] .nova-stars-reset span,body[data-theme="light"] .nova-stars-note{color:#666!important}
+body[data-theme="light"] .nova-stars-meta>div,body[data-theme="light"] .nova-stars-reset{background:#f7f7f7;border-color:#e2e2e2}
+body[data-theme="light"] .nova-stars-meta b,body[data-theme="light"] .nova-stars-reset b{color:#222}
+body[data-theme="light"] .nova-stars-progress{background:#e6e6e6}
+@media(max-width:520px){.nova-stars-card{padding:17px}.nova-stars-meta{grid-template-columns:1fr}.nova-stars-main>strong{font-size:36px}}

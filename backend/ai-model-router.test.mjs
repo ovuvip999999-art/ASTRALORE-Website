@@ -57,6 +57,27 @@ test("Nova tool-call-only responses are valid", async () => {
   assert.equal(result.choices[0].message.tool_calls[0].function.name, "inspect");
 });
 
+test("Workers AI accepts structured response objects when assistant message content is present", async () => {
+  const assistantText = JSON.stringify({ files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] });
+  const result = await runAstraModel({
+    env: { AI: { run: async () => ({
+      response: { files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] },
+      choices: [{ message: { role: "assistant", content: assistantText } }]
+    }) } },
+    input: { messages }
+  });
+  assert.equal(result.response, assistantText);
+  assert.equal(result.provider, "cloudflare-workers-ai");
+});
+
+test("Workers AI serializes structured response objects when no text choice is supplied", async () => {
+  const result = await runAstraModel({
+    env: { AI: { run: async () => ({ response: { summary: "Ready", files: [] } }) } },
+    input: { messages }
+  });
+  assert.equal(result.response, JSON.stringify({ summary: "Ready", files: [] }));
+});
+
 test("Nova fails closed when endpoint, credential or model is missing", async () => {
   await assert.rejects(runAstraModel({ env: {}, input: { messages } }), error => error.code === "ASTRA_NOVA_NOT_CONFIGURED");
   await assert.rejects(runAstraModel({ env: { ASTRA_NOVA_API_URL: "https://nova.example.test" }, input: { messages } }), error => error.code === "ASTRA_NOVA_CREDENTIAL_MISSING");
@@ -68,9 +89,13 @@ test("legacy and Cloudflare provider selections are rejected rather than used as
     await assert.rejects(runAstraModel({ env: { ASTRA_MODEL_PROVIDER: provider, AI: { run: async () => ({ response: "not allowed" }) } }, input: { messages } }),
       error => error.code === "ASTRA_NOVA_ONLY_PROVIDER_REQUIRED");
   }
-  await assert.rejects(runAstraModel({ env: { ASTRA_NOVA_API_URL: "https://nova.example.test", ASTRA_NOVA_API_KEY: "secret",
-    ASTRA_NOVA_MODEL: "qwen", ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai" }, input: { messages } }),
-    error => error.code === "ASTRA_NOVA_FALLBACK_DISABLED");
+  // Legacy provider-selection flags are ignored; fallback is enabled only by the
+  // explicit, separately credentialed ASTRA_NOVA_FALLBACK_* configuration.
+  const status = getAstraModelProviderStatus({
+    ASTRA_NOVA_API_URL: "https://nova.example.test", ASTRA_NOVA_API_KEY: "secret",
+    ASTRA_NOVA_MODEL: "qwen", ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai"
+  });
+  assert.equal(status.fallbackConfigured, false);
 });
 
 test("Nova task profiles select the correct model", () => {

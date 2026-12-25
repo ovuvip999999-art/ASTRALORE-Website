@@ -12,6 +12,113 @@
   const status = document.getElementById("astraStatus");
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
+  const novaCooldownBanner = document.createElement("div");
+  novaCooldownBanner.className = "nova-cooldown-banner";
+  novaCooldownBanner.hidden = true;
+  novaCooldownBanner.setAttribute("role", "status");
+  novaCooldownBanner.setAttribute("aria-live", "polite");
+  const composerArea = form?.closest(".composer-area");
+  if (composerArea && form) composerArea.insertBefore(novaCooldownBanner, form);
+  let novaCooldownUntil = 0;
+  let novaCooldownTimer = null;
+  function applyNovaCooldown(until) {
+    const parsed = Date.parse(until || "");
+    novaCooldownUntil = Number.isFinite(parsed) ? parsed : 0;
+    if (novaCooldownTimer) clearInterval(novaCooldownTimer);
+    if (!novaCooldownUntil || novaCooldownUntil <= Date.now()) {
+      novaCooldownUntil = 0;
+      novaCooldownBanner.hidden = true;
+      input.disabled = false;
+      const send = form?.querySelector("button[type='submit']");
+      if (send) send.disabled = false;
+      resizeComposer();
+      return;
+    }
+    input.value = "";
+    input.disabled = true;
+    input.placeholder = "Your Stars cooldown is active…";
+    const send = form?.querySelector("button[type='submit']");
+    if (send) send.disabled = true;
+    novaCooldownBanner.hidden = false;
+    const tick = () => {
+      const remaining = Math.max(0, novaCooldownUntil - Date.now());
+      if (!remaining) { applyNovaCooldown(null); refreshNovaCreditStatus(); return; }
+      const hours = Math.floor(remaining / 3600000);
+      const minutes = Math.floor((remaining % 3600000) / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      novaCooldownBanner.textContent = "STARS LIMIT REACHED · YOUR PERSONAL RESET IN " +
+        String(hours).padStart(2,"0") + ":" + String(minutes).padStart(2,"0") + ":" + String(seconds).padStart(2,"0");
+    };
+    tick();
+    novaCooldownTimer = setInterval(tick, 1000);
+  }
+  async function refreshNovaCreditStatus() {
+    if (!signedIn || !API_URL || !window.ASTRASupabase) return;
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) return;
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/credits", {
+        headers: { Accept: "application/json", Authorization: "Bearer " + token }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok) {
+        const credits = payload.credits || payload;
+        applyNovaCooldown(credits.isCoolingDown ? credits.cooldownUntil : null);
+        renderNovaStars(credits);
+      } else {
+        setNovaStarsMessage("Could not load your Stars balance. Please try again.");
+      }
+    } catch {
+      setNovaStarsMessage("Could not connect to the Stars service. Please try again.");
+    }
+  }
+
+  function setNovaStarsMessage(message) {
+    const note = document.getElementById("novaStarsNote");
+    if (note) note.textContent = message;
+  }
+
+  function renderNovaStars(credits) {
+    const ids = {
+      remaining: document.getElementById("novaStarsRemaining"),
+      allowance: document.getElementById("novaStarsAllowance"),
+      plan: document.getElementById("novaStarsPlan"),
+      used: document.getElementById("novaStarsUsed"),
+      limit: document.getElementById("novaStarsLimit"),
+      progress: document.getElementById("novaStarsProgress"),
+      reset: document.getElementById("novaStarsReset"),
+      resetLabel: document.getElementById("novaStarsResetLabel")
+    };
+    if (!ids.remaining) return;
+    const limit = Math.max(0, Number(credits.dailyLimit) || 0);
+    const remaining = Math.max(0, Number(credits.remainingCredits) || 0);
+    const used = Math.max(0, Number(credits.usedCredits) || (limit - remaining));
+    const plan = String(credits.plan || "free").toLowerCase();
+    const format = value => Math.round(value).toLocaleString();
+    ids.remaining.textContent = format(remaining);
+    ids.allowance.textContent = format(limit) + " Stars available per account cycle";
+    ids.plan.textContent = plan === "paid" ? "Paid" : "Free";
+    ids.used.textContent = format(used) + " Stars";
+    ids.limit.textContent = format(limit) + " Stars";
+    if (ids.progress) ids.progress.style.width = (limit ? Math.min(100, used / limit * 100) : 0) + "%";
+    const resetAt = credits.cooldownUntil || credits.resetsAt;
+    if (ids.reset) {
+      const date = resetAt ? new Date(resetAt) : null;
+      ids.reset.textContent = date && Number.isFinite(date.getTime())
+        ? date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not available";
+    }
+    if (ids.resetLabel) ids.resetLabel.textContent = credits.isCoolingDown ? "Cooldown ends" : "Next reset";
+    setNovaStarsMessage(credits.isCoolingDown
+      ? "Your personal Stars cooldown is active. Free accounts cool down for 24 hours; Paid accounts for 10 hours."
+      : "Your account is active. Shared provider capacity is separate and does not reduce your Stars balance.");
+  }
+
+  document.getElementById("novaStarsRefresh")?.addEventListener("click", refreshNovaCreditStatus);
+  document.getElementById("astraSettingsOpen")?.addEventListener("click", () => {
+    window.setTimeout(refreshNovaCreditStatus, 0);
+  });
+  document.querySelector('[data-settings-target="stars"]')?.addEventListener("click", refreshNovaCreditStatus);
 
   const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
   const logsDialog = document.getElementById("astraLogsDialog");
@@ -1011,6 +1118,7 @@
     if (status && !busy) status.textContent = signedIn ? "NOVA · PREVIEW" : "NOVA · SIGN IN REQUIRED";
   }
   setAgentMode();
+  refreshNovaCreditStatus();
   function isNovaWorkspaceTask(message) {
     const value = String(message || "").trim();
     if (!value) return false;
@@ -1018,6 +1126,17 @@
     const changeIntent = /\b(build|create|implement|edit|modify|change|update|fix|debug|repair|refactor|add|remove|delete|replace|migrate|upgrade|scaffold|run|execute|compile|test)\b/i.test(value);
     const explicitProjectBuild = /\b(build|create|scaffold|generate)\b.{0,45}\b(website|web app|application|app|project|repository|codebase)\b/i.test(value);
     return (softwareTarget && changeIntent) || explicitProjectBuild;
+  }
+
+  // Standalone HTML source files do not need a repository build runner.
+  // Generate and validate their source through the static-project lane instead.
+  function isStandaloneHtmlFileRequest(message) {
+    const value = String(message || "").trim();
+    const asksToCreate = /\b(?:create|make|generate|write|build)\b/i.test(value);
+    const asksForHtmlFile = /\b(?:html|htm)\s+(?:file|page|document)\b/i.test(value) ||
+      /\b(?:file|page|document)\s+(?:in|using|with)\s+html\b/i.test(value);
+    const repositoryTask = /\b(?:repository|repo|codebase|workspace|pull request|branch)\b/i.test(value);
+    return asksToCreate && asksForHtmlFile && !repositoryTask;
   }
 
   // The selected agent owns the complete conversation turn. Do not silently
@@ -1046,7 +1165,13 @@
         signal: activeRequestController?.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Nova conversation failed.");
+      if (!response.ok) {
+        const failure = new Error(data.error || "Nova conversation failed.");
+        failure.code = data.code;
+        failure.creditStatus = data.creditStatus;
+        failure.resetsAt = data.resetsAt || data.creditStatus?.cooldownUntil || data.creditStatus?.resetsAt;
+        throw failure;
+      }
       onStage?.("Nova response received", "completed");
       return data;
     }
@@ -1073,7 +1198,11 @@
     });
     if (!response.ok) {
       const failure = await response.json().catch(() => ({}));
-      throw new Error(failure.error || "Nova coding request failed.");
+      const error = new Error(failure.error || "Nova coding request failed.");
+      error.code = failure.code;
+      error.creditStatus = failure.creditStatus;
+      error.resetsAt = failure.resetsAt || failure.creditStatus?.cooldownUntil;
+      throw error;
     }
     let data = null;
     if (response.headers.get("content-type")?.includes("text/event-stream") && response.body?.getReader) {
@@ -1116,7 +1245,11 @@
         } else if (eventName === "result") {
           data = payload;
         } else if (eventName === "error") {
-          throw new Error(payload.error || "Nova coding task failed.");
+          const error = new Error(payload.error || "Nova coding task failed.");
+          error.code = payload.code;
+          error.creditStatus = payload.creditStatus;
+          error.resetsAt = payload.resetsAt || payload.creditStatus?.cooldownUntil;
+          throw error;
         }
       };
       while (true) {
@@ -3764,7 +3897,7 @@
       if (status) status.textContent = "SIGN IN REQUIRED";
       return;
     }
-    if (busy) return;
+    if (busy || (novaCooldownUntil && novaCooldownUntil > Date.now())) return;
     if (!activeAttachment) {
       const fileReference = await resolveStorageBankFileReference(text);
       if (fileReference.matched && fileReference.error) {
@@ -3842,7 +3975,7 @@
     activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
     const workHeading = document.createElement("strong");
-    workHeading.textContent = "ASTRA IS WORKING";
+    workHeading.textContent = "NOVA IS WORKING";
     const workList = document.createElement("ol");
     workList.className = "astra-live-work-steps";
     const workRows = new Map();
@@ -3856,19 +3989,27 @@
         const marker = document.createElement("small");
         row.append(name, marker);
         workList.appendChild(row);
-        entry = { row, marker };
+        entry = { row, marker, name };
         workRows.set(id, entry);
+      } else {
+        entry.name.textContent = label;
       }
       entry.row.dataset.state = state;
       entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      if (chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180) {
+        requestAnimationFrame(() => chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" }));
+      }
       return entry.row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
     activityPanel.append(workHeading, workList);
+    // Keep progress independent from the transient typing bubble so it paints and
+    // updates throughout the request, even while the assistant bubble is replaced.
+    chat.appendChild(activityPanel);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
-    // Detailed activity stays internal; the conversation shows only the compact animated dots.
+    // Tool payload details stay internal; the chat shows real Nova work stages.
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
       addWorkStep("context", "Checking conversation context and available tools", "completed");
@@ -4005,7 +4146,51 @@
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
       const useNova = true; // Single-pipeline invariant: never fall back to the retired ASTRA assistant.
-      if (useNova) {
+      const standaloneHtmlRequest = isStandaloneHtmlFileRequest(message);
+      if (standaloneHtmlRequest) {
+        try {
+          addWorkStep("builder", "Preparing your standalone HTML file", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), "files");
+          addWorkStep("builder", "HTML source generated and structurally validated", "completed");
+          builderHandled = true;
+        } catch (htmlError) {
+          addWorkStep("builder", "HTML file creation could not complete", "failed");
+          throw htmlError;
+        }
+      } else if (!attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+        try {
+          addWorkStep("builder", "Preparing your website project", "active");
+          const previewOnly = /\b(?:preview only|only (?:a )?(?:live )?preview|no (?:files|downloads))\b/i.test(message);
+          const outputMode = isInteractiveWebProjectRequest(message) && !previewOnly ? "both" : classifyCreationOutputMode(message);
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), outputMode);
+          addWorkStep("builder", "Website files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Website Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      } else if (!attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your downloadable files", "active");
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Files ready for download", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
+          throw builderError;
+        }
+      } else if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
+        try {
+          addWorkStep("builder", "Preparing your Node.js software project", "active");
+          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state));
+          addWorkStep("builder", "Project files ready for your review", "completed");
+          builderHandled = true;
+        } catch (builderError) {
+          addWorkStep("builder", "Software Builder could not complete this request", "failed");
+          throw builderError;
+        }
+      } else if (useNova) {
         workHeading.textContent = "NOVA IS WORKING";
         if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
         try {
@@ -4021,40 +4206,6 @@
         } catch (novaError) {
           addWorkStep("nova", "Nova coding task could not complete", "failed");
           throw novaError;
-        }
-      }
-      if (!useNova && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
-        try {
-          addWorkStep("builder", "Preparing your HTML website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
-          addWorkStep("builder", "Website files ready for download", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Website Builder could not complete this request", "failed");
-          throw builderError;
-        }
-      }
-      if (!useNova && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
-          !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
-        try {
-          addWorkStep("builder", "Preparing your downloadable files", "active");
-          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
-          addWorkStep("builder", "Files ready for download", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Local File Creator could not complete this request", "failed");
-          throw builderError;
-        }
-      }
-      if (!useNova && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
-        try {
-          addWorkStep("builder", "Preparing your Node.js software project", "active");
-          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
-          addWorkStep("builder", "Project files ready for your review", "completed");
-          builderHandled = true;
-        } catch (builderError) {
-          addWorkStep("builder", "Software Builder could not complete this request", "failed");
-          throw builderError;
         }
       }
       const plannedChatAction=builderHandled || useNova ? null : await requestChatAgentPlan(message);
@@ -4179,9 +4330,13 @@
         status.setAttribute("aria-label", status.title);
       }
 
-      typing.remove();
+      const completedTimeline = activityPanel;
+      completedTimeline.classList.remove("astra-live-work-panel");
+      completedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-complete");
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
+      typing.remove();
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
+      answerBubble.appendChild(completedTimeline);
       if(data.actionProposal) {
         const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
         data.actionProposal.message=String(message||"").slice(0,8000);
@@ -4267,8 +4422,15 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") {
+        applyNovaCooldown(error.resetsAt || error.creditStatus?.cooldownUntil || error.creditStatus?.resetsAt);
+      }
       if (error?.name === "AbortError") {
         typing.remove();
+        activityPanel.classList.remove("astra-live-work-panel");
+        activityPanel.classList.add("astra-task-timeline", "astra-task-timeline-failed");
+        workHeading.textContent = "NOVA TASK STOPPED";
+        addWorkStep("stopped", "Request cancelled", "failed");
         if (status) status.textContent = "RESPONSE STOPPED";
         return;
       }
@@ -4276,11 +4438,15 @@
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
+      const failedTimeline = activityPanel;
+      failedTimeline.classList.remove("astra-live-work-panel");
+      failedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-failed");
       typing.remove();
       const visibleError = queueAssistantPersisted
         ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
         : (error.message || "Connection interrupted. Please try again.");
       const errorBubble = addMessage(visibleError, "bot");
+      errorBubble.appendChild(failedTimeline);
       errorBubble.dataset.astraLogId = errorLogId;
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
@@ -4288,17 +4454,18 @@
     } finally {
       busy = false;
       activeRequestController = null;
-      input.disabled = false;
+      input.disabled = Boolean(novaCooldownUntil && novaCooldownUntil > Date.now());
 
       if (sendButton) {
-        sendButton.disabled = false;
+        sendButton.disabled = Boolean(novaCooldownUntil && novaCooldownUntil > Date.now());
         sendButton.textContent = "↑";
         sendButton.setAttribute("aria-label", "Send message");
         sendButton.title = "Send message";
       }
-      input.placeholder = "Message ASTRA...";
+      input.placeholder = novaCooldownUntil > Date.now() ? "Your Stars cooldown is active…" : "Message ASTRA...";
       resizeComposer();
-      if (queuedVoiceTranscript) {
+      refreshNovaCreditStatus();
+      if (queuedVoiceTranscript && !(novaCooldownUntil > Date.now())) {
         const nextTranscript = queuedVoiceTranscript;
         queuedVoiceTranscript = "";
         input.value = nextTranscript;
@@ -4430,7 +4597,7 @@
     }
   }
 
-  input.addEventListener("input", resizeComposer);
+  input.addEventListener("input", () => { if (novaCooldownUntil > Date.now()) input.value = ""; resizeComposer(); });
   input.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
@@ -4461,6 +4628,7 @@
 
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (novaCooldownUntil > Date.now()) return;
     if (busy) {
       activeRequestController?.abort();
       return;
