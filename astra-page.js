@@ -1145,7 +1145,11 @@
     });
     if (!response.ok) {
       const failure = await response.json().catch(() => ({}));
-      throw new Error(failure.error || "Nova coding request failed.");
+      const error = new Error(failure.error || "Nova coding request failed.");
+      error.code = failure.code;
+      error.creditStatus = failure.creditStatus;
+      error.resetsAt = failure.resetsAt || failure.creditStatus?.cooldownUntil;
+      throw error;
     }
     let data = null;
     if (response.headers.get("content-type")?.includes("text/event-stream") && response.body?.getReader) {
@@ -1188,7 +1192,11 @@
         } else if (eventName === "result") {
           data = payload;
         } else if (eventName === "error") {
-          throw new Error(payload.error || "Nova coding task failed.");
+          const error = new Error(payload.error || "Nova coding task failed.");
+          error.code = payload.code;
+          error.creditStatus = payload.creditStatus;
+          error.resetsAt = payload.resetsAt || payload.creditStatus?.cooldownUntil;
+          throw error;
         }
       };
       while (true) {
