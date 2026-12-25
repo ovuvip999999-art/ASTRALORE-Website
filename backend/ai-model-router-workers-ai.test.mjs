@@ -112,3 +112,32 @@ test("Nova reports a clear shared-capacity error when Workers AI is exhausted", 
     error => error.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" && error.status === 429
   );
 });
+
+
+test("Nova falls back to a separately configured provider when Workers AI shared capacity is exhausted", async () => {
+  resetAstraProviderCircuits();
+  let fallbackCalled = false;
+  const env = {
+    ASTRA_MODEL_PROVIDER: "nova-v2",
+    AI: { async run() { const error = new Error("daily capacity exhausted"); error.status = 429; throw error; } },
+    ASTRA_NOVA_FALLBACK_API_URL: "https://fallback.example/v1/chat/completions",
+    ASTRA_NOVA_FALLBACK_API_KEY: "fallback-test-key",
+    ASTRA_NOVA_FALLBACK_MODEL: "fallback-model"
+  };
+  const result = await runAstraModel({
+    env,
+    input: { messages: [{ role: "user", content: "Hello Nova" }] },
+    fetchImpl: async (url, init) => {
+      fallbackCalled = true;
+      assert.equal(url, env.ASTRA_NOVA_FALLBACK_API_URL);
+      assert.equal(init.headers.Authorization, "Bearer fallback-test-key");
+      return new Response(JSON.stringify({
+        choices: [{ message: { role: "assistant", content: "Fallback response works." } }]
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+  });
+  assert.equal(fallbackCalled, true);
+  assert.equal(result.response, "Fallback response works.");
+  assert.equal(result.provider, "nova-fallback");
+  assert.equal(result.fallbackFrom, "cloudflare-workers-ai");
+});
