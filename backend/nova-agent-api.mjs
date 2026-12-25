@@ -500,6 +500,11 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     return null;
   } catch (error) {
     const status = Number.isInteger(error?.status) ? error.status : 503;
-    return json({ error: status === 503 ? String(error?.message || "Nova is temporarily unavailable.").slice(0, 420) : error.message }, status);
+    return json({
+      error: String(error?.message || "Nova is temporarily unavailable.").slice(0, 420),
+      ...(error?.code ? { code: error.code } : {}),
+      ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
+      ...(error?.resetsAt ? { resetsAt: error.resetsAt } : {})
+    }, status);
   }
 }
