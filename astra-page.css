@@ -5327,3 +5327,25 @@ body[data-theme="light"] .nova-cooldown-banner {
   background: #fff8e9;
   border-color: #f0d39c;
 }
+
+
+/* Nova Stars account allowance in Settings */
+.nova-stars-card{margin-top:24px;padding:24px;border:1px solid #393939;border-radius:16px;background:linear-gradient(145deg,#222 0%,#191919 100%);color:#eee}
+.nova-stars-main{display:flex;flex-direction:column;gap:7px}
+.nova-stars-main>span{font-size:10px;font-weight:700;letter-spacing:.13em;color:#aaa}
+.nova-stars-main>strong{font-size:42px;line-height:1.1;letter-spacing:-1.5px}
+.nova-stars-main>small{font-size:12px;color:#999}
+.nova-stars-progress{height:8px;margin:22px 0 18px;border-radius:99px;background:#3b3b3b;overflow:hidden}
+.nova-stars-progress>span{display:block;width:0;height:100%;border-radius:inherit;background:#8b9cff;transition:width .25s ease}
+.nova-stars-meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.nova-stars-meta>div,.nova-stars-reset{display:flex;flex-direction:column;gap:6px;padding:12px;border:1px solid #383838;border-radius:10px;background:#202020}
+.nova-stars-meta span,.nova-stars-reset span{font-size:10px;color:#999}
+.nova-stars-meta b,.nova-stars-reset b{font-size:12px;color:#eee}
+.nova-stars-reset{margin-top:12px}
+.nova-stars-note{margin:16px 0!important;font-size:11px!important;color:#aaa!important}
+body[data-theme="light"] .nova-stars-card{background:#fff;color:#222;border-color:#ddd}
+body[data-theme="light"] .nova-stars-main>span,body[data-theme="light"] .nova-stars-main>small,body[data-theme="light"] .nova-stars-meta span,body[data-theme="light"] .nova-stars-reset span,body[data-theme="light"] .nova-stars-note{color:#666!important}
+body[data-theme="light"] .nova-stars-meta>div,body[data-theme="light"] .nova-stars-reset{background:#f7f7f7;border-color:#e2e2e2}
+body[data-theme="light"] .nova-stars-meta b,body[data-theme="light"] .nova-stars-reset b{color:#222}
+body[data-theme="light"] .nova-stars-progress{background:#e6e6e6}
+@media(max-width:520px){.nova-stars-card{padding:17px}.nova-stars-meta{grid-template-columns:1fr}.nova-stars-main>strong{font-size:36px}}
