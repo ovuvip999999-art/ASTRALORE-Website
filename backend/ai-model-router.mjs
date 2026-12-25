@@ -266,7 +266,21 @@ function readNovaFallbackEndpoints(env) {
   return endpoints;
 }
 function hasConfiguredNovaFallback(env) {
-  return Boolean(readNovaFallbackEndpoints(env).length);
+  const slots = [{
+    url: env?.ASTRA_NOVA_FALLBACK_API_URL,
+    apiKey: env?.ASTRA_NOVA_FALLBACK_API_KEY,
+    model: env?.ASTRA_NOVA_FALLBACK_MODEL
+  }];
+  for (let index = 1; index <= 3; index += 1) {
+    const suffix = String(index);
+    slots.push({
+      url: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_URL`],
+      apiKey: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_KEY`],
+      model: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_MODEL`]
+    });
+  }
+  return slots.some(slot => Boolean(String(slot.url || "").trim() &&
+    typeof slot.apiKey === "string" && slot.apiKey.trim() && String(slot.model || "").trim()));
 }
 
 export async function runAstraModel(args = {}) {
