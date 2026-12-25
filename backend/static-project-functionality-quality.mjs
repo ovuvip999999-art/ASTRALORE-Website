@@ -155,18 +155,18 @@ export function auditStaticProjectFunctionality(files, request = "") {
 
 
   // Catch high-impact interaction defects that can pass superficial feature-name checks.
-  const tbodyWithControls = /<tbody\\b[^>]*>[\\s\\S]*?<(?:form|input|select|textarea)\\b[\\s\\S]*?<\\/tbody\\s*>/i.test(html);
-  const clearsRenderedContainer = /\\.innerHTML\\s*=\\s*(['"])\\s*\\1/i.test(js);
+  const tbodyWithControls = /<tbody\b[^>]*>[\s\S]*?<(?:form|input|select|textarea)\b[\s\S]*?<\/tbody\s*>/i.test(html);
+  const clearsRenderedContainer = /\.innerHTML\s*=\s*(['"])\s*\1/i.test(js);
   check("form-controls-survive-render", "Rendered table containers do not own forms or controls that a render pass can erase",
     !(tbodyWithControls && clearsRenderedContainer));
 
-  const recursiveClickHandler = /\\b([A-Za-z_$][\\w$]*)\\s*\\.\\s*addEventListener\\s*\\(\\s*['"]click['"]\\s*,\\s*(?:function\\s*\\([^)]*\\)|(?:\\([^)]*\\)|[A-Za-z_$][\\w$]*)\\s*=>)\\s*\\{[\\s\\S]{0,700}?\\b\\1\\s*\\.\\s*click\\s*\\(/i.test(js);
+  const recursiveClickHandler = /\b([A-Za-z_$][\w$]*)\s*\.\s*addEventListener\s*\(\s*['"]click['"]\s*,\s*(?:function\s*\([^)]*\)|(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>)\s*\{[\s\S]{0,700}?\b\1\s*\.\s*click\s*\(/i.test(js);
   check("no-recursive-click-handlers", "Click handlers do not recursively invoke the same button", !recursiveClickHandler);
 
-  const unsafeIndexRemoval = /\\b([A-Za-z_$][\\w$]*)\\s*\\.\\s*splice\\s*\\(\\s*\\1\\s*\\.\\s*indexOf\\s*\\(/i.test(js);
+  const unsafeIndexRemoval = /\b([A-Za-z_$][\w$]*)\s*\.\s*splice\s*\(\s*\1\s*\.\s*indexOf\s*\(/i.test(js);
   check("safe-delete-index", "Delete operations do not pass an unchecked indexOf result to splice", !unsafeIndexRemoval);
 
-  const actionLinks = [...html.matchAll(/<a\\b([^>]*\\bdata-action\\s*=\\s*["']([^"']+)["'][^>]*)>/gi)];
+  const actionLinks = [...html.matchAll(/<a\b([^>]*\bdata-action\s*=\s*["']([^"']+)["'][^>]*)>/gi)];
   const unhandledActions = actionLinks.map(match => match[2]).filter(action =>
     !js.includes(action) || !/(?:addEventListener|onclick|closest|matches|dataset|getAttribute)/i.test(js)
   );
