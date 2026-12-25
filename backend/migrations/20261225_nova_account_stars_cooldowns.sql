@@ -29,6 +29,12 @@ begin
     set plan_tier = excluded.plan_tier, daily_limit = excluded.daily_limit,
         updated_at = clock_timestamp()
   returning * into v_row;
+  if v_row.cooldown_until is not null and v_row.cooldown_until <= v_now then
+    update private.astra_nova_credit_daily
+       set used_credits = 0, cooldown_until = null, updated_at = v_now
+     where user_id = v_user and quota_date = v_today
+     returning * into v_row;
+  end if;
   select max(d.cooldown_until) into v_cooldown
     from private.astra_nova_credit_daily d
    where d.user_id = v_user and d.cooldown_until > v_now;
@@ -100,6 +106,12 @@ begin
     set plan_tier = excluded.plan_tier, daily_limit = excluded.daily_limit,
         updated_at = clock_timestamp()
   returning * into v_row;
+  if v_row.cooldown_until is not null and v_row.cooldown_until <= v_now then
+    update private.astra_nova_credit_daily
+       set used_credits = 0, cooldown_until = null, updated_at = v_now
+     where user_id = v_user and quota_date = v_today
+     returning * into v_row;
+  end if;
   if v_row.used_credits + v_row.reserved_credits + p_credits > v_row.daily_limit then
     v_cooldown := v_now + case when v_plan = 'paid' then interval '10 hours' else interval '24 hours' end;
     update private.astra_nova_credit_daily
