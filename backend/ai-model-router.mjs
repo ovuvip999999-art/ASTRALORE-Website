@@ -224,22 +224,63 @@ async function callWorkersAiBinding(endpoint, input, model) {
   };
 }
 
-function readNovaFallbackEndpoint(env) {
-  const url = String(env?.ASTRA_NOVA_FALLBACK_API_URL || "").trim();
-  const apiKey = env?.ASTRA_NOVA_FALLBACK_API_KEY;
-  const model = String(env?.ASTRA_NOVA_FALLBACK_MODEL || "").trim();
-  if (!url && !apiKey && !model) return null;
-  if (!url || typeof apiKey !== "string" || !apiKey.trim() || !model) {
-    const error = new Error("Nova's configured fallback provider is incomplete.");
-    error.code = "ASTRA_NOVA_FALLBACK_INCOMPLETE"; error.status = 503; throw error;
+function readNovaFallbackEndpoints(env) {
+  const slots = [{
+    suffix: "",
+    url: env?.ASTRA_NOVA_FALLBACK_API_URL,
+    apiKey: env?.ASTRA_NOVA_FALLBACK_API_KEY,
+    model: env?.ASTRA_NOVA_FALLBACK_MODEL
+  }];
+  for (let index = 1; index <= 3; index += 1) {
+    const suffix = String(index);
+    slots.push({
+      suffix,
+      url: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_URL`],
+      apiKey: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_KEY`],
+      model: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_MODEL`]
+    });
   }
-  let parsed;
-  try { parsed = new URL(url); } catch {}
-  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) {
-    const error = new Error("Nova's fallback endpoint must be a valid HTTPS URL.");
-    error.code = "ASTRA_NOVA_FALLBACK_INVALID"; error.status = 500; throw error;
+  const endpoints = [];
+  for (const slot of slots) {
+    const url = String(slot.url || "").trim();
+    const apiKey = slot.apiKey;
+    const model = String(slot.model || "").trim();
+    if (!url && !apiKey && !model) continue;
+    if (!url || typeof apiKey !== "string" || !apiKey.trim() || !model) {
+      const error = new Error("Nova's configured fallback provider is incomplete.");
+      error.code = "ASTRA_NOVA_FALLBACK_INCOMPLETE"; error.status = 503; throw error;
+    }
+    let parsed;
+    try { parsed = new URL(url); } catch {}
+    if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password) {
+      const error = new Error("Nova's fallback endpoint must be a valid HTTPS URL.");
+      error.code = "ASTRA_NOVA_FALLBACK_INVALID"; error.status = 500; throw error;
+    }
+    endpoints.push({
+      url: parsed.toString(),
+      apiKey: apiKey.trim(),
+      provider: slot.suffix ? `nova-fallback-${slot.suffix}` : "nova-fallback",
+      model
+    });
   }
-  return { url: parsed.toString(), apiKey: apiKey.trim(), provider: "nova-fallback" , model };
+  return endpoints;
+}
+function hasConfiguredNovaFallback(env) {
+  const slots = [{
+    url: env?.ASTRA_NOVA_FALLBACK_API_URL,
+    apiKey: env?.ASTRA_NOVA_FALLBACK_API_KEY,
+    model: env?.ASTRA_NOVA_FALLBACK_MODEL
+  }];
+  for (let index = 1; index <= 3; index += 1) {
+    const suffix = String(index);
+    slots.push({
+      url: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_URL`],
+      apiKey: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_API_KEY`],
+      model: env?.[`ASTRA_NOVA_FALLBACK_${suffix}_MODEL`]
+    });
+  }
+  return slots.some(slot => Boolean(String(slot.url || "").trim() &&
+    typeof slot.apiKey === "string" && slot.apiKey.trim() && String(slot.model || "").trim()));
 }
 
 export async function runAstraModel(args = {}) {
@@ -261,7 +302,7 @@ export async function runAstraModel(args = {}) {
     return result;
   } catch (primaryError) {
     recordProviderFailure(provider, primaryError);
-    const fallback = readNovaFallbackEndpoint(env);
+    const fallbacks = readNovaFallbackEndpoints(env);
     // Emit safe operational metadata only. Never log prompts, response bodies,
     // endpoint URLs, account identifiers, or provider credentials.
     console.warn("[nova-inference]", JSON.stringify({
@@ -269,28 +310,34 @@ export async function runAstraModel(args = {}) {
       provider,
       code: primaryError?.code || "PRIMARY_PROVIDER_FAILED",
       status: Number(primaryError?.status || 0) || null,
-      fallbackConfigured: Boolean(fallback)
+      fallbackConfigured: Boolean(fallbacks.length),
+      fallbackCount: fallbacks.length
     }));
-    if (!fallback || primaryError?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") throw primaryError;
-    try {
-      const fallbackResult = await callNovaEndpoint(
-        fallback, args.input || {}, fallback.model,
-        args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS
-      );
-      recordProviderSuccess(fallback.provider);
-      return { ...fallbackResult, provider: fallback.provider, fallbackFrom: provider };
-    } catch (fallbackError) {
-      recordProviderFailure(fallback.provider, fallbackError);
-      fallbackError.primaryProviderError = primaryError?.code || "PRIMARY_PROVIDER_FAILED";
-      console.error("[nova-inference]", JSON.stringify({
-        event: "fallback_provider_failed",
-        provider: fallback.provider,
-        code: fallbackError?.code || "FALLBACK_PROVIDER_FAILED",
-        status: Number(fallbackError?.status || 0) || null,
-        primaryCode: primaryError?.code || "PRIMARY_PROVIDER_FAILED"
-      }));
-      throw fallbackError;
+    if (!fallbacks.length || primaryError?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") throw primaryError;
+    let lastFallbackError = null;
+    for (const fallback of fallbacks) {
+      if (providerCircuitOpen(fallback.provider)) continue;
+      try {
+        const fallbackResult = await callNovaEndpoint(
+          fallback, args.input || {}, fallback.model,
+          args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS
+        );
+        recordProviderSuccess(fallback.provider);
+        return { ...fallbackResult, provider: fallback.provider, fallbackFrom: provider };
+      } catch (fallbackError) {
+        recordProviderFailure(fallback.provider, fallbackError);
+        fallbackError.primaryProviderError = primaryError?.code || "PRIMARY_PROVIDER_FAILED";
+        lastFallbackError = fallbackError;
+        console.error("[nova-inference]", JSON.stringify({
+          event: "fallback_provider_failed",
+          provider: fallback.provider,
+          code: fallbackError?.code || "FALLBACK_PROVIDER_FAILED",
+          status: Number(fallbackError?.status || 0) || null,
+          primaryCode: primaryError?.code || "PRIMARY_PROVIDER_FAILED"
+        }));
+      }
     }
+    throw lastFallbackError || primaryError;
   }
 }
 export function runAstraModelCall(env, _model, input, options = {}) {
@@ -323,9 +370,9 @@ export function getAstraModelProviderStatus(env, now = Date.now()) {
     inferenceProvider: workersAi ? "cloudflare-workers-ai" : configured ? "openai-compatible" : "unconfigured",
     inferenceModel: model || null,
     novaV2Circuit: { state: remaining > 0 ? "open" : "closed", cooldownSeconds: Math.ceil(remaining / 1000) },
-    fallbackProvider: env?.ASTRA_NOVA_FALLBACK_API_URL ? "configured-openai-compatible" : null,
+    fallbackProvider: hasConfiguredNovaFallback(env) ? "configured-provider-pool" : null,
     providerMode: configured && credential && model ? (workersAi ? "workers-ai-binding" : "nova-only") : "nova-only-unconfigured",
-    fallbackConfigured: Boolean(env?.ASTRA_NOVA_FALLBACK_API_URL && env?.ASTRA_NOVA_FALLBACK_API_KEY && env?.ASTRA_NOVA_FALLBACK_MODEL),
+    fallbackConfigured: hasConfiguredNovaFallback(env),
     modelRouting: {
       fastConfigured: Boolean(env?.ASTRA_NOVA_MODEL_FAST),
       reasoningConfigured: Boolean(env?.ASTRA_NOVA_MODEL_REASONING),
