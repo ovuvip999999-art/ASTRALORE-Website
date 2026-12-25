@@ -89,9 +89,13 @@ test("legacy and Cloudflare provider selections are rejected rather than used as
     await assert.rejects(runAstraModel({ env: { ASTRA_MODEL_PROVIDER: provider, AI: { run: async () => ({ response: "not allowed" }) } }, input: { messages } }),
       error => error.code === "ASTRA_NOVA_ONLY_PROVIDER_REQUIRED");
   }
-  await assert.rejects(runAstraModel({ env: { ASTRA_NOVA_API_URL: "https://nova.example.test", ASTRA_NOVA_API_KEY: "secret",
-    ASTRA_NOVA_MODEL: "qwen", ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai" }, input: { messages } }),
-    error => error.code === "ASTRA_NOVA_FALLBACK_DISABLED");
+  // Legacy provider-selection flags are ignored; fallback is enabled only by the
+  // explicit, separately credentialed ASTRA_NOVA_FALLBACK_* configuration.
+  const status = getAstraModelProviderStatus({
+    ASTRA_NOVA_API_URL: "https://nova.example.test", ASTRA_NOVA_API_KEY: "secret",
+    ASTRA_NOVA_MODEL: "qwen", ASTRA_MODEL_FALLBACK_PROVIDER: "cloudflare-workers-ai"
+  });
+  assert.equal(status.fallbackConfigured, false);
 });
 
 test("Nova task profiles select the correct model", () => {
