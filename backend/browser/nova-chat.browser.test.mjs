@@ -10,10 +10,10 @@ const TOKEN = "nova-browser-test-token";
 const USER_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const WORKSPACE_ID = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-function fixtureHtml() {
+function fixtureHtml(token = TOKEN, userId = USER_ID) {
   return `<!doctype html><html><head><meta charset="utf-8"><link rel="stylesheet" href="/astra-page.css"></head>
 <body data-authenticated="true">
-<form id="astraForm"><textarea id="astraInput" aria-label="Message Nova"></textarea><button type="submit">Send</button></form>
+<div class="composer-area"><form id="astraForm"><textarea id="astraInput" aria-label="Message Nova"></textarea><button type="submit">Send</button></form></div>
 <div id="astraChat" aria-live="polite"><section id="astraWelcome"></section><div id="astraSuggestions"></div></div>
 <div id="astraStatus" role="status"></div><input id="astraArchiveSearch"><div id="astraArchiveList"></div>
 <script>
@@ -33,7 +33,7 @@ window.ASTRASupabase = { auth: {
  async getUser() { return { data: { user: { id: "__USER_ID__" } }, error: null }; }
 } };
 </script>
-<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", TOKEN).replace("__USER_ID__", USER_ID);
+<script src="/astra-project-preview-runtime.js"></script><script src="/astra-page.js"></script></body></html>`.replace("__TOKEN__", token).replace("__USER_ID__", userId);
 }
 
 async function startFixtureServer() {
@@ -41,7 +41,7 @@ async function startFixtureServer() {
     const pathname = new URL(request.url, "http://localhost").pathname;
     if (pathname === "/") {
       response.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
-      response.end(fixtureHtml());
+      const url = new URL(request.url, "http://localhost");\n      response.end(fixtureHtml(url.searchParams.get("token") || TOKEN, url.searchParams.get("user") || USER_ID));
       return;
     }
     if (["/astra-page.js", "/astra-page.css", "/astra-project-preview-runtime.js", "/astra-queue-client.mjs"].includes(pathname)) {
@@ -327,6 +327,47 @@ test("Nova-selected standalone source files use the artifact pipeline instead of
     assert.deepEqual(calls, ["/agent/create-artifact"]);
     assert.equal(await page.locator(".astra-task-timeline").count(), 1);
     assert.match(await page.locator(".astra-task-timeline").innerText(), /Files ready for download/);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
+
+test("Nova Stars cooldown locks only the account whose authenticated status reports an active cooldown", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const until = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+  try {
+    const accountA = await browser.newPage();
+    const accountB = await browser.newPage();
+    for (const [page, token] of [[accountA, "account-a-token"], [accountB, "account-b-token"]]) {
+      await page.route("https://worker.example/**", async route => {
+        const request = route.request();
+        if (request.method() === "OPTIONS") {
+          await route.fulfill({ status: 204, headers: corsHeaders() });
+          return;
+        }
+        const path = new URL(request.url()).pathname;
+        if (path === "/agent/nova/credits") {
+          const isAccountA = request.headers()["authorization"] === "Bearer account-a-token";
+          await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json",
+            body: JSON.stringify({ ok: true, credits: { isCoolingDown: isAccountA, cooldownUntil: isAccountA ? until : null } }) });
+          return;
+        }
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true }) });
+      });
+      const user = token === "account-a-token" ? "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" : "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+      await page.goto(fixture.url + "/?token=" + token + "&user=" + user);
+    }
+    await accountA.locator(".nova-cooldown-banner").waitFor({ state: "visible", timeout: 10000 });
+    await accountB.waitForFunction(() => document.querySelector("#astraInput")?.disabled === false, null, { timeout: 10000 });
+    assert.equal(await accountA.locator("#astraInput").isDisabled(), true);
+    assert.equal(await accountA.locator("#astraForm button[type='submit']").isDisabled(), true);
+    assert.match(await accountA.locator(".nova-cooldown-banner").innerText(), /PERSONAL RESET IN/);
+    assert.equal(await accountB.locator("#astraInput").isDisabled(), false);
+    assert.equal(await accountB.locator("#astraForm button[type='submit']").isDisabled(), false);
+    assert.equal(await accountB.locator(".nova-cooldown-banner").isHidden(), true);
   } finally {
     await browser.close();
     await fixture.close();
