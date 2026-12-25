@@ -213,3 +213,38 @@ test("Nova rejects partially configured fallback slots before making provider re
     error => error.code === "ASTRA_NOVA_FALLBACK_INCOMPLETE"
   );
 });
+
+
+test("TryFlama OpenAI-compatible endpoint works as Nova's configured fallback", async () => {
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  const calls = [];
+  try {
+    const env = {
+      AI: { async run() { const error = new Error("primary provider unavailable"); error.status = 503; throw error; } },
+      ASTRA_NOVA_FALLBACK_1_API_URL: "https://ai.tryflama.com/v1/chat/completions",
+      ASTRA_NOVA_FALLBACK_1_API_KEY: "tf_sk_test_secret",
+      ASTRA_NOVA_FALLBACK_1_MODEL: "deepseek-v4.1-flash-1017"
+    };
+    const result = await runAstraModel({
+      env,
+      input: { messages, stream: false },
+      fetchImpl: async (url, options) => {
+        calls.push({ url, authorization: options.headers.Authorization, body: JSON.parse(options.body) });
+        return new Response(JSON.stringify({
+          model: "deepseek-v4.1-flash-1017",
+          choices: [{ message: { role: "assistant", content: "TryFlama fallback works." } }]
+        }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+    });
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].url, "https://ai.tryflama.com/v1/chat/completions");
+    assert.equal(calls[0].authorization, "Bearer tf_sk_test_secret");
+    assert.equal(calls[0].body.model, "deepseek-v4.1-flash-1017");
+    assert.equal(result.provider, "nova-fallback-1");
+    assert.equal(result.fallbackFrom, "cloudflare-workers-ai");
+    assert.equal(result.response, "TryFlama fallback works.");
+  } finally {
+    console.warn = originalWarn;
+  }
+});
