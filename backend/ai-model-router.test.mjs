@@ -138,3 +138,31 @@ test("Nova model calls use the Nova endpoint even when old model identifiers are
   assert.equal(body.model, "qwen-coder");
   assert.equal(body.model.includes("@cf/"), false);
 });
+
+
+test("Workers AI does not mislabel generic model limits as shared account capacity", async () => {
+  resetAstraProviderCircuits();
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args.join(" "));
+  try {
+    const env = {
+      AI: { async run() {
+        const error = new Error("Requested max_tokens exceeds this model's output limit.");
+        error.status = 400;
+        error.code = "invalid_request";
+        throw error;
+      } }
+    };
+    await assert.rejects(
+      () => runAstraModel({ env, input: { messages } }),
+      error => error.code === "NOVA_WORKERS_AI_INFERENCE_FAILED" && error.providerStatus === 400
+    );
+    assert.equal(warnings.length, 1);
+    assert.match(warnings[0], /primary_provider_failed/);
+    assert.match(warnings[0], /fallbackConfigured/);
+    assert.equal(warnings[0].includes("Requested max_tokens"), false);
+  } finally {
+    console.warn = originalWarn;
+  }
+});

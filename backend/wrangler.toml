@@ -45,3 +45,12 @@ crons = ["*/1 * * * *"]
 binding = "NOVA_DB"
 database_name = "astra-nova-acs011-preview"
 database_id = "0be76c13-3e14-45a1-a964-e01f47223646"
+
+# Preview-only request logs and traces for diagnosing inference provider failures.
+[env.preview.observability]
+enabled = true
+head_sampling_rate = 1
+
+[env.preview.observability.traces]
+enabled = true
+head_sampling_rate = 1
