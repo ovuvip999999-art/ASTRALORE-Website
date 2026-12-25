@@ -166,3 +166,50 @@ test("Workers AI does not mislabel generic model limits as shared account capaci
     console.warn = originalWarn;
   }
 });
+
+
+test("Nova tries independent fallback providers in order until one succeeds", async () => {
+  const originalWarn = console.warn;
+  const originalError = console.error;
+  console.warn = () => {};
+  console.error = () => {};
+  const calls = [];
+  try {
+    const env = {
+      AI: { async run() { const error = new Error("shared capacity"); error.status = 429; throw error; } },
+      ASTRA_NOVA_FALLBACK_1_API_URL: "https://fallback-one.example.test/v1/chat/completions",
+      ASTRA_NOVA_FALLBACK_1_API_KEY: "secret-one",
+      ASTRA_NOVA_FALLBACK_1_MODEL: "model-one",
+      ASTRA_NOVA_FALLBACK_2_API_URL: "https://fallback-two.example.test/v1/chat/completions",
+      ASTRA_NOVA_FALLBACK_2_API_KEY: "secret-two",
+      ASTRA_NOVA_FALLBACK_2_MODEL: "model-two"
+    };
+    const result = await runAstraModel({ env, input: { messages }, fetchImpl: async (url, options) => {
+      calls.push({ url, authorization: options.headers.Authorization });
+      if (url.includes("fallback-one")) return new Response("unavailable", { status: 503 });
+      return response("recovered through provider two");
+    }});
+    assert.deepEqual(calls, [
+      { url: "https://fallback-one.example.test/v1/chat/completions", authorization: "Bearer secret-one" },
+      { url: "https://fallback-two.example.test/v1/chat/completions", authorization: "Bearer secret-two" }
+    ]);
+    assert.equal(result.provider, "nova-fallback-2");
+    assert.equal(result.fallbackFrom, "cloudflare-workers-ai");
+    assert.equal(result.response, "recovered through provider two");
+  } finally {
+    console.warn = originalWarn;
+    console.error = originalError;
+  }
+});
+
+test("Nova rejects partially configured fallback slots before making provider requests", async () => {
+  const env = {
+    AI: { async run() { const error = new Error("shared capacity"); error.status = 429; throw error; } },
+    ASTRA_NOVA_FALLBACK_1_API_URL: "https://fallback-one.example.test/v1/chat/completions",
+    ASTRA_NOVA_FALLBACK_1_MODEL: "model-one"
+  };
+  await assert.rejects(
+    () => runAstraModel({ env, input: { messages }, fetchImpl: async () => { throw new Error("must not call"); } }),
+    error => error.code === "ASTRA_NOVA_FALLBACK_INCOMPLETE"
+  );
+});
