@@ -1065,6 +1065,7 @@
     if (status && !busy) status.textContent = signedIn ? "NOVA · PREVIEW" : "NOVA · SIGN IN REQUIRED";
   }
   setAgentMode();
+  refreshNovaCreditStatus();
   function isNovaWorkspaceTask(message) {
     const value = String(message || "").trim();
     if (!value) return false;
@@ -4573,8 +4574,6 @@
     }
     send(input.value);
   });
-
-  refreshNovaCreditStatus();
 
   if (suggestions) {
     suggestions.addEventListener("click", event => {
