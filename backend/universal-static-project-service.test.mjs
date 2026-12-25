@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
 import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
+import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 
 test("creates a statically validated project without connected apps or external tools", async () => {
   let offeredTools = null;
@@ -507,4 +508,25 @@ test("functionality quality gate accepts guarded deletes and forms outside rende
   assert.equal(review.checks.find(item => item.id === "form-controls-survive-render")?.passed, true);
   assert.equal(review.checks.find(item => item.id === "no-recursive-click-handlers")?.passed, true);
   assert.equal(review.checks.find(item => item.id === "safe-delete-index")?.passed, true);
+});
+
+
+test("design quality audit rejects placeholder image assets and resolves nested stylesheet paths", () => {
+  const files = [
+    { path: "styles.css", content: ":root { --ink:#18202c; --paper:#f4f1eb; --space:1rem; } body { display:grid; color:var(--ink); font-family:Arial,sans-serif; line-height:1.6; background-image:url('https://example.com/pattern.png'); } main { border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } @media(max-width:700px){main{display:flex;}}" },
+    { path: "pages/index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="../styles.css"></head><body><main><h1>Dashboard</h1></main></body></html>' }
+  ];
+  const review = auditStaticProjectDesign(files);
+  assert.equal(review.ok, false);
+  assert.equal(review.checks.find(item => item.label === "usable non-placeholder visual assets")?.passed, false);
+  assert.deepEqual(review.checks.filter(item => item.label === "design tokens" || item.label === "layout system").map(item => item.passed), [true,true]);
+});
+
+test("design quality audit accepts a polished local stylesheet linked from a nested entry", () => {
+  const files = [
+    { path: "styles.css", content: ":root { --ink:#18202c; --paper:#f4f1eb; --space:1rem; } body { display:grid; color:var(--ink); font-family:Arial,sans-serif; line-height:1.6; background:linear-gradient(135deg,#f4f1eb,#e8edf0); } main { border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } @media(max-width:700px){main{display:flex;}}" },
+    { path: "pages/index.html", content: '<!doctype html><html><head><link rel="stylesheet" href="../styles.css"></head><body><main><h1>Dashboard</h1></main></body></html>' }
+  ];
+  const review = auditStaticProjectDesign(files);
+  assert.equal(review.ok, true, review.feedback);
 });
