@@ -235,6 +235,10 @@ test("retries a malformed targeted JavaScript repair and preserves current sourc
   assert.match(repairRequests[0], /STATIC GATE ACCEPTANCE REQUIREMENTS/);
   assert.match(repairRequests[0], /findIndex/);
   assert.match(repairRequests[0], /derive a named total\/count from the live collection/);
+  assert.match(repairRequests[0], /addEventListener\('input'/);
+  assert.match(repairRequests[0], /Do not merely call filter and discard its result/);
+  assert.match(repairRequests[0], /draw data-derived bars\/points\/labels/);
+  assert.match(repairRequests[0], /redraw after mutations/);
   assert.equal(result.artifact.files.find(file => file.path === "app.js").content, goodJs);
 });
 
