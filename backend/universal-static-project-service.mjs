@@ -292,7 +292,7 @@ function buildFullProjectRepairFileRequest(userRequest, existingFiles, review, t
   const failures = (review?.checks || []).filter(item => !item.passed)
     .map(item => item.id + ": " + item.label).join("\n");
   const descriptions = {
-    "index.html": "Return a complete semantic HTML page. Link styles.css and app.js using local relative paths. Include every DOM id needed by the requested interactions and accessible labels for all form controls. Do not embed CSS or JavaScript.",
+    "index.html": "Return a complete semantic HTML page. Link styles.css and app.js using local relative paths. Inspect the supplied generated app.js and include an HTML element with the exact id for EVERY static getElementById/querySelector selector it uses, including search/filter controls. Preserve the app.js IDs exactly; do not invent alternate names. Include accessible labels for all form controls. Do not embed CSS or JavaScript.",
     "styles.css": "Return a complete responsive stylesheet for the provided HTML. Style all visible sections, forms, controls, lists, chart surface, empty states, and mobile layout. CSS only; no HTML or JavaScript.",
     "app.js": "Return a complete local JavaScript implementation for the provided HTML. Use addEventListener (no inline handlers), one canonical mutable collection, working Add/Edit/Delete, input-event Search/filter, totals and averages derived from the live collection, and a chart drawn from live data that redraws after every mutation. Guard DOM lookups and handle empty/invalid input. JavaScript only."
   };
@@ -537,7 +537,9 @@ export async function createStaticProjectArtifact({
                     // Generate each required file independently. A single large
                     // JSON manifest was being truncated/ignored by some inference
                     // providers, leaving ASTRA with only the original HTML file.
-                    const targetPaths = ["index.html", "styles.css", "app.js"];
+                    // Generate dependencies before HTML so the final markup can be reconciled
+                    // against the exact selectors used by the generated JavaScript.
+                    const targetPaths = ["styles.css", "app.js", "index.html"];
                     const normalizedFiles = [];
                     for (const targetPath of targetPaths) {
                       const repairRequest = buildFullProjectRepairFileRequest(
@@ -597,7 +599,7 @@ export async function createStaticProjectArtifact({
                       error.code = "STATIC_PROJECT_FUNCTIONALITY_RECOVERY_FAILED";
                       throw error;
                     }
-                    writeStep.files = normalizedFiles;
+                    writeStep.files = reconciledFiles;
                     plan = { ...plan, steps: [{ ...writeStep, files: reconciledFiles }, ...steps.filter(item => item?.kind !== "write_files")] };
                     designReview = repairedDesign;
                     return plan;
