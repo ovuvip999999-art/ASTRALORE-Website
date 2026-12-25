@@ -62,10 +62,63 @@
         headers: { Accept: "application/json", Authorization: "Bearer " + token }
       });
       const payload = await response.json().catch(() => ({}));
-      if (response.ok) applyNovaCooldown(payload.credits?.isCoolingDown ? payload.credits?.cooldownUntil : null);
-    } catch {}
+      if (response.ok) {
+        const credits = payload.credits || payload;
+        applyNovaCooldown(credits.isCoolingDown ? credits.cooldownUntil : null);
+        renderNovaStars(credits);
+      } else {
+        setNovaStarsMessage("Could not load your Stars balance. Please try again.");
+      }
+    } catch {
+      setNovaStarsMessage("Could not connect to the Stars service. Please try again.");
+    }
   }
 
+  function setNovaStarsMessage(message) {
+    const note = document.getElementById("novaStarsNote");
+    if (note) note.textContent = message;
+  }
+
+  function renderNovaStars(credits) {
+    const ids = {
+      remaining: document.getElementById("novaStarsRemaining"),
+      allowance: document.getElementById("novaStarsAllowance"),
+      plan: document.getElementById("novaStarsPlan"),
+      used: document.getElementById("novaStarsUsed"),
+      limit: document.getElementById("novaStarsLimit"),
+      progress: document.getElementById("novaStarsProgress"),
+      reset: document.getElementById("novaStarsReset"),
+      resetLabel: document.getElementById("novaStarsResetLabel")
+    };
+    if (!ids.remaining) return;
+    const limit = Math.max(0, Number(credits.dailyLimit) || 0);
+    const remaining = Math.max(0, Number(credits.remainingCredits) || 0);
+    const used = Math.max(0, Number(credits.usedCredits) || (limit - remaining));
+    const plan = String(credits.plan || "free").toLowerCase();
+    const format = value => Math.round(value).toLocaleString();
+    ids.remaining.textContent = format(remaining);
+    ids.allowance.textContent = format(limit) + " Stars available per account cycle";
+    ids.plan.textContent = plan === "paid" ? "Paid" : "Free";
+    ids.used.textContent = format(used) + " Stars";
+    ids.limit.textContent = format(limit) + " Stars";
+    if (ids.progress) ids.progress.style.width = (limit ? Math.min(100, used / limit * 100) : 0) + "%";
+    const resetAt = credits.cooldownUntil || credits.resetsAt;
+    if (ids.reset) {
+      const date = resetAt ? new Date(resetAt) : null;
+      ids.reset.textContent = date && Number.isFinite(date.getTime())
+        ? date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "Not available";
+    }
+    if (ids.resetLabel) ids.resetLabel.textContent = credits.isCoolingDown ? "Cooldown ends" : "Next reset";
+    setNovaStarsMessage(credits.isCoolingDown
+      ? "Your personal Stars cooldown is active. Free accounts cool down for 24 hours; Paid accounts for 10 hours."
+      : "Your account is active. Shared provider capacity is separate and does not reduce your Stars balance.");
+  }
+
+  document.getElementById("novaStarsRefresh")?.addEventListener("click", refreshNovaCreditStatus);
+  document.getElementById("astraSettingsOpen")?.addEventListener("click", () => {
+    window.setTimeout(refreshNovaCreditStatus, 0);
+  });
+  document.querySelector('[data-settings-target="stars"]')?.addEventListener("click", refreshNovaCreditStatus);
 
   const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
   const logsDialog = document.getElementById("astraLogsDialog");
