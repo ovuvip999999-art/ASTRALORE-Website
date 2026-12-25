@@ -237,7 +237,7 @@ ${String(existingCss || "")}`;
 
 function reconcileStaticProjectAssets(files) {
   const next = (files || []).map(file => ({ ...file, path: normalizeLocalPath(file.path) }));
-  const htmlFiles = next.filter(file => /\\.html?$/i.test(file.path));
+  const htmlFiles = next.filter(file => /\.html?$/i.test(file.path));
   for (const file of htmlFiles) {
     file.content = sanitizeGeneratedHtmlForStaticProject(file.content);
   }
@@ -571,10 +571,10 @@ export async function createStaticProjectArtifact({
                         runner.stage({ files: reconciledFiles });
                       }
                     }
-                    diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: normalizedFiles });
+                    diagnostics.record({ stage: "DESIGN_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedDesign.ok, failedCheckIds: (repairedDesign.checks || []).filter(item => !item.passed).map(item => item.label), files: reconciledFiles });
                     if (!repairedDesign.ok) { const error = new Error("Repaired project failed design review: " + repairedDesign.feedback); error.code = "STATIC_PROJECT_DESIGN_RECOVERY_FAILED"; throw error; }
                     const repairedReview = auditStaticProjectFunctionality(reconciledFiles, userRequest);
-                    diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: normalizedFiles });
+                    diagnostics.record({ stage: "FUNCTIONALITY_RECOVERY", type: "REPAIR_VALIDATION", ok: repairedReview.ok, failedCheckIds: (repairedReview.checks || []).filter(item => !item.passed).map(item => item.id), files: reconciledFiles });
                     functionalityReview = repairedReview;
                     if (!repairedReview.ok) {
                       // Once the complete HTML/CSS/JS set passes integrity and design,
