@@ -97,6 +97,16 @@ test("credit status calls the authenticated status RPC", async () => {
   assert.equal(seen.authorization, authorization);
 });
 
+test("Nova cooldown migration keeps 24h Free and 10h Paid cooldowns account-specific", async () => {
+  const sql = await readFile(new URL("./migrations/20261225_nova_account_stars_cooldowns.sql", import.meta.url), "utf8");
+  assert.match(sql, /add column if not exists cooldown_until/i);
+  assert.match(sql, /interval '24 hours'/i);
+  assert.match(sql, /interval '10 hours'/i);
+  assert.match(sql, /where d\.user_id = v_user/i);
+  assert.match(sql, /cooldownUntil/i);
+  assert.match(sql, /pg_advisory_xact_lock/i);
+});
+
 test("Nova fair-use migration keeps the ledger private and RPCs authenticated", async () => {
   const sql = await readFile(new URL("./migrations/20261223_nova_public_inference_fair_use.sql", import.meta.url), "utf8");
   assert.match(sql, /private\.astra_nova_credit_daily/i);
