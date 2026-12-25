@@ -12,6 +12,60 @@
   const status = document.getElementById("astraStatus");
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
+  const novaCooldownBanner = document.createElement("div");
+  novaCooldownBanner.className = "nova-cooldown-banner";
+  novaCooldownBanner.hidden = true;
+  novaCooldownBanner.setAttribute("role", "status");
+  novaCooldownBanner.setAttribute("aria-live", "polite");
+  const composerArea = form?.closest(".composer-area");
+  if (composerArea && form) composerArea.insertBefore(novaCooldownBanner, form);
+  let novaCooldownUntil = 0;
+  let novaCooldownTimer = null;
+  function applyNovaCooldown(until) {
+    const parsed = Date.parse(until || "");
+    novaCooldownUntil = Number.isFinite(parsed) ? parsed : 0;
+    if (novaCooldownTimer) clearInterval(novaCooldownTimer);
+    if (!novaCooldownUntil || novaCooldownUntil <= Date.now()) {
+      novaCooldownUntil = 0;
+      novaCooldownBanner.hidden = true;
+      input.disabled = false;
+      const send = form?.querySelector("button[type='submit']");
+      if (send) send.disabled = false;
+      resizeComposer();
+      return;
+    }
+    input.value = "";
+    input.disabled = true;
+    input.placeholder = "Your Stars cooldown is active…";
+    const send = form?.querySelector("button[type='submit']");
+    if (send) send.disabled = true;
+    novaCooldownBanner.hidden = false;
+    const tick = () => {
+      const remaining = Math.max(0, novaCooldownUntil - Date.now());
+      if (!remaining) { applyNovaCooldown(null); refreshNovaCreditStatus(); return; }
+      const hours = Math.floor(remaining / 3600000);
+      const minutes = Math.floor((remaining % 3600000) / 60000);
+      const seconds = Math.floor((remaining % 60000) / 1000);
+      novaCooldownBanner.textContent = "STARS LIMIT REACHED · YOUR PERSONAL RESET IN " +
+        String(hours).padStart(2,"0") + ":" + String(minutes).padStart(2,"0") + ":" + String(seconds).padStart(2,"0");
+    };
+    tick();
+    novaCooldownTimer = setInterval(tick, 1000);
+  }
+  async function refreshNovaCreditStatus() {
+    if (!signedIn || !API_URL || !window.ASTRASupabase) return;
+    try {
+      const session = await window.ASTRASupabase.auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) return;
+      const response = await fetch(API_URL.replace(/\\/+$/, "") + "/agent/nova/credits", {
+        headers: { Accept: "application/json", Authorization: "Bearer " + token }
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (response.ok) applyNovaCooldown(payload.credits?.cooldownUntil || payload.credits?.resetsAt || null);
+    } catch {}
+  }
+
 
   const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
   const logsDialog = document.getElementById("astraLogsDialog");
@@ -1057,7 +1111,13 @@
         signal: activeRequestController?.signal
       });
       const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || "Nova conversation failed.");
+      if (!response.ok) {
+        const failure = new Error(data.error || "Nova conversation failed.");
+        failure.code = data.code;
+        failure.creditStatus = data.creditStatus;
+        failure.resetsAt = data.resetsAt || data.creditStatus?.cooldownUntil || data.creditStatus?.resetsAt;
+        throw failure;
+      }
       onStage?.("Nova response received", "completed");
       return data;
     }
@@ -3775,7 +3835,7 @@
       if (status) status.textContent = "SIGN IN REQUIRED";
       return;
     }
-    if (busy) return;
+    if (busy || (novaCooldownUntil && novaCooldownUntil > Date.now())) return;
     if (!activeAttachment) {
       const fileReference = await resolveStorageBankFileReference(text);
       if (fileReference.matched && fileReference.error) {
@@ -4300,6 +4360,9 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") {
+        applyNovaCooldown(error.resetsAt || error.creditStatus?.cooldownUntil || error.creditStatus?.resetsAt);
+      }
       if (error?.name === "AbortError") {
         typing.remove();
         activityPanel.classList.remove("astra-live-work-panel");
@@ -4329,17 +4392,18 @@
     } finally {
       busy = false;
       activeRequestController = null;
-      input.disabled = false;
+      input.disabled = Boolean(novaCooldownUntil && novaCooldownUntil > Date.now());
 
       if (sendButton) {
-        sendButton.disabled = false;
+        sendButton.disabled = Boolean(novaCooldownUntil && novaCooldownUntil > Date.now());
         sendButton.textContent = "↑";
         sendButton.setAttribute("aria-label", "Send message");
         sendButton.title = "Send message";
       }
-      input.placeholder = "Message ASTRA...";
+      input.placeholder = novaCooldownUntil > Date.now() ? "Your Stars cooldown is active…" : "Message ASTRA...";
       resizeComposer();
-      if (queuedVoiceTranscript) {
+      refreshNovaCreditStatus();
+      if (queuedVoiceTranscript && !(novaCooldownUntil > Date.now())) {
         const nextTranscript = queuedVoiceTranscript;
         queuedVoiceTranscript = "";
         input.value = nextTranscript;
@@ -4471,7 +4535,7 @@
     }
   }
 
-  input.addEventListener("input", resizeComposer);
+  input.addEventListener("input", () => { if (novaCooldownUntil > Date.now()) input.value = ""; resizeComposer(); });
   input.addEventListener("keydown", event => {
     if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
       event.preventDefault();
@@ -4502,12 +4566,15 @@
 
   form.addEventListener("submit", event => {
     event.preventDefault();
+    if (novaCooldownUntil > Date.now()) return;
     if (busy) {
       activeRequestController?.abort();
       return;
     }
     send(input.value);
   });
+
+  refreshNovaCreditStatus();
 
   if (suggestions) {
     suggestions.addEventListener("click", event => {
