@@ -245,11 +245,11 @@ export async function runAstraModel(args = {}) {
   const endpoint = readNovaEndpoint(env);
   const model = selectAstraNovaModelForTask(env, profile, endpoint.model || "");
   const provider = endpoint.provider;
-  if (providerCircuitOpen(provider)) {
-    const error = new Error("Nova is temporarily unavailable while its provider circuit is open.");
-    error.code = "ASTRA_NOVA_CIRCUIT_OPEN"; error.status = 503; throw error;
-  }
   try {
+    if (providerCircuitOpen(provider)) {
+      const error = new Error("Nova's primary inference provider is temporarily paused.");
+      error.code = "ASTRA_NOVA_CIRCUIT_OPEN"; error.status = 503; throw error;
+    }
     const result = endpoint.binding
       ? await callWorkersAiBinding(endpoint, args.input || {}, model)
       : await callNovaEndpoint(endpoint, args.input || {}, model, args.fetchImpl || fetch, args.timeoutMs || REQUEST_TIMEOUT_MS);
