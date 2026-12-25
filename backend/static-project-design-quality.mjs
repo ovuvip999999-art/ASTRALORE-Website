@@ -47,7 +47,7 @@ export function auditStaticProjectDesign(files) {
     label: category.label,
     passed: category.test(css, html)
   }));
-  const placeholderAssets = /url\\(\\s*['"]?(?:https?:\\/\\/)?(?:www\\.)?example\\.(?:com|org|net|invalid)|url\\(\\s*['"]?[^)]*(?:placeholder|replace[-_ ]?me|your[-_ ]image)/i.test(css);
+  const placeholderAssets = /url[(]\s*['"]?(?:https?:[/][/])?(?:www[.])?example[.](?:com|org|net|invalid)|url[(]\s*['"]?[^)]*(?:placeholder|replace[-_ ]?me|your[-_ ]?image)/i.test(css);
   checks.push({ label: "usable non-placeholder visual assets", passed: !placeholderAssets });
   const passed = checks.filter(check => check.passed).length;
   const missing = checks.filter(check => !check.passed).map(check => check.label);
@@ -57,5 +57,5 @@ export function auditStaticProjectDesign(files) {
     "The HTML entry is " + entryPath + ". Missing or weak visual foundations: " +
     [...new Set(missing)].join(", ") + (placeholderAssets ? "; remove placeholder/example.com visual assets" : "") +
     ". Add a cohesive tokenized design system, responsive grid/flex layout, typographic hierarchy, layered surfaces, and original CSS/SVG decoration. Preserve requested content and behavior.";
-  return Object.freeze({ ok, skipped: false, score: Math.round(passed / 6 * 100), checks, feedback });
+  return Object.freeze({ ok, skipped: false, score: Math.round(passed / checks.length * 100), checks, feedback });
 }
