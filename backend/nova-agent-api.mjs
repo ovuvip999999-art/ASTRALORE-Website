@@ -477,7 +477,12 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
                 const result = await run(event => send("activity", event));
                 send("result", result);
               } catch (error) {
-                send("error", { error: String(error?.message || "Nova coding task failed.").slice(0, 420) });
+                send("error", {
+                  error: String(error?.message || "Nova coding task failed.").slice(0, 420),
+                  ...(error?.code ? { code: error.code } : {}),
+                  ...(error?.creditStatus ? { creditStatus: error.creditStatus } : {}),
+                  ...(error?.resetsAt ? { resetsAt: error.resetsAt } : {})
+                });
               } finally {
                 try { controller.close(); } catch {}
               }
