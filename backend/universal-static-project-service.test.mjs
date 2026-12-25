@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createStaticProjectArtifact } from "./universal-static-project-service.mjs";
+import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 
 test("creates a statically validated project without connected apps or external tools", async () => {
   let offeredTools = null;
@@ -467,4 +468,43 @@ test("continues to targeted JavaScript repair when full-project recovery fixes a
   assert.equal(result.functionalityReview.ok, true);
   assert.equal(result.artifact.files.length, 3);
   assert.match(result.artifact.files.find(file => file.path === "app.js").content, /function editStudent/);
+});
+
+
+test("functionality quality gate catches destructive table rendering and recursive or unsafe delete handlers", () => {
+  const html = '<!doctype html><html><body><table><tbody id="student-table"><tr><td><input id="new-name"></td></tr></tbody></table><button id="delete">Delete</button><a href="#" data-action="settings">Settings</a></body></html>';
+  const js = [
+    'const studentTable = document.getElementById("student-table");',
+    'function renderStudents() { studentTable.innerHTML = ""; }',
+    'const deleteButton = document.getElementById("delete");',
+    'deleteButton.addEventListener("click", function() { deleteButton.click(); });',
+    'function removeStudent(student) { students.splice(students.indexOf(student), 1); }'
+  ].join("\n");
+  const review = auditStaticProjectFunctionality([
+    { path: "index.html", content: html },
+    { path: "styles.css", content: "body { display:grid; }" },
+    { path: "app.js", content: js }
+  ], "Build a student management dashboard with delete and navigation actions.");
+  const failed = new Set(review.checks.filter(item => !item.passed).map(item => item.id));
+  assert.ok(failed.has("form-controls-survive-render"));
+  assert.ok(failed.has("no-recursive-click-handlers"));
+  assert.ok(failed.has("safe-delete-index"));
+  assert.ok(failed.has("navigation-actions-wired"));
+});
+
+test("functionality quality gate accepts guarded deletes and forms outside rendered table bodies", () => {
+  const html = '<!doctype html><html><body><form id="student-form"><input id="new-name"></form><table><tbody id="student-table"></tbody></table><button id="delete">Delete</button></body></html>';
+  const js = [
+    'function renderStudents() { document.getElementById("student-table").innerHTML = ""; }',
+    'function removeStudent(id) { const index = students.findIndex(item => item.id === id); if (index >= 0) students.splice(index, 1); }',
+    'document.getElementById("delete").addEventListener("click", () => removeStudent(1));'
+  ].join("\n");
+  const review = auditStaticProjectFunctionality([
+    { path: "index.html", content: html },
+    { path: "styles.css", content: "body { display:grid; }" },
+    { path: "app.js", content: js }
+  ], "Build a student dashboard with delete.");
+  assert.equal(review.checks.find(item => item.id === "form-controls-survive-render")?.passed, true);
+  assert.equal(review.checks.find(item => item.id === "no-recursive-click-handlers")?.passed, true);
+  assert.equal(review.checks.find(item => item.id === "safe-delete-index")?.passed, true);
 });
