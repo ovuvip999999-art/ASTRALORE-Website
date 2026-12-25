@@ -15,7 +15,7 @@ function fileMap(files) {
 
 function resolveLocalPath(owner, reference) {
   const raw = String(reference || "").trim().split(/[?#]/, 1)[0];
-  if (!raw || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(raw)) return null;
+  if (!raw || /^[a-z]+:/i.test(raw) || raw.startsWith("//") || raw.startsWith("#") || /^(?:data:|blob:)/i.test(raw)) return null;
   const base = String(owner || "").includes("/") ? owner.slice(0, owner.lastIndexOf("/")) : "";
   const normalized = [];
   for (const part of ((base ? base + "/" : "") + raw).split("/")) {
