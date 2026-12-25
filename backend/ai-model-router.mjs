@@ -170,15 +170,19 @@ async function callWorkersAiBinding(endpoint, input, model) {
   } catch (cause) {
     const message = String(cause?.message || "");
     const status = Number(cause?.status || cause?.statusCode || 0);
+    const providerCode = String(cause?.code || cause?.error?.code || "");
+    const capacityFailure = status === 429 ||
+      /(?:daily|shared|account|provider)[\\s_-]*(?:inference[\\s_-]*)?(?:capacity|quota|limit)|(?:quota|capacity|rate[\\s_-]*limit)[\\s_-]*(?:exceeded|reached|exhausted)|neuron[\\s_-]*(?:quota|limit)/i.test(message) ||
+      /(?:rate[_-]?limit|quota[_-]?(?:exceeded|exhausted)|capacity[_-]?(?:exceeded|exhausted))/i.test(providerCode);
     const error = new Error(
-      status === 429 || /limit|quota|neuron|capacity/i.test(message)
-        ? "Cloudflare Workers AI has reached its shared free daily capacity. Nova will be available again after the provider's daily reset."
+      capacityFailure
+        ? "Cloudflare Workers AI has reached its shared inference capacity or rate limit. Nova will retry when the provider is available."
         : "Nova's Cloudflare Workers AI inference request failed."
     );
-    error.code = status === 429 || /limit|quota|neuron/i.test(message)
-      ? "NOVA_WORKERS_AI_DAILY_CAPACITY"
-      : "NOVA_WORKERS_AI_INFERENCE_FAILED";
+    error.code = capacityFailure ? "NOVA_WORKERS_AI_DAILY_CAPACITY" : "NOVA_WORKERS_AI_INFERENCE_FAILED";
     error.status = status === 429 ? 429 : 503;
+    error.providerStatus = status || null;
+    error.providerCode = providerCode || null;
     throw error;
   }
   if (body.stream) {
@@ -258,6 +262,15 @@ export async function runAstraModel(args = {}) {
   } catch (primaryError) {
     recordProviderFailure(provider, primaryError);
     const fallback = readNovaFallbackEndpoint(env);
+    // Emit safe operational metadata only. Never log prompts, response bodies,
+    // endpoint URLs, account identifiers, or provider credentials.
+    console.warn("[nova-inference]", JSON.stringify({
+      event: "primary_provider_failed",
+      provider,
+      code: primaryError?.code || "PRIMARY_PROVIDER_FAILED",
+      status: Number(primaryError?.status || 0) || null,
+      fallbackConfigured: Boolean(fallback)
+    }));
     if (!fallback || primaryError?.code === "NOVA_DAILY_CREDITS_EXHAUSTED") throw primaryError;
     try {
       const fallbackResult = await callNovaEndpoint(
@@ -269,6 +282,13 @@ export async function runAstraModel(args = {}) {
     } catch (fallbackError) {
       recordProviderFailure(fallback.provider, fallbackError);
       fallbackError.primaryProviderError = primaryError?.code || "PRIMARY_PROVIDER_FAILED";
+      console.error("[nova-inference]", JSON.stringify({
+        event: "fallback_provider_failed",
+        provider: fallback.provider,
+        code: fallbackError?.code || "FALLBACK_PROVIDER_FAILED",
+        status: Number(fallbackError?.status || 0) || null,
+        primaryCode: primaryError?.code || "PRIMARY_PROVIDER_FAILED"
+      }));
       throw fallbackError;
     }
   }
