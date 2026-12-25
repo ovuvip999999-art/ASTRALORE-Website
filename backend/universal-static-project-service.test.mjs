@@ -530,3 +530,57 @@ test("design quality audit accepts a polished local stylesheet linked from a nes
   const review = auditStaticProjectDesign(files);
   assert.equal(review.ok, true, review.feedback);
 });
+
+
+test("full-project recovery generates JavaScript before HTML and reconciles every static DOM selector", async () => {
+  const request = "Build an interactive Student Management Dashboard with Add, Edit, Delete, Search, class filter, total students, average marks, and a live performance chart.";
+  const incompleteHtml = '<!doctype html><html><head><title>Incomplete</title></head><body><main><h1>Students</h1></main></body></html>';
+  const css = ':root { --ink:#18202c; --paper:#f4f1eb; --space:1rem; } * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:linear-gradient(135deg,#f4f1eb,#e8edf0); font-family:Arial,sans-serif; line-height:1.6; } main { display:grid; gap:var(--space); width:min(100% - 2rem,70rem); margin:2rem auto; padding:2rem; border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } @media(max-width:700px){main{width:min(100% - 1rem,70rem);padding:1rem;}}';
+  const js = [
+    'let students = [{id:1,name:"Aarav",marks:80,className:"12A"}];',
+    'function renderStudents(list = students) { document.getElementById("student-list").innerHTML = list.map(student => "<li>" + student.name + "</li>").join(""); }',
+    'function addStudent(student) { students.push(student); render(); }',
+    'function editStudent(id, updates) { const index = students.findIndex(student => student.id === id); if (index >= 0) students[index] = {...students[index], ...updates}; render(); }',
+    'function deleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }',
+    'function applyFilters() { const query = document.getElementById("search-input").value.toLowerCase(); const selectedClass = document.getElementById("class-filter-input").value; renderStudents(students.filter(student => student.name.toLowerCase().includes(query) && (!selectedClass || student.className === selectedClass))); }',
+    'function calculateAverage() { const average = students.length ? students.reduce((sum, student) => sum + student.marks, 0) / students.length : 0; document.getElementById("avg-marks").textContent = average.toFixed(1); }',
+    'function calculateTotal() { document.getElementById("total-students").textContent = students.length; }',
+    'function drawChart() { const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); students.forEach((student,index) => { ctx.fillRect(index * 35, canvas.height - student.marks, 24, student.marks); }); }',
+    'function render() { applyFilters(); calculateAverage(); calculateTotal(); drawChart(); }',
+    'document.getElementById("add-student-btn").addEventListener("click", () => addStudent({id:Date.now(),name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value),className:document.getElementById("class-filter-input").value}));',
+    'document.getElementById("edit-student-btn").addEventListener("click", () => { if (students.length) editStudent(students[0].id,{name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}); });',
+    'document.getElementById("delete-student-btn").addEventListener("click", () => { if (students.length) deleteStudent(students[0].id); });',
+    'document.getElementById("search-input").addEventListener("input", applyFilters);',
+    'document.getElementById("class-filter-input").addEventListener("input", applyFilters);',
+    'render();'
+  ].join("\\n");
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Dashboard</title></head><body><main><h1>Student Dashboard</h1><label for="student-name">Name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><label for="search-input">Search</label><input id="search-input"><label for="class-filter-input">Class</label><select id="class-filter-input"><option value="">All classes</option><option value="12A">12A</option></select><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart" width="600" height="260"></canvas></main></body></html>';
+  const fence = String.fromCharCode(96).repeat(3);
+  const generatedTargets = [];
+  let calls = 0;
+  const result = await createStaticProjectArtifact({
+    request,
+    generatePlan: async ({ request: prompt }) => {
+      calls++;
+      if (calls <= 3) return JSON.stringify({ files: [{ path: "index.html", content: incompleteHtml }] });
+      if (!prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) throw new Error("Unexpected recovery prompt.");
+      if (prompt.includes("— styles.css")) { generatedTargets.push("styles.css"); return fence + "css\\n" + css + "\\n" + fence; }
+      if (prompt.includes("— app.js")) { generatedTargets.push("app.js"); return fence + "javascript\\n" + js + "\\n" + fence; }
+      if (prompt.includes("— index.html")) {
+        generatedTargets.push("index.html");
+        assert.match(prompt, /EVERY static getElementById\\/querySelector selector/);
+        assert.match(prompt, /class-filter-input/);
+        return fence + "html\\n" + html + "\\n" + fence;
+      }
+      throw new Error("Unknown repair target.");
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.deepEqual(generatedTargets, ["styles.css", "app.js", "index.html"]);
+  assert.equal(result.functionalityReview.ok, true);
+  const finalHtml = result.artifact.files.find(file => file.path === "index.html").content;
+  assert.match(finalHtml, /id="search-input"/);
+  assert.match(finalHtml, /id="class-filter-input"/);
+  assert.match(finalHtml, /href="styles.css"/);
+  assert.match(finalHtml, /src="app.js" defer/);
+});
