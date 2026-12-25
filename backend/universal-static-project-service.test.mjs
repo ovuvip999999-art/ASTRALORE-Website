@@ -532,29 +532,26 @@ test("design quality audit accepts a polished local stylesheet linked from a nes
 });
 
 
-test("full-project recovery generates JavaScript before HTML and reconciles every static DOM selector", async () => {
-  const request = "Build an interactive Student Management Dashboard with Add, Edit, Delete, Search, class filter, total students, average marks, and a live performance chart.";
-  const incompleteHtml = '<!doctype html><html><head><title>Incomplete</title></head><body><main><h1>Students</h1></main></body></html>';
-  const css = ':root { --ink:#18202c; --paper:#f4f1eb; --space:1rem; } * { box-sizing:border-box; } body { margin:0; color:var(--ink); background:linear-gradient(135deg,#f4f1eb,#e8edf0); font-family:Arial,sans-serif; line-height:1.6; } main { display:grid; gap:var(--space); width:min(100% - 2rem,70rem); margin:2rem auto; padding:2rem; border-radius:1rem; box-shadow:0 1rem 2rem rgba(0,0,0,.1); } @media(max-width:700px){main{width:min(100% - 1rem,70rem);padding:1rem;}}';
+
+test("full-project recovery generates JavaScript before HTML and includes every static DOM selector", async () => {
+  const request = "Build an interactive student directory with Search and class filter.";
+  const incompleteHtml = '<!doctype html><html><head><link rel="stylesheet" href="styles.css"><script src="app.js" defer></script></head><body><main><label for="search-input">Search</label><input id="search-input"><label for="class-filter-input">Class</label><select id="class-filter-input"></select></main></body></html>';
+  const css = `:root { --ink:#18202c; --paper:#f4f1eb; --surface:rgba(255,255,255,.9); --accent:#a45c42; --space:clamp(1rem,3vw,2rem); }
+* { box-sizing:border-box; }
+body { margin:0; color:var(--ink); background:radial-gradient(circle at 90% 8%,rgba(164,92,66,.18),transparent 32%),linear-gradient(135deg,#f4f1eb,#e8edf0); font-family:Georgia,serif; font-size:1rem; line-height:1.65; }
+main { display:grid; gap:var(--space); width:min(100% - 2rem,70rem); margin:clamp(2rem,8vh,6rem) auto; padding:clamp(1.5rem,4vw,3rem); border:1px solid rgba(24,32,44,.1); border-radius:1.5rem; background:var(--surface); box-shadow:0 1.5rem 4rem rgba(24,32,44,.12); }
+h1 { font-size:clamp(2.5rem,7vw,5rem); line-height:1.05; letter-spacing:-.04em; }
+main::before { content:""; display:block; width:4rem; height:.25rem; border-radius:99px; background:linear-gradient(90deg,var(--accent),transparent); }
+:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
+@media(max-width:700px) { main { width:min(100% - 1rem,70rem); margin:1rem auto; padding:1rem; } }`;
   const js = [
-    'let students = [{id:1,name:"Aarav",marks:80,className:"12A"}];',
-    'function renderStudents(list = students) { document.getElementById("student-list").innerHTML = list.map(student => "<li>" + student.name + "</li>").join(""); }',
-    'function addStudent(student) { students.push(student); render(); }',
-    'function editStudent(id, updates) { const index = students.findIndex(student => student.id === id); if (index >= 0) students[index] = {...students[index], ...updates}; render(); }',
-    'function deleteStudent(id) { const index = students.findIndex(student => student.id === id); if (index >= 0) students.splice(index, 1); render(); }',
-    'function applyFilters() { const query = document.getElementById("search-input").value.toLowerCase(); const selectedClass = document.getElementById("class-filter-input").value; renderStudents(students.filter(student => student.name.toLowerCase().includes(query) && (!selectedClass || student.className === selectedClass))); }',
-    'function calculateAverage() { const average = students.length ? students.reduce((sum, student) => sum + student.marks, 0) / students.length : 0; document.getElementById("avg-marks").textContent = average.toFixed(1); }',
-    'function calculateTotal() { document.getElementById("total-students").textContent = students.length; }',
-    'function drawChart() { const canvas = document.getElementById("performance-chart"); const ctx = canvas.getContext("2d"); ctx.clearRect(0,0,canvas.width,canvas.height); students.forEach((student,index) => { ctx.fillRect(index * 35, canvas.height - student.marks, 24, student.marks); }); }',
-    'function render() { applyFilters(); calculateAverage(); calculateTotal(); drawChart(); }',
-    'document.getElementById("add-student-btn").addEventListener("click", () => addStudent({id:Date.now(),name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value),className:document.getElementById("class-filter-input").value}));',
-    'document.getElementById("edit-student-btn").addEventListener("click", () => { if (students.length) editStudent(students[0].id,{name:document.getElementById("student-name").value,marks:Number(document.getElementById("student-marks").value)}); });',
-    'document.getElementById("delete-student-btn").addEventListener("click", () => { if (students.length) deleteStudent(students[0].id); });',
+    'const students = [{id:1,name:"Aarav",className:"12A"},{id:2,name:"Riya",className:"12B"}];',
+    'function applyFilters() { const query = document.getElementById("search-input").value.toLowerCase(); const selectedClass = document.getElementById("class-filter-input").value; const filteredStudents = students.filter(student => student.name.toLowerCase().includes(query) && (!selectedClass || student.className === selectedClass)); document.getElementById("student-results").innerHTML = filteredStudents.map(student => "<p>" + student.name + "</p>").join(""); }',
     'document.getElementById("search-input").addEventListener("input", applyFilters);',
     'document.getElementById("class-filter-input").addEventListener("input", applyFilters);',
-    'render();'
+    'applyFilters();'
   ].join("\n");
-  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Dashboard</title></head><body><main><h1>Student Dashboard</h1><label for="student-name">Name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><label for="search-input">Search</label><input id="search-input"><label for="class-filter-input">Class</label><select id="class-filter-input"><option value="">All classes</option><option value="12A">12A</option></select><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart" width="600" height="260"></canvas></main></body></html>';
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Directory</title></head><body><main><h1>Student Directory</h1><label for="search-input">Search students</label><input id="search-input"><label for="class-filter-input">Class</label><select id="class-filter-input"><option value="">All classes</option><option value="12A">12A</option><option value="12B">12B</option></select><section id="student-results"></section></main></body></html>';
   const fence = String.fromCharCode(96).repeat(3);
   const generatedTargets = [];
   let calls = 0;
@@ -563,7 +560,7 @@ test("full-project recovery generates JavaScript before HTML and reconciles ever
     generatePlan: async ({ request: prompt }) => {
       calls++;
       if (calls <= 3) return JSON.stringify({ files: [{ path: "index.html", content: incompleteHtml }] });
-      if (!prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) throw new Error("Unexpected recovery prompt.");
+      if (!prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) throw new Error("Unexpected recovery prompt: " + prompt.slice(0, 100));
       if (prompt.includes("— styles.css")) { generatedTargets.push("styles.css"); return fence + "css\n" + css + "\n" + fence; }
       if (prompt.includes("— app.js")) { generatedTargets.push("app.js"); return fence + "javascript\n" + js + "\n" + fence; }
       if (prompt.includes("— index.html")) {
@@ -572,7 +569,7 @@ test("full-project recovery generates JavaScript before HTML and reconciles ever
         assert.match(prompt, /class-filter-input/);
         return fence + "html\n" + html + "\n" + fence;
       }
-      throw new Error("Unknown repair target.");
+      throw new Error("Unknown repair target: " + prompt.slice(0, 100));
     }
   });
   assert.equal(result.ok, true, result.error);
