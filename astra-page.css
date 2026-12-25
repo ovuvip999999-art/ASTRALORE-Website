@@ -5306,3 +5306,24 @@ body[data-theme="light"] .astra-agent-selector button small { color: #64748b; }
     transform: none !important;
   }
 }
+
+
+/* Nova per-account Stars cooldown above the composer. */
+.nova-cooldown-banner {
+  margin: 0 0 10px;
+  padding: 10px 14px;
+  border: 1px solid rgba(226, 164, 72, .42);
+  border-radius: 12px;
+  background: rgba(226, 164, 72, .10);
+  color: #f3c77e;
+  text-align: center;
+  font: 700 11px "DM Mono", monospace;
+  letter-spacing: .045em;
+  font-variant-numeric: tabular-nums;
+}
+.nova-cooldown-banner[hidden] { display: none; }
+body[data-theme="light"] .nova-cooldown-banner {
+  color: #8a520d;
+  background: #fff8e9;
+  border-color: #f0d39c;
+}
