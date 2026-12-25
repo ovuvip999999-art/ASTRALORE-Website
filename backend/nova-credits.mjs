@@ -73,10 +73,11 @@ export async function runNovaModelWithCredits({
     body: { p_reservation_id: reservationId, p_credits: reservedCredits }
   });
   if (!reservation?.allowed) {
-    const error = new Error("Your daily Nova Credit allowance is used up. Your allowance resets at 00:00 UTC.");
+    const error = new Error("Your Nova Stars allowance is exhausted. Your personal cooldown is active.");
     error.status = 429;
     error.code = "NOVA_DAILY_CREDITS_EXHAUSTED";
     error.creditStatus = reservation;
+    error.resetsAt = reservation.resetsAt || reservation.cooldownUntil || null;
     throw error;
   }
   try {
