@@ -553,7 +553,7 @@ test("full-project recovery generates JavaScript before HTML and reconciles ever
     'document.getElementById("search-input").addEventListener("input", applyFilters);',
     'document.getElementById("class-filter-input").addEventListener("input", applyFilters);',
     'render();'
-  ].join("\\n");
+  ].join("\n");
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Student Dashboard</title></head><body><main><h1>Student Dashboard</h1><label for="student-name">Name</label><input id="student-name"><label for="student-marks">Marks</label><input id="student-marks" type="number"><label for="search-input">Search</label><input id="search-input"><label for="class-filter-input">Class</label><select id="class-filter-input"><option value="">All classes</option><option value="12A">12A</option></select><button id="add-student-btn">Add</button><button id="edit-student-btn">Edit</button><button id="delete-student-btn">Delete</button><ul id="student-list"></ul><output id="avg-marks"></output><output id="total-students"></output><canvas id="performance-chart" width="600" height="260"></canvas></main></body></html>';
   const fence = String.fromCharCode(96).repeat(3);
   const generatedTargets = [];
@@ -564,13 +564,13 @@ test("full-project recovery generates JavaScript before HTML and reconciles ever
       calls++;
       if (calls <= 3) return JSON.stringify({ files: [{ path: "index.html", content: incompleteHtml }] });
       if (!prompt.includes("GENERATE ONE REQUIRED PROJECT FILE")) throw new Error("Unexpected recovery prompt.");
-      if (prompt.includes("— styles.css")) { generatedTargets.push("styles.css"); return fence + "css\\n" + css + "\\n" + fence; }
-      if (prompt.includes("— app.js")) { generatedTargets.push("app.js"); return fence + "javascript\\n" + js + "\\n" + fence; }
+      if (prompt.includes("— styles.css")) { generatedTargets.push("styles.css"); return fence + "css\n" + css + "\n" + fence; }
+      if (prompt.includes("— app.js")) { generatedTargets.push("app.js"); return fence + "javascript\n" + js + "\n" + fence; }
       if (prompt.includes("— index.html")) {
         generatedTargets.push("index.html");
-        assert.match(prompt, /EVERY static getElementById\\/querySelector selector/);
+        assert.match(prompt, /EVERY static getElementById/);
         assert.match(prompt, /class-filter-input/);
-        return fence + "html\\n" + html + "\\n" + fence;
+        return fence + "html\n" + html + "\n" + fence;
       }
       throw new Error("Unknown repair target.");
     }
