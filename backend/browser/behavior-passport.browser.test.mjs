@@ -89,7 +89,10 @@ test("Behavior Passport is usable in the Workspace and compares two observed ver
     }];
     await page.locator("#bp-observations").fill(JSON.stringify(changed));
     await page.locator('[data-tool-action="bp-create"]').click();
-    await page.getByText(/Passport created/).waitFor();
+    await page.waitForFunction(() => {
+      try { return JSON.parse(document.querySelector("#bp-after")?.value || "null")?.subject?.version === "2.0.0"; }
+      catch { return false; }
+    });
     const after = await page.locator("#bp-after").inputValue();
 
     await page.locator("#bp-before").fill(before);
