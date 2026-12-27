@@ -80,6 +80,29 @@ test("Nova attaches an integrity-checked Behavior Passport when runner evidence 
   assert.ok(result.trace.some(item => item.stage === "passport" && item.ok));
 });
 
+test("Nova accepts a verified passport returned by the isolated execution runner", async () => {
+  const { createBehaviorPassport } = await import("./behavior-passport.mjs");
+  const behaviorPassport = await createBehaviorPassport({
+    subject: { name: "runner-fixture", version: "1.0.0", entrypoint: "package.json" },
+    environment: { runtime: "node22", platform: "linux-container" },
+    observations: [{
+      id: "isolated-test-suite", status: "passed",
+      inputTypes: { sourceManifest: "sha256" }, outputType: "test-suite:passed",
+      effects: [], stateChanges: [], evidenceDigest: "b".repeat(64)
+    }]
+  });
+  const { agent } = harness({
+    runChecks: async () => ({
+      results: [{ check: "typecheck", ok: true }, { check: "test", ok: true }],
+      behaviorPassport
+    })
+  });
+  const result = await agent.run({ task: "Verify component behavior", workspaceId: "workspace_123456" });
+  assert.equal(result.status, "verified");
+  assert.equal(result.behaviorPassport.integrity.digest, behaviorPassport.integrity.digest);
+  assert.ok(result.trace.some(item => item.stage === "passport" && item.ok && item.source === "isolated-runner"));
+});
+
 test("invalid optional Behavior Passport evidence does not misreport a verified coding run", async () => {
   const { agent } = harness({
     runChecks: async () => ({
