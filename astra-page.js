@@ -1157,10 +1157,16 @@
       if (!window.ASTRAWebLLM.isAvailable?.()) {
         throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. Turn off Browser AI to use the connected inference route.");
       }
+      let historyBudget = 10000;
+      const localHistory = (Array.isArray(options.history) ? options.history.slice(-8) : [])
+        .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+        .map(item => {
+          const content = item.content.slice(-historyBudget);
+          historyBudget = Math.max(0, historyBudget - content.length);
+          return content ? { role: item.role, content } : null;
+        }).filter(Boolean);
       const localMessages = [
-        ...(Array.isArray(options.history) ? options.history.slice(-8) : [])
-          .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
-          .map(item => ({ role: item.role, content: item.content.slice(-6000) })),
+        ...localHistory,
         { role: "user", content: task.slice(0, 6000) }
       ];
       const localUsageUrl = API_URL.replace(/\\/+$/, "");
