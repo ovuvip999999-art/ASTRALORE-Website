@@ -1,10 +1,11 @@
 import {
   NOVA_360M_DTYPE,
-  NOVA_360M_MAX_NEW_TOKENS,
   NOVA_360M_MODEL,
   NOVA_360M_REVISION,
   NOVA_360M_RUNTIME_VERSION,
-  extract360mResponse
+  extract360mResponse,
+  normalize360mTokenLimit,
+  NOVA_360M_DEFAULT_NEW_TOKENS
 } from "./nova-instruct-360m-wasm-core.mjs";
 
 let generator = null;
@@ -53,9 +54,7 @@ self.onmessage = async event => {
     }
     busy = true;
     try {
-      const maxNewTokens = Number.isInteger(message.maxNewTokens)
-        ? Math.max(1, Math.min(NOVA_360M_MAX_NEW_TOKENS, message.maxNewTokens))
-        : 32;
+      const maxNewTokens = normalize360mTokenLimit(message.maxNewTokens, NOVA_360M_DEFAULT_NEW_TOKENS);
       const streamer = new TextStreamer(generator.tokenizer, {
         skip_prompt: true,
         skip_special_tokens: true,
