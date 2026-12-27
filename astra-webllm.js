@@ -1,4 +1,4 @@
-import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-core.mjs";
+import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-core.mjs?v=2.0";
 
 (() => {
   const STORAGE_KEY = "astralore.nova.browser-inference.v1";
