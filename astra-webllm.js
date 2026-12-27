@@ -159,7 +159,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     return () => listeners.delete(listener);
   }
   try { state.enabled = localStorage.getItem(STORAGE_KEY) !== "false"; } catch { state.enabled = true; }
-  window.ASTRAWebLLM = { enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported, isAvailable: () => state.adapterAvailable === true };
+  window.ASTRAWebLLM = { enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported, isAvailable: () => state.adapterAvailable !== false };
 
   const toggle = document.getElementById("astraWebllmToggle");
   const statusNode = document.getElementById("astraWebllmStatus");
