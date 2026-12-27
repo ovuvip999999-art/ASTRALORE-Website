@@ -4,11 +4,16 @@ on:
   push:
     branches:
       - feature/nova-local-first-inference-clean
+      - feature/nova-wasm-inference-poc
     paths:
       - "astra-page.js"
       - "astra-webllm.js"
       - "astra-webllm-core.mjs"
       - "astra-webllm-core.test.mjs"
+      - "experiments/nova-wasm-core.mjs"
+      - "experiments/nova-wasm-core.test.mjs"
+      - "experiments/nova-wasm-poc.mjs"
+      - "experiments/nova-wasm-poc.html"
       - "backend/browser/nova-chat.browser.test.mjs"
       - "backend/nova-credits.mjs"
       - "backend/nova-credits.test.mjs"
@@ -28,6 +33,10 @@ on:
       - "astra-page.js"
       - "astra-webllm.js"
       - "astra-webllm-core.mjs"
+      - "experiments/nova-wasm-core.mjs"
+      - "experiments/nova-wasm-core.test.mjs"
+      - "experiments/nova-wasm-poc.mjs"
+      - "experiments/nova-wasm-poc.html"
       - "backend/browser/nova-chat.browser.test.mjs"
       - "backend/nova-credits.mjs"
       - "backend/nova-credits.test.mjs"
@@ -85,6 +94,9 @@ jobs:
           node --check astra-webllm.js
           node --check astra-webllm-core.mjs
           node --check astra-webllm-core.test.mjs
+          node --check experiments/nova-wasm-core.mjs
+          node --check experiments/nova-wasm-core.test.mjs
+          node --check experiments/nova-wasm-poc.mjs
           node --check backend/browser/nova-chat.browser.test.mjs
           node --check backend/nova-credits.mjs
           node --check backend/nova-agent-api.mjs
@@ -101,6 +113,8 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test browser model selection and prompt limits
         run: node --test astra-webllm-core.test.mjs
+      - name: Test isolated Nova WASM proof-of-concept safeguards
+        run: node --test experiments/nova-wasm-core.test.mjs
       - name: Test Nova local-first conversational routing
         run: node --test backend/browser/nova-chat.browser.test.mjs
       - name: Test Cloudflare AI removal and local-only provider selection
