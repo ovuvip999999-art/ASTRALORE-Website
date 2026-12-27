@@ -1,6 +1,8 @@
-const test = require("node:test");
-const assert = require("node:assert/strict");
-const { APP_ORIGIN, isAllowedAppUrl, isSafeExternalUrl } = require("./security-policy.cjs");
+import test from "node:test";
+import assert from "node:assert/strict";
+import policy from "./security-policy.cjs";
+
+const { APP_ORIGIN, isAllowedAppUrl, isSafeExternalUrl } = policy;
 
 test("only the pinned HTTPS ASTRA origin is allowed inside the desktop window", () => {
   assert.equal(isAllowedAppUrl(APP_ORIGIN + "/astra.html"), true);
