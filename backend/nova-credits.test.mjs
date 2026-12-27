@@ -118,6 +118,9 @@ test("Nova fair-use migration keeps the ledger private and RPCs authenticated", 
   assert.match(sql, /then 10000 else 5000/i);
   assert.match(sql, /pg_advisory_xact_lock/i);
   assert.match(sql, /auth\.uid\(\)/i);
+  assert.match(sql, /primary key \(user_id, quota_date\)/i);
+  assert.match(sql, /where user_id = v_user and quota_date = v_today/i);
+  assert.match(sql, /where reservation_id = p_reservation_id and user_id = v_user/i);
   assert.match(sql, /grant execute on function public\.astra_reserve_nova_credits/i);
   assert.match(sql, /grant execute on function public\.astra_settle_nova_credits/i);
 });
