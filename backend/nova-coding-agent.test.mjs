@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createNovaCodingAgent } from "./nova-coding-agent.mjs";
+import { verifyBehaviorPassport } from "./behavior-passport.mjs";
 
 function harness(overrides = {}) {
   const calls = { inspect: 0, plan: 0, propose: 0, apply: 0, checks: 0, diagnose: 0, checkpoint: 0, rollback: 0 };
@@ -55,6 +56,41 @@ test("Nova inspects, plans, edits and verifies a workspace", async () => {
   assert.equal(calls.apply, 1);
   assert.equal(calls.checks, 1);
   assert.equal(calls.rollback, 0);
+});
+
+test("Nova attaches an integrity-checked Behavior Passport when runner evidence is available", async () => {
+  const evidence = {
+    subject: { name: "formatLabel", version: "2.0.0", entrypoint: "src/format-label.js" },
+    environment: { runtime: "node22", platform: "linux-x64" },
+    observations: [{
+      id: "basic-input", status: "passed", inputTypes: { value: "string" },
+      outputType: "string", effects: [], stateChanges: []
+    }]
+  };
+  const { agent } = harness({
+    runChecks: async () => ({
+      results: [{ check: "typecheck", ok: true }, { check: "test", ok: true }],
+      behaviorEvidence: evidence
+    })
+  });
+  const result = await agent.run({ task: "Verify component behavior", workspaceId: "workspace_123456" });
+  assert.equal(result.status, "verified");
+  assert.equal(result.behaviorPassport.format, "behavior-passport/v1");
+  assert.equal((await verifyBehaviorPassport(result.behaviorPassport)).valid, true);
+  assert.ok(result.trace.some(item => item.stage === "passport" && item.ok));
+});
+
+test("invalid optional Behavior Passport evidence does not misreport a verified coding run", async () => {
+  const { agent } = harness({
+    runChecks: async () => ({
+      results: [{ check: "typecheck", ok: true }, { check: "test", ok: true }],
+      behaviorEvidence: { subject: {}, environment: {}, observations: [] }
+    })
+  });
+  const result = await agent.run({ task: "Verify component behavior", workspaceId: "workspace_123456" });
+  assert.equal(result.status, "verified");
+  assert.equal(result.behaviorPassport, undefined);
+  assert.ok(result.trace.some(item => item.stage === "passport" && !item.ok));
 });
 
 test("Nova diagnoses failures and retries within the configured repair bound", async () => {
