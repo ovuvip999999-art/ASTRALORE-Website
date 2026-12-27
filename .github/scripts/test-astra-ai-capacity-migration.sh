@@ -103,6 +103,7 @@ do $account_limits$
 declare
   v_result jsonb;
   v_cooldown timestamptz;
+  v_day_state jsonb;
   v_user uuid := '11111111-1111-4111-8111-111111111111';
   v_rollover_user uuid := '33333333-3333-4333-8333-333333333333';
   v_rollover_count integer;
@@ -170,7 +171,8 @@ $account_limits$;
 reset role;
 drop function public.test_reset_ai_minute_bucket(uuid);
 drop function public.test_expire_ai_day_cooldown(uuid);
-drop function public.test_set_previous_day_bucket(uuid);\ndrop function public.test_read_ai_day_bucket(uuid);
+drop function public.test_set_previous_day_bucket(uuid);
+drop function public.test_read_ai_day_bucket(uuid);
 
 do $retirement$
 begin
