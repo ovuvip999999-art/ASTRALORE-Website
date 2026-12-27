@@ -14,6 +14,8 @@ on:
       - "backend/nova-credits.test.mjs"
       - "backend/nova-agent-api.mjs"
       - "backend/nova-agent-api.test.mjs"
+      - "backend/ai-model-router.mjs"
+      - "backend/ai-model-router.test.mjs"
       - "backend/worker.js"
       - ".github/workflows/nova-local-first-inference.yml"
   pull_request:
@@ -52,6 +54,8 @@ jobs:
           node --check backend/browser/nova-chat.browser.test.mjs
           node --check backend/nova-credits.mjs
           node --check backend/nova-agent-api.mjs
+          node --check backend/ai-model-router.mjs
+          node --check backend/ai-model-router.test.mjs
           node --check backend/worker.js
       - name: Install browser test runtime
         run: npm install --no-save --package-lock=false playwright
@@ -61,5 +65,7 @@ jobs:
         run: node --test astra-webllm-core.test.mjs
       - name: Test Nova local-first conversational routing
         run: node --test backend/browser/nova-chat.browser.test.mjs
+      - name: Test Cloudflare AI removal and local-only provider selection
+        run: node --test backend/ai-model-router.test.mjs
       - name: Test per-account Stars reservation and settlement
         run: node --test backend/nova-credits.test.mjs backend/nova-agent-api.test.mjs
