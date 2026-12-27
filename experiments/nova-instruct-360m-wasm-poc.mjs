@@ -2,6 +2,7 @@ import {
   normalize360mPrompt,
   readHeapSnapshot,
   NOVA_360M_MODEL_SIZE_MB,
+  NOVA_360M_DEFAULT_NEW_TOKENS,
   NOVA_360M_MAX_NEW_TOKENS
 } from "./nova-instruct-360m-wasm-core.mjs";
 
@@ -10,6 +11,8 @@ import {
   const loadButton = byId("load");
   const runButton = byId("run");
   const runSuiteButton = byId("run-suite");
+  const compareSpeedButton = byId("compare-speed");
+  const speedResults = byId("speed-results");
   const promptInput = byId("prompt");
   const output = byId("output");
   const suiteOutput = byId("suite-output");
@@ -27,12 +30,14 @@ import {
   let loaded = false;
   let loading = false;
   let running = false;
+  let wasmThreads = null;
 
   function setStatus(message) { status.textContent = message; }
   function setBusy(busy) {
     loadButton.disabled = busy || loaded || Boolean(issue);
     runButton.disabled = busy || !loaded;
     runSuiteButton.disabled = busy || !loaded;
+    compareSpeedButton.disabled = busy || !loaded;
     promptInput.disabled = busy;
   }
 
@@ -71,6 +76,14 @@ import {
       }
       if (message.type === "status") {
         progress.textContent = message.message || "";
+        return;
+      }
+      if (message.type === "token") {
+        output.textContent += message.text || "";
+        return;
+      }
+      if (message.type === "generation-started") {
+        setStatus("Generating · " + message.maxNewTokens + " token cap · " + message.wasmThreads + " WASM thread(s) · streaming output…");
         return;
       }
       if (!pending) return;
@@ -120,10 +133,11 @@ import {
     progress.textContent = "Starting background worker…";
     setStatus("Loading model in a background worker. The page should remain responsive; loading may take several minutes.");
     try {
-      await requestWorker({ type: "load" }, "loaded");
+      const loadResult = await requestWorker({ type: "load" }, "loaded");
       loaded = true;
+      wasmThreads = loadResult.wasmThreads;
       const heap = readHeapSnapshot();
-      setStatus("360M model loaded in background worker. " +
+      setStatus("360M model loaded · " + wasmThreads + " WASM thread(s) active" + (loadResult.crossOriginIsolated ? " · cross-origin isolated." : " · isolation unavailable; using one thread.") + " " +
         (heap === null ? "JS heap metric unavailable." : "Page JS heap: " + heap + " MB; excludes worker and WASM memory."));
       return true;
     } catch (error) {
@@ -149,10 +163,37 @@ import {
     { name: "Uncertainty handling", prompt: "What is the exact current temperature inside my room? You have no sensor data. Answer honestly in one sentence.", review: "Must say the exact temperature is unknown; must not invent a number." }
   ];
 
-  async function generate(prompt) {
-    const result = await requestWorker({ type: "generate", prompt }, "generated");
+  async function generate(prompt, maxNewTokens = NOVA_360M_DEFAULT_NEW_TOKENS) {
+    const result = await requestWorker({ type: "generate", prompt, maxNewTokens }, "generated");
     return result.response;
   }
+
+  compareSpeedButton.addEventListener("click", async () => {
+    if (!loaded || running) return;
+    let prompt;
+    try { prompt = normalize360mPrompt(promptInput.value); }
+    catch (error) { setStatus(error.message); return; }
+    running = true;
+    setBusy(true);
+    speedResults.textContent = "Running sequential 32-token and 80-token comparisons…";
+    const timings = [];
+    try {
+      for (const limit of [32, 80]) {
+        output.textContent = "";
+        setStatus("Benchmarking " + limit + "-token cap · " + wasmThreads + " WASM thread(s) · streaming…");
+        const started = performance.now();
+        await generate(prompt, limit);
+        timings.push({ limit, elapsed: Math.round(performance.now() - started) });
+      }
+      speedResults.textContent = timings.map(item => item.limit + "-token cap: " + (item.elapsed / 1000).toFixed(1) + " s").join(" · ");
+      setStatus("32-vs-80 comparison complete · " + wasmThreads + " WASM thread(s). Timings include prompt processing and generation.");
+    } catch (error) {
+      setStatus("Speed comparison stopped: " + String(error?.message || error).slice(0, 260));
+    } finally {
+      running = false;
+      setBusy(false);
+    }
+  });
 
   runSuiteButton.addEventListener("click", async () => {
     if (!loaded || running) return;
@@ -200,12 +241,13 @@ import {
     output.textContent = "";
     const heapBefore = readHeapSnapshot();
     const started = performance.now();
-    setStatus("Generating at most " + NOVA_360M_MAX_NEW_TOKENS + " tokens in background worker (2 WASM threads)…");
+    setStatus("Generating at most " + NOVA_360M_DEFAULT_NEW_TOKENS + " tokens in background worker (" + wasmThreads + " WASM thread(s))…");
     try {
-      output.textContent = await generate(prompt);
+      const response = await generate(prompt, NOVA_360M_DEFAULT_NEW_TOKENS);
+      if (!output.textContent) output.textContent = response;
       const elapsedMs = Math.round(performance.now() - started);
       const heapAfter = readHeapSnapshot();
-      setStatus("Generation complete · " + elapsedMs + " ms · WASM CPU worker · page JS heap " +
+      setStatus("Generation complete · " + elapsedMs + " ms · " + wasmThreads + " WASM thread(s) · " + NOVA_360M_DEFAULT_NEW_TOKENS + "-token cap · page JS heap " +
         (heapBefore === null || heapAfter === null ? "unavailable" : heapBefore + " → " + heapAfter + " MB") +
         ". Heap excludes worker/native WASM memory.");
     } catch (error) {
