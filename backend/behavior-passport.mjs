@@ -17,8 +17,9 @@ function text(value, label, max = 160) {
   }
   return value.trim();
 }
+function compareText(a, b) { return a < b ? -1 : a > b ? 1 : 0; }
 function unique(values) {
-  return [...new Set(values)].sort((a, b) => a.localeCompare(b));
+  return [...new Set(values)].sort(compareText);
 }
 function canonical(value) {
   if (value === null || typeof value === "string" || typeof value === "boolean") return JSON.stringify(value);
@@ -59,7 +60,7 @@ function normalizeEffects(value) {
       kind: text(effect.kind, "Side-effect kind", 48).toLowerCase(),
       target: text(effect.target, "Side-effect target", 180)
     };
-  }).sort((a, b) => (a.kind + ":" + a.target).localeCompare(b.kind + ":" + b.target));
+  }).sort((a, b) => compareText(a.kind + ":" + a.target, b.kind + ":" + b.target));
 }
 function normalizeStateChanges(value) {
   if (value === undefined) return [];
@@ -71,7 +72,7 @@ function normalizeStateChanges(value) {
       fromType: text(change.fromType, "State before type", 64),
       toType: text(change.toType, "State after type", 64)
     };
-  }).sort((a, b) => a.path.localeCompare(b.path));
+  }).sort((a, b) => compareText(a.path, b.path));
 }
 function normalizeObservation(value) {
   if (!isRecord(value) || !IDENTIFIER.test(value.id || "") ||
@@ -111,7 +112,7 @@ function aggregateContract(observations) {
     }
   }
   return {
-    inputs: [...inputs.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([name, types]) => ({
+    inputs: [...inputs.entries()].sort(([a], [b]) => compareText(a, b)).map(([name, types]) => ({
       name, types: unique([...types]), required: observations.every(item => Object.hasOwn(item.inputTypes, name))
     })),
     outputs: unique([...outputs]),
