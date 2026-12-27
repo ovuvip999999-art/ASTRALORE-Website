@@ -111,7 +111,7 @@ begin
   v_result := public.astra_consume_ai_request_capacity();
   if v_result->>'allowed' <> 'true'
      or (v_result->>'daily_requests_remaining')::integer <> 399
-     or v_result->>'cooldown_until' <> 'null' then
+     or v_result->'cooldown_until' is distinct from 'null'::jsonb then
     raise exception 'Expired cooldown did not restore the full allowance: %', v_result;
   end if;
 end
