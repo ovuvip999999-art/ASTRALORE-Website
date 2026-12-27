@@ -21,6 +21,11 @@ on:
       - "astra-webllm.js"
       - "astra-webllm-core.mjs"
       - "backend/browser/nova-chat.browser.test.mjs"
+      - "backend/nova-credits.mjs"
+      - "backend/nova-credits.test.mjs"
+      - "backend/nova-agent-api.mjs"
+      - "backend/nova-agent-api.test.mjs"
+      - "backend/worker.js"
       - ".github/workflows/nova-local-first-inference.yml"
 
 permissions:
@@ -43,6 +48,9 @@ jobs:
           node --check astra-webllm.js
           node --check astra-webllm-core.mjs
           node --check backend/browser/nova-chat.browser.test.mjs
+          node --check backend/nova-credits.mjs
+          node --check backend/nova-agent-api.mjs
+          node --check backend/worker.js
       - name: Install browser test runtime
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium
