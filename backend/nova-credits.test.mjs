@@ -147,7 +147,7 @@ test("local browser inference reserves Stars before generation and settles estim
   });
   assert.equal(calls[1].name, "astra_settle_nova_credits");
   assert.equal(settlement.actualCredits, 2);
-  assert.equal(calls[1].body.p_actual_credits, 1);
+  assert.equal(calls[1].body.p_actual_credits, 2);
 });
 
 test("failed local browser inference releases its reserved Stars", async () => {
