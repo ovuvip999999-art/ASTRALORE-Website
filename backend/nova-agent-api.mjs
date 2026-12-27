@@ -4,7 +4,7 @@ import { generateStructuredOutput } from "./nova-structured-output.mjs";
 import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runAstraModelCall } from "./ai-model-router.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
-import { getNovaCreditStatus, runNovaModelWithCredits } from "./nova-credits.mjs";
+import { getNovaCreditStatus, runNovaModelWithCredits, reserveNovaLocalCredits, settleNovaLocalCredits, releaseNovaLocalCredits } from "./nova-credits.mjs";
 
 const TABLE = "astra_nova_workspaces";
 const CHECKPOINTS = "astra_nova_workspace_checkpoints";
@@ -358,6 +358,52 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
         ? await dependencies.creditStatusAdapter({ user, env, authorization })
         : await getNovaCreditStatus({ env, authorization });
       return json({ ok: true, credits: status });
+    }
+    if (path === "/agent/nova/local-usage/reserve" && request.method === "POST") {
+      ownerContext(user);
+      const body = await readBody(request);
+      const messages = Array.isArray(body.messages) ? body.messages.slice(-9) : [];
+      if (!messages.length || messages.some(item =>
+        !item || !["user", "assistant"].includes(item.role) ||
+        typeof item.content !== "string" || item.content.length > 6000
+      )) return json({ error: "Invalid local inference usage reservation." }, 400);
+      const totalChars = messages.reduce((sum, item) => sum + item.content.length, 0);
+      if (totalChars > 16000) return json({ error: "Local inference context is too large." }, 413);
+      const reservation = await reserveNovaLocalCredits({
+        env, authorization, messages, maxTokens: 700
+      });
+      return json({ ok: true, reservation });
+    }
+    if (path === "/agent/nova/local-usage/settle" && request.method === "POST") {
+      ownerContext(user);
+      const body = await readBody(request);
+      if (!/^[0-9a-f-]{36}$/i.test(body.reservationId || "") ||
+          typeof body.outputText !== "string" || body.outputText.length > 12000 ||
+          !Array.isArray(body.messages) || body.messages.length > 9) {
+        return json({ error: "Invalid local inference usage settlement." }, 400);
+      }
+      const messages = body.messages.filter(item =>
+        item && ["user", "assistant"].includes(item.role) &&
+        typeof item.content === "string" && item.content.length <= 6000
+      );
+      if (messages.length !== body.messages.length ||
+          messages.reduce((sum, item) => sum + item.content.length, 0) > 16000) {
+        return json({ error: "Invalid local inference usage context." }, 400);
+      }
+      const settlement = await settleNovaLocalCredits({
+        env, authorization, reservationId: body.reservationId, messages, outputText: body.outputText
+      });
+      const status = await getNovaCreditStatus({ env, authorization });
+      return json({ ok: true, settlement, credits: status });
+    }
+    if (path === "/agent/nova/local-usage/release" && request.method === "POST") {
+      ownerContext(user);
+      const body = await readBody(request);
+      if (!/^[0-9a-f-]{36}$/i.test(body.reservationId || "")) {
+        return json({ error: "Invalid local inference reservation." }, 400);
+      }
+      await releaseNovaLocalCredits({ env, authorization, reservationId: body.reservationId });
+      return json({ ok: true, released: true });
     }
     if (path === "/agent/nova/repositories" && request.method === "GET") {
       ownerContext(user);
