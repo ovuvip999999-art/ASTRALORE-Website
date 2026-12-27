@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Nova · Instruction model WASM benchmark</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#edf2ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(circle at top,#1d2b48,#0b1020 58%)}
+    main{width:min(760px,100%);margin:0 auto}
+    h1{font-size:clamp(25px,5vw,36px);margin:0 0 8px}
+    p{line-height:1.6;color:#bdc9df}
+    .panel{border:1px solid #33415e;border-radius:16px;padding:20px;background:#111a2bcc;margin:18px 0}
+    .warning{border-color:#8a713b;background:#2a2112}
+    label{display:block;font-weight:650;margin:16px 0 8px}
+    textarea{width:100%;min-height:110px;resize:vertical;border:1px solid #465675;border-radius:10px;padding:12px;background:#0a1222;color:#fff;font:inherit}
+    button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:#8bb6ff;color:#081426;margin:8px 8px 0 0}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    #status{font-weight:650;color:#c4dcff;overflow-wrap:anywhere}
+    #progress{font-size:13px;color:#9db0ce;overflow-wrap:anywhere;min-height:1.4em}
+    #output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:60px;color:#d9e9ff}
+    code{color:#c9dcff}a{color:#a8caff}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Nova · Instruction-model WASM benchmark</h1>
+  <p>Isolated compatibility test only. It does not change Nova chat, Stars, WebLLM, backend routing, or production.</p>
+  <section class="panel warning">
+    <strong>Experimental model</strong>
+    <p><code>HuggingFaceTB/SmolLM2-135M-Instruct</code> · Apache 2.0 · ONNX Q8 · approximately 137 MB for the model file, plus tokenizer/runtime assets.</p>
+    <p>This is a very small instruction-tuned model, not a production-quality Nova assistant. Answers may be inaccurate or incomplete. No download starts until you press Load and confirm.</p>
+  </section>
+  <section class="panel">
+    <h2>Device and runtime status</h2>
+    <p id="status" role="status" aria-live="polite">Checking device…</p>
+    <p id="progress" aria-live="polite"></p>
+    <button id="load" type="button">Load optional instruction model</button>
+  </section>
+  <section class="panel">
+    <h2>Instruction-following test</h2>
+    <label for="prompt">Instruction (maximum 400 characters)</label>
+    <textarea id="prompt" maxlength="400">Explain why the sky looks blue in two short sentences. Use simple language.</textarea>
+    <button id="run" type="button" disabled>Generate on CPU/WASM</button>
+    <button id="run-suite" type="button" disabled>Run 5-prompt quality suite</button>
+    <p>Suite covers factual science, arithmetic, exact-format instruction following, logical reasoning, and uncertainty handling. Results are displayed for human review; no automatic correctness score is claimed.</p>
+    <h3>Model response</h3>
+    <div id="output" aria-live="polite"></div>
+    <h3>Quality suite results</h3>
+    <div id="suite-output" aria-live="polite"></div>
+  </section>
+  <p><a href="./nova-wasm-poc.html">Return to TinyStories runtime test</a></p>
+</main>
+<script type="module" src="./nova-instruct-wasm-poc.mjs"></script>
+</body>
+</html>

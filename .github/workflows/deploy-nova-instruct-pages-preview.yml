@@ -1,0 +1,62 @@
+name: Deploy Nova SmolLM2 isolated Pages preview
+
+on:
+  push:
+    branches:
+      - feature/nova-instruct-wasm-benchmark
+    paths:
+      - "experiments/nova-instruct-wasm-poc.html"
+      - "experiments/nova-instruct-wasm-poc.mjs"
+      - "experiments/nova-instruct-wasm-core.mjs"
+      - "experiments/nova-instruct-wasm-core.test.mjs"
+      - "experiments/nova-wasm-core.mjs"
+      - ".github/workflows/deploy-nova-instruct-pages-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-instruct-pages-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/feature/nova-instruct-wasm-benchmark'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact benchmark branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/nova-instruct-wasm-benchmark
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Stage only the isolated benchmark files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/nova-instruct-pages
+          cp experiments/nova-instruct-wasm-poc.html /tmp/nova-instruct-pages/index.html
+          cp experiments/nova-instruct-wasm-poc.mjs /tmp/nova-instruct-pages/nova-instruct-wasm-poc.mjs
+          cp experiments/nova-instruct-wasm-core.mjs /tmp/nova-instruct-pages/nova-instruct-wasm-core.mjs
+          cp experiments/nova-wasm-core.mjs /tmp/nova-instruct-pages/nova-wasm-core.mjs
+          test -s /tmp/nova-instruct-pages/index.html
+          test -s /tmp/nova-instruct-pages/nova-instruct-wasm-poc.mjs
+          test -s /tmp/nova-instruct-pages/nova-instruct-wasm-core.mjs
+          test -s /tmp/nova-instruct-pages/nova-wasm-core.mjs
+
+      - name: Deploy isolated branch preview to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
+          npx --yes wrangler@4.170.0 pages deploy /tmp/nova-instruct-pages --project-name=astralore --branch=feature-nova-instruct-wasm-benchmark --commit-hash="$GITHUB_SHA" --commit-message="Deploy isolated Nova SmolLM2 WASM benchmark preview"
