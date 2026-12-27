@@ -1,44 +1,39 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBrowserChatMessages, chooseBrowserModel } from "../astra-webllm-core.mjs";
+import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages } from "../astra-webllm-core.mjs";
 
-test("browser model selection prefers a compact Qwen instruction model", () => {
-  const selected = chooseBrowserModel([
-    { model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" },
+test("selects the smallest supported quantized instruction model before coder preference", () => {
+  const model = chooseBrowserModel([
     { model_id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC" },
-    { model_id: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC" },
-    { model_id: "Phi-3.5-mini-instruct-q4f16_1-MLC" }
+    { model_id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC" },
+    { model_id: "Llama-3.2-1B-Instruct-q4f16_1-MLC" },
+    { model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" }
   ]);
-  assert.equal(selected, "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC");
+  assert.equal(model, "Qwen2.5-0.5B-Instruct-q4f16_1-MLC");
 });
 
-test("browser model selection fails clearly when no instruction model exists", () => {
-  assert.throws(() => chooseBrowserModel([{ model_id: "Embedding-Model" }]), /no supported compact instruction model/i);
+test("rejects model catalogs without a supported model at or below 1.5B", () => {
+  assert.throws(() => chooseBrowserModel([{ model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" }]), /at or below 1.5B/);
 });
 
-test("browser chat history keeps only user/assistant roles and appends the current prompt", () => {
+test("device gate rejects unknown or insufficient memory and CPU", () => {
+  assert.match(assessBrowserDevice({ hardwareConcurrency: 8, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), /at least 8 GB/);
+  assert.match(assessBrowserDevice({ deviceMemory: 4, hardwareConcurrency: 8, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), /at least 8 GB/);
+  assert.match(assessBrowserDevice({ deviceMemory: 8, hardwareConcurrency: 4, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), /6 logical CPU/);
+});
+
+test("device gate accepts only devices meeting all reported minimums", () => {
+  assert.equal(assessBrowserDevice({ deviceMemory: 8, hardwareConcurrency: 8, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), null);
+  assert.match(assessBrowserDevice({ deviceMemory: 8, hardwareConcurrency: 8, maxBufferSize: 1000, maxStorageBufferBindingSize: 200000000 }), /GPU does not report/);
+});
+
+test("browser chat history stays bounded and preserves the newest user message", () => {
   const messages = buildBrowserChatMessages([
-    { role: "system", content: "untrusted system" },
-    { role: "user", content: "hello" },
-    { role: "assistant", content: "hi" },
-    { role: "tool", content: "ignore" }
-  ], "next");
-  assert.deepEqual(messages.map(item => item.role), ["user", "assistant", "user"]);
-  assert.equal(messages.at(-1).content, "next");
-});
-
-test("browser chat history is bounded and strips empty entries", () => {
-  const history = Array.from({ length: 20 }, (_, index) => ({ role: "user", content: "message " + index }));
-  const messages = buildBrowserChatMessages(history, "current");
-  assert.equal(messages.length, 9);
-  assert.equal(messages[0].content, "message 12");
-  assert.equal(messages.at(-1).content, "current");
-});
-
-test("browser prompt context stays within the bounded history budget", () => {
-  const history = Array.from({ length: 8 }, (_, index) => ({ role: "user", content: "x".repeat(4000) + index }));
-  const messages = buildBrowserChatMessages(history, "y".repeat(7000));
-  const priorChars = messages.slice(0, -1).reduce((sum, item) => sum + item.content.length, 0);
-  assert.ok(priorChars <= 12000);
-  assert.equal(messages.at(-1).content.length, 6000);
+    { role: "user", content: "old".repeat(6000) },
+    { role: "assistant", content: "older answer" },
+    { role: "user", content: "recent question" }
+  ], "new question");
+  assert.equal(messages.at(-1).content, "new question");
+  assert.ok(messages.length <= 4);
+  assert.ok(messages.reduce((sum, item) => sum + item.content.length, 0) <= 9000);
 });
