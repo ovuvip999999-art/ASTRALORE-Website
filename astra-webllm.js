@@ -113,7 +113,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     notify();
     return snapshot();
   }
-  async function chat({ question, history = [], onToken, signal } = {}) {
+  async function chat({ question, history = [], onToken, signal, systemPrompt, maxTokens = 700, temperature = 0.35 } = {}) {
     if (!state.enabled) throw new Error("Enable Nova Browser AI in Settings first.");
     if (state.busy) throw new Error("Nova Browser AI is already generating a response.");
     if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
@@ -128,12 +128,12 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       if (signal?.aborted) throw new DOMException("The request was cancelled.", "AbortError");
       const stream = await engine.chat.completions.create({
         messages: [
-          { role: "system", content: "You are Nova, ASTRA's browser-based coding assistant. Help users understand software, design solutions, and write code. This browser-chat prototype cannot inspect a repository, change workspace files, or run build/test commands. Never claim to have performed those actions. If asked to modify an existing repository, explain this limitation and provide a clearly labeled proposed patch or next step instead." },
+          { role: "system", content: typeof systemPrompt === "string" && systemPrompt.trim() ? systemPrompt.slice(0, 12000) : "You are Nova, ASTRA browser coding assistant. Help users understand software, design solutions, and write code." },
           ...buildBrowserChatMessages(history, question)
         ],
-        temperature: 0.35,
+        temperature: Math.max(0, Math.min(1, Number(temperature) || 0.35)),
         top_p: 0.9,
-        max_tokens: 700,
+        max_tokens: Math.max(64, Math.min(3500, Math.floor(Number(maxTokens) || 700))),
         stream: true
       });
       for await (const chunk of stream) {
