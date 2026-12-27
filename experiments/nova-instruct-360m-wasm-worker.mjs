@@ -9,6 +9,7 @@ import {
 
 let generator = null;
 let busy = false;
+let wasmThreads = 1;
 
 self.onmessage = async event => {
   const message = event.data || {};
@@ -17,11 +18,11 @@ self.onmessage = async event => {
     busy = true;
     try {
       self.postMessage({ type: "status", message: "Starting model load in background worker…" });
-      const { env, pipeline } = await import(
+      const { env, pipeline, TextStreamer } = await import(
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + NOVA_360M_RUNTIME_VERSION
       );
-      // Keep CPU contention bounded. Running in a worker keeps the page UI responsive.
-      env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? 2 : 1;
+      wasmThreads = self.crossOriginIsolated ? 2 : 1;
+      env.backends.onnx.wasm.numThreads = wasmThreads;
       env.backends.onnx.wasm.proxy = false;
       generator = await pipeline("text-generation", NOVA_360M_MODEL, {
         device: "wasm",
@@ -36,7 +37,7 @@ self.onmessage = async event => {
           }});
         }
       });
-      self.postMessage({ type: "loaded" });
+      self.postMessage({ type: "loaded", wasmThreads, crossOriginIsolated: self.crossOriginIsolated === true });
     } catch (error) {
       generator = null;
       self.postMessage({ type: "error", operation: "load", message: String(error?.message || error).slice(0, 500) });
@@ -52,11 +53,22 @@ self.onmessage = async event => {
     }
     busy = true;
     try {
+      const maxNewTokens = Number.isInteger(message.maxNewTokens)
+        ? Math.max(1, Math.min(NOVA_360M_MAX_NEW_TOKENS, message.maxNewTokens))
+        : 32;
+      const streamer = new TextStreamer(generator.tokenizer, {
+        skip_prompt: true,
+        skip_special_tokens: true,
+        callback_function(text) {
+          if (text) self.postMessage({ type: "token", text });
+        }
+      });
+      self.postMessage({ type: "generation-started", maxNewTokens, wasmThreads });
       const result = await generator([
         { role: "system", content: "You are a helpful assistant. Follow the user's instruction concisely. If unsure, say so." },
         { role: "user", content: String(message.prompt || "") }
-      ], { max_new_tokens: NOVA_360M_MAX_NEW_TOKENS, do_sample: false });
-      self.postMessage({ type: "generated", response: extract360mResponse(result) });
+      ], { max_new_tokens: maxNewTokens, do_sample: false, streamer });
+      self.postMessage({ type: "generated", response: extract360mResponse(result), maxNewTokens, wasmThreads });
     } catch (error) {
       self.postMessage({ type: "error", operation: "generate", message: String(error?.message || error).slice(0, 500) });
     } finally {
