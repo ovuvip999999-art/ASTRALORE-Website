@@ -60,6 +60,18 @@ end
 $fn$;
 grant execute on function public.test_expire_ai_day_cooldown(uuid) to authenticated;
 
+create or replace function public.test_read_ai_day_bucket(p_user uuid)
+returns jsonb
+language sql
+security definer
+set search_path = pg_catalog, private
+as $fn$
+  select jsonb_build_object('request_count', request_count, 'cooldown_until', cooldown_until)
+    from private.astra_ai_request_buckets
+   where bucket_key = 'user-day:' || p_user::text
+$fn$;
+grant execute on function public.test_read_ai_day_bucket(uuid) to authenticated;
+
 create or replace function public.test_set_previous_day_bucket(p_user uuid)
 returns void
 language plpgsql
@@ -109,9 +121,8 @@ begin
     end if;
   end loop;
 
-  select cooldown_until into v_cooldown
-    from private.astra_ai_request_buckets
-   where bucket_key = 'user-day:' || v_user::text;
+  v_day_state := public.test_read_ai_day_bucket(v_user);
+  v_cooldown := (v_day_state->>'cooldown_until')::timestamptz;
   if v_cooldown is null
      or v_cooldown < clock_timestamp() + interval '23 hours 59 minutes'
      or v_cooldown > clock_timestamp() + interval '24 hours' then
@@ -147,9 +158,8 @@ begin
   perform set_config('request.jwt.claim.sub', v_rollover_user::text, false);
   perform public.test_set_previous_day_bucket(v_rollover_user);
   v_result := public.astra_consume_ai_request_capacity();
-  select request_count into v_rollover_count
-    from private.astra_ai_request_buckets
-   where bucket_key = 'user-day:' || v_rollover_user::text;
+  v_day_state := public.test_read_ai_day_bucket(v_rollover_user);
+  v_rollover_count := (v_day_state->>'request_count')::integer;
   if v_result->>'allowed' <> 'true'
      or (v_result->>'daily_requests_remaining')::integer <> 399
      or v_rollover_count <> 1 then
@@ -160,7 +170,7 @@ $account_limits$;
 reset role;
 drop function public.test_reset_ai_minute_bucket(uuid);
 drop function public.test_expire_ai_day_cooldown(uuid);
-drop function public.test_set_previous_day_bucket(uuid);
+drop function public.test_set_previous_day_bucket(uuid);\ndrop function public.test_read_ai_day_bucket(uuid);
 
 do $retirement$
 begin
