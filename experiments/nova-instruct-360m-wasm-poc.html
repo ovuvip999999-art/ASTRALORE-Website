@@ -24,22 +24,22 @@
   <h1>Nova · SmolLM2 360M WASM benchmark</h1>
   <p>Isolated experiment only. It does not change Nova chat, Stars, WebLLM, backend routing, or production.</p>
   <section class="panel warning">
-    <strong>Experimental model · CPU/WASM only</strong>
+    <strong>Experimental model · background worker · CPU/WASM only</strong>
     <p><code>HuggingFaceTB/SmolLM2-360M-Instruct</code> · Apache 2.0 · ONNX Q4F16 · approximately 273 MB for the model file, plus tokenizer/runtime assets.</p>
-    <p>Q4F16 compatibility with this browser's WASM CPU runtime must be verified. No download starts until you press Load and confirm. This model is not approved as Nova's production assistant.</p>
+    <p>Q4F16 compatibility with this browser's WASM CPU runtime must be verified. Model loading and generation run in a dedicated background worker to keep the page responsive. CPU usage and memory pressure may still be high. No download starts until you press Load and confirm. This model is not approved as Nova's production assistant.</p>
     <p><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/6849e9f43f1a64e4604f0ef9d23adc8af4b4508f/onnx">Inspect pinned model files and revision</a>.</p>
   </section>
   <section class="panel">
     <h2>Device and runtime status</h2>
     <p id="status" role="status" aria-live="polite">Checking device…</p>
     <p id="progress" aria-live="polite"></p>
-    <button id="load" type="button">Load optional 360M model</button>
+    <button id="load" type="button">Load optional 360M model in background worker</button>
   </section>
   <section class="panel">
     <h2>Instruction test</h2>
     <label for="prompt">Instruction (maximum 500 characters)</label>
     <textarea id="prompt" maxlength="500">Explain why the sky looks blue in two short sentences. Use simple language.</textarea>
-    <button id="run" type="button" disabled>Generate on CPU/WASM</button>
+    <button id="run" type="button" disabled>Generate in background worker</button>
     <button id="run-suite" type="button" disabled>Run 5-prompt quality suite</button>
     <h3>Model response</h3><div id="output" aria-live="polite"></div>
     <h3>Quality suite results</h3><div id="suite-output" aria-live="polite"></div>
