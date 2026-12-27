@@ -29,6 +29,18 @@ psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227_retire_shared_ai_capacity_and_inference_queue.sql"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
+create or replace function public.test_reset_ai_minute_bucket(p_user uuid)
+returns void
+language sql
+security definer
+set search_path = pg_catalog, private
+as $fn$
+  update private.astra_ai_request_buckets
+     set window_start = date_trunc('minute', clock_timestamp()) - interval '1 minute'
+   where bucket_key = 'user-minute:' || p_user::text
+$fn$;
+grant execute on function public.test_reset_ai_minute_bucket(uuid) to authenticated;
+
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
  ('22222222-2222-4222-8222-222222222222')
@@ -44,9 +56,7 @@ begin
   perform set_config('request.jwt.claim.sub', v_user::text, false);
   for i in 1..400 loop
     if i > 1 and mod(i - 1, 20) = 0 then
-      update private.astra_ai_request_buckets
-         set window_start = date_trunc('minute', clock_timestamp()) - interval '1 minute'
-       where bucket_key = 'user-minute:' || v_user::text;
+      perform public.test_reset_ai_minute_bucket(v_user);
     end if;
     v_result := public.astra_consume_ai_request_capacity();
     if v_result->>'allowed' <> 'true' then
@@ -54,9 +64,7 @@ begin
     end if;
   end loop;
 
-  update private.astra_ai_request_buckets
-     set window_start = date_trunc('minute', clock_timestamp()) - interval '1 minute'
-   where bucket_key = 'user-minute:' || v_user::text;
+  perform public.test_reset_ai_minute_bucket(v_user);
   v_result := public.astra_consume_ai_request_capacity();
   if v_result->>'allowed' <> 'false' or v_result->>'scope' <> 'account' then
     raise exception 'Per-account daily limit did not reject request 401: %', v_result;
@@ -70,6 +78,7 @@ begin
 end
 $account_limits$;
 reset role;
+drop function public.test_reset_ai_minute_bucket(uuid);
 
 do $retirement$
 begin
