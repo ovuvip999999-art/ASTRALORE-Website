@@ -5,6 +5,7 @@ on:
     branches:
       - feature/nova-local-first-inference-clean
       - feature/nova-wasm-inference-poc
+      - feature/nova-instruct-wasm-benchmark
     paths:
       - "astra-page.js"
       - "astra-webllm.js"
@@ -14,6 +15,10 @@ on:
       - "experiments/nova-wasm-core.test.mjs"
       - "experiments/nova-wasm-poc.mjs"
       - "experiments/nova-wasm-poc.html"
+      - "experiments/nova-instruct-wasm-core.mjs"
+      - "experiments/nova-instruct-wasm-core.test.mjs"
+      - "experiments/nova-instruct-wasm-poc.mjs"
+      - "experiments/nova-instruct-wasm-poc.html"
       - "backend/browser/nova-chat.browser.test.mjs"
       - "backend/nova-credits.mjs"
       - "backend/nova-credits.test.mjs"
@@ -97,6 +102,9 @@ jobs:
           node --check experiments/nova-wasm-core.mjs
           node --check experiments/nova-wasm-core.test.mjs
           node --check experiments/nova-wasm-poc.mjs
+          node --check experiments/nova-instruct-wasm-core.mjs
+          node --check experiments/nova-instruct-wasm-core.test.mjs
+          node --check experiments/nova-instruct-wasm-poc.mjs
           node --check backend/browser/nova-chat.browser.test.mjs
           node --check backend/nova-credits.mjs
           node --check backend/nova-agent-api.mjs
@@ -115,6 +123,8 @@ jobs:
         run: node --test astra-webllm-core.test.mjs
       - name: Test isolated Nova WASM proof-of-concept safeguards
         run: node --test experiments/nova-wasm-core.test.mjs
+      - name: Test isolated Nova instruction-model WASM benchmark safeguards
+        run: node --test experiments/nova-instruct-wasm-core.test.mjs
       - name: Test Nova local-first conversational routing
         run: node --test backend/browser/nova-chat.browser.test.mjs
       - name: Test Cloudflare AI removal and local-only provider selection
