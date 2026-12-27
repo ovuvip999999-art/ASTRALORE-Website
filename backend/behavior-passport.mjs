@@ -196,7 +196,7 @@ export async function compareBehaviorPassports(before, after) {
   for (const [id, oldItem] of oldScenarios) {
     const next = newScenarios.get(id);
     if (!next) {
-      add("warning", "scenario_missing", "A previously observed scenario is missing from the new passport.", { scenario: id });
+      add("info", "scenario_missing", "A previously observed scenario is missing from the new passport.", { scenario: id });
     } else if (oldItem.status === "passed" && next.status !== "passed") {
       add("breaking", "scenario_regression", "A previously passing scenario no longer passes.", { scenario: id, newStatus: next.status });
     }
