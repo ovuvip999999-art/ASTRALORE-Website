@@ -2,8 +2,7 @@ import {
   normalize360mPrompt,
   readHeapSnapshot,
   NOVA_360M_MODEL_SIZE_MB,
-  NOVA_360M_DEFAULT_NEW_TOKENS,
-  NOVA_360M_MAX_NEW_TOKENS
+  NOVA_360M_DEFAULT_NEW_TOKENS
 } from "./nova-instruct-360m-wasm-core.mjs";
 
 (() => {
@@ -57,7 +56,7 @@ import {
   } else {
     setStatus("Device checks passed · " + device.deviceMemory +
       " GB reported memory · " + device.hardwareConcurrency +
-      " logical CPU cores. Inference will run in a background worker with 2 WASM threads.");
+      " logical CPU cores. Background worker will use up to 2 WASM threads; the actual count appears after loading.");
   }
 
   function ensureWorker() {
@@ -124,7 +123,7 @@ import {
     const approved = window.confirm(
       "Download and load SmolLM2-360M-Instruct ONNX Q4F16? The model file is approximately " +
       NOVA_360M_MODEL_SIZE_MB +
-      " MB, plus tokenizer and runtime assets. It will run in a background worker using at most 2 WASM threads. Continue?"
+      " MB, plus tokenizer and runtime assets. It will run in a background worker using up to 2 WASM threads. Continue?"
     );
     if (!approved) return false;
 
