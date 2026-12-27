@@ -3,8 +3,14 @@ export const NOVA_360M_MODEL = "HuggingFaceTB/SmolLM2-360M-Instruct";
 export const NOVA_360M_REVISION = "6849e9f43f1a64e4604f0ef9d23adc8af4b4508f";
 export const NOVA_360M_DTYPE = "q4f16";
 export const NOVA_360M_MODEL_SIZE_MB = 273;
+export const NOVA_360M_DEFAULT_NEW_TOKENS = 32;
 export const NOVA_360M_MAX_NEW_TOKENS = 80;
 export const NOVA_360M_MAX_PROMPT_CHARS = 500;
+
+export function normalize360mTokenLimit(value, fallback = NOVA_360M_DEFAULT_NEW_TOKENS) {
+  if (!Number.isInteger(value)) return fallback;
+  return Math.max(1, Math.min(NOVA_360M_MAX_NEW_TOKENS, value));
+}
 
 export function normalize360mPrompt(value) {
   const prompt = String(value ?? "").trim().slice(0, NOVA_360M_MAX_PROMPT_CHARS);
