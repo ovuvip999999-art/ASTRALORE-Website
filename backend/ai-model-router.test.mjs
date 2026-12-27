@@ -72,6 +72,10 @@ test("Cloudflare AI bindings are never selected or treated as an available provi
 
 test("Nova fails closed when endpoint, credential or model is missing", async () => {
   await assert.rejects(runAstraModel({ env: {}, input: { messages } }), error => error.code === "ASTRA_NOVA_NOT_CONFIGURED");
+  await assert.rejects(runAstraModel({ env: {
+    ASTRA_NOVA_API_URL: "https://api.cloudflare.com/client/v4/accounts/test/ai/run/model",
+    ASTRA_NOVA_API_KEY: "secret", ASTRA_NOVA_MODEL: "model"
+  }, input: { messages } }), error => error.code === "ASTRA_NOVA_ENDPOINT_INVALID");
   await assert.rejects(runAstraModel({ env: { ASTRA_NOVA_API_URL: "https://nova.example.test" }, input: { messages } }), error => error.code === "ASTRA_NOVA_CREDENTIAL_MISSING");
   await assert.rejects(runAstraModel({ env: { ASTRA_NOVA_API_URL: "https://nova.example.test", ASTRA_NOVA_API_KEY: "secret" }, input: { messages } }), error => error.code === "ASTRA_NOVA_MODEL_NOT_CONFIGURED");
 });
