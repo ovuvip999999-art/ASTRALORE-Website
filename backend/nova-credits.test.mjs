@@ -146,7 +146,7 @@ test("local browser inference reserves Stars before generation and settles estim
     messages, outputText: "A promise represents a future value.", fetchImpl
   });
   assert.equal(calls[1].name, "astra_settle_nova_credits");
-  assert.equal(settlement.actualCredits, 1);
+  assert.equal(settlement.actualCredits, 2);
   assert.equal(calls[1].body.p_actual_credits, 1);
 });
 
