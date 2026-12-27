@@ -2920,7 +2920,7 @@ userRequest.includes("FUNCTIONALITY-ONLY REPAIR") ? "You are ASTRA's static-proj
       return json({ error: "Your session is invalid or expired. Please sign in again." }, 401, origin);
     }
 
-    // Durable account and global request budgets protect the shared AI endpoint.
+    // Durable per-account request budgets protect the AI endpoint without a shared global bucket.
     // Fail closed if the Postgres limiter is unavailable or its migration is missing.
     const capacity = await consumeAstraAiCapacity({ env, authorization });
     if (!capacity.allowed) {
