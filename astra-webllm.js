@@ -65,6 +65,7 @@ import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages, PINN
     if (state.checking) return snapshot();
     state.checking = true;
     state.error = null;
+    state.adapterAvailable = null;
     setStatus("Checking WebGPU device compatibility only · no model download…");
     try {
       await probeAdapter();
@@ -193,7 +194,10 @@ import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages, PINN
     listener(snapshot());
     return () => listeners.delete(listener);
   }
-  try { state.enabled = localStorage.getItem(STORAGE_KEY) === "true"; } catch { state.enabled = false; }
+  // Browser AI is session-opt-in: a previous setting never triggers model loading
+  // or allows a chat message to initialize the model after a fresh page load.
+  state.enabled = false;
+  try { localStorage.setItem(STORAGE_KEY, "false"); } catch {}
   window.ASTRAWebLLM = { checkCompatibility, enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported, isAvailable: () => state.adapterAvailable !== false };
 
   const toggle = document.getElementById("astraWebllmToggle");
