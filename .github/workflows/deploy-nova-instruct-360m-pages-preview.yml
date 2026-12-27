@@ -48,4 +48,4 @@ jobs:
           set -euo pipefail
           test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret."; exit 1; }
           test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
-          npx --yes wrangler@4.170.0 pages deploy /tmp/nova-instruct-360m-pages --project-name=astralore --branch=feature-nova-instruct-360m-wasm-poc --commit-hash="$GITHUB_SHA" --commit-message="Deploy isolated Nova SmolLM2 360M WASM benchmark preview"
+          npx --yes wrangler@4.170.0 pages deploy /tmp/nova-instruct-360m-pages --project-name=nova-360m-benchmark --branch=benchmark --commit-hash="$GITHUB_SHA" --commit-message="Deploy isolated Nova SmolLM2 360M WASM benchmark preview"
