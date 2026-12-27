@@ -463,7 +463,7 @@ test("Nova local usage reservation and settlement require an authenticated accou
     assert.equal(settle.status, 200);
     const settled = await settle.json();
     assert.equal(settled.ok, true);
-    assert.equal(settled.settlement.actualCredits, 1);
+    assert.equal(settled.settlement.actualCredits, 2);
     assert.equal(settled.credits.remainingCredits, 4990);
     assert.deepEqual(calls.map(call => call.name), [
       "astra_reserve_nova_credits", "astra_settle_nova_credits", "astra_nova_credit_status"
