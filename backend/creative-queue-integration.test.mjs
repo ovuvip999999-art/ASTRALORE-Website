@@ -31,12 +31,6 @@ function setup({ promptVerdict = "safe", queueStatus = 202, requestBody = null }
     if (target === "https://supabase.example/rest/v1/rpc/astra_consume_ai_request_capacity") {
       return new Response(JSON.stringify({ allowed: true }), { status: 200 });
     }
-    if (target === "https://supabase.example/rest/v1/rpc/astra_acquire_ai_inference_slot") {
-      return new Response(JSON.stringify({ granted: true, lease_token: "22222222-2222-4222-8222-222222222222" }), { status: 200 });
-    }
-    if (target === "https://supabase.example/rest/v1/rpc/astra_release_ai_inference_slot") {
-      return new Response("true", { status: 200 });
-    }
     if (target === "https://supabase.example/rest/v1/rpc/astra_search_messages") {
       return new Response(JSON.stringify([]), { status: 200 });
     }
@@ -146,8 +140,7 @@ test("natural-language image request passes auth and moderation, reserves quota,
     assert.equal(forwarded.user_id, undefined);
     assert.match(forwarded.idempotency_key, /^astra-/);
     assert.equal(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_creative_usage")), false);
-    assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_acquire_ai_inference_slot")));
-    assert.ok(testCase.calls.some(call => call.url.endsWith("/rpc/astra_release_ai_inference_slot")));
+    assert.equal(testCase.calls.some(call => call.url.includes("astra_") && call.url.includes("inference_slot")), false, "creative jobs must not use the retired shared inference-slot limiter");
   } finally {
     testCase.restore();
   }
