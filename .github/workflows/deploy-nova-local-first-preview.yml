@@ -1,0 +1,83 @@
+name: Deploy Nova local-first isolated preview
+
+on:
+  push:
+    branches:
+      - feature/nova-local-first-inference-clean
+    paths:
+      - "backend/**"
+      - ".github/workflows/deploy-nova-local-first-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-local-first-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/feature/nova-local-first-inference-clean'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out the exact feature branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/nova-local-first-inference-clean
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Enforce local-first and no shared inference queue
+        working-directory: backend
+        shell: bash
+        run: |
+          set -euo pipefail
+          if grep -R -n -E 'env\\.AI|@cf/|cloudflare-workers-ai|runAstraAiWithInferenceSlot|acquireAstraAiInferenceSlot|renewAstraAiInferenceSlot' . \
+            --include='*.mjs' --include='*.js' --exclude='*.test.js' --exclude='*.test.mjs'; then
+            echo "::error::Preview deployment blocked: legacy Workers AI or shared inference-queue code is still present."
+            exit 1
+          fi
+          if grep -n -E '(^|[[:space:]])(\[\[)?(ai|workers_ai)(\]|[[:space:]])' wrangler.toml; then
+            echo "::error::Preview deployment blocked: an AI binding is configured in wrangler.toml."
+            exit 1
+          fi
+          grep -q 'name = "astralore-astra-api-preview"' wrangler.toml
+          grep -q 'ASTRA_MODEL_PROVIDER = "nova-v2"' wrangler.toml
+          echo "Local-first source and isolated preview configuration checks passed."
+
+      - name: Validate the preview Worker bundle
+        working-directory: backend
+        run: npx --yes wrangler@4.170.0 deploy --env preview --config wrangler.toml --dry-run
+
+      - name: Deploy only the isolated preview Worker
+        working-directory: backend
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
+          npx --yes wrangler@4.170.0 deploy --env preview --config wrangler.toml
+
+      - name: Verify the deployed preview health endpoint
+        env:
+          PREVIEW_WORKER_URL: https://astralore-astra-api-preview.astralore.workers.dev
+        run: |
+          set -euo pipefail
+          for attempt in {1..8}; do
+            status="$(curl --silent --show-error --output /tmp/preview-health.json --write-out '%{http_code}' "$PREVIEW_WORKER_URL/healthz" || true)"
+            if [ "$status" = "200" ]; then
+              cat /tmp/preview-health.json
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Preview Worker health endpoint did not return HTTP 200."
+          exit 1
