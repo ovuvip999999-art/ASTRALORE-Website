@@ -1153,6 +1153,31 @@
     if (typeof task !== "string" || task.length > 8000) throw new Error("Nova requests are limited to 8,000 characters.");
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
     const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (options.mode === "chat" && window.ASTRAWebLLM?.isEnabled?.() === true) {
+      if (!window.ASTRAWebLLM.isAvailable?.()) {
+        throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. Turn off Browser AI to use the connected inference route.");
+      }
+      onStage?.("Nova local inference · generating on this device", "active");
+      const localResult = await window.ASTRAWebLLM.chat({
+        question: task,
+        history: Array.isArray(options.history) ? options.history.slice(-8) : [],
+        signal: activeRequestController?.signal
+      });
+      if (!localResult || typeof localResult.reply !== "string" || !localResult.reply.trim()) {
+        throw new Error("Nova's local browser model returned an empty response.");
+      }
+      onStage?.("Nova answered locally · no shared inference provider used", "completed");
+      return {
+        ok: true,
+        status: "answered",
+        reply: localResult.reply,
+        provider: localResult.provider || "webllm-browser",
+        model: localResult.model || null,
+        localInference: true,
+        activity: [],
+        trace: []
+      };
+    }
     if (options.mode === "chat") {
       onStage?.("Nova conversational mode · no project execution required", "active");
       const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/chat", {
