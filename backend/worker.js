@@ -1147,6 +1147,15 @@ async function releaseCreativeUsage(env, userId, kind) {
 export default {
   async fetch(request, env) {
     const requestUrl = new URL(request.url);
+    if (request.method === "GET" && requestUrl.pathname === "/healthz") {
+      return new Response(JSON.stringify({ ok: true }), {
+        status: 200,
+        headers: {
+          "Content-Type": "application/json; charset=utf-8",
+          "Cache-Control": "no-store"
+        }
+      });
+    }
     if (request.method === "GET" && requestUrl.pathname === "/oauth/google/callback") {
       return handleGoogleOAuthCallback(request, env);
     }
