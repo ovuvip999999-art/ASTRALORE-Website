@@ -1,4 +1,5 @@
 import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
+import { createBehaviorPassport } from "./behavior-passport.mjs";
 
 const MAX_TASK_LENGTH = 8000;
 const MAX_PLAN_STEPS = 20;
@@ -195,9 +196,25 @@ export function createNovaCodingAgent({
           });
 
           if (lastChecks.every(item => item.ok)) {
+            let behaviorPassport = null;
+            if (checkResult.behaviorEvidence !== undefined) {
+              try {
+                behaviorPassport = await createBehaviorPassport(checkResult.behaviorEvidence);
+                await emit("passport", true, {
+                  name: behaviorPassport.subject.name,
+                  version: behaviorPassport.subject.version,
+                  digest: behaviorPassport.integrity.digest
+                });
+              } catch (error) {
+                await emit("passport", false, {
+                  error: String(error?.message || "Behavior evidence could not be packaged.").slice(0, 300)
+                });
+              }
+            }
             return {
               ok: true, status: "verified", summary: plan.summary,
-              changedFiles, checks: lastChecks, repairIterations: iteration, trace
+              changedFiles, checks: lastChecks, repairIterations: iteration, trace,
+              ...(behaviorPassport ? { behaviorPassport } : {})
             };
           }
           if (iteration === maxRepairIterations) break;
