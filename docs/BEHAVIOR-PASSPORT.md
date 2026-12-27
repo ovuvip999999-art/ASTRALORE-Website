@@ -18,7 +18,7 @@ A passport stores scenario identifiers, pass/fail/skipped status, input type map
 
 ## Important limitations
 
-- A passport is only as trustworthy as the harness that produced its observations.
+- A passport is only as trustworthy as the harness that produced its observations. Its SHA-256 digest detects accidental or later content changes; it is not a digital signature, identity proof, or independent attestation.
 - The current milestone accepts evidence supplied by the caller; it does not yet connect to Nova's isolated runner or automatically instrument arbitrary applications.
 - Type and effect comparisons are conservative signals, not a formal proof of semantic compatibility.
 - Missing scenarios reduce confidence; they are not treated as proof of a regression.
