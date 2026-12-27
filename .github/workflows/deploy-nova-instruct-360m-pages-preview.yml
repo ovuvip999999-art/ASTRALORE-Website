@@ -8,6 +8,7 @@ on:
       - "experiments/nova-instruct-360m-wasm-poc.html"
       - "experiments/nova-instruct-360m-wasm-poc.mjs"
       - "experiments/nova-instruct-360m-wasm-core.mjs"
+      - "experiments/nova-instruct-360m-wasm-worker.mjs"
       - "experiments/nova-wasm-core.mjs"
       - ".github/workflows/deploy-nova-instruct-360m-pages-preview.yml"
   workflow_dispatch:
@@ -38,8 +39,9 @@ jobs:
           cp experiments/nova-instruct-360m-wasm-poc.html /tmp/nova-instruct-360m-pages/index.html
           cp experiments/nova-instruct-360m-wasm-poc.mjs /tmp/nova-instruct-360m-pages/nova-instruct-360m-wasm-poc.mjs
           cp experiments/nova-instruct-360m-wasm-core.mjs /tmp/nova-instruct-360m-pages/nova-instruct-360m-wasm-core.mjs
+          cp experiments/nova-instruct-360m-wasm-worker.mjs /tmp/nova-instruct-360m-pages/nova-instruct-360m-wasm-worker.mjs
           cp experiments/nova-wasm-core.mjs /tmp/nova-instruct-360m-pages/nova-wasm-core.mjs
-          for file in index.html nova-instruct-360m-wasm-poc.mjs nova-instruct-360m-wasm-core.mjs nova-wasm-core.mjs; do test -s "/tmp/nova-instruct-360m-pages/$file"; done
+          for file in index.html nova-instruct-360m-wasm-poc.mjs nova-instruct-360m-wasm-core.mjs nova-instruct-360m-wasm-worker.mjs nova-wasm-core.mjs; do test -s "/tmp/nova-instruct-360m-pages/$file"; done
       - name: Deploy isolated preview only
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
