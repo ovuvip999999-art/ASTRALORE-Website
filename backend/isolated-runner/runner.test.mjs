@@ -228,6 +228,9 @@ test("runs a verified source artifact and persists heartbeat plus completion thr
   assert.equal(rpcCalls[1].body.p_result.summary, "Tests completed in isolated gVisor sandbox.");
   assert.match(rpcCalls[1].body.p_result.diagnostics.stdout, /Build output/);
   assert.match(rpcCalls[1].body.p_result.diagnostics.stderr, /Test diagnostic/);
+  assert.equal(rpcCalls[1].body.p_result.behaviorPassport.format, "behavior-passport/v1");
+  assert.equal(rpcCalls[1].body.p_result.behaviorPassport.coverage.passed, 1);
+  assert.equal(rpcCalls[1].body.p_result.behaviorPassport.observations[0].id, "isolated-test-suite");
 });
 
 test("reports sandbox failures through the real callback handler and queue failure RPC", async () => {
