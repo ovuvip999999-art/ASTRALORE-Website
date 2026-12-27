@@ -1188,7 +1188,8 @@
         const localResult = await window.ASTRAWebLLM.chat({
           question: task,
           history: Array.isArray(options.history) ? options.history.slice(-8) : [],
-          signal: activeRequestController?.signal
+          signal: activeRequestController?.signal,
+          onToken: partial => options.onToken?.(partial)
         });
         if (!localResult || typeof localResult.reply !== "string" || !localResult.reply.trim()) {
           throw new Error("Nova's local browser model returned an empty response.");
@@ -1200,6 +1201,7 @@
         const settlement = await settleResponse.json().catch(() => ({}));
         if (!settleResponse.ok) throw new Error(settlement.error || "Nova could not settle local Stars usage.");
         usageSettled = true;
+        refreshNovaCreditStatus();
         onStage?.("Nova answered locally · personal Stars usage recorded", "completed");
         return {
           ok: true,
@@ -4267,7 +4269,14 @@
             : "Nova conversation · answer without project execution", "active");
           data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state), {
             mode: workspaceTask ? "coding" : "chat",
-            history: history.slice(0, -1)
+            history: history.slice(0, -1),
+            onToken: partial => {
+              if (!typing.isConnected || !typingContent) return;
+              if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
+              renderAnswer(typingContent, partial);
+              setActivityPhase("Generating response · local model");
+              chat.scrollTop = chat.scrollHeight;
+            }
           });
           builderHandled = true;
         } catch (novaError) {
