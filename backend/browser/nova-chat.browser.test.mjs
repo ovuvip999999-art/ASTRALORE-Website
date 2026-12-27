@@ -374,3 +374,62 @@ test("Nova Stars cooldown locks only the account whose authenticated status repo
     await fixture.close();
   }
 });
+
+test("Nova conversational chat uses the enabled local WebLLM engine without calling the shared inference API", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const postCalls = [];
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      window.ASTRAWebLLM = {
+        isEnabled: () => true,
+        isAvailable: () => true,
+        async chat({ question, history }) {
+          window.__localNovaRequest = { question, history };
+          return {
+            reply: "Nova answered locally without a shared inference provider.",
+            provider: "webllm-browser",
+            model: "Qwen2.5-Coder-0.5B-Instruct-q4f16_1-MLC"
+          };
+        }
+      };
+    });
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      if (request.method() === "GET") {
+        await route.fulfill({
+          status: 200,
+          headers: corsHeaders(),
+          contentType: "application/json",
+          body: JSON.stringify({ ok: true, status: "ready" })
+        });
+        return;
+      }
+      postCalls.push(new URL(request.url()).pathname);
+      await route.fulfill({
+        status: 500,
+        headers: corsHeaders(),
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Local Nova chat must not call the hosted inference API." })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Hello Nova");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText("Nova answered locally without a shared inference provider.").waitFor({ timeout: 10000 });
+
+    assert.deepEqual(postCalls, []);
+    assert.deepEqual(await page.evaluate(() => window.__localNovaRequest), {
+      question: "Hello Nova",
+      history: []
+    });
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
