@@ -97,10 +97,16 @@ test("Behavior Passport is usable in the Workspace and compares two observed ver
     await page.locator('[data-tool-action="bp-verify"]').click();
     await page.getByText(/"valid": true/).waitFor();
     await page.locator('[data-tool-action="bp-compare"]').click();
-    await page.getByText(/"status": "breaking"/).waitFor();
+    await page.waitForFunction(() => {
+      const report = document.querySelector("#bp-result")?.textContent || "";
+      return report.includes('"format": "behavior-passport-comparison/v1"') || report.startsWith("Error:");
+    });
     const report = await page.locator("#bp-result").textContent();
-    assert.match(report, /scenario_regression/);
-    assert.match(report, /side_effect_added/);
+    assert.doesNotMatch(report, /^Error:/, "version comparison should complete without a UI error");
+    const comparison = JSON.parse(report);
+    assert.equal(comparison.status, "breaking");
+    assert.ok(comparison.findings.some(item => item.code === "scenario_regression"));
+    assert.ok(comparison.findings.some(item => item.code === "side_effect_added"));
     await page.close();
   } finally {
     await browser.close();
