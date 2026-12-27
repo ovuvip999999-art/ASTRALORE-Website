@@ -57,25 +57,17 @@ test("Nova tool-call-only responses are valid", async () => {
   assert.equal(result.choices[0].message.tool_calls[0].function.name, "inspect");
 });
 
-test("Workers AI accepts structured response objects when assistant message content is present", async () => {
-  const assistantText = JSON.stringify({ files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] });
-  const result = await runAstraModel({
-    env: { AI: { run: async () => ({
-      response: { files: [{ path: "index.html", content: "<h1>Hello</h1>" }], deletions: [] },
-      choices: [{ message: { role: "assistant", content: assistantText } }]
-    }) } },
-    input: { messages }
+test("Cloudflare AI bindings are never selected or treated as an available provider", async () => {
+  let invoked = false;
+  const env = { AI: { run: async () => { invoked = true; return { response: "must not run" }; } } };
+  assert.equal(hasAstraModelProvider(env), false);
+  assert.equal(getAstraModelProviderStatus(env).inferenceProvider, "local-browser-only");
+  assert.deepEqual(await probeAstraModelProviders(env), {
+    novaV2: { state: "not-configured", transport: "local-browser-only" }
   });
-  assert.equal(result.response, assistantText);
-  assert.equal(result.provider, "cloudflare-workers-ai");
-});
-
-test("Workers AI serializes structured response objects when no text choice is supplied", async () => {
-  const result = await runAstraModel({
-    env: { AI: { run: async () => ({ response: { summary: "Ready", files: [] } }) } },
-    input: { messages }
-  });
-  assert.equal(result.response, JSON.stringify({ summary: "Ready", files: [] }));
+  await assert.rejects(runAstraModel({ env, input: { messages } }),
+    error => error.code === "ASTRA_NOVA_NOT_CONFIGURED");
+  assert.equal(invoked, false);
 });
 
 test("Nova fails closed when endpoint, credential or model is missing", async () => {
@@ -140,29 +132,10 @@ test("Nova model calls use the Nova endpoint even when old model identifiers are
 });
 
 
-test("Workers AI does not mislabel generic model limits as shared account capacity", async () => {
-  resetAstraProviderCircuits();
-  const originalWarn = console.warn;
-  const warnings = [];
-  console.warn = (...args) => warnings.push(args.join(" "));
-  try {
-    const env = {
-      AI: { async run() {
-        const error = new Error("Requested max_tokens exceeds this model's output limit.");
-        error.status = 400;
-        error.code = "invalid_request";
-        throw error;
-      } }
-    };
-    await assert.rejects(
-      () => runAstraModel({ env, input: { messages } }),
-      error => error.code === "NOVA_WORKERS_AI_INFERENCE_FAILED" && error.providerStatus === 400
-    );
-    assert.equal(warnings.length, 1);
-    assert.match(warnings[0], /primary_provider_failed/);
-    assert.match(warnings[0], /fallbackConfigured/);
-    assert.equal(warnings[0].includes("Requested max_tokens"), false);
-  } finally {
-    console.warn = originalWarn;
-  }
+
+test("Nova router and agent API contain no Cloudflare AI inference path", async () => {
+  const router = await readFile(new URL("./ai-model-router.mjs", import.meta.url), "utf8");
+  const agent = await readFile(new URL("./nova-agent-api.mjs", import.meta.url), "utf8");
+  assert.doesNotMatch(router, /cloudflare-workers-ai|callWorkersAiBinding|env\?\.AI/);
+  assert.doesNotMatch(agent, /runAstraAiWithInferenceSlot|ai-inference-runner/);
 });
