@@ -27,7 +27,9 @@ psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261213_astra_ai_inference_queue.sql"
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261213_astra_ai_inference_queue_stale_cleanup.sql"
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227_retire_shared_ai_capacity_and_inference_queue.sql"
-psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227123000_nova_ai_request_24h_cooldown.sql"
+psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227091120_nova_ai_request_24h_cooldown.sql"
+psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227091229_nova_ai_request_24h_cooldown_backfill.sql"
+psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/20261227091230_nova_ai_request_daily_window_and_cooldown.sql"
 
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create or replace function public.test_reset_ai_minute_bucket(p_user uuid)
@@ -118,7 +120,7 @@ end
 $account_limits$;
 reset role;
 drop function public.test_reset_ai_minute_bucket(uuid);
-drop function public.test_expire_ai_day_cooldown(uuid);
+drop function public.test_expire_ai_day_cooldown(uuid);\ndrop function public.test_set_previous_day_bucket(uuid);
 
 do $retirement$
 begin
@@ -141,4 +143,4 @@ end
 $retirement$;
 SQL
 
-echo "Per-account request isolation, 24-hour exhaustion cooldown, reset, and queue retirement: PASS"
+echo "Per-account request isolation, 24-hour exhaustion cooldown, full reset, UTC daily rollover, and queue retirement: PASS"
