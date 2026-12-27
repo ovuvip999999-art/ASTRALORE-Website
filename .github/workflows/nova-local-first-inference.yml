@@ -1,0 +1,46 @@
+name: Nova local-first inference tests
+
+on:
+  push:
+    branches:
+      - feature/nova-local-first-inference-clean
+    paths:
+      - "astra-page.js"
+      - "astra-webllm.js"
+      - "astra-webllm-core.mjs"
+      - "backend/browser/nova-chat.browser.test.mjs"
+      - ".github/workflows/nova-local-first-inference.yml"
+  pull_request:
+    paths:
+      - "astra-page.js"
+      - "astra-webllm.js"
+      - "astra-webllm-core.mjs"
+      - "backend/browser/nova-chat.browser.test.mjs"
+      - ".github/workflows/nova-local-first-inference.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  local-first-chat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check browser inference source syntax
+        run: |
+          node --check astra-page.js
+          node --check astra-webllm.js
+          node --check astra-webllm-core.mjs
+          node --check backend/browser/nova-chat.browser.test.mjs
+      - name: Install browser test runtime
+        run: npm install --no-save --package-lock=false playwright
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+      - name: Test Nova local-first conversational routing
+        run: node --test backend/browser/nova-chat.browser.test.mjs
