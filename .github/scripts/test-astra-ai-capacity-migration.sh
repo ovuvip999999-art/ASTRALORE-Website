@@ -34,27 +34,52 @@ psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 -f "$ROOT/backend/migrations/
 psql "$ASTRA_TEST_DATABASE_URL" -v ON_ERROR_STOP=1 <<'SQL'
 create or replace function public.test_reset_ai_minute_bucket(p_user uuid)
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = pg_catalog, private
 as $fn$
+begin
   update private.astra_ai_request_buckets
      set window_start = date_trunc('minute', clock_timestamp()) - interval '1 minute'
-   where bucket_key = 'user-minute:' || p_user::text
+   where bucket_key = 'user-minute:' || p_user::text;
+end
 $fn$;
 grant execute on function public.test_reset_ai_minute_bucket(uuid) to authenticated;
 
 create or replace function public.test_expire_ai_day_cooldown(p_user uuid)
 returns void
-language sql
+language plpgsql
 security definer
 set search_path = pg_catalog, private
 as $fn$
+begin
   update private.astra_ai_request_buckets
      set cooldown_until = clock_timestamp() - interval '1 second'
-   where bucket_key = 'user-day:' || p_user::text
+   where bucket_key = 'user-day:' || p_user::text;
+end
 $fn$;
 grant execute on function public.test_expire_ai_day_cooldown(uuid) to authenticated;
+
+create or replace function public.test_set_previous_day_bucket(p_user uuid)
+returns void
+language plpgsql
+security definer
+set search_path = pg_catalog, private
+as $fn$
+begin
+  insert into private.astra_ai_request_buckets(bucket_key, window_start, request_count)
+  values (
+    'user-day:' || p_user::text,
+    (date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC') - interval '1 day',
+    123
+  )
+  on conflict (bucket_key) do update
+    set window_start = excluded.window_start,
+        request_count = excluded.request_count,
+        cooldown_until = null;
+end
+$fn$;
+grant execute on function public.test_set_previous_day_bucket(uuid) to authenticated;
 
 insert into auth.users(id) values
  ('11111111-1111-4111-8111-111111111111'),
@@ -67,11 +92,13 @@ declare
   v_result jsonb;
   v_cooldown timestamptz;
   v_user uuid := '11111111-1111-4111-8111-111111111111';
+  v_rollover_user uuid := '33333333-3333-4333-8333-333333333333';
+  v_rollover_count integer;
   i integer;
 begin
   perform set_config('request.jwt.claim.sub', v_user::text, false);
 
-  -- Exactly 400 requests are allowed, with the 400th starting a 24-hour cooldown.
+  -- Exactly 400 requests are allowed; the 400th starts a full 24-hour cooldown.
   for i in 1..400 loop
     if i > 1 and mod(i - 1, 20) = 0 then
       perform public.test_reset_ai_minute_bucket(v_user);
@@ -91,7 +118,6 @@ begin
     raise exception '400th request did not start a full 24-hour cooldown: %', v_cooldown;
   end if;
 
-  perform public.test_reset_ai_minute_bucket(v_user);
   v_result := public.astra_consume_ai_request_capacity();
   if v_result->>'allowed' <> 'false'
      or v_result->>'scope' <> 'account'
@@ -106,7 +132,7 @@ begin
     raise exception 'Account B was affected by account A exhaustion: %', v_result;
   end if;
 
-  -- Simulate expiry: the next request is accepted and starts a fresh 400-request cycle.
+  -- Simulate cooldown expiry: account A receives all 400 requests again.
   perform set_config('request.jwt.claim.sub', v_user::text, false);
   perform public.test_expire_ai_day_cooldown(v_user);
   perform public.test_reset_ai_minute_bucket(v_user);
@@ -116,11 +142,25 @@ begin
      or v_result->'cooldown_until' is distinct from 'null'::jsonb then
     raise exception 'Expired cooldown did not restore the full allowance: %', v_result;
   end if;
+
+  -- An unexhausted account still receives its ordinary UTC daily reset.
+  perform set_config('request.jwt.claim.sub', v_rollover_user::text, false);
+  perform public.test_set_previous_day_bucket(v_rollover_user);
+  v_result := public.astra_consume_ai_request_capacity();
+  select request_count into v_rollover_count
+    from private.astra_ai_request_buckets
+   where bucket_key = 'user-day:' || v_rollover_user::text;
+  if v_result->>'allowed' <> 'true'
+     or (v_result->>'daily_requests_remaining')::integer <> 399
+     or v_rollover_count <> 1 then
+    raise exception 'Ordinary UTC daily rollover did not restore the allowance: %, count %', v_result, v_rollover_count;
+  end if;
 end
 $account_limits$;
 reset role;
 drop function public.test_reset_ai_minute_bucket(uuid);
-drop function public.test_expire_ai_day_cooldown(uuid);\ndrop function public.test_set_previous_day_bucket(uuid);
+drop function public.test_expire_ai_day_cooldown(uuid);
+drop function public.test_set_previous_day_bucket(uuid);
 
 do $retirement$
 begin
@@ -143,4 +183,4 @@ end
 $retirement$;
 SQL
 
-echo "Per-account request isolation, 24-hour exhaustion cooldown, full reset, UTC daily rollover, and queue retirement: PASS"
+echo "Per-account isolation, 24-hour exhaustion cooldown, full reset, UTC daily rollover, and queue retirement: PASS"
