@@ -5,8 +5,18 @@
 alter table private.astra_ai_request_buckets
   add column if not exists cooldown_until timestamptz;
 
--- Accounts that had already exhausted the legacy UTC-day counter receive a
--- full cooldown from this migration. Lower existing usage is preserved.
+-- Discard stale counters from prior UTC days; their old daily allowance
+-- would already have reset under the previous policy.
+update private.astra_ai_request_buckets
+   set window_start = clock_timestamp(),
+       request_count = 0,
+       cooldown_until = null,
+       updated_at = clock_timestamp()
+ where bucket_key like 'user-day:%'
+   and window_start < (date_trunc('day', clock_timestamp() at time zone 'UTC') at time zone 'UTC');
+
+-- Accounts already exhausted in the current UTC day receive a full cooldown
+-- from migration time, since the exact historical exhaustion time is unknown.
 update private.astra_ai_request_buckets
    set cooldown_until = clock_timestamp() + interval '24 hours',
        updated_at = clock_timestamp()
