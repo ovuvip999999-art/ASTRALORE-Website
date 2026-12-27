@@ -198,7 +198,7 @@ jobs:
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
       - name: Test unified Nova chat and live coding activity in Chromium
-        run: node --test backend/browser/nova-chat.browser.test.mjs
+        run: node --test backend/browser/nova-chat.browser.test.mjs backend/browser/behavior-passport.browser.test.mjs
 
   ai-capacity-migration:
     runs-on: ubuntu-latest

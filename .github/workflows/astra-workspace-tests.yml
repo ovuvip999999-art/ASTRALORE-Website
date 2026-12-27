@@ -50,11 +50,14 @@ jobs:
           ! grep -Fq 'id="astra-file-storage"' workspace/index.html
           ! grep -Fq 'refreshNativeStorage' workspace/workspace-cloud.js
           grep -Fq 'Universal Code Analyzer' workspace/workspace.js
+          grep -Fq 'Behavior Passport' workspace/workspace.js
+          grep -Fq 'bp-create' workspace/workspace.js
+          test -f backend/behavior-passport.mjs
           grep -Fq 'data-code-action="analyze"' workspace/workspace.js
           grep -Fq 'Do not execute it' workspace/workspace.js
           grep -Fq 'fetch(window.ASTRA_API_URL' workspace/workspace.js
           grep -Fq 'output.textContent=data.reply' workspace/workspace.js
-          grep -Fq 'workspace.js?v=9.0' workspace/index.html
+          grep -Fq 'workspace.js?v=9.1' workspace/index.html
 
   postgres-migration:
     runs-on: ubuntu-latest

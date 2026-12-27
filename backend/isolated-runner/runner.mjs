@@ -7,6 +7,7 @@ import { timingSafeEqual, createHash } from "node:crypto";
 import { validateNodeProjectFiles } from "../node-project-service.mjs";
 import { createRunnerLaunchSpec, RUNNER_RUNTIME_LIMITS } from "../runner-runtime-contract.mjs";
 import { normalizeExecutionDiagnostics } from "../execution-diagnostics.mjs";
+import { createBehaviorPassport } from "../behavior-passport.mjs";
 
 const MAX_BODY = 12_000;
 const MAX_ARTIFACT = 300_000;
@@ -199,6 +200,42 @@ export async function executeRunnerJob(body, env, {
     const args = buildDockerArgs({ workspace, image, taskType: job.taskType, jobId: job.jobId });
     const containerName = "astra-job-" + job.jobId;
     diagnostics = normalizeExecutionDiagnostics(await runDocker(args, { spawnImpl }));
+    let behaviorPassport = null;
+    if (job.taskType === "test") {
+      const packageFile = files.find(file => file.path === "package.json");
+      const packageData = JSON.parse(packageFile.content);
+      const sourceManifest = JSON.stringify([...files].sort((a, b) => a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+      const evidenceDigest = createHash("sha256").update(JSON.stringify({
+        stdout: diagnostics?.stdout || "", stderr: diagnostics?.stderr || "",
+        truncated: diagnostics?.truncated === true
+      })).digest("hex");
+      behaviorPassport = await createBehaviorPassport({
+        subject: {
+          name: packageData.name || "unnamed-node-project",
+          version: packageData.version || "0.0.0",
+          entrypoint: packageData.main || "package.json"
+        },
+        sourceText: sourceManifest,
+        environment: {
+          runtime: "node22",
+          platform: "linux-container",
+          dependencyDigest: job.artifact.sha256
+        },
+        assumptions: [
+          "Observed through the isolated npm test script.",
+          "Execution used the digest-pinned gVisor runner with network disabled and offline dependencies."
+        ],
+        observations: [{
+          id: "isolated-test-suite",
+          status: "passed",
+          inputTypes: { sourceManifest: "sha256", testCommand: "npm-script" },
+          outputType: "test-suite:passed",
+          effects: [],
+          stateChanges: [],
+          evidenceDigest
+        }]
+      });
+    }
     if (copyOutputImpl) await copyOutputImpl(containerName, join(outputWorkspace, "project.zip"));
     else {
       const copied = spawnSync("docker", ["cp", containerName + ":/output/project.zip", join(outputWorkspace, "project.zip")], { encoding: "utf8", timeout: 30_000, windowsHide: true });
@@ -212,7 +249,7 @@ export async function executeRunnerJob(body, env, {
     const uploadResponse = await fetchImpl(uploadUrl, { method: "PUT", redirect: "error", signal: AbortSignal.timeout(30_000), headers: { "Content-Type": "application/zip", "cache-control": "max-age=3600" }, body: outputBytes });
     if (!uploadResponse.ok) throw Object.assign(new Error("Private output artifact upload failed"), { code: "OUTPUT_UPLOAD_FAILED" });
     const summary = job.taskType === "build" ? "Build completed in isolated gVisor sandbox." : "Tests completed in isolated gVisor sandbox.";
-    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"], durationMs: Math.min(600000, now() - started), ...(diagnostics ? { diagnostics } : {}), output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.byteLength, contentType: "application/zip", fileName: "project.zip" } }, fetchImpl);
+    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"], durationMs: Math.min(600000, now() - started), ...(diagnostics ? { diagnostics } : {}), ...(behaviorPassport ? { behaviorPassport } : {}), output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.byteLength, contentType: "application/zip", fileName: "project.zip" } }, fetchImpl);
     return { ok: true };
   } catch (error) {
     const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code || "") ? error.code : "RUNNER_FAILED";

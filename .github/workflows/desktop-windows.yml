@@ -1,0 +1,44 @@
+name: ASTRALORE Windows Desktop
+
+on:
+  pull_request:
+    paths:
+      - "desktop/**"
+      - ".github/workflows/desktop-windows.yml"
+  push:
+    tags:
+      - "desktop-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  windows-package:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install desktop dependencies
+        run: npm install --no-audit --no-fund
+      - name: Test desktop security policy
+        run: npm test
+      - name: Build Windows installer
+        if: startsWith(github.ref, 'refs/tags/desktop-v')
+        run: npm run release:win
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build preview installer for pull requests
+        if: github.event_name == 'pull_request'
+        run: npm run dist:win
+      - name: Upload Windows installer
+        if: always() && github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: astralore-windows-preview-installer
+          path: desktop/dist/*.exe
+          if-no-files-found: warn

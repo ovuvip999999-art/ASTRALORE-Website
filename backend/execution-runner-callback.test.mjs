@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
+import { createBehaviorPassport } from "./behavior-passport.mjs";
 const jobId="22222222-2222-4222-8222-222222222222",leaseToken="33333333-3333-4333-8333-333333333333";
 const env={SUPABASE_URL:"https://dev.supabase.co",SUPABASE_SERVICE_ROLE_KEY:"service-role-key-long-enough-for-tests",ASTRA_EXECUTION_QUEUE_ENABLED:"true",ASTRA_EXECUTION_RUNNER_READY:"true",ASTRA_EXECUTION_RUNNER_TOKEN:"runner-secret-long-enough-for-tests"};
 const req=(action,body,token=env.ASTRA_EXECUTION_RUNNER_TOKEN)=>new Request("https://worker.example/internal/execution-jobs/"+jobId+"/"+action,{method:"POST",headers:{"Authorization":"Bearer "+token,"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -48,4 +49,19 @@ test("persists sanitized diagnostics with the authenticated failure lease",async
 test("fails closed if runner execution is disabled",async()=>{
  const r=await handleAstraExecutionRunnerCallback({request:req("heartbeat",{leaseToken}),env:{...env,ASTRA_EXECUTION_RUNNER_READY:"false"},jobId,action:"heartbeat"});
  assert.equal(r.status,503);
+});
+
+test("completion callbacks verify and persist authentic isolated-test Behavior Passports",async()=>{
+ const behaviorPassport=await createBehaviorPassport({
+  subject:{name:"callback-fixture",version:"1.0.0",entrypoint:"package.json"},
+  environment:{runtime:"node22",platform:"linux-container"},
+  observations:[{id:"isolated-test-suite",status:"passed",inputTypes:{sourceManifest:"sha256"},outputType:"test-suite:passed",effects:[],stateChanges:[],evidenceDigest:"a".repeat(64)}]
+ });
+ let body;
+ const good=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,summary:"Tests passed",durationMs:1200,behaviorPassport,output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}),env,jobId,action:"complete",fetchImpl:async(_url,options)=>{body=JSON.parse(options.body);return response(true);}});
+ assert.equal(good.status,200);
+ assert.equal(body.p_result.behaviorPassport.integrity.digest,behaviorPassport.integrity.digest);
+ const tampered={...behaviorPassport,subject:{...behaviorPassport.subject,version:"9.9.9"}};
+ const bad=await handleAstraExecutionRunnerCallback({request:req("complete",{leaseToken,behaviorPassport:tampered,output:{bucket:"astra-execution-outputs",path:"11111111-1111-4111-8111-111111111111/"+jobId+".zip",sha256:"a".repeat(64),byteSize:128,contentType:"application/zip",fileName:"project.zip"}}),env,jobId,action:"complete"});
+ assert.equal(bad.status,400);
 });

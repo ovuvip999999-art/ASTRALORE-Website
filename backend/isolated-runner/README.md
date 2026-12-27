@@ -19,6 +19,7 @@ This is a separate Linux service. It is not part of the Cloudflare Worker and mu
 - No network inside the sandbox; gVisor runtime, read-only container root, non-root UID, dropped Linux capabilities, no-new-privileges, seccomp, CPU/memory/PID limits, bounded execution time, and bounded logs.
 - Browser tests, arbitrary package installation, and network-enabled builds are not implemented by this milestone.
 - Successful build/test jobs package the workspace as `project.zip`, excluding dependency/cache folders, then upload it through a one-time Supabase signed-upload token to the private `astra-execution-outputs` bucket. The runner never receives the Supabase service-role key.
+- Successful test jobs also emit a SHA-256 integrity-checked Behavior Passport for the observed test-suite run. It fingerprints the validated source manifest, records the Node 22/Linux-container environment, and hashes bounded test output as evidence. The authenticated callback verifies passport integrity before persisting it with the job result; Nova can attach that exact runner-issued passport when its trusted `runChecks` adapter returns it. This is suite-level evidence only: it does not claim per-function input/output tracing, side-effect discovery, digital signatures, or independent hardware attestation.
 - Output ZIPs are limited to 5 MB. The authenticated Worker validates owner/job-scoped output metadata and issues a 5-minute signed download URL only to the job owner.
 
 ## Safety gates
