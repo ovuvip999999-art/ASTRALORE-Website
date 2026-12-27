@@ -178,3 +178,30 @@ test("local browser inference fails before generation when the account Stars all
   }), error => error.code === "NOVA_DAILY_CREDITS_EXHAUSTED" &&
     error.status === 429 && Boolean(error.resetsAt));
 });
+
+test("Nova Stars reservations are authorized and isolated by each account token", async () => {
+  const seen = [];
+  const responses = new Map([
+    ["Bearer account-a-token", { allowed: false, remainingCredits: 0, cooldownUntil: "2026-12-28T00:00:00.000Z" }],
+    ["Bearer account-b-token", { allowed: true, remainingCredits: 4990 }]
+  ]);
+  const fetchImpl = async (url, init) => {
+    const authorizationHeader = init.headers.Authorization;
+    seen.push({ authorization: authorizationHeader, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(responses.get(authorizationHeader)), { status: 200 });
+  };
+  const accountA = await reserveNovaLocalCredits({
+    env, authorization: "Bearer account-a-token",
+    messages: [{ role: "user", content: "hello" }], maxTokens: 1,
+    reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", fetchImpl
+  }).then(() => "allowed").catch(error => error.code);
+  const accountB = await reserveNovaLocalCredits({
+    env, authorization: "Bearer account-b-token",
+    messages: [{ role: "user", content: "hello" }], maxTokens: 1,
+    reservationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", fetchImpl
+  }).then(() => "allowed").catch(error => error.code);
+  assert.equal(accountA, "NOVA_DAILY_CREDITS_EXHAUSTED");
+  assert.equal(accountB, "allowed");
+  assert.deepEqual(seen.map(item => item.authorization), ["Bearer account-a-token", "Bearer account-b-token"]);
+  assert.notEqual(seen[0].body.p_reservation_id, seen[1].body.p_reservation_id);
+});
