@@ -1,9 +1,9 @@
 import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-core.mjs?v=2.0";
 
 (() => {
-  const STORAGE_KEY = "astralore.nova.browser-inference.v1";
+  const STORAGE_KEY = "astralore.nova.browser-inference.v2";
   const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
-  const state = { enabled: true, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
+  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
   let enginePromise = null;
   let adapterProbePromise = null;
   const listeners = new Set();
@@ -158,7 +158,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     listener(snapshot());
     return () => listeners.delete(listener);
   }
-  try { state.enabled = localStorage.getItem(STORAGE_KEY) !== "false"; } catch { state.enabled = true; }
+  try { state.enabled = localStorage.getItem(STORAGE_KEY) === "true"; } catch { state.enabled = false; }
   window.ASTRAWebLLM = { enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported, isAvailable: () => state.adapterAvailable !== false };
 
   const toggle = document.getElementById("astraWebllmToggle");
