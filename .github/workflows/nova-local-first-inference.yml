@@ -8,6 +8,7 @@ on:
       - "astra-page.js"
       - "astra-webllm.js"
       - "astra-webllm-core.mjs"
+      - "astra-webllm-core.test.mjs"
       - "backend/browser/nova-chat.browser.test.mjs"
       - "backend/nova-credits.mjs"
       - "backend/nova-credits.test.mjs"
@@ -47,6 +48,7 @@ jobs:
           node --check astra-page.js
           node --check astra-webllm.js
           node --check astra-webllm-core.mjs
+          node --check astra-webllm-core.test.mjs
           node --check backend/browser/nova-chat.browser.test.mjs
           node --check backend/nova-credits.mjs
           node --check backend/nova-agent-api.mjs
@@ -55,6 +57,8 @@ jobs:
         run: npm install --no-save --package-lock=false playwright
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
+      - name: Test browser model selection and prompt limits
+        run: node --test astra-webllm-core.test.mjs
       - name: Test Nova local-first conversational routing
         run: node --test backend/browser/nova-chat.browser.test.mjs
       - name: Test per-account Stars reservation and settlement
