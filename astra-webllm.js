@@ -1,7 +1,7 @@
-import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-core.mjs?v=2.0";
+import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-core.mjs?v=3.0";
 
 (() => {
-  const STORAGE_KEY = "astralore.nova.browser-inference.v2";
+  const STORAGE_KEY = "astralore.nova.browser-inference.v3";
   const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
   const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
   let enginePromise = null;
@@ -36,8 +36,13 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       try {
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) throw new Error("The browser returned no WebGPU adapter.");
-        const device = await adapter.requestDevice();
-        device.destroy();
+        const capabilityIssue = assessBrowserDevice({
+          deviceMemory: navigator.deviceMemory,
+          hardwareConcurrency: navigator.hardwareConcurrency,
+          maxBufferSize: adapter.limits?.maxBufferSize,
+          maxStorageBufferBindingSize: adapter.limits?.maxStorageBufferBindingSize
+        });
+        if (capabilityIssue) throw new Error(capabilityIssue);
         state.adapterAvailable = true;
         state.error = null;
         return true;
@@ -45,7 +50,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         state.adapterAvailable = false;
         state.enabled = false;
         state.ready = false;
-        state.error = "No usable WebGPU adapter is available on this browser/device. Browser AI stays off; no hosted AI fallback is enabled.";
+        state.error = String(error?.message || "No usable WebGPU adapter is available on this browser/device.") + " Browser AI stays off; no hosted AI fallback is enabled.";
         try { localStorage.removeItem(STORAGE_KEY); } catch {}
         return false;
       } finally {
@@ -133,7 +138,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         ],
         temperature: Math.max(0, Math.min(1, Number(temperature) || 0.35)),
         top_p: 0.9,
-        max_tokens: Math.max(64, Math.min(3500, Math.floor(Number(maxTokens) || 700))),
+        max_tokens: Math.max(64, Math.min(512, Math.floor(Number(maxTokens) || 256))),
         stream: true
       });
       for await (const chunk of stream) {
@@ -174,7 +179,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         value.ready ? "Model cached · Browser AI off" : "Available · not enabled";
     }
     if (toggle) {
-      toggle.disabled = value.adapterAvailable !== true && !value.enabled;
+      toggle.disabled = value.loading;
       toggle.textContent = value.loading ? "LOADING BROWSER MODEL…" :
         value.enabled ? "TURN OFF BROWSER AI" : "ENABLE BROWSER AI";
     }
@@ -193,5 +198,6 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
   window.addEventListener("astra:webllm-status", event => syncControls(event.detail));
   syncControls();
   notify();
-  probeAdapter().then(() => syncControls()).catch(() => syncControls());
+  // GPU probing is deferred until explicit Settings opt-in. The v3 key prevents
+  // stale v2 preferences from silently enabling a heavy local model.
 })();
