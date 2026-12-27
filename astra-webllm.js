@@ -172,7 +172,7 @@ import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages } fro
     if (statusNode) {
       statusNode.textContent = value.loading ? value.progress :
         value.error ? "Unavailable · " + value.error :
-        value.adapterAvailable === null ? "Checking WebGPU adapter…" :
+        value.adapterAvailable === null ? (value.enabled ? "Checking device compatibility…" : "Off · device not checked") :
         value.adapterAvailable === false ? "No usable WebGPU adapter · Browser AI off" :
         value.enabled && value.ready ? "Ready · " + String(value.model || "WebLLM") :
         value.enabled ? "Enabled · model loads on first message" :
