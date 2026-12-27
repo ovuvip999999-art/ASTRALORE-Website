@@ -56,6 +56,7 @@ test("normalizes rate-limit responses to account scope and bounds retry informat
   assert.equal(result.scope, "account");
   assert.equal(result.retryAfterSeconds, 86400);
   assert.match(result.error, /your account/i);
+  assert.match(result.error, /24h/);
 });
 
 test("documents only per-account request budgets", () => {
