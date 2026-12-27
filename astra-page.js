@@ -1258,31 +1258,39 @@
     if (window.ASTRAWebLLM?.isEnabled?.() === true) {
       if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("Browser AI has no usable WebGPU adapter on this device.");
       const base = String(API_URL || "").replace(/\/+$/, "");
+      onStage?.("Inspecting your private workspace", "active");
       const workspaceResponse = await fetch(base + "/agent/nova/workspaces?workspaceId=" + encodeURIComponent(novaWorkspaceId), { headers, signal: activeRequestController?.signal });
       const payload = await workspaceResponse.json().catch(() => ({}));
       if (!workspaceResponse.ok || !payload.workspace) throw new Error(payload.error || "Nova could not inspect the workspace.");
+      onStage?.("Private workspace inspected · " + (payload.workspace.files || []).length + " files in context", "completed");
       const workspace = payload.workspace;
       const files = (workspace.files || []).slice(0, 20).map(file => ({ path: String(file.path || ""), content: String(file.content || "").slice(0, 2200) }));
       const messages = [{ role: "user", content: ("Task: " + task + " " + JSON.stringify(files)).slice(0, 6000) }];
+      onStage?.("Reserving Stars from your account allowance", "active");
       const reserve = await fetch(base + "/agent/nova/local-usage/reserve", { method: "POST", headers, body: JSON.stringify({ messages, maxTokens: 3500 }), signal: activeRequestController?.signal });
       const reserved = await reserve.json().catch(() => ({}));
       if (!reserve.ok || !reserved.reservation?.reservationId) throw new Error(reserved.error || "Nova could not reserve Stars.");
+      onStage?.("Personal Stars reservation confirmed", "completed");
       const reservationId = reserved.reservation.reservationId;
       let committed = false;
       try {
-        onStage?.("Local model · planning and generating code", "active");
+        onStage?.("Generating code with the local model on this device", "active");
         const generated = await window.ASTRAWebLLM.chat({
           question: JSON.stringify({ task, files }),
           systemPrompt: "You are Nova, an expert software engineer. Return ONLY JSON {summary:string,steps:[{title:string,description:string}],files:[{path:string,content:string}],deletions:string[]}. Produce complete changed file contents, preserve unrelated files, use safe relative paths, and never include commands, secrets, hidden files, node_modules, dist, or .git. Do not claim tests ran.",
           maxTokens: 3300, temperature: 0.1, signal: activeRequestController?.signal
         });
+        onStage?.("Local model generation finished", "completed");
+        onStage?.("Parsing and validating the proposed code changes", "active");
         const nl = String.fromCharCode(10);
         const raw = String(generated.reply || "").trim().split(nl).filter(line => !line.trim().startsWith(String.fromCharCode(96).repeat(3))).join(nl);
         const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
         if (first < 0 || last <= first) throw new Error("Nova local model did not return valid JSON. Try a smaller task.");
         const patch = JSON.parse(raw.slice(first, last + 1));
         if (typeof patch.summary !== "string" || !Array.isArray(patch.steps) || !patch.steps.length || !Array.isArray(patch.files) || !patch.files.length || patch.files.length > 30 || patch.files.some(file => !file || typeof file.path !== "string" || typeof file.content !== "string" || file.content.length > 180000) || (patch.deletions !== undefined && (!Array.isArray(patch.deletions) || patch.deletions.length > 30))) throw new Error("Nova local model returned an invalid or oversized coding patch.");
+        onStage?.("Proposed changes validated · " + patch.files.length + " file(s)", "completed");
         patch.steps.slice(0, 6).forEach((step, i) => onStage?.("Plan " + (i + 1) + ": " + String(step.title || "Step").slice(0, 100), "completed"));
+        onStage?.("Saving changes to your private workspace", "active");
         const applied = await fetch(base + "/agent/nova/local-workspaces/patch", {
           method: "POST", headers, signal: activeRequestController?.signal,
           body: JSON.stringify({ workspaceId: novaWorkspaceId, expectedRevision: workspace.revision, reservationId, messages, task, outputText: generated.reply.slice(0, 14000), files: patch.files, deletions: patch.deletions || [] })
@@ -1291,13 +1299,16 @@
         if (!applied.ok || result.ok !== true) throw new Error(result.error || "Nova could not save the local code changes.");
         committed = true;
         refreshNovaCreditStatus();
+        onStage?.("Workspace changes saved · Stars usage settled", "completed");
         const verified = result.verification === "passed";
-        onStage?.(verified ? "Local build and test checks passed" : "Local changes saved · verification not run", verified ? "completed" : "active");
+        const verificationFailed = result.verification === "failed";
+        onStage?.(verified ? "Local build and test checks passed" : verificationFailed ? "Build or test verification failed" : "Build and test verification not run", verified ? "completed" : verificationFailed ? "failed" : "unverified");
         return { ok: true, status: result.status, reply: verified ? "Nova generated and saved local code changes. Build and test checks passed." : "Nova generated and saved local code changes. Build and test checks have not run because the isolated execution runner is not configured in this preview.", provider: "webllm-browser", localInference: true, model: generated.model || null, workspaceId: result.workspaceId, changedFiles: result.changedFiles, checks: result.checks || [], verification: result.verification, projectArtifact: result.projectArtifact, activity: [], trace: [] };
       } finally {
         if (!committed) await fetch(base + "/agent/nova/local-usage/release", { method: "POST", headers, body: JSON.stringify({ reservationId }) }).catch(() => {});
       }
-    }    onStage?.("Inspecting repository workspace and planning the change", "active");
+    }
+    onStage?.("Inspecting repository workspace and planning the change", "active");
     const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
       method: "POST",
       headers: { ...headers, "Accept": "text/event-stream" },
@@ -4103,7 +4114,7 @@
         entry.name.textContent = label;
       }
       entry.row.dataset.state = state;
-      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : state === "unverified" ? "NOT RUN" : "WORKING";
       if (chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180) {
         requestAnimationFrame(() => chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" }));
       }
