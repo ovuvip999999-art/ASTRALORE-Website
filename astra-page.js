@@ -1161,7 +1161,8 @@
       const localHistory = (Array.isArray(options.history) ? options.history.slice(-8) : [])
         .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
         .map(item => {
-          const content = item.content.slice(-historyBudget);
+          if (historyBudget <= 0) return null;
+          const content = item.content.slice(-Math.min(historyBudget, 6000));
           historyBudget = Math.max(0, historyBudget - content.length);
           return content ? { role: item.role, content } : null;
         }).filter(Boolean);
@@ -1169,7 +1170,7 @@
         ...localHistory,
         { role: "user", content: task.slice(0, 6000) }
       ];
-      const localUsageUrl = API_URL.replace(/\\/+$/, "");
+      const localUsageUrl = String(API_URL || "").replace(/\/+$/, "");
       const reserveResponse = await fetch(localUsageUrl + "/agent/nova/local-usage/reserve", {
         method: "POST", headers,
         body: JSON.stringify({ messages: localMessages })
