@@ -26,7 +26,7 @@
   <section class="panel warning">
     <strong>Experimental model · background worker · CPU/WASM only</strong>
     <p><code>HuggingFaceTB/SmolLM2-360M-Instruct</code> · Apache 2.0 · ONNX Q4F16 · approximately 273 MB for the model file, plus tokenizer/runtime assets.</p>
-    <p>Q4F16 compatibility with this browser's WASM CPU runtime must be verified. Model loading and generation run in a dedicated background worker to keep the page responsive. CPU usage and memory pressure may still be high. No download starts until you press Load and confirm. This model is not approved as Nova's production assistant.</p>
+    <p>Q4F16 compatibility with this browser's WASM CPU runtime must be verified. Model loading and generation run in a dedicated background worker to keep the page responsive. Responses stream as tokens arrive. Default generation is capped at 32 tokens; the comparison button also tests the existing 80-token cap. CPU usage and memory pressure may still be high. No download starts until you press Load and confirm. This model is not approved as Nova's production assistant.</p>
     <p><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/6849e9f43f1a64e4604f0ef9d23adc8af4b4508f/onnx">Inspect pinned model files and revision</a>.</p>
   </section>
   <section class="panel">
@@ -39,9 +39,11 @@
     <h2>Instruction test</h2>
     <label for="prompt">Instruction (maximum 500 characters)</label>
     <textarea id="prompt" maxlength="500">Explain why the sky looks blue in two short sentences. Use simple language.</textarea>
-    <button id="run" type="button" disabled>Generate in background worker</button>
+    <button id="run" type="button" disabled>Generate (32-token default)</button>
+    <button id="compare-speed" type="button" disabled>Compare 32 vs 80 tokens</button>
     <button id="run-suite" type="button" disabled>Run 5-prompt quality suite</button>
-    <h3>Model response</h3><div id="output" aria-live="polite"></div>
+    <h3>Model response · streams as tokens arrive</h3><div id="output" aria-live="polite"></div>
+    <p id="speed-results" aria-live="polite"></p>
     <h3>Quality suite results</h3><div id="suite-output" aria-live="polite"></div>
   </section>
   <p><a href="./nova-instruct-wasm-poc.html">Compare with SmolLM2 135M benchmark</a></p>
