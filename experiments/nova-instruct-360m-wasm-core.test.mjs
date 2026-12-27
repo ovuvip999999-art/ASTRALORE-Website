@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   extract360mResponse,
   normalize360mPrompt,
+  normalize360mTokenLimit,
+  NOVA_360M_DEFAULT_NEW_TOKENS,
   readHeapSnapshot,
   NOVA_360M_DTYPE,
   NOVA_360M_MAX_NEW_TOKENS,
@@ -27,6 +29,15 @@ test("extracts final assistant message from chat-style output", () => {
 test("extracts text output and rejects empty output", () => {
   assert.equal(extract360mResponse([{ generated_text: "A concise answer." }]), "A concise answer.");
   assert.throws(() => extract360mResponse([]), /no assistant response/);
+});
+
+test("defaults to 32 tokens and bounds requested generation limits", () => {
+  assert.equal(NOVA_360M_DEFAULT_NEW_TOKENS, 32);
+  assert.equal(normalize360mTokenLimit(undefined), 32);
+  assert.equal(normalize360mTokenLimit(32), 32);
+  assert.equal(normalize360mTokenLimit(80), 80);
+  assert.equal(normalize360mTokenLimit(120), 80);
+  assert.equal(normalize360mTokenLimit(0), 1);
 });
 
 test("reports JS heap only when browser exposes it", () => {
