@@ -1142,8 +1142,8 @@
   // The selected agent owns the complete conversation turn. Do not silently
   // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
   async function askNova(task, onStage, options = {}) {
-    if (window.ASTRAWebLLM?.isEnabled?.()) {
-      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the hosted Nova route when inference is configured.");
+    if (window.ASTRAWebLLM?.isEnabled?.() && options.mode !== "chat") {
+      throw new Error("Nova Browser AI currently supports local conversational chat only. Repository inspection, file changes, and project checks are not yet connected to the local model.");
     }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
