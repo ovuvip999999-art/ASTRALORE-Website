@@ -415,6 +415,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
           typeof body.task !== "string" || !body.task.trim() || body.task.length > MAX_TASK ||
           typeof body.outputText !== "string" || body.outputText.length > 14000 ||
           !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 9 ||
+          body.messages.some(item => !item || item.role !== "user" || typeof item.content !== "string" || item.content.length > 6000) ||
           !Array.isArray(body.files) || body.files.length > 100 ||
           (body.deletions !== undefined && (!Array.isArray(body.deletions) || body.deletions.length > 100))) {
         return json({ error: "Invalid local coding patch request." }, 400);
@@ -429,7 +430,10 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       let committed = false;
       try {
         const workspace = await adapters.inspectWorkspace({ workspaceId: body.workspaceId, context, signal: request.signal });
-        if (workspace.revision !== body.expectedRevision) return json({ error: "Workspace changed while Nova was generating. Reload it and retry." }, 409);
+        if (workspace.revision !== body.expectedRevision) {
+          await releaseNovaLocalCredits({ env, authorization, reservationId: body.reservationId });
+          return json({ error: "Workspace changed while Nova was generating. Reload it and retry." }, 409);
+        }
         checkpoint = await adapters.createCheckpoint({ workspaceId: body.workspaceId, workspace, context, signal: request.signal });
         const applied = await adapters.applyPatch({
           workspaceId: body.workspaceId, files: body.files, deletions: body.deletions || [],
@@ -450,11 +454,11 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
             return json({ ok: false, status: "checks_failed", rollbackConfirmed: true, checks, error: "Local changes failed verification and were rolled back." }, 422);
           }
         }
+        const finalWorkspace = await store.readWorkspace({ ownerId: context.userId, workspaceId: body.workspaceId });
         const settlement = await settleNovaLocalCredits({
           env, authorization, reservationId: body.reservationId,
           messages: body.messages, outputText: body.outputText
         });
-        const finalWorkspace = await store.readWorkspace({ ownerId: context.userId, workspaceId: body.workspaceId });
         const files = finalWorkspace?.files || [];
         return json({
           ok: true, status: verificationReady ? "verified" : "saved_unverified",
