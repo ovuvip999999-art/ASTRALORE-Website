@@ -1,5 +1,5 @@
 import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
-import { createBehaviorPassport } from "./behavior-passport.mjs";
+import { createBehaviorPassport, verifyBehaviorPassport } from "./behavior-passport.mjs";
 
 const MAX_TASK_LENGTH = 8000;
 const MAX_PLAN_STEPS = 20;
@@ -197,13 +197,20 @@ export function createNovaCodingAgent({
 
           if (lastChecks.every(item => item.ok)) {
             let behaviorPassport = null;
-            if (checkResult.behaviorEvidence !== undefined) {
+            if (checkResult.behaviorPassport !== undefined || checkResult.behaviorEvidence !== undefined) {
               try {
-                behaviorPassport = await createBehaviorPassport(checkResult.behaviorEvidence);
+                if (checkResult.behaviorPassport !== undefined) {
+                  const verification = await verifyBehaviorPassport(checkResult.behaviorPassport);
+                  if (!verification.valid) throw new TypeError("The isolated runner returned an invalid Behavior Passport.");
+                  behaviorPassport = checkResult.behaviorPassport;
+                } else {
+                  behaviorPassport = await createBehaviorPassport(checkResult.behaviorEvidence);
+                }
                 await emit("passport", true, {
                   name: behaviorPassport.subject.name,
                   version: behaviorPassport.subject.version,
-                  digest: behaviorPassport.integrity.digest
+                  digest: behaviorPassport.integrity.digest,
+                  source: checkResult.behaviorPassport !== undefined ? "isolated-runner" : "trusted-check-adapter"
                 });
               } catch (error) {
                 await emit("passport", false, {
