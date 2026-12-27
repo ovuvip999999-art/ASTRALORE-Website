@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Nova · WASM inference proof of concept</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#edf2ff}
+    *{box-sizing:border-box}
+    body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(circle at top,#1d2b48,#0b1020 58%)}
+    main{width:min(760px,100%);margin:0 auto}
+    h1{font-size:clamp(25px,5vw,36px);margin:0 0 8px}
+    p{line-height:1.6;color:#bdc9df}
+    .panel{border:1px solid #33415e;border-radius:16px;padding:20px;background:#111a2bcc;margin:18px 0}
+    .warning{border-color:#8a713b;background:#2a2112}
+    label{display:block;font-weight:650;margin:16px 0 8px}
+    textarea{width:100%;min-height:100px;resize:vertical;border:1px solid #465675;border-radius:10px;padding:12px;background:#0a1222;color:#fff;font:inherit}
+    button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:#8bb6ff;color:#081426;margin:8px 8px 0 0}
+    button:disabled{opacity:.45;cursor:not-allowed}
+    #test-status{font-weight:650;color:#c4dcff;overflow-wrap:anywhere}
+    #test-progress{font-size:13px;color:#9db0ce;overflow-wrap:anywhere;min-height:1.4em}
+    #test-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:60px;color:#d9e9ff}
+    code{color:#c9dcff}
+    a{color:#a8caff}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Nova · WASM inference test</h1>
+  <p>This is an isolated compatibility experiment. It does not change Nova's production chat, Stars, WebLLM path, or backend.</p>
+  <section class="panel warning">
+    <strong>Important model limitation</strong>
+    <p>The test uses <code>onnx-community/TinyStories-33M-ONNX</code>, a small story-generation model. It is not instruction-tuned and is NOT suitable as Nova's assistant or coding model. This experiment only checks whether browser-side ONNX/WASM text generation can run on this device.</p>
+    <p>The selected Q8 model file is approximately 116 MB, plus runtime files. Nothing downloads until you press the load button and confirm.</p>
+  </section>
+  <section class="panel">
+    <h2>Device and runtime status</h2>
+    <p id="test-status" role="status" aria-live="polite">Checking device…</p>
+    <p id="test-progress" aria-live="polite"></p>
+    <button id="load-model" type="button">Load optional test model</button>
+  </section>
+  <section class="panel">
+    <h2>Short generation test</h2>
+    <label for="test-prompt">Story prompt (maximum 400 characters)</label>
+    <textarea id="test-prompt" maxlength="400">Once upon a time, a small robot discovered a garden.</textarea>
+    <button id="run-test" type="button" disabled>Generate on CPU/WASM</button>
+    <h3>Generated continuation</h3>
+    <div id="test-output" aria-live="polite"></div>
+  </section>
+  <p><a href="../astra.html">Return to Nova</a></p>
+</main>
+<script type="module" src="./nova-wasm-poc.mjs"></script>
+</body>
+</html>
