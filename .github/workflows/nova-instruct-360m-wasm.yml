@@ -31,5 +31,6 @@ jobs:
           node --check experiments/nova-instruct-360m-wasm-core.mjs
           node --check experiments/nova-instruct-360m-wasm-core.test.mjs
           node --check experiments/nova-instruct-360m-wasm-poc.mjs
+          node --check experiments/nova-instruct-360m-wasm-worker.mjs
       - name: Test isolated benchmark safeguards
         run: node --test experiments/nova-instruct-360m-wasm-core.test.mjs
