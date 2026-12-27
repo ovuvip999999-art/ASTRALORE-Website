@@ -51,6 +51,10 @@ jobs:
           grep -q 'ASTRA_MODEL_PROVIDER = "nova-v2"' wrangler.toml
           echo "Local-first source and isolated preview configuration checks passed."
 
+      - name: Test direct model execution without a shared queue
+        working-directory: backend
+        run: node --test ai-inference-runner.test.mjs
+
       - name: Validate the preview Worker bundle
         working-directory: backend
         run: npx --yes wrangler@4.170.0 deploy --env preview --config wrangler.toml --dry-run
