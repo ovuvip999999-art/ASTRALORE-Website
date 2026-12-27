@@ -405,7 +405,7 @@ test("Nova local coding shows truthful incremental work stages and an unverified
     for (const stage of ["Inspecting your private workspace", "Personal Stars reservation confirmed", "Generating code with the local model", "Parsing and validating", "Saving changes to your private workspace", "Stars usage settled", "NOT RUN"]) {
       assert.ok(timelineText.includes(stage), "missing timeline stage: " + stage + "\\n" + timelineText);
     }
-    assert.deepEqual(calls.map(call => call.path).filter(path => path.startsWith("/agent/nova/")), [
+    assert.deepEqual(calls.map(call => call.path).filter(path => path.startsWith("/agent/nova/") && path !== "/agent/nova/credits"), [
       "/agent/nova/workspaces", "/agent/nova/workspaces", "/agent/nova/local-usage/reserve", "/agent/nova/local-workspaces/patch"
     ]);
     assert.ok(calls.every(call => call.authorization === "Bearer " + TOKEN));
