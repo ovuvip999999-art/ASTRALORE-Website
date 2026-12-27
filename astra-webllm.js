@@ -30,7 +30,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     adapterProbePromise = (async () => {
       if (!isSupported()) {
         state.adapterAvailable = false;
-        state.error = "WebGPU is not exposed by this browser. Browser AI is unavailable; No hosted AI fallback is enabled.";
+        state.error = "WebGPU is not exposed by this browser. Browser AI is unavailable; no hosted AI fallback is enabled.";
         return false;
       }
       try {
@@ -45,7 +45,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         state.adapterAvailable = false;
         state.enabled = false;
         state.ready = false;
-        state.error = "No usable WebGPU adapter is available on this browser/device. Browser AI stays off; No hosted AI fallback is enabled.";
+        state.error = "No usable WebGPU adapter is available on this browser/device. Browser AI stays off; no hosted AI fallback is enabled.";
         try { localStorage.setItem(STORAGE_KEY, "false"); } catch {}
         return false;
       } finally {
