@@ -47,9 +47,9 @@ async function db(env, table, query = "", init = {}) {
   const text = await response.text();
   return text ? JSON.parse(text) : [];
 }
-async function readBody(request) {
+async function readBody(request, maxBytes = MAX_BODY) {
   const raw = await request.text();
-  if (raw.length > MAX_BODY) throw Object.assign(new Error("Nova request is too large."), { status: 413 });
+  if (raw.length > maxBytes) throw Object.assign(new Error("Nova request is too large."), { status: 413 });
   try { return JSON.parse(raw); }
   catch { throw Object.assign(new Error("Nova request must be valid JSON."), { status: 400 }); }
 }
@@ -361,7 +361,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     }
     if (path === "/agent/nova/local-usage/reserve" && request.method === "POST") {
       ownerContext(user);
-      const body = await readBody(request);
+      const body = await readBody(request, 22000);
       const messages = Array.isArray(body.messages) ? body.messages.slice(-9) : [];
       if (!messages.length || messages.some(item =>
         !item || !["user", "assistant"].includes(item.role) ||
@@ -376,7 +376,7 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
     }
     if (path === "/agent/nova/local-usage/settle" && request.method === "POST") {
       ownerContext(user);
-      const body = await readBody(request);
+      const body = await readBody(request, 36000);
       if (!/^[0-9a-f-]{36}$/i.test(body.reservationId || "") ||
           typeof body.outputText !== "string" || body.outputText.length > 12000 ||
           !Array.isArray(body.messages) || body.messages.length > 9) {
