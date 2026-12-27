@@ -70,10 +70,17 @@ export async function consumeAstraAiCapacity({
     const retryAfterSeconds = Number.isInteger(result.retry_after_seconds)
       ? Math.max(1, Math.min(86400, result.retry_after_seconds))
       : 60;
+    const hours = Math.floor(retryAfterSeconds / 3600);
+    const minutes = Math.floor((retryAfterSeconds % 3600) / 60);
+    const seconds = retryAfterSeconds % 60;
+    const wait = hours > 0
+      ? hours + "h" + (minutes ? " " + minutes + "m" : "")
+      : minutes > 0 ? minutes + "m" + (seconds ? " " + seconds + "s" : "")
+      : seconds + "s";
     return {
       allowed: false,
       status: 429,
-      error: "You've reached your account's ASTRA request limit. Please retry after the displayed wait.",
+      error: "You've reached your account's ASTRA request limit. Your account can make requests again in " + wait + ".",
       retryAfterSeconds,
       scope: "account"
     };
