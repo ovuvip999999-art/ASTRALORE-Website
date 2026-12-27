@@ -1152,7 +1152,7 @@
     const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
     if (options.mode === "chat" && window.ASTRAWebLLM?.isEnabled?.() === true) {
       if (!window.ASTRAWebLLM.isAvailable?.()) {
-        throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. Turn off Browser AI to use the connected inference route.");
+        throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. No hosted AI fallback is configured.");
       }
       let historyBudget = 10000;
       const localHistory = (Array.isArray(options.history) ? options.history.slice(-8) : [])
@@ -2791,7 +2791,7 @@
     // Attachments are not silently forwarded to the hosted API in local mode.
     if (browserInferenceEnabled) {
       if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
-      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off; continue using the connected ASTRA chat.");
+      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off and no hosted AI fallback is configured.");
       if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
       const localResult = await window.ASTRAWebLLM.chat({
         question,
