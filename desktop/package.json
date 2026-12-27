@@ -1,0 +1,39 @@
+{
+  "name": "astralore-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "ASTRALORE desktop shell with online updates",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test security-policy.test.mjs",
+    "dist:win": "electron-builder --win nsis --x64 --publish never",
+    "release:win": "electron-builder --win nsis --x64 --publish always"
+  },
+  "devDependencies": {
+    "electron": "34.3.3",
+    "electron-builder": "25.1.8"
+  },
+  "dependencies": {
+    "electron-updater": "6.3.9"
+  },
+  "build": {
+    "appId": "com.astralore.desktop",
+    "productName": "ASTRALORE",
+    "asar": true,
+    "directories": { "output": "dist" },
+    "files": ["main.cjs", "preload.cjs", "security-policy.cjs", "package.json"],
+    "win": {
+      "target": [{ "target": "nsis", "arch": ["x64"] }],
+      "artifactName": "ASTRALORE-Setup-${version}.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "publish": [{ "provider": "github", "owner": "ovuvip999999-art", "repo": "ASTRALORE-Website" }]
+  }
+}
