@@ -1,5 +1,6 @@
 import { heartbeatAstraExecutionJob, finishAstraExecutionJob, failAstraExecutionJob } from "./distributed-execution-queue.mjs";
 import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
+import { verifyBehaviorPassport } from "./behavior-passport.mjs";
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function equalSecret(a,b){
  if(typeof a!=="string"||typeof b!=="string"||a.length===0||b.length<32)return false;
@@ -29,6 +30,18 @@ export async function handleAstraExecutionRunnerCallback({request,env,jobId,acti
    const summary=typeof body.summary==="string"?body.summary.slice(0,1000):"Execution completed.";
    const checks=Array.isArray(body.checks)?body.checks.slice(0,20).map(x=>String(x).slice(0,100)):[];
    const durationMs=Number.isInteger(body.durationMs)?Math.max(0,Math.min(600000,body.durationMs)):0;
+   let behaviorPassport;
+   if(body.behaviorPassport!==undefined){
+    const serialized=JSON.stringify(body.behaviorPassport);
+    if(typeof serialized!=="string"||new TextEncoder().encode(serialized).byteLength>6000)
+     return json({error:"Behavior Passport exceeds its callback size limit."},413);
+    const verified=await verifyBehaviorPassport(body.behaviorPassport);
+    if(!verified.valid||body.behaviorPassport.coverage?.passed<1||
+       body.behaviorPassport.coverage?.failed!==0||
+       body.behaviorPassport.observations?.some(item=>item.status!=="passed"))
+     return json({error:"Runner Behavior Passport failed integrity or evidence validation."},400);
+    behaviorPassport=body.behaviorPassport;
+   }
    const output=body.output;
    const outputPathParts=typeof output?.path==="string"?output.path.split("/"):[];
    if(!output||output.bucket!=="astra-execution-outputs"||
@@ -36,7 +49,7 @@ export async function handleAstraExecutionRunnerCallback({request,env,jobId,acti
       typeof output.sha256!=="string"||!/^[a-f0-9]{64}$/.test(output.sha256)||
       !Number.isInteger(output.byteSize)||output.byteSize<1||output.byteSize>5242880||
       output.contentType!=="application/zip"||output.fileName!=="project.zip")return json({error:"Invalid output artifact metadata."},400);
-   const ok=await finishAstraExecutionJob(env,jobId,body.leaseToken,{summary,checks,durationMs,...(diagnostics?{diagnostics}:{}),output:{bucket:output.bucket,path:output.path,sha256:output.sha256,byteSize:output.byteSize,contentType:output.contentType,fileName:output.fileName}},fetchImpl);
+   const ok=await finishAstraExecutionJob(env,jobId,body.leaseToken,{summary,checks,durationMs,...(diagnostics?{diagnostics}:{}),...(behaviorPassport?{behaviorPassport}:{}),output:{bucket:output.bucket,path:output.path,sha256:output.sha256,byteSize:output.byteSize,contentType:output.contentType,fileName:output.fileName}},fetchImpl);
    return ok?json({ok:true}):json({error:"Job lease was lost or cancellation was requested."},409);
   }
   if(typeof body.errorCode!=="string"||!/^[A-Z][A-Z0-9_]{1,63}$/.test(body.errorCode))return json({error:"Invalid runner error code."},400);
