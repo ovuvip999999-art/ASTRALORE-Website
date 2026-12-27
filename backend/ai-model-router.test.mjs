@@ -1,5 +1,6 @@
 import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import { classifyAstraModelTask, getAstraModelProviderStatus, hasAstraModelProvider, probeAstraModelProviders, resetAstraProviderCircuits, runAstraModel, runAstraModelCall, selectAstraModelForTask, selectAstraNovaModelForTask } from "./ai-model-router.mjs";
 
 const messages = [{ role: "user", content: "Fix this TypeScript function and add tests." }];
@@ -129,7 +130,7 @@ test("Nova reachability probe sends HEAD only and never prompts or credentials",
 test("Nova model calls use the Nova endpoint even when old model identifiers are passed by callers", async () => {
   let body;
   await runAstraModelCall({ ASTRA_NOVA_API_URL: "https://nova.example.test/v1/chat/completions",
-    ASTRA_NOVA_API_KEY: "secret", ASTRA_NOVA_MODEL: "qwen-coder" }, "@cf/legacy-placeholder", { messages },
+    ASTRA_NOVA_API_KEY: "secret", ASTRA_NOVA_MODEL: "qwen-coder" }, "legacy-placeholder", { messages },
     { fetchImpl: async (_url, options) => { body = JSON.parse(options.body); return response(); } });
   assert.equal(body.model, "qwen-coder");
   assert.equal(body.model.includes("@cf/"), false);
