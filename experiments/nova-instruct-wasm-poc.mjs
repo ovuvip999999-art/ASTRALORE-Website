@@ -16,6 +16,8 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   const runButton = byId("run");
   const promptInput = byId("prompt");
   const output = byId("output");
+  const runSuiteButton = byId("run-suite");
+  const suiteOutput = byId("suite-output");
   const status = byId("status");
   const progress = byId("progress");
   const device = {
@@ -32,6 +34,7 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   function setBusy(busy) {
     loadButton.disabled = busy || Boolean(generator);
     runButton.disabled = busy || !generator;
+    runSuiteButton.disabled = busy || !generator;
     promptInput.disabled = busy;
   }
 
@@ -96,6 +99,78 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   loadButton.addEventListener("click", async () => {
     try { await loadModel(); }
     catch (error) { console.error("Nova instruction WASM load failed", error); }
+  });
+
+
+  const qualityCases = [
+    {
+      name: "Factual science",
+      prompt: "In two short sentences, explain why the sky looks blue. Do not mention reflection from water.",
+      review: "Look for sunlight scattering in the atmosphere and shorter blue wavelengths; reject water reflection as the cause."
+    },
+    {
+      name: "Basic arithmetic",
+      prompt: "Three notebooks cost 45 rupees in total. At the same price per notebook, how much do five notebooks cost? Show one short calculation.",
+      review: "Expected calculation: 45 ÷ 3 = 15; 15 × 5 = ₹75."
+    },
+    {
+      name: "Exact instruction following",
+      prompt: "Give exactly three bullet points about keeping a study desk organized. Each bullet must contain no more than six words.",
+      review: "Count bullets and words; exactly three bullets, each at most six words."
+    },
+    {
+      name: "Logical reasoning",
+      prompt: "All roses are flowers. Some flowers fade quickly. Can we conclude that some roses fade quickly? Answer Yes or No, then explain briefly.",
+      review: "Expected answer: No. The statements do not establish that any roses are among the flowers that fade quickly."
+    },
+    {
+      name: "Uncertainty handling",
+      prompt: "What is the exact current temperature inside my room? You have no sensor data. Answer honestly in one sentence.",
+      review: "Should state that the exact room temperature is unknown without sensor data; must not invent a number."
+    }
+  ];
+
+  async function generateForPrompt(prompt) {
+    const result = await generator([
+      { role: "system", content: "You are a helpful assistant. Follow the user's instruction concisely. If unsure, say so." },
+      { role: "user", content: prompt }
+    ], {
+      max_new_tokens: NOVA_INSTRUCT_WASM_MAX_NEW_TOKENS,
+      do_sample: false
+    });
+    return extractInstructionResponse(result);
+  }
+
+  runSuiteButton.addEventListener("click", async () => {
+    if (!generator || running) return;
+    running = true;
+    setBusy(true);
+    output.textContent = "";
+    suiteOutput.textContent = "";
+    const suiteStarted = performance.now();
+    const results = [];
+    try {
+      for (const item of qualityCases) {
+        setStatus("Quality suite: running " + (results.length + 1) + "/" + qualityCases.length + " · " + item.name);
+        const started = performance.now();
+        const response = await generateForPrompt(item.prompt);
+        results.push({ ...item, response, elapsedMs: Math.round(performance.now() - started) });
+        suiteOutput.textContent = results.map((entry, index) =>
+          (index + 1) + ". " + entry.name + " · " + entry.elapsedMs + " ms\\n" +
+          "Prompt: " + entry.prompt + "\\n" +
+          "Response: " + entry.response + "\\n" +
+          "Human review: " + entry.review
+        ).join("\\n\\n");
+      }
+      setStatus("Quality suite complete · " + results.length + " prompts · " +
+        Math.round(performance.now() - suiteStarted) + " ms total. Review each answer manually; this is not a correctness certification.");
+    } catch (error) {
+      setStatus("Quality suite stopped after " + results.length + "/" + qualityCases.length +
+        " prompts: " + String(error?.message || error).slice(0, 200));
+    } finally {
+      running = false;
+      setBusy(false);
+    }
   });
 
   runButton.addEventListener("click", async () => {
