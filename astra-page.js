@@ -1157,26 +1157,61 @@
       if (!window.ASTRAWebLLM.isAvailable?.()) {
         throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. Turn off Browser AI to use the connected inference route.");
       }
-      onStage?.("Nova local inference · generating on this device", "active");
-      const localResult = await window.ASTRAWebLLM.chat({
-        question: task,
-        history: Array.isArray(options.history) ? options.history.slice(-8) : [],
-        signal: activeRequestController?.signal
+      const localMessages = [
+        ...(Array.isArray(options.history) ? options.history.slice(-8) : [])
+          .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+          .map(item => ({ role: item.role, content: item.content.slice(-6000) })),
+        { role: "user", content: task.slice(0, 6000) }
+      ];
+      const localUsageUrl = API_URL.replace(/\\/+$/, "");
+      const reserveResponse = await fetch(localUsageUrl + "/agent/nova/local-usage/reserve", {
+        method: "POST", headers,
+        body: JSON.stringify({ messages: localMessages })
       });
-      if (!localResult || typeof localResult.reply !== "string" || !localResult.reply.trim()) {
-        throw new Error("Nova's local browser model returned an empty response.");
+      const reservationPayload = await reserveResponse.json().catch(() => ({}));
+      if (!reserveResponse.ok || !reservationPayload?.reservation?.reservationId) {
+        const error = new Error(reservationPayload.error || "Nova could not reserve your personal Stars allowance.");
+        error.status = reserveResponse.status;
+        throw error;
       }
-      onStage?.("Nova answered locally · no shared inference provider used", "completed");
-      return {
-        ok: true,
-        status: "answered",
-        reply: localResult.reply,
-        provider: localResult.provider || "webllm-browser",
-        model: localResult.model || null,
-        localInference: true,
-        activity: [],
-        trace: []
-      };
+      const reservationId = reservationPayload.reservation.reservationId;
+      let usageSettled = false;
+      try {
+        onStage?.("Nova local inference · generating on this device", "active");
+        const localResult = await window.ASTRAWebLLM.chat({
+          question: task,
+          history: Array.isArray(options.history) ? options.history.slice(-8) : [],
+          signal: activeRequestController?.signal
+        });
+        if (!localResult || typeof localResult.reply !== "string" || !localResult.reply.trim()) {
+          throw new Error("Nova's local browser model returned an empty response.");
+        }
+        const settleResponse = await fetch(localUsageUrl + "/agent/nova/local-usage/settle", {
+          method: "POST", headers,
+          body: JSON.stringify({ reservationId, messages: localMessages, outputText: localResult.reply.slice(0, 12000) })
+        });
+        const settlement = await settleResponse.json().catch(() => ({}));
+        if (!settleResponse.ok) throw new Error(settlement.error || "Nova could not settle local Stars usage.");
+        usageSettled = true;
+        onStage?.("Nova answered locally · personal Stars usage recorded", "completed");
+        return {
+          ok: true,
+          status: "answered",
+          reply: localResult.reply,
+          provider: localResult.provider || "webllm-browser",
+          model: localResult.model || null,
+          localInference: true,
+          creditStatus: settlement.credits || null,
+          activity: [],
+          trace: []
+        };
+      } finally {
+        if (!usageSettled) {
+          await fetch(localUsageUrl + "/agent/nova/local-usage/release", {
+            method: "POST", headers, body: JSON.stringify({ reservationId })
+          }).catch(() => {});
+        }
+      }
     }
     if (options.mode === "chat") {
       onStage?.("Nova conversational mode · no project execution required", "active");
