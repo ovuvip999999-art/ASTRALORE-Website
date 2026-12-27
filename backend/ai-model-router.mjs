@@ -46,7 +46,7 @@ function readNovaEndpoint(env) {
     const error = new Error("Nova API URL must be a valid HTTPS chat-completions endpoint.");
     error.code = "ASTRA_NOVA_ENDPOINT_INVALID"; error.status = 500; throw error;
   }
-  if (url.protocol !== "https:" || url.username || url.password || /(^|\\.)cloudflare\\.com$/i.test(url.hostname)) {
+  if (url.protocol !== "https:" || url.username || url.password || /(^|\.)cloudflare\.com$/i.test(url.hostname)) {
     const error = new Error("Nova endpoint must use HTTPS and must not embed credentials in its URL.");
     error.code = "ASTRA_NOVA_ENDPOINT_INVALID"; error.status = 500; throw error;
   }
@@ -152,7 +152,7 @@ function readNovaFallbackEndpoint(env) {
   }
   let parsed;
   try { parsed = new URL(url); } catch {}
-  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || /(^|\\.)cloudflare\\.com$/i.test(parsed.hostname)) {
+  if (!parsed || parsed.protocol !== "https:" || parsed.username || parsed.password || /(^|\.)cloudflare\.com$/i.test(parsed.hostname)) {
     const error = new Error("Nova's fallback endpoint must be a valid HTTPS URL.");
     error.code = "ASTRA_NOVA_FALLBACK_INVALID"; error.status = 500; throw error;
   }
