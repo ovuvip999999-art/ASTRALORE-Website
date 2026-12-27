@@ -1,15 +1,9 @@
 import {
-  extract360mResponse,
   normalize360mPrompt,
   readHeapSnapshot,
-  NOVA_360M_DTYPE,
-  NOVA_360M_MAX_NEW_TOKENS,
-  NOVA_360M_MODEL,
   NOVA_360M_MODEL_SIZE_MB,
-  NOVA_360M_REVISION,
-  NOVA_360M_RUNTIME_VERSION
+  NOVA_360M_MAX_NEW_TOKENS
 } from "./nova-instruct-360m-wasm-core.mjs";
-import { assessWasmDevice } from "./nova-wasm-core.mjs";
 
 (() => {
   const byId = id => document.getElementById(id);
@@ -27,82 +21,124 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
     deviceMemory: navigator.deviceMemory,
     hardwareConcurrency: navigator.hardwareConcurrency
   };
-  let generator = null;
-  let loadPromise = null;
+
+  let worker = null;
+  let pending = null;
+  let loaded = false;
+  let loading = false;
   let running = false;
 
   function setStatus(message) { status.textContent = message; }
   function setBusy(busy) {
-    loadButton.disabled = busy || Boolean(generator);
-    runButton.disabled = busy || !generator;
-    runSuiteButton.disabled = busy || !generator;
+    loadButton.disabled = busy || loaded || Boolean(issue);
+    runButton.disabled = busy || !loaded;
+    runSuiteButton.disabled = busy || !loaded;
     promptInput.disabled = busy;
   }
 
-  const issue = assessWasmDevice(device);
+  const issue = !device.secureContext
+    ? "HTTPS is required. No model was loaded."
+    : !device.webAssemblyAvailable
+      ? "WebAssembly is unavailable. No model was loaded."
+      : !Number.isFinite(device.deviceMemory) || device.deviceMemory < 8
+        ? "This 360M CPU experiment requires the browser to report at least 8 GB device memory. No model was loaded."
+        : !Number.isFinite(device.hardwareConcurrency) || device.hardwareConcurrency < 4
+          ? "At least 4 logical CPU cores are required. No model was loaded."
+          : null;
+
   if (issue) {
     setStatus(issue);
     loadButton.disabled = true;
   } else {
-    setStatus("Device checks passed · " + (device.deviceMemory ?? "unknown") +
-      " GB reported memory · " + device.hardwareConcurrency + " logical CPU cores. Model not loaded.");
+    setStatus("Device checks passed · " + device.deviceMemory +
+      " GB reported memory · " + device.hardwareConcurrency +
+      " logical CPU cores. Inference will run in a background worker with 2 WASM threads.");
+  }
+
+  function ensureWorker() {
+    if (worker) return worker;
+    worker = new Worker(new URL("./nova-instruct-360m-wasm-worker.mjs", import.meta.url), { type: "module" });
+    worker.onmessage = event => {
+      const message = event.data || {};
+      if (message.type === "progress") {
+        const info = message.info || {};
+        const file = info.file || "Model asset";
+        const percent = Number.isFinite(info.progress) ? " · " + info.progress.toFixed(1) + "%" : "";
+        if (info.status === "done") progress.textContent = file + " · ready";
+        else if (info.status === "progress") progress.textContent = file + percent;
+        else if (info.status === "initiate") progress.textContent = "Preparing " + file + "…";
+        return;
+      }
+      if (message.type === "status") {
+        progress.textContent = message.message || "";
+        return;
+      }
+      if (!pending) return;
+      if (message.type === "error") {
+        const reject = pending.reject;
+        pending = null;
+        reject(new Error(message.message || "Background worker failed."));
+      } else if (message.type === pending.expected) {
+        const resolve = pending.resolve;
+        pending = null;
+        resolve(message);
+      }
+    };
+    worker.onerror = event => {
+      if (pending) {
+        const reject = pending.reject;
+        pending = null;
+        reject(new Error(event.message || "Background worker crashed."));
+      }
+      setStatus("Background worker stopped unexpectedly. Reload the page before trying again.");
+    };
+    return worker;
+  }
+
+  function requestWorker(message, expected) {
+    const activeWorker = ensureWorker();
+    if (pending) return Promise.reject(new Error("Another worker request is already active."));
+    return new Promise((resolve, reject) => {
+      pending = { expected, resolve, reject };
+      activeWorker.postMessage(message);
+    });
   }
 
   async function loadModel() {
-    if (generator) return generator;
-    if (loadPromise) return loadPromise;
+    if (loaded) return true;
+    if (loading) return false;
     if (issue) throw new Error(issue);
     const approved = window.confirm(
       "Download and load SmolLM2-360M-Instruct ONNX Q4F16? The model file is approximately " +
       NOVA_360M_MODEL_SIZE_MB +
-      " MB, plus tokenizer and Transformers.js/WASM runtime assets. This is an experimental model. Continue?"
+      " MB, plus tokenizer and runtime assets. It will run in a background worker using at most 2 WASM threads. Continue?"
     );
-    if (!approved) return null;
+    if (!approved) return false;
 
+    loading = true;
     setBusy(true);
-    progress.textContent = "Starting model load…";
-    setStatus("Loading 360M model on CPU/WASM. This may take several minutes.");
-    loadPromise = (async () => {
-      const { pipeline } = await import(
-        "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + NOVA_360M_RUNTIME_VERSION
-      );
-      const instance = await pipeline("text-generation", NOVA_360M_MODEL, {
-        device: "wasm",
-        dtype: NOVA_360M_DTYPE,
-        revision: NOVA_360M_REVISION,
-        progress_callback(info) {
-          if (!info || typeof info !== "object") return;
-          const file = typeof info.file === "string" ? info.file : "";
-          if (info.status === "progress") {
-            const percent = Number.isFinite(info.progress) ? " · " + info.progress.toFixed(1) + "%" : "";
-            progress.textContent = (file || "Downloading model assets") + percent;
-          } else if (info.status === "done") {
-            progress.textContent = (file || "Model asset") + " · ready";
-          } else if (info.status === "initiate") {
-            progress.textContent = "Preparing " + (file || "model asset") + "…";
-          }
-        }
-      });
-      generator = instance;
+    progress.textContent = "Starting background worker…";
+    setStatus("Loading model in a background worker. The page should remain responsive; loading may take several minutes.");
+    try {
+      await requestWorker({ type: "load" }, "loaded");
+      loaded = true;
       const heap = readHeapSnapshot();
-      setStatus("360M model loaded on WASM CPU. " +
-        (heap === null ? "JS heap metric unavailable." : "JS heap after load: " + heap + " MB (excludes native/WASM memory)."));
-      return generator;
-    })().catch(error => {
-      generator = null;
-      setStatus("Model load failed: " + String(error?.message || error).slice(0, 260) +
-        ". If Q4F16 is unsupported on WASM CPU, we will test a CPU-compatible quantization separately.");
+      setStatus("360M model loaded in background worker. " +
+        (heap === null ? "JS heap metric unavailable." : "Page JS heap: " + heap + " MB; excludes worker and WASM memory."));
+      return true;
+    } catch (error) {
+      setStatus("Model load failed: " + String(error?.message || error).slice(0, 300) +
+        ". No automatic quantization or provider fallback was attempted.");
       throw error;
-    }).finally(() => {
-      loadPromise = null;
+    } finally {
+      loading = false;
       setBusy(false);
-    });
-    return loadPromise;
+    }
   }
 
   loadButton.addEventListener("click", async () => {
     try { await loadModel(); }
-    catch (error) { console.error("Nova 360M WASM load failed", error); }
+    catch (error) { console.error("Nova 360M worker load failed", error); }
   });
 
   const qualityCases = [
@@ -114,15 +150,12 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   ];
 
   async function generate(prompt) {
-    const result = await generator([
-      { role: "system", content: "You are a helpful assistant. Follow the user's instruction concisely. If unsure, say so." },
-      { role: "user", content: prompt }
-    ], { max_new_tokens: NOVA_360M_MAX_NEW_TOKENS, do_sample: false });
-    return extract360mResponse(result);
+    const result = await requestWorker({ type: "generate", prompt }, "generated");
+    return result.response;
   }
 
   runSuiteButton.addEventListener("click", async () => {
-    if (!generator || running) return;
+    if (!loaded || running) return;
     running = true;
     setBusy(true);
     output.textContent = "";
@@ -131,7 +164,7 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
     const results = [];
     try {
       for (const item of qualityCases) {
-        setStatus("Quality suite: running " + (results.length + 1) + "/5 · " + item.name);
+        setStatus("Quality suite: running " + (results.length + 1) + "/5 · " + item.name + " (background worker)");
         const heapBefore = readHeapSnapshot();
         const started = performance.now();
         const response = await generate(item.prompt);
@@ -142,15 +175,15 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
           (index + 1) + ". " + entry.name + " · " + entry.elapsedMs + " ms\n" +
           "Response: " + entry.response + "\n" +
           "Review: " + entry.review + "\n" +
-          "JS heap: " + (entry.heapBefore === null || entry.heapAfter === null
+          "Page JS heap: " + (entry.heapBefore === null || entry.heapAfter === null
             ? "unavailable" : entry.heapBefore + " → " + entry.heapAfter + " MB")
         ).join("\n\n");
       }
       setStatus("Suite complete · 5 prompts · " + Math.round(performance.now() - suiteStarted) +
-        " ms total. JS heap is not total WASM/native memory; review answers manually.");
+        " ms total. Page JS heap excludes worker/WASM memory; review answers manually.");
     } catch (error) {
       setStatus("Suite stopped after " + results.length + "/5 prompts: " +
-        String(error?.message || error).slice(0, 240));
+        String(error?.message || error).slice(0, 260));
     } finally {
       running = false;
       setBusy(false);
@@ -158,7 +191,7 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   });
 
   runButton.addEventListener("click", async () => {
-    if (!generator || running) return;
+    if (!loaded || running) return;
     let prompt;
     try { prompt = normalize360mPrompt(promptInput.value); }
     catch (error) { setStatus(error.message); return; }
@@ -167,16 +200,16 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
     output.textContent = "";
     const heapBefore = readHeapSnapshot();
     const started = performance.now();
-    setStatus("Generating at most " + NOVA_360M_MAX_NEW_TOKENS + " tokens on CPU/WASM…");
+    setStatus("Generating at most " + NOVA_360M_MAX_NEW_TOKENS + " tokens in background worker (2 WASM threads)…");
     try {
       output.textContent = await generate(prompt);
       const elapsedMs = Math.round(performance.now() - started);
       const heapAfter = readHeapSnapshot();
-      setStatus("Generation complete · " + elapsedMs + " ms · WASM CPU · JS heap " +
+      setStatus("Generation complete · " + elapsedMs + " ms · WASM CPU worker · page JS heap " +
         (heapBefore === null || heapAfter === null ? "unavailable" : heapBefore + " → " + heapAfter + " MB") +
-        ". Heap excludes native/WASM memory; experimental only.");
+        ". Heap excludes worker/native WASM memory.");
     } catch (error) {
-      setStatus("Generation failed: " + String(error?.message || error).slice(0, 260));
+      setStatus("Generation failed: " + String(error?.message || error).slice(0, 300));
       console.error("Nova 360M WASM generation failed", error);
     } finally {
       running = false;
@@ -185,7 +218,8 @@ import { assessWasmDevice } from "./nova-wasm-core.mjs";
   });
 
   window.addEventListener("pagehide", () => {
-    try { generator?.dispose?.(); } catch {}
-    generator = null;
+    try { worker?.terminate(); } catch {}
+    worker = null;
+    pending = null;
   }, { once: true });
 })();
