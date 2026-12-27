@@ -9,6 +9,11 @@ on:
       - "astra-webllm.js"
       - "astra-webllm-core.mjs"
       - "backend/browser/nova-chat.browser.test.mjs"
+      - "backend/nova-credits.mjs"
+      - "backend/nova-credits.test.mjs"
+      - "backend/nova-agent-api.mjs"
+      - "backend/nova-agent-api.test.mjs"
+      - "backend/worker.js"
       - ".github/workflows/nova-local-first-inference.yml"
   pull_request:
     paths:
@@ -44,3 +49,5 @@ jobs:
         run: npx playwright install --with-deps chromium
       - name: Test Nova local-first conversational routing
         run: node --test backend/browser/nova-chat.browser.test.mjs
+      - name: Test per-account Stars reservation and settlement
+        run: node --test backend/nova-credits.test.mjs backend/nova-agent-api.test.mjs
