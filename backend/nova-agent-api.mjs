@@ -363,14 +363,15 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       ownerContext(user);
       const body = await readBody(request, 22000);
       const messages = Array.isArray(body.messages) ? body.messages.slice(-9) : [];
-      if (!messages.length || messages.some(item =>
+      const maxTokens = Number.isInteger(body.maxTokens) ? body.maxTokens : 700;
+      if (!messages.length || maxTokens < 64 || maxTokens > 3500 || messages.some(item =>
         !item || !["user", "assistant"].includes(item.role) ||
         typeof item.content !== "string" || item.content.length > 6000
       )) return json({ error: "Invalid local inference usage reservation." }, 400);
       const totalChars = messages.reduce((sum, item) => sum + item.content.length, 0);
       if (totalChars > 16000) return json({ error: "Local inference context is too large." }, 413);
       const reservation = await reserveNovaLocalCredits({
-        env, authorization, messages, maxTokens: 700
+        env, authorization, messages, maxTokens
       });
       return json({ ok: true, reservation });
     }
@@ -404,6 +405,70 @@ export async function handleNovaAgentRequest({ request, env, user, authorization
       }
       await releaseNovaLocalCredits({ env, authorization, reservationId: body.reservationId });
       return json({ ok: true, released: true });
+    }
+    if (path === "/agent/nova/local-workspaces/patch" && request.method === "POST") {
+      const context = ownerContext(user);
+      const body = await readBody(request, 2300000);
+      if (!/^[0-9a-f-]{36}$/i.test(body.workspaceId || "") ||
+          !Number.isSafeInteger(body.expectedRevision) || body.expectedRevision < 0 ||
+          !/^[0-9a-f-]{36}$/i.test(body.reservationId || "") ||
+          typeof body.task !== "string" || !body.task.trim() || body.task.length > MAX_TASK ||
+          typeof body.outputText !== "string" || body.outputText.length > 14000 ||
+          !Array.isArray(body.messages) || body.messages.length < 1 || body.messages.length > 9 ||
+          !Array.isArray(body.files) || body.files.length > 100 ||
+          (body.deletions !== undefined && (!Array.isArray(body.deletions) || body.deletions.length > 100))) {
+        return json({ error: "Invalid local coding patch request." }, 400);
+      }
+      const store = dependencies.createStore ? dependencies.createStore(env) : createStore(env);
+      const adapters = createNovaPersistentWorkspaceAdapters({
+        store,
+        runner: { runChecks: async () => ({ results: [] }) },
+        planTask: async () => ({}), proposePatch: async () => ({}), diagnoseFailures: async () => []
+      });
+      let checkpoint = null;
+      let committed = false;
+      try {
+        const workspace = await adapters.inspectWorkspace({ workspaceId: body.workspaceId, context, signal: request.signal });
+        if (workspace.revision !== body.expectedRevision) return json({ error: "Workspace changed while Nova was generating. Reload it and retry." }, 409);
+        checkpoint = await adapters.createCheckpoint({ workspaceId: body.workspaceId, workspace, context, signal: request.signal });
+        const applied = await adapters.applyPatch({
+          workspaceId: body.workspaceId, files: body.files, deletions: body.deletions || [],
+          checkpoint, context, signal: request.signal
+        });
+        committed = true;
+        const verificationReady = env.ASTRA_EXECUTION_QUEUE_ENABLED === "true" && env.ASTRA_EXECUTION_RUNNER_READY === "true";
+        let checks = [];
+        if (verificationReady) {
+          const report = await runIsolatedChecks({
+            env, user, workspaceId: body.workspaceId, checks: ["build", "test"], store, task: body.task
+          });
+          checks = report.results;
+          if (!checks.every(item => item.ok)) {
+            await adapters.restoreCheckpoint({ workspaceId: body.workspaceId, checkpoint, context });
+            committed = false;
+            await releaseNovaLocalCredits({ env, authorization, reservationId: body.reservationId });
+            return json({ ok: false, status: "checks_failed", rollbackConfirmed: true, checks, error: "Local changes failed verification and were rolled back." }, 422);
+          }
+        }
+        const settlement = await settleNovaLocalCredits({
+          env, authorization, reservationId: body.reservationId,
+          messages: body.messages, outputText: body.outputText
+        });
+        const finalWorkspace = await store.readWorkspace({ ownerId: context.userId, workspaceId: body.workspaceId });
+        const files = finalWorkspace?.files || [];
+        return json({
+          ok: true, status: verificationReady ? "verified" : "saved_unverified",
+          verification: verificationReady ? "passed" : "not_run",
+          verificationMessage: verificationReady ? "Trusted isolated build and test checks passed." : "Changes were saved, but isolated build/test checks are not configured in this preview.",
+          workspaceId: body.workspaceId, revision: finalWorkspace?.revision ?? applied.revision,
+          changedFiles: applied.changedFiles, checks, settlement,
+          projectArtifact: { name: "Nova local project", files, totalBytes: files.reduce((sum, file) => sum + new TextEncoder().encode(file.content).byteLength, 0), outputMode: "files" }
+        });
+      } catch (error) {
+        if (committed && checkpoint) await adapters.restoreCheckpoint({ workspaceId: body.workspaceId, checkpoint, context }).catch(() => {});
+        await releaseNovaLocalCredits({ env, authorization, reservationId: body.reservationId }).catch(() => {});
+        throw error;
+      }
     }
     if (path === "/agent/nova/repositories" && request.method === "GET") {
       ownerContext(user);
