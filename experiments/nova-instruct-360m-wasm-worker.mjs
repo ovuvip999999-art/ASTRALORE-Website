@@ -21,7 +21,7 @@ self.onmessage = async event => {
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + NOVA_360M_RUNTIME_VERSION
       );
       // Keep CPU contention bounded. Running in a worker keeps the page UI responsive.
-      env.backends.onnx.wasm.numThreads = 2;
+      env.backends.onnx.wasm.numThreads = self.crossOriginIsolated ? 2 : 1;
       env.backends.onnx.wasm.proxy = false;
       generator = await pipeline("text-generation", NOVA_360M_MODEL, {
         device: "wasm",
