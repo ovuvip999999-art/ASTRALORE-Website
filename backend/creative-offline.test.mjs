@@ -21,12 +21,6 @@ test("disabled natural-language image generation returns offline status and rese
     if (String(url) === "https://supabase.example/rest/v1/rpc/astra_consume_ai_request_capacity") {
       return new Response(JSON.stringify({ allowed: true }), { status: 200 });
     }
-    if (String(url) === "https://supabase.example/rest/v1/rpc/astra_acquire_ai_inference_slot") {
-      return new Response(JSON.stringify({ granted: true, lease_token: "22222222-2222-4222-8222-222222222222" }), { status: 200 });
-    }
-    if (String(url) === "https://supabase.example/rest/v1/rpc/astra_release_ai_inference_slot") {
-      return new Response("true", { status: 200 });
-    }
     if (String(url) === "https://supabase.example/rest/v1/rpc/astra_search_messages") {
       return new Response(JSON.stringify([]), { status: 200 });
     }
@@ -64,9 +58,9 @@ test("disabled natural-language image generation returns offline status and rese
     assert.equal(data.queueRequest, undefined);
     assert.ok(Number.isFinite(Date.parse(data.availability.dailyQuotaResetAt)));
     assert.ok(Date.parse(data.availability.dailyQuotaResetAt) > Date.now());
-    // Auth, request budgeting, auxiliary inference admission/release and archive
-    // retrieval run; no creative quota or private image-job endpoint is contacted.
-    assert.ok(fetchCalls >= 4);
+    // Authentication, the account-scoped request budget, and intent classification run.
+    // No shared inference-slot RPC, creative quota, or image-job endpoint is contacted.
+    assert.ok(fetchCalls >= 3);
   } finally {
     globalThis.fetch = originalFetch;
   }

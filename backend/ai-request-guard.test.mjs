@@ -7,7 +7,7 @@ const env = {
   SUPABASE_ANON_KEY: "public-anon-key-that-is-long-enough"
 };
 
-test("uses authenticated Supabase RPC for atomic account and global capacity", async () => {
+test("uses authenticated Supabase RPC for account-only request budgets", async () => {
   let captured;
   const result = await consumeAstraAiCapacity({
     env,
@@ -24,7 +24,7 @@ test("uses authenticated Supabase RPC for atomic account and global capacity", a
   assert.equal(captured.options.body, "{}");
 });
 
-test("fails closed when the durable limiter is unavailable", async () => {
+test("fails closed when the durable per-account limiter is unavailable", async () => {
   const result = await consumeAstraAiCapacity({
     env,
     authorization: "Bearer user-jwt",
@@ -44,23 +44,23 @@ test("fails closed on a missing RPC migration or invalid response", async () => 
   assert.equal(result.status, 503);
 });
 
-test("returns bounded retry information for account and global overload", async () => {
-  for (const scope of ["account", "global"]) {
-    const result = await consumeAstraAiCapacity({
-      env,
-      authorization: "Bearer user-jwt",
-      fetchImpl: async () => new Response(JSON.stringify({
-        allowed: false, scope, retry_after_seconds: 120000
-      }), { status: 200 })
-    });
-    assert.equal(result.status, 429);
-    assert.equal(result.scope, scope);
-    assert.equal(result.retryAfterSeconds, 86400);
-  }
+test("normalizes rate-limit responses to account scope and bounds retry information", async () => {
+  const result = await consumeAstraAiCapacity({
+    env,
+    authorization: "Bearer user-jwt",
+    fetchImpl: async () => new Response(JSON.stringify({
+      allowed: false, scope: "global", retry_after_seconds: 120000
+    }), { status: 200 })
+  });
+  assert.equal(result.status, 429);
+  assert.equal(result.scope, "account");
+  assert.equal(result.retryAfterSeconds, 86400);
+  assert.match(result.error, /your account/i);
+  assert.match(result.error, /24h/);
 });
 
-test("documents conservative initial request budgets", () => {
+test("documents only per-account request budgets", () => {
   assert.deepEqual(ASTRA_AI_CAPACITY_LIMITS, {
-    userPerMinute: 20, userPerDay: 400, globalPerMinute: 300
+    userPerMinute: 20, userPerDay: 400
   });
 });

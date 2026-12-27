@@ -110,3 +110,49 @@ export const NOVA_CREDIT_POLICY = Object.freeze({
   estimatedTokensPerCredit: CREDITS_PER_ESTIMATED_TOKENS,
   resetTimezone: "UTC"
 });
+
+
+/**
+ * Local inference still consumes a per-account Stars allowance. The model runs
+ * on the user's device; these endpoints meter the app's normal client flow.
+ * Client-side inference cannot be made tamper-proof because users control the
+ * browser, so this is account-level product metering, not anti-cheat billing.
+ */
+export async function reserveNovaLocalCredits({ env, authorization, messages, maxTokens = 700, fetchImpl = fetch, reservationId = crypto.randomUUID() }) {
+  const reservedCredits = estimateNovaCredits(messages, maxTokens);
+  const reservation = await rpc({
+    env, authorization, fetchImpl,
+    name: "astra_reserve_nova_credits",
+    body: { p_reservation_id: reservationId, p_credits: reservedCredits }
+  });
+  if (!reservation?.allowed) {
+    const error = new Error("Your Nova Stars allowance is exhausted. Your personal cooldown is active.");
+    error.status = 429;
+    error.code = "NOVA_DAILY_CREDITS_EXHAUSTED";
+    error.creditStatus = reservation;
+    error.resetsAt = reservation.resetsAt || reservation.cooldownUntil || null;
+    throw error;
+  }
+  return { reservationId, reservedCredits, creditStatus: reservation };
+}
+
+export async function settleNovaLocalCredits({ env, authorization, reservationId, messages, outputText, fetchImpl = fetch }) {
+  const actualCredits = outputText
+    ? estimateNovaActualCredits({ messages, outputText })
+    : 0;
+  await rpc({
+    env, authorization, fetchImpl,
+    name: "astra_settle_nova_credits",
+    body: { p_reservation_id: reservationId, p_actual_credits: actualCredits }
+  });
+  return { actualCredits };
+}
+
+export async function releaseNovaLocalCredits({ env, authorization, reservationId, fetchImpl = fetch }) {
+  await rpc({
+    env, authorization, fetchImpl,
+    name: "astra_settle_nova_credits",
+    body: { p_reservation_id: reservationId, p_actual_credits: 0 }
+  });
+  return { released: true };
+}

@@ -423,3 +423,152 @@ test("Nova refuses to overwrite a non-empty workspace during repository import",
   assert.equal(repositoryReads, 0);
   assert.match((await response.json()).error, /new empty workspace/);
 });
+
+
+test("Nova local usage reservation and settlement require an authenticated account", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const name = String(url).split("/").pop();
+    const body = JSON.parse(init.body);
+    calls.push({ name, body });
+    const payload = name === "astra_reserve_nova_credits"
+      ? { allowed: true, reservationId: body.p_reservation_id }
+      : name === "astra_nova_credit_status"
+        ? { plan: "free", dailyLimit: 5000, remainingCredits: 4990 }
+        : { settled: true };
+    return new Response(JSON.stringify(payload), { status: 200 });
+  };
+  try {
+    const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" };
+    const messages = [{ role: "user", content: "Explain a promise." }];
+    const reserve = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-usage/reserve", { messages }),
+      env, user, authorization: "Bearer test"
+    });
+    assert.equal(reserve.status, 200);
+    const reserved = await reserve.json();
+    assert.equal(reserved.ok, true);
+    assert.match(reserved.reservation.reservationId, /^[0-9a-f-]{36}$/i);
+    assert.equal(calls[0].name, "astra_reserve_nova_credits");
+    assert.ok(calls[0].body.p_credits > 0);
+
+    const settle = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-usage/settle", {
+        reservationId: reserved.reservation.reservationId,
+        messages, outputText: "A promise represents a future value."
+      }),
+      env, user, authorization: "Bearer test"
+    });
+    assert.equal(settle.status, 200);
+    const settled = await settle.json();
+    assert.equal(settled.ok, true);
+    assert.equal(settled.settlement.actualCredits, 2);
+    assert.equal(settled.credits.remainingCredits, 4990);
+    assert.deepEqual(calls.map(call => call.name), [
+      "astra_reserve_nova_credits", "astra_settle_nova_credits", "astra_nova_credit_status"
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Nova local usage endpoints reject malformed or oversized accounting payloads", async () => {
+  const malformed = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/local-usage/reserve", {
+      messages: [{ role: "system", content: "not accepted" }]
+    }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(malformed.status, 400);
+
+  const oversized = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/local-usage/settle", {
+      reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      messages: [{ role: "user", content: "x".repeat(6001) }],
+      outputText: "answer"
+    }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(oversized.status, 400);
+});
+
+
+test("Nova local coding persists owner-scoped patches and settles Stars without a shared model call", async () => {
+  const store = createMemoryStore();
+  const created = await store.createWorkspace({ ownerId: user.id, name: "Local coding test" });
+  const originalFetch = globalThis.fetch;
+  const settlements = [];
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    settlements.push({ url: String(url), body });
+    return new Response(JSON.stringify({ settled: true }), { status: 200 });
+  };
+  try {
+    const response = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-workspaces/patch", {
+        workspaceId: created.workspaceId,
+        expectedRevision: 0,
+        reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        messages: [{ role: "user", content: "Update the source file." }],
+        task: "Update the source file.",
+        outputText: "Generated patch output",
+        files: [{ path: "src/index.js", content: "export const value = 2;\\n" }],
+        deletions: []
+      }),
+      env: { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" },
+      user, authorization: "Bearer test",
+      dependencies: { createStore: () => store }
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.ok, true);
+    assert.equal(result.status, "saved_unverified");
+    assert.equal(result.verification, "not_run");
+    assert.deepEqual(result.changedFiles, ["src/index.js"]);
+    assert.match(result.projectArtifact.files[0].content, /value = 2/);
+    const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: created.workspaceId });
+    assert.equal(persisted.revision, 1);
+    assert.match(persisted.files[0].content, /value = 2/);
+    assert.equal(settlements.length, 1);
+    assert.equal(settlements[0].url.endsWith("/astra_settle_nova_credits"), true);
+    assert.ok(settlements[0].body.p_actual_credits > 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Nova local coding rejects unsafe paths and releases reserved Stars", async () => {
+  const store = createMemoryStore();
+  const created = await store.createWorkspace({ ownerId: user.id, name: "Unsafe local coding test" });
+  const originalFetch = globalThis.fetch;
+  const settlements = [];
+  globalThis.fetch = async (url, init) => {
+    settlements.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ settled: true }), { status: 200 });
+  };
+  try {
+    const response = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-workspaces/patch", {
+        workspaceId: created.workspaceId,
+        expectedRevision: 0,
+        reservationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        messages: [{ role: "user", content: "Try an unsafe path." }],
+        task: "Try an unsafe path.",
+        outputText: "bad patch",
+        files: [{ path: "../outside.js", content: "unsafe" }],
+        deletions: []
+      }),
+      env: { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" },
+      user, authorization: "Bearer test",
+      dependencies: { createStore: () => store }
+    });
+    assert.equal(response.status, 503);
+    assert.equal(settlements.length, 1);
+    assert.equal(settlements[0].p_actual_credits, 0);
+    const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: created.workspaceId });
+    assert.equal(persisted.revision, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});

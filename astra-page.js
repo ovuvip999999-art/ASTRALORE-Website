@@ -1142,9 +1142,6 @@
   // The selected agent owns the complete conversation turn. Do not silently
   // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
   async function askNova(task, onStage, options = {}) {
-    if (window.ASTRAWebLLM?.isEnabled?.()) {
-      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the hosted Nova route when inference is configured.");
-    }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
     if (!token) throw new Error("Sign in to use Nova.");
@@ -1153,6 +1150,75 @@
     if (typeof task !== "string" || task.length > 8000) throw new Error("Nova requests are limited to 8,000 characters.");
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
     const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (options.mode === "chat" && window.ASTRAWebLLM?.isEnabled?.() === true) {
+      if (!window.ASTRAWebLLM.isAvailable?.()) {
+        throw new Error("Nova Browser AI is enabled, but this device has no usable WebGPU adapter. No hosted AI fallback is configured.");
+      }
+      let historyBudget = 10000;
+      const localHistory = (Array.isArray(options.history) ? options.history.slice(-8) : [])
+        .filter(item => item && ["user", "assistant"].includes(item.role) && typeof item.content === "string")
+        .map(item => {
+          if (historyBudget <= 0) return null;
+          const content = item.content.slice(-Math.min(historyBudget, 6000));
+          historyBudget = Math.max(0, historyBudget - content.length);
+          return content ? { role: item.role, content } : null;
+        }).filter(Boolean);
+      const localMessages = [
+        ...localHistory,
+        { role: "user", content: task.slice(0, 6000) }
+      ];
+      const localUsageUrl = String(API_URL || "").replace(/\/+$/, "");
+      const reserveResponse = await fetch(localUsageUrl + "/agent/nova/local-usage/reserve", {
+        method: "POST", headers,
+        body: JSON.stringify({ messages: localMessages })
+      });
+      const reservationPayload = await reserveResponse.json().catch(() => ({}));
+      if (!reserveResponse.ok || !reservationPayload?.reservation?.reservationId) {
+        const error = new Error(reservationPayload.error || "Nova could not reserve your personal Stars allowance.");
+        error.status = reserveResponse.status;
+        throw error;
+      }
+      const reservationId = reservationPayload.reservation.reservationId;
+      let usageSettled = false;
+      try {
+        onStage?.("Nova local inference · generating on this device", "active");
+        const localResult = await window.ASTRAWebLLM.chat({
+          question: task,
+          history: Array.isArray(options.history) ? options.history.slice(-8) : [],
+          signal: activeRequestController?.signal,
+          onToken: partial => options.onToken?.(partial)
+        });
+        if (!localResult || typeof localResult.reply !== "string" || !localResult.reply.trim()) {
+          throw new Error("Nova's local browser model returned an empty response.");
+        }
+        const settleResponse = await fetch(localUsageUrl + "/agent/nova/local-usage/settle", {
+          method: "POST", headers,
+          body: JSON.stringify({ reservationId, messages: localMessages, outputText: localResult.reply.slice(0, 12000) })
+        });
+        const settlement = await settleResponse.json().catch(() => ({}));
+        if (!settleResponse.ok) throw new Error(settlement.error || "Nova could not settle local Stars usage.");
+        usageSettled = true;
+        refreshNovaCreditStatus();
+        onStage?.("Nova answered locally · personal Stars usage recorded", "completed");
+        return {
+          ok: true,
+          status: "answered",
+          reply: localResult.reply,
+          provider: localResult.provider || "webllm-browser",
+          model: localResult.model || null,
+          localInference: true,
+          creditStatus: settlement.credits || null,
+          activity: [],
+          trace: []
+        };
+      } finally {
+        if (!usageSettled) {
+          await fetch(localUsageUrl + "/agent/nova/local-usage/release", {
+            method: "POST", headers, body: JSON.stringify({ reservationId })
+          }).catch(() => {});
+        }
+      }
+    }
     if (options.mode === "chat") {
       onStage?.("Nova conversational mode · no project execution required", "active");
       const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/chat", {
@@ -1188,6 +1254,59 @@
       if (!created.ok || !createdData.workspace?.workspaceId) throw new Error(createdData.error || "Nova could not create your private workspace.");
       novaWorkspaceId = createdData.workspace.workspaceId;
       try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
+    }
+    if (window.ASTRAWebLLM?.isEnabled?.() === true) {
+      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("Browser AI has no usable WebGPU adapter on this device.");
+      const base = String(API_URL || "").replace(/\/+$/, "");
+      onStage?.("Inspecting your private workspace", "active");
+      const workspaceResponse = await fetch(base + "/agent/nova/workspaces?workspaceId=" + encodeURIComponent(novaWorkspaceId), { headers, signal: activeRequestController?.signal });
+      const payload = await workspaceResponse.json().catch(() => ({}));
+      if (!workspaceResponse.ok || !payload.workspace) throw new Error(payload.error || "Nova could not inspect the workspace.");
+      onStage?.("Private workspace inspected · " + (payload.workspace.files || []).length + " files in context", "completed");
+      const workspace = payload.workspace;
+      const files = (workspace.files || []).slice(0, 20).map(file => ({ path: String(file.path || ""), content: String(file.content || "").slice(0, 2200) }));
+      const messages = [{ role: "user", content: ("Task: " + task + " " + JSON.stringify(files)).slice(0, 6000) }];
+      onStage?.("Reserving Stars from your account allowance", "active");
+      const reserve = await fetch(base + "/agent/nova/local-usage/reserve", { method: "POST", headers, body: JSON.stringify({ messages, maxTokens: 3500 }), signal: activeRequestController?.signal });
+      const reserved = await reserve.json().catch(() => ({}));
+      if (!reserve.ok || !reserved.reservation?.reservationId) throw new Error(reserved.error || "Nova could not reserve Stars.");
+      onStage?.("Personal Stars reservation confirmed", "completed");
+      const reservationId = reserved.reservation.reservationId;
+      let committed = false;
+      try {
+        onStage?.("Generating code with the local model on this device", "active");
+        const generated = await window.ASTRAWebLLM.chat({
+          question: JSON.stringify({ task, files }),
+          systemPrompt: "You are Nova, an expert software engineer. Return ONLY JSON {summary:string,steps:[{title:string,description:string}],files:[{path:string,content:string}],deletions:string[]}. Produce complete changed file contents, preserve unrelated files, use safe relative paths, and never include commands, secrets, hidden files, node_modules, dist, or .git. Do not claim tests ran.",
+          maxTokens: 3300, temperature: 0.1, signal: activeRequestController?.signal
+        });
+        onStage?.("Local model generation finished", "completed");
+        onStage?.("Parsing and validating the proposed code changes", "active");
+        const nl = String.fromCharCode(10);
+        const raw = String(generated.reply || "").trim().split(nl).filter(line => !line.trim().startsWith(String.fromCharCode(96).repeat(3))).join(nl);
+        const first = raw.indexOf("{"), last = raw.lastIndexOf("}");
+        if (first < 0 || last <= first) throw new Error("Nova local model did not return valid JSON. Try a smaller task.");
+        const patch = JSON.parse(raw.slice(first, last + 1));
+        if (typeof patch.summary !== "string" || !Array.isArray(patch.steps) || !patch.steps.length || !Array.isArray(patch.files) || !patch.files.length || patch.files.length > 30 || patch.files.some(file => !file || typeof file.path !== "string" || typeof file.content !== "string" || file.content.length > 180000) || (patch.deletions !== undefined && (!Array.isArray(patch.deletions) || patch.deletions.length > 30))) throw new Error("Nova local model returned an invalid or oversized coding patch.");
+        onStage?.("Proposed changes validated · " + patch.files.length + " file(s)", "completed");
+        patch.steps.slice(0, 6).forEach((step, i) => onStage?.("Plan " + (i + 1) + ": " + String(step.title || "Step").slice(0, 100), "completed"));
+        onStage?.("Saving changes to your private workspace", "active");
+        const applied = await fetch(base + "/agent/nova/local-workspaces/patch", {
+          method: "POST", headers, signal: activeRequestController?.signal,
+          body: JSON.stringify({ workspaceId: novaWorkspaceId, expectedRevision: workspace.revision, reservationId, messages, task, outputText: generated.reply.slice(0, 14000), files: patch.files, deletions: patch.deletions || [] })
+        });
+        const result = await applied.json().catch(() => ({}));
+        if (!applied.ok || result.ok !== true) throw new Error(result.error || "Nova could not save the local code changes.");
+        committed = true;
+        refreshNovaCreditStatus();
+        onStage?.("Workspace changes saved · Stars usage settled", "completed");
+        const verified = result.verification === "passed";
+        const verificationFailed = result.verification === "failed";
+        onStage?.(verified ? "Local build and test checks passed" : verificationFailed ? "Build or test verification failed" : "Build and test verification not run", verified ? "completed" : verificationFailed ? "failed" : "unverified");
+        return { ok: true, status: result.status, reply: verified ? "Nova generated and saved local code changes. Build and test checks passed." : "Nova generated and saved local code changes. Build and test checks have not run because the isolated execution runner is not configured in this preview.", provider: "webllm-browser", localInference: true, model: generated.model || null, workspaceId: result.workspaceId, changedFiles: result.changedFiles, checks: result.checks || [], verification: result.verification, projectArtifact: result.projectArtifact, activity: [], trace: [] };
+      } finally {
+        if (!committed) await fetch(base + "/agent/nova/local-usage/release", { method: "POST", headers, body: JSON.stringify({ reservationId }) }).catch(() => {});
+      }
     }
     onStage?.("Inspecting repository workspace and planning the change", "active");
     const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
@@ -2683,7 +2802,7 @@
     // Attachments are not silently forwarded to the hosted API in local mode.
     if (browserInferenceEnabled) {
       if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
-      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off; continue using the connected ASTRA chat.");
+      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off and no hosted AI fallback is configured.");
       if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
       const localResult = await window.ASTRAWebLLM.chat({
         question,
@@ -3995,7 +4114,7 @@
         entry.name.textContent = label;
       }
       entry.row.dataset.state = state;
-      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : state === "unverified" ? "NOT RUN" : "WORKING";
       if (chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180) {
         requestAnimationFrame(() => chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" }));
       }
@@ -4200,7 +4319,14 @@
             : "Nova conversation · answer without project execution", "active");
           data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state), {
             mode: workspaceTask ? "coding" : "chat",
-            history: history.slice(0, -1)
+            history: history.slice(0, -1),
+            onToken: partial => {
+              if (!typing.isConnected || !typingContent) return;
+              if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
+              renderAnswer(typingContent, partial);
+              setActivityPhase("Generating response · local model");
+              chat.scrollTop = chat.scrollHeight;
+            }
           });
           builderHandled = true;
         } catch (novaError) {

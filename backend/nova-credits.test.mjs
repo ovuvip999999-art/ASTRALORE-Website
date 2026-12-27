@@ -6,6 +6,9 @@ import {
   estimateNovaCredits,
   getNovaCreditStatus,
   runNovaModelWithCredits,
+  reserveNovaLocalCredits,
+  settleNovaLocalCredits,
+  releaseNovaLocalCredits,
   NOVA_CREDIT_POLICY
 } from "./nova-credits.mjs";
 
@@ -115,6 +118,93 @@ test("Nova fair-use migration keeps the ledger private and RPCs authenticated", 
   assert.match(sql, /then 10000 else 5000/i);
   assert.match(sql, /pg_advisory_xact_lock/i);
   assert.match(sql, /auth\.uid\(\)/i);
+  assert.match(sql, /primary key \(user_id, quota_date\)/i);
+  assert.match(sql, /where user_id = v_user and quota_date = v_today/i);
+  assert.match(sql, /where reservation_id = p_reservation_id and user_id = v_user/i);
   assert.match(sql, /grant execute on function public\.astra_reserve_nova_credits/i);
   assert.match(sql, /grant execute on function public\.astra_settle_nova_credits/i);
+});
+
+
+test("local browser inference reserves Stars before generation and settles estimated actual usage", async () => {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    const name = url.split("/").pop();
+    const body = JSON.parse(init.body);
+    calls.push({ name, body });
+    return new Response(JSON.stringify(name === "astra_reserve_nova_credits"
+      ? { allowed: true, reservationId: body.p_reservation_id }
+      : { settled: true }), { status: 200 });
+  };
+  const messages = [{ role: "user", content: "Explain a JavaScript promise." }];
+  const reservation = await reserveNovaLocalCredits({
+    env, authorization, messages, maxTokens: 700, fetchImpl,
+    reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+  });
+  assert.equal(reservation.reservationId, "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+  assert.equal(calls[0].name, "astra_reserve_nova_credits");
+  assert.ok(calls[0].body.p_credits > 0);
+  const settlement = await settleNovaLocalCredits({
+    env, authorization, reservationId: reservation.reservationId,
+    messages, outputText: "A promise represents a future value.", fetchImpl
+  });
+  assert.equal(calls[1].name, "astra_settle_nova_credits");
+  assert.equal(settlement.actualCredits, 2);
+  assert.equal(calls[1].body.p_actual_credits, 2);
+});
+
+test("failed local browser inference releases its reserved Stars", async () => {
+  let settlement;
+  const fetchImpl = async (url, init) => {
+    const name = url.split("/").pop();
+    const body = JSON.parse(init.body);
+    if (name === "astra_reserve_nova_credits") return new Response(JSON.stringify({ allowed: true }), { status: 200 });
+    settlement = body;
+    return new Response(JSON.stringify({ settled: true }), { status: 200 });
+  };
+  await releaseNovaLocalCredits({
+    env, authorization,
+    reservationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    fetchImpl
+  });
+  assert.equal(settlement.p_actual_credits, 0);
+});
+
+test("local browser inference fails before generation when the account Stars allowance is exhausted", async () => {
+  const fetchImpl = async () => new Response(JSON.stringify({
+    allowed: false, plan: "free", dailyLimit: 5000, remainingCredits: 0,
+    cooldownUntil: "2026-12-28T00:00:00.000Z"
+  }), { status: 200 });
+  await assert.rejects(() => reserveNovaLocalCredits({
+    env, authorization, messages: [{ role: "user", content: "hello" }],
+    maxTokens: 700, fetchImpl
+  }), error => error.code === "NOVA_DAILY_CREDITS_EXHAUSTED" &&
+    error.status === 429 && Boolean(error.resetsAt));
+});
+
+test("Nova Stars reservations are authorized and isolated by each account token", async () => {
+  const seen = [];
+  const responses = new Map([
+    ["Bearer account-a-token", { allowed: false, remainingCredits: 0, cooldownUntil: "2026-12-28T00:00:00.000Z" }],
+    ["Bearer account-b-token", { allowed: true, remainingCredits: 4990 }]
+  ]);
+  const fetchImpl = async (url, init) => {
+    const authorizationHeader = init.headers.Authorization;
+    seen.push({ authorization: authorizationHeader, body: JSON.parse(init.body) });
+    return new Response(JSON.stringify(responses.get(authorizationHeader)), { status: 200 });
+  };
+  const accountA = await reserveNovaLocalCredits({
+    env, authorization: "Bearer account-a-token",
+    messages: [{ role: "user", content: "hello" }], maxTokens: 1,
+    reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", fetchImpl
+  }).then(() => "allowed").catch(error => error.code);
+  const accountB = await reserveNovaLocalCredits({
+    env, authorization: "Bearer account-b-token",
+    messages: [{ role: "user", content: "hello" }], maxTokens: 1,
+    reservationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", fetchImpl
+  }).then(() => "allowed").catch(error => error.code);
+  assert.equal(accountA, "NOVA_DAILY_CREDITS_EXHAUSTED");
+  assert.equal(accountB, "allowed");
+  assert.deepEqual(seen.map(item => item.authorization), ["Bearer account-a-token", "Bearer account-b-token"]);
+  assert.notEqual(seen[0].body.p_reservation_id, seen[1].body.p_reservation_id);
 });
