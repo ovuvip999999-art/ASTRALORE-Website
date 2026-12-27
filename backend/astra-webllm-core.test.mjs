@@ -1,21 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages } from "../astra-webllm-core.mjs";
+import { assessBrowserDevice, chooseBrowserModel, buildBrowserChatMessages, PINNED_BROWSER_MODEL_ID } from "../astra-webllm-core.mjs";
 
-test("selects the smallest supported quantized instruction model before coder preference", () => {
+test("selects only the pinned low-resource model regardless of catalog ordering", () => {
   const model = chooseBrowserModel([
-    { model_id: "Qwen2.5-0.5B-Instruct-q4f16_1-MLC" },
-    { model_id: "Qwen2.5-Coder-1.5B-Instruct-q4f16_1-MLC" },
-    { model_id: "Llama-3.2-1B-Instruct-q4f16_1-MLC" },
-    { model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" }
+    { model_id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC" },
+    { model_id: PINNED_BROWSER_MODEL_ID },
+    { model_id: "Llama-3.2-1B-Instruct-q4f16_1-MLC" }
   ]);
-  assert.equal(model, "Qwen2.5-0.5B-Instruct-q4f16_1-MLC");
+  assert.equal(model, PINNED_BROWSER_MODEL_ID);
 });
 
-test("rejects model catalogs without a supported model at or below 1.5B", () => {
-  assert.throws(() => chooseBrowserModel([{ model_id: "Llama-3.1-8B-Instruct-q4f16_1-MLC" }]), /at or below 1.5B/);
+test("refuses to load any alternative if the pinned model is missing", () => {
+  assert.throws(
+    () => chooseBrowserModel([{ model_id: "Qwen2.5-1.5B-Instruct-q4f16_1-MLC" }]),
+    /pinned low-resource browser model/
+  );
 });
-
 test("device gate rejects unknown or insufficient memory and CPU", () => {
   assert.match(assessBrowserDevice({ hardwareConcurrency: 8, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), /at least 8 GB/);
   assert.match(assessBrowserDevice({ deviceMemory: 4, hardwareConcurrency: 8, maxBufferSize: 300000000, maxStorageBufferBindingSize: 200000000 }), /at least 8 GB/);
