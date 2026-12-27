@@ -3,7 +3,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
 (() => {
   const STORAGE_KEY = "astralore.nova.browser-inference.v1";
   const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
-  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
+  const state = { enabled: true, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
   let enginePromise = null;
   let adapterProbePromise = null;
   const listeners = new Set();
@@ -30,7 +30,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     adapterProbePromise = (async () => {
       if (!isSupported()) {
         state.adapterAvailable = false;
-        state.error = "WebGPU is not exposed by this browser. Browser AI is unavailable; ASTRA chat remains available.";
+        state.error = "WebGPU is not exposed by this browser. Browser AI is unavailable; No hosted AI fallback is enabled.";
         return false;
       }
       try {
@@ -45,8 +45,8 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         state.adapterAvailable = false;
         state.enabled = false;
         state.ready = false;
-        state.error = "No usable WebGPU adapter is available on this browser/device. Browser AI stays off; ASTRA chat remains available.";
-        try { localStorage.removeItem(STORAGE_KEY); } catch {}
+        state.error = "No usable WebGPU adapter is available on this browser/device. Browser AI stays off; No hosted AI fallback is enabled.";
+        try { localStorage.setItem(STORAGE_KEY, "false"); } catch {}
         return false;
       } finally {
         state.progress = state.error || (state.adapterAvailable ? "WebGPU adapter ready" : "Browser AI unavailable");
@@ -58,7 +58,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
   async function loadEngine() {
     if (state.engine) return state.engine;
     if (enginePromise) return enginePromise;
-    if (!isSupported()) throw new Error("This browser does not expose WebGPU. Browser AI is unavailable; ASTRA chat remains available.");
+    if (!isSupported()) throw new Error("This browser does not expose WebGPU. Browser AI is unavailable; No hosted AI fallback is enabled.");
     if (!(await probeAdapter())) throw new Error(state.error || "No usable WebGPU adapter is available. Browser AI is unavailable.");
     state.loading = true;
     state.error = null;
@@ -101,7 +101,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       return snapshot();
     } catch (error) {
       state.enabled = false;
-      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      try { localStorage.setItem(STORAGE_KEY, "false"); } catch {}
       notify();
       throw error;
     }
@@ -158,7 +158,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     listener(snapshot());
     return () => listeners.delete(listener);
   }
-  try { state.enabled = localStorage.getItem(STORAGE_KEY) === "true"; } catch {}
+  try { state.enabled = localStorage.getItem(STORAGE_KEY) !== "false"; } catch { state.enabled = true; }
   window.ASTRAWebLLM = { enable, disable, chat, subscribe, getStatus: snapshot, isEnabled: () => state.enabled, isSupported, isAvailable: () => state.adapterAvailable === true };
 
   const toggle = document.getElementById("astraWebllmToggle");
