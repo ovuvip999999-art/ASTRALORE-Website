@@ -492,3 +492,83 @@ test("Nova local usage endpoints reject malformed or oversized accounting payloa
   });
   assert.equal(oversized.status, 400);
 });
+
+
+test("Nova local coding persists owner-scoped patches and settles Stars without a shared model call", async () => {
+  const store = createMemoryStore();
+  const created = await store.createWorkspace({ ownerId: user.id, name: "Local coding test" });
+  const originalFetch = globalThis.fetch;
+  const settlements = [];
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    settlements.push({ url: String(url), body });
+    return new Response(JSON.stringify({ settled: true }), { status: 200 });
+  };
+  try {
+    const response = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-workspaces/patch", {
+        workspaceId: created.workspaceId,
+        expectedRevision: 0,
+        reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        messages: [{ role: "user", content: "Update the source file." }],
+        task: "Update the source file.",
+        outputText: "Generated patch output",
+        files: [{ path: "src/index.js", content: "export const value = 2;\\n" }],
+        deletions: []
+      }),
+      env: { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" },
+      user, authorization: "Bearer test",
+      dependencies: { createStore: () => store }
+    });
+    assert.equal(response.status, 200);
+    const result = await response.json();
+    assert.equal(result.ok, true);
+    assert.equal(result.status, "saved_unverified");
+    assert.equal(result.verification, "not_run");
+    assert.deepEqual(result.changedFiles, ["src/index.js"]);
+    assert.match(result.projectArtifact.files[0].content, /value = 2/);
+    const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: created.workspaceId });
+    assert.equal(persisted.revision, 1);
+    assert.match(persisted.files[0].content, /value = 2/);
+    assert.equal(settlements.length, 1);
+    assert.equal(settlements[0].url.endsWith("/astra_settle_nova_credits"), true);
+    assert.ok(settlements[0].body.p_actual_credits > 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Nova local coding rejects unsafe paths and releases reserved Stars", async () => {
+  const store = createMemoryStore();
+  const created = await store.createWorkspace({ ownerId: user.id, name: "Unsafe local coding test" });
+  const originalFetch = globalThis.fetch;
+  const settlements = [];
+  globalThis.fetch = async (url, init) => {
+    settlements.push(JSON.parse(init.body));
+    return new Response(JSON.stringify({ settled: true }), { status: 200 });
+  };
+  try {
+    const response = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-workspaces/patch", {
+        workspaceId: created.workspaceId,
+        expectedRevision: 0,
+        reservationId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        messages: [{ role: "user", content: "Try an unsafe path." }],
+        task: "Try an unsafe path.",
+        outputText: "bad patch",
+        files: [{ path: "../outside.js", content: "unsafe" }],
+        deletions: []
+      }),
+      env: { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" },
+      user, authorization: "Bearer test",
+      dependencies: { createStore: () => store }
+    });
+    assert.equal(response.status, 503);
+    assert.equal(settlements.length, 1);
+    assert.equal(settlements[0].p_actual_credits, 0);
+    const persisted = await store.readWorkspace({ ownerId: user.id, workspaceId: created.workspaceId });
+    assert.equal(persisted.revision, 0);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
