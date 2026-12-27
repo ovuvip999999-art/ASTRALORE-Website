@@ -8,6 +8,7 @@ on:
       - "experiments/nova-instruct-wasm-poc.html"
       - "experiments/nova-instruct-wasm-poc.mjs"
       - "experiments/nova-instruct-wasm-core.mjs"
+      - "experiments/nova-instruct-wasm-core.test.mjs"
       - "experiments/nova-wasm-core.mjs"
       - ".github/workflows/deploy-nova-instruct-pages-preview.yml"
   workflow_dispatch:
