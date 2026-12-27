@@ -423,3 +423,72 @@ test("Nova refuses to overwrite a non-empty workspace during repository import",
   assert.equal(repositoryReads, 0);
   assert.match((await response.json()).error, /new empty workspace/);
 });
+
+
+test("Nova local usage reservation and settlement require an authenticated account", async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (url, init) => {
+    const name = String(url).split("/").pop();
+    const body = JSON.parse(init.body);
+    calls.push({ name, body });
+    const payload = name === "astra_reserve_nova_credits"
+      ? { allowed: true, reservationId: body.p_reservation_id }
+      : name === "astra_nova_credit_status"
+        ? { plan: "free", dailyLimit: 5000, remainingCredits: 4990 }
+        : { settled: true };
+    return new Response(JSON.stringify(payload), { status: 200 });
+  };
+  try {
+    const env = { SUPABASE_URL: "https://project.supabase.co", SUPABASE_ANON_KEY: "anon-test" };
+    const messages = [{ role: "user", content: "Explain a promise." }];
+    const reserve = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-usage/reserve", { messages }),
+      env, user, authorization: "Bearer test"
+    });
+    assert.equal(reserve.status, 200);
+    const reserved = await reserve.json();
+    assert.equal(reserved.ok, true);
+    assert.match(reserved.reservation.reservationId, /^[0-9a-f-]{36}$/i);
+    assert.equal(calls[0].name, "astra_reserve_nova_credits");
+    assert.ok(calls[0].body.p_credits > 0);
+
+    const settle = await handleNovaAgentRequest({
+      request: requestJson("/agent/nova/local-usage/settle", {
+        reservationId: reserved.reservation.reservationId,
+        messages, outputText: "A promise represents a future value."
+      }),
+      env, user, authorization: "Bearer test"
+    });
+    assert.equal(settle.status, 200);
+    const settled = await settle.json();
+    assert.equal(settled.ok, true);
+    assert.equal(settled.settlement.actualCredits, 1);
+    assert.equal(settled.credits.remainingCredits, 4990);
+    assert.deepEqual(calls.map(call => call.name), [
+      "astra_reserve_nova_credits", "astra_settle_nova_credits", "astra_nova_credit_status"
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("Nova local usage endpoints reject malformed or oversized accounting payloads", async () => {
+  const malformed = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/local-usage/reserve", {
+      messages: [{ role: "system", content: "not accepted" }]
+    }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(malformed.status, 400);
+
+  const oversized = await handleNovaAgentRequest({
+    request: requestJson("/agent/nova/local-usage/settle", {
+      reservationId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      messages: [{ role: "user", content: "x".repeat(6001) }],
+      outputText: "answer"
+    }),
+    env: {}, user, authorization: "Bearer test"
+  });
+  assert.equal(oversized.status, 400);
+});
