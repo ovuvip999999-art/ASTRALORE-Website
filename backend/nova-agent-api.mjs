@@ -1,7 +1,6 @@
 import { createNovaCodingAgent } from "./nova-coding-agent.mjs";
 import { createNovaPersistentWorkspaceAdapters } from "./nova-persistent-workspace-adapters.mjs";
 import { generateStructuredOutput } from "./nova-structured-output.mjs";
-import { runAstraAiWithInferenceSlot } from "./ai-inference-runner.mjs";
 import { runAstraModelCall } from "./ai-model-router.mjs";
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
 import { getNovaCreditStatus, runNovaModelWithCredits, reserveNovaLocalCredits, settleNovaLocalCredits, releaseNovaLocalCredits } from "./nova-credits.mjs";
@@ -253,15 +252,12 @@ function isConflictingNovaIdentityHistory(item) {
 async function generateChat(env, authorization, userId, messages) {
   const result = await runNovaModelWithCredits({
     env, authorization, userId, messages, maxTokens: 1200,
-    run: () => runAstraAiWithInferenceSlot({
-      env, authorization,
-      run: () => runAstraModelCall(env, MODEL, {
-        messages,
-        max_tokens: 1200,
-        temperature: 0.35,
-        stream: false,
-        chat_template_kwargs: { enable_thinking: false }
-      })
+    run: () => runAstraModelCall(env, MODEL, {
+      messages,
+      max_tokens: 1200,
+      temperature: 0.35,
+      stream: false,
+      chat_template_kwargs: { enable_thinking: false }
     })
   });
   const reply = textFrom(result).trim();
@@ -273,12 +269,9 @@ async function generate(env, authorization, userId, system, user, maxTokens = 60
   const messages = [{ role: "system", content: system }, { role: "user", content: user }];
   const requestModel = messages => runNovaModelWithCredits({
     env, authorization, userId, messages, maxTokens,
-    run: () => runAstraAiWithInferenceSlot({
-      env, authorization,
-      run: () => runAstraModelCall(env, MODEL, {
-        messages, max_tokens: maxTokens, temperature: 0.1, stream: false,
-        chat_template_kwargs: { enable_thinking: false }
-      })
+    run: () => runAstraModelCall(env, MODEL, {
+      messages, max_tokens: maxTokens, temperature: 0.1, stream: false,
+      chat_template_kwargs: { enable_thinking: false }
     })
   });
   return generateStructuredOutput({ messages, requestModel, validate, maxLength: 300000 });
