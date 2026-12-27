@@ -335,6 +335,86 @@ test("Nova-selected standalone source files use the artifact pipeline instead of
 });
 
 
+
+test("Nova local coding shows truthful incremental work stages and an unverified result", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const calls = [];
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      window.ASTRAWebLLM = {
+        isEnabled: () => true,
+        isAvailable: () => true,
+        async chat() {
+          return {
+            model: "test-local-model",
+            reply: JSON.stringify({
+              summary: "Add a greeting module",
+              steps: [{ title: "Create module", description: "Add the source file." }],
+              files: [{ path: "src/greeting.js", content: "export const greeting = 'Hello';\\n" }],
+              deletions: []
+            })
+          };
+        }
+      };
+    });
+    await page.route("https://worker.example/**", async route => {
+      const request = route.request();
+      if (request.method() === "OPTIONS") {
+        await route.fulfill({ status: 204, headers: corsHeaders() });
+        return;
+      }
+      const url = new URL(request.url());
+      const path = url.pathname;
+      const body = request.method() === "POST" ? request.postDataJSON() : {};
+      calls.push({ path, authorization: request.headers()["authorization"], body });
+      if (request.method() === "GET" && path === "/agent/nova/credits") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true, credits: { remainingCredits: 5000, dailyLimit: 5000, isCoolingDown: false } }) });
+        return;
+      }
+      if (request.method() === "POST" && path === "/agent/nova/workspaces") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true, workspace: { workspaceId: WORKSPACE_ID } }) });
+        return;
+      }
+      if (request.method() === "GET" && path === "/agent/nova/workspaces") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true, workspace: { workspaceId: WORKSPACE_ID, revision: 0, files: [] } }) });
+        return;
+      }
+      if (request.method() === "POST" && path === "/agent/nova/local-usage/reserve") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true, reservation: { reservationId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd" } }) });
+        return;
+      }
+      if (request.method() === "POST" && path === "/agent/nova/local-workspaces/patch") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true, status: "saved_unverified", verification: "not_run", workspaceId: WORKSPACE_ID, changedFiles: ["src/greeting.js"], checks: [] }) });
+        return;
+      }
+      if (request.method() === "POST" && path === "/agent/nova/credits") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true }) });
+        return;
+      }
+      await route.fulfill({ status: 404, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ error: "Unexpected local coding route: " + path }) });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Create a greeting module in this repository");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText(/Nova generated and saved local code changes/).waitFor({ timeout: 10000 });
+    const timeline = page.locator(".astra-task-timeline");
+    await timeline.waitFor({ state: "visible" });
+    const timelineText = await timeline.innerText();
+    for (const stage of ["Inspecting your private workspace", "Personal Stars reservation confirmed", "Generating code with the local model", "Parsing and validating", "Saving changes to your private workspace", "Stars usage settled", "NOT RUN"]) {
+      assert.ok(timelineText.includes(stage), "missing timeline stage: " + stage + "\\n" + timelineText);
+    }
+    assert.deepEqual(calls.map(call => call.path).filter(path => path.startsWith("/agent/nova/")), [
+      "/agent/nova/workspaces", "/agent/nova/workspaces", "/agent/nova/local-usage/reserve", "/agent/nova/local-workspaces/patch"
+    ]);
+    assert.ok(calls.every(call => call.authorization === "Bearer " + TOKEN));
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
 test("Nova Stars cooldown locks only the account whose authenticated status reports an active cooldown", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
