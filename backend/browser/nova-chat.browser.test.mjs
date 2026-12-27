@@ -410,11 +410,28 @@ test("Nova conversational chat uses the enabled local WebLLM engine without call
         });
         return;
       }
-      postCalls.push(new URL(request.url()).pathname);
+      const pathname = new URL(request.url()).pathname;
+      postCalls.push(pathname);
+      if (pathname === "/agent/nova/local-usage/reserve") {
+        await route.fulfill({
+          status: 200, headers: corsHeaders(), contentType: "application/json",
+          body: JSON.stringify({ ok: true, reservation: { reservationId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc" } })
+        });
+        return;
+      }
+      if (pathname === "/agent/nova/local-usage/settle") {
+        await route.fulfill({
+          status: 200, headers: corsHeaders(), contentType: "application/json",
+          body: JSON.stringify({ ok: true, settlement: { actualCredits: 8 }, credits: { remainingCredits: 4992 } })
+        });
+        return;
+      }
+      if (pathname === "/agent/nova/local-usage/release") {
+        await route.fulfill({ status: 200, headers: corsHeaders(), contentType: "application/json", body: JSON.stringify({ ok: true }) });
+        return;
+      }
       await route.fulfill({
-        status: 500,
-        headers: corsHeaders(),
-        contentType: "application/json",
+        status: 500, headers: corsHeaders(), contentType: "application/json",
         body: JSON.stringify({ error: "Local Nova chat must not call the hosted inference API." })
       });
     });
@@ -423,7 +440,8 @@ test("Nova conversational chat uses the enabled local WebLLM engine without call
     await page.locator("#astraForm button[type='submit']").click();
     await page.getByText("Nova answered locally without a shared inference provider.").waitFor({ timeout: 10000 });
 
-    assert.deepEqual(postCalls, []);
+    assert.deepEqual(postCalls, ["/agent/nova/local-usage/reserve", "/agent/nova/local-usage/settle"]);
+    assert.equal(postCalls.includes("/agent/nova/chat"), false);
     assert.deepEqual(await page.evaluate(() => window.__localNovaRequest), {
       question: "Hello Nova",
       history: []
