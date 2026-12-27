@@ -1,0 +1,51 @@
+name: Deploy Nova SmolLM2 360M isolated Pages preview
+
+on:
+  push:
+    branches:
+      - feature/nova-instruct-360m-wasm-poc
+    paths:
+      - "experiments/nova-instruct-360m-wasm-poc.html"
+      - "experiments/nova-instruct-360m-wasm-poc.mjs"
+      - "experiments/nova-instruct-360m-wasm-core.mjs"
+      - "experiments/nova-wasm-core.mjs"
+      - ".github/workflows/deploy-nova-instruct-360m-pages-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nova-instruct-360m-pages-preview
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    if: github.ref == 'refs/heads/feature/nova-instruct-360m-wasm-poc'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact benchmark branch
+        uses: actions/checkout@v4
+        with:
+          ref: feature/nova-instruct-360m-wasm-poc
+          persist-credentials: false
+      - name: Stage only isolated benchmark files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/nova-instruct-360m-pages
+          cp experiments/nova-instruct-360m-wasm-poc.html /tmp/nova-instruct-360m-pages/index.html
+          cp experiments/nova-instruct-360m-wasm-poc.mjs /tmp/nova-instruct-360m-pages/nova-instruct-360m-wasm-poc.mjs
+          cp experiments/nova-instruct-360m-wasm-core.mjs /tmp/nova-instruct-360m-pages/nova-instruct-360m-wasm-core.mjs
+          cp experiments/nova-wasm-core.mjs /tmp/nova-instruct-360m-pages/nova-wasm-core.mjs
+          for file in index.html nova-instruct-360m-wasm-poc.mjs nova-instruct-360m-wasm-core.mjs nova-wasm-core.mjs; do test -s "/tmp/nova-instruct-360m-pages/$file"; done
+      - name: Deploy isolated preview only
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$CLOUDFLARE_API_TOKEN" || { echo "::error::Missing CLOUDFLARE_API_TOKEN secret."; exit 1; }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || { echo "::error::Missing CLOUDFLARE_ACCOUNT_ID secret."; exit 1; }
+          npx --yes wrangler@4.170.0 pages deploy /tmp/nova-instruct-360m-pages --project-name=astralore --branch=feature-nova-instruct-360m-wasm-poc --commit-hash="$GITHUB_SHA" --commit-message="Deploy isolated Nova SmolLM2 360M WASM benchmark preview"
