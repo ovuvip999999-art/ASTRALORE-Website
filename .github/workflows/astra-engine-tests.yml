@@ -18,11 +18,15 @@ on:
       - feature/astra-community-worker-protocol-v2
       - feature/astra-community-worker-durable-control-plane
       - feature/nadi-worker-security-hardening
+      - feature/nadi-authenticated-benchmark-transport
+      - feature/nadi-durable-gateway-worker-agent
   pull_request:
     branches:
       - feature/astra-core-ai-memory
       - feature/astra-community-worker-protocol-v2
       - feature/astra-community-worker-durable-control-plane
+      - feature/nadi-trusted-benchmark-controller
+      - feature/nadi-authenticated-benchmark-transport
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
@@ -54,6 +58,12 @@ jobs:
           node --check backend/community-compute/benchmark.mjs
           node --check backend/community-compute/plan-capacity.mjs
           node --check backend/community-compute/worker-protocol.mjs
+          node --check backend/community-compute/benchmark-controller.mjs
+          node --check backend/community-compute/worker-transport.mjs
+          node --check backend/community-compute/tokenizer-adapter.mjs
+          node --check backend/community-compute/benchmark-adapters.mjs
+          node --check backend/community-compute/gateway-worker.mjs
+          node --check backend/community-compute/worker-agent.mjs
           node --check backend/community-compute/ai-horde-adapter.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
@@ -98,6 +108,12 @@ jobs:
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
             backend/community-compute/worker-protocol.test.mjs \
+            backend/community-compute/benchmark-controller.test.mjs \
+            backend/community-compute/worker-transport.test.mjs \
+            backend/community-compute/tokenizer-adapter.test.mjs \
+            backend/community-compute/benchmark-adapters.test.mjs \
+            backend/community-compute/gateway-worker.test.mjs \
+            backend/community-compute/worker-agent.test.mjs \
             backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/nadi-worker-security-hardening.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
