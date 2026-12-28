@@ -1,4 +1,4 @@
-import { createPrivateKey, randomUUID, sign } from "node:crypto";
+import { createHash, createPrivateKey, randomUUID, sign } from "node:crypto";
 import { canonicalizeNadiDirectoryPayload } from "./federated-directory.mjs";
 import { createSupabaseNadiAuthorizationStore } from "./supabase-nadi-durable-adapters.mjs";
 
@@ -45,7 +45,7 @@ export async function issueNadiConsentReceipt({
   const payload={
     version:1,receiptId:idFactory(),accountRef,requestId:idFactory(),
     modelId,modelRevision,
-    payloadSha256:(await import("node:crypto")).createHash("sha256")
+    payloadSha256:createHash("sha256")
       .update(canonicalizeNadiDirectoryPayload({
         messages:[{role:"user",content:message}],
         generation:{maxTokens:1024,temperature:0.6}
