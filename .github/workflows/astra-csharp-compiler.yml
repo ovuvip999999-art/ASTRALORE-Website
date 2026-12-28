@@ -18,12 +18,12 @@ jobs:
     timeout-minutes: 45
     steps:
       - name: Check out ASTRA
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           ref: ${{ github.ref_name }}
 
       - name: Check out pinned RoslynWeb bridge source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           repository: wieslawsoltes/RoslynWeb
           ref: c19ad8ee486e59061514697f8b63755cb6f1d300
