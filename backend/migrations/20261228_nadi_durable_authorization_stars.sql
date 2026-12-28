@@ -64,7 +64,30 @@ begin
 end;
 $$;
 
--- Reserve exact Stars against the existing per-account cooldown ledger.
+-- Return one stable opaque account reference per authenticated ASTRA account.
+-- The trusted Worker supplies the authenticated user id and a fresh random candidate.
+create or replace function public.astra_nadi_get_or_create_account_ref(
+  p_user_id uuid,p_candidate_ref text
+) returns text language plpgsql security invoker set search_path = pg_catalog, private, auth
+as $$
+declare v_account_ref text;
+begin
+  if p_user_id is null or p_candidate_ref is null or
+    p_candidate_ref !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$' then
+    raise exception 'Invalid NADI account reference request' using errcode='22023';
+  end if;
+  insert into private.astra_nadi_account_refs(account_ref,user_id)
+    values(p_candidate_ref,p_user_id)
+  on conflict(user_id) do nothing;
+  select account_ref into v_account_ref
+    from private.astra_nadi_account_refs where user_id=p_user_id;
+  if v_account_ref is null then
+    raise exception 'NADI account reference could not be created' using errcode='55000';
+  end if;
+  return v_account_ref;
+end;
+$$;
+
 -- Identity is resolved from the opaque account reference, never supplied as user_id.
 create or replace function public.astra_nadi_reserve_stars(
   p_account_ref text, p_reservation_id uuid, p_stars integer
@@ -270,6 +293,7 @@ $$;
 
 -- The public RPC names are only callable by service_role. Browser roles have no
 -- access to the private tables or these function entry points.
+revoke all on function public.astra_nadi_get_or_create_account_ref(uuid,text) from public,anon,authenticated;
 revoke all on function public.astra_nadi_bind_account_ref(text,uuid) from public,anon,authenticated;
 revoke all on function public.astra_nadi_reserve_stars(text,uuid,integer) from public,anon,authenticated;
 revoke all on function public.astra_nadi_settle_stars(text,uuid,integer) from public,anon,authenticated;
@@ -280,6 +304,7 @@ revoke all on function public.astra_nadi_authorization_consume(uuid,jsonb,bigint
 revoke all on function public.astra_nadi_authorization_revoke(uuid,bigint) from public,anon,authenticated;
 revoke all on function public.astra_nadi_authorization_begin_settlement(uuid,integer) from public,anon,authenticated;
 revoke all on function public.astra_nadi_authorization_complete_settlement(uuid,jsonb,bigint) from public,anon,authenticated;
+grant execute on function public.astra_nadi_get_or_create_account_ref(uuid,text) to service_role;
 grant execute on function public.astra_nadi_bind_account_ref(text,uuid) to service_role;
 grant execute on function public.astra_nadi_reserve_stars(text,uuid,integer) to service_role;
 grant execute on function public.astra_nadi_settle_stars(text,uuid,integer) to service_role;

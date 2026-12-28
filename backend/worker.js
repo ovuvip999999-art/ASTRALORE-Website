@@ -60,6 +60,7 @@ import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operat
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
 import { dispatchNextAstraExecutionJob } from "./execution-runner-dispatcher.mjs";
 import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
+import { issueNadiConsentReceipt } from "./community-compute/consent-receipt-issuer.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1173,6 +1174,47 @@ export default {
           "Vary": "Origin"
         }
       });
+    }
+
+    if (requestUrl.pathname === "/nadi/consent/issue") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in before creating a NADI consent receipt." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      let body;
+      try {
+        const raw = await request.text();
+        if (raw.length > 36_000) return json({ error: "The consent request is too large." }, 413, origin);
+        body = JSON.parse(raw);
+      } catch {
+        return json({ error: "Invalid consent request." }, 400, origin);
+      }
+      if (!body || typeof body !== "object" || Array.isArray(body) ||
+          Object.keys(body).sort().join("|") !== "explicitConsent|message" ||
+          typeof body.message !== "string" || body.message.length > 32_000 ||
+          body.explicitConsent !== true) {
+        return json({ error: "A valid prompt and explicit affirmative consent are required." }, 400, origin);
+      }
+      try {
+        const result = await issueNadiConsentReceipt({
+          env, userId: user.id, message: body.message, explicitConsent: body.explicitConsent
+        });
+        return json(result, 201, origin);
+      } catch (error) {
+        const code = String(error?.code || error?.message || "NADI_CONSENT_ISSUE_FAILED");
+        const status = code === "NADI_EXPLICIT_CONSENT_REQUIRED" ||
+          code === "NADI_CONSENT_PROMPT_INVALID" ||
+          code === "NADI_AUTHENTICATED_ACCOUNT_REQUIRED" ? 400 : 503;
+        console.error("NADI consent receipt issuance failed", code.slice(0, 100));
+        return json({
+          error: status === 400
+            ? "A valid prompt and explicit consent are required."
+            : "NADI consent receipt issuance is not configured or temporarily unavailable."
+        }, status, origin);
+      }
     }
 
     if (requestUrl.pathname === "/ai/diagnostics") {
