@@ -93,7 +93,8 @@ export function createNadiDispatchAuthorizationService({
     });
     if(!reservation?.allowed)throw fail("NADI_STARS_ALLOWANCE_UNAVAILABLE");
     if(reservation.reservedStars!==stars){
-      await starsLedger.settle({accountRef:receipt.accountRef,reservationId,actualStars:0,idempotencyKey:"nadi:"+requestId+":release-partial"});
+      const released=await starsLedger.settle({accountRef:receipt.accountRef,reservationId,actualStars:0,idempotencyKey:"nadi:"+requestId+":release-partial"});
+      if(released?.settled!==true)throw fail("NADI_STARS_REFUND_REQUIRES_RECONCILIATION");
       throw fail("NADI_STARS_RESERVATION_INCOMPLETE");
     }
     const permitId=randomUUID();
@@ -105,8 +106,10 @@ export function createNadiDispatchAuthorizationService({
     };
     try{await authorizationStore.create(stored);}
     catch(error){
-      try{await starsLedger.settle({accountRef:receipt.accountRef,reservationId,actualStars:0,idempotencyKey:"nadi:"+requestId+":release-store-failure"});}
-      catch{throw fail("NADI_STARS_REFUND_REQUIRES_RECONCILIATION");}
+      try{
+        const released=await starsLedger.settle({accountRef:receipt.accountRef,reservationId,actualStars:0,idempotencyKey:"nadi:"+requestId+":release-store-failure"});
+        if(released?.settled!==true)throw new Error("Stars refund not confirmed");
+      }catch{throw fail("NADI_STARS_REFUND_REQUIRES_RECONCILIATION");}
       throw error;
     }
     return Object.freeze({
@@ -145,6 +148,7 @@ export function createNadiDispatchAuthorizationService({
       accountRef:state.record.accountRef,reservationId:state.record.reservationId,
       actualStars,idempotencyKey:"nadi:"+state.record.requestId+":settle"
     });
+    if(result?.settled!==true)throw fail("NADI_STARS_SETTLEMENT_NOT_CONFIRMED");
     await authorizationStore.completeSettlement(permitId,{actualStars,result,settledAt:now()});
     return Object.freeze({settled:true,chargedStars:actualStars});
   }
