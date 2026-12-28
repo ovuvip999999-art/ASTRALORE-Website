@@ -142,7 +142,6 @@ function normalizeBinding(input) {
     purpose: "community-inference",
     userId: requiredString(input.userId, "userId", 36, UUID),
     sessionId: requiredString(input.sessionId, "sessionId", 36, UUID),
-    explicitConsent: input.explicitConsent === true,
     conversationId: requiredString(input.conversationId, "conversationId", ASTRA_COMMUNITY_CONSENT_LIMITS.maxConversationIdCharacters, SAFE_ID),
     destinationWorkerId: requiredString(input.destinationWorkerId, "destinationWorkerId", 64, /^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/),
     modelId: requiredString(input.modelId, "modelId", ASTRA_COMMUNITY_CONSENT_LIMITS.maxModelIdCharacters),
