@@ -34,7 +34,7 @@ ASTRA's trusted consent issuer signs this envelope using Ed25519:
 }
 \`\`\`
 
-The issuer must create the receipt only after a clear, affirmative user action explaining that the exact submitted prompt/context will be processed by an independently operated community worker. A generic privacy-policy acceptance, pre-checked box, or implicit continuation is not consent. The receipt is request-, model-, revision- and payload-specific, short-lived, and revocable by the ASTRA authorization service.
+The issuer must create the receipt only after a clear, affirmative user action explaining that the exact submitted prompt/context will be processed by an independently operated community worker. A generic privacy-policy acceptance, pre-checked box, or implicit continuation is not consent. The receipt is request-, model-, revision- and payload-specific and short-lived. An unconsumed permit can be revoked and its reservation released; revocation after one-time consumption requires a separately implemented worker cancellation protocol.
 
 `accountRef` is an opaque backend-only account reference. It is not copied into the dispatch permit or sent to a community worker. The signing private key stays in ASTRA's trusted backend; only pinned public keys are used by verifiers.
 
@@ -42,12 +42,12 @@ The issuer must create the receipt only after a clear, affirmative user action e
 
 `createNadiDispatchAuthorizationService` requires:
 
-1. `authorizationStore` with durable, atomic `create`, `get`, `getByRequestId`, `consume`, `beginSettlement`, and `completeSettlement` operations. `consume` must atomically enforce one-time use, expiry and exact payload bindings. `beginSettlement` must make settlement idempotent and reject conflicting charge amounts.
+1. `authorizationStore` with durable, atomic `create`, `get`, `getByRequestId`, `consume`, `beginSettlement`, and `completeSettlement` operations. `consume` must atomically enforce one-time use, expiry and exact payload bindings. `revoke` must atomically revoke only an unconsumed permit and move it to a refundable settlement state. `beginSettlement` must make settlement idempotent and reject conflicting charge amounts.
 2. A Stars ledger adapter whose reserve and settle operations are idempotent. Partial reservations are immediately settled at zero and rejected. Refund/settlement is considered successful only when the ledger confirms it.
 3. A backend-owned `quoteStars` callback. Never accept a Stars amount from a browser, directory entry, or worker.
 4. A pinned Ed25519 consent signing key. Key rotation must be an explicit trust-root update.
 
-The supplied Supabase adapter uses the authenticated user's existing Stars RPCs and is suitable only while the trusted backend retains that request's authenticated session. It is **not yet a durable background-settlement adapter**. A production asynchronous implementation still needs a service-role-only settlement RPC or another server-side ledger adapter plus a durable Supabase authorization-store implementation. Do not persist user bearer tokens to solve this.
+The supplied Supabase adapter uses the authenticated user's existing Stars RPCs and is suitable only while the trusted backend retains that request's authenticated session. It reserves the maximum estimated prompt-plus-output budget and settles against backend-estimated actual usage; never trust worker-reported token counts or charge amounts. It is **not yet a durable background-settlement adapter**. A production asynchronous implementation still needs a service-role-only settlement RPC or another server-side ledger adapter plus a durable Supabase authorization-store implementation. Do not persist user bearer tokens to solve this.
 
 ## Deliberate non-goals / rollout gate
 
