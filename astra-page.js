@@ -991,6 +991,7 @@
   if (window.ASTRAMemory) window.ASTRAMemory.ensureConversation();
   let history = window.ASTRAMemory ? window.ASTRAMemory.getCurrentMessages() : [];
   let cloudConversation = null;
+  window.ASTRACommunityConsentContext = () => ({ conversationId: cloudConversation?.id || null });
   let cloudReady = false;
   let cloudInitPromise = null;
   let busy = false;
