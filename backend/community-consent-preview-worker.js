@@ -3,8 +3,7 @@ import {
   handleCommunityConsentApiRequest
 } from "./community-compute/consent-api.mjs";
 
-const ALLOWED_ORIGINS = new Set([
-  "https://feature-astra-nadi-consent-preview.astralore-aeb.pages.dev",
+const LOCAL_DEV_ORIGINS = new Set([
   "http://localhost:5500",
   "http://127.0.0.1:5500"
 ]);
@@ -33,7 +32,7 @@ export default {
     }
 
     const origin = request.headers.get("Origin") || "";
-    if (!ALLOWED_ORIGINS.has(origin)) return response({ error: "Origin not allowed." }, 403);
+    if (!origin || (origin !== env?.ASTRA_CONSENT_ALLOWED_ORIGIN && !LOCAL_DEV_ORIGINS.has(origin))) return response({ error: "Origin not allowed." }, 403);
     if (request.method === "OPTIONS") {
       return new Response(null, {
         status: 204,
