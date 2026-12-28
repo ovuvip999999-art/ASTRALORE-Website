@@ -131,7 +131,7 @@ function normalizeGeneration(generation = {}) {
   return Object.freeze({ maxTokens, temperature });
 }
 
-function normalizeBinding(input) {
+function normalizeBinding(input, purpose = "community-inference") {
   if (!isRecord(input)) throw new TypeError("Consent binding is required.");
   if (input.explicitConsent !== true) throw new Error("EXPLICIT_COMMUNITY_CONSENT_REQUIRED");
   const messages = sanitizeCommunityMessages(input.messages);
@@ -139,7 +139,7 @@ function normalizeBinding(input) {
   const generation = normalizeGeneration(input.generation);
   const binding = {
     consentVersion: ASTRA_COMMUNITY_CONSENT_VERSION,
-    purpose: "community-inference",
+    purpose,
     userId: requiredString(input.userId, "userId", 36, UUID),
     sessionId: requiredString(input.sessionId, "sessionId", 36, UUID),
     conversationId: requiredString(input.conversationId, "conversationId", ASTRA_COMMUNITY_CONSENT_LIMITS.maxConversationIdCharacters, SAFE_ID),
@@ -182,7 +182,7 @@ async function digestBinding(binding) {
  * store.insertReceipt must be a server-side service-role adapter. It receives
  * hashes and binding metadata only; never pass plaintext messages to storage.
  */
-export async function issueCommunityConsentReceipt(input, options = {}) {
+async function issueReceiptForPurpose(input, options = {}, purpose = "community-inference") {
   const store = options.store;
   if (!store || typeof store.insertReceipt !== "function") {
     throw new TypeError("A trusted durable consent store is required.");
@@ -193,7 +193,7 @@ export async function issueCommunityConsentReceipt(input, options = {}) {
       ttlMs > ASTRA_COMMUNITY_CONSENT_LIMITS.maxReceiptTtlMs) {
     throw new TypeError("Consent receipt TTL must be between 1 second and 10 minutes.");
   }
-  const binding = normalizeBinding(input);
+  const binding = normalizeBinding(input, purpose);
   const digests = await digestBinding(binding);
   const expiresAt = nowMs + ttlMs;
   const receiptId = await store.insertReceipt({
@@ -220,7 +220,7 @@ export async function issueCommunityConsentReceipt(input, options = {}) {
  * every binding field, digest, expiry and revocation state in one DB UPDATE.
  * It must reject replay and return true only for the first successful consume.
  */
-export async function consumeCommunityConsentReceipt(input, options = {}) {
+export async function issueCommunityConsentReceipt(input, options = {}) {\n  return issueReceiptForPurpose(input, options, "community-inference");\n}\n\n/** Preview receipts are categorically ineligible for the real inference consume path. */\nexport async function issueCommunityConsentPreviewReceipt(input, options = {}) {\n  return issueReceiptForPurpose(input, options, "community-consent-preview");\n}\n\nexport async function consumeCommunityConsentReceipt(input, options = {}) {
   const store = options.store;
   if (!store || typeof store.consumeReceipt !== "function") {
     throw new TypeError("A trusted atomic consent store is required.");
