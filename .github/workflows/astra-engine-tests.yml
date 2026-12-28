@@ -45,6 +45,7 @@ jobs:
       - name: Check worker and frontend syntax
         run: |
           node --input-type=module --check < backend/worker.js
+          node --check backend/community-consent-preview-worker.js
           node --check backend/ai-model-router.mjs
           node --check backend/community-compute/capacity.mjs
           node --check backend/community-compute/benchmark.mjs
@@ -98,6 +99,7 @@ jobs:
             backend/community-compute/consent.test.mjs \
             backend/community-compute/consent-store.test.mjs \
             backend/community-compute/consent-api.test.mjs \
+            backend/community-consent-preview-worker.test.mjs \
             backend/community-compute/consent-migration.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
