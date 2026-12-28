@@ -86,3 +86,16 @@ The migration grants the private ledger tables only to the trusted service role 
 ### Remaining non-goals
 
 This follow-up does not implement the consent UI/receipt issuer, does not provision signing keys or account-reference mappings for real users, does not deploy a gateway, and does not add or enable a Nova prompt-dispatch route. Public community prompt dispatch remains disabled. No database migration, secret provisioning, deployment, production change, or merge is part of this work.
+
+
+## Signed directory to independent gateway discovery
+
+`federated-gateway-discovery.mjs` connects the signed directory verifier to operator-hosted gateway health endpoints:
+
+- It verifies the Ed25519 signature, expiry, duplicate entries, HTTPS origin and monotonic sequence before making any probe.
+- It probes only the verified origin's fixed `GET /healthz` endpoint, with a bounded 3-second timeout contract and at most eight concurrent probes.
+- It accepts only the exact benchmark-only health contract: protocol v1, ready, `dispatchEnabled: false`, and the sole capability `synthetic-benchmark`.
+- Unavailable, malformed, or inference-capable health responses are excluded. An invalid or replayed directory causes zero network probes.
+- The outbound `probeGateway` adapter is injected deliberately; the hosting runtime must enforce HTTPS egress policy, DNS/IP filtering, and redirect rejection. The discovery module never accepts a worker-supplied URL or callback.
+
+This is directory verification and health discovery, **not** proof that an operator is live, trustworthy, benchmark-qualified, or able to serve inference. No independent gateway is currently enrolled or deployed, no worker has been activated, and no user prompt is sent. The result always reports `dispatchEnabled: false`.
