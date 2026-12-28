@@ -21,7 +21,7 @@ function json(value, status = 200) {
   }});
 }
 async function readJson(request) {
-  if (!/^application\\/json(?:\\s*;|$)/i.test(request.headers.get("content-type") || "")) throw new Error("CONTENT_TYPE");
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get("content-type") || "")) throw new Error("CONTENT_TYPE");
   const declared = Number(request.headers.get("content-length") || 0);
   if (declared > MAX_BODY) throw new Error("BODY_TOO_LARGE");
   const reader = request.body?.getReader();
@@ -73,7 +73,7 @@ export function createNadiGateway({ store, adminToken, now = () => Date.now() } 
         try { await store.createWorker({workerId:input.workerId,secret:input.secret,models:input.models,createdAt:now()}); } catch (error) { return json({error:error?.code || "WORKER_ALREADY_EXISTS"},409); }
         return json({created:true,workerId:input.workerId,models:input.models});
       }
-      const revoke=url.pathname.match(/^\\/v1\\/admin\\/workers\\/([A-Za-z0-9][A-Za-z0-9._-]{7,63})\\/revoke$/);
+      const revoke=url.pathname.match(/^\/v1\/admin\/workers\/([A-Za-z0-9][A-Za-z0-9._-]{7,63})\/revoke$/);
       if (request.method === "POST" && revoke) { const ok=await store.revokeWorker(revoke[1],now()); return ok ? json({revoked:true}) : json({error:"WORKER_NOT_FOUND"},404); }
       return json({error:"NOT_FOUND"},404);
     }
