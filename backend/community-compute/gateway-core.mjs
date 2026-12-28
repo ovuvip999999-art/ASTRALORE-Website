@@ -101,7 +101,7 @@ export function createNadiGateway({ store, adminToken, now = () => Date.now() } 
       if (type==="benchmark.result" && (!exactKeys(payload,["protocolVersion","type","workerId","modelId","modelRevision","challengeId","challengeIndex","issuedAt","nonce","text"]) || !SAFE_ID.test(payload.challengeId || "") || !Number.isSafeInteger(payload.challengeIndex) || typeof payload.modelId!=="string" || !REVISION.test(payload.modelRevision || "") || typeof payload.text!=="string" || payload.text.length<1 || payload.text.length>MAX_OUTPUT)) return json({error:"NADI_WORKER_RESULT_INVALID"},400);
       const checked=await verify(envelope,worker,type); if (!checked.valid) return json({error:"NADI_WORKER_"+type.toUpperCase().replace(".","_")+"_"+checked.reason},401);
       if (type==="benchmark.poll") { const challenge=await store.claimChallenge(worker.workerId,now()); return challenge ? json(challenge) : new Response(null,{status:204,headers:{"cache-control":"no-store"}}); }
-      const result=await store.completeChallenge(payload,now()); return result.accepted ? json({accepted:true}) : json({error:result.reason || "NADI_WORKER_RESULT_CHALLENGE_MISMATCH"},409);
+      const result=await store.completeChallenge(payload,envelope.signature,now()); return result.accepted ? json({accepted:true}) : json({error:result.reason || "NADI_WORKER_RESULT_CHALLENGE_MISMATCH"},409);
     }
     return json({error:"NOT_FOUND"},404);
   };
