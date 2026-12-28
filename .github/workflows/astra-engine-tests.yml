@@ -74,6 +74,8 @@ jobs:
           node --check backend/community-compute/federated-directory.mjs
           node --check backend/community-compute/dispatch-authorization.mjs
           node --check backend/community-compute/federated-directory-authz.test.mjs
+          node --check backend/community-compute/supabase-stars-ledger.mjs
+          node --check backend/community-compute/supabase-stars-ledger.test.mjs
           node --check backend/community-compute/ai-horde-adapter.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
@@ -126,6 +128,7 @@ jobs:
             backend/community-compute/worker-agent.test.mjs \
             backend/community-compute/gateway-core.test.mjs \
             backend/community-compute/federated-directory-authz.test.mjs \
+            backend/community-compute/supabase-stars-ledger.test.mjs \
             backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/nadi-worker-security-hardening.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
