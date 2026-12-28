@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import {
   consumeCommunityConsentReceipt,
   createSanitizedCommunityPayload,
-  issueCommunityConsentReceipt,\n  issueCommunityConsentPreviewReceipt,
+  issueCommunityConsentReceipt,
+  issueCommunityConsentPreviewReceipt,
   revokeCommunityConsentReceipt,
   sanitizeCommunityMessages,
   sanitizeSelectedContext
@@ -101,7 +102,16 @@ test("issues a short-lived receipt storing digests and binding metadata, never p
   assert.equal("generation" in stored, false);
 });
 
-test("preview receipts use a distinct purpose and cannot be consumed for inference", async () => {\n  const store = createStore();\n  const preview = await issueCommunityConsentPreviewReceipt(binding(), { store, nowMs: NOW });\n  assert.equal(preview.purpose, "community-consent-preview");\n  assert.equal(store.rows.get(preview.receiptId).purpose, "community-consent-preview");\n  await assert.rejects(consume(store, preview), /CONSENT_INVALID_OR_UNAVAILABLE/);\n  assert.equal(store.rows.get(preview.receiptId).consumedAt, null);\n});\n\ntest("only an atomic, matching receipt can produce a worker payload", async () => {
+test("preview receipts use a distinct purpose and cannot be consumed for inference", async () => {
+  const store = createStore();
+  const preview = await issueCommunityConsentPreviewReceipt(binding(), { store, nowMs: NOW });
+  assert.equal(preview.purpose, "community-consent-preview");
+  assert.equal(store.rows.get(preview.receiptId).purpose, "community-consent-preview");
+  await assert.rejects(consume(store, preview), /CONSENT_INVALID_OR_UNAVAILABLE/);
+  assert.equal(store.rows.get(preview.receiptId).consumedAt, null);
+});
+
+test("only an atomic, matching receipt can produce a worker payload", async () => {
   const store = createStore();
   const receipt = await issue(store);
   const verified = await consume(store, receipt);
