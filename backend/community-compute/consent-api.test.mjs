@@ -44,17 +44,52 @@ test("status endpoint never claims community dispatch is available", async () =>
   assert.match(result.body.message, /No prompt or conversation content will be sent/);
 });
 
-test("consent issue fails closed while community dispatch is disabled", async () => {
+test("explicit consent creates a digest-only preview receipt bound to the verified account and session", async () => {
+  let stored;
+  const env = {
+    ASTRA_COMMUNITY_CONSENT_MIGRATION_READY: "true",
+    SUPABASE_URL: "https://project.supabase.co",
+    SUPABASE_SERVICE_ROLE_KEY: "x".repeat(40),
+    NADI_COMMUNITY_WORKER_ID: "worker-12345678",
+    NADI_COMMUNITY_MODEL_ID: "model",
+    NADI_COMMUNITY_MODEL_REVISION: "sha256:" + "a".repeat(64)
+  };
   const result = await handleCommunityConsentApiRequest({
     request: request("/community-consent/issue", "POST", {
       explicitConsent: true,
       userId: "forged-user",
       sessionId: "forged-session",
+      conversationId: "conversation-123456",
+      messages: [{ role: "user", content: "Do not send this anywhere." }],
+      selectedContext: []
+    }),
+    env,
+    user,
+    sessionId: SESSION,
+    storeFactory: () => ({ insertReceipt: async row => {
+      stored = row;
+      return RECEIPT;
+    } })
+  });
+  assert.equal(result.status, 201);
+  assert.equal(result.body.receiptId, RECEIPT);
+  assert.equal(result.body.communityDispatchEnabled, false);
+  assert.match(result.body.message, /No community worker received this prompt/);
+  assert.equal(stored.userId, USER);
+  assert.equal(stored.sessionId, SESSION);
+  assert.equal("messages" in stored, false);
+  assert.equal(JSON.stringify(stored).includes("Do not send this anywhere."), false);
+});
+
+test("missing affirmative consent cannot create a receipt", async () => {
+  const result = await handleCommunityConsentApiRequest({
+    request: request("/community-consent/issue", "POST", {
+      explicitConsent: false,
+      conversationId: "conversation-123456",
       messages: [{ role: "user", content: "Do not send this anywhere." }]
     }),
     env: {
       ASTRA_COMMUNITY_CONSENT_MIGRATION_READY: "true",
-      ASTRA_COMMUNITY_DISPATCH_ENABLED: "true",
       SUPABASE_URL: "https://project.supabase.co",
       SUPABASE_SERVICE_ROLE_KEY: "x".repeat(40),
       NADI_COMMUNITY_WORKER_ID: "worker-12345678",
@@ -62,10 +97,11 @@ test("consent issue fails closed while community dispatch is disabled", async ()
       NADI_COMMUNITY_MODEL_REVISION: "sha256:" + "a".repeat(64)
     },
     user,
-    sessionId: SESSION
+    sessionId: SESSION,
+    storeFactory: () => ({ insertReceipt: async () => { throw new Error("must not issue"); } })
   });
-  assert.equal(result.status, 409);
-  assert.match(result.body.error, /No prompt was shared/);
+  assert.equal(result.status, 400);
+  assert.match(result.body.error, /Explicit affirmative consent/);
 });
 
 test("missing verified user or active session is rejected", async () => {
