@@ -78,8 +78,12 @@ begin
   end if;
   insert into private.astra_nadi_account_refs(account_ref,user_id)
     values(p_candidate_ref,p_user_id)
-  on conflict(user_id) do update set user_id=excluded.user_id
-  returning account_ref into v_account_ref;
+  on conflict(user_id) do nothing;
+  select account_ref into v_account_ref
+    from private.astra_nadi_account_refs where user_id=p_user_id;
+  if v_account_ref is null then
+    raise exception 'NADI account reference could not be created' using errcode='55000';
+  end if;
   return v_account_ref;
 end;
 $$;
