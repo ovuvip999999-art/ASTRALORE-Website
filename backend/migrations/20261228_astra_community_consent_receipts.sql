@@ -57,7 +57,7 @@ revoke all on table private.astra_community_consent_receipts
 comment on table private.astra_community_consent_receipts is
   'Short-lived, exact-request consent receipts. Stores SHA-256 digests and binding metadata only; never stores prompt/context plaintext.';
 
-create or replace function private.astra_community_issue_consent(
+create or replace function public.astra_community_issue_consent(
   p_user_id uuid,
   p_session_id uuid,
   p_conversation_id text,
@@ -109,7 +109,7 @@ begin
 end;
 $$;
 
-create or replace function private.astra_community_consume_consent(
+create or replace function public.astra_community_consume_consent(
   p_receipt_id uuid,
   p_request_id text,
   p_user_id uuid,
@@ -163,7 +163,7 @@ begin
 end;
 $$;
 
-create or replace function private.astra_community_revoke_consent(
+create or replace function public.astra_community_revoke_consent(
   p_receipt_id uuid,
   p_user_id uuid,
   p_session_id uuid
@@ -188,16 +188,16 @@ begin
 end;
 $$;
 
-revoke all on function private.astra_community_issue_consent(uuid,uuid,text,text,text,text,text,text,text,integer,timestamptz)
+revoke all on function public.astra_community_issue_consent(uuid,uuid,text,text,text,text,text,text,text,integer,timestamptz)
   from public, anon, authenticated;
-revoke all on function private.astra_community_consume_consent(uuid,text,uuid,uuid,text,text,text,text,text,text,text,integer)
+revoke all on function public.astra_community_consume_consent(uuid,text,uuid,uuid,text,text,text,text,text,text,text,integer)
   from public, anon, authenticated;
-revoke all on function private.astra_community_revoke_consent(uuid,uuid,uuid)
+revoke all on function public.astra_community_revoke_consent(uuid,uuid,uuid)
   from public, anon, authenticated;
 
-grant execute on function private.astra_community_issue_consent(uuid,uuid,text,text,text,text,text,text,text,integer,timestamptz)
+grant execute on function public.astra_community_issue_consent(uuid,uuid,text,text,text,text,text,text,text,integer,timestamptz)
   to service_role;
-grant execute on function private.astra_community_consume_consent(uuid,text,uuid,uuid,text,text,text,text,text,text,text,integer)
+grant execute on function public.astra_community_consume_consent(uuid,text,uuid,uuid,text,text,text,text,text,text,text,integer)
   to service_role;
-grant execute on function private.astra_community_revoke_consent(uuid,uuid,uuid)
+grant execute on function public.astra_community_revoke_consent(uuid,uuid,uuid)
   to service_role;
