@@ -308,7 +308,8 @@ export class NadiWorkerDirectory {
       }
     }
     const remaining=await this.state.storage.list();
-    if (remaining.size) await this.state.storage.setAlarm(now+60_000);
+    const transientRemains=[...remaining.keys()].some(key=>key.startsWith("nonce:")||key.startsWith("challenge:"));
+    if (transientRemains) await this.state.storage.setAlarm(now+60_000);
     else await this.state.storage.deleteAlarm();
   }
 }
