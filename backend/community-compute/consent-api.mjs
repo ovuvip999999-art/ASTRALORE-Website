@@ -26,13 +26,16 @@ function json(body, status = 200) {
  * Decode only after the caller has verified this bearer token with Supabase
  * Auth /auth/v1/user. The sub claim is cross-checked with that verified user.
  */
-export function getVerifiedSupabaseSessionId(authorization, verifiedUserId) {
+export function getVerifiedSupabaseSessionId(authorization, verifiedUserId, {
+  supabaseUrl,
+  nowSeconds = Math.floor(Date.now() / 1000)
+} = {}) {
   if (typeof authorization !== "string" || !authorization.startsWith("Bearer ") ||
       typeof verifiedUserId !== "string" || !UUID.test(verifiedUserId)) return null;
   const token = authorization.slice(7);
   if (token.length > 8192) return null;
   const parts = token.split(".");
-  if (parts.length !== 3 || !parts[1]) return null;
+  if (parts.length !== 3 || !parts[1] || !parts[2]) return null;
   try {
     const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
     const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
@@ -40,7 +43,12 @@ export function getVerifiedSupabaseSessionId(authorization, verifiedUserId) {
       Uint8Array.from(atob(padded), char => char.charCodeAt(0))
     ));
     if (payload.sub !== verifiedUserId || typeof payload.session_id !== "string" ||
-        !UUID.test(payload.session_id)) return null;
+        !UUID.test(payload.session_id) || payload.aud !== "authenticated" ||
+        !Number.isSafeInteger(payload.exp) || payload.exp <= nowSeconds) return null;
+    if (supabaseUrl) {
+      const expectedIssuer = new URL(supabaseUrl).origin + "/auth/v1";
+      if (payload.iss !== expectedIssuer) return null;
+    }
     return payload.session_id;
   } catch {
     return null;
