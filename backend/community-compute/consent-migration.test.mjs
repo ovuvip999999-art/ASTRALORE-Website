@@ -7,6 +7,18 @@ const migration = await readFile(
   "utf8"
 );
 
+const purposeMigration = await readFile(
+  new URL("../migrations/20261228_astra_community_consent_purpose_separation.sql", import.meta.url),
+  "utf8"
+);
+
+test("preview receipts have a distinct purpose and the preview issuer cannot create inference receipts", () => {
+  assert.ok(purposeMigration.includes("community-consent-preview"));
+  assert.ok(purposeMigration.includes("p_purpose is distinct from 'community-consent-preview'"));
+  assert.ok(purposeMigration.includes("drop function if exists public.astra_community_issue_consent"));
+  assert.ok(migration.includes("purpose = 'community-inference'"));
+});
+
 test("consent receipt data stays in a private schema with no direct role grants", () => {
   assert.match(migration, /create schema if not exists private/i);
   assert.match(migration, /create table if not exists private\.astra_community_consent_receipts/i);
