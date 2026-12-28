@@ -1,0 +1,64 @@
+# ASTRA community inference consent contract
+
+## Status and boundary
+
+This is a server-side consent foundation and payload contract only. It does not add a user-facing consent dialog, enroll workers, create a scheduler, connect the model router, or dispatch any user prompt. Do not enable community inference until the UI, trusted API adapter, and end-to-end tests are implemented and reviewed.
+
+The contract is intentionally separate from PR #223 and PR #224. It can be reviewed independently before those experimental branches are reconciled.
+
+## Required user-facing disclosure
+
+Before any prompt or selected context leaves the device, show a distinct, per-request confirmation. The UI must name the destination (the community worker / volunteer-operated machine), explain that the operator may inspect plaintext while processing it, and list exactly what will be sent.
+
+Suggested disclosure:
+
+> **Send this request to a community worker?**
+>
+> The selected community worker is operated by a volunteer, not by ASTRA. Its operator may be able to read the text sent to it. This request will send the messages and any context you explicitly select, plus the selected model and generation settings. It will not send your account or session identity, private memories by default, connected-app data, uploaded files, credentials, internal instructions, or tool permissions. Community workers cannot run ASTRA tools.
+>
+> This approval applies only to this exact request, model, destination, conversation, and selected context. If any of those change, ASTRA must ask again. Approval does not authorize retention, training, analytics, or any other use.
+
+The action must be an affirmative user choice, not a default-on toggle, prechecked box, or inferred consent. A user must be able to cancel. A separate revoke control should invalidate any still-unconsumed receipt.
+
+## Receipt lifecycle
+
+1. The trusted API authenticates the caller with Supabase Auth and validates the active session. Do not trust a decoded-but-unverified JWT or browser-supplied user/session identifiers.
+2. The UI displays the disclosure and sends an explicit affirmative action for the exact prompt, destination worker, model revision, conversation and selected context.
+3. The server sanitizes messages and selected context, calculates SHA-256 digests over canonical JSON, and calls `private.astra_community_issue_consent` through a trusted service-role adapter.
+4. The database stores only account/session/conversation/destination/model binding metadata, version, timestamps and digests. It never stores prompt or context plaintext.
+5. Immediately before creating a worker payload, the server recomputes all digests and calls `private.astra_community_consume_consent`. The database atomically checks the complete binding, expiry and revocation state and marks the receipt consumed exactly once.
+6. Only the object returned by `consumeCommunityConsentReceipt` can be passed to `createSanitizedCommunityPayload`. A browser cannot forge the internal verified-object marker by sending `verified: true`.
+7. If the receipt is expired, revoked, already consumed, belongs to another user/session, or any prompt/context/model/destination field changed, fail closed and ask for fresh consent.
+8. Revocation calls `private.astra_community_revoke_consent`. It invalidates unconsumed receipts. A request already sent to a volunteer worker cannot be recalled; the UI must not imply otherwise.
+
+Receipts expire within ten minutes and are single-use. A new request or retry requires a new explicit consent receipt.
+
+## Sanitized payload allowlist
+
+Only these fields cross the worker boundary:
+
+- request ID;
+- destination worker ID;
+- model ID and exact model revision;
+- bounded plain-text messages with roles `user` or `assistant`;
+- bounded plain-text context items that the user explicitly selected;
+- bounded generation settings;
+- receipt reference and fixed privacy declarations.
+
+System, developer, tool and function roles are rejected. Message properties other than `role` and `content` are discarded, including tool calls and function calls. The payload contains no user ID, session ID, private memory object, connected-app result, uploaded file, credential, tool definition, tool token, or tool-execution permission.
+
+The selected context strings are content the user has explicitly chosen to share. Do not populate this field automatically from private memory, connected apps, files, project secrets, or prior conversation history.
+
+## Database adapter contract
+
+The companion migration defines three private-schema RPCs. A server-only adapter must map the camelCase fields passed by `consent.mjs` to these named SQL parameters:
+
+- `insertReceipt(row)` -> `astra_community_issue_consent`: `userId`, `sessionId`, `conversationId`, `destinationWorkerId`, `modelId`, `modelRevision`, `payloadDigest`, `contextDigest`, `bindingDigest`, `consentVersion`, `expiresAt`. Return the UUID receipt ID.
+- `consumeReceipt(row)` -> `astra_community_consume_consent`: all the same binding fields plus `receiptId` and `requestId`. Return true only when the atomic update consumed exactly one matching receipt.
+- `revokeReceipt(row)` -> `astra_community_revoke_consent`: `receiptId`, `userId`, `sessionId`. Return true only when the caller-owned receipt was revoked.
+
+Keep this adapter server-only. Do not expose service-role credentials, direct private-schema access, or receipt-issuance RPCs to browser code. The SQL migration deliberately grants no direct table access to any role.
+
+## Implementation limitations and next gate
+
+This branch does not yet include the API adapter, active-session verification, consent UI, or a live call site. It therefore cannot issue or consume production receipts and must not be connected to a real worker. Those pieces must be implemented and tested before any community dispatch. No Supabase migration has been applied to any project.
