@@ -1,6 +1,6 @@
 -- Durable, exact-request consent for community inference.
 -- This migration is source-only until explicitly reviewed and applied.
--- All receipt operations are private-schema, service-role-only RPCs. The
+-- Receipt data is private-schema; public RPC entry points are service-role-only. The
 -- trusted API must authenticate the user, validate the active Supabase session,
 -- display the disclosure, and receive an explicit affirmative user action
 -- before calling the issue RPC.
