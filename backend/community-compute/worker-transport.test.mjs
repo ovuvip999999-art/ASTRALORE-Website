@@ -32,7 +32,7 @@ async function signedResponse(request, overrides = {}) {
     modelId: request.modelId,
     modelRevision: request.modelRevision,
     challengeId: request.challengeId,
-    challengeIndex: request.challenge.index,
+    challengeIndex: request.challengeIndex ?? request.challenge?.index,
     issuedAt: NOW,
     nonce: "response-nonce-12345678",
     text: '{"nonce":"abc","answer":42}',
