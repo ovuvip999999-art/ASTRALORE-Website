@@ -20,6 +20,7 @@ function binding(overrides = {}) {
   return {
     userId: USER_ID,
     sessionId: SESSION_ID,
+    explicitConsent: true,
     conversationId: "conversation-123456",
     destinationWorkerId: "worker-12345678",
     modelId: "test-model",
