@@ -64,6 +64,12 @@ The companion migration defines three public-schema RPC entry points, restricted
 Keep this adapter server-only. Do not expose service-role credentials, direct private-schema access, or receipt-issuance RPCs to browser code. The SQL migration deliberately grants no direct table access to any role.
 
 
+## Dedicated consent-preview Worker
+
+A minimal isolated Worker entrypoint is available at `backend/community-consent-preview-worker.js`, with its separate configuration at `backend/wrangler.consent-preview.toml`. It exposes only the three consent endpoints and has no AI, D1, queue, storage, cron, or shared API bindings. Its configured Supabase URL and publishable key point to `astralore-dev`.
+
+The dedicated Worker has not been deployed. Its service-role key is intentionally absent from source and Wrangler variables. Do not enable the consent UI until the isolated Worker is deployed with a development-only service-role secret, the three consent migrations are verified in that same development project, and a reviewed worker/model identity is configured. Do not copy secrets from the shared preview Worker. Community dispatch remains disabled.
+
 ## Preview activation prerequisites
 
 The chat page calls the Worker endpoints `GET /community-consent/status`, `POST /community-consent/issue`, and `POST /community-consent/revoke`. The Worker first verifies the bearer token with Supabase Auth `/auth/v1/user` (the server-side `getUser` check that detects revoked sessions), then validates the JWT `sub`, `session_id`, `aud`, `exp`, and configured project issuer before accepting consent operations. Decoded claims are never treated as authentication by themselves.
