@@ -158,6 +158,31 @@ export class NadiWorkerDirectory {
 
   async fetch(request) {
     const url=new URL(request.url);
+    if (request.method==="POST" && url.pathname==="/internal/registry/add") {
+      const input=await request.json();
+      if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"") || input.workerId==="nadi-registry") {
+        return json({error:"INVALID_WORKER_ID"},400);
+      }
+      const key="registered:"+input.workerId;
+      if (await this.state.storage.get(key)===true) return json({error:"WORKER_ALREADY_REGISTERED"},409);
+      await this.state.storage.put(key,true);
+      return json({registered:true,workerId:input.workerId});
+    }
+    if (request.method==="POST" && url.pathname==="/internal/registry/has") {
+      const input=await request.json();
+      if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"") || input.workerId==="nadi-registry") {
+        return json({error:"INVALID_WORKER_ID"},400);
+      }
+      return json({registered:(await this.state.storage.get("registered:"+input.workerId))===true});
+    }
+    if (request.method==="POST" && url.pathname==="/internal/registry/remove") {
+      const input=await request.json();
+      if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"") || input.workerId==="nadi-registry") {
+        return json({error:"INVALID_WORKER_ID"},400);
+      }
+      await this.state.storage.delete("registered:"+input.workerId);
+      return json({registered:false,workerId:input.workerId});
+    }
     if (request.method==="POST" && url.pathname==="/internal/provision") {
       const input=await request.json();
       if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"") ||
@@ -324,6 +349,17 @@ async function internalCall(env, workerId, path, body) {
   });
 }
 
+async function registryCall(env,path,body) {
+  const response=await internalCall(env,"nadi-registry",path,body);
+  let data={};
+  try{data=await response.json();}catch{}
+  return {response,data};
+}
+async function isWorkerRegistered(env,workerId) {
+  const {response,data}=await registryCall(env,"/internal/registry/has",{workerId});
+  return response.ok && data.registered===true;
+}
+
 function authorizedAdmin(request, env) {
   const header=request.headers.get("authorization")||"";
   return header.startsWith("Bearer ") ? header.slice(7) : "";
@@ -343,12 +379,18 @@ export default {
         let input;
         try { input=await readJson(request); } catch { return json({error:"INVALID_JSON"},400); }
         if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"")) return json({error:"INVALID_WORKER_ID"},400);
+        if (input.workerId==="nadi-registry") return json({error:"RESERVED_WORKER_ID"},400);
+        const registered=await registryCall(env,"/internal/registry/add",{workerId:input.workerId});
+        if (!registered.response.ok) return new Response(JSON.stringify(registered.data),{status:registered.response.status,headers:{"content-type":"application/json","cache-control":"no-store"}});
         const response=await internalCall(env,input.workerId,"/internal/provision",input);
+        if (!response.ok) await registryCall(env,"/internal/registry/remove",{workerId:input.workerId});
         return new Response(response.body,response);
       }
       const revoke=url.pathname.match(/^\/v1\/admin\/workers\/([A-Za-z0-9][A-Za-z0-9._-]{7,63})\/revoke$/);
       if (request.method==="POST" && revoke) {
+        if (!await isWorkerRegistered(env,revoke[1])) return json({error:"WORKER_NOT_FOUND"},404);
         const response=await internalCall(env,revoke[1],"/internal/revoke",{});
+        if (response.ok) await registryCall(env,"/internal/registry/remove",{workerId:revoke[1]});
         return new Response(response.body,response);
       }
       return json({error:"NOT_FOUND"},404);
@@ -359,6 +401,7 @@ export default {
       let payload;
       try { payload=await readJson(request); } catch { return json({error:"INVALID_JSON"},400); }
       if (!isRecord(payload) || !ID_PATTERN.test(payload.workerId||"")) return json({error:"INVALID_WORKER_ID"},400);
+      if (!await isWorkerRegistered(env,payload.workerId)) return json({error:"NADI_WORKER_NOT_ENROLLED"},401);
       const signature=request.headers.get("x-nadi-signature");
       if (!signature) return json({error:"SIGNATURE_REQUIRED"},401);
       const response=await internalCall(env,payload.workerId,"/internal/challenge",{payload,signature});
@@ -372,6 +415,7 @@ export default {
       if (!ID_PATTERN.test(workerId||"") || typeof envelope.signature!=="string") {
         return json({error:"INVALID_WORKER_ENVELOPE"},400);
       }
+      if (!await isWorkerRegistered(env,workerId)) return json({error:"NADI_WORKER_NOT_ENROLLED"},401);
       const path=url.pathname.endsWith("/poll")?"/internal/poll":"/internal/result";
       const response=await internalCall(env,workerId,path,envelope);
       return new Response(response.body,response);
