@@ -166,10 +166,10 @@ test("admin provisioning registers an ID before creating its encrypted per-worke
   const namespace={
     idFromName:name=>name,
     get:id=>{
-      if(id==="nadi-registry")return {fetch:req=>registry.fetch(req)};
+      if(id==="nadi-registry")return {fetch:(input,init)=>registry.fetch(new Request(input,init))};
       if(!instances.has(id))instances.set(id,new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER}));
       const instance=instances.get(id);
-      return {fetch:req=>instance.fetch(req)};
+      return {fetch:(input,init)=>instance.fetch(new Request(input,init))};
     }
   };
   const adminToken="nadi-test-admin-token-at-least-32-characters";
