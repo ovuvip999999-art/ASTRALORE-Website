@@ -94,6 +94,10 @@ The SQLite integration tests additionally check encrypted-secret round trips, du
 node --test backend/community-compute/gateway-core.test.mjs
 ```
 
+## CI validation
+
+The ASTRA engine workflow runs syntax checks for the portable gateway modules and executes the reusable conformance suite plus SQLite integration tests on this branch. A green CI result validates these automated checks only; it does not demonstrate a live operator deployment or public capacity.
+
 ## Durability and scaling limits
 
 The SQLite adapter uses WAL mode, foreign keys, a busy timeout, and BEGIN IMMEDIATE transactions for nonce insertion, challenge claims, and result completion. It is designed for one Node.js gateway process per database file. Do not mount the same SQLite file across multiple hosts or run multiple independent writers against a network filesystem.
