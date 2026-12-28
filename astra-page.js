@@ -1320,6 +1320,7 @@
       const localResult = await window.ASTRAWebLLM.chat({
         question: task,
         history: Array.isArray(options.history) ? options.history : [],
+        onToken: options.onToken,
         signal: activeRequestController?.signal
       });
       onStage?.("Nova Browser AI response received", "completed");
@@ -4394,7 +4395,14 @@
             : "Nova conversation · answer without project execution", "active");
           data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state), {
             mode: workspaceTask ? "coding" : "chat",
-            history: history.slice(0, -1)
+            history: history.slice(0, -1),
+            onToken: partial => {
+              if (!typing.isConnected || !typingContent) return;
+              if (firstTokenMs === null) firstTokenMs = Math.round(performance.now() - requestStartedAt);
+              renderAnswer(typingContent, partial);
+              setActivityPhase("Generating response · live stream");
+              chat.scrollTop = chat.scrollHeight;
+            }
           });
           // Nova's coding endpoint can return HTTP 200 with ok:false when the
           // model cannot verify/complete a task. Convert that application-level
