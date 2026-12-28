@@ -83,9 +83,9 @@ export function sanitizeCommunityMessages(messages) {
 
   let total = 0;
   return messages.map((message, index) => {
-    if (!isRecord(message) || !["user", "assistant"].includes(message.role) ||
+    if (!isRecord(message) || !message.role === "user" ||
         typeof message.content !== "string") {
-      throw new TypeError("messages[" + index + "] must be plain user or assistant text; internal roles are forbidden.");
+      throw new TypeError("messages[" + index + "] must be user-authored plain text only; assistant and internal roles are forbidden.");
     }
     if (!message.content.trim() || message.content.length > limits.maxMessageCharacters) {
       throw new TypeError("messages[" + index + "].content has an invalid length.");
