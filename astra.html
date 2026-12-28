@@ -207,6 +207,8 @@
           <button type="submit" aria-label="Send message">↑</button>
         </form>
 
+        <button type="button" class="nadi-consent-open" id="nadiConsentOpen">REVIEW COMMUNITY SHARING</button>
+        <p class="composer-note" id="nadiConsentHint">Community inference is currently disabled. This review never sends your prompt to a worker.</p>
         <p class="composer-note" id="astraCharCount" aria-live="polite">0 / 80,000 CHARACTERS</p>
         <p class="composer-note" id="astraVoiceStatus" aria-live="polite">TAP THE MICROPHONE TO START VOICE · TAP AGAIN TO END</p>
         <p class="composer-note">ASTRA AI CAN MAKE MISTAKES. VERIFY IMPORTANT INFORMATION.</p>
@@ -419,6 +421,29 @@
       <button type="button" id="astraDocumentSave">SAVE TO CLOUD</button>
       <button type="button" id="astraDocumentExportPdf">EXPORT PDF</button>
       <button type="button" id="astraDocumentExportText">EXPORT TXT</button>
+    </div>
+  </dialog>
+
+  <dialog class="astra-memory-dialog nadi-consent-dialog" id="nadiConsentDialog" aria-labelledby="nadiConsentTitle" aria-describedby="nadiConsentDescription">
+    <form method="dialog" class="memory-dialog-head">
+      <div><span class="memory-dialog-kicker">NADI · EXPLICIT PERMISSION</span><h2 id="nadiConsentTitle">REVIEW COMMUNITY SHARING</h2></div>
+      <button class="memory-dialog-close" aria-label="Close consent review">×</button>
+    </form>
+    <p id="nadiConsentDescription" class="memory-privacy-note">
+      Review the exact message below. If you explicitly agree, ASTRA can create a short-lived, signed consent receipt bound to this prompt and a pinned model version.
+      Community workers are independently operated and are not ASTRA. Do not include passwords, private account details, or information you do not want shared.
+    </p>
+    <div class="nadi-consent-prompt-label">EXACT PROMPT UNDER REVIEW</div>
+    <pre id="nadiConsentPrompt" class="nadi-consent-prompt"></pre>
+    <label class="nadi-consent-check">
+      <input type="checkbox" id="nadiConsentAgree">
+      <span>I explicitly agree that this exact prompt may be processed by an independently operated community worker under the stated NADI scope.</span>
+    </label>
+    <p class="nadi-consent-warning">Creating this receipt does not send the prompt to a worker. NADI public prompt dispatch remains disabled. The receipt expires after two minutes and cannot authorize a different prompt or model revision.</p>
+    <p id="nadiConsentStatus" class="memory-notice" aria-live="polite"></p>
+    <div class="astra-auth-actions">
+      <button type="button" id="nadiConsentCancel">CANCEL</button>
+      <button type="button" id="nadiConsentConfirm" disabled>ISSUE CONSENT RECEIPT</button>
     </div>
   </dialog>
 
