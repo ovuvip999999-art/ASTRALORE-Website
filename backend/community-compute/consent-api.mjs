@@ -98,7 +98,7 @@ export async function handleCommunityConsentApiRequest({ request, env, user, ses
       return json({ error: "Explicit affirmative consent is required." }, 400);
     }
     try {
-      const store = createSupabaseCommunityConsentStore({ env });
+      const store = storeFactory({ env });
       const receipt = await issueCommunityConsentReceipt({
         explicitConsent: true,
         userId: user.id,
