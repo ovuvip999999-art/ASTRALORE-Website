@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
-import { createNadiConsentReceipt } from "./consent-receipt-issuer.mjs";
+import { issueNadiConsentReceipt } from "./consent-receipt-issuer.mjs";
 import { createNadiDispatchAuthorizationService } from "./dispatch-authorization.mjs";
 import { createNadiGateway } from "./gateway-core.mjs";
 import { createSqliteNadiStore } from "./sqlite-store.mjs";
