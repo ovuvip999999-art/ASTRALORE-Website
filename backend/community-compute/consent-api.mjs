@@ -78,6 +78,7 @@ export async function handleCommunityConsentApiRequest({ request, env, user, ses
     return json({
       consentInfrastructureReady: config.ready,
       communityDispatchEnabled: false,
+      consentUiEnabled: config.ready,
       available: false,
       message: "Community inference is not active yet. No prompt or conversation content will be sent to a community worker."
     });
@@ -85,17 +86,44 @@ export async function handleCommunityConsentApiRequest({ request, env, user, ses
 
   if (url.pathname === "/community-consent/issue") {
     if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
-    // Do not collect or persist a consent receipt while there is no dispatcher.
-    if (!config.ready || env?.ASTRA_COMMUNITY_DISPATCH_ENABLED !== "true") {
+    if (!config.ready) {
       return json({
-        error: "Community inference is not enabled. No consent receipt was created and no prompt was shared."
-      }, 409);
+        error: "Consent storage is not configured. No receipt was created and no prompt was shared."
+      }, 503);
     }
-    // The feature flag is intentionally not enabled by this branch. This guard
-    // is a second fail-closed barrier if a deployment is misconfigured.
-    return json({
-      error: "Community dispatch has not passed its separate activation gate. No prompt was shared."
-    }, 409);
+    let body;
+    try { body = await readJson(request, 80_000); }
+    catch (error) { return json({ error: error.message }, error.status || 400); }
+    if (body.explicitConsent !== true) {
+      return json({ error: "Explicit affirmative consent is required." }, 400);
+    }
+    try {
+      const store = createSupabaseCommunityConsentStore({ env });
+      const receipt = await issueCommunityConsentReceipt({
+        explicitConsent: true,
+        userId: user.id,
+        sessionId,
+        conversationId: body.conversationId,
+        destinationWorkerId: config.workerId,
+        modelId: config.modelId,
+        modelRevision: config.modelRevision,
+        messages: body.messages,
+        selectedContext: body.selectedContext ?? [],
+        generation: body.generation ?? {}
+      }, { store });
+      return json({
+        receiptId: receipt.receiptId,
+        expiresAt: new Date(receipt.expiresAt).toISOString(),
+        communityDispatchEnabled: false,
+        message: "Preview consent receipt created. No community worker received this prompt. Dispatch remains disabled."
+      }, 201);
+    } catch (error) {
+      return json({
+        error: error?.message === "EXPLICIT_COMMUNITY_CONSENT_REQUIRED"
+          ? "Explicit affirmative consent is required."
+          : "The consent receipt could not be created. No prompt was shared."
+      }, 400);
+    }
   }
 
   if (url.pathname === "/community-consent/revoke") {
