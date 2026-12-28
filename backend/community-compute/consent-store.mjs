@@ -55,7 +55,8 @@ export function createSupabaseCommunityConsentStore(options = {}) {
   return Object.freeze({
     async insertReceipt(row) {
       const result = await rpc("astra_community_issue_consent", {
-        p_user_id: row.userId,\n        p_purpose: row.purpose,
+        p_user_id: row.userId,
+        p_purpose: row.purpose,
         p_session_id: row.sessionId,
         p_conversation_id: row.conversationId,
         p_destination_worker_id: row.destinationWorkerId,
