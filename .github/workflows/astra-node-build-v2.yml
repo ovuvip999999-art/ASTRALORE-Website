@@ -87,7 +87,7 @@ jobs:
           cd "$PROJECT_PATH"
           zip -qr "$RUNNER_TEMP/astra-output/astra-node-project.zip" . -x './node_modules/*' './.git/*'
           sha256sum "$RUNNER_TEMP/astra-output/astra-node-project.zip" | awk '{print $1}' > "$RUNNER_TEMP/astra-output/project.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: astra-node-build
           path: ${{ runner.temp }}/astra-output/
