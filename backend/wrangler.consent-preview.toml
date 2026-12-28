@@ -1,0 +1,11 @@
+name = "astralore-community-consent-preview"
+main = "community-consent-preview-worker.js"
+compatibility_date = "2026-11-25"
+workers_dev = true
+
+# Dedicated consent-preview Worker. This config intentionally has no D1,
+# AI, queue, storage, cron, production, or shared-preview bindings.
+# The service-role key is NOT stored here; it must remain a Worker secret.
+[vars]
+SUPABASE_URL = "https://xkxcicsigqabogehftyf.supabase.co"
+SUPABASE_ANON_KEY = "sb_publishable_7QxF_6stO4EcHcqYrKAHPg_hlKOA87p"
