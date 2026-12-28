@@ -16,6 +16,19 @@ begin
     'opaque-account-reference-0002','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'
   );
 
+  v_result := to_jsonb(public.astra_nadi_get_or_create_account_ref(
+    'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','candidate-account-reference-0001'
+  ));
+  if v_result #>> '{}' <> 'opaque-account-reference-0001' then
+    raise exception 'stable existing account reference was not reused: %',v_result;
+  end if;
+  v_result := to_jsonb(public.astra_nadi_get_or_create_account_ref(
+    'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','candidate-account-reference-0002'
+  ));
+  if v_result #>> '{}' <> 'opaque-account-reference-0002' then
+    raise exception 'stable existing second account reference was not reused: %',v_result;
+  end if;
+
   v_result := public.astra_nadi_reserve_stars(
     'opaque-account-reference-0001',v_reservation,100
   );
@@ -83,6 +96,11 @@ reset role;
 
 do $security$
 begin
+  if has_function_privilege('anon','public.astra_nadi_get_or_create_account_ref(uuid,text)','EXECUTE') or
+     has_function_privilege('authenticated','public.astra_nadi_get_or_create_account_ref(uuid,text)','EXECUTE') or
+     not has_function_privilege('service_role','public.astra_nadi_get_or_create_account_ref(uuid,text)','EXECUTE') then
+    raise exception 'NADI get-or-create account-reference RPC grants are incorrect';
+  end if;
   if has_function_privilege('anon','public.astra_nadi_bind_account_ref(text,uuid)','EXECUTE') or
      has_function_privilege('authenticated','public.astra_nadi_bind_account_ref(text,uuid)','EXECUTE') or
      not has_function_privilege('service_role','public.astra_nadi_bind_account_ref(text,uuid)','EXECUTE') then
