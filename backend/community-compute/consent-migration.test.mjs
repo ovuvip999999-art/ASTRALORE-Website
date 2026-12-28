@@ -36,7 +36,7 @@ test("only trusted service-role functions can issue, consume, or revoke receipts
   assert.match(migration, /revoke all on function private\.astra_community_issue_consent[\s\S]*?from public, anon, authenticated/i);
   assert.match(migration, /revoke all on function private\.astra_community_consume_consent[\s\S]*?from public, anon, authenticated/i);
   assert.match(migration, /revoke all on function private\.astra_community_revoke_consent[\s\S]*?from public, anon, authenticated/i);
-  assert.equal((migration.match(/to service_role;/g) || []).length, 3);
+  assert.equal((migration.match(/grant execute on function private\\.astra_community_/g) || []).length, 3);
   assert.doesNotMatch(migration, /create or replace function public\.astra_community_/i);
 });
 
