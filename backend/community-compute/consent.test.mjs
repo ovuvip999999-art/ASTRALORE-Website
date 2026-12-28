@@ -4,6 +4,7 @@ import {
   consumeCommunityConsentReceipt,
   createSanitizedCommunityPayload,
   issueCommunityConsentReceipt,
+  revokeCommunityConsentReceipt,
   sanitizeCommunityMessages,
   sanitizeSelectedContext
 } from "./consent.mjs";
@@ -60,9 +61,9 @@ function createStore() {
       row.consumedRequestId = input.requestId;
       return true;
     },
-    revoke(receiptId) {
+    async revokeReceipt({ receiptId, userId, sessionId }) {
       const row = rows.get(receiptId);
-      if (!row) return false;
+      if (!row || row.userId !== userId || row.sessionId !== sessionId || row.revokedAt) return false;
       row.revokedAt = new Date(NOW).toISOString();
       return true;
     }
@@ -193,7 +194,7 @@ test("expired receipts cannot be consumed", async () => {
 test("revoked receipts cannot be consumed", async () => {
   const store = createStore();
   const receipt = await issue(store);
-  store.revoke(receipt.receiptId);
+  assert.equal(await revokeCommunityConsentReceipt({ receiptId: receipt.receiptId, userId: USER_ID, sessionId: SESSION_ID }, { store }), true);
   await assert.rejects(consume(store, receipt), /CONSENT_INVALID_OR_UNAVAILABLE/);
 });
 
@@ -244,4 +245,19 @@ test("rejects invalid receipt lifetime and malformed request identifiers", async
     consume(store, receipt, binding(), "bad"),
     /requestId is invalid/i
   );
+});
+
+
+test("revocation is restricted to the receipt owner and bound session", async () => {
+  const store = createStore();
+  const receipt = await issue(store);
+  assert.equal(await revokeCommunityConsentReceipt({
+    receiptId: receipt.receiptId, userId: OTHER_USER_ID, sessionId: SESSION_ID
+  }, { store }), false);
+  assert.equal(await revokeCommunityConsentReceipt({
+    receiptId: receipt.receiptId, userId: USER_ID, sessionId: OTHER_SESSION_ID
+  }, { store }), false);
+  assert.equal(await revokeCommunityConsentReceipt({
+    receiptId: receipt.receiptId, userId: USER_ID, sessionId: SESSION_ID
+  }, { store }), true);
 });
