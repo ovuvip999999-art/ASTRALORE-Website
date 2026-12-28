@@ -1,0 +1,77 @@
+name: NADI Durable Authorization and Stars Tests
+
+on:
+  push:
+    branches:
+      - feature/nadi-durable-authz-stars
+    paths:
+      - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
+      - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
+      - "backend/community-compute/nadi-durable-authz*.sql"
+      - "backend/migrations/20261228_nadi_durable_authorization_stars.sql"
+      - ".github/workflows/nadi-durable-authz-tests.yml"
+  pull_request:
+    branches:
+      - feature/astra-community-worker-durable-control-plane
+    paths:
+      - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
+      - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
+      - "backend/community-compute/nadi-durable-authz*.sql"
+      - "backend/migrations/20261228_nadi_durable_authorization_stars.sql"
+      - ".github/workflows/nadi-durable-authz-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  node-adapter-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax validation
+        run: node --check backend/community-compute/supabase-nadi-durable-adapters.mjs
+      - name: Durable Supabase adapter tests
+        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs
+
+  postgres-integration:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: nadi_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://postgres:nadi_ci_password@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create Supabase-compatible roles
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN"
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS"
+      - name: Prepare isolated Nova Stars schema fixture
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/nadi-durable-authz-prerequisites.integration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "GRANT SELECT ON public.astra_user_plans TO service_role"
+      - name: Apply NADI durable authorization migration
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261228_nadi_durable_authorization_stars.sql
+      - name: Verify authorization privacy, atomic permits, Stars settlement and cooldown
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/nadi-durable-authz.integration.sql
