@@ -1,0 +1,124 @@
+import {
+  issueCommunityConsentReceipt,
+  revokeCommunityConsentReceipt
+} from "./consent.mjs";
+import { createSupabaseCommunityConsentStore } from "./consent-store.mjs";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MODEL_REVISION = /^sha256:[a-f0-9]{64}$/i;
+const WORKER_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/;
+
+function json(body, status = 200) {
+  return { status, body, headers: { "Cache-Control": "no-store" } };
+}
+
+/**
+ * Decode only after the caller has verified this bearer token with Supabase
+ * Auth /auth/v1/user. The sub claim is cross-checked with that verified user.
+ */
+export function getVerifiedSupabaseSessionId(authorization, verifiedUserId) {
+  if (typeof authorization !== "string" || !authorization.startsWith("Bearer ") ||
+      typeof verifiedUserId !== "string" || !UUID.test(verifiedUserId)) return null;
+  const token = authorization.slice(7);
+  if (token.length > 8192) return null;
+  const parts = token.split(".");
+  if (parts.length !== 3 || !parts[1]) return null;
+  try {
+    const base64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+    const padded = base64 + "=".repeat((4 - base64.length % 4) % 4);
+    const payload = JSON.parse(new TextDecoder().decode(
+      Uint8Array.from(atob(padded), char => char.charCodeAt(0))
+    ));
+    if (payload.sub !== verifiedUserId || typeof payload.session_id !== "string" ||
+        !UUID.test(payload.session_id)) return null;
+    return payload.session_id;
+  } catch {
+    return null;
+  }
+}
+
+function consentConfiguration(env) {
+  const workerId = env?.NADI_COMMUNITY_WORKER_ID;
+  const modelId = env?.NADI_COMMUNITY_MODEL_ID;
+  const modelRevision = env?.NADI_COMMUNITY_MODEL_REVISION;
+  const ready = env?.ASTRA_COMMUNITY_CONSENT_MIGRATION_READY === "true" &&
+    typeof env?.SUPABASE_SERVICE_ROLE_KEY === "string" &&
+    env.SUPABASE_SERVICE_ROLE_KEY.length >= 32 &&
+    typeof env?.SUPABASE_URL === "string" &&
+    /^https:\/\//i.test(env.SUPABASE_URL) &&
+    typeof workerId === "string" && WORKER_ID.test(workerId) &&
+    typeof modelId === "string" && modelId.length > 0 && modelId.length <= 160 &&
+    typeof modelRevision === "string" && MODEL_REVISION.test(modelRevision);
+  return { ready, workerId: ready ? workerId : null, modelId: ready ? modelId : null, modelRevision: ready ? modelRevision.toLowerCase() : null };
+}
+
+async function readJson(request, maxBytes = 80_000) {
+  const raw = await request.text();
+  if (raw.length > maxBytes) throw Object.assign(new Error("Consent request is too large."), { status: 413 });
+  try { return JSON.parse(raw); }
+  catch { throw Object.assign(new Error("Invalid consent request."), { status: 400 }); }
+}
+
+/**
+ * Consent API is authenticated by the Worker before this function is called.
+ * No browser-supplied identity or destination is trusted. Community dispatch
+ * deliberately remains disabled until a separate reviewed dispatcher exists.
+ */
+export async function handleCommunityConsentApiRequest({ request, env, user, sessionId }) {
+  if (!user || typeof user.id !== "string" || !UUID.test(user.id) ||
+      typeof sessionId !== "string" || !UUID.test(sessionId)) {
+    return json({ error: "A verified active ASTRA session is required." }, 401);
+  }
+
+  const url = new URL(request.url);
+  const config = consentConfiguration(env);
+
+  if (url.pathname === "/community-consent/status") {
+    if (request.method !== "GET") return json({ error: "Method not allowed." }, 405);
+    return json({
+      consentInfrastructureReady: config.ready,
+      communityDispatchEnabled: false,
+      available: false,
+      message: "Community inference is not active yet. No prompt or conversation content will be sent to a community worker."
+    });
+  }
+
+  if (url.pathname === "/community-consent/issue") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    // Do not collect or persist a consent receipt while there is no dispatcher.
+    if (!config.ready || env?.ASTRA_COMMUNITY_DISPATCH_ENABLED !== "true") {
+      return json({
+        error: "Community inference is not enabled. No consent receipt was created and no prompt was shared."
+      }, 409);
+    }
+    // The feature flag is intentionally not enabled by this branch. This guard
+    // is a second fail-closed barrier if a deployment is misconfigured.
+    return json({
+      error: "Community dispatch has not passed its separate activation gate. No prompt was shared."
+    }, 409);
+  }
+
+  if (url.pathname === "/community-consent/revoke") {
+    if (request.method !== "POST") return json({ error: "Method not allowed." }, 405);
+    if (!config.ready) return json({ error: "Consent storage is not configured." }, 503);
+    let body;
+    try { body = await readJson(request, 4_000); }
+    catch (error) { return json({ error: error.message, status: error.status || 400 }, error.status || 400); }
+    if (typeof body.receiptId !== "string" || !UUID.test(body.receiptId)) {
+      return json({ error: "A valid consent receipt ID is required." }, 400);
+    }
+    try {
+      const store = createSupabaseCommunityConsentStore({ env });
+      const revoked = await revokeCommunityConsentReceipt({
+        receiptId: body.receiptId,
+        userId: user.id,
+        sessionId
+      }, { store });
+      return json({ revoked });
+    } catch {
+      return json({ error: "The consent receipt could not be revoked. Retry or contact support." }, 503);
+    }
+  }
+
+  return json({ error: "Not found." }, 404);
+}
