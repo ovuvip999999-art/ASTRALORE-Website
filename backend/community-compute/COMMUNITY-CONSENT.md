@@ -40,12 +40,12 @@ Only these fields cross the worker boundary:
 - request ID;
 - destination worker ID;
 - model ID and exact model revision;
-- bounded plain-text messages with roles `user` or `assistant`;
+- bounded plain-text messages authored by the user only, with role `user`;
 - bounded plain-text context items that the user explicitly selected;
 - bounded generation settings;
 - receipt reference and fixed privacy declarations.
 
-System, developer, tool and function roles are rejected. Message properties other than `role` and `content` are discarded, including tool calls and function calls. The payload contains no user ID, session ID, private memory object, connected-app result, uploaded file, credential, tool definition, tool token, or tool-execution permission.
+System, developer, assistant, tool and function roles are rejected. Only user-authored message text is sent; do not automatically include assistant history or tool output. Message properties other than `role` and `content` are discarded, including tool calls and function calls. The payload contains no user ID, session ID, private memory object, connected-app result, uploaded file, credential, tool definition, tool token, or tool-execution permission.
 
 The selected context strings are content the user has explicitly chosen to share. Do not populate this field automatically from private memory, connected apps, files, project secrets, or prior conversation history.
 
