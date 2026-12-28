@@ -10,7 +10,7 @@ const SESSION = "33333333-3333-4333-8333-333333333333";
 const RECEIPT = "55555555-5555-4555-8555-555555555555";
 
 function token(claims = tokenClaims()) {
-  const encode = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
+  const encode = value => btoa(JSON.stringify(value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
   return encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims) + ".signature";
 }
 function tokenClaims(overrides = {}) {
