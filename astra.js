@@ -13,7 +13,6 @@
   const status = document.querySelector(".astra-status");
   const disclaimer = document.querySelector(".astra-disclaimer");
 
-
   const API_URL = typeof window.ASTRA_API_URL === "string"
     ? window.ASTRA_API_URL.trim()
     : "";
@@ -567,7 +566,6 @@
     event.preventDefault();
     send(input.value);
   });
-
 
   if (suggestions) {
     suggestions.addEventListener("click", event => {
