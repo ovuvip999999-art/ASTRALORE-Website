@@ -207,6 +207,27 @@
           <button type="submit" aria-label="Send message">↑</button>
         </form>
 
+        <div class="astra-community-consent-entry" style="display:flex;align-items:center;gap:10px;margin:8px 2px 0;flex-wrap:wrap">
+          <button type="button" id="astraCommunityConsentButton" class="astra-voice-button" style="font-size:11px;padding:7px 10px;letter-spacing:.06em">COMMUNITY COMPUTE · CHECK STATUS</button>
+          <span style="font-size:11px;color:#9b96b5">Community sharing stays off until separately enabled.</span>
+        </div>
+        <dialog id="astraCommunityConsentDialog" aria-labelledby="astraCommunityConsentTitle" style="max-width:min(560px,calc(100vw - 28px));border:1px solid #8065b5;border-radius:16px;background:#11101d;color:#f5f2ff;padding:22px">
+          <h2 id="astraCommunityConsentTitle">Community inference consent preview</h2>
+          <p id="astraCommunityConsentStatus" role="status" aria-live="polite">Checking consent storage…</p>
+          <p>Preview only: this screen can create a short-lived receipt bound to the exact prompt and current cloud conversation. The receipt stores cryptographic digests and binding metadata, not prompt text.</p>
+          <p><strong>No community worker receives this prompt.</strong> Community dispatch is disabled. This preview approval does not authorize future requests, retention, training, or analytics.</p>
+          <pre id="astraCommunityConsentPrompt" style="white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;padding:12px;border-radius:10px;background:#080812"></pre>
+          <label style="display:flex;gap:9px;align-items:flex-start;margin:14px 0">
+            <input id="astraCommunityConsentCheck" type="checkbox" disabled>
+            <span>I approve creating a short-lived preview receipt for this exact prompt. I understand that it will not be sent to a community worker.</span>
+          </label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" id="astraCommunityConsentConfirm" disabled>CREATE PREVIEW RECEIPT</button>
+            <button type="button" id="astraCommunityConsentRevoke" hidden>REVOKE RECEIPT</button>
+            <button type="button" id="astraCommunityConsentClose">CLOSE</button>
+          </div>
+        </dialog>
+
         <p class="composer-note" id="astraCharCount" aria-live="polite">0 / 80,000 CHARACTERS</p>
         <p class="composer-note" id="astraVoiceStatus" aria-live="polite">TAP THE MICROPHONE TO START VOICE · TAP AGAIN TO END</p>
         <p class="composer-note">ASTRA AI CAN MAKE MISTAKES. VERIFY IMPORTANT INFORMATION.</p>
@@ -476,6 +497,7 @@
   <script src="astra-storage-bank.js?v=1.8"></script>
   <script src="astra-project-preview-runtime.js?v=1.0"></script>
   <script src="astra-page.js?v=51.0"></script>
+  <script src="astra-community-consent.js?v=1.0"></script>
   <script src="astra-diagnostics.js?v=4.0"></script>
   <script src="astra-document-editor.js"></script>
   <script src="astra-pwa.js"></script>
