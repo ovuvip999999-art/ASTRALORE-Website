@@ -133,14 +133,16 @@ function normalizeGeneration(generation = {}) {
 
 function normalizeBinding(input) {
   if (!isRecord(input)) throw new TypeError("Consent binding is required.");
+  if (input.explicitConsent !== true) throw new Error("EXPLICIT_COMMUNITY_CONSENT_REQUIRED");
   const messages = sanitizeCommunityMessages(input.messages);
   const selectedContext = sanitizeSelectedContext(input.selectedContext ?? []);
   const generation = normalizeGeneration(input.generation);
   const binding = {
     consentVersion: ASTRA_COMMUNITY_CONSENT_VERSION,
     purpose: "community-inference",
-    userId: requiredString(input.userId, "userId", 128),
-    sessionId: requiredString(input.sessionId, "sessionId", 128),
+    userId: requiredString(input.userId, "userId", 36, UUID),
+    sessionId: requiredString(input.sessionId, "sessionId", 36, UUID),
+    explicitConsent: input.explicitConsent === true,
     conversationId: requiredString(input.conversationId, "conversationId", ASTRA_COMMUNITY_CONSENT_LIMITS.maxConversationIdCharacters, SAFE_ID),
     destinationWorkerId: requiredString(input.destinationWorkerId, "destinationWorkerId", 64, /^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/),
     modelId: requiredString(input.modelId, "modelId", ASTRA_COMMUNITY_CONSENT_LIMITS.maxModelIdCharacters),
