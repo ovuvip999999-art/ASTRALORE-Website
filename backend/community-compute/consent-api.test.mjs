@@ -39,6 +39,7 @@ test("status endpoint never claims community dispatch is available", async () =>
   });
   assert.equal(result.status, 200);
   assert.equal(result.body.available, false);
+  assert.equal(result.body.consentUiEnabled, false);
   assert.equal(result.body.communityDispatchEnabled, false);
   assert.equal(result.body.consentInfrastructureReady, false);
   assert.match(result.body.message, /No prompt or conversation content will be sent/);
@@ -77,6 +78,9 @@ test("explicit consent creates a digest-only preview receipt bound to the verifi
   assert.match(result.body.message, /No community worker received this prompt/);
   assert.equal(stored.userId, USER);
   assert.equal(stored.sessionId, SESSION);
+  assert.equal(stored.destinationWorkerId, "worker-12345678");
+  assert.equal(stored.modelId, "model");
+  assert.equal(stored.modelRevision, "sha256:" + "a".repeat(64));
   assert.equal("messages" in stored, false);
   assert.equal(JSON.stringify(stored).includes("Do not send this anywhere."), false);
 });
@@ -138,4 +142,23 @@ test("receipt revocation is bound to the authenticated user and JWT session", as
   });
   assert.equal(result.status, 200);
   assert.equal(result.body.revoked, true);
+});
+
+test("consent UI can become ready without enabling community dispatch", async () => {
+  const result = await handleCommunityConsentApiRequest({
+    request: request("/community-consent/status"),
+    env: {
+      ASTRA_COMMUNITY_CONSENT_MIGRATION_READY: "true",
+      SUPABASE_URL: "https://project.supabase.co",
+      SUPABASE_SERVICE_ROLE_KEY: "x".repeat(40),
+      NADI_COMMUNITY_WORKER_ID: "worker-12345678",
+      NADI_COMMUNITY_MODEL_ID: "model",
+      NADI_COMMUNITY_MODEL_REVISION: "sha256:" + "a".repeat(64)
+    },
+    user,
+    sessionId: SESSION
+  });
+  assert.equal(result.body.consentUiEnabled, true);
+  assert.equal(result.body.available, false);
+  assert.equal(result.body.communityDispatchEnabled, false);
 });
