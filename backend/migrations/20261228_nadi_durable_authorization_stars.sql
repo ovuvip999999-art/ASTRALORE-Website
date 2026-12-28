@@ -35,9 +35,8 @@ create index if not exists astra_nadi_authorizations_user_created_idx
   on private.astra_nadi_dispatch_authorizations(user_id, created_at desc);
 alter table private.astra_nadi_account_refs enable row level security;
 alter table private.astra_nadi_dispatch_authorizations enable row level security;
-revoke all on all tables in schema private from public, anon, authenticated;
-revoke all on table private.astra_nadi_account_refs from service_role;
-revoke all on table private.astra_nadi_dispatch_authorizations from service_role;
+revoke all on table private.astra_nadi_account_refs from public, anon, authenticated, service_role;
+revoke all on table private.astra_nadi_dispatch_authorizations from public, anon, authenticated, service_role;
 grant usage on schema private to service_role;
 grant select, insert on table private.astra_nadi_account_refs to service_role;
 grant select, insert, update on table private.astra_nadi_dispatch_authorizations to service_role;
