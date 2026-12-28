@@ -24,12 +24,12 @@ The action must be an affirmative user choice, not a default-on toggle, precheck
 
 1. The trusted API authenticates the caller with Supabase Auth and validates the active session. Do not trust a decoded-but-unverified JWT or browser-supplied user/session identifiers.
 2. The UI displays the disclosure and sends an explicit affirmative action for the exact prompt, destination worker, model revision, conversation and selected context.
-3. The server sanitizes messages and selected context, calculates SHA-256 digests over canonical JSON, and calls `private.astra_community_issue_consent` through a trusted service-role adapter.
+3. The server sanitizes messages and selected context, calculates SHA-256 digests over canonical JSON, and calls `public.astra_community_issue_consent` through a trusted service-role adapter.
 4. The database stores only account/session/conversation/destination/model binding metadata, version, timestamps and digests. It never stores prompt or context plaintext.
-5. Immediately before creating a worker payload, the server recomputes all digests and calls `private.astra_community_consume_consent`. The database atomically checks the complete binding, expiry and revocation state and marks the receipt consumed exactly once.
+5. Immediately before creating a worker payload, the server recomputes all digests and calls `public.astra_community_consume_consent`. The database atomically checks the complete binding, expiry and revocation state and marks the receipt consumed exactly once.
 6. Only the object returned by `consumeCommunityConsentReceipt` can be passed to `createSanitizedCommunityPayload`. A browser cannot forge the internal verified-object marker by sending `verified: true`.
 7. If the receipt is expired, revoked, already consumed, belongs to another user/session, or any prompt/context/model/destination field changed, fail closed and ask for fresh consent.
-8. Revocation calls `private.astra_community_revoke_consent`. It invalidates unconsumed receipts. A request already sent to a volunteer worker cannot be recalled; the UI must not imply otherwise.
+8. Revocation calls `public.astra_community_revoke_consent`. It invalidates unconsumed receipts. A request already sent to a volunteer worker cannot be recalled; the UI must not imply otherwise.
 
 Receipts expire within ten minutes and are single-use. A new request or retry requires a new explicit consent receipt.
 
@@ -51,7 +51,7 @@ The selected context strings are content the user has explicitly chosen to share
 
 ## Database adapter contract
 
-The companion migration defines three private-schema RPCs. A server-only adapter must map the camelCase fields passed by `consent.mjs` to these named SQL parameters:
+The companion migration defines three public-schema RPC entry points, restricted to service_role. A server-only adapter must map the camelCase fields passed by `consent.mjs` to these named SQL parameters:
 
 - `insertReceipt(row)` -> `astra_community_issue_consent`: `userId`, `sessionId`, `conversationId`, `destinationWorkerId`, `modelId`, `modelRevision`, `payloadDigest`, `contextDigest`, `bindingDigest`, `consentVersion`, `expiresAt`. Return the UUID receipt ID.
 - `consumeReceipt(row)` -> `astra_community_consume_consent`: all the same binding fields plus `receiptId` and `requestId`. Return true only when the atomic update consumed exactly one matching receipt.
