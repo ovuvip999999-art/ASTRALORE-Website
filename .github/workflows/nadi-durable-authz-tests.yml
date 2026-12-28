@@ -13,6 +13,7 @@ on:
   pull_request:
     branches:
       - feature/astra-community-worker-durable-control-plane
+      - feature/nadi-federated-directory-authz
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
