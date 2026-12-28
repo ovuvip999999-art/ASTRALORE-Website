@@ -36,7 +36,7 @@ jobs:
           [[ "$SOURCE_REF" != *".."* && "$SOURCE_REF" != /* && "$SOURCE_REF" != *"//"* ]]
           [[ "$PROJECT_PATH" =~ ^[A-Za-z0-9._/-]{1,300}$ ]]
           [[ "$PROJECT_PATH" != *".."* && "$PROJECT_PATH" != /* && "$PROJECT_PATH" != *"//"* ]]
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
