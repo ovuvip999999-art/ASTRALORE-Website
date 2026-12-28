@@ -60,6 +60,7 @@ import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operat
 import { handleAstraExecutionQueueRequest } from "./execution-queue-api.mjs";
 import { dispatchNextAstraExecutionJob } from "./execution-runner-dispatcher.mjs";
 import { handleAstraExecutionRunnerCallback } from "./execution-runner-callback.mjs";
+import { handleCommunityConsentApiRequest, getVerifiedSupabaseSessionId } from "./community-compute/consent-api.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://86d63a08.astralore-aeb.pages.dev",
@@ -1173,6 +1174,22 @@ export default {
           "Vary": "Origin"
         }
       });
+    }
+
+    if (requestUrl.pathname.startsWith("/community-consent/")) {
+      if (!["GET", "POST"].includes(request.method)) return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to manage community inference consent." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      const sessionId = getVerifiedSupabaseSessionId(authorization, user.id);
+      if (!sessionId) return json({ error: "The active ASTRA session could not be verified." }, 401, origin);
+      const result = await handleCommunityConsentApiRequest({ request, env, user, sessionId });
+      const response = json(result.body, result.status, origin);
+      response.headers.set("Cache-Control", "no-store");
+      return response;
     }
 
     if (requestUrl.pathname === "/ai/diagnostics") {
