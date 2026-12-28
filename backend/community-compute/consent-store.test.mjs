@@ -26,6 +26,7 @@ test("store maps receipt creation to the restricted RPC without sending plaintex
   });
   const result = await store.insertReceipt({
     userId: "user-uuid",
+    purpose: "community-consent-preview",
     sessionId: "session-uuid",
     conversationId: "conversation-123456",
     destinationWorkerId: "worker-12345678",
@@ -43,6 +44,7 @@ test("store maps receipt creation to the restricted RPC without sending plaintex
   assert.equal(calls[0].init.method, "POST");
   assert.equal(calls[0].init.headers.Authorization, "Bearer server-only-test-secret");
   assert.equal(calls[0].init.headers.apikey, "server-only-test-secret");
+  assert.equal(calls[0].body.p_purpose, "community-consent-preview");
   assert.equal("p_prompt_text" in calls[0].body, false);
   assert.equal(JSON.stringify(calls[0].body).includes("must never be persisted"), false);
   assert.equal(JSON.stringify(calls[0].body).includes("server-only-test-secret"), false);
