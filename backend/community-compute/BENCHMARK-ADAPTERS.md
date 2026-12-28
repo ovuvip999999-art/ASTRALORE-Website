@@ -32,3 +32,7 @@ No model or tokenizer artifact is bundled by this change. Before adding a regist
 - Response replay protection depends on the injected durable nonce store; in-memory stores are not production-safe.
 - This protocol is authenticated transport, not hardware attestation. A malicious operator controlling a worker can still fabricate inference output.
 - No secrets, database migrations, database writes, worker enrollment, dispatch, Nova integration or production settings are included.
+
+## Adapter composition
+
+`createNadiTrustedBenchmarkAdapters` composes the fixed-gateway transport and exact-revision tokenizer registry into the adapter shape consumed by `runTrustedCommunityWorkerBenchmark`. The durable recorder remains a required backend callback and must call the private service-role benchmark RPC. It returns true only for an explicit boolean true; any other response fails closed. This composition is testable without contacting a real worker or database.
