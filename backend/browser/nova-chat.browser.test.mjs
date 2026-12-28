@@ -87,6 +87,7 @@ test("Nova Browser AI answers ordinary chat locally without calling hosted infer
             question: options.question,
             history: options.history
           });
+          options.onToken?.("Photosynthesis is how plants use light energy");
           return {
             reply: "Photosynthesis is how plants use light energy to make sugars. They take in carbon dioxide and water. Oxygen is released as a by-product.",
             provider: "webllm-browser",
@@ -385,4 +386,15 @@ test("Nova-selected standalone source files use the artifact pipeline instead of
     await browser.close();
     await fixture.close();
   }
+});
+
+
+test("Nova Browser AI inference is isolated in a dedicated worker", async () => {
+  const main = await readFile(resolve(ROOT, "astra-webllm.js"), "utf8");
+  const worker = await readFile(resolve(ROOT, "astra-webllm-worker.js"), "utf8");
+  assert.match(main, /new Worker\(new URL\("\.\/astra-webllm-worker\.js", import\.meta\.url\)/);
+  assert.match(main, /CreateWebWorkerMLCEngine\(worker, model/);
+  assert.doesNotMatch(main, /CreateMLCEngine\(model/);
+  assert.match(worker, /WebWorkerMLCEngineHandler/);
+  assert.match(worker, /handler\.onmessage\(message\)/);
 });
