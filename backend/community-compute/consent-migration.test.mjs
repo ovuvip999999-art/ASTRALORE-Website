@@ -7,7 +7,7 @@ const migration = await readFile(
   "utf8"
 );
 
-test("consent receipts stay in a private schema with no client or direct service-role table grants", () => {
+test("consent receipt data stays in a private schema with no direct role grants", () => {
   assert.match(migration, /create schema if not exists private/i);
   assert.match(migration, /create table if not exists private\.astra_community_consent_receipts/i);
   assert.match(migration, /alter table private\.astra_community_consent_receipts enable row level security/i);
@@ -30,18 +30,18 @@ test("receipt schema stores hashes and binding metadata, not prompt or context p
   assert.match(tableDefinition, /consumed_at timestamptz/i);
 });
 
-test("only trusted service-role functions can issue, consume, or revoke receipts", () => {
-  assert.equal((migration.match(/create or replace function private\.astra_community_/g) || []).length, 3);
+test("only service_role can execute the three public RPC entry points", () => {
+  assert.equal((migration.match(/create or replace function public\.astra_community_/g) || []).length, 3);
   assert.equal((migration.match(/set search_path = ''/g) || []).length, 3);
-  assert.match(migration, /revoke all on function private\.astra_community_issue_consent[\s\S]*?from public, anon, authenticated/i);
-  assert.match(migration, /revoke all on function private\.astra_community_consume_consent[\s\S]*?from public, anon, authenticated/i);
-  assert.match(migration, /revoke all on function private\.astra_community_revoke_consent[\s\S]*?from public, anon, authenticated/i);
-  assert.equal((migration.match(/grant execute on function private\\.astra_community_/g) || []).length, 3);
-  assert.doesNotMatch(migration, /create or replace function public\.astra_community_/i);
+  for (const name of ["issue_consent", "consume_consent", "revoke_consent"]) {
+    assert.match(migration, new RegExp("revoke all on function public\\.astra_community_" + name + "[\\s\\S]*?from public, anon, authenticated", "i"));
+    assert.match(migration, new RegExp("grant execute on function public\\.astra_community_" + name, "i"));
+  }
+  assert.doesNotMatch(migration, /grant execute on function public\.astra_community_[^(]+\([^;]+\) to authenticated/i);
 });
 
 test("consumption is atomic and bound to user, session, purpose, destination, model and exact digests", () => {
-  const consumeFunction = migration.match(/create or replace function private\.astra_community_consume_consent\(([\s\S]*?)\n\$\$;/i)?.[0] || "";
+  const consumeFunction = migration.match(/create or replace function public\.astra_community_consume_consent\(([\s\S]*?)\n\$\$;/i)?.[0] || "";
   for (const field of [
     "user_id = p_user_id",
     "session_id = p_session_id",
@@ -63,7 +63,7 @@ test("consumption is atomic and bound to user, session, purpose, destination, mo
 test("receipt lifetime is bounded and consumption is single-use", () => {
   assert.match(migration, /expires_at <= created_at \+ interval '10 minutes'/i);
   assert.match(migration, /consumed_request_id text unique/i);
-  assert.match(migration, /on conflict|consumed_at is null/i);
+  assert.match(migration, /consumed_at is null/i);
   assert.match(migration, /and consumed_request_id is null/i);
   assert.match(migration, /set consumed_at = pg_catalog\.clock_timestamp\(\),/i);
 });
