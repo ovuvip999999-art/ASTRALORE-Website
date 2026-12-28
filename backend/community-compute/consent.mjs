@@ -4,7 +4,7 @@
  * SERVER-ONLY MODULE. Never import this file into browser bundles. The caller
  * must authenticate the user, validate the active session, and obtain an
  * explicit user action before issuing a receipt. The store adapter must call
- * the private Supabase RPCs defined by the companion migration.
+ * the service-role-only Supabase RPCs defined by the companion migration.
  *
  * No prompt, selected context, credential, memory object, or connected-app data
  * is persisted here. Only SHA-256 digests and bounded binding metadata persist.
