@@ -4,10 +4,17 @@ on:
   push:
     branches:
       - feature/nadi-durable-authz-stars
+      - feature/nadi-explicit-consent-issuer-ui
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
       - "backend/community-compute/federated-gateway-discovery.mjs"
       - "backend/community-compute/federated-gateway-discovery.test.mjs"
+      - "backend/community-compute/consent-receipt-issuer.mjs"
+      - "backend/community-compute/consent-receipt-issuer.test.mjs"
+      - "backend/worker.js"
+      - "astra.js"
+      - "astra.html"
+      - "astra.css"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
       - "backend/community-compute/nadi-durable-authz*.sql"
       - "backend/migrations/20261228_nadi_durable_authorization_stars.sql"
@@ -16,6 +23,7 @@ on:
     branches:
       - feature/astra-community-worker-durable-control-plane
       - feature/nadi-federated-directory-authz
+      - feature/nadi-durable-authz-stars
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
@@ -40,8 +48,11 @@ jobs:
         run: |
           node --check backend/community-compute/supabase-nadi-durable-adapters.mjs
           node --check backend/community-compute/federated-gateway-discovery.mjs
+          node --check backend/community-compute/consent-receipt-issuer.mjs
+          node --check backend/worker.js
+          node --check astra.js
       - name: Durable authorization and federated gateway tests
-        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs
+        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs backend/community-compute/consent-receipt-issuer.test.mjs
 
   postgres-integration:
     runs-on: ubuntu-latest
