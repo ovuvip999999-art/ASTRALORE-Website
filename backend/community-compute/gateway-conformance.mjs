@@ -41,6 +41,20 @@ export function registerNadiGatewayConformanceSuite({test,assert,createHarness})
       assert.equal((await h.gateway(request("/v1/inference",{}))).status,404);
     }finally{h.store.close?.();}
   });
+  test("NADI gateway conformance: request bodies require bounded JSON content",async()=>{
+    const h=await createHarness();
+    try{
+      const wrongType=await h.gateway(new Request("https://nadi.test/v1/admin/workers",{
+        method:"POST",headers:{"authorization":"Bearer "+ADMIN_TOKEN,"content-type":"text/plain"},body:"{}"
+      }));
+      assert.equal(wrongType.status,400);
+      const oversized=await h.gateway(new Request("https://nadi.test/v1/admin/workers",{
+        method:"POST",headers:{"authorization":"Bearer "+ADMIN_TOKEN,"content-type":"application/json"},
+        body:JSON.stringify({padding:"x".repeat(13_000)})
+      }));
+      assert.equal(oversized.status,400);
+    }finally{h.store.close?.();}
+  });
   test("NADI gateway conformance: admin authentication and worker enrollment",async()=>{
     const h=await createHarness();
     try{
