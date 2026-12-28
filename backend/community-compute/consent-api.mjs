@@ -64,7 +64,7 @@ async function readJson(request, maxBytes = 80_000) {
  * No browser-supplied identity or destination is trusted. Community dispatch
  * deliberately remains disabled until a separate reviewed dispatcher exists.
  */
-export async function handleCommunityConsentApiRequest({ request, env, user, sessionId }) {
+export async function handleCommunityConsentApiRequest({ request, env, user, sessionId, storeFactory = createSupabaseCommunityConsentStore }) {
   if (!user || typeof user.id !== "string" || !UUID.test(user.id) ||
       typeof sessionId !== "string" || !UUID.test(sessionId)) {
     return json({ error: "A verified active ASTRA session is required." }, 401);
@@ -108,7 +108,7 @@ export async function handleCommunityConsentApiRequest({ request, env, user, ses
       return json({ error: "A valid consent receipt ID is required." }, 400);
     }
     try {
-      const store = createSupabaseCommunityConsentStore({ env });
+      const store = storeFactory({ env });
       const revoked = await revokeCommunityConsentReceipt({
         receiptId: body.receiptId,
         userId: user.id,
