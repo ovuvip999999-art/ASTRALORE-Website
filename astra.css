@@ -114,3 +114,20 @@
 .astra-plugin-save{padding:8px 12px;border:1px solid #9d82e4;border-radius:7px;background:#8c6bd52b;color:#eee;font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer}
 .astra-plugin-save:disabled{opacity:.5;cursor:wait}
 .astra-plugins-dialog .memory-clear-button{width:100%}
+
+
+/* NADI explicit, per-request community-sharing consent */
+.nadi-consent-open{
+  display:block;margin:8px auto 2px;padding:8px 12px;border:1px solid rgba(155,123,234,.5);
+  border-radius:8px;background:rgba(135,103,210,.12);color:var(--text,#eee);
+  font:10px 'DM Mono',monospace;letter-spacing:.7px;cursor:pointer
+}
+.nadi-consent-open:hover{background:rgba(135,103,210,.22)}
+#nadiConsentHint{text-align:center}
+.nadi-consent-dialog{width:min(620px,calc(100vw - 28px));max-height:min(86dvh,820px);overflow:auto}
+.nadi-consent-prompt-label{margin:14px 0 7px;color:#b9a4e8;font:9px 'DM Mono',monospace;letter-spacing:1px}
+.nadi-consent-prompt{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:12px;border:1px solid #51436f;border-radius:10px;background:#090814;color:#e8defe;font:12px/1.55 ui-monospace,monospace}
+.nadi-consent-check{display:flex;align-items:flex-start;gap:10px;margin:14px 0;padding:12px;border:1px solid #6f5b99;border-radius:9px;color:var(--text,#eee);font-size:12px;line-height:1.5}
+.nadi-consent-check input{margin-top:2px;accent-color:#9b7bea;flex:0 0 auto}
+.nadi-consent-warning{padding:10px;border-left:3px solid #b48a42;background:rgba(180,138,66,.1);color:var(--muted,#bbb);font-size:11px;line-height:1.55}
+#nadiConsentConfirm:disabled{opacity:.45;cursor:not-allowed}
