@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 const RPC_PREFIX="/rest/v1/rpc/";
 const ACCOUNT_REF=/^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$/;
 
@@ -45,6 +46,17 @@ function mapRecord(row){
 export function createSupabaseNadiAuthorizationStore({env,fetchImpl=fetch}={}){
   const config=settings({env,fetchImpl});
   return Object.freeze({
+    async getOrCreateAccountRef(userId){
+      if(typeof userId!=="string"||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))
+        throw new TypeError("Invalid ASTRA account id.");
+      const result=await rpc(config,"astra_nadi_get_or_create_account_ref",{
+        p_user_id:userId,p_candidate_ref:randomUUID().replace(/-/g,"")
+      });
+      if(typeof result!=="string"||!ACCOUNT_REF.test(result))
+        throw new Error("NADI_ACCOUNT_REFERENCE_CREATION_FAILED");
+      return result;
+    },
     async bindAccountRef({accountRef,userId}){
       if(!ACCOUNT_REF.test(accountRef||"")||typeof userId!=="string"||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(userId))
