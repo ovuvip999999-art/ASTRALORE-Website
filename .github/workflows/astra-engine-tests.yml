@@ -50,6 +50,7 @@ jobs:
           node --check backend/community-compute/benchmark.mjs
           node --check backend/community-compute/plan-capacity.mjs
           node --check backend/community-compute/consent.mjs
+          node --check backend/community-compute/consent-store.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
@@ -93,6 +94,7 @@ jobs:
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
             backend/community-compute/consent.test.mjs \
+            backend/community-compute/consent-store.test.mjs \
             backend/community-compute/consent-migration.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
