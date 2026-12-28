@@ -13,6 +13,15 @@ function record(value){return Boolean(value)&&typeof value==="object"&&!Array.is
 function exactKeys(value,keys){return record(value)&&Object.keys(value).sort().join("|")===[...keys].sort().join("|");}
 function digest(value){return createHash("sha256").update(canonicalizeNadiDirectoryPayload(value)).digest("hex");}
 function fail(code){const error=new Error(code);error.code=code;return error;}
+function consentPublicKey(value){
+  try{
+    if(value?.type==="public"&&value.asymmetricKeyType==="ed25519")return value;
+    if(typeof value==="string"&&value.includes("PRIVATE KEY"))throw new Error("private key not allowed");
+    const key=createPublicKey(value);
+    if(key.type!=="public"||key.asymmetricKeyType!=="ed25519")throw new Error("Ed25519 public key required");
+    return key;
+  }catch{throw fail("NADI_CONSENT_TRUST_KEY_INVALID");}
+}
 function verifyReceipt(envelope,trustedKeys){
   if(!exactKeys(envelope,["keyId","payload","signature"])||!KEY_ID.test(envelope.keyId||"")||typeof envelope.signature!=="string")throw fail("NADI_CONSENT_RECEIPT_INVALID");
   const key=trustedKeys instanceof Map?trustedKeys.get(envelope.keyId):trustedKeys?.[envelope.keyId];
@@ -20,7 +29,7 @@ function verifyReceipt(envelope,trustedKeys){
   let signature;
   try{signature=Buffer.from(envelope.signature,"base64url");}catch{throw fail("NADI_CONSENT_SIGNATURE_INVALID");}
   let valid=false;
-  try{valid=signature.length===64&&verifySignature(null,Buffer.from(canonicalizeNadiDirectoryPayload(envelope.payload)),createPublicKey(key),signature);}catch{}
+  try{valid=signature.length===64&&verifySignature(null,Buffer.from(canonicalizeNadiDirectoryPayload(envelope.payload)),consentPublicKey(key),signature);}catch{}
   if(!valid)throw fail("NADI_CONSENT_SIGNATURE_INVALID");
   return envelope.payload;
 }
