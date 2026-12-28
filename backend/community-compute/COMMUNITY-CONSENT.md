@@ -20,7 +20,7 @@ Suggested disclosure:
 
 The action must be an affirmative user choice, not a default-on toggle, prechecked box, or inferred consent. A user must be able to cancel. A separate revoke control should invalidate any still-unconsumed receipt.
 
-## Receipt lifecycle
+## Receipt purpose separation\n\nThe chat consent preview issues receipts with the database purpose `community-consent-preview`. The inference consume function accepts only `community-inference` receipts. The preview RPC itself can issue only the preview purpose; its older untyped signature is removed by the additive purpose-separation migration. A preview receipt is therefore not dispatch authorization, cannot be consumed by the inference path, and cannot be upgraded by changing a browser field. A future real-dispatch consent flow must use a separately reviewed issuance path that explicitly creates `community-inference` receipts.\n\n## Receipt lifecycle
 
 1. The trusted API authenticates the caller with Supabase Auth and validates the active session. Do not trust a decoded-but-unverified JWT or browser-supplied user/session identifiers.
 2. The UI displays the disclosure and sends an explicit affirmative action for the exact prompt, destination worker, model revision, conversation and selected context.
