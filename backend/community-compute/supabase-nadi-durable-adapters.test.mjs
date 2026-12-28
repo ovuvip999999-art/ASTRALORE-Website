@@ -134,3 +134,5 @@ test("service adapters reject invalid identities, ids and charge amounts before 
   await assert.rejects(ledger.settle({accountRef:dbRecord.account_ref,reservationId:"x",actualStars:-1}));
   assert.equal(calls.length,0);
 });
+
+// The service adapters intentionally expose no browser-facing credential path.
