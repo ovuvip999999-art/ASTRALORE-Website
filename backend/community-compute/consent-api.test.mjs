@@ -82,7 +82,6 @@ test("missing verified user or active session is rejected", async () => {
 });
 
 test("receipt revocation is bound to the authenticated user and JWT session", async () => {
-  let call;
   const env = {
     ASTRA_COMMUNITY_CONSENT_MIGRATION_READY: "true",
     SUPABASE_URL: "https://project.supabase.co",
@@ -93,10 +92,14 @@ test("receipt revocation is bound to the authenticated user and JWT session", as
   };
   const result = await handleCommunityConsentApiRequest({
     request: request("/community-consent/revoke", "POST", { receiptId: RECEIPT, userId: "forged-user" }),
-    env: { ...env, fetch: async () => new Response("true", { status: 200 }) },
+    env,
     user,
-    sessionId: SESSION
+    sessionId: SESSION,
+    storeFactory: () => ({ revokeReceipt: async row => {
+      assert.deepEqual(row, { receiptId: RECEIPT, userId: USER, sessionId: SESSION });
+      return true;
+    } })
   });
-  assert.equal(result.status, 503); // store uses injected fetch, not an env-provided fetch
-  assert.equal(call, undefined);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.revoked, true);
 });
