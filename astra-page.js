@@ -1312,6 +1312,27 @@
   // The selected agent owns the complete conversation turn. Do not silently
   // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
   async function askNova(task, onStage, options = {}) {
+    // Browser AI owns ordinary conversation turns locally. Keep this branch
+    // ahead of hosted authentication/routing so simple questions never fall
+    // through to the repository-only capability guard.
+    if (options.mode === "chat" && window.ASTRAWebLLM?.isEnabled?.()) {
+      onStage?.("Nova Browser AI · generating locally on this device", "active");
+      const localResult = await window.ASTRAWebLLM.chat({
+        question: task,
+        history: Array.isArray(options.history) ? options.history : [],
+        signal: activeRequestController?.signal
+      });
+      onStage?.("Nova Browser AI response received", "completed");
+      return {
+        ok: true,
+        status: "answered",
+        reply: localResult.reply,
+        provider: localResult.provider || "webllm-browser",
+        model: localResult.model || null,
+        activity: [],
+        trace: []
+      };
+    }
     if (window.ASTRAWebLLM?.isEnabled?.()) {
       throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the hosted Nova route when inference is configured.");
     }
