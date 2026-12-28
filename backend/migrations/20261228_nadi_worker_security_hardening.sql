@@ -73,7 +73,7 @@ begin
   ) values (
     p_worker_id, p_model_id, p_model_revision, p_challenge_id, p_measured_at, p_expires_at,
     p_concurrency, p_success_rate, p_aggregate_output_tokens_per_second,
-    p10_effective_output_tokens_per_second
+    p_p10_effective_output_tokens_per_second
   )
   on conflict (worker_id, model_id) do update set
     model_revision = excluded.model_revision, challenge_id = excluded.challenge_id,
