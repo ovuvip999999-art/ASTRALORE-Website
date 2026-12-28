@@ -74,6 +74,16 @@ export function createNadiDispatchAuthorizationService({
     const receipt=verifyReceipt(receiptEnvelope,trustedConsentKeys);
     const current=now();
     validateReceipt(receipt,{requestId,modelId,modelRevision,payloadSha256,nowMs:current});
+    const existing=await authorizationStore.getByRequestId(requestId);
+    if(existing){
+      if(existing.payloadSha256!==payloadSha256||existing.modelId!==modelId||existing.modelRevision!==modelRevision||existing.receiptId!==receipt.receiptId)
+        throw fail("NADI_REQUEST_ID_CONFLICT");
+      if(existing.status==="authorized"&&existing.expiresAt>current)return Object.freeze({
+        permitId:existing.permitId,receiptId:existing.receiptId,requestId,modelId,modelRevision,
+        payloadSha256,reservedStars:existing.reservedStars,expiresAt:existing.expiresAt
+      });
+      throw fail("NADI_REQUEST_ALREADY_PROCESSED");
+    }
     const stars=await quoteStars({modelId,modelRevision,payload});
     if(!Number.isSafeInteger(stars)||stars<1||stars>50_000)throw fail("NADI_STARS_QUOTE_INVALID");
     const reservationId=randomUUID();
@@ -123,6 +133,8 @@ export function createNadiDispatchAuthorizationService({
   async function settle({permitId,actualStars}={}){
     if(typeof permitId!=="string"||!SAFE_ID.test(permitId))throw fail("NADI_DISPATCH_PERMIT_INVALID");
     if(!Number.isSafeInteger(actualStars)||actualStars<0)throw fail("NADI_STARS_SETTLEMENT_INVALID");
+    const currentRecord=await authorizationStore.get(permitId);
+    if(!currentRecord||actualStars>currentRecord.reservedStars)throw fail("NADI_STARS_SETTLEMENT_EXCEEDS_RESERVATION");
     const currentRecord=await authorizationStore.get(permitId);
     if(!currentRecord||actualStars>currentRecord.reservedStars)throw fail("NADI_STARS_SETTLEMENT_EXCEEDS_RESERVATION");
     const state=await authorizationStore.beginSettlement(permitId,actualStars);
