@@ -209,7 +209,7 @@ test("a receipt is single-use and rejects replay", async () => {
 });
 
 test("internal system, developer and tool roles are rejected", () => {
-  for (const role of ["system", "developer", "tool", "function"]) {
+  for (const role of ["system", "developer", "tool", "function", "assistant"]) {
     assert.throws(() => sanitizeCommunityMessages([
       { role, content: "internal instruction or tool output" }
     ]), /internal roles are forbidden/i);
@@ -218,13 +218,13 @@ test("internal system, developer and tool roles are rejected", () => {
 
 test("message allowlist strips tool calls and arbitrary properties", () => {
   const messages = sanitizeCommunityMessages([{
-    role: "assistant",
-    content: "A normal assistant message.",
+    role: "user",
+    content: "A normal user message.",
     tool_calls: [{ id: "secret-tool" }],
     function_call: { name: "dangerous" },
     privateMetadata: "must-not-cross"
   }]);
-  assert.deepEqual(messages, [{ role: "assistant", content: "A normal assistant message." }]);
+  assert.deepEqual(messages, [{ role: "user", content: "A normal user message." }]);
   assert.equal(JSON.stringify(messages).includes("secret-tool"), false);
   assert.equal(JSON.stringify(messages).includes("must-not-cross"), false);
 });
