@@ -93,7 +93,7 @@ async function createAuthorizedFlow() {
   };
   const accountRef = "opaque-account-reference-e2e-0001";
   const message = "This is a synthetic consent integration test, not a real user prompt.";
-  const issued = await createNadiConsentReceipt({
+  const issued = await issueNadiConsentReceipt({
     env: signingEnv,
     userId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
     message,
