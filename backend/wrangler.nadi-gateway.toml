@@ -1,0 +1,23 @@
+name = "astralore-nadi-gateway-preview"
+main = "community-compute/gateway-worker.mjs"
+compatibility_date = "2026-12-28"
+workers_dev = true
+preview_urls = false
+
+[vars]
+NADI_ENV = "preview"
+
+[observability]
+enabled = true
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 1
+
+[[durable_objects.bindings]]
+name = "WORKER_DIRECTORY"
+class_name = "NadiWorkerDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NadiWorkerDirectory"]
