@@ -13,6 +13,8 @@
   const apiUrl = window.ASTRA_API_URL;
   let consentUiEnabled = false;
   let receiptId = null;
+  let pendingPrompt = "";
+  let pendingConversationId = "";
 
   if (!button || !dialog || !status || !preview || !checkbox || !confirm || !apiUrl) return;
 
@@ -66,14 +68,15 @@
 
   button.addEventListener("click", async () => {
     await refreshStatus();
-    const prompt = String(input?.value || "").trim();
+    pendingPrompt = String(input?.value || "").trim();
     const context = window.ASTRACommunityConsentContext?.();
-    preview.textContent = prompt || "Enter a message in the chat composer first.";
+    pendingConversationId = String(context?.conversationId || "");
+    preview.textContent = pendingPrompt || "Enter a message in the chat composer first.";
     status.textContent = consentUiEnabled
       ? "Preview only: ASTRA will create a short-lived digest receipt. No community worker receives this prompt."
       : "Community consent storage is not configured yet. No prompt will be shared.";
     checkbox.checked = false;
-    checkbox.disabled = !consentUiEnabled || !prompt || !context?.conversationId;
+    checkbox.disabled = !consentUiEnabled || !pendingPrompt || !pendingConversationId;
     confirm.disabled = true;
     confirm.textContent = "CREATE PREVIEW RECEIPT";
     revoke.hidden = true;
@@ -83,10 +86,12 @@
   });
 
   confirm.addEventListener("click", async () => {
-    const prompt = String(input?.value || "").trim();
+    const prompt = pendingPrompt;
     const context = window.ASTRACommunityConsentContext?.();
-    if (!consentUiEnabled || !checkbox.checked || !prompt || !context?.conversationId) {
-      status.textContent = "A signed-in cloud conversation, prompt, and explicit approval are required.";
+    if (!consentUiEnabled || !checkbox.checked || !prompt ||
+        String(input?.value || "").trim() !== pendingPrompt ||
+        String(context?.conversationId || "") !== pendingConversationId) {
+      status.textContent = "The prompt or conversation changed. Close and reopen this preview to approve the updated request.";
       return;
     }
     confirm.disabled = true;
@@ -96,14 +101,15 @@
         method: "POST",
         body: JSON.stringify({
           explicitConsent: true,
-          conversationId: context.conversationId,
+          conversationId: pendingConversationId,
           messages: [{ role: "user", content: prompt }],
           selectedContext: [],
           generation: { maxTokens: 1024, temperature: 0.2 }
         })
       });
       receiptId = result.receiptId;
-      status.textContent = result.message || "Preview receipt created. No worker received your prompt.";
+      status.textContent = (result.message || "Preview receipt created. No worker received your prompt.") +
+        (result.expiresAt ? " Expires: " + new Date(result.expiresAt).toLocaleString() + "." : "");
       confirm.textContent = "RECEIPT CREATED";
       revoke.hidden = false;
       checkbox.checked = false;
