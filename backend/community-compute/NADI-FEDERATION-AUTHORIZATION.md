@@ -38,6 +38,10 @@ The issuer must create the receipt only after a clear, affirmative user action e
 
 `accountRef` is an opaque backend-only account reference. It is not copied into the dispatch permit or sent to a community worker. The signing private key stays in ASTRA's trusted backend; only pinned public keys are used by verifiers.
 
+## Stars ledger dependency
+
+The RPC adapter expects the Nova Stars ledger functions and schema from the separate Nova preview work (migration files `20261223_nova_public_inference_fair_use.sql` and `20261225_nova_per_account_neuron_cooldowns.sql`, currently tracked in PR #270). Those migrations are not included or applied by this NADI PR. Do not call the adapter in a deployment until the Stars ledger is merged, applied to the intended development database, and integration-tested there.
+
 ## Authorization service adapter requirements
 
 `createNadiDispatchAuthorizationService` requires:
