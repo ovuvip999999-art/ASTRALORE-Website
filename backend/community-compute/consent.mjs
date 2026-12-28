@@ -220,7 +220,16 @@ async function issueReceiptForPurpose(input, options = {}, purpose = "community-
  * every binding field, digest, expiry and revocation state in one DB UPDATE.
  * It must reject replay and return true only for the first successful consume.
  */
-export async function issueCommunityConsentReceipt(input, options = {}) {\n  return issueReceiptForPurpose(input, options, "community-inference");\n}\n\n/** Preview receipts are categorically ineligible for the real inference consume path. */\nexport async function issueCommunityConsentPreviewReceipt(input, options = {}) {\n  return issueReceiptForPurpose(input, options, "community-consent-preview");\n}\n\nexport async function consumeCommunityConsentReceipt(input, options = {}) {
+export async function issueCommunityConsentReceipt(input, options = {}) {
+  return issueReceiptForPurpose(input, options, "community-inference");
+}
+
+/** Preview receipts are categorically ineligible for the real inference consume path. */
+export async function issueCommunityConsentPreviewReceipt(input, options = {}) {
+  return issueReceiptForPurpose(input, options, "community-consent-preview");
+}
+
+export async function consumeCommunityConsentReceipt(input, options = {}) {
   const store = options.store;
   if (!store || typeof store.consumeReceipt !== "function") {
     throw new TypeError("A trusted atomic consent store is required.");
