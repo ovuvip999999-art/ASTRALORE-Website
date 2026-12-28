@@ -13,7 +13,7 @@ export const ASTRA_COMMUNITY_WORKER_LIMITS = Object.freeze({
 const WORKER_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/;
 const SAFE_ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{7,127}$/;
 const MODEL_REVISION_PATTERN = /^sha256:[a-f0-9]{64}$/i;
-const ROLES = new Set(["system", "user", "assistant"]);
+const ROLES = new Set(["user", "assistant"]);
 
 function isRecord(value) {
   return Boolean(value) && typeof value === "object" && !Array.isArray(value);

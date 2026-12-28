@@ -61,6 +61,14 @@ begin
     raise exception 'approved worker heartbeat failed';
   end if;
 
+  if not private.astra_community_record_worker_benchmark(
+    'worker-12345678', 'Qwen/Qwen3.8-27B',
+    'sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    'challenge-12345678', now(), now() + interval '1 hour', 1, 1.0, 20, 12
+  ) then
+    raise exception 'controller benchmark record failed';
+  end if;
+
   if not private.astra_community_consume_worker_nonce('nonce-12345678', now() + interval '2 minutes')
      or private.astra_community_consume_worker_nonce('nonce-12345678', now() + interval '2 minutes') then
     raise exception 'nonce consume-once contract failed';
