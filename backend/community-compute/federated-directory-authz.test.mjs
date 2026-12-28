@@ -28,6 +28,11 @@ function memoryAuthorizationStore(){
         value.modelRevision!==binding.modelRevision||value.payloadSha256!==binding.payloadSha256)return null;
       value.status="consumed";return {...value};
     },
+    async revoke(id,current){
+      const value=byId.get(id);
+      if(!value||value.status!=="authorized"||value.expiresAt<=current)return null;
+      value.status="settling";value.settlementStars=0;return {...value};
+    },
     async beginSettlement(id,actualStars){
       const value=byId.get(id);if(!value)return null;
       if(value.status==="settled")return {alreadySettled:true,result:value.settlementResult};
