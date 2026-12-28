@@ -7,6 +7,7 @@ on:
       - feature/astra-project-diagnostics
       - preview/astra-all-updates-2026-12-20
       - preview/astra-neural-core-integration-2026-12-20
+      - feature/nadi-durable-consent-payload-contract
       - feature/astra-local-first-creation-engine
       - feature/astra-distributed-execution-core
       - feature/astra-durable-execution-queue
@@ -48,6 +49,7 @@ jobs:
           node --check backend/community-compute/capacity.mjs
           node --check backend/community-compute/benchmark.mjs
           node --check backend/community-compute/plan-capacity.mjs
+          node --check backend/community-compute/consent.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
           node --check astra-page.js
@@ -90,6 +92,8 @@ jobs:
             backend/nova-acs011.test.mjs \
             backend/ai-model-router.test.mjs \
             backend/community-compute.test.mjs \
+            backend/community-compute/consent.test.mjs \
+            backend/community-compute/consent-migration.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
             backend/github-project-commit.test.mjs \
