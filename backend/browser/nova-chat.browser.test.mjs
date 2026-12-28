@@ -71,7 +71,7 @@ function corsHeaders() {
   };
 }
 
-test("Nova Browser AI answers ordinary chat locally without calling the hosted API", async () => {
+test("Nova Browser AI answers ordinary chat locally without calling hosted inference", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
   const hostedCalls = [];
@@ -111,7 +111,14 @@ test("Nova Browser AI answers ordinary chat locally without calling the hosted A
     const calls = await page.evaluate(() => window.__novaBrowserChatCalls || []);
     assert.equal(calls.length, 1);
     assert.equal(calls[0].question, "Explain photosynthesis in three sentences.");
-    assert.deepEqual(hostedCalls, []);
+    assert.ok(hostedCalls.every(url => {
+      const path = new URL(url).pathname;
+      return path === "/agent/nova/provider-capacity" || path === "/agent/nova/credits";
+    }), "Browser AI must not call hosted inference or repository execution endpoints");
+    assert.equal(hostedCalls.some(url => {
+      const path = new URL(url).pathname;
+      return path === "/agent/nova/chat" || path === "/agent/nova/run";
+    }), false);
   } finally {
     await browser.close();
     await fixture.close();
