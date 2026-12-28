@@ -164,7 +164,7 @@ test("partial Stars reservation is immediately released and never produces a per
     authorizationStore:memoryAuthorizationStore(),
     starsLedger:{
       async reserve(){return {allowed:true,reservedStars:8};},
-      async settle(input){settlements.push(input);}
+      async settle(input){settlements.push(input);return {settled:true};}
     },
     quoteStars:async()=>23,now
   });
