@@ -76,9 +76,14 @@ export function createSqliteNadiStore(path, masterKey) {
         return changed===1?{payload:JSON.parse(row.payload_json),signature:row.signature}:null;
       });
     },
+    async isCompletedResult(payload,signature) {
+      const row=statements.selectChallenge.get(payload.challengeId);
+      return Boolean(row && row.state==="completed" && row.result_json===JSON.stringify(payload) && row.result_signature===signature);
+    },
     async completeChallenge(payload,signature,nowMs) {
       return transaction(()=>{
         const row=statements.selectChallenge.get(payload.challengeId);
+        if(row && row.state==="completed" && row.result_json===JSON.stringify(payload) && row.result_signature===signature)return {accepted:true};
         if(!row||row.worker_id!==payload.workerId||row.state!=="claimed"||row.expires_at<=nowMs||row.model_id!==payload.modelId||row.model_revision!==payload.modelRevision||row.challenge_index!==payload.challengeIndex)return {accepted:false,reason:"NADI_WORKER_RESULT_CHALLENGE_MISMATCH"};
         const result=JSON.stringify(payload);
         if(statements.complete.run(result,signature,nowMs,payload.challengeId,nowMs).changes!==1)return {accepted:false,reason:"NADI_WORKER_RESULT_CHALLENGE_MISMATCH"};
