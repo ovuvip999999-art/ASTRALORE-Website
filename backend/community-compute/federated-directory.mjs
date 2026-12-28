@@ -20,7 +20,13 @@ function canonical(value){
   throw new TypeError("NON_CANONICAL_VALUE");
 }
 function publicKey(value){
-  try{return createPublicKey(value);}catch{throw new Error("NADI_DIRECTORY_TRUST_KEY_INVALID");}
+  try{
+    if(value?.type==="public"&&value.asymmetricKeyType==="ed25519")return value;
+    if(typeof value==="string"&&value.includes("PRIVATE KEY"))throw new Error("private key not allowed");
+    const key=createPublicKey(value);
+    if(key.type!=="public"||key.asymmetricKeyType!=="ed25519")throw new Error("Ed25519 public key required");
+    return key;
+  }catch{throw new Error("NADI_DIRECTORY_TRUST_KEY_INVALID");}
 }
 function verifyEnvelope(envelope,trustedKeys){
   if(!exactKeys(envelope,["keyId","payload","signature"])||!KEY_ID.test(envelope.keyId||"")||typeof envelope.signature!=="string")throw new Error("NADI_DIRECTORY_ENVELOPE_INVALID");
