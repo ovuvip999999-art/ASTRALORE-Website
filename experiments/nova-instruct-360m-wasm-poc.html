@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#111827">
+  <title>Nova · SmolLM2 360M WASM benchmark</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#0b1020;color:#edf2ff}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 16px;background:radial-gradient(circle at top,#1d2b48,#0b1020 58%)}
+    main{width:min(820px,100%);margin:0 auto}h1{font-size:clamp(25px,5vw,36px);margin:0 0 8px}
+    p{line-height:1.6;color:#bdc9df}.panel{border:1px solid #33415e;border-radius:16px;padding:20px;background:#111a2bcc;margin:18px 0}
+    .warning{border-color:#8a713b;background:#2a2112}label{display:block;font-weight:650;margin:16px 0 8px}
+    textarea{width:100%;min-height:110px;resize:vertical;border:1px solid #465675;border-radius:10px;padding:12px;background:#0a1222;color:#fff;font:inherit}
+    button{border:0;border-radius:10px;padding:12px 16px;font:inherit;font-weight:700;cursor:pointer;background:#8bb6ff;color:#081426;margin:8px 8px 0 0}
+    button:disabled{opacity:.45;cursor:not-allowed}#status{font-weight:650;color:#c4dcff;overflow-wrap:anywhere}
+    #progress{font-size:13px;color:#9db0ce;overflow-wrap:anywhere;min-height:1.4em}
+    #output,#suite-output{white-space:pre-wrap;overflow-wrap:anywhere;min-height:60px;color:#d9e9ff}
+    code{color:#c9dcff}a{color:#a8caff}.metric{font-variant-numeric:tabular-nums}
+  </style>
+</head>
+<body>
+<main>
+  <h1>Nova · SmolLM2 360M WASM benchmark</h1>
+  <p>Isolated experiment only. It does not change Nova chat, Stars, WebLLM, backend routing, or production.</p>
+  <section class="panel warning">
+    <strong>Experimental model · background worker · CPU/WASM only</strong>
+    <p><code>HuggingFaceTB/SmolLM2-360M-Instruct</code> · Apache 2.0 · ONNX Q4F16 · approximately 273 MB for the model file, plus tokenizer/runtime assets.</p>
+    <p>Q4F16 compatibility with this browser's WASM CPU runtime must be verified. Model loading and generation run in a dedicated background worker to keep the page responsive. Responses stream as tokens arrive. Default generation is capped at 32 tokens; the comparison button also tests the existing 80-token cap. CPU usage and memory pressure may still be high. No download starts until you press Load and confirm. This model is not approved as Nova's production assistant.</p>
+    <p><a href="https://huggingface.co/HuggingFaceTB/SmolLM2-360M-Instruct/tree/6849e9f43f1a64e4604f0ef9d23adc8af4b4508f/onnx">Inspect pinned model files and revision</a>.</p>
+  </section>
+  <section class="panel">
+    <h2>Device and runtime status</h2>
+    <p id="status" role="status" aria-live="polite">Checking device…</p>
+    <p id="progress" aria-live="polite"></p>
+    <button id="load" type="button">Load optional 360M model in background worker</button>
+  </section>
+  <section class="panel">
+    <h2>Instruction test</h2>
+    <label for="prompt">Instruction (maximum 500 characters)</label>
+    <textarea id="prompt" maxlength="500">Explain why the sky looks blue in two short sentences. Use simple language.</textarea>
+    <button id="run" type="button" disabled>Generate (32-token default)</button>
+    <button id="compare-speed" type="button" disabled>Compare 32 vs 80 tokens</button>
+    <button id="run-suite" type="button" disabled>Run 5-prompt quality suite</button>
+    <h3>Model response · streams as tokens arrive</h3><div id="output" aria-live="polite"></div>
+    <p id="speed-results" aria-live="polite"></p>
+    <h3>Quality suite results</h3><div id="suite-output" aria-live="polite"></div>
+  </section>
+  <p><a href="./nova-instruct-wasm-poc.html">Compare with SmolLM2 135M benchmark</a></p>
+</main>
+<script type="module" src="./nova-instruct-360m-wasm-poc.mjs"></script>
+</body>
+</html>

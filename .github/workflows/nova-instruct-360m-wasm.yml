@@ -1,0 +1,36 @@
+name: Nova SmolLM2 360M WASM benchmark tests
+
+on:
+  push:
+    branches:
+      - feature/nova-instruct-360m-wasm-poc
+    paths:
+      - "experiments/nova-instruct-360m-wasm-*.mjs"
+      - ".github/workflows/nova-instruct-360m-wasm.yml"
+  pull_request:
+    paths:
+      - "experiments/nova-instruct-360m-wasm-*.mjs"
+      - ".github/workflows/nova-instruct-360m-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark-safeguards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check benchmark source syntax
+        run: |
+          node --check experiments/nova-instruct-360m-wasm-core.mjs
+          node --check experiments/nova-instruct-360m-wasm-core.test.mjs
+          node --check experiments/nova-instruct-360m-wasm-poc.mjs
+          node --check experiments/nova-instruct-360m-wasm-worker.mjs
+      - name: Test isolated benchmark safeguards
+        run: node --test experiments/nova-instruct-360m-wasm-core.test.mjs
