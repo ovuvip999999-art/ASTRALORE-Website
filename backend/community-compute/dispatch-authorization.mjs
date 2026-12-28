@@ -61,7 +61,7 @@ export function createNadiDispatchAuthorizationService({
   trustedConsentKeys,authorizationStore,starsLedger,quoteStars,now=()=>Date.now()
 }={}){
   if(!(trustedConsentKeys instanceof Map)&&(!record(trustedConsentKeys)||Object.keys(trustedConsentKeys).length===0))throw new TypeError("Pinned ASTRA consent signing keys are required.");
-  for(const method of ["create","get","getByRequestId","consume","beginSettlement","completeSettlement"])
+  for(const method of ["create","get","getByRequestId","consume","revoke","beginSettlement","completeSettlement"])
     if(typeof authorizationStore?.[method]!=="function")throw new TypeError("Durable authorizationStore."+method+" adapter is required.");
   if(typeof starsLedger?.reserve!=="function"||typeof starsLedger?.settle!=="function")throw new TypeError("Idempotent Stars ledger reserve/settle adapters are required.");
   if(typeof quoteStars!=="function")throw new TypeError("A backend-owned Stars quote function is required.");
@@ -138,8 +138,6 @@ export function createNadiDispatchAuthorizationService({
     if(!Number.isSafeInteger(actualStars)||actualStars<0)throw fail("NADI_STARS_SETTLEMENT_INVALID");
     const currentRecord=await authorizationStore.get(permitId);
     if(!currentRecord||actualStars>currentRecord.reservedStars)throw fail("NADI_STARS_SETTLEMENT_EXCEEDS_RESERVATION");
-    const currentRecord=await authorizationStore.get(permitId);
-    if(!currentRecord||actualStars>currentRecord.reservedStars)throw fail("NADI_STARS_SETTLEMENT_EXCEEDS_RESERVATION");
     const state=await authorizationStore.beginSettlement(permitId,actualStars);
     if(!state)throw fail("NADI_DISPATCH_PERMIT_UNAVAILABLE");
     if(state.alreadySettled)return state.result;
@@ -153,7 +151,20 @@ export function createNadiDispatchAuthorizationService({
     return Object.freeze({settled:true,chargedStars:actualStars});
   }
 
-  return Object.freeze({authorize,consume,settle,refund:({permitId})=>settle({permitId,actualStars:0})});
+  async function revoke({permitId}={}){
+    if(typeof permitId!=="string"||!SAFE_ID.test(permitId))throw fail("NADI_DISPATCH_PERMIT_INVALID");
+    const record=await authorizationStore.revoke(permitId,now());
+    if(!record)return Object.freeze({revoked:false,reason:"ALREADY_CONSUMED_OR_UNAVAILABLE"});
+    const result=await starsLedger.settle({
+      accountRef:record.accountRef,reservationId:record.reservationId,actualStars:0,
+      idempotencyKey:"nadi:"+record.requestId+":revoke"
+    });
+    if(result?.settled!==true)throw fail("NADI_STARS_REFUND_REQUIRES_RECONCILIATION");
+    await authorizationStore.completeSettlement(permitId,{actualStars:0,result,settledAt:now()});
+    return Object.freeze({revoked:true,refundedStars:record.reservedStars});
+  }
+
+  return Object.freeze({authorize,consume,settle,revoke,refund:({permitId})=>settle({permitId,actualStars:0})});
 }
 
 export function digestNadiRemotePayload(payload){validatePayload(payload);return digest(payload);}
