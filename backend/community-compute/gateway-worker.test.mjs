@@ -135,7 +135,7 @@ test("revocation prevents further authenticated worker requests",async()=>{
   assert.equal(r.status,200);
   const poll=await signed({protocolVersion:1,type:"benchmark.poll",workerId:WORKER,issuedAt:Date.now(),nonce:"after-revoke-nonce-12345678"});
   r=await directory.fetch(new Request("https://do/internal/poll",{method:"POST",body:JSON.stringify(poll)}));
-  assert.equal(r.status,401);
+  assert.equal(r.status,403);
 });
 
 test("gateway registry prevents random worker IDs from creating per-worker Durable Objects",async()=>{
@@ -144,10 +144,10 @@ test("gateway registry prevents random worker IDs from creating per-worker Durab
   const namespace={
     idFromName:name=>name,
     get:id=>{
-      if(id==="nadi-registry")return {fetch:req=>registry.fetch(req)};
+      if(id==="nadi-registry")return {fetch:(input,init)=>registry.fetch(new Request(input,init))};
       if(!instances.has(id))instances.set(id,new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER}));
       const instance=instances.get(id);
-      return {fetch:req=>instance.fetch(req)};
+      return {fetch:(input,init)=>instance.fetch(new Request(input,init))};
     }
   };
   const env={WORKER_DIRECTORY:namespace,NADI_ADMIN_TOKEN:"nadi-test-admin-token-at-least-32-characters",NADI_MASTER_KEY:MASTER};
