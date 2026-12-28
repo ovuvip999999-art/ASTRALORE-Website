@@ -1184,7 +1184,7 @@ export default {
       try { user = await getAuthenticatedUser(request, env); }
       catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
       if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
-      const sessionId = getVerifiedSupabaseSessionId(authorization, user.id);
+      const sessionId = getVerifiedSupabaseSessionId(authorization, user.id, { supabaseUrl: env.SUPABASE_URL });
       if (!sessionId) return json({ error: "The active ASTRA session could not be verified." }, 401, origin);
       const result = await handleCommunityConsentApiRequest({ request, env, user, sessionId });
       const response = json(result.body, result.status, origin);
