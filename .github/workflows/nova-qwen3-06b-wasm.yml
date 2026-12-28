@@ -1,0 +1,36 @@
+name: Nova Qwen3 0.6B WASM benchmark tests
+
+on:
+  push:
+    branches:
+      - feature/nova-qwen3-06b-wasm-poc
+    paths:
+      - "experiments/nova-qwen3-06b-wasm-*.mjs"
+      - ".github/workflows/nova-qwen3-06b-wasm.yml"
+  pull_request:
+    paths:
+      - "experiments/nova-qwen3-06b-wasm-*.mjs"
+      - ".github/workflows/nova-qwen3-06b-wasm.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark-safeguards:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check benchmark source syntax
+        run: |
+          node --check experiments/nova-qwen3-06b-wasm-core.mjs
+          node --check experiments/nova-qwen3-06b-wasm-core.test.mjs
+          node --check experiments/nova-qwen3-06b-wasm-poc.mjs
+          node --check experiments/nova-qwen3-06b-wasm-worker.mjs
+      - name: Test isolated benchmark safeguards
+        run: node --test experiments/nova-qwen3-06b-wasm-core.test.mjs
