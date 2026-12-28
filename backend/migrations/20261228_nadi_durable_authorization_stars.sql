@@ -17,7 +17,7 @@ create table if not exists private.astra_nadi_dispatch_authorizations (
   receipt_id text not null,
   account_ref text not null references private.astra_nadi_account_refs(account_ref) on delete restrict,
   user_id uuid not null references auth.users(id) on delete cascade,
-  reservation_id uuid not null unique references private.astra_nova_credit_reservations(reservation_id) on delete restrict,
+  reservation_id uuid not null unique,
   request_id text not null unique,
   model_id text not null,
   model_revision text not null check (model_revision ~ '^sha256:[a-f0-9]{64}$'),
@@ -43,6 +43,7 @@ grant select, insert on table private.astra_nadi_account_refs to service_role;
 grant select, insert, update on table private.astra_nadi_dispatch_authorizations to service_role;
 grant select, insert, update on table private.astra_nova_credit_accounts to service_role;
 grant select, insert, update on table private.astra_nova_credit_reservations to service_role;
+grant select on table public.astra_user_plans to service_role;
 
 -- Bind opaque consent account references to an authenticated ASTRA account.
 -- This is callable only by the trusted backend using its service-role credential.
@@ -172,6 +173,12 @@ begin
   if jsonb_typeof(p_record)<>'object' then raise exception 'Invalid NADI authorization record' using errcode='22023'; end if;
   select user_id into v_user from private.astra_nadi_account_refs where account_ref=p_record->>'accountRef';
   if v_user is null then raise exception 'NADI account reference not found' using errcode='P0002'; end if;
+  if not exists (
+    select 1 from private.astra_nova_credit_reservations r
+    where r.reservation_id=(p_record->>'reservationId')::uuid
+      and r.user_id=v_user and r.reserved_credits=(p_record->>'reservedStars')::integer
+      and r.status='reserved' and r.ledger_version=2
+  ) then raise exception 'NADI Stars reservation binding invalid' using errcode='23503'; end if;
   insert into private.astra_nadi_dispatch_authorizations(
     permit_id,receipt_id,account_ref,user_id,reservation_id,request_id,model_id,model_revision,
     payload_sha256,reserved_stars,expires_at,status
