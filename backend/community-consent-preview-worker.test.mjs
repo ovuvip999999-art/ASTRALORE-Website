@@ -12,7 +12,7 @@ const ENV = {
 };
 
 function jwt(overrides = {}) {
-  const encode = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+  const encode = value => btoa(JSON.stringify(value)).replaceAll("=", "").replaceAll("+", "-").replaceAll("/", "_");
   const payload = {
     sub: USER,
     session_id: SESSION,
