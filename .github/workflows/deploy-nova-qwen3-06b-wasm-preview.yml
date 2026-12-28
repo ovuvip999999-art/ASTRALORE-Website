@@ -1,0 +1,30 @@
+name: Deploy Nova Qwen3 0.6B isolated Pages preview
+
+on:
+  push:
+    branches:
+      - feature/nova-qwen3-06b-wasm-poc
+    paths:
+      - "experiments/nova-qwen3-06b-wasm-*"
+      - ".github/workflows/deploy-nova-qwen3-06b-wasm-preview.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  deploy-preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Deploy isolated benchmark to Cloudflare Pages preview branch
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy experiments --project-name=nova-360m-benchmark --branch=nova-qwen3-06b-wasm-poc
