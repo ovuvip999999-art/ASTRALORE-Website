@@ -66,7 +66,7 @@ Keep this adapter server-only. Do not expose service-role credentials, direct pr
 
 ## Preview activation prerequisites
 
-The chat page calls the Worker endpoints `GET /community-consent/status`, `POST /community-consent/issue`, and `POST /community-consent/revoke`. The Worker first verifies the bearer token with Supabase Auth, then extracts the `session_id` claim only from that verified token and checks its `sub` against the verified user.
+The chat page calls the Worker endpoints `GET /community-consent/status`, `POST /community-consent/issue`, and `POST /community-consent/revoke`. The Worker first verifies the bearer token with Supabase Auth `/auth/v1/user` (the server-side `getUser` check that detects revoked sessions), then validates the JWT `sub`, `session_id`, `aud`, `exp`, and configured project issuer before accepting consent operations. Decoded claims are never treated as authentication by themselves.
 
 The consent UI remains unavailable until all of the following are configured in the isolated preview environment:
 
