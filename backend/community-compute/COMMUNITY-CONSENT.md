@@ -59,6 +59,20 @@ The companion migration defines three public-schema RPC entry points, restricted
 
 Keep this adapter server-only. Do not expose service-role credentials, direct private-schema access, or receipt-issuance RPCs to browser code. The SQL migration deliberately grants no direct table access to any role.
 
+
+## Preview activation prerequisites
+
+The chat page calls the Worker endpoints `GET /community-consent/status`, `POST /community-consent/issue`, and `POST /community-consent/revoke`. The Worker first verifies the bearer token with Supabase Auth, then extracts the `session_id` claim only from that verified token and checks its `sub` against the verified user.
+
+The consent UI remains unavailable until all of the following are configured in the isolated preview environment:
+
+- Apply the migration to the dedicated development Supabase project only, after review.
+- Set the server-only secret `SUPABASE_SERVICE_ROLE_KEY` on the preview Worker. Never place it in Pages variables or browser code.
+- Set `ASTRA_COMMUNITY_CONSENT_MIGRATION_READY=true` only after the migration is confirmed applied.
+- Set `NADI_COMMUNITY_WORKER_ID`, `NADI_COMMUNITY_MODEL_ID`, and `NADI_COMMUNITY_MODEL_REVISION` to a reviewed, registered worker/model identity.
+
+None of these settings or migration actions have been performed by this branch. The existing preview configuration intentionally contains no service-role key. Even after the consent preview becomes available, `communityDispatchEnabled` remains false. A separate dispatcher review and activation are required before any prompt can leave ASTRA for a community worker.
+
 ## Implementation limitations and next gate
 
 The branch now includes a server-only Supabase RPC adapter, an authenticated Worker API, JWT session-ID binding (decoded only after the bearer token has been verified against Supabase Auth), and an ASTRA chat consent-preview dialog. The dialog requires an unchecked affirmative checkbox and submits only the current user-authored prompt plus the active cloud conversation ID. It never sends assistant history, private memories, connected-app data, attachments, or tools. The API ignores browser-supplied user/session/destination/model identity and derives identity from the verified session and destination/model from server configuration.\n\nThe preview receipt is digest-only and expires within ten minutes. The UI and API explicitly state that no community worker receives the prompt: community dispatch remains disabled. The UI stays unavailable until the migration-readiness flag, server-only service-role secret, and server-side worker/model metadata are configured. Revocation is authenticated and bound to the same user and session. No Supabase migration has been applied to any project, no preview secrets have been added, and no worker dispatch is wired to Nova chat.
