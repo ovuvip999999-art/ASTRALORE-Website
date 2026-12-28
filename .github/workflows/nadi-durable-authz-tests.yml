@@ -6,6 +6,8 @@ on:
       - feature/nadi-durable-authz-stars
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
+      - "backend/community-compute/federated-gateway-discovery.mjs"
+      - "backend/community-compute/federated-gateway-discovery.test.mjs"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
       - "backend/community-compute/nadi-durable-authz*.sql"
       - "backend/migrations/20261228_nadi_durable_authorization_stars.sql"
@@ -35,9 +37,11 @@ jobs:
         with:
           node-version: "22"
       - name: Syntax validation
-        run: node --check backend/community-compute/supabase-nadi-durable-adapters.mjs
-      - name: Durable Supabase adapter tests
-        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs
+        run: |
+          node --check backend/community-compute/supabase-nadi-durable-adapters.mjs
+          node --check backend/community-compute/federated-gateway-discovery.mjs
+      - name: Durable authorization and federated gateway tests
+        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs
 
   postgres-integration:
     runs-on: ubuntu-latest
