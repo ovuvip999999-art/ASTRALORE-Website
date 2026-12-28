@@ -9,6 +9,7 @@ import {
 } from "./nova-instruct-360m-wasm-core.mjs";
 
 let generator = null;
+let TextStreamerClass = null;
 let busy = false;
 let wasmThreads = 1;
 
@@ -19,9 +20,13 @@ self.onmessage = async event => {
     busy = true;
     try {
       self.postMessage({ type: "status", message: "Starting model load in background worker…" });
-      const { env, pipeline, TextStreamer } = await import(
+      const { env, pipeline, TextStreamer: ImportedTextStreamer } = await import(
         "https://cdn.jsdelivr.net/npm/@huggingface/transformers@" + NOVA_360M_RUNTIME_VERSION
       );
+      if (typeof ImportedTextStreamer !== "function") {
+        throw new Error("This Transformers.js build does not export TextStreamer.");
+      }
+      TextStreamerClass = ImportedTextStreamer;
       wasmThreads = self.crossOriginIsolated ? 2 : 1;
       env.backends.onnx.wasm.numThreads = wasmThreads;
       env.backends.onnx.wasm.proxy = false;
@@ -55,7 +60,10 @@ self.onmessage = async event => {
     busy = true;
     try {
       const maxNewTokens = normalize360mTokenLimit(message.maxNewTokens, NOVA_360M_DEFAULT_NEW_TOKENS);
-      const streamer = new TextStreamer(generator.tokenizer, {
+      if (typeof TextStreamerClass !== "function") {
+        throw new Error("TextStreamer is unavailable. Reload the page and load the model again.");
+      }
+      const streamer = new TextStreamerClass(generator.tokenizer, {
         skip_prompt: true,
         skip_special_tokens: true,
         callback_function(text) {
