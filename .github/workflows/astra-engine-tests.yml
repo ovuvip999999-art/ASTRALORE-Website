@@ -14,9 +14,16 @@ on:
       - feature/astra-isolated-runner-preview
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
+      - feature/nova-unified-assistant
       - feature/astra-runr-tenant-provisioning-preview
       - feature/nova-full-coding-agent-core
+      - fix/static-project-functionality-recovery
       - feature/nova-persistent-workspace-adapters
+      - feature/astra-nova-only-coding-agent
+      - feature/astra-full-agent-workspace-v2
+      - feature/astra-agent-first-ui
+      - feature/nova-coding-loop-v1
+      - feature/nova-public-inference-fair-use
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -25,6 +32,7 @@ on:
       - feature/astra-runr-execution-adapter-preview
       - feature/nova-full-coding-agent-core
       - feature/nova-persistent-workspace-adapters
+      - feature/astra-nova-only-coding-agent
   workflow_dispatch:
 
 permissions:
@@ -48,6 +56,7 @@ jobs:
       - name: Check worker and frontend syntax
         run: |
           node --input-type=module --check < backend/worker.js
+          node --check backend/execution-diagnostics.mjs
           node --check backend/nova-coding-agent.mjs
           node --check backend/nova-agent-api.mjs
           node --check backend/nova-persistent-workspace-adapters.mjs
@@ -94,6 +103,7 @@ jobs:
       - name: Run universal creation and agent orchestration tests
         run: |
           node --test \
+            backend/execution-diagnostics.test.mjs \
             backend/nova-coding-agent.test.mjs \
             backend/nova-persistent-workspace-adapters.test.mjs \
             backend/nova-agent-api.test.mjs \
@@ -108,6 +118,7 @@ jobs:
             backend/zip-apk-extract.test.mjs \
             backend/universal-creation-pipeline.test.mjs \
             backend/universal-static-project-service.test.mjs \
+            backend/static-project-functionality-quality.test.mjs \
             backend/local-artifact-service.test.mjs \
             backend/distributed-execution-policy.test.mjs \
             backend/distributed-execution-queue.test.mjs \

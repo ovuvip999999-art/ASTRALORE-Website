@@ -1,3 +1,5 @@
+import { normalizeExecutionDiagnostics } from "./execution-diagnostics.mjs";
+
 const MAX_FILES = 5000;
 const MAX_FILE_BYTES = 256 * 1024;
 const MAX_TOTAL_BYTES = 2 * 1024 * 1024;
@@ -172,7 +174,8 @@ export function createNovaPersistentWorkspaceAdapters({
         results: report.results.map(item => ({
           check: item.check,
           ok: item.ok,
-          summary: typeof item.summary === "string" ? item.summary.slice(0, 2000) : ""
+          summary: typeof item.summary === "string" ? item.summary.slice(0, 2000) : "",
+          ...(normalizeExecutionDiagnostics(item.diagnostics) ? { diagnostics: normalizeExecutionDiagnostics(item.diagnostics) } : {})
         }))
       };
     },

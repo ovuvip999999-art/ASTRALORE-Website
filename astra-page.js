@@ -10,6 +10,7 @@
   const welcome = document.getElementById("astraWelcome");
   const suggestions = document.getElementById("astraSuggestions");
   const status = document.getElementById("astraStatus");
+
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
 
@@ -167,7 +168,15 @@
     const data = await response.json().catch(() => ({}));
     if (!response.ok || data.ok !== true || data.mode !== "static-source-only" ||
         !Array.isArray(data.artifact?.files) || !data.artifact.files.length) {
-      throw new Error(data.error || "ASTRA could not generate the website files.");
+      const failure = new Error(data.error || "ASTRA could not generate the website files.");
+      // Preserve the server-side trace so the chat's diagnostic action can inspect
+      // the actual failed stages instead of receiving only a flattened message.
+      failure.code = String(data.errorCode || data.code || "STATIC_PROJECT_GENERATION_FAILED");
+      failure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+      failure.diagnosticReport = data.diagnosticReport || null;
+      failure.responseStatus = response.status;
+      failure.requestContext = { target: "web", request: String(message || "").slice(0, 4000) };
+      throw failure;
     }
     onStage?.("Generating and validating HTML, CSS and JavaScript", "completed");
     return {
@@ -296,7 +305,7 @@
       link.href = url;
       link.download = "astra-node-project-build.zip";
       link.textContent = "Download verified build artifact";
-      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700";
+      link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700";
       link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(url), 30000), { once: true });
       statusLine.appendChild(link);
       const checksum = document.createElement("small");
@@ -365,7 +374,7 @@
     if (!bubble || !data?.projectArtifact || !Array.isArray(data.projectArtifact.files)) return;
         const content = bubble.querySelector(".astra-message-content") || bubble;
         const section = document.createElement("section");
-        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(130,110,190,.55);border-radius:12px";
+        section.style.cssText = "margin-top:14px;padding:12px;border:1px solid rgba(59,130,246,.48);border-radius:12px";
         const heading = document.createElement("strong");
         if (data.projectArtifact.outputMode === "preview" || data.projectArtifact.outputMode === "both") {
           heading.textContent = "LIVE PROJECT PREVIEW";
@@ -378,7 +387,7 @@
           preview.title = "ASTRA interactive project preview";
           preview.setAttribute("sandbox", "allow-scripts allow-forms");
           preview.setAttribute("loading", "lazy");
-          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(130,110,190,.4);border-radius:10px;background:#fff";
+          preview.style.cssText = "display:block;width:100%;height:440px;border:1px solid rgba(59,130,246,.38);border-radius:10px;background:#fff";
           preview.srcdoc = buildAstraProjectPreviewDocument(data.projectArtifact.files);
           const previewStatus = document.createElement("p");
           previewStatus.setAttribute("role", "status");
@@ -422,7 +431,7 @@
         }
         if (data.projectPlan && typeof data.projectPlan === "object") {
           const plan = document.createElement("div");
-          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(130,110,190,.08);font-size:13px";
+          plan.style.cssText = "margin:10px 0;padding:10px;border-radius:8px;background:rgba(37,99,235,.08);font-size:13px";
           const planTitle = document.createElement("strong");
           planTitle.textContent = "UNDERSTANDING & ARCHITECTURE";
           plan.appendChild(planTitle);
@@ -452,7 +461,7 @@
         const zipButton = document.createElement("button");
         zipButton.type = "button";
         zipButton.textContent = "Download complete project (.zip)";
-        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+        zipButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
         zipButton.addEventListener("click", () => {
           const archive = createAstraProjectZip(data.projectArtifact.files);
           const archiveUrl = URL.createObjectURL(archive);
@@ -473,7 +482,7 @@
           link.href = fileUrl;
           link.download = String(file.path || "astra-file.txt").split("/").pop();
           link.textContent = String(file.path || "Generated file");
-          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.style.cssText = "color:var(--astra-accent,#60a5fa);text-decoration:underline";
           link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(fileUrl), 30000), { once: true });
           item.appendChild(link);
           fileList.appendChild(item);
@@ -487,7 +496,7 @@
           const buildButton = document.createElement("button");
           buildButton.type = "button";
           buildButton.textContent = "Approve build + one repair attempt";
-          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:var(--astra-accent,#2563eb);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
           buildButton.addEventListener("click", async () => {
@@ -602,7 +611,7 @@
                   apkLink.href = apkUrl;
                   apkLink.download = "ASTRA-Android-App.apk";
                   apkLink.textContent = "Download verified APK (" + (apkBlob.size / 1024 / 1024).toFixed(2) + " MB)";
-                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+                  apkLink.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700;text-decoration:underline";
                   apkLink.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(apkUrl), 60000), { once: true });
                   buildStatus.appendChild(apkLink);
                   const checksumLine = document.createElement("small");
@@ -652,7 +661,7 @@
           const savedApkButton = document.createElement("button");
           savedApkButton.type = "button";
           savedApkButton.textContent = "Download verified APK";
-          savedApkButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+          savedApkButton.style.cssText = "display:block;margin:10px 0;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
           savedApkButton.addEventListener("click", async () => {
             savedApkButton.disabled = true;
             savedApkButton.textContent = "Preparing verified APK…";
@@ -703,7 +712,7 @@
           link.href = objectUrl;
           link.download = file.path.split("/").join("__") || "project-file.txt";
           link.textContent = "Download " + file.path;
-          link.style.cssText = "color:var(--astra-accent,#b9a2ff);text-decoration:underline";
+          link.style.cssText = "color:var(--astra-accent,#60a5fa);text-decoration:underline";
           link.addEventListener("click", () => setTimeout(() => URL.revokeObjectURL(objectUrl), 30000), { once: true });
           row.appendChild(link);
           section.appendChild(row);
@@ -733,7 +742,7 @@
           buildButton.type = "button";
           buildButton.textContent = "Approve isolated build";
           if (lastExecution) buildButton.textContent = "Resume isolated " + lastExecution.taskType + " tracking";
-          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:var(--astra-accent,#8b75d7);color:white;cursor:pointer";
+          buildButton.style.cssText = "display:block;margin:10px 0;padding:10px 14px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:var(--astra-accent,#2563eb);color:white;cursor:pointer";
           const buildStatus = document.createElement("p");
           buildStatus.style.cssText = "font-size:13px;white-space:pre-wrap";
           const api = API_URL.replace(/\/+$/, "");
@@ -747,7 +756,7 @@
             link.href = url.href;
             link.download = "astra-node-project-" + taskType + ".zip";
             link.textContent = "Download verified " + taskType + " output (.zip)";
-            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#b9a2ff);font-weight:700;text-decoration:underline";
+            link.style.cssText = "display:block;margin-top:10px;color:var(--astra-accent,#60a5fa);font-weight:700;text-decoration:underline";
             link.rel = "noopener noreferrer";
             buildStatus.appendChild(link);
             const checksum = job?.result?.output?.sha256;
@@ -817,7 +826,7 @@
                     const testButton = document.createElement("button");
                     testButton.type = "button";
                     testButton.textContent = "Run isolated tests";
-                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#b9a2ff);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
+                    testButton.style.cssText = "display:block;margin-top:12px;padding:9px 12px;border:1px solid var(--astra-accent,#60a5fa);border-radius:8px;background:transparent;color:inherit;cursor:pointer";
                     testButton.addEventListener("click", () => submitAndTrack("test", token, testButton));
                     buildStatus.appendChild(testButton);
                   }
@@ -993,43 +1002,352 @@
   let cloudConversation = null;
   let cloudReady = false;
   let cloudInitPromise = null;
+  let cloudOwnerId = null;
   let busy = false;
   let activeRequestController = null;
   let queuedVoiceTranscript = "";
   let activeAttachment = null;
   let currentDocument = null;
   let signedIn = document.body.dataset.authenticated === "true";
-  let agentMode = "astra";
+  const novaCapacityStatus = document.getElementById("novaCapacityStatus");
+  const novaCapacityStorageKey = "astralore.nova.provider-capacity-reset.v1";
+  let novaCapacityResetAt = 0;
+  let novaCapacityTicker = null;
+  let novaCapacityRefreshInFlight = false;
+  let novaCapacityRefreshQueued = false;
+  const novaStarsRemaining = document.getElementById("novaStarsRemaining");
+  const novaStarsAllowance = document.getElementById("novaStarsAllowance");
+  const novaStarsPlan = document.getElementById("novaStarsPlan");
+  const novaStarsCooldown = document.getElementById("novaStarsCooldown");
+  const novaStarsReset = document.getElementById("novaStarsReset");
+  const novaStarsNotice = document.getElementById("novaStarsNotice");
+  const novaStarsMeterFill = document.getElementById("novaStarsMeterFill");
+  const novaStarsRefresh = document.getElementById("novaStarsRefresh");
+  const novaAccountStatusBanner = document.getElementById("novaAccountStatus");
+  let novaAccountResetAt = 0;
+  let novaAccountStatus = null;
+  let novaAccountTicker = null;
+  let novaAccountRefreshInFlight = false;
+
+
+  function formatNovaResetDate(value) {
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? "Not scheduled" : date.toLocaleString([], { dateStyle: "medium", timeStyle: "short" });
+  }
+
+  function syncNovaAccountLock() {
+    const active = novaAccountResetAt > Date.now();
+    if (novaStarsCooldown) novaStarsCooldown.textContent = active
+      ? "Resets in " + formatNovaCapacityCountdown(novaAccountResetAt - Date.now())
+      : "Available";
+    if (active) {
+      form?.classList.add("nova-account-locked");
+      if (novaAccountStatusBanner) {
+        novaAccountStatusBanner.hidden = false;
+        novaAccountStatusBanner.textContent = "NOVA ACCOUNT LIMIT · YOUR STARS HAVE RUN OUT · RESET IN " +
+          formatNovaCapacityCountdown(novaAccountResetAt - Date.now());
+      }
+      if (!busy) {
+        if (input) input.disabled = true;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = true;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = true;
+      }
+      return true;
+    }
+    form?.classList.remove("nova-account-locked");
+    if (novaAccountStatusBanner) novaAccountStatusBanner.hidden = true;
+    if (novaCapacityResetAt <= Date.now()) {
+      if (!busy) {
+        if (input) input.disabled = false;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = false;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = false;
+      }
+    }
+    return false;
+  }
+
+  function renderNovaStarsStatus(status) {
+    if (!status) return;
+    novaAccountStatus = status;
+    const limit = Number(status.starLimit ?? 0);
+    const remaining = Math.max(0, Number(status.remainingStars ?? 0));
+    const used = Math.max(0, limit - remaining);
+    const plan = String(status.plan || "free").toLowerCase();
+    const resetAt = status.resetAt ? new Date(status.resetAt).getTime() : 0;
+    novaAccountResetAt = status.cooldownActive && Number.isFinite(resetAt) ? resetAt : 0;
+    if (novaStarsRemaining) novaStarsRemaining.textContent = remaining.toLocaleString();
+    if (novaStarsAllowance) novaStarsAllowance.textContent = "of " + limit.toLocaleString() + " Stars";
+    if (novaStarsPlan) novaStarsPlan.textContent = plan === "paid" ? "Paid" : "Free";
+    if (novaStarsReset) novaStarsReset.textContent = novaAccountResetAt > Date.now() ? formatNovaResetDate(novaAccountResetAt) : "Not scheduled";
+    if (novaStarsMeterFill) novaStarsMeterFill.style.width = (limit > 0 ? Math.min(100, (used / limit) * 100) : 0) + "%";
+    if (novaStarsNotice) novaStarsNotice.textContent = novaAccountResetAt > Date.now()
+      ? "Your allowance is exhausted. Nova will be available again when this account's cooldown ends."
+      : "Stars are account-specific. Shared Nova provider availability is tracked separately.";
+    syncNovaAccountLock();
+    if (novaAccountTicker) clearInterval(novaAccountTicker);
+    if (novaAccountResetAt > Date.now()) {
+      novaAccountTicker = setInterval(() => {
+        if (!syncNovaAccountLock()) {
+          clearInterval(novaAccountTicker);
+          novaAccountTicker = null;
+          refreshNovaStarsStatus();
+        }
+        if (novaStarsReset && novaAccountResetAt > Date.now()) {
+          novaStarsReset.textContent = formatNovaResetDate(novaAccountResetAt);
+        }
+      }, 1000);
+    }
+  }
+
+  async function refreshNovaStarsStatus() {
+    if (!API_URL || novaAccountRefreshInFlight) return;
+    const auth = window.ASTRASupabase?.auth;
+    if (!auth) return;
+    novaAccountRefreshInFlight = true;
+    if (novaStarsNotice) novaStarsNotice.textContent = "Loading your Stars balance…";
+    try {
+      const session = await auth.getSession();
+      const token = session?.data?.session?.access_token;
+      if (!token) {
+        if (novaStarsRemaining) novaStarsRemaining.textContent = "—";
+        if (novaStarsAllowance) novaStarsAllowance.textContent = "Sign in to view your allowance.";
+        if (novaStarsPlan) novaStarsPlan.textContent = "—";
+        if (novaStarsReset) novaStarsReset.textContent = "—";
+        if (novaStarsNotice) novaStarsNotice.textContent = "Your Stars balance is private to your signed-in account.";
+        novaAccountResetAt = 0;
+        syncNovaAccountLock();
+        return;
+      }
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/credits", {
+        headers: { Authorization: "Bearer " + token, Accept: "application/json" },
+        cache: "no-store"
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || !payload?.credits) throw new Error(payload.error || "Stars balance is temporarily unavailable.");
+      renderNovaStarsStatus(payload.credits);
+    } catch (error) {
+      if (novaStarsNotice) novaStarsNotice.textContent = error.message || "Stars balance is temporarily unavailable.";
+    } finally {
+      novaAccountRefreshInFlight = false;
+    }
+  }
+
+  function nextEstimatedNovaResetAt(now = Date.now()) {
+    const reset = new Date(now);
+    reset.setUTCHours(24, 0, 0, 0);
+    return reset.getTime();
+  }
+
+  function formatNovaCapacityCountdown(milliseconds) {
+    const total = Math.max(0, Math.ceil(milliseconds / 1000));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    const seconds = total % 60;
+    return [hours, minutes, seconds].map(value => String(value).padStart(2, "0")).join(":");
+  }
+
+  function renderNovaCapacityLock() {
+    const remaining = novaCapacityResetAt - Date.now();
+    const locked = novaCapacityResetAt > 0 && remaining > 0;
+    if (!locked) {
+      novaCapacityResetAt = 0;
+      try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
+      if (novaCapacityStatus) novaCapacityStatus.hidden = true;
+      form?.classList.remove("nova-capacity-locked");
+      if (novaAccountResetAt > Date.now()) { syncNovaAccountLock(); return false; }
+      if (!busy) {
+        if (input) input.disabled = false;
+        const submit = form?.querySelector("button[type='submit']");
+        if (submit) submit.disabled = false;
+        const attach = document.getElementById("astraAttachButton");
+        if (attach) attach.disabled = false;
+      }
+      return false;
+    }
+    if (novaCapacityStatus) {
+      novaCapacityStatus.hidden = false;
+      novaCapacityStatus.textContent =
+        "NOVA AI · SHARED DAILY USAGE LIMIT REACHED · ESTIMATED RESET IN " +
+        formatNovaCapacityCountdown(remaining) + " UTC · TEXT INPUT PAUSED UNTIL RESET";
+    }
+    form?.classList.add("nova-capacity-locked");
+    if (!busy) {
+      if (input) input.disabled = true;
+      const submit = form?.querySelector("button[type='submit']");
+      if (submit) submit.disabled = true;
+      const attach = document.getElementById("astraAttachButton");
+      if (attach) attach.disabled = true;
+    }
+    return true;
+  }
+
+  function activateNovaCapacityLock(capacity = {}) {
+    const suppliedReset = Number(capacity?.resetAt);
+    novaCapacityResetAt = Number.isFinite(suppliedReset) && suppliedReset > Date.now()
+      ? suppliedReset
+      : nextEstimatedNovaResetAt();
+    try { localStorage.setItem(novaCapacityStorageKey, String(novaCapacityResetAt)); } catch {}
+    renderNovaCapacityLock();
+    if (!novaCapacityTicker) {
+      novaCapacityTicker = setInterval(() => {
+        if (!renderNovaCapacityLock()) {
+          clearInterval(novaCapacityTicker);
+          novaCapacityTicker = null;
+          refreshNovaProviderCapacity();
+        }
+      }, 1000);
+    }
+  }
+
+  function clearNovaCapacityLock() {
+    novaCapacityResetAt = 0;
+    try { localStorage.removeItem(novaCapacityStorageKey); } catch {}
+    renderNovaCapacityLock();
+    if (novaCapacityTicker) {
+      clearInterval(novaCapacityTicker);
+      novaCapacityTicker = null;
+    }
+  }
+
+  async function refreshNovaProviderCapacity() {
+    if (!API_URL) return;
+    if (novaCapacityRefreshInFlight) { novaCapacityRefreshQueued = true; return; }
+    novaCapacityRefreshInFlight = true;
+    try {
+      // This endpoint exposes only shared provider availability, not account data.
+      // Fetch it independently of Supabase so the countdown appears during auth boot.
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/provider-capacity", {
+        cache: "no-store"
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data?.capacity) return;
+      if (data.capacity.available === false) {
+        activateNovaCapacityLock(data.capacity);
+      } else if (data.capacity.supported === true) {
+        clearNovaCapacityLock();
+      }
+    } catch (error) {
+      console.warn("Nova provider-capacity status is temporarily unavailable.", error);
+    } finally {
+      novaCapacityRefreshInFlight = false;
+      if (novaCapacityRefreshQueued) {
+        novaCapacityRefreshQueued = false;
+        refreshNovaProviderCapacity();
+      }
+    }
+  }
+
+  try {
+    const savedReset = Number(localStorage.getItem(novaCapacityStorageKey) || 0);
+    if (savedReset > Date.now()) activateNovaCapacityLock({ resetAt: savedReset });
+    else localStorage.removeItem(novaCapacityStorageKey);
+  } catch {}
+  // Subscribe directly to Supabase as well as the page-level auth events. The
+  // auth bootstrap script can emit its one-time "astra-auth-ready" event before
+  // this large page script has finished loading, so this subscription guarantees
+  // an INITIAL_SESSION callback even when that custom event was missed.
+  try {
+    window.ASTRASupabase?.auth?.onAuthStateChange((_event, session) => {
+      if (session?.access_token) refreshNovaProviderCapacity();
+    });
+  } catch (error) {
+    console.warn("Nova provider-capacity auth subscription is unavailable.", error);
+  }
+  refreshNovaProviderCapacity();
+  refreshNovaStarsStatus();
+  novaStarsRefresh?.addEventListener("click", refreshNovaStarsStatus);
+  document.querySelectorAll('[data-settings-target="stars"]').forEach(button => button.addEventListener("click", refreshNovaStarsStatus));
+  setInterval(refreshNovaProviderCapacity, 60000);
+  setInterval(refreshNovaStarsStatus, 60000);
+  try {
+    window.ASTRASupabase?.auth?.onAuthStateChange?.((_event, session) => {
+      if (session?.access_token) refreshNovaStarsStatus();
+      else {
+        novaAccountResetAt = 0;
+        novaAccountStatus = null;
+        if (novaStarsRemaining) novaStarsRemaining.textContent = "—";
+        if (novaStarsAllowance) novaStarsAllowance.textContent = "Sign in to view your allowance.";
+        if (novaStarsPlan) novaStarsPlan.textContent = "—";
+        if (novaStarsReset) novaStarsReset.textContent = "—";
+        if (novaStarsNotice) novaStarsNotice.textContent = "Your Stars balance is private to your signed-in account.";
+        syncNovaAccountLock();
+      }
+    });
+  } catch (error) { console.warn("Nova Stars auth listener unavailable.", error); }
+  // Nova is the single assistant and owns every conversation turn.
+  // ASTRA's existing account, storage and service infrastructure remains intact.
+  let agentMode = "nova";
   let novaWorkspaceId = null;
   let novaWorkspaceOwnerId = null;
-  const agentModeToggle = document.getElementById("astraAgentModeToggle");
-  function setAgentMode(mode) {
-    agentMode = mode === "nova" ? "nova" : "astra";
-    if (agentModeToggle) {
-      agentModeToggle.textContent = agentMode === "nova" ? "NOVA · CODING AGENT" : "ASTRA · GENERAL AGENT";
-      agentModeToggle.setAttribute("aria-pressed", agentMode === "nova" ? "true" : "false");
-    }
-    if (input) input.placeholder = agentMode === "nova"
-      ? "Describe the software task Nova should build, edit or debug…"
-      : "Message ASTRA...";
-    if (status && !busy) status.textContent = agentMode === "nova" ? "NOVA CODING MODE · PREVIEW" : "ASTRA GENERAL MODE";
+  function setAgentMode() {
+    agentMode = "nova";
+    if (input) input.placeholder = "Message Nova or describe a coding task…";
+    if (status && !busy) status.textContent = signedIn ? "NOVA · PREVIEW" : "NOVA · SIGN IN REQUIRED";
   }
-  if (agentModeToggle) agentModeToggle.addEventListener("click", () => {
-    if (busy) return;
-    setAgentMode(agentMode === "nova" ? "astra" : "nova");
-  });
-  async function askNova(task, onStage) {
+  setAgentMode();
+  function isNovaWorkspaceTask(message) {
+    const value = String(message || "").trim();
+    if (!value) return false;
+    const softwareTarget = /\b(code|codebase|repo|repository|workspace|project|website|web page|landing page|static site|dashboard|admin panel|management system|portal|web app|application|app|program|script|function|component|bug|stack trace|package\.json|javascript|typescript|python|html|css|sql|api|database|react|node\.js)\b/i.test(value);
+    const changeIntent = /\b(build|create|implement|edit|modify|change|update|fix|debug|repair|refactor|add|remove|delete|replace|migrate|upgrade|scaffold|run|execute|compile|test)\b/i.test(value);
+    const explicitProjectBuild = /\b(build|create|scaffold|generate)\b.{0,45}\b(website|web app|application|app|project|repository|codebase)\b/i.test(value);
+    return (softwareTarget && changeIntent) || explicitProjectBuild;
+  }
+
+  // Standalone HTML source files do not need a repository build runner.
+  // Generate and validate their source through the static-project lane instead.
+  function isStandaloneHtmlFileRequest(message) {
+    const value = String(message || "").trim();
+    const asksToCreate = /\b(?:create|make|generate|write|build)\b/i.test(value);
+    const asksForHtmlFile = /\b(?:html|htm)\s+(?:file|page|document)\b/i.test(value) ||
+      /\b(?:file|page|document)\s+(?:in|using|with)\s+html\b/i.test(value);
+    const repositoryTask = /\b(?:repository|repo|codebase|workspace|pull request|branch)\b/i.test(value);
+    return asksToCreate && asksForHtmlFile && !repositoryTask;
+  }
+
+  // The selected agent owns the complete conversation turn. Do not silently
+  // route greetings, questions, or coding tasks back to ASTRA when Nova is selected.
+  async function askNova(task, onStage, options = {}) {
+    if (window.ASTRAWebLLM?.isEnabled?.()) {
+      throw new Error("Nova Browser AI currently provides local text chat only. It cannot yet inspect or modify repositories or run project checks. Turn off Browser AI to use the hosted Nova route when inference is configured.");
+    }
     const sessionResult = await window.ASTRASupabase?.auth?.getSession?.();
     const token = sessionResult?.data?.session?.access_token;
-    if (!token) throw new Error("Sign in to use Nova's coding workspace.");
+    if (!token) throw new Error("Sign in to use Nova.");
     const userResult = await window.ASTRASupabase.auth.getUser();
     const userId = userResult?.data?.user?.id;
-    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova coding tasks are limited to 8,000 characters.");
+    if (typeof task !== "string" || task.length > 8000) throw new Error("Nova requests are limited to 8,000 characters.");
     if (!userId) throw new Error("Your ASTRA account could not be verified.");
+    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
+    if (options.mode === "chat") {
+      onStage?.("Nova conversational mode · no project execution required", "active");
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/chat", {
+        method: "POST",
+        headers,
+        body: JSON.stringify({
+          message: task,
+          history: Array.isArray(options.history) ? options.history.slice(-12) : []
+        }),
+        signal: activeRequestController?.signal
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const failure = new Error(data.error || "Nova conversation failed.");
+        failure.code = data.code || "";
+        failure.capacity = data.capacity || null;
+        failure.responseStatus = response.status;
+        throw failure;
+      }
+      onStage?.("Nova response received", "completed");
+      return data;
+    }
     if (novaWorkspaceOwnerId !== userId) { novaWorkspaceId = null; novaWorkspaceOwnerId = userId; }
     const storageKey = "astralore.nova.workspace.v1." + userId;
     try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
-    const headers = { "Content-Type": "application/json", "Authorization": "Bearer " + token };
     if (!novaWorkspaceId) {
       onStage?.("Creating your private Nova workspace", "active");
       const created = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
@@ -1043,27 +1361,119 @@
     }
     onStage?.("Inspecting repository workspace and planning the change", "active");
     const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/run", {
-      method: "POST", headers,
+      method: "POST",
+      headers: { ...headers, "Accept": "text/event-stream" },
       body: JSON.stringify({ task, workspaceId: novaWorkspaceId }),
       signal: activeRequestController?.signal
     });
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || "Nova coding request failed.");
-    for (const item of Array.isArray(data.trace) ? data.trace : []) {
+    if (!response.ok) {
+      const failure = await response.json().catch(() => ({}));
+      const error = new Error(failure.error || "Nova coding request failed.");
+      error.code = failure.code || "";
+      error.capacity = failure.capacity || null;
+      error.responseStatus = response.status;
+      throw error;
+    }
+    let data = null;
+    if (response.headers.get("content-type")?.includes("text/event-stream") && response.body?.getReader) {
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = "";
       const labels = {
-        inspect: "Inspecting project files",
-        plan: "Planning the engineering task",
+        inspect: "Inspecting repository files and project structure",
+        plan: "Planning the engineering work",
         checkpoint: "Creating a rollback checkpoint",
-        edit: "Applying multi-file changes",
+        edit: "Applying multi-file code changes",
         verify: "Running isolated build and test checks",
-        diagnose: "Diagnosing verification failures",
+        diagnose: "Analyzing failures and preparing a repair",
         rollback: "Restoring the last safe checkpoint"
       };
-      onStage?.(labels[item.stage] || "Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+      const handleFrame = frame => {
+        const lines = frame.split("\n");
+        const eventName = lines.find(line => line.startsWith("event:"))?.slice(6).trim();
+        const dataLine = lines.find(line => line.startsWith("data:"));
+        if (!dataLine) return;
+        let payload;
+        try { payload = JSON.parse(dataLine.slice(5).trim()); } catch { return; }
+        if (eventName === "activity") {
+          const label = labels[payload.stage] || "Nova · " + String(payload.stage || "working");
+          onStage?.(label, payload.ok ? "completed" : "active");
+          if (payload.stage === "plan" && Array.isArray(payload.steps)) {
+            payload.steps.slice(0, 20).forEach((step, index) => {
+              onStage?.("Plan " + (index + 1) + ": " + String(step.title || "Engineering step"), "active");
+            });
+          }
+          if (payload.stage === "edit" && Array.isArray(payload.files)) {
+            payload.files.slice(0, 20).forEach(path => onStage?.("Updating " + String(path).slice(0, 160), "completed"));
+          }
+          if (payload.stage === "verify" && Array.isArray(payload.checks)) {
+            payload.checks.forEach(check => onStage?.(
+              String(check.check || "Check") + (check.ok ? " passed" : " failed"),
+              check.ok ? "completed" : "failed"
+            ));
+          }
+        } else if (eventName === "result") {
+          data = payload;
+        } else if (eventName === "error") {
+          const failure = new Error(payload.error || "Nova coding task failed.");
+          failure.code = payload.code || "";
+          failure.capacity = payload.capacity || null;
+          throw failure;
+        }
+      };
+      while (true) {
+        const { value, done } = await reader.read();
+        buffer += decoder.decode(value || new Uint8Array(), { stream: !done });
+        let boundary;
+        while ((boundary = buffer.indexOf("\n\n")) >= 0) {
+          const frame = buffer.slice(0, boundary);
+          buffer = buffer.slice(boundary + 2);
+          handleFrame(frame);
+        }
+        if (done) break;
+      }
+    } else {
+      data = await response.json().catch(() => ({}));
+      for (const item of Array.isArray(data.trace) ? data.trace : []) {
+        onStage?.("Nova · " + String(item.stage), item.ok ? "completed" : "failed");
+      }
     }
+    if (!data) throw new Error("Nova's live work stream ended before a final result arrived.");
     onStage?.(data.ok ? "Verified project changes are ready" : "Nova could not verify the project", data.ok ? "completed" : "failed");
     return data;
   }
+  async function initializeNovaWorkspaceForUser(user) {
+    const userId = user?.id;
+    if (!userId || !API_URL || !window.ASTRASupabase) return null;
+    if (novaWorkspaceOwnerId !== userId) {
+      novaWorkspaceId = null;
+      novaWorkspaceOwnerId = userId;
+    }
+    const storageKey = "astralore.nova.workspace.v1." + userId;
+    try { novaWorkspaceId = novaWorkspaceId || localStorage.getItem(storageKey); } catch {}
+    if (novaWorkspaceId) return novaWorkspaceId;
+    try {
+      const sessionResult = await window.ASTRASupabase.auth.getSession();
+      const token = sessionResult?.data?.session?.access_token;
+      if (!token) return null;
+      const response = await fetch(API_URL.replace(/\/+$/, "") + "/agent/nova/workspaces", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + token },
+        body: JSON.stringify({ name: "Nova coding workspace" })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || !data.workspace?.workspaceId) {
+        throw new Error(data.error || "Nova workspace could not be connected.");
+      }
+      novaWorkspaceId = data.workspace.workspaceId;
+      try { localStorage.setItem(storageKey, novaWorkspaceId); } catch {}
+      return novaWorkspaceId;
+    } catch (error) {
+      console.warn("Nova workspace auto-connect is unavailable; it will retry on the first coding task.", error);
+      return null;
+    }
+  }
+
   async function initializeCloudArchive() {
     if (!window.ASTRACloud || !window.ASTRASupabase) return;
     if (cloudInitPromise) return cloudInitPromise;
@@ -1071,8 +1481,24 @@
       try {
         const user = await window.ASTRACloud.requireUser();
         signedIn = true;
+        if (cloudReady && cloudOwnerId === user.id) {
+          // Supabase emits auth-changed for token refreshes too. Refresh only the
+          // archive list; never clear or replace the conversation currently open.
+          await refreshCloudArchive();
+          return;
+        }
+        if (cloudOwnerId && cloudOwnerId !== user.id) {
+          cloudReady = false;
+          cloudConversation = null;
+          history = [];
+          chat.querySelectorAll(".astra-message").forEach(message => message.remove());
+          if (welcome) welcome.hidden = false;
+        }
+        const preferredConversationId = cloudOwnerId === user.id ? cloudConversation?.id : null;
+        cloudOwnerId = user.id;
         const conversations = await window.ASTRACloud.listConversations();
-        cloudConversation = conversations[0] || await window.ASTRACloud.createConversation("New conversation");
+        cloudConversation = conversations.find(item => item.id === preferredConversationId) ||
+          conversations[0] || await window.ASTRACloud.createConversation("New conversation");
         history = await window.ASTRACloud.loadMessages(cloudConversation.id);
         cloudReady = true;
         chat.querySelectorAll(".astra-message").forEach(message => message.remove());
@@ -1509,7 +1935,7 @@
       svg.appendChild(node);
       return node;
     };
-    const palette = ["#6d5ce8", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
+    const palette = ["#3987c9", "#16a085", "#e09f3e", "#d65a83", "#3987c9", "#8a9b0f"];
     add("text", { x: 28, y: 30, fill: "currentColor", "font-size": 19, "font-weight": 700 }, chart.title || "Data visualization");
     const legendY = normalizedType === "pie" ? 350 : 392;
     if (normalizedType === "pie") {
@@ -1604,7 +2030,7 @@
     }
     const wrapper = document.createElement("section");
     wrapper.className = "astra-data-chart";
-    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(130,110,190,.38);border-radius:14px;background:rgba(130,110,190,.045);color:inherit;overflow:hidden";
+    wrapper.style.cssText = "margin:14px 0;padding:14px;border:1px solid rgba(59,130,246,.34);border-radius:14px;background:rgba(37,99,235,.045);color:inherit;overflow:hidden";
     wrapper.setAttribute("role", "group");
     wrapper.setAttribute("aria-label", String(chart.title || "Data visualization"));
     wrapper.appendChild(svg);
@@ -2104,6 +2530,7 @@
 
     const content = document.createElement("div");
     content.className = "astra-message-content";
+    let pdfExportButton = null;
 
     if (who === "bot") {
       renderAnswer(content, text, researchSources);
@@ -2164,7 +2591,8 @@
           content.appendChild(image);
         }
       }
-      const exportButton = document.createElement("button");
+      pdfExportButton = document.createElement("button");
+      const exportButton = pdfExportButton;
       exportButton.type = "button";
       exportButton.className = "astra-message-export";
       exportButton.textContent = "DOWNLOAD AS PDF";
@@ -2214,7 +2642,6 @@
           exportButton.disabled = false;
         }
       });
-      content.appendChild(exportButton);
     } else {
       const archivedAttachment = parseArchivedAttachment(text);
       const visibleText = archivedAttachment
@@ -2328,6 +2755,13 @@
       const menu = document.createElement("div");
       menu.className = "astra-message-action-menu";
       menu.hidden = true;
+      if (pdfExportButton) {
+        pdfExportButton.classList.add("astra-message-action", "astra-message-action-export-pdf");
+        pdfExportButton.dataset.astraAction = "export-pdf";
+        pdfExportButton.setAttribute("aria-label", "Download ASTRA response as PDF");
+        pdfExportButton.textContent = "Download as PDF";
+        menu.appendChild(pdfExportButton);
+      }
       [["copy","Copy"],["regenerate","Regenerate"],["helpful","Helpful"],["not-helpful","Not helpful"],["logs","Logs"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -2350,7 +2784,7 @@
     }
     if (who === "user" && Number.isInteger(messageIndex)) {
       const actions = document.createElement("div");
-      actions.className = "astra-message-actions";
+      actions.className = "astra-message-actions astra-message-user-actions";
       [["edit","Edit"],["delete","Delete"],["share","Share"]].forEach(([action,labelText]) => {
         const button = document.createElement("button");
         button.type = "button";
@@ -2360,9 +2794,13 @@
         button.textContent = labelText;
         actions.appendChild(button);
       });
-      bubble.appendChild(actions);
+      // Keep message controls outside the coloured user bubble so they
+      // never overlap or visually merge with the user's text.
+      chat.appendChild(bubble);
+      chat.appendChild(actions);
+    } else {
+      chat.appendChild(bubble);
     }
-    chat.appendChild(bubble);
     chat.scrollTop = chat.scrollHeight;
 
     return bubble;
@@ -2407,7 +2845,29 @@
 
   async function askAstra(question, attachment = null, onToken = null, onActivity = null, signal = null, onProgress = null) {
     if (!signedIn) throw new Error("Sign in to use ASTRA.");
-    if (!API_URL) throw new Error("ASTRA's live connection is not configured.");
+    const browserInferenceEnabled = window.ASTRAWebLLM?.isEnabled?.() === true;
+    if (!browserInferenceEnabled && !API_URL) throw new Error("ASTRA's live connection is not configured.");
+
+    // Explicitly enabled WebLLM mode keeps model inference on the visitor's device.
+    // Attachments are not silently forwarded to the hosted API in local mode.
+    if (browserInferenceEnabled) {
+      if (attachment) throw new Error("Nova Browser AI currently supports text-only conversations. Turn off Browser AI in Settings before sending an attachment to ASTRA's connected services.");
+      if (!window.ASTRAWebLLM.isAvailable?.()) throw new Error("No usable WebGPU adapter is available. Browser AI is off; continue using the connected ASTRA chat.");
+      if (status) status.textContent = "NOVA · LOCAL BROWSER MODEL";
+      const localResult = await window.ASTRAWebLLM.chat({
+        question,
+        history: history.slice(-13, -1),
+        onToken,
+        signal
+      });
+      if (status) status.textContent = "NOVA · ON-DEVICE · " + String(localResult.model || "WEBLLM").slice(0, 48);
+      return {
+        reply: localResult.reply,
+        provider: localResult.provider,
+        model: localResult.model,
+        localInference: true
+      };
+    }
 
     const sessionResult = window.ASTRASupabase ? await window.ASTRASupabase.auth.getSession() : { data: { session: null } };
     const accessToken = sessionResult.data?.session?.access_token;
@@ -3468,16 +3928,16 @@
   function renderChatActionProposal(bubble,proposal,archiveId=null) {
     if(!bubble||!proposal||!proposal.plan||!Array.isArray(proposal.plan.steps)||!Array.isArray(proposal.steps)||proposal.steps.length<1||proposal.steps.length>5)return;
     const content=bubble.querySelector(".astra-message-content")||bubble,card=document.createElement("section");
-    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #8065b5;border-radius:14px;background:rgba(35,27,58,.72)";
+    card.className="astra-chat-action-card";card.style.cssText="margin-top:14px;padding:14px;border:1px solid #3b82f6;border-radius:14px;background:rgba(37,99,235,.12)";
     if(archiveId)card.dataset.actionProposalId=archiveId;
     const heading=document.createElement("strong");heading.textContent="ASTRA ACTION PLAN · "+proposal.steps.length+" STEP"+(proposal.steps.length===1?"":"S");
-    const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#c9c0dd";
+    const description=document.createElement("p");description.textContent="Review every step and its exact inputs. Nothing changes until you approve this complete plan.";description.style.cssText="font-size:13px;line-height:1.5;color:#bfdbfe";
     card.append(heading,description);
     proposal.steps.forEach((step,index)=>{
-      const section=document.createElement("section");section.style.cssText="margin-top:12px;padding-top:10px;border-top:1px solid #51436f";
+      const section=document.createElement("section");section.style.cssText="margin-top:12px;padding-top:10px;border-top:1px solid #355b88";
       const label=document.createElement("strong");label.textContent=(index+1)+". "+String(step.actionName||step.actionId||"Registered action")+" · "+String(step.appId||"app");
-      const summary=document.createElement("p");summary.textContent=String(step.description||"").slice(0,500);summary.style.cssText="font-size:12px;color:#c9c0dd";
-      const details=document.createElement("pre");details.textContent=JSON.stringify(step.actionInput,null,2);details.style.cssText="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";
+      const summary=document.createElement("p");summary.textContent=String(step.description||"").slice(0,500);summary.style.cssText="font-size:12px;color:#bfdbfe";
+      const details=document.createElement("pre");details.textContent=JSON.stringify(step.actionInput,null,2);details.style.cssText="max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:10px;border-radius:9px;background:#111827;color:#dbeafe;font-size:12px";
       section.append(label,summary,details);card.appendChild(section);
     });
     content.appendChild(card);
@@ -3557,7 +4017,7 @@
         if(contextText){
           const contextBubble=addMessage(contextText,"bot");
           const contextContent=contextBubble?.querySelector(".astra-message-content")||contextBubble;
-          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #51436f;border-radius:9px;background:#090814;color:#e8defe;font-size:12px";contextContent.replaceChildren(pre);}
+          if(contextContent){const pre=document.createElement("pre");pre.textContent=contextText;pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;padding:12px;border:1px solid #355b88;border-radius:9px;background:#111827;color:#dbeafe;font-size:12px";contextContent.replaceChildren(pre);}
           const contextSequence=history.length;
           history.push({role:"assistant",content:contextText});
           let contextPersisted=false;
@@ -3600,6 +4060,10 @@
   }
 
   async function send(text) {
+    if (renderNovaCapacityLock()) {
+      if (status) status.textContent = "NOVA PAUSED · WAIT FOR THE PROVIDER RESET COUNTDOWN";
+      return;
+    }
     if (!signedIn) {
       const accountDialog = document.getElementById("astraAccountDialog");
       if (accountDialog && !accountDialog.open && typeof accountDialog.showModal === "function") accountDialog.showModal();
@@ -3672,13 +4136,19 @@
     }
 
     currentActivityItems = [];
-    const typing = addMessage("Connecting to ASTRA…", "bot");
+    const typing = addMessage("", "bot");
     typing.classList.add("astra-message-loading");
+    const thinkingDots = document.createElement("span");
+    thinkingDots.className = "astra-thinking-dots";
+    thinkingDots.setAttribute("role", "status");
+    thinkingDots.setAttribute("aria-label", "ASTRA is responding");
+    thinkingDots.innerHTML = "<span></span><span></span><span></span>";
+    typing.appendChild(thinkingDots);
     const activityPanel = document.createElement("div");
     activityPanel.className = "astra-activity-panel astra-live-work-panel";
     activityPanel.setAttribute("aria-live", "polite");
     const workHeading = document.createElement("strong");
-    workHeading.textContent = "ASTRA IS WORKING";
+    workHeading.textContent = "NOVA IS WORKING";
     const workList = document.createElement("ol");
     workList.className = "astra-live-work-steps";
     const workRows = new Map();
@@ -3692,19 +4162,27 @@
         const marker = document.createElement("small");
         row.append(name, marker);
         workList.appendChild(row);
-        entry = { row, marker };
+        entry = { row, marker, name };
         workRows.set(id, entry);
+      } else {
+        entry.name.textContent = label;
       }
       entry.row.dataset.state = state;
       entry.marker.textContent = state === "completed" ? "DONE" : state === "failed" ? "FAILED" : "WORKING";
+      if (chat && chat.scrollHeight - chat.scrollTop - chat.clientHeight < 180) {
+        requestAnimationFrame(() => chat.scrollTo({ top: chat.scrollHeight, behavior: "smooth" }));
+      }
       return entry.row;
     };
     addWorkStep("understanding", "Understanding your request", "completed");
     addWorkStep("routing", "Selecting the right ASTRA tools for this task", "active");
     activityPanel.append(workHeading, workList);
+    // Keep progress independent from the transient typing bubble so it paints and
+    // updates throughout the request, even while the assistant bubble is replaced.
+    chat.appendChild(activityPanel);
     const toolActivityList = document.createElement("div");
     toolActivityList.className = "astra-live-work-tools";
-    typing.appendChild(activityPanel);
+    // Tool payload details stay internal; the chat shows real Nova work stages.
     const showActivity = items => {
       currentActivityItems = safeLogItems(items);
       addWorkStep("context", "Checking conversation context and available tools", "completed");
@@ -3840,52 +4318,86 @@
       let data;
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "active");
       let builderHandled = false;
-      if (agentMode === "nova") {
-        if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
+      const useNova = true; // Single-pipeline invariant: never fall back to the retired ASTRA assistant.
+      const standaloneHtmlRequest = isStandaloneHtmlFileRequest(message);
+      if (standaloneHtmlRequest) {
         try {
-          addWorkStep("nova", "Nova coding agent · inspect, plan, edit and verify", "active");
-          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state));
+          addWorkStep("builder", "Preparing your standalone HTML file", "active");
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), "files");
+          addWorkStep("builder", "HTML source generated and structurally validated", "completed");
           builderHandled = true;
-        } catch (novaError) {
-          addWorkStep("nova", "Nova coding task could not complete", "failed");
-          throw novaError;
+        } catch (htmlError) {
+          addWorkStep("builder", "HTML file creation could not complete", "failed");
+          throw htmlError;
         }
-      }
-      if (agentMode !== "nova" && !attachmentForSend && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
+      } else if (!attachmentForSend && !useNova && (isExplicitStaticWebBuildRequest(message) || isInteractiveWebProjectRequest(message))) {
         try {
-          addWorkStep("builder", "Preparing your HTML website project", "active");
-          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
+          addWorkStep("builder", "Preparing your website project", "active");
+          const previewOnly = /\b(?:preview only|only (?:a )?(?:live )?preview|no (?:files|downloads))\b/i.test(message);
+          const outputMode = isInteractiveWebProjectRequest(message) && !previewOnly ? "both" : classifyCreationOutputMode(message);
+          data = await createStaticWebProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), outputMode);
           addWorkStep("builder", "Website files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
           addWorkStep("builder", "Website Builder could not complete this request", "failed");
           throw builderError;
         }
-      }
-      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
+      } else if (!attachmentForSend && isStandaloneLocalArtifactRequest(message) &&
           !isExplicitStaticWebBuildRequest(message) && !isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your downloadable files", "active");
-          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder", label, state), classifyCreationOutputMode(message));
+          data = await createLocalArtifactInChat(message, (label, state) => addWorkStep("builder:" + label, label, state), classifyCreationOutputMode(message));
           addWorkStep("builder", "Files ready for download", "completed");
           builderHandled = true;
         } catch (builderError) {
           addWorkStep("builder", "Local File Creator could not complete this request", "failed");
           throw builderError;
         }
-      }
-      if (agentMode !== "nova" && !builderHandled && !attachmentForSend && isExplicitNodeBuildRequest(message)) {
+      } else if (!attachmentForSend && isExplicitNodeBuildRequest(message)) {
         try {
           addWorkStep("builder", "Preparing your Node.js software project", "active");
-          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder", label, state));
+          data = await createNodeProjectInChat(message, (label, state) => addWorkStep("builder:" + label, label, state));
           addWorkStep("builder", "Project files ready for your review", "completed");
           builderHandled = true;
         } catch (builderError) {
           addWorkStep("builder", "Software Builder could not complete this request", "failed");
           throw builderError;
         }
+      } else if (useNova) {
+        workHeading.textContent = "NOVA IS WORKING";
+        if (attachmentForSend) throw new Error("Nova's first integrated coding lane currently accepts repository and task text; remove the attachment and describe the code change.");
+        try {
+          const workspaceTask = isNovaWorkspaceTask(message);
+          addWorkStep("nova", workspaceTask
+            ? "Nova coding agent · inspect, plan, edit and verify"
+            : "Nova conversation · answer without project execution", "active");
+          data = await askNova(message, (label, state) => addWorkStep("nova:" + label, label, state), {
+            mode: workspaceTask ? "coding" : "chat",
+            history: history.slice(0, -1)
+          });
+          // Nova's coding endpoint can return HTTP 200 with ok:false when the
+          // model cannot verify/complete a task. Convert that application-level
+          // failure into the shared error path so the diagnostic action is shown.
+          const novaResultState = String(data?.status || data?.state || "").toLowerCase();
+          if (data && (data.ok === false || data.success === false ||
+              novaResultState === "failed" || novaResultState === "error")) {
+            const novaFailure = new Error(String(
+              data.error || data.message || data.reply || data.summary ||
+              "Nova could not verify or complete this coding task."
+            ).slice(0, 1200));
+            novaFailure.code = String(data.errorCode || data.code || "NOVA_TASK_UNVERIFIED");
+            novaFailure.diagnosticId = data.diagnosticId || data.diagnosticReport?.diagnosticId || null;
+            novaFailure.diagnosticReport = data.diagnosticReport || data.diagnostics || data.trace || null;
+            novaFailure.responseStatus = Number(data.responseStatus || 200);
+            throw novaFailure;
+          }
+          builderHandled = true;
+        } catch (novaError) {
+          addWorkStep("nova", "Nova coding task could not complete", "failed");
+          throw novaError;
+        }
       }
-      const plannedChatAction=builderHandled || agentMode === "nova" ? null : await requestChatAgentPlan(message);
+      const plannedChatAction=builderHandled || useNova ? null : await requestChatAgentPlan(message);
       addWorkStep("routing", "Routing your task to the right ASTRA capabilities", "completed");
       if (builderHandled) { /* project proposal is already in data */ }
       else if(plannedChatAction?.handled) {
@@ -3969,32 +4481,51 @@
       } else if (!reply) {
         reply = "ASTRA received a generation request, but no job was created.";
       }
-      if (data.documentContextAvailable) {
-        const state = data.documentPersistenceStatus === "SAVED" ? "SAVED" :
-          data.documentPersistenceStatus === "RESTORED" ? "RESTORED" : "AVAILABLE";
-        if (status) status.textContent = "DOCUMENT " + state + " · " + String(data.documentName || "ATTACHED FILE").slice(0, 48);
-      } else if (data.documentPersistenceStatus === "NOT_FOUND") {
-        if (status) status.textContent = "DOCUMENT NOT FOUND · REATTACH FILE";
-      } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
-        if (status) status.textContent = "DOCUMENT NOT LINKED TO CLOUD CHAT";
-      } else if (data.availability?.state === "offline") {
-        if (status) status.textContent = "IMAGE GENERATION OFFLINE";
-      } else if (status) {
-        status.textContent = "ONLINE";
-      }
-      if (status && data.skillDiagnostics) {
-        const diagnostics = data.skillDiagnostics;
-        const skillLabel = diagnostics.status === "loaded"
-          ? "SKILLS LOADED · " + diagnostics.enabledSkillCount + " · " + diagnostics.skillNames.join(", ")
-          : diagnostics.status === "none_enabled"
-            ? "NO ENABLED SKILLS"
-            : "SKILL LOAD ERROR · " + diagnostics.status + (diagnostics.httpStatus ? " · HTTP " + diagnostics.httpStatus : "");
-        status.textContent += " · " + skillLabel;
+      if (status) {
+        const visibleStatus = [];
+        const diagnosticDetails = [];
+        if (data.documentContextAvailable) {
+          const state = data.documentPersistenceStatus === "SAVED" ? "SAVED" :
+            data.documentPersistenceStatus === "RESTORED" ? "RESTORED" : "AVAILABLE";
+          visibleStatus.push("DOCUMENT " + state);
+          diagnosticDetails.push("DOCUMENT " + state + " · " + String(data.documentName || "ATTACHED FILE").slice(0, 120));
+        } else if (data.documentPersistenceStatus === "NOT_FOUND") {
+          visibleStatus.push("DOCUMENT MISSING");
+          diagnosticDetails.push("DOCUMENT NOT FOUND · REATTACH FILE");
+        } else if (data.documentPersistenceStatus === "NO_CONVERSATION_ID") {
+          visibleStatus.push("DOCUMENT UNLINKED");
+          diagnosticDetails.push("DOCUMENT NOT LINKED TO CLOUD CHAT");
+        }
+        if (data.availability?.state === "offline") {
+          visibleStatus.push("GENERATION OFFLINE");
+          diagnosticDetails.push("IMAGE GENERATION OFFLINE");
+        }
+        if (data.skillDiagnostics) {
+          const diagnostics = data.skillDiagnostics;
+          if (diagnostics.status === "loaded") {
+            visibleStatus.push("SKILLS READY · " + diagnostics.enabledSkillCount);
+            diagnosticDetails.push("SKILLS LOADED · " + diagnostics.enabledSkillCount + " · " + diagnostics.skillNames.join(", "));
+          } else if (diagnostics.status === "none_enabled") {
+            visibleStatus.push("NO ENABLED SKILLS");
+            diagnosticDetails.push("NO ENABLED SKILLS");
+          } else {
+            visibleStatus.push("SKILLS UNAVAILABLE");
+            diagnosticDetails.push("SKILL LOAD ERROR · " + diagnostics.status +
+              (diagnostics.httpStatus ? " · HTTP " + diagnostics.httpStatus : ""));
+          }
+        }
+        status.textContent = visibleStatus.length ? visibleStatus.join(" · ") : "ONLINE";
+        status.title = diagnosticDetails.length ? diagnosticDetails.join("\\n") : "ASTRA service status";
+        status.setAttribute("aria-label", status.title);
       }
 
-      typing.remove();
+      const completedTimeline = activityPanel;
+      completedTimeline.classList.remove("astra-live-work-panel");
+      completedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-complete");
       const researchSources = (Array.isArray(data.activity) ? data.activity : []).filter(item => item?.tool === "web_search" && item.status === "completed" && Array.isArray(item.sources)).flatMap(item => item.sources).slice(0, 6);
+      typing.remove();
       const answerBubble=addMessage(reply,"bot",null,null,data.generatedImage||null,data.availability||null,true,researchSources);
+      answerBubble.appendChild(completedTimeline);
       if(data.actionProposal) {
         const actionProposalId=projectArchiveId(cloudConversation?.id || currentConversationKey(),history.length);
         data.actionProposal.message=String(message||"").slice(0,8000);
@@ -4035,6 +4566,7 @@
         totalResponseMs
       });
       if (window.ASTRAVoice) window.ASTRAVoice.speak(reply);
+      refreshNovaStarsStatus();
       if (completedQueueAsset) {
         addMessage("Your image is ready.", "bot", null, null, {
           url: completedQueueAsset.url,
@@ -4080,8 +4612,20 @@
         }
       }
     } catch (error) {
+      if (error?.code === "NOVA_DAILY_CREDITS_EXHAUSTED" || /Nova Stars allowance is exhausted/i.test(String(error?.message || ""))) {
+        if (error?.creditStatus) renderNovaStarsStatus(error.creditStatus);
+        else await refreshNovaStarsStatus();
+      }
+      if (error?.code === "NOVA_WORKERS_AI_DAILY_CAPACITY" ||
+          /Cloudflare Workers AI has reached its shared free daily capacity/i.test(String(error?.message || ""))) {
+        activateNovaCapacityLock(error?.capacity || {});
+      }
       if (error?.name === "AbortError") {
         typing.remove();
+        activityPanel.classList.remove("astra-live-work-panel");
+        activityPanel.classList.add("astra-task-timeline", "astra-task-timeline-failed");
+        workHeading.textContent = "NOVA TASK STOPPED";
+        addWorkStep("stopped", "Request cancelled", "failed");
         if (status) status.textContent = "RESPONSE STOPPED";
         return;
       }
@@ -4089,12 +4633,38 @@
       saveAstraLog({ id: errorLogId, createdAt: new Date().toISOString(), conversationId: currentConversationKey(), prompt: String(message || "").slice(0, 2000), items: safeLogItems(currentActivityItems), error: String(error?.message || "Request failed").slice(0, 500) });
       if (window.ASTRAMemory && !cloudReady) window.ASTRAMemory.saveCurrentMessages(history);
       if (status) status.textContent = "CONNECTION ISSUE · " + String(error?.message || "TRY AGAIN").slice(0, 110);
+      const failedTimeline = activityPanel;
+      failedTimeline.classList.remove("astra-live-work-panel");
+      failedTimeline.classList.add("astra-task-timeline", "astra-task-timeline-failed");
       typing.remove();
       const visibleError = queueAssistantPersisted
         ? (persistedQueueReply || "Your image request was saved.") + " You can reopen this conversation and ASTRA will resume tracking it."
         : (error.message || "Connection interrupted. Please try again.");
       const errorBubble = addMessage(visibleError, "bot");
+      errorBubble.appendChild(failedTimeline);
       errorBubble.dataset.astraLogId = errorLogId;
+      // Offer an evidence-led diagnostic run for the exact failed request.
+      // Keep the captured context on this error bubble so it survives chat scrolling.
+      errorBubble.dataset.astraDiagnostic = JSON.stringify({
+        prompt: String(message || "").slice(0, 4000),
+        error: String(error?.message || "Request failed").slice(0, 1200),
+        code: String(error?.code || error?.cause?.code || "").slice(0, 120),
+        status: Number(error?.responseStatus || error?.status || error?.statusCode || 0) || null,
+        diagnosticId: String(error?.diagnosticId || "").slice(0, 120),
+        report: error?.diagnosticReport || null,
+        timeline: [...workRows.entries()].map(([id, entry]) => ({
+          stage: id, label: entry.name?.textContent || "",
+          state: entry.row?.dataset?.state || "unknown"
+        })).slice(0, 30),
+        timestamp: new Date().toISOString()
+      });
+      const diagnosticButton = document.createElement("button");
+      diagnosticButton.type = "button";
+      diagnosticButton.className = "astra-diagnostic-trigger";
+      diagnosticButton.dataset.astraAction = "diagnose";
+      diagnosticButton.textContent = "Diagnose & fix this error";
+      diagnosticButton.setAttribute("aria-label", "Run Nova diagnostics and attempt a verified fix for this error");
+      errorBubble.appendChild(diagnosticButton);
       if (window.ASTRAVoice && window.ASTRAVoice.isConversationActive?.()) {
         window.ASTRAVoice.speak(visibleError);
       }
@@ -4109,7 +4679,8 @@
         sendButton.setAttribute("aria-label", "Send message");
         sendButton.title = "Send message";
       }
-      input.placeholder = "Message ASTRA...";
+      renderNovaCapacityLock();
+      input.placeholder = "Message Nova...";
       resizeComposer();
       if (queuedVoiceTranscript) {
         const nextTranscript = queuedVoiceTranscript;
@@ -4130,6 +4701,37 @@
     if (!action) return;
     event.stopPropagation();
     const operation = action.dataset.astraAction;
+    if (operation === "diagnose") {
+      if (busy) return;
+      const bubble = action.closest(".astra-message");
+      let captured = {};
+      try { captured = JSON.parse(bubble?.dataset?.astraDiagnostic || "{}"); } catch {}
+      // Nova's hosted coding lane currently enforces an 8,000-character task
+      // ceiling. Bound the evidence packet so the diagnostic action itself cannot
+      // fail before reaching Nova.
+      const evidence = {
+        prompt: String(captured.prompt || "").slice(0, 1400),
+        error: String(captured.error || "").slice(0, 700),
+        code: String(captured.code || "").slice(0, 100),
+        status: captured.status || null,
+        diagnosticId: String(captured.diagnosticId || "").slice(0, 100),
+        report: captured.report ? JSON.stringify(captured.report).slice(0, 1400) : null,
+        timeline: Array.isArray(captured.timeline) ? captured.timeline.slice(0, 12) : [],
+        timestamp: captured.timestamp || null
+      };
+      const diagnosticPrompt = [
+        "NOVA DEEP DIAGNOSTIC AND VERIFIED REPAIR REQUEST",
+        "Investigate this real failed request using repository files and available runtime/provider evidence. Trace the complete model, project and API pipeline.",
+        "Explicitly inspect input/output token budgets, context-window limits, finish reasons, truncation, model/provider identity, inference queue/capacity, planner parsing, retries, fallback paths, API/Worker routing, environment configuration and tests.",
+        "Do not guess. If repository access and write/test tools are available, prove the exact root cause, implement the smallest safe fix, add a regression test and run relevant tests/build. Report exact evidence and results. Never claim a fix unless verified. State missing evidence precisely. Do not deploy production or merge a PR.",
+        "FAILED REQUEST EVIDENCE:",
+        JSON.stringify(evidence)
+      ].join("\n\n");
+      action.disabled = true;
+      action.textContent = "Starting Nova diagnostics…";
+      send(diagnosticPrompt);
+      return;
+    }
     const actionMenu = action.closest(".astra-message-action-menu");
     if (actionMenu) { actionMenu.hidden = true; const controls = actionMenu.parentElement; controls.classList.remove("is-open"); controls.querySelector("[data-astra-menu-toggle]")?.setAttribute("aria-expanded", "false"); }
     if (operation === "logs") { openAstraLogs(action.closest(".astra-message")?.dataset.astraLogId || null); return; }
@@ -4499,6 +5101,9 @@
   window.addEventListener("astra-auth-ready", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      refreshNovaProviderCapacity();
+      setAgentMode("nova");
+      initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     }
@@ -4506,13 +5111,20 @@
   window.addEventListener("astra-auth-changed", event => {
     signedIn = !!event.detail?.user;
     if (signedIn) {
+      refreshNovaProviderCapacity();
+      setAgentMode("nova");
+      initializeNovaWorkspaceForUser(event.detail.user);
       initializeCloudArchive();
       if (pluginsDialog?.open) refreshPluginCatalog();
     } else {
+      setAgentMode("nova");
       if (pluginsList) pluginsList.replaceChildren();
       if (pluginsStatus) pluginsStatus.textContent = "SIGN IN TO MANAGE YOUR PLUGINS";
       cloudReady = false;
+      cloudOwnerId = null;
       cloudConversation = null;
+      novaWorkspaceId = null;
+      novaWorkspaceOwnerId = null;
       history = [];
       chat.querySelectorAll(".astra-message").forEach(message => message.remove());
       if (welcome) welcome.hidden = false;
@@ -4617,20 +5229,18 @@
     }
   });
 
-  // Persistent three-way appearance preference.
+  // Two clear appearance modes: Light and Dark (legacy "black" maps to Dark).
   const themeOptions = [...document.querySelectorAll("[data-theme-choice]")];
   const themeColorMeta = document.querySelector('meta[name="theme-color"]');
   function applyTheme(theme) {
-    const selected = ["light", "dark", "black"].includes(theme) ? theme : "dark";
+    const selected = theme === "light" ? "light" : "dark";
     document.body.dataset.theme = selected;
     themeOptions.forEach(option => {
       const active = option.dataset.themeChoice === selected;
       option.setAttribute("aria-pressed", active ? "true" : "false");
       option.classList.toggle("is-active", active);
     });
-    if (themeColorMeta) {
-      themeColorMeta.setAttribute("content", selected === "light" ? "#f4f2fb" : selected === "black" ? "#030405" : "#080914");
-    }
+    if (themeColorMeta) themeColorMeta.setAttribute("content", selected === "light" ? "#f6f6f6" : "#171717");
     try { localStorage.setItem("astralore.astra.theme", selected); } catch {}
   }
   let initialTheme = "dark";

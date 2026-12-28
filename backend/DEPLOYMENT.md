@@ -1,11 +1,19 @@
-# ASTRA V10 — Free AI backend
+# ASTRA — Nova-only AI backend
 
-ASTRA uses Cloudflare Workers AI through the Worker AI binding. It does not require an OpenAI API key or a paid OpenAI API account.
+ASTRA uses the Nova OpenAI-compatible inference adapter as its sole language-model route. Cloudflare Workers AI is not a runtime provider and must not be restored as a fallback.
 
-## Free-plan limits
-Cloudflare currently documents a free allocation of 10,000 Neurons per day for Workers AI on the Workers Free plan. The allowance is shared across AI usage on the account and resets daily at 00:00 UTC. When the free allowance is exhausted, AI requests stop working until it resets. Do not upgrade to a paid Workers plan if the goal is to keep this project at zero cost. Check the current Cloudflare pricing page before deployment because provider limits can change.
+## Nova preview configuration
 
-Official pricing: https://developers.cloudflare.com/workers-ai/platform/pricing/
+Configure these values only in the preview Worker environment:
+
+- `ASTRA_NOVA_API_URL`: HTTPS OpenAI-compatible chat-completions endpoint.
+- `ASTRA_NOVA_API_KEY`: server-side Worker secret; never commit or expose it.
+- `ASTRA_NOVA_MODEL`: exact model identifier accepted by the endpoint.
+- Optional task profiles: `ASTRA_NOVA_MODEL_FAST`, `ASTRA_NOVA_MODEL_REASONING`, `ASTRA_NOVA_MODEL_CODE`, and `ASTRA_NOVA_MODEL_RESEARCH`.
+
+Do not configure an endpoint until its zero-cost terms, model licence, privacy, limits, and availability have been verified. No paid API, subscription, credit, billing fallback, or production secret is permitted. If Nova is not configured, ASTRA must fail closed with a clear unavailable status; it must never silently route to another provider.
+
+A passing mock test proves adapter behavior only. It does not prove a real model host, model quality, sustained throughput, or public capacity. The 10,000 online-session and 1,000 simultaneous-generation goals remain unmeasured targets.
 
 ## Original PDF storage setup
 
@@ -22,11 +30,11 @@ Existing documents uploaded before this setup remain text-only. Upload those PDF
 2. Install Node.js on the computer if it is not already installed.
 3. Open a terminal in this `backend` folder.
 4. Run `npx wrangler login` and complete Cloudflare authorization with the account owner.
-5. For the feature-branch preview, run `npx wrangler deploy --env preview`. This deploys the isolated `astralore-astra-api-preview` Worker. For production only, run `npx wrangler deploy`.
+5. For an explicitly approved preview release, deploy only the isolated `astralore-astra-api-preview` Worker with `npx wrangler deploy --env preview`. Do not deploy production as part of feature work.
 6. The website (Cloudflare Pages) and the AI Worker are separate deployments. A successful Pages preview does NOT automatically deploy the Worker. The preview website's `astra-config.js` must point to the preview Worker URL; production must point to the production Worker URL.
 7. Keep the production Worker untouched while testing the feature branch. After the preview Worker has been deployed, test PDF upload, visual page rendering, text/cover annotations, cloud save, reload/restore, PDF export, and follow-up questions before merging the pull request.
 
-No API key or payment secret is required by this Worker. Keep the Cloudflare account on its Free plan. Do not add a payment method or upgrade just to increase usage.
+Nova's API key is a server-side preview secret. Never place it in source control, browser code, or logs. Keep the project at zero spend; do not add billing or paid fallbacks.
 
 ## Security and limitations
 - The Worker accepts requests only from the ASTRALORE GitHub Pages origin and common local development origins.
@@ -37,17 +45,3 @@ No API key or payment secret is required by this Worker. Keep the Cloudflare acc
 - Do not send personal or sensitive information to ASTRA.
 
 Official setup guide: https://developers.cloudflare.com/workers-ai/get-started/workers-wrangler/
-
-
-## Private first-image preview pilot
-
-The feature branch config enables only the isolated preview Worker to run one fixed-prompt FLUX.1 Schnell image test per account per UTC day. Production creative generation remains disabled. Image requests are limited to the configured project-owner Supabase user ID, checked by Llama Guard before generation, and reviewed by Gemma 4 Vision before the image is returned. Video generation remains disabled.
-
-Before testing, an adult project owner should:
-1. Keep the Cloudflare account on the Workers Free plan; do not add a payment method or upgrade for this test. Workers AI Free has a shared 10,000-Neuron daily allocation; requests fail when it is exhausted.
-2. Apply `backend/migrations/0022_astra_first_image_pilot_limit.sql` in the Supabase SQL Editor after the existing migrations. It limits the image pilot to one reservation per account per UTC day.
-3. Configure `ASTRA_CREATIVE_OWNER_USER_ID` as a secret on the preview Worker, using the project owner's own Supabase Auth user UUID. Do not put this UUID in browser code or commit it to Git.
-4. Deploy only the preview Worker with `npx wrangler deploy --env preview`. Do not run the production deploy for this test.
-5. Point the feature-preview site's `ASTRA_API_URL` at the preview Worker, sign in with the configured owner account, and run the fixed first-image test once.
-
-The visual safety model is an automated filter, not a guarantee. Rejected or uncertain outputs are never returned. This pilot does not enable public/open-ended image generation.

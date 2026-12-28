@@ -4,7 +4,7 @@ const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
   { path: "index.html", content: "<!doctype html>\\n<html lang=\"en\">\\n<head>\\n  <meta charset=\"utf-8\">\\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\\n  <title>My ASTRA website</title>\\n  <link rel=\"stylesheet\" href=\"styles.css\">\\n</head>\\n<body>\\n  <main><p class=\"eyebrow\">BUILT WITH ASTRA</p><h1>Hello, universe.</h1><p>Edit this page and run the preview.</p></main>\\n  <script src=\"app.js\"></script>\\n</body>\\n</html>" },
-  { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#100b20;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#c49cff;letter-spacing:.18em;font-size:12px}" },
+  { path: "styles.css", content: "body{margin:0;min-height:100vh;display:grid;place-items:center;background:#111827;color:#f6efff;font:18px system-ui}main{max-width:650px;padding:48px}h1{font-size:clamp(42px,8vw,80px);margin:10px 0}.eyebrow{color:#60a5fa;letter-spacing:.18em;font-size:12px}" },
   { path: "app.js", content: "console.log('ASTRA preview ready');" }
 ];
 const state = { files: starter.map(x => ({...x})), active: "index.html", projectId: crypto.randomUUID(), cloudId: null };
@@ -230,6 +230,47 @@ async function deleteSelectedProject() {
 }
 
 const $ = id => document.getElementById(id);
+function renderGenerationDiagnostics(report) {
+  const panel = $("generation-diagnostics");
+  const output = $("generation-diagnostic-report");
+  if (!panel || !output) return;
+  if (!report || typeof report !== "object") {
+    panel.hidden = true;
+    output.textContent = "";
+    return;
+  }
+  const lines = [
+    "DIAGNOSTIC ID: " + (report.diagnosticId || "unavailable"),
+    "STATUS: " + (report.status || "unknown").toUpperCase(),
+    "",
+    "PRIMARY FINDING",
+    (report.primaryFailure?.code || "UNKNOWN") + " · " + (report.primaryFailure?.stage || "unknown stage"),
+    report.primaryFailure?.summary || "No summary available.",
+    "",
+    "ROOT-CAUSE HYPOTHESES"
+  ];
+  for (const item of report.hypotheses || []) {
+    lines.push("- [" + (item.confidence || "unknown") + "] " + item.cause);
+    if (Array.isArray(item.evidence) && item.evidence.length) lines.push("  Evidence events: " + item.evidence.join(", "));
+  }
+  lines.push("", "REPEATED FAILED CHECKS");
+  for (const item of report.repeatedFailedChecks || []) lines.push("- " + item.id + " · failed " + item.count + " times");
+  lines.push("", "RECOMMENDED NEXT ACTIONS");
+  for (const item of report.recommendations || []) lines.push("- " + item);
+  lines.push("", "STAGE TIMELINE");
+  for (const item of report.timeline || []) {
+    lines.push("#" + item.sequence + " +" + item.elapsedMs + "ms · " + item.stage + " · " + item.type + " · " + (item.ok === null ? "INFO" : item.ok ? "PASS" : "FAIL"));
+    if (item.code) lines.push("  Code: " + item.code);
+    if (item.message) lines.push("  Detail: " + item.message);
+    if (item.failedCheckIds?.length) lines.push("  Failed checks: " + item.failedCheckIds.join(", "));
+    if (item.responseShape) lines.push("  Response: " + item.responseShape);
+    if (item.fileMetrics?.length) for (const file of item.fileMetrics) lines.push("  File: " + file.path + " · " + file.characters + " chars · fingerprint " + file.fingerprint);
+  }
+  lines.push("", report.privacy || "Diagnostic report contains limited metadata.");
+  output.textContent = lines.join("\n");
+  panel.hidden = false;
+  panel.open = report.status === "failed";
+}
 const encoder = new TextEncoder();
 
 function validatePath(raw) {
@@ -468,6 +509,7 @@ $("ask-astra").addEventListener("click", async () => {
       body: JSON.stringify({ message: "Create a static website project from this request: " + prompt })
     });
     const data = await response.json().catch(() => ({}));
+    renderGenerationDiagnostics(data.diagnosticReport);
     if (!response.ok || data.ok !== true) {
       const detail = data.error || "ASTRA project creation failed (" + response.status + ").";
       const code = data.diagnosticCode ? " [" + data.diagnosticCode + "]" : "";

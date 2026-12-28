@@ -46,7 +46,7 @@ test("RunR runner requires a trusted tenant scope and its private provider crede
 test("RunR runner executes only inside the mapped tenant and uploads a bounded ZIP artifact", async () => {
   const job = makeJob();
   const calls = [];
-  let uploaded;
+  let uploaded, completionBody;
   const fetchImpl = async (url, init = {}) => {
     const parsed = new URL(String(url));
     calls.push({ url: String(url), init });
@@ -66,7 +66,7 @@ test("RunR runner executes only inside the mapped tenant and uploads a bounded Z
       if (parsed.pathname.endsWith("/exec")) {
         const body = JSON.parse(init.body);
         assert.deepEqual(body.cmd, ["npm", "run", "build"]);
-        return response({ exit_code: 0, stdout: "build ok", stderr: "", timed_out: false });
+        return response({ exit_code: 0, stdout: "API_KEY=runr-test-secret-value\\nbuild ok", stderr: "", timed_out: false });
       }
       if (parsed.pathname.endsWith("/files") && parsed.searchParams.get("path") === "/workspace") {
         return response({ path: "/workspace", entries: [
@@ -93,7 +93,7 @@ test("RunR runner executes only inside the mapped tenant and uploads a bounded Z
     if (parsed.hostname === "worker.example") {
       const action = parsed.pathname.split("/").at(-1);
       if (action === "complete") {
-        const body = JSON.parse(init.body);
+        const body = JSON.parse(init.body); completionBody = body;
         assert.equal(body.output.bucket, "astra-execution-outputs");
         assert.equal(body.output.contentType, "application/zip");
         assert.ok(body.output.sha256);
@@ -106,6 +106,8 @@ test("RunR runner executes only inside the mapped tenant and uploads a bounded Z
     fetchImpl, setIntervalImpl: () => 1, clearIntervalImpl: () => {}, now: (() => { let value = 1000; return () => value += 10; })()
   });
   assert.deepEqual(result, { ok: true });
+  assert.match(completionBody.diagnostics.stdout,/REDACTED/);
+  assert.equal(JSON.stringify(completionBody).includes("runr-test-secret-value"),false);
   assert.ok(uploaded?.length > 22);
   assert.equal(uploaded.subarray(0, 2).toString("ascii"), "PK");
   assert.ok(calls.some(call => call.url.includes("/api/sandboxes/" + sandboxId) && call.init.method === "DELETE"));
@@ -131,6 +133,7 @@ test("RunR runner reports a failed build through the ASTRA callback", async () =
   const result = await executeRunrRunnerJob(job, env, { fetchImpl, setIntervalImpl: () => 1, clearIntervalImpl: () => {} });
   assert.deepEqual(result, { ok: false, errorCode: "BUILD_FAILED" });
   assert.equal(callbacks[0].errorCode, "BUILD_FAILED");
+  assert.match(callbacks[0].diagnostics.stderr,/failed/);
 });
 
 test("RunR runner HTTP admission authenticates jobs and enforces concurrency", async () => {

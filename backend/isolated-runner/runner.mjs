@@ -6,6 +6,7 @@ import { join, resolve, dirname } from "node:path";
 import { timingSafeEqual, createHash } from "node:crypto";
 import { validateNodeProjectFiles } from "../node-project-service.mjs";
 import { createRunnerLaunchSpec, RUNNER_RUNTIME_LIMITS } from "../runner-runtime-contract.mjs";
+import { normalizeExecutionDiagnostics } from "../execution-diagnostics.mjs";
 
 const MAX_BODY = 12_000;
 const MAX_ARTIFACT = 300_000;
@@ -141,25 +142,30 @@ async function stageFiles(files) {
 function runDocker(args, { timeoutMs = JOB_TIMEOUT_MS, spawnImpl = spawn } = {}) {
   return new Promise((resolvePromise, reject) => {
     const child = spawnImpl("docker", args, { stdio: ["ignore", "pipe", "pipe"], windowsHide: true });
-    let stdout = "", stderr = "", settled = false;
-    const append = (current, chunk) => (current + chunk.toString("utf8")).slice(-MAX_LOG);
-    child.stdout?.on("data", chunk => { stdout = append(stdout, chunk); });
-    child.stderr?.on("data", chunk => { stderr = append(stderr, chunk); });
+    let stdout = "", stderr = "", settled = false, stdoutTruncated = false, stderrTruncated = false;
+    const append = (current, chunk, stream) => {
+      const next = current + chunk.toString("utf8");
+      if (next.length > MAX_LOG) { if (stream === "stdout") stdoutTruncated = true; else stderrTruncated = true; return next.slice(-MAX_LOG); }
+      return next;
+    };
+    child.stdout?.on("data", chunk => { stdout = append(stdout, chunk, "stdout"); });
+    child.stderr?.on("data", chunk => { stderr = append(stderr, chunk, "stderr"); });
     const timer = setTimeout(() => {
       if (!settled) {
         settled = true;
         const name = args[args.indexOf("--name") + 1];
         if (name) { try { const killer = spawnImpl("docker", ["kill", name], { stdio: "ignore", windowsHide: true }); killer.unref?.(); } catch {} }
         child.kill("SIGTERM");
-        reject(Object.assign(new Error("Sandbox time limit exceeded"), { code: "EXECUTION_TIMEOUT" }));
+        reject(Object.assign(new Error("Sandbox time limit exceeded"), { code: "EXECUTION_TIMEOUT", stdout, stderr, outputTruncated: stdoutTruncated || stderrTruncated }));
       }
     }, timeoutMs);
-    child.on("error", error => { if (!settled) { settled = true; clearTimeout(timer); reject(Object.assign(error, { code: "DOCKER_UNAVAILABLE" })); } });
+    child.on("error", error => { if (!settled) { settled = true; clearTimeout(timer); reject(Object.assign(error, { code: "DOCKER_UNAVAILABLE", stdout, stderr, outputTruncated: stdoutTruncated || stderrTruncated })); } });
     child.on("close", code => {
       if (settled) return;
       settled = true; clearTimeout(timer);
-      if (code === 0) resolvePromise({ stdout, stderr });
-      else reject(Object.assign(new Error("Sandbox command failed"), { code: "SANDBOX_FAILED", stdout, stderr }));
+      const output = { stdout, stderr, truncated: stdoutTruncated || stderrTruncated };
+      if (code === 0) resolvePromise(output);
+      else reject(Object.assign(new Error("Sandbox command failed"), { code: "SANDBOX_FAILED", stdout, stderr, outputTruncated: output.truncated }));
     });
   });
 }
@@ -178,7 +184,7 @@ export async function executeRunnerJob(body, env, {
   const runnerToken = env.ASTRA_RUNNER_TOKEN;
   if (!runnerToken || runnerToken.length < 32) throw new Error("Runner authentication is not configured");
   job.runnerToken = runnerToken;
-  const started = now(); let workspace, outputWorkspace;
+  const started = now(); let workspace, outputWorkspace, diagnostics = null;
   const heartbeat = setIntervalImpl(async () => {
     try { await callback(job, "heartbeat", { leaseToken: job.leaseToken, leaseSeconds: 120 }, fetchImpl); }
     catch { /* lease recovery will safely reclaim a lost runner */ }
@@ -192,7 +198,7 @@ export async function executeRunnerJob(body, env, {
     if (!image || !/@sha256:[a-f0-9]{64}$/.test(image)) throw Object.assign(new Error("Runner image must be pinned by digest"), { code: "RUNNER_IMAGE_UNPINNED" });
     const args = buildDockerArgs({ workspace, image, taskType: job.taskType, jobId: job.jobId });
     const containerName = "astra-job-" + job.jobId;
-    await runDocker(args, { spawnImpl });
+    diagnostics = normalizeExecutionDiagnostics(await runDocker(args, { spawnImpl }));
     if (copyOutputImpl) await copyOutputImpl(containerName, join(outputWorkspace, "project.zip"));
     else {
       const copied = spawnSync("docker", ["cp", containerName + ":/output/project.zip", join(outputWorkspace, "project.zip")], { encoding: "utf8", timeout: 30_000, windowsHide: true });
@@ -206,11 +212,12 @@ export async function executeRunnerJob(body, env, {
     const uploadResponse = await fetchImpl(uploadUrl, { method: "PUT", redirect: "error", signal: AbortSignal.timeout(30_000), headers: { "Content-Type": "application/zip", "cache-control": "max-age=3600" }, body: outputBytes });
     if (!uploadResponse.ok) throw Object.assign(new Error("Private output artifact upload failed"), { code: "OUTPUT_UPLOAD_FAILED" });
     const summary = job.taskType === "build" ? "Build completed in isolated gVisor sandbox." : "Tests completed in isolated gVisor sandbox.";
-    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"], durationMs: Math.min(600000, now() - started), output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.byteLength, contentType: "application/zip", fileName: "project.zip" } }, fetchImpl);
+    await callback(job, "complete", { leaseToken: job.leaseToken, summary, checks: ["gvisor", "network-disabled", "resource-limits", "source-integrity", "output-uploaded"], durationMs: Math.min(600000, now() - started), ...(diagnostics ? { diagnostics } : {}), output: { bucket: job.outputUpload.bucket, path: job.outputUpload.path, sha256: outputSha256, byteSize: outputBytes.byteLength, contentType: "application/zip", fileName: "project.zip" } }, fetchImpl);
     return { ok: true };
   } catch (error) {
     const code = /^[A-Z][A-Z0-9_]{1,63}$/.test(error?.code || "") ? error.code : "RUNNER_FAILED";
-    try { await callback(job, "fail", { leaseToken: job.leaseToken, errorCode: code, retryable: ["DOCKER_UNAVAILABLE", "ARTIFACT_DOWNLOAD_FAILED"].includes(code) }, fetchImpl); } catch {}
+    const failureDiagnostics = normalizeExecutionDiagnostics({ stdout: typeof error?.stdout === "string" ? error.stdout : diagnostics?.stdout || "", stderr: typeof error?.stderr === "string" ? error.stderr : diagnostics?.stderr || "", truncated: error?.outputTruncated === true || diagnostics?.truncated === true });
+    try { await callback(job, "fail", { leaseToken: job.leaseToken, errorCode: code, retryable: ["DOCKER_UNAVAILABLE", "ARTIFACT_DOWNLOAD_FAILED"].includes(code), ...(failureDiagnostics ? { diagnostics: failureDiagnostics } : {}) }, fetchImpl); } catch {}
     return { ok: false, errorCode: code };
   } finally {
     clearIntervalImpl(heartbeat);

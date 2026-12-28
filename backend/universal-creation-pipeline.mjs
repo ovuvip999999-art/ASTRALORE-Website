@@ -148,7 +148,7 @@ export function createUniversalCreationPipeline({
           try { recovery = await timeout(recoverProject({ request, failedStage: failed, trace, context }), timeoutMs, "Recovery"); }
           catch { recovery = { ok: false, message: "Recovery could not complete." }; }
         }
-        return { ok: false, stage: failed, error: error instanceof Error ? error.message : "Project pipeline failed.", trace, recovery };
+        return { ok: false, stage: failed, error: error instanceof Error ? error.message : "Project pipeline failed.", errorName: String(error?.name || "Error").slice(0, 80), errorCode: typeof error?.code === "string" ? error.code.slice(0, 80) : null, trace, recovery };
       }
     }
   });

@@ -18,18 +18,18 @@
     const dialog = document.createElement("dialog");
     dialog.id = "astraDiagnosticsDialog";
     dialog.setAttribute("aria-labelledby", "astraDiagnosticsTitle");
-    dialog.style.cssText = "width:min(620px,calc(100% - 28px));max-height:82vh;overflow:auto;border:1px solid #66528e;border-radius:18px;padding:22px;background:#111020;color:#f4efff;box-shadow:0 24px 90px #000b";
+    dialog.style.cssText = "width:min(620px,calc(100% - 28px));max-height:82vh;overflow:auto;border:1px solid #526b8e;border-radius:18px;padding:22px;background:#111020;color:#eff6ff;box-shadow:0 24px 90px #000b";
     dialog.innerHTML = `
       <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:14px">
-        <div><span style="font:10px 'DM Mono',monospace;letter-spacing:.14em;color:#bba8e8">ASTRALORE · READ-ONLY SYSTEM CHECK</span>
+        <div><span style="font:10px 'DM Mono',monospace;letter-spacing:.14em;color:#a8c3e8">ASTRALORE · READ-ONLY SYSTEM CHECK</span>
           <h2 id="astraDiagnosticsTitle" style="margin:7px 0 0;font-size:22px">NEURAL CORE STATUS</h2></div>
-        <button type="button" data-diagnostics-close aria-label="Close diagnostics" style="border:1px solid #51436f;border-radius:9px;background:transparent;color:inherit;padding:6px 11px;font-size:18px">×</button>
+        <button type="button" data-diagnostics-close aria-label="Close diagnostics" style="border:1px solid #43556f;border-radius:9px;background:transparent;color:inherit;padding:6px 11px;font-size:18px">×</button>
       </div>
-      <p id="astraDiagnosticsSummary" role="status" aria-live="polite" style="color:#c5bfd8;font-size:13px;line-height:1.6">Sign in to inspect ASTRA's configured AI providers and capacity controls.</p>
+      <p id="astraDiagnosticsSummary" role="status" aria-live="polite" style="color:#bfc9d8;font-size:13px;line-height:1.6">Sign in to inspect ASTRA's configured AI providers and capacity controls.</p>
       <div id="astraDiagnosticsContent" style="display:grid;gap:10px"></div>
-      <p style="margin:16px 0 0;padding:11px;border:1px solid #51436f;border-radius:10px;color:#c5bfd8;font-size:11px;line-height:1.6">This panel runs safe reachability checks only: private providers receive HEAD requests and Supabase receives an authenticated REST root request. It does not run model inference or mutate the queue. Queue RPC and capacity remain configuration-only. No prompts, responses, endpoint URLs, or credentials are displayed.</p>
+      <p style="margin:16px 0 0;padding:11px;border:1px solid #43556f;border-radius:10px;color:#bfc9d8;font-size:11px;line-height:1.6">This panel runs safe reachability checks only: private providers receive HEAD requests and Supabase receives an authenticated REST root request. It does not run model inference or mutate the queue. Queue RPC and capacity remain configuration-only. No prompts, responses, endpoint URLs, or credentials are displayed.</p>
       <div style="display:flex;gap:9px;justify-content:flex-end;margin-top:15px">
-        <button type="button" id="astraDiagnosticsRefresh" style="border:1px solid #8065b5;border-radius:9px;background:#66508f;color:white;padding:9px 13px">REFRESH STATUS</button>
+        <button type="button" id="astraDiagnosticsRefresh" style="border:1px solid #6586b5;border-radius:9px;background:#506a8f;color:white;padding:9px 13px">REFRESH STATUS</button>
       </div>`;
     document.body.appendChild(dialog);
 
@@ -39,10 +39,10 @@
 
     const row = (label, value, detail = "") => {
       const item = document.createElement("section");
-      item.style.cssText = "padding:12px;border:1px solid #51436f;border-radius:11px;background:#ffffff06";
+      item.style.cssText = "padding:12px;border:1px solid #43556f;border-radius:11px;background:#ffffff06";
       const name = document.createElement("div");
       name.textContent = label;
-      name.style.cssText = "font:10px 'DM Mono',monospace;letter-spacing:.1em;color:#bba8e8";
+      name.style.cssText = "font:10px 'DM Mono',monospace;letter-spacing:.1em;color:#a8c3e8";
       const status = document.createElement("strong");
       status.textContent = value;
       status.style.cssText = "display:block;margin-top:6px;font-size:14px;overflow-wrap:anywhere";
@@ -50,7 +50,7 @@
       if (detail) {
         const note = document.createElement("p");
         note.textContent = detail;
-        note.style.cssText = "margin:5px 0 0;color:#c5bfd8;font-size:11px;line-height:1.5";
+        note.style.cssText = "margin:5px 0 0;color:#bfc9d8;font-size:11px;line-height:1.5";
         item.appendChild(note);
       }
       contentNode.appendChild(item);

@@ -2,7 +2,7 @@
 
 **Product direction:** Nova is a software-engineering agent, not a general-purpose chatbot with code-generation bolted on.
 
-ASTRA remains the general assistant and retains its existing conversation, memory, web research, voice, plugins, and connected-app capabilities. Nova is a dedicated coding workspace/agent powered by the Nova model route and trusted ASTRA execution services. Do not turn the ASTRA chat experience into a coding-only product.
+ASTRA is being rebuilt as an agent-first software engineering platform, with Nova as its sole inference engine and primary coding agent. Preserve existing authentication, memory, web research, voice, plugins, connected apps, storage, approvals and execution capabilities as agent tools/services. The product UI should center on projects, repositories, plans, files, tasks, approvals, progress, tests and deliverables rather than a conventional chatbot.
 
 ## Product promise
 
@@ -38,7 +38,7 @@ A generated code snippet is not a completed coding task. A task is verified only
 - `backend/agent-runtime.mjs`: registered action execution, permission checks, approvals, idempotency, and bounded plans.
 - `backend/node-project-service.mjs`, `backend/runr-execution-runner.mjs`, `backend/isolated-runner/`, and `backend/model-server/sandbox_*`: project validation and isolated execution foundations.
 - `backend/github-agent-adapter.mjs` and `backend/github-project-commit.mjs`: GitHub integration foundations.
-- `backend/ai-model-router.mjs`: provider-neutral model routing. The Nova model is the reasoning engine; trusted ASTRA services own tools, state, permissions, and execution.
+- `backend/ai-model-router.mjs`: Nova-only model routing. Nova is the sole inference engine; trusted ASTRA services own tools, state, permissions, and execution.
 
 These foundations are not proof that the complete product is already integrated. Each adapter must be connected to the authenticated coding workspace and covered by end-to-end tests.
 
@@ -70,7 +70,7 @@ The model never supplies shell commands, runner credentials, user identity, perm
 ## Zero-spend and release constraints
 
 - No paid APIs, paid hosting, subscriptions, credits, or automatic paid fallbacks.
-- Keep development on preview branches and preserve ASTRA's existing assistant capabilities.
+- Keep development on preview branches and preserve ASTRA's existing platform capabilities while redesigning the UI as an agent workspace.
 - Do not merge or deploy to production without the owner's explicit authorization.
 - Public multi-user availability and high concurrency must be measured; CI runners are not production capacity.
 
@@ -98,7 +98,7 @@ The first end-to-end integration is being developed on the preview branch:
 - Nova workspace creation and coding requests are authenticated Worker routes under `/agent/nova/*`.
 - Workspace source and checkpoints are stored in `astra_nova_workspaces` and `astra_nova_workspace_checkpoints`, scoped to the verified Supabase user.
 - Writes use a revision compare-and-swap. Checkpoint retention is capped at 20 per workspace.
-- Nova uses the configured ASTRA model router for structured plans, patches and failure diagnoses.
+- Nova uses the Nova-only ASTRA model router for structured plans, patches and failure diagnoses.
 - Build and test checks are submitted to ASTRA's existing isolated execution queue. The first integrated runner lane is Node 22, offline, dependency-free, and uses the existing gVisor/RunR infrastructure.
 - On failed verification, Nova attempts bounded repair; if it cannot verify the result, it restores the checkpoint.
 - Verified files are returned to the existing project artifact panel. Nova does not push, commit, merge or deploy.

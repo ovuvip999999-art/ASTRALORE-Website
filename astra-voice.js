@@ -27,10 +27,9 @@
   voiceStage.innerHTML = `
     <button class="astra-voice-stage-close" type="button" aria-label="End voice conversation">×</button>
     <div class="astra-voice-stage-content">
-      <div class="astra-voice-orb" aria-hidden="true">
-        <span class="astra-orb-energy-ring"></span>
-        <img class="astra-orb-logo" src="astra-orb-mark.svg" alt="">
-        <span class="astra-orb-spark"></span>
+      <div class="astra-voice-spectrum" role="img" aria-label="Blue audio spectrum responding to voice">
+        <div class="astra-spectrum-bars" aria-hidden="true"></div>
+        <span class="astra-spectrum-glow" aria-hidden="true"></span>
       </div>
       <div class="astra-voice-stage-brand">ASTRA <span>AI</span></div>
       <p class="astra-voice-stage-status" aria-live="polite">READY</p>
@@ -45,6 +44,65 @@
   const stageStatus = voiceStage.querySelector(".astra-voice-stage-status");
   const stageClose = voiceStage.querySelector(".astra-voice-stage-close");
   const voicePresetButtons = [...voiceStage.querySelectorAll("[data-voice-style]")];
+  const spectrumBars = voiceStage.querySelector(".astra-spectrum-bars");
+  const spectrumBarCount = 56;
+  const spectrumBarNodes = Array.from({length:spectrumBarCount},(_,index)=>{
+    const bar=document.createElement("i");
+    bar.style.setProperty("--bar-index",String(index));
+    spectrumBars.appendChild(bar);
+    return bar;
+  });
+  let spectrumAudioContext=null, spectrumAnalyser=null, spectrumStream=null, spectrumFrame=0;
+  const spectrumData=new Uint8Array(128);
+  function paintSpectrum(values,energy=0.08){
+    const count=spectrumBarNodes.length;
+    spectrumBarNodes.forEach((bar,index)=>{
+      let value;
+      if(values && values.length){
+        const sourceIndex=Math.floor(index/(count-1)*(values.length-1));
+        value=Math.max(0,Math.min(1,(Number(values[sourceIndex])||0)/255));
+      }else{
+        const position=index/(count-1);
+        const center=Math.abs(position-.5)*2;
+        const harmonic=(Math.sin(index*.71+energy*9)+Math.sin(index*.29+energy*17))*.12+.5;
+        value=Math.max(.035,(1-center*.78)*harmonic*Math.max(.12,energy*1.8));
+      }
+      bar.style.setProperty("--bar-level",String(Math.max(.035,Math.min(1,value))));
+    });
+  }
+  function stopSpectrumCapture(){
+    if(spectrumFrame) cancelAnimationFrame(spectrumFrame);
+    spectrumFrame=0;
+    if(spectrumStream){spectrumStream.getTracks().forEach(track=>track.stop());spectrumStream=null;}
+    if(spectrumAudioContext){spectrumAudioContext.close().catch(()=>{});spectrumAudioContext=null;}
+    spectrumAnalyser=null;
+  }
+  async function startSpectrumCapture(){
+    if(nativeAvailable || !navigator.mediaDevices?.getUserMedia || spectrumStream) return;
+    try{
+      spectrumStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+      if(!AudioContextClass) return;
+      spectrumAudioContext=new AudioContextClass();
+      await spectrumAudioContext.resume();
+      spectrumAnalyser=spectrumAudioContext.createAnalyser();
+      spectrumAnalyser.fftSize=256;
+      spectrumAnalyser.smoothingTimeConstant=.78;
+      spectrumAudioContext.createMediaStreamSource(spectrumStream).connect(spectrumAnalyser);
+      const draw=()=>{
+        if(!spectrumAnalyser || voiceStage.hidden) return;
+        spectrumAnalyser.getByteFrequencyData(spectrumData);
+        paintSpectrum(spectrumData);
+        spectrumFrame=requestAnimationFrame(draw);
+      };
+      draw();
+    }catch(error){
+      // Speech recognition remains usable if a separate spectrum stream is unavailable.
+      stopSpectrumCapture();
+    }
+  }
+  paintSpectrum(null,.12);
+
 
   const BUNTY_PREF_KEY = "astra-bunty-voice-preferences-v1";
   const buntyPrefs = (() => {
@@ -183,6 +241,7 @@
   }
 
   function stopListening() {
+    stopSpectrumCapture();
     restartPending = false;
     if (nativeAvailable) {
       try { window.AstraNativeVoice.stopListening(); } catch {}
@@ -266,6 +325,7 @@
         if (voiceConversation && !restartPending) setButton("ASTRA IS THINKING", true);
       };
       recognition.start();
+      startSpectrumCapture();
     } catch (error) {
       listening = false;
       setButton("CALL ASTRA");
@@ -416,15 +476,10 @@
   });
 
   document.addEventListener("astra:native-voice-level", event => {
-    const level = Math.max(0, Math.min(1, Number(event.detail?.level) || 0));
-    const orb = voiceStage.querySelector(".astra-voice-orb");
-    if (orb && !voiceStage.hidden) {
-      const energy = Math.max(level, 0.035);
-      orb.style.scale = (1 + energy * 0.48).toFixed(3);
-      orb.style.filter = "brightness(" + (1 + energy * 1.35).toFixed(2) + ") saturate(" + (1 + energy * 0.8).toFixed(2) + ")";
-      orb.style.setProperty("--voice-energy", energy.toFixed(3));
-      orb.style.boxShadow = "0 0 " + (24 + energy * 95).toFixed(0) + "px #9b77f8, 0 0 " + (55 + energy * 140).toFixed(0) + "px #4edce9aa, inset 0 0 " + (24 + energy * 55).toFixed(0) + "px #ffffff88";
-    }
+    if(voiceStage.hidden) return;
+    const frequencies=event.detail?.frequencies || event.detail?.frequencyData || event.detail?.spectrum;
+    const level=Math.max(0,Math.min(1,Number(event.detail?.level)||0));
+    paintSpectrum(Array.isArray(frequencies)||ArrayBuffer.isView(frequencies)?frequencies:null,Math.max(level,.035));
   });
 
   document.addEventListener("astra:native-voice-status", event => {

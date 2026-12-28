@@ -10,7 +10,7 @@ const runtimePath = resolve(process.cwd(), "astra-project-preview-runtime.js");
 test("chat preview delegates to the shared runtime and reports isolated frame errors", () => {
   assert.match(source, /window\.ASTRAProjectPreviewRuntime/);
   assert.match(source, /event\.source !== preview\.contentWindow/);
-  assert.match(source, /Runtime error:/);
+  assert.match(source, /isInteractiveWebProjectRequest\(message\) && !previewOnly \? "both"/, "interactive web projects must expose source downloads alongside the preview by default");
   assert.match(source, /preview\.setAttribute\("sandbox", "allow-scripts allow-forms"\)/);
 });
 
