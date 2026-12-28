@@ -3,7 +3,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
 (() => {
   const STORAGE_KEY = "astralore.nova.browser-inference.v1";
   const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
-  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
+  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, worker: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
   let enginePromise = null;
   let adapterProbePromise = null;
   const listeners = new Set();
@@ -36,8 +36,6 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       try {
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) throw new Error("The browser returned no WebGPU adapter.");
-        const device = await adapter.requestDevice();
-        device.destroy();
         state.adapterAvailable = true;
         state.error = null;
         return true;
@@ -68,7 +66,22 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       const model = chooseBrowserModel(webllm.prebuiltAppConfig?.model_list);
       state.model = model;
       setStatus("Downloading " + model + " for this browser. The first download may take several minutes.");
-      const engine = await webllm.CreateMLCEngine(model, {
+      const worker = new Worker(new URL("./astra-webllm-worker.js", import.meta.url), {
+        type: "module",
+        name: "nova-browser-inference"
+      });
+      state.worker = worker;
+      worker.addEventListener("error", event => {
+        if (state.worker !== worker) return;
+        state.error = String(event.message || "The local model worker stopped unexpectedly.").slice(0, 240);
+        state.ready = false;
+        state.loading = false;
+        state.engine = null;
+        state.worker = null;
+        state.progress = state.error;
+        notify();
+      });
+      const engine = await webllm.CreateWebWorkerMLCEngine(worker, model, {
         appConfig: { ...webllm.prebuiltAppConfig, cacheBackend: "cache" },
         initProgressCallback: report => {
           const text = report?.text || report?.progress || "Loading model…";
@@ -85,6 +98,8 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       state.loading = false;
       state.ready = false;
       state.engine = null;
+      try { state.worker?.terminate?.(); } catch {}
+      state.worker = null;
       state.error = String(error?.message || error).slice(0, 300);
       state.progress = state.error;
       notify();
@@ -146,6 +161,17 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       }
       if (!reply.trim()) throw new Error("The browser model returned an empty response.");
       return { reply, provider: "webllm-browser", model: state.model };
+    } catch (error) {
+      if (/disposed|device lost|worker.*terminated/i.test(String(error?.message || error))) {
+        state.ready = false;
+        state.engine = null;
+        try { state.worker?.terminate?.(); } catch {}
+        state.worker = null;
+        state.error = "The local model session was interrupted. Nova will reinitialize the browser model on the next attempt.";
+        state.progress = state.error;
+        notify();
+      }
+      throw error;
     } finally {
       signal?.removeEventListener("abort", abort);
       state.busy = false;
