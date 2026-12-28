@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {NadiWorkerDirectory} from "./gateway-worker.mjs";
+import gateway, {NadiWorkerDirectory} from "./gateway-worker.mjs";
 import {signCommunityWorkerMessage} from "./worker-protocol.mjs";
 
 const SECRET="nadi-test-worker-secret-with-at-least-32-characters";
@@ -136,4 +136,52 @@ test("revocation prevents further authenticated worker requests",async()=>{
   const poll=await signed({protocolVersion:1,type:"benchmark.poll",workerId:WORKER,issuedAt:Date.now(),nonce:"after-revoke-nonce-12345678"});
   r=await directory.fetch(new Request("https://do/internal/poll",{method:"POST",body:JSON.stringify(poll)}));
   assert.equal(r.status,401);
+});
+
+test("gateway registry prevents random worker IDs from creating per-worker Durable Objects",async()=>{
+  const registry=new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER});
+  const instances=new Map();
+  const namespace={
+    idFromName:name=>name,
+    get:id=>{
+      if(id==="nadi-registry")return {fetch:req=>registry.fetch(req)};
+      if(!instances.has(id))instances.set(id,new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER}));
+      const instance=instances.get(id);
+      return {fetch:req=>instance.fetch(req)};
+    }
+  };
+  const env={WORKER_DIRECTORY:namespace,NADI_ADMIN_TOKEN:"nadi-test-admin-token-at-least-32-characters",NADI_MASTER_KEY:MASTER};
+  const payload={protocolVersion:1,type:"benchmark.challenge",workerId:"random-unknown-1234"};
+  const response=await gateway.fetch(new Request("https://gateway.example/v1/benchmark",{
+    method:"POST",headers:{"content-type":"application/json","x-nadi-signature":"0".repeat(64)},
+    body:JSON.stringify(payload)
+  }),env);
+  assert.equal(response.status,401);
+  assert.equal(instances.size,0);
+});
+
+test("admin provisioning registers an ID before creating its encrypted per-worker credential",async()=>{
+  const registry=new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER});
+  const instances=new Map();
+  const namespace={
+    idFromName:name=>name,
+    get:id=>{
+      if(id==="nadi-registry")return {fetch:req=>registry.fetch(req)};
+      if(!instances.has(id))instances.set(id,new NadiWorkerDirectory({storage:new MemoryStorage()},{NADI_MASTER_KEY:MASTER}));
+      const instance=instances.get(id);
+      return {fetch:req=>instance.fetch(req)};
+    }
+  };
+  const adminToken="nadi-test-admin-token-at-least-32-characters";
+  const env={WORKER_DIRECTORY:namespace,NADI_ADMIN_TOKEN:adminToken,NADI_MASTER_KEY:MASTER};
+  const response=await gateway.fetch(new Request("https://gateway.example/v1/admin/workers",{
+    method:"POST",
+    headers:{"content-type":"application/json","authorization":"Bearer "+adminToken},
+    body:JSON.stringify({workerId:WORKER,secret:SECRET,models:[{id:MODEL,revision:REVISION}]})
+  }),env);
+  assert.equal(response.status,200);
+  assert.equal(await response.text().then(t=>t.includes(SECRET)),false);
+  assert.equal((await registry.state.storage.get("registered:"+WORKER)),true);
+  const stored=await instances.get(WORKER).state.storage.get("worker");
+  assert.equal(JSON.stringify(stored).includes(SECRET),false);
 });
