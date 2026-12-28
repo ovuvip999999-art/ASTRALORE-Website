@@ -9,9 +9,19 @@ const USER = "11111111-1111-4111-8111-111111111111";
 const SESSION = "33333333-3333-4333-8333-333333333333";
 const RECEIPT = "55555555-5555-4555-8555-555555555555";
 
-function token(claims = { sub: USER, session_id: SESSION }) {
-  const encode = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+function token(claims = tokenClaims()) {
+  const encode = value => btoa(JSON.stringify(value)).replace(/=/g, "").replace(/\\+/g, "-").replace(/\\//g, "_");
   return encode({ alg: "HS256", typ: "JWT" }) + "." + encode(claims) + ".signature";
+}
+function tokenClaims(overrides = {}) {
+  return {
+    sub: USER,
+    session_id: SESSION,
+    aud: "authenticated",
+    iss: "https://project.supabase.co/auth/v1",
+    exp: Math.floor(Date.now() / 1000) + 300,
+    ...overrides
+  };
 }
 function request(path, method = "GET", body = undefined, headers = {}) {
   return new Request("https://worker.example" + path, {
@@ -32,6 +42,18 @@ const user = { id: USER };
 
 test("session ID is accepted only from a JWT matching the already-verified Supabase user", () => {
   assert.equal(getVerifiedSupabaseSessionId("Bearer " + token(), USER), SESSION);
+  assert.equal(getVerifiedSupabaseSessionId("Bearer " + token(), USER, {
+    supabaseUrl: "https://project.supabase.co"
+  }), SESSION);
+  assert.equal(getVerifiedSupabaseSessionId("Bearer " + token(tokenClaims({ exp: 1 })), USER, {
+    supabaseUrl: "https://project.supabase.co", nowSeconds: 2
+  }), null);
+  assert.equal(getVerifiedSupabaseSessionId("Bearer " + token(tokenClaims({
+    iss: "https://other.supabase.co/auth/v1"
+  })), USER, { supabaseUrl: "https://project.supabase.co" }), null);
+  assert.equal(getVerifiedSupabaseSessionId("Bearer " + token(tokenClaims({
+    aud: "anon"
+  })), USER, { supabaseUrl: "https://project.supabase.co" }), null);
   assert.equal(getVerifiedSupabaseSessionId("Bearer " + token({ sub: "22222222-2222-4222-8222-222222222222", session_id: SESSION }), USER), null);
   assert.equal(getVerifiedSupabaseSessionId("Bearer " + token({ sub: USER }), USER), null);
   assert.equal(getVerifiedSupabaseSessionId("Bearer not-a-jwt", USER), null);
