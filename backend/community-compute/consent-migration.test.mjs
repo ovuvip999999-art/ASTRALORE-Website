@@ -11,6 +11,10 @@ const purposeMigration = await readFile(
   new URL("../migrations/20261228_astra_community_consent_purpose_separation.sql", import.meta.url),
   "utf8"
 );
+const revokeHardeningMigration = await readFile(
+  new URL("../migrations/20261228_astra_community_consent_revoke_hardening.sql", import.meta.url),
+  "utf8"
+);
 
 test("preview receipts have a distinct purpose and the preview issuer cannot create inference receipts", () => {
   assert.ok(purposeMigration.includes("community-consent-preview"));
@@ -78,4 +82,21 @@ test("receipt lifetime is bounded and consumption is single-use", () => {
   assert.match(migration, /consumed_at is null/i);
   assert.match(migration, /and consumed_request_id is null/i);
   assert.match(migration, /set consumed_at = pg_catalog\.clock_timestamp\(\),/i);
+});
+
+
+test("preview revocation is limited to the authenticated owner/session and active unused receipts", () => {
+  for (const condition of [
+    "user_id = p_user_id",
+    "session_id = p_session_id",
+    "purpose = 'community-consent-preview'",
+    "created_at <= pg_catalog.clock_timestamp()",
+    "expires_at > pg_catalog.clock_timestamp()",
+    "revoked_at is null",
+    "consumed_at is null",
+    "consumed_request_id is null"
+  ]) assert.ok(revokeHardeningMigration.includes(condition), "missing revocation guard: " + condition);
+  assert.match(revokeHardeningMigration, /set search_path = ''/i);
+  assert.match(revokeHardeningMigration, /revoke all on function public\.astra_community_revoke_consent[\s\S]*?from public, anon, authenticated/i);
+  assert.match(revokeHardeningMigration, /grant execute on function public\.astra_community_revoke_consent[\s\S]*?to service_role/i);
 });
