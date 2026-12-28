@@ -13,6 +13,7 @@ on:
       - "backend/community-compute/consent-receipt-issuer.test.mjs"
       - "backend/worker.js"
       - "astra.js"
+      - "astra-page.js"
       - "astra.html"
       - "astra.css"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
@@ -26,6 +27,14 @@ on:
       - feature/nadi-durable-authz-stars
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
+      - "backend/community-compute/federated-gateway-discovery.mjs"
+      - "backend/community-compute/federated-gateway-discovery.test.mjs"
+      - "backend/community-compute/consent-receipt-issuer.mjs"
+      - "backend/community-compute/consent-receipt-issuer.test.mjs"
+      - "backend/worker.js"
+      - "astra.html"
+      - "astra.css"
+      - "astra-page.js"
       - "backend/community-compute/supabase-nadi-durable-adapters.test.mjs"
       - "backend/community-compute/nadi-durable-authz*.sql"
       - "backend/migrations/20261228_nadi_durable_authorization_stars.sql"
@@ -51,6 +60,7 @@ jobs:
           node --check backend/community-compute/consent-receipt-issuer.mjs
           node --check backend/worker.js
           node --check astra.js
+          node --check astra-page.js
       - name: Durable authorization and federated gateway tests
         run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs backend/community-compute/consent-receipt-issuer.test.mjs
 
