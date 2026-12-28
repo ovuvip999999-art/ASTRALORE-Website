@@ -287,3 +287,16 @@ export function createSanitizedCommunityPayload(verifiedReceipt) {
     })
   });
 }
+
+
+/** Revoke a receipt owned by the authenticated user and bound to this session. */
+export async function revokeCommunityConsentReceipt(input, options = {}) {
+  const store = options.store;
+  if (!store || typeof store.revokeReceipt !== "function") {
+    throw new TypeError("A trusted durable consent store is required.");
+  }
+  const receiptId = requiredString(input?.receiptId, "receiptId", 36, UUID);
+  const userId = requiredString(input?.userId, "userId", 36, UUID);
+  const sessionId = requiredString(input?.sessionId, "sessionId", 36, UUID);
+  return await store.revokeReceipt({ receiptId, userId, sessionId }) === true;
+}
