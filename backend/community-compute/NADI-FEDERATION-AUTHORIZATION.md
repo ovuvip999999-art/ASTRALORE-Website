@@ -58,3 +58,31 @@ The supplied Supabase adapter uses the authenticated user's existing Stars RPCs 
 This milestone does not add a prompt-dispatch route, connect the signed directory to the benchmark gateway, create a consent UI, issue real consent receipts, configure signing keys, or provision a durable Supabase authorization store. It does not enable Nova community inference or change any feature flag.
 
 Before any user prompt can be sent remotely, ASTRA must ship and test the actual consent UI/issuer, durable authorization storage, service-side Stars reservation/refund, revocation and cancellation semantics, gateway directory publication/rotation, exact model/tokenizer pinning, worker isolation, and sustained capacity tests. User dispatch remains disabled until all gates are reviewed and explicitly enabled.
+
+
+## Durable Supabase authorization and service-side Stars (follow-up implementation)
+
+The follow-up implementation adds:
+
+- `supabase-nadi-durable-adapters.mjs`: service-role-only Supabase RPC adapters implementing the existing authorization-store contract and Stars ledger contract. The service-role credential is read only from backend environment configuration and is never included in a permit or worker request.
+- `private.astra_nadi_account_refs`: maps a random opaque consent `accountRef` to one ASTRA Auth user. The trusted backend binds it through `astra_nadi_bind_account_ref`; an existing reference cannot be rebound to another user.
+- `private.astra_nadi_dispatch_authorizations`: durable permit, request, model, payload digest, expiry, reservation, and settlement state. It contains the account/user linkage and stays inaccessible to browser roles.
+- Service-role-only RPCs for exact Stars reservation, idempotent settlement/refund, durable create/read/consume/revoke/begin-settlement/complete-settlement operations.
+
+The service-side Stars functions accept an opaque account reference and reservation ID, then resolve and verify the actual account from private database records. They never accept a caller-supplied user ID for reservation settlement. The authorization row is bound to the exact still-reserved Stars reservation and account before it can be persisted.
+
+### Migration dependency and application order
+
+`20261228_nadi_durable_authorization_stars.sql` depends on the two Nova Stars migrations currently tracked in PR #270:
+
+1. `20261223_nova_public_inference_fair_use.sql`
+2. `20261225_nova_per_account_neuron_cooldowns.sql`
+3. `20261228_nadi_durable_authorization_stars.sql`
+
+The NADI migration has **not** been applied to any Supabase project. CI uses a disposable PostgreSQL fixture matching the prerequisite schema to validate the SQL functions, access grants, reservation binding, one-time consume, idempotent settlement, cross-account rejection, and Free cooldown behavior. Before any development database application, the two Nova Stars migrations must first be present and verified on the intended isolated development branch/database.
+
+The migration grants the private ledger tables only to the trusted service role as required for the narrowly scoped `SECURITY INVOKER` RPCs. Browser roles receive neither private-table access nor execute permission on these RPCs. Do not put `SUPABASE_SERVICE_ROLE_KEY` in frontend or worker-agent configuration.
+
+### Remaining non-goals
+
+This follow-up does not implement the consent UI/receipt issuer, does not provision signing keys or account-reference mappings for real users, does not deploy a gateway, and does not add or enable a Nova prompt-dispatch route. Public community prompt dispatch remains disabled. No database migration, secret provisioning, deployment, production change, or merge is part of this work.
