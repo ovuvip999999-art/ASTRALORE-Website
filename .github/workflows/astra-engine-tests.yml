@@ -20,6 +20,7 @@ on:
       - feature/nadi-worker-security-hardening
       - feature/nadi-authenticated-benchmark-transport
       - feature/nadi-durable-gateway-worker-agent
+      - feature/nadi-provider-neutral-gateway-core
   pull_request:
     branches:
       - feature/astra-core-ai-memory
@@ -64,6 +65,11 @@ jobs:
           node --check backend/community-compute/benchmark-adapters.mjs
           node --check backend/community-compute/gateway-worker.mjs
           node --check backend/community-compute/worker-agent.mjs
+          node --check backend/community-compute/gateway-core.mjs
+          node --check backend/community-compute/sqlite-store.mjs
+          node --check backend/community-compute/gateway-server.mjs
+          node --check backend/community-compute/gateway-conformance.mjs
+          node --check backend/community-compute/gateway-core.test.mjs
           node --check backend/community-compute/ai-horde-adapter.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
@@ -114,6 +120,7 @@ jobs:
             backend/community-compute/benchmark-adapters.test.mjs \
             backend/community-compute/gateway-worker.test.mjs \
             backend/community-compute/worker-agent.test.mjs \
+            backend/community-compute/gateway-core.test.mjs \
             backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/nadi-worker-security-hardening.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
