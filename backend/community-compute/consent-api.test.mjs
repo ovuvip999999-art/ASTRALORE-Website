@@ -76,7 +76,7 @@ test("explicit consent creates a digest-only preview receipt bound to the verifi
   assert.equal(result.body.receiptId, RECEIPT);
   assert.equal(result.body.communityDispatchEnabled, false);
   assert.match(result.body.message, /No community worker received this prompt/);
-  assert.equal(stored.userId, USER);
+  assert.equal(stored.userId, USER);\n  assert.equal(stored.purpose, "community-consent-preview");
   assert.equal(stored.sessionId, SESSION);
   assert.equal(stored.destinationWorkerId, "worker-12345678");
   assert.equal(stored.modelId, "model");
