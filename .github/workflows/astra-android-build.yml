@@ -185,7 +185,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/astra-output"
           cp --parents "$APK" "$RUNNER_TEMP/astra-output/"
           sha256sum "$APK" | awk '{print $1}' > "$RUNNER_TEMP/astra-output/apk.sha256"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: astra-android-apk
           path: ${{ runner.temp }}/astra-output/
