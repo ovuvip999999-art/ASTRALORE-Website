@@ -198,7 +198,8 @@ export class NadiWorkerDirectory {
     if (request.method==="POST" && url.pathname==="/internal/challenge") {
       const envelope=await request.json();
       const payload=envelope?.payload;
-      if (!isRecord(payload) || payload.type!=="benchmark.challenge" ||
+      if (!isRecord(payload) || Object.keys(payload).sort().join("|")!==["challengeId","challengeIndex","issuedAt","modelId","modelRevision","nonce","protocolVersion","prompt","type","workerId"].sort().join("|") ||
+          payload.type!=="benchmark.challenge" ||
           payload.protocolVersion!==ASTRA_COMMUNITY_WORKER_PROTOCOL_VERSION ||
           payload.workerId!==worker.workerId || !SAFE_ID_PATTERN.test(payload.challengeId||"") ||
           !Number.isSafeInteger(payload.challengeIndex) || payload.challengeIndex<0 ||
@@ -209,6 +210,7 @@ export class NadiWorkerDirectory {
       if (!worker.models.some(m=>m.id===payload.modelId && m.revision===payload.modelRevision)) {
         return json({error:"NADI_WORKER_MODEL_REVISION_NOT_REGISTERED"},403);
       }
+      if (worker.revoked) return json({error:"NADI_WORKER_CREDENTIAL_REVOKED"},403);
       const verified=await this.verifyEnvelope(envelope,worker);
       if (!verified.valid) return json({error:"NADI_BENCHMARK_REQUEST_"+verified.reason},401);
       const key="challenge:"+payload.challengeId;
@@ -242,12 +244,13 @@ export class NadiWorkerDirectory {
     if (request.method==="POST" && url.pathname==="/internal/poll") {
       const envelope=await request.json();
       const payload=envelope?.payload;
-      if (!isRecord(payload) || payload.type!=="benchmark.poll" ||
+      if (!isRecord(payload) || Object.keys(payload).sort().join("|")!==["issuedAt","nonce","protocolVersion","type","workerId"].sort().join("|") ||
+          payload.type!=="benchmark.poll" ||
           payload.protocolVersion!==ASTRA_COMMUNITY_WORKER_PROTOCOL_VERSION ||
           payload.workerId!==worker.workerId) return json({error:"NADI_WORKER_POLL_INVALID"},400);
+      if (worker.revoked) return json({error:"NADI_WORKER_CREDENTIAL_REVOKED"},403);
       const verified=await this.verifyEnvelope(envelope,worker);
       if (!verified.valid) return json({error:"NADI_WORKER_POLL_"+verified.reason},401);
-      if (worker.revoked) return json({error:"NADI_WORKER_CREDENTIAL_REVOKED"},403);
       const challenges=await this.state.storage.list({prefix:"challenge:"});
       const selected=[...challenges.entries()].find(([,item])=>item.state==="pending" && item.expiresAt>Date.now());
       if (!selected) return new Response(null,{status:204,headers:{"cache-control":"no-store"}});
@@ -261,7 +264,8 @@ export class NadiWorkerDirectory {
     if (request.method==="POST" && url.pathname==="/internal/result") {
       const envelope=await request.json();
       const payload=envelope?.payload;
-      if (!isRecord(payload) || payload.type!=="benchmark.result" ||
+      if (!isRecord(payload) || Object.keys(payload).sort().join("|")!==["challengeId","challengeIndex","issuedAt","modelId","modelRevision","nonce","protocolVersion","text","type","workerId"].sort().join("|") ||
+          payload.type!=="benchmark.result" ||
           payload.protocolVersion!==ASTRA_COMMUNITY_WORKER_PROTOCOL_VERSION ||
           payload.workerId!==worker.workerId || !SAFE_ID_PATTERN.test(payload.challengeId||"") ||
           !Number.isSafeInteger(payload.challengeIndex) || typeof payload.text!=="string" ||
@@ -269,6 +273,7 @@ export class NadiWorkerDirectory {
           !REVISION_PATTERN.test(payload.modelRevision||"") || typeof payload.modelId!=="string") {
         return json({error:"NADI_WORKER_RESULT_INVALID"},400);
       }
+      if (worker.revoked) return json({error:"NADI_WORKER_CREDENTIAL_REVOKED"},403);
       const verified=await this.verifyEnvelope(envelope,worker);
       if (!verified.valid) return json({error:"NADI_WORKER_RESULT_"+verified.reason},401);
       const key="challenge:"+payload.challengeId;
@@ -327,7 +332,7 @@ export default {
   async fetch(request,env) {
     const url=new URL(request.url);
     if (request.method==="GET" && url.pathname==="/healthz") {
-      return json({ok:true,service:"nadi-benchmark-gateway",dispatchEnabled:false,workerEnrolled:false});
+      return json({ok:true,service:"nadi-benchmark-gateway",dispatchEnabled:false,workerEnrollment:"operator-provisioned-only"});
     }
     if (url.pathname.startsWith("/v1/admin/")) {
       if (!env.NADI_ADMIN_TOKEN || !await equalSecret(authorizedAdmin(request,env),env.NADI_ADMIN_TOKEN)) {
@@ -336,7 +341,8 @@ export default {
       if (request.method==="POST" && url.pathname==="/v1/admin/workers") {
         let input;
         try { input=await readJson(request); } catch { return json({error:"INVALID_JSON"},400); }
-        const response=await internalCall(env,input?.workerId,"/internal/provision",input);
+        if (!isRecord(input) || !ID_PATTERN.test(input.workerId||"")) return json({error:"INVALID_WORKER_ID"},400);
+        const response=await internalCall(env,input.workerId,"/internal/provision",input);
         return new Response(response.body,response);
       }
       const revoke=url.pathname.match(/^\/v1\/admin\/workers\/([A-Za-z0-9][A-Za-z0-9._-]{7,63})\/revoke$/);
