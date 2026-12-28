@@ -80,6 +80,9 @@ export function registerNadiGatewayConformanceSuite({test,assert,createHarness})
       const accepted=await h.gateway(request("/v1/worker/result",resultEnvelope));
       assert.equal(accepted.status,200);
       assert.deepEqual(await accepted.json(),{accepted:true});
+      const retry=await h.gateway(request("/v1/worker/result",resultEnvelope));
+      assert.equal(retry.status,200);
+      assert.deepEqual(await retry.json(),{accepted:true});
       const returned=await controllerPromise;
       assert.equal(returned.status,200);
       const returnedEnvelope=await returned.json();
