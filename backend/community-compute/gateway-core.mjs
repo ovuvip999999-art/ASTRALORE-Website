@@ -49,12 +49,12 @@ function validateModelList(models) {
  * This service intentionally has no user-prompt inference dispatch route.
  */
 export function createNadiGateway({ store, adminToken, now = () => Date.now() } = {}) {
-  const required = ["getWorker","createWorker","revokeWorker","consumeNonce","createChallenge","claimChallenge","completeChallenge"];
+  const required = ["getWorker","createWorker","revokeWorker","consumeNonce","createChallenge","claimChallenge","completeChallenge","isCompletedResult"];
   if (!store || required.some(name => typeof store[name] !== "function")) throw new TypeError("A complete durable NADI store adapter is required.");
   if (typeof adminToken !== "string" || adminToken.length < 32) throw new TypeError("NADI_ADMIN_TOKEN must contain at least 32 characters.");
   async function verify(envelope, worker, type) {
     if (!record(envelope) || !record(envelope.payload) || typeof envelope.signature !== "string" || envelope.payload.workerId !== worker.workerId || envelope.payload.protocolVersion !== ASTRA_COMMUNITY_WORKER_PROTOCOL_VERSION || envelope.payload.type !== type) return {valid:false,reason:"INVALID_ENVELOPE"};
-    return verifyCommunityWorkerMessage({ secret:worker.secret, payload:envelope.payload, signature:envelope.signature, nowMs:now(), consumeNonce:(nonce,expiresAt)=>store.consumeNonce(worker.workerId,nonce,expiresAt,now()) });
+    return verifyCommunityWorkerMessage({ secret:worker.secret, payload:envelope.payload, signature:envelope.signature, nowMs:now(), consumeNonce:async(nonce,expiresAt)=>{ const accepted=await store.consumeNonce(worker.workerId,nonce,expiresAt,now()); return accepted || (type==="benchmark.result" && await store.isCompletedResult(envelope.payload,envelope.signature)); } });
   }
   async function workerFor(id) {
     if (!WORKER_ID.test(id || "")) return null;
