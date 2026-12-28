@@ -67,7 +67,10 @@ test("holds a controller challenge until an authenticated worker polls and retur
   const challengeRequest=directory.fetch(new Request("https://do/internal/challenge",{
     method:"POST",body:JSON.stringify(envelope)
   }));
-  await new Promise(r=>setTimeout(r,0));
+  for(let attempt=0;attempt<50 && !(await directory.state.storage.get("challenge:"+envelope.payload.challengeId));attempt++){
+    await new Promise(r=>setTimeout(r,2));
+  }
+  assert.ok(await directory.state.storage.get("challenge:"+envelope.payload.challengeId));
   const poll=await signed({
     protocolVersion:1,type:"benchmark.poll",workerId:WORKER,
     issuedAt:Date.now(),nonce:"worker-poll-nonce-12345678"
