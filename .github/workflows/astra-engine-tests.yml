@@ -17,10 +17,12 @@ on:
       - feature/astra-runr-tenant-provisioning-preview
       - feature/astra-community-worker-protocol-v2
       - feature/astra-community-worker-durable-control-plane
+      - feature/nadi-worker-security-hardening
   pull_request:
     branches:
       - feature/astra-core-ai-memory
       - feature/astra-community-worker-protocol-v2
+      - feature/astra-community-worker-durable-control-plane
       - preview/astra-neural-core-integration-2026-12-20
       - feature/astra-agent-execution-routing-preview
       - feature/astra-runr-execution-adapter-preview
