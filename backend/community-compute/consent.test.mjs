@@ -119,6 +119,12 @@ test("only an atomic, matching receipt can produce a worker payload", async () =
   assert.equal("toolDefinitions" in payload, false);
 });
 
+test("explicit affirmative consent is required before receipt issuance", async () => {
+  const store = createStore();
+  await assert.rejects(issue(store, binding({ explicitConsent: false })), /EXPLICIT_COMMUNITY_CONSENT_REQUIRED/);
+  await assert.rejects(issue(store, binding({ explicitConsent: undefined })), /EXPLICIT_COMMUNITY_CONSENT_REQUIRED/);
+});
+
 test("a browser-forged verified flag or copied receipt object is rejected", () => {
   assert.throws(() => createSanitizedCommunityPayload({
     verified: true,
