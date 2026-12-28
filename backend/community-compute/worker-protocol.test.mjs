@@ -235,6 +235,7 @@ test("requires consent and strips arbitrary message fields before dispatch", () 
     consent: { granted: true, scope: "community-inference", receiptId: "receipt-12345678" }
   };
   assert.throws(() => createCommunityInferenceLease({ ...base, consent: { granted: false } }, { nowMs: NOW }), /CONSENT_REQUIRED/);
+  assert.throws(() => createCommunityInferenceLease({ ...base, messages: [{ role: "system", content: "private system instruction" }] }, { nowMs: NOW }), /supported role/);
   const lease = createCommunityInferenceLease({
     ...base,
     messages: [{ role: "assistant", content: "hello", tool_calls: [{ id: "tool" }], privateField: "must-not-cross-boundary" }]
