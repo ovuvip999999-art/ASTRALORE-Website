@@ -1,5 +1,5 @@
 import {
-  issueCommunityConsentReceipt,
+  issueCommunityConsentPreviewReceipt,
   revokeCommunityConsentReceipt
 } from "./consent.mjs";
 import { createSupabaseCommunityConsentStore } from "./consent-store.mjs";
@@ -99,7 +99,7 @@ export async function handleCommunityConsentApiRequest({ request, env, user, ses
     }
     try {
       const store = storeFactory({ env });
-      const receipt = await issueCommunityConsentReceipt({
+      const receipt = await issueCommunityConsentPreviewReceipt({
         explicitConsent: true,
         userId: user.id,
         sessionId,
