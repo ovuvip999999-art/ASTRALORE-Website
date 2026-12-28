@@ -59,6 +59,7 @@ jobs:
           node --check backend/community-compute/benchmark-controller.mjs
           node --check backend/community-compute/worker-transport.mjs
           node --check backend/community-compute/tokenizer-adapter.mjs
+          node --check backend/community-compute/benchmark-adapters.mjs
           node --check backend/community-compute/ai-horde-adapter.mjs
           node --check backend/nova-acs011.js
           node --check backend/model-server/smoke-test.mjs
@@ -106,6 +107,7 @@ jobs:
             backend/community-compute/benchmark-controller.test.mjs \
             backend/community-compute/worker-transport.test.mjs \
             backend/community-compute/tokenizer-adapter.test.mjs \
+            backend/community-compute/benchmark-adapters.test.mjs \
             backend/community-compute/control-plane-migration.test.mjs \
             backend/community-compute/nadi-worker-security-hardening.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
