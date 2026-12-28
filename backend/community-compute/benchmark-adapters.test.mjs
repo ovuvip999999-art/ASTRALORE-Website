@@ -17,7 +17,7 @@ function config(overrides = {}) {
         modelId: MODEL,
         modelRevision: REVISION,
         tokenizerRevision: TOKENIZER_REVISION,
-        tokenizer: { encode: text => text.split(/\\s+/).filter(Boolean) }
+        tokenizer: { encode: text => text.split(/\s+/).filter(Boolean) }
       }
     },
     recordBenchmark: async () => true,
