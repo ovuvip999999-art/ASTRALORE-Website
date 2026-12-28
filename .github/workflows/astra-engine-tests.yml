@@ -97,6 +97,7 @@ jobs:
             backend/community-compute.test.mjs \
             backend/community-compute/worker-protocol.test.mjs \
             backend/community-compute/control-plane-migration.test.mjs \
+            backend/community-compute/nadi-worker-security-hardening.test.mjs \
             backend/community-compute/ai-horde-adapter.test.mjs \
             backend/universal-project-target.test.mjs \
             backend/node-project-service.test.mjs \
@@ -167,8 +168,12 @@ jobs:
           psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN"
       - name: Apply community control-plane migration to disposable PostgreSQL
         run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261223_astra_community_worker_control_plane.sql
+      - name: Apply NADI worker security hardening migration to disposable PostgreSQL
+        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/migrations/20261228_nadi_worker_security_hardening.sql
       - name: Verify privileges, privacy validation, nonce replay, leases and one-time results
-        run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/control-plane-postgres.integration.sql
+        run: |
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/control-plane-postgres.integration.sql
+          psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f backend/community-compute/nadi-worker-security-hardening.integration.sql
 
   chat-preview-browser:
     runs-on: ubuntu-latest
