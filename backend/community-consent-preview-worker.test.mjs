@@ -7,7 +7,8 @@ const SESSION = "33333333-3333-4333-8333-333333333333";
 const ORIGIN = "https://feature-astra-nadi-consent-preview.astralore-aeb.pages.dev";
 const ENV = {
   SUPABASE_URL: "https://xkxcicsigqabogehftyf.supabase.co",
-  SUPABASE_ANON_KEY: "sb_publishable_dev_placeholder"
+  SUPABASE_ANON_KEY: "sb_publishable_dev_placeholder",
+  ASTRA_CONSENT_ALLOWED_ORIGIN: ORIGIN
 };
 
 function jwt(overrides = {}) {
