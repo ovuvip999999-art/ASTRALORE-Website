@@ -69,11 +69,21 @@ $$;
 create or replace function public.astra_nadi_get_or_create_account_ref(
   p_user_id uuid,p_candidate_ref text
 ) returns text language plpgsql security invoker set search_path = pg_catalog, private, auth
-as $
+as $$
 declare v_account_ref text;
 begin
   if p_user_id is null or p_candidate_ref is null or
-    p_candidate_ref !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}
+    p_candidate_ref !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{15,127}$' then
+    raise exception 'Invalid NADI account reference request' using errcode='22023';
+  end if;
+  insert into private.astra_nadi_account_refs(account_ref,user_id)
+    values(p_candidate_ref,p_user_id)
+  on conflict(user_id) do update set user_id=excluded.user_id
+  returning account_ref into v_account_ref;
+  return v_account_ref;
+end;
+$$;
+
 -- Identity is resolved from the opaque account reference, never supplied as user_id.
 create or replace function public.astra_nadi_reserve_stars(
   p_account_ref text, p_reservation_id uuid, p_stars integer
