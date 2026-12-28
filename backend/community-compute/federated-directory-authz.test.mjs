@@ -175,3 +175,28 @@ test("partial Stars reservation is immediately released and never produces a per
   assert.equal(settlements.length,1);
   assert.equal(settlements[0].actualStars,0);
 });
+
+
+test("explicit pre-dispatch revocation releases the full Stars reservation",async()=>{
+  const pair=keys(),payload=samplePayload(),settlements=[];
+  const service=createNadiDispatchAuthorizationService({
+    trustedConsentKeys:new Map([["astra-consent-v1",pair.publicKey]]),
+    authorizationStore:memoryAuthorizationStore(),
+    starsLedger:{
+      async reserve(){return {allowed:true,reservedStars:23};},
+      async settle(input){settlements.push(input);return {settled:true};}
+    },
+    quoteStars:async()=>23,now
+  });
+  const permit=await service.authorize({
+    receiptEnvelope:makeReceipt(payload,pair),requestId:"request-nadi-0001",
+    modelId:"open-model/instruct",modelRevision:"sha256:"+"a".repeat(64),payload
+  });
+  const result=await service.revoke({permitId:permit.permitId});
+  assert.deepEqual(result,{revoked:true,refundedStars:23});
+  assert.equal(settlements.length,1);
+  assert.equal(settlements[0].actualStars,0);
+  assert.deepEqual(await service.revoke({permitId:permit.permitId}),{
+    revoked:false,reason:"ALREADY_CONSUMED_OR_UNAVAILABLE"
+  });
+});
