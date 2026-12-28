@@ -83,7 +83,7 @@ export function sanitizeCommunityMessages(messages) {
 
   let total = 0;
   return messages.map((message, index) => {
-    if (!isRecord(message) || !message.role === "user" ||
+    if (!isRecord(message) || message.role !== "user" ||
         typeof message.content !== "string") {
       throw new TypeError("messages[" + index + "] must be user-authored plain text only; assistant and internal roles are forbidden.");
     }
