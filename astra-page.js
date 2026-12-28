@@ -12,6 +12,15 @@
   const status = document.getElementById("astraStatus");
   const newChat = document.getElementById("newChat");
   const documentEditorButton = document.getElementById("astraDocumentEditorButton");
+  const nadiConsentOpen = document.getElementById("nadiConsentOpen");
+  const nadiConsentDialog = document.getElementById("nadiConsentDialog");
+  const nadiConsentPrompt = document.getElementById("nadiConsentPrompt");
+  const nadiConsentAgree = document.getElementById("nadiConsentAgree");
+  const nadiConsentConfirm = document.getElementById("nadiConsentConfirm");
+  const nadiConsentCancel = document.getElementById("nadiConsentCancel");
+  const nadiConsentStatus = document.getElementById("nadiConsentStatus");
+  let nadiConsentPromptSnapshot = "";
+  let latestNadiConsentReceipt = null;
 
   const ASTRA_LOGS_KEY = "astralore.astra.logs.v1";
   const logsDialog = document.getElementById("astraLogsDialog");
@@ -4204,6 +4213,78 @@
     }
     send(input.value);
   });
+  if (nadiConsentOpen && nadiConsentDialog && nadiConsentPrompt &&
+      nadiConsentAgree && nadiConsentConfirm && nadiConsentStatus) {
+    nadiConsentOpen.addEventListener("click", () => {
+      nadiConsentPromptSnapshot = input.value.trim();
+      latestNadiConsentReceipt = null;
+      nadiConsentAgree.checked = false;
+      nadiConsentConfirm.disabled = true;
+      nadiConsentStatus.textContent = "";
+      nadiConsentPrompt.textContent = nadiConsentPromptSnapshot;
+      if (!nadiConsentPromptSnapshot) {
+        nadiConsentStatus.textContent = "Enter the exact prompt in the composer first.";
+      }
+      nadiConsentDialog.showModal();
+    });
+
+    nadiConsentAgree.addEventListener("change", () => {
+      nadiConsentConfirm.disabled = !nadiConsentAgree.checked || !nadiConsentPromptSnapshot;
+    });
+
+    nadiConsentCancel?.addEventListener("click", () => nadiConsentDialog.close());
+
+    nadiConsentConfirm.addEventListener("click", async () => {
+      if (!nadiConsentAgree.checked || !nadiConsentPromptSnapshot) return;
+      if (input.value.trim() !== nadiConsentPromptSnapshot) {
+        nadiConsentStatus.textContent = "The composer changed. Close this review and reopen it for the updated prompt.";
+        nadiConsentConfirm.disabled = true;
+        return;
+      }
+      if (!API_URL) {
+        nadiConsentStatus.textContent = "ASTRA's API is not configured.";
+        return;
+      }
+      if (!window.ASTRASupabase?.auth?.getSession) {
+        nadiConsentStatus.textContent = "Sign in to ASTRA before issuing a consent receipt.";
+        return;
+      }
+      nadiConsentConfirm.disabled = true;
+      nadiConsentStatus.textContent = "Creating your signed, short-lived consent receipt…";
+      try {
+        const { data: sessionData, error: sessionError } = await window.ASTRASupabase.auth.getSession();
+        if (sessionError || !sessionData?.session?.access_token) {
+          throw new Error("Your ASTRA session is unavailable. Sign in again.");
+        }
+        const response = await fetch(new URL("/nadi/consent/issue", API_URL).toString(), {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + sessionData.session.access_token
+          },
+          body: JSON.stringify({
+            message: nadiConsentPromptSnapshot,
+            explicitConsent: true
+          })
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.error || "NADI consent receipt could not be issued.");
+        if (!result.receiptEnvelope?.payload?.receiptId || result.dispatchEnabled !== false ||
+            result.promptDispatched !== false) {
+          throw new Error("The consent endpoint returned an invalid or unexpected result.");
+        }
+        latestNadiConsentReceipt = result.receiptEnvelope;
+        const expires = new Date(result.expiresAt).toLocaleTimeString();
+        nadiConsentStatus.textContent =
+          "Signed consent receipt created · " + result.receiptEnvelope.payload.receiptId +
+          " · expires " + expires + ". No prompt was sent to a community worker.";
+      } catch (error) {
+        nadiConsentStatus.textContent = error.message || "Consent receipt creation failed.";
+        nadiConsentConfirm.disabled = !nadiConsentAgree.checked;
+      }
+    });
+  }
+
 
   if (suggestions) {
     suggestions.addEventListener("click", event => {
