@@ -66,7 +66,7 @@ Keep this adapter server-only. Do not expose service-role credentials, direct pr
 
 ## Dedicated consent-preview Worker
 
-A minimal isolated Worker entrypoint is available at `backend/community-consent-preview-worker.js`, with its separate configuration at `backend/wrangler.consent-preview.toml`. It exposes only the three consent endpoints and has no AI, D1, queue, storage, cron, or shared API bindings. Its configured Supabase URL and publishable key point to `astralore-dev`.
+A minimal isolated Worker entrypoint is available at `backend/community-consent-preview-worker.js`, with its separate configuration at `backend/wrangler.consent-preview.toml`. It exposes only the three consent endpoints and has no AI, D1, queue, storage, cron, or shared API bindings. Its configured Supabase URL and publishable key point to `astralore-dev`. The allowed browser origin must be explicitly set as `ASTRA_CONSENT_ALLOWED_ORIGIN` at deployment time.
 
 The dedicated Worker has not been deployed. Its service-role key is intentionally absent from source and Wrangler variables. Do not enable the consent UI until the isolated Worker is deployed with a development-only service-role secret, the three consent migrations are verified in that same development project, and a reviewed worker/model identity is configured. Do not copy secrets from the shared preview Worker. Community dispatch remains disabled.
 
@@ -81,7 +81,7 @@ The consent UI remains unavailable until all of the following are configured in 
 - Set `ASTRA_COMMUNITY_CONSENT_MIGRATION_READY=true` only after the migration is confirmed applied.
 - Set `NADI_COMMUNITY_WORKER_ID`, `NADI_COMMUNITY_MODEL_ID`, and `NADI_COMMUNITY_MODEL_REVISION` to a reviewed, registered worker/model identity.
 
-The original consent-receipts migration and the additive purpose-separation migration have been applied only to the isolated `astralore-dev` Supabase project. No preview Worker secrets have been added. The existing preview configuration intentionally contains no service-role key. Even after the consent preview becomes available, `communityDispatchEnabled` remains false. A separate dispatcher review and activation are required before any prompt can leave ASTRA for a community worker.
+The original consent-receipts, purpose-separation, and revocation-hardening migrations have been applied only to the isolated `astralore-dev` Supabase project. The shared preview Worker has a service-role secret in its live secret inventory; its value and project association have not been verified, so it must not be reused or copied for consent preview. The dedicated consent-preview Worker has no service-role secret configured and has not been deployed. Even after the consent preview becomes available, `communityDispatchEnabled` remains false. A separate dispatcher review and activation are required before any prompt can leave ASTRA for a community worker.
 
 ## Implementation limitations and next gate
 
