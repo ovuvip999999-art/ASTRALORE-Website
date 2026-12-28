@@ -12,9 +12,25 @@ function randomNonce() {
 }
 function isRecord(value){return Boolean(value)&&typeof value==="object"&&!Array.isArray(value);}
 async function readJson(response,maxBytes=12_000){
-  const raw=await response.arrayBuffer();
-  if(raw.byteLength>maxBytes) throw new Error("NADI_GATEWAY_RESPONSE_TOO_LARGE");
-  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+  const reader=response.body?.getReader();
+  if(!reader){
+    const raw=await response.arrayBuffer();
+    if(raw.byteLength>maxBytes)throw new Error("NADI_GATEWAY_RESPONSE_TOO_LARGE");
+    return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(raw));
+  }
+  const chunks=[];let total=0;
+  try{
+    while(true){
+      const {done,value}=await reader.read();
+      if(done)break;
+      total+=value.byteLength;
+      if(total>maxBytes){await reader.cancel();throw new Error("NADI_GATEWAY_RESPONSE_TOO_LARGE");}
+      chunks.push(value);
+    }
+  }finally{reader.releaseLock();}
+  const bytes=new Uint8Array(total);let offset=0;
+  for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.byteLength;}
+  return JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(bytes));
 }
 function sleep(ms,signal){
   return new Promise((resolve,reject)=>{
@@ -36,7 +52,10 @@ export function createNadiWorkerAgent({
   consumeControllerNonce,fetchImpl=globalThis.fetch,now=()=>Date.now()
 }={}){
   let origin;
-  try{const u=new URL(gatewayUrl);if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash||u.hostname==="localhost"||u.hostname.endsWith(".local"))throw new Error();origin=u.origin;}
+  try{const u=new URL(gatewayUrl);const host=u.hostname.toLowerCase();
+    const ipLiteral=host.startsWith("[")||/^\\d{1,3}(?:\\.\\d{1,3}){3}$/.test(host);
+    if(u.protocol!=="https:"||u.username||u.password||u.pathname!=="/"||u.search||u.hash||
+       ipLiteral||host==="localhost"||host.endsWith(".localhost")||host.endsWith(".local"))throw new Error();origin=u.origin;}
   catch{throw new TypeError("NADI_GATEWAY_URL must be a public HTTPS origin.");}
   if(!/^[A-Za-z0-9][A-Za-z0-9._-]{7,63}$/.test(workerId||"") ||
      typeof secret!=="string"||secret.length<32 ||
@@ -49,6 +68,7 @@ export function createNadiWorkerAgent({
     const response=await fetchImpl(origin+path,{
       method:"POST",redirect:"error",
       headers:{"content-type":"application/json","accept":"application/json","cache-control":"no-store"},
+      signal:AbortSignal.timeout(15_000),
       body:JSON.stringify(envelope)
     });
     if(response.status===204)return null;
