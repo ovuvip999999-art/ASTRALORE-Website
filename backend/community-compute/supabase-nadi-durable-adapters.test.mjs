@@ -136,3 +136,17 @@ test("service adapters reject invalid identities, ids and charge amounts before 
 });
 
 // The service adapters intentionally expose no browser-facing credential path.
+
+test("account reference lookup uses one server-side stable per-account RPC",async()=>{
+  const candidate="candidate-account-reference-0001";
+  const {fetchImpl,calls}=fakeFetch(({url,body})=>{
+    assert.equal(url.endsWith("astra_nadi_get_or_create_account_ref"),true);
+    assert.equal(body.p_user_id,"aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa");
+    assert.match(body.p_candidate_ref,/^[a-f0-9]{32}$/);
+    return candidate;
+  });
+  const store=createSupabaseNadiAuthorizationStore({env,fetchImpl});
+  assert.equal(await store.getOrCreateAccountRef("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"),candidate);
+  assert.equal(calls.length,1);
+  assert.equal(calls[0].init.headers.Authorization,"Bearer "+env.SUPABASE_SERVICE_ROLE_KEY);
+});
