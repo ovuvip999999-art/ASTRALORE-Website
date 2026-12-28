@@ -5,12 +5,14 @@ on:
     branches:
       - feature/nadi-durable-authz-stars
       - feature/nadi-explicit-consent-issuer-ui
+      - feature/nadi-control-plane-e2e
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
       - "backend/community-compute/federated-gateway-discovery.mjs"
       - "backend/community-compute/federated-gateway-discovery.test.mjs"
       - "backend/community-compute/consent-receipt-issuer.mjs"
       - "backend/community-compute/consent-receipt-issuer.test.mjs"
+      - "backend/community-compute/nadi-control-plane.e2e.test.mjs"
       - "backend/worker.js"
       - "astra.js"
       - "astra-page.js"
@@ -25,12 +27,14 @@ on:
       - feature/astra-community-worker-durable-control-plane
       - feature/nadi-federated-directory-authz
       - feature/nadi-durable-authz-stars
+      - feature/nadi-explicit-consent-issuer-ui
     paths:
       - "backend/community-compute/supabase-nadi-durable-adapters.mjs"
       - "backend/community-compute/federated-gateway-discovery.mjs"
       - "backend/community-compute/federated-gateway-discovery.test.mjs"
       - "backend/community-compute/consent-receipt-issuer.mjs"
       - "backend/community-compute/consent-receipt-issuer.test.mjs"
+      - "backend/community-compute/nadi-control-plane.e2e.test.mjs"
       - "backend/worker.js"
       - "astra.html"
       - "astra.css"
@@ -58,11 +62,12 @@ jobs:
           node --check backend/community-compute/supabase-nadi-durable-adapters.mjs
           node --check backend/community-compute/federated-gateway-discovery.mjs
           node --check backend/community-compute/consent-receipt-issuer.mjs
+          node --check backend/community-compute/nadi-control-plane.e2e.test.mjs
           node --check backend/worker.js
           node --check astra.js
           node --check astra-page.js
       - name: Durable authorization and federated gateway tests
-        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs backend/community-compute/consent-receipt-issuer.test.mjs
+        run: node --test backend/community-compute/supabase-nadi-durable-adapters.test.mjs backend/community-compute/federated-gateway-discovery.test.mjs backend/community-compute/consent-receipt-issuer.test.mjs backend/community-compute/nadi-control-plane.e2e.test.mjs
 
   postgres-integration:
     runs-on: ubuntu-latest
