@@ -184,11 +184,16 @@ export async function handleCommunityConsentApiRequest({
         message: "Preview-only consent receipt created. It is not permission to send this prompt to a community worker. No community worker received this prompt."
       }, 201);
     } catch (error) {
+      if (error instanceof TypeError || error?.message === "EXPLICIT_COMMUNITY_CONSENT_REQUIRED") {
+        return json({
+          error: error?.message === "EXPLICIT_COMMUNITY_CONSENT_REQUIRED"
+            ? "Explicit affirmative consent is required."
+            : "The consent preview request is invalid."
+        }, 400);
+      }
       return json({
-        error: error?.message === "EXPLICIT_COMMUNITY_CONSENT_REQUIRED"
-          ? "Explicit affirmative consent is required."
-          : "The consent preview could not be created. No prompt was shared."
-      }, 400);
+        error: "The consent preview could not be created. No prompt was shared."
+      }, 503);
     }
   }
 
