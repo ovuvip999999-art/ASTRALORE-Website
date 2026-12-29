@@ -19,7 +19,7 @@ function render(){
  const p=active();$("emptyState").hidden=!!p;$("projectView").hidden=!p;
  if(!p)return;
  $("activeProjectName").textContent=p.name;$("activeProjectMeta").textContent=(p.description||"No description")+(p.createdAt?" · Created "+new Date(p.createdAt).toLocaleDateString():"");
- renderSource(p);renderReports(p);renderCaptureProvenance(p);
+ renderSource(p);renderSourceIntelligence(p);renderReports(p);renderCaptureProvenance(p);
 }
 function renderSource(p){
  const files=p.source?.files||[],query=$("sourceSearch").value.trim().toLowerCase();
@@ -33,7 +33,25 @@ function renderSource(p){
  $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
 }
 function formatBytes(n){if(n<1024)return n+" B";if(n<1024**2)return(n/1024).toFixed(1)+" KB";if(n<1024**3)return(n/1024**2).toFixed(1)+" MB";return(n/1024**3).toFixed(2)+" GB"}
-function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
+
+function renderSourceIntelligence(p){
+ const root=$("sourceIntelligenceResults"),status=$("sourceIntelligenceStatus"),r=p.sourceIntelligence;
+ if(!root||!status)return;
+ if(!p.source){status.textContent="Import a project source folder or repository first.";root.innerHTML='<div class="bp-empty-inline">No source inventory is connected.</div>';return}
+ if(!r){status.textContent=p.source.files.length.toLocaleString()+" source files ready · analysis has not been run.";root.innerHTML='<div class="bp-empty-inline">Select Analyze source to map the project architecture.</div>';return}
+ status.textContent="Analysis saved · "+new Date(r.analyzedAt).toLocaleString()+" · "+r.filesAnalyzed.toLocaleString()+" files inspected"+(r.filesSkipped?" · "+r.filesSkipped.toLocaleString()+" skipped by the analysis budget":"");
+ const metric=(value,label)=>'<div class="bp-intel-metric"><strong>'+esc(String(value))+'</strong><span>'+esc(label)+'</span></div>';
+ const list=(items,empty)=>items?.length?'<ul class="bp-intel-list">'+items.map(x=>'<li>'+x+'</li>').join("")+'</ul>':'<p class="bp-help">'+empty+'</p>';
+ const entries=list((r.entryPoints||[]).map(x=>'<code>'+esc(x.path)+'</code><small>'+esc(x.reason)+'</small>'),"No conventional entry-point names were detected.");
+ const folders=list((r.folders||[]).map(x=>'<code>'+esc(x.path||"/")+'</code><small>'+esc(String(x.files))+' files</small>'),"No nested folders were detected.");
+ const deps=list((r.dependencies||[]).map(x=>'<code>'+esc(x.name)+'</code><small>'+esc(x.version||x.source)+'</small>'),"No package dependencies were detected in package manifests or static imports.");
+ const edges=list((r.localLinks||[]).map(x=>'<code>'+esc(x.from)+'</code><span class="bp-intel-arrow">→</span><code>'+esc(x.to)+'</code>'),"No resolvable local module links were detected.");
+ const external=list((r.externalModules||[]).map(x=>'<code>'+esc(x)+'</code>'),"No external module specifiers were detected.");
+ const kinds=list((r.fileTypes||[]).map(x=>'<code>'+esc(x.name)+'</code><small>'+esc(String(x.count))+'</small>'),"No file types detected.");
+ const warnings=list((r.warnings||[]).map(x=>esc(x)),"No analysis-budget warnings.");
+ root.innerHTML='<div class="bp-intel-metrics">'+metric(r.filesAnalyzed,"Files inspected")+metric(r.localLinks?.length||0,"Local links resolved")+metric(r.externalModules?.length||0,"External modules")+metric(r.dependencies?.length||0,"Manifest dependencies")+'</div><div class="bp-intel-grid"><article class="bp-card"><h4>Likely entry points</h4>'+entries+'</article><article class="bp-card"><h4>Project folders</h4>'+folders+'</article><article class="bp-card"><h4>Package dependencies</h4>'+deps+'</article><article class="bp-card"><h4>External modules</h4>'+external+'</article><article class="bp-card"><h4>Local module relationships</h4>'+edges+'</article><article class="bp-card"><h4>Source composition</h4>'+kinds+'</article></div><article class="bp-card bp-intel-stack"><h4>Detected architecture signals</h4>'+list((r.signals||[]).map(x=>'<b>'+esc(x.name)+'</b><small>'+esc(x.evidence)+'</small>'),"No specific framework or runtime signals detected.")+'</article><article class="bp-card bp-intel-stack"><h4>Analysis coverage & notes</h4><p class="bp-help">'+esc(r.coverage)+'</p>'+warnings+'</article>';
+}
+\nfunction openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
 function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
 function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
@@ -71,7 +89,7 @@ async function importSources(entries,label){
    const progress=Math.min(start+batch.length,clean.length);
    $("sourceSummary").textContent="Importing "+progress.toLocaleString()+" / "+clean.length.toLocaleString()+" files · "+formatBytes(total);
   }
-  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};
+  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
   await deleteSourceBlobs(oldKeys);
   render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
@@ -112,7 +130,7 @@ async function importGithub(repo){
     const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
     if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
    }
-   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
    await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
@@ -134,7 +152,76 @@ async function migrateLegacySources(){
  }
  if(changed&&!persist())toast("Legacy source files were migrated, but project metadata could not be saved. Export your reports before clearing browser data.");
 }
-function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
+
+function normalizeSourcePath(path){
+ const parts=[];for(const part of path.replace(/\\\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
+}
+async function analyzeSource(){
+ const p=active();if(!p?.source?.files?.length){toast("Import source files before running Source Intelligence.");return}
+ const button=$("runSourceIntelligence"),status=$("sourceIntelligenceStatus");
+ if(button?.disabled)return;
+ if(button){button.disabled=true;button.textContent="Analyzing…"}
+ status.textContent="Reading source metadata and building the dependency map…";
+ try{
+  const files=p.source.files,paths=new Set(files.map(f=>f.path)),texts=new Map(),typeCounts={},folderCounts={},manifestDeps=new Map(),imports=[],entryPoints=[],signals=[],warnings=[];
+  const MAX_PER_FILE=512*1024,MAX_ANALYSIS_BYTES=32*1024*1024;let bytesRead=0,filesAnalyzed=0,filesSkipped=0;
+  const builtin=new Set(["assert","buffer","child_process","crypto","events","fs","http","https","module","os","path","process","stream","timers","url","util","zlib"]);
+  const addSignal=(name,evidence)=>{if(!signals.some(x=>x.name===name))signals.push({name,evidence})};
+  for(const f of files){
+   const base=f.path.split("/").pop()||f.path,ext=(base.includes(".")?base.split(".").pop():"[no extension]").toLowerCase();
+   typeCounts[ext]=(typeCounts[ext]||0)+1;
+   const dir=f.path.includes("/")?f.path.slice(0,f.path.lastIndexOf("/")):"/";
+   folderCounts[dir]=(folderCounts[dir]||0)+1;
+   const lower=base.toLowerCase();
+   if(["index.html","index.js","index.mjs","index.ts","index.tsx","main.js","main.ts","app.js","app.ts","server.js","server.ts","worker.js"].includes(lower))entryPoints.push({path:f.path,reason:"Conventional entry-point filename"});
+   if(f.size>MAX_PER_FILE||bytesRead+Math.min(f.size,MAX_PER_FILE)>MAX_ANALYSIS_BYTES){filesSkipped++;continue}
+   const blob=await getSourceBlob(f.storageKey);if(!blob){filesSkipped++;warnings.push("Could not read locally stored file: "+f.path);continue}
+   const content=await blob.slice(0,MAX_PER_FILE).text();bytesRead+=new TextEncoder().encode(content).length;filesAnalyzed++;texts.set(f.path,content);
+   if(blob.size>MAX_PER_FILE)warnings.push(f.path+" was inspected only up to 512 KB.");
+   if(lower==="package.json"){
+    try{const pkg=JSON.parse(content);for(const [name,version] of Object.entries({...pkg.dependencies,...pkg.devDependencies,...pkg.peerDependencies}))manifestDeps.set(name,{name,version:String(version),source:"package.json"});if(pkg.main)entryPoints.push({path:normalizeSourcePath((dir==="/"?"":dir+"/")+pkg.main),reason:"package.json main field"});if(pkg.module)entryPoints.push({path:normalizeSourcePath((dir==="/"?"":dir+"/")+pkg.module),reason:"package.json module field"});if(pkg.scripts?.start)addSignal("Node.js application","package.json defines a start script");}catch{warnings.push("Could not parse "+f.path+" as JSON.")}
+   }
+  }
+  const resolveLocal=(from,spec)=>{
+   if(!spec.startsWith(".")&&!spec.startsWith("/"))return null;
+   const joined=spec.startsWith("/")?spec.slice(1):(from.includes("/")?from.slice(0,from.lastIndexOf("/"))+"/":"")+spec;
+   const normalized=normalizeSourcePath(joined),candidates=[normalized,...[".js",".mjs",".cjs",".ts",".tsx",".jsx",".json",".css",".html"].map(x=>normalized+x),...["index.js","index.mjs","index.ts","index.tsx","index.jsx"].map(x=>normalized.replace(/\/$/,"")+"/"+x)];
+   return candidates.find(x=>paths.has(x))||null;
+  };
+  const externalSet=new Set(),edgeSet=new Set();
+  for(const [path,content] of texts){
+   const base=path.split("/").pop().toLowerCase();
+   if(/\.(?:m?js|cjs|tsx?|jsx)$/.test(base)){
+    const patterns=[/\b(?:import|export)\s+(?:[^"'\x60;]*?\s+from\s*)?["']([^"']+)["']/g,/\b(?:import|require)\s*\(\s*["']([^"']+)["']\s*\)/g,/\brequire\s*\(\s*["']([^"']+)["']\s*\)/g];
+    for(const re of patterns){let m;while((m=re.exec(content))!==null){const spec=m[1];if(spec.startsWith(".")||spec.startsWith("/")){const target=resolveLocal(path,spec);if(target)edgeSet.add(path+"→"+target);else if(!spec.startsWith("/"))imports.push({from:path,spec})}else{const root=spec.startsWith("@")?spec.split("/").slice(0,2).join("/"):spec.split("/")[0];if(root&&!builtin.has(root))externalSet.add(root)}}}
+    if(/\bexport\s+(?:default|const|function|class|\{)/.test(content))addSignal("JavaScript/TypeScript modules","Static export declarations detected");
+   }
+   if(base.endsWith(".html")){
+    const re=/<(?:script|link)\b[^>]*(?:src|href)=["']([^"']+)["']/gi;let m;while((m=re.exec(content))!==null){const spec=m[1];if(spec.startsWith(".")||spec.startsWith("/")){const target=resolveLocal(path,spec);if(target)edgeSet.add(path+"→"+target)}}
+    if(/<script\b/i.test(content))addSignal("Browser-based web application","HTML documents reference script assets");
+   }
+   if(base.endsWith(".css")&&/@import\s/.test(content))addSignal("CSS module composition","Stylesheets contain @import directives");
+   if(base==="wrangler.toml"||base==="wrangler.json"||base==="wrangler.jsonc")addSignal("Cloudflare Workers","Wrangler configuration detected");
+  }
+  const manifestNames=new Set(manifestDeps.keys());
+  for(const name of externalSet)if(!manifestNames.has(name))manifestDeps.set(name,{name,version:"Not declared in an inspected package.json",source:"Static import"});
+  const deps=[...manifestDeps.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  const signalsEvidence=deps.map(x=>x.name);
+  if(signalsEvidence.some(x=>x==="react"||x==="react-dom"))addSignal("React","React dependencies found in package manifests or imports");
+  if(signalsEvidence.some(x=>x==="next"))addSignal("Next.js","Next.js dependency detected");
+  if(signalsEvidence.some(x=>x==="vue"))addSignal("Vue","Vue dependency detected");
+  if(signalsEvidence.some(x=>x==="vite"))addSignal("Vite","Vite dependency detected");
+  if(signalsEvidence.some(x=>x==="express"||x==="fastify"||x==="hono"))addSignal("Node.js HTTP service","Server framework dependency detected");
+  if(files.some(f=>/\.py$/i.test(f.path)))addSignal("Python components","Python source files are present");
+  const localLinks=[...edgeSet].map(x=>{const [from,to]=x.split("→");return{from,to}}).sort((a,b)=>a.from.localeCompare(b.from)||a.to.localeCompare(b.to));
+  const result={analyzedAt:stamp(),filesAnalyzed,filesSkipped,totalFiles:files.length,bytesRead,entryPoints:[...new Map(entryPoints.map(x=>[x.path,x])).values()].slice(0,80),folders:Object.entries(folderCounts).sort((a,b)=>b[1]-a[1]).slice(0,40).map(([path,count])=>({path,files:count})),fileTypes:Object.entries(typeCounts).sort((a,b)=>b[1]-a[1]).slice(0,20).map(([name,count])=>({name,count})),dependencies:deps.slice(0,200),externalModules:[...externalSet].sort().slice(0,200),localLinks:localLinks.slice(0,500),signals,coverage:"Inspected "+filesAnalyzed+" of "+files.length+" files and read "+formatBytes(bytesRead)+". Per-file read limit: 512 KB; total analysis read budget: 32 MB. Dependency and entry-point detection uses static text heuristics, not a compiler or runtime.",warnings:[...new Set(warnings)].slice(0,30)};
+  p.sourceIntelligence=result;
+  if(!persist())throw new Error("Analysis completed, but its summary could not be saved to this browser.");
+  renderSourceIntelligence(p);toast("Source Intelligence complete · "+filesAnalyzed+" files inspected.");
+ }catch(error){status.textContent="Analysis could not finish: "+error.message;toast(error.message||"Source analysis failed.");}
+ finally{if(button){button.disabled=false;button.innerHTML='Analyze source <span>→</span>'}}
+}
+\nfunction parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
 async function sourceSnapshot(p){
  const source=p.source;if(!source?.files?.length)return null;
  const manifest=[];
@@ -260,7 +347,7 @@ document.addEventListener("click",e=>{
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
-$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
-$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
+$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
+$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
