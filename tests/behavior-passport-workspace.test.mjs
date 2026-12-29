@@ -138,3 +138,17 @@ test("Source Intelligence is wired as a read-only static architecture analysis p
   assert.doesNotMatch(js, /\beval\s*\(/);
   assert.doesNotMatch(js, /\bnew\s+Function\s*\(/);
 });
+
+
+test("Change Intelligence classifies observed differences and exports heuristic review priorities", () => {
+  assert.match(js, /function classifyBehaviorChange\(change\)/);
+  assert.match(js, /Identity & security/);
+  assert.match(js, /High attention/);
+  assert.match(js, /changeCounts/);
+  assert.match(js, /Change Intelligence/);
+  assert.match(js, /field-name heuristics/);
+  assert.match(css, /bp-change-intel/);
+  assert.match(css, /bp-change-badge\.high/);
+  assert.ok(html.includes("behavior-passport-app.js?v=11"));
+  assert.ok(html.includes("behavior-passport-app.css?v=2"));
+});
