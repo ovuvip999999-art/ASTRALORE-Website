@@ -338,7 +338,7 @@ function snapshotMarkup(label,s){
 function renderComparison(r){
  const box=$("comparisonResult");
  const changes=(r.changes||[]).map(classifyBehaviorChange),counts=r.changeCounts||{high:changes.filter(x=>x.attention==="High attention").length,review:changes.filter(x=>x.attention==="Review").length,routine:changes.filter(x=>x.attention==="Routine").length};
- const rows=changes.length?changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · '+esc(c.changeType)+' · '+esc(c.category)+'</b><span class="bp-change-badge '+(c.attention==="High attention"?"high":c.attention==="Review"?"review":"routine")+'">'+esc(c.attention)+'</span><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code><small>'+esc(c.rationale)+'</small></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
+ const rows=changes.length?changes.map(c=>'<div class="bp-diff-row changed"><div class="bp-diff-side baseline"><b>'+esc(c.path)+' · '+esc(c.changeType)+' · '+esc(c.category)+'</b><span class="bp-change-badge '+(c.attention==="High attention"?"high":c.attention==="Review"?"review":"routine")+'">'+esc(c.attention)+'</span><code>'+esc(JSON.stringify(c.before))+'</code></div><div class="bp-diff-side candidate"><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code><small>'+esc(c.rationale)+'</small></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
  const changeIntel='<section class="bp-change-intel"><div class="bp-change-intel-head"><div><h4>Change Intelligence</h4><p>Heuristic triage of observed field changes · not a runtime risk assessment</p></div><span>'+changes.length+' changes classified</span></div><div class="bp-change-metrics"><div><b>'+counts.high+'</b><small>High attention</small></div><div><b>'+counts.review+'</b><small>Review</small></div><div><b>'+counts.routine+'</b><small>Routine</small></div></div><p class="bp-help">Review high-attention changes first, then validate integration and data changes against the intended release. Labels are based on field names, not code execution.</p></section>';
  const impact=r.impactAnalysis||{status:'unavailable',reason:'No impact analysis was saved with this comparison.',changedFiles:[],affectedModules:[],unmappedChanges:[]};
  const impactRows=impact.affectedModules?.length?'<ul class="bp-impact-list">'+impact.affectedModules.map(x=>'<li><code>'+esc(x.path)+'</code><small>'+esc('Depth '+x.depth+' · depends on '+x.dependsOn)+'</small></li>').join('')+'</ul>':'<p class="bp-help">No downstream modules could be mapped from the changed observation fields.</p>';
@@ -369,7 +369,7 @@ async function verifyEvidencePackage(doc){
 async function importEvidencePackage(file){
  const status=$("evidenceImportStatus");
  if(!file)return;
- status.textContent="Reading evidence package and verifying SHA-256…";
+ status.className="bp-runner-status bp-integrity-result pending";status.textContent="VERIFYING INTEGRITY · Reading package and checking SHA-256…";
  try{
   if(file.size>25*1024*1024)throw new Error("Evidence package exceeds the 25 MB import safety limit.");
   const doc=JSON.parse(await file.text());
@@ -402,10 +402,10 @@ async function importEvidencePackage(file){
   state.projects.unshift(project);activeId=project.id;latestComparison=comparison;
   if(!persist()){state.projects.shift();activeId=state.projects[0]?.id||null;throw new Error("Verified package could not be saved. Browser local storage may be full.");}
   render();selectPanel("reports");renderComparison(comparison);
-  status.textContent="Verified · SHA-256 "+integrity.digest+" · imported "+files.length+" source-path records. Original source contents are not part of this evidence package.";
+  status.className="bp-runner-status bp-integrity-result verified";status.textContent="INTEGRITY VERIFIED · SHA-256 "+integrity.digest+" · Evidence package imported successfully · "+files.length+" source-path records restored. Original source contents are not included.";
   toast("Checksum verified. Evidence package imported as a read-only source-manifest archive.");
  }catch(error){
-  status.textContent="Import rejected · "+(error.message||"Evidence package could not be verified.");
+  status.className="bp-runner-status bp-integrity-result failed";status.textContent="INTEGRITY NOT VERIFIED · Import rejected · "+(error.message||"Evidence package could not be verified.");
   toast(error.message||"Evidence import failed.");
  }
 }
