@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#080b12"><meta name="description" content="Create projects, capture behaviour baselines, compare candidate releases and export evidence-backed Behavior Passports.">
+<title>Workspace — Behavior Passport</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=1">
+<script src="/behavior-passport-app.js?v=1" defer></script>
+</head>
+<body class="bp-app">
+<div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
+<header class="topbar"><a class="brand" href="/behavior-passport.html" aria-label="Behavior Passport home"><span class="brand-mark"><span></span><span></span><span></span><span></span></span><span class="brand-name">behavior<span>passport</span></span></a>
+<nav class="main-nav app-nav"><a href="/product.html">Product</a><a href="/workflow.html">How it works</a><a href="/roadmap.html">Roadmap</a></nav><a class="nav-cta" href="/behavior-passport.html">Back to site <span>↗</span></a></header>
+<main class="bp-workspace shell">
+<div class="bp-heading"><div><div class="eyebrow"><i class="status-dot"></i> BEHAVIOR PASSPORT / WORKSPACE</div><h1>Make every change <em>traceable.</em></h1><p>Create a project, record observed behaviour, compare versions and keep the resulting evidence together.</p></div><div class="bp-local-note"><span></span> LOCAL WORKSPACE <small>Data stays in this browser</small></div></div>
+<div class="bp-notice" role="note"><b>Prototype execution boundary</b><span>Source files are inspected as project material only. Uploaded code is never executed in this browser. Capture observations by recording the actual outputs from your own controlled test environment.</span></div>
+<div class="bp-layout">
+<aside class="bp-sidebar"><div class="bp-side-head"><span>PROJECTS</span><button class="bp-icon-button" id="newProjectShortcut" title="Create project" aria-label="Create project">＋</button></div><div id="projectList" class="bp-project-list"><p class="bp-muted">No projects yet. Create one to begin.</p></div><div class="bp-side-foot">SAVED ON THIS DEVICE</div></aside>
+<section class="bp-main">
+<div id="emptyState" class="bp-empty"><div class="bp-empty-mark">BP</div><span class="micro-label">YOUR FIRST PASSPORT STARTS HERE</span><h2>Create a project workspace</h2><p>Keep source metadata, baseline captures, release comparisons and exported passports in one place.</p><button class="button button-primary" id="emptyCreate">Create your first project <span>＋</span></button></div>
+<div id="projectView" hidden>
+<div class="bp-project-header"><div><span class="micro-label">ACTIVE PROJECT</span><h2 id="activeProjectName">Project</h2><p id="activeProjectMeta"></p></div><div class="bp-header-actions"><button class="button button-quiet" id="renameProject">Rename</button><button class="button button-quiet danger" id="deleteProject">Delete</button></div></div>
+<div class="bp-tabs" role="tablist" aria-label="Project workflow">
+<button class="bp-tab active" data-panel="source" role="tab" aria-selected="true">01 · Project</button><button class="bp-tab" data-panel="capture" role="tab" aria-selected="false">02 · Capture</button><button class="bp-tab" data-panel="compare" role="tab" aria-selected="false">03 · Compare</button><button class="bp-tab" data-panel="reports" role="tab" aria-selected="false">04 · Reports & history</button>
+</div>
+<section class="bp-panel active" id="panel-source" role="tabpanel">
+<div class="bp-section-title"><div><span class="micro-label">PROJECT WORKSPACE</span><h3>Connect your project</h3><p>Import source files to identify and document the project being tracked.</p></div><span class="bp-status">SOURCE-ONLY</span></div>
+<div class="bp-import-grid">
+<article class="bp-card"><div class="bp-card-icon">⌁</div><h4>Import a local folder</h4><p>Select a project directory. Supported source files are catalogued locally; no files are uploaded.</p><label class="button button-primary bp-file-label" for="folderInput">Choose project folder <span>↗</span></label><input id="folderInput" type="file" webkitdirectory directory multiple hidden><small class="bp-help">Up to 50 files / 1 MB total · JS, TS, JSON, HTML, CSS, Markdown</small></article>
+<article class="bp-card"><div class="bp-card-icon">⌘</div><h4>Connect a public GitHub repo</h4><p>Read a public repository's source tree without requesting GitHub credentials.</p><form id="githubForm" class="bp-inline-form"><input id="githubRepo" type="text" placeholder="owner/repository" autocomplete="off" aria-label="Public GitHub repository" required><button class="button button-primary" type="submit">Import repo <span>↗</span></button></form><small class="bp-help">Public repositories only · source is not executed</small></article>
+</div>
+<div class="bp-card bp-source-card"><div class="bp-section-title"><div><h4>Imported source inventory</h4><p id="sourceSummary">No source has been connected yet.</p></div><button class="button button-quiet" id="clearSource" disabled>Remove source</button></div><div id="sourceFiles" class="bp-source-list"><div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div></div></div>
+</section>
+<section class="bp-panel" id="panel-capture" role="tabpanel" hidden>
+<div class="bp-section-title"><div><span class="micro-label">BASELINE & CANDIDATE CAPTURE</span><h3>Record observed behaviour</h3><p>Save the actual JSON output from a test you ran in your own controlled environment.</p></div><span class="bp-status">MANUAL OBSERVATION</span></div>
+<div class="bp-capture-grid">
+<article class="bp-card"><h4>Baseline capture</h4><p>Record the known-good version and its observed response.</p><label class="bp-field">Baseline version<input id="baselineVersion" placeholder="e.g. 1.0.0"></label><label class="bp-field">Scenario name<input id="baselineScenario" placeholder="e.g. successful checkout"></label><label class="bp-field">Observed output (JSON)<textarea id="baselineOutput" rows="7" placeholder='{"status":"complete","httpStatus":200}' spellcheck="false"></textarea></label><button class="button button-primary" id="saveBaseline">Save baseline observation</button></article>
+<article class="bp-card"><h4>Candidate capture</h4><p>Record the same scenario against the updated release.</p><label class="bp-field">Candidate version<input id="candidateVersion" placeholder="e.g. 1.1.0"></label><label class="bp-field">Scenario name<input id="candidateScenario" placeholder="e.g. successful checkout"></label><label class="bp-field">Observed output (JSON)<textarea id="candidateOutput" rows="7" placeholder='{"status":"settled","httpStatus":200}' spellcheck="false"></textarea></label><button class="button button-primary" id="saveCandidate">Save candidate observation</button></article>
+</div><p class="bp-help bp-capture-help">Only valid JSON observations are accepted. Matching scenario names are compared by their structured output. This records evidence you supply; it does not claim to execute or verify your source code.</p>
+</section>
+<section class="bp-panel" id="panel-compare" role="tabpanel" hidden>
+<div class="bp-section-title"><div><span class="micro-label">CHANGE ANALYSIS</span><h3>Compare observed releases</h3><p>Review field-level differences between saved baseline and candidate captures.</p></div><button class="button button-primary" id="runComparison">Run comparison <span>→</span></button></div>
+<div id="comparisonResult" class="bp-comparison-result"><div class="bp-empty-inline">Save a baseline and candidate observation for the same scenario, then run comparison.</div></div>
+</section>
+<section class="bp-panel" id="panel-reports" role="tabpanel" hidden>
+<div class="bp-section-title"><div><span class="micro-label">PORTABLE EVIDENCE</span><h3>Reports & project history</h3><p>Export the latest comparison and revisit previous saved records.</p></div><button class="button button-primary" id="exportPassport" disabled>Export passport <span>↓</span></button></div>
+<div id="reportSummary" class="bp-report-summary"><div class="bp-empty-inline">No comparison report has been generated yet.</div></div>
+<div class="bp-history-head"><h4>History</h4><span id="historyCount">0 records</span></div><div id="historyList" class="bp-history-list"><div class="bp-empty-inline">Saved captures and comparisons will appear here.</div></div>
+</section>
+</div>
+</section>
+</div>
+<div id="toast" class="bp-toast" role="status" aria-live="polite"></div>
+</main>
+<dialog id="projectDialog" class="bp-dialog"><form method="dialog" id="projectForm"><div class="eyebrow"><i class="status-dot"></i> NEW WORKSPACE</div><h2>Create a project</h2><p>Give this project a clear name. You can connect source files next.</p><label class="bp-field">Project name<input id="projectName" maxlength="80" placeholder="e.g. Checkout API" required></label><label class="bp-field">Description <small>(optional)</small><textarea id="projectDescription" rows="3" maxlength="300" placeholder="What does this project do?"></textarea></label><div class="bp-dialog-actions"><button class="button button-quiet" value="cancel">Cancel</button><button class="button button-primary" id="createProject" value="create">Create project</button></div></form></dialog>
+<footer class="footer shell"><span>BEHAVIOR PASSPORT / WORKSPACE</span><span>Source-only · Local browser storage · No code execution</span></footer>
+</body></html>
