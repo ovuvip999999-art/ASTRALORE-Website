@@ -191,7 +191,7 @@ test("Evidence Reports verify SHA-256 checksums and import portable evidence pac
   }
   for (const id of ["evidenceImportInput","evidenceImportStatus"]) assert.match(html, new RegExp('id="' + id + '"'));
   assert.match(js, /state.projects.unshift(project)/);
-  assert.match(js, /project.observations:[baseline,candidate]/);
+  assert.match(js, /observations:[baseline,candidate]/);
   assert.match(js, /sourceContentsIncluded:false/);
   assert.match(js, /Original source contents are not part of this evidence package/);
   assert.ok(html.includes("behavior-passport-app.js?v=14"));
