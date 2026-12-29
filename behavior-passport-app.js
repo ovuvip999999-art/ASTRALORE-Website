@@ -159,6 +159,7 @@ function normalizeSourcePath(path){
 }
 async function analyzeSource(){
  const p=active();if(!p?.source?.files?.length){toast("Import source files before running Source Intelligence.");return}
+ if(p.source.storage==="evidence-manifest-only"){toast("This imported evidence archive contains source paths and sizes only. Re-import the original folder to inspect or analyze source contents.");return}
  const button=$("runSourceIntelligence"),status=$("sourceIntelligenceStatus");
  if(button?.disabled)return;
  if(button){button.disabled=true;button.textContent="Analyzing…"}
@@ -225,7 +226,7 @@ async function analyzeSource(){
 
 function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
 async function sourceSnapshot(p){
- const source=p.source;if(!source?.files?.length)return null;
+ const source=p.source;if(!source?.files?.length||source.storage==="evidence-manifest-only")return null;
  const manifest=[];
  for(const file of source.files.slice().sort((a,b)=>a.path.localeCompare(b.path))){
   const blob=await getSourceBlob(file.storageKey);if(!blob)throw new Error("Missing locally stored source file: "+file.path);
@@ -352,6 +353,62 @@ function renderReports(p){
  const r=p.selectedComparison||p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
  const h=(p.history||[]).slice(0,100);$("historyCount").textContent=h.length+" most recent records";$("historyList").innerHTML=h.length?h.map(item=>'<div class="bp-history-item"><div><b>'+esc(item.type==="comparison"?"Release comparison":item.type==="baseline"?"Baseline capture":"Candidate capture")+' · '+esc(item.scenario||"")+'</b><small>'+esc(item.version||item.summary||"")+' · '+esc(new Date(item.createdAt).toLocaleString())+'</small></div><button data-history="'+esc(item.id)+'">View record</button></div>').join(""):'<div class="bp-empty-inline">Saved captures and comparisons will appear here.</div>';
 }
+
+async function sha256Text(value){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(value));
+ return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+}
+async function verifyEvidencePackage(doc){
+ if(!doc||doc.format!=="behavior-passport/v1"||doc.evidencePackageVersion!=="2.0.0")throw new Error("Unsupported Behavior Passport evidence package.");
+ if(!doc.integrity||doc.integrity.algorithm!=="SHA-256"||typeof doc.integrity.digest!=="string")throw new Error("Evidence package has no supported SHA-256 integrity record.");
+ const payload={...doc};delete payload.integrity;
+ const actual=await sha256Text(JSON.stringify(payload));
+ if(actual.toLowerCase()!==doc.integrity.digest.toLowerCase())throw new Error("Checksum mismatch. The evidence file may have been changed or damaged; it was not imported.");
+ return {valid:true,digest:actual};
+}
+async function importEvidencePackage(file){
+ const status=$("evidenceImportStatus");
+ if(!file)return;
+ status.textContent="Reading evidence package and verifying SHA-256…";
+ try{
+  if(file.size>25*1024*1024)throw new Error("Evidence package exceeds the 25 MB import safety limit.");
+  const doc=JSON.parse(await file.text());
+  const integrity=await verifyEvidencePackage(doc);
+  const comparison=doc.comparison;
+  if(!comparison||!comparison.baseline||!comparison.candidate||!Array.isArray(comparison.changes))throw new Error("Evidence package is missing its comparison or observations.");
+  const manifest=doc.sourceInventory||null,manifestFiles=Array.isArray(manifest?.files)?manifest.files:[];
+  if(manifestFiles.length>MAX_FILES)throw new Error("Evidence manifest exceeds the 10,000-file safety limit.");
+  const files=manifestFiles.map(item=>{
+   if(!item||typeof item.path!=="string"||!item.path||item.path.split("/").some(part=>part===".."||part.startsWith("."))||!Number.isFinite(Number(item.size))||Number(item.size)<0)throw new Error("Evidence manifest contains an invalid source-file record.");
+   return {path:item.path,size:Number(item.size)};
+  });
+  const importedName=String(doc.project?.name||"Imported evidence").slice(0,80);
+  const now=stamp();
+  const baseline={id:comparison.baselineObservationId||uid(),kind:"baseline",version:String(comparison.baselineVersion||comparison.baseline.version||"unknown"),scenario:String(comparison.scenario||"Imported scenario"),output:comparison.baseline,sourceSnapshot:comparison.baselineSourceSnapshot||null,capturedAt:comparison.baselineSourceSnapshot?.capturedAt||comparison.createdAt||now};
+  const candidate={id:comparison.candidateObservationId||uid(),kind:"candidate",version:String(comparison.candidateVersion||comparison.candidate.version||"unknown"),scenario:String(comparison.scenario||"Imported scenario"),output:comparison.candidate,sourceSnapshot:comparison.candidateSourceSnapshot||null,capturedAt:comparison.candidateSourceSnapshot?.capturedAt||comparison.createdAt||now};
+  const project={
+   id:uid(),name:(importedName+" (evidence import)").slice(0,100),description:String(doc.project?.description||"Imported, checksum-verified Behavior Passport evidence package."),
+   createdAt:doc.generatedAt||now,
+   source:manifest?{label:String(manifest.label||doc.project?.source||"Imported evidence manifest"),files,totalBytes:Number(manifest.totalBytes)||0,connectedAt:doc.generatedAt||now,storage:"evidence-manifest-only"}:null,
+   sourceIntelligence:doc.sourceIntelligence||null,observations:[baseline,candidate],
+   comparisons:[comparison],latestComparison:comparison,selectedComparison:comparison,
+   history:Array.isArray(doc.history)?doc.history.slice(0,100):[],
+   importedEvidence:{evidenceId:String(doc.evidenceId||""),checksum:integrity.digest,verifiedAt:now,sourceContentsIncluded:false}
+  };
+  if(!project.history.length){
+   project.history=[{id:uid(),type:"comparison",scenario:comparison.scenario,createdAt:comparison.createdAt||now,summary:(comparison.changes||[]).length+" changed fields"},{id:uid(),type:"baseline",version:baseline.version,scenario:baseline.scenario,createdAt:baseline.capturedAt,observationId:baseline.id},{id:uid(),type:"candidate",version:candidate.version,scenario:candidate.scenario,createdAt:candidate.capturedAt,observationId:candidate.id}];
+  }
+  state.projects.unshift(project);activeId=project.id;latestComparison=comparison;
+  if(!persist()){state.projects.shift();activeId=state.projects[0]?.id||null;throw new Error("Verified package could not be saved. Browser local storage may be full.");}
+  render();selectPanel("reports");renderComparison(comparison);
+  status.textContent="Verified · SHA-256 "+integrity.digest+" · imported "+files.length+" source-path records. Original source contents are not part of this evidence package.";
+  toast("Checksum verified. Evidence package imported as a read-only source-manifest archive.");
+ }catch(error){
+  status.textContent="Import rejected · "+(error.message||"Evidence package could not be verified.");
+  toast(error.message||"Evidence import failed.");
+ }
+}
+
 async function exportReport(){
  const p=active(),r=p?.selectedComparison||p?.latestComparison;if(!p||!r)return;
  try{
@@ -360,9 +417,9 @@ async function exportReport(){
   const sourceFiles=(p.source?.files||[]).map(f=>({path:f.path,size:f.size}));
   const sourceIntel=p.sourceIntelligence||null;
   const evidenceCore={format:"behavior-passport/v1",evidencePackageVersion:"2.0.0",evidenceId,project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt,sourceInventory:{label:p.source?.label||null,fileCount:sourceFiles.length,totalBytes:p.source?.totalBytes||0,files:sourceFiles},sourceIntelligence:sourceIntel,comparison:r,history:(p.history||[]).slice(0,100),limitations};
-  const payload=JSON.stringify(evidenceCore),digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));
-  const checksum=Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join("");
+  const payload=JSON.stringify(evidenceCore),checksum=await sha256Text(payload);
   const doc={...evidenceCore,integrity:{algorithm:"SHA-256",scope:"JSON serialization of all evidence fields except the integrity object.",digest:checksum}};
+  const selfCheck=await verifyEvidencePackage(doc);if(!selfCheck.valid||selfCheck.digest!==checksum)throw new Error("Generated evidence checksum did not verify.");
   download("behavior-passport-"+slug(p.name)+"-evidence.json",JSON.stringify(doc,null,2),"application/json");
   const escJson=v=>esc(JSON.stringify(v,null,2));
   const snapshotHtml=(label,s)=>'<section><h3>'+esc(label)+'</h3>'+(s?'<p>'+esc(String(s.fileCount))+' files · '+esc(formatBytes(s.totalBytes||0))+'</p><p>Captured: '+esc(new Date(s.capturedAt).toLocaleString())+'</p><p>SHA-256: <code class="hash">'+(s.sha256?esc(s.sha256):'Unavailable')+'</code></p>':'<p>Source snapshot unavailable.</p>')+'</section>';
@@ -385,12 +442,12 @@ document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
+ const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f&&!f.storageKey){toast("This evidence archive includes the file path and size, not the original file contents.");return}if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
 $("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
-$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
+$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("exportPassport").addEventListener("click",exportReport);$("evidenceImportInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importEvidencePackage(file);e.target.value="";});$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
