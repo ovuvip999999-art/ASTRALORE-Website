@@ -27,7 +27,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.ok(js.includes("const [,owner,name]=match"));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
-  assert.ok(html.includes("/behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("/behavior-passport-app.js?v=14"));
   assert.match(html, /id="sourceSearch"/);
   assert.match(html, /id="sourceFilteredCount"/);
   assert.match(js, /files\.map\(\(f,i\)=>\(\{f,i\}\)\)/);
@@ -74,7 +74,7 @@ test("baseline capture records source provenance and a SHA-256 inventory fingerp
   assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
   assert.match(js, /sourceFingerprintChanged:/);
   assert.match(js, /fingerprinted but not executed/);
-  assert.ok(html.includes("behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
 });
 
 
@@ -150,7 +150,7 @@ test("Change Intelligence classifies observed differences and exports heuristic 
   assert.match(js, /field-name heuristics/);
   assert.match(css, /bp-change-intel/);
   assert.match(css, /bp-change-badge\.high/);
-  assert.ok(html.includes("behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
   assert.ok(html.includes("behavior-passport-app.css?v=4"));
 });
 
@@ -164,7 +164,7 @@ test("Impact Analysis traces potential downstream modules through the static loc
   assert.match(js, /fields not mapped to source paths/);
   assert.match(js, /impactHtml/);
   assert.match(css, /bp-impact-analysis/);
-  assert.ok(html.includes("behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
   assert.ok(html.includes("behavior-passport-app.css?v=4"));
 });
 
@@ -179,7 +179,7 @@ test("Evidence Reports export a versioned manifest with SHA-256 integrity metada
   assert.match(js, /not a digital signature/);
   assert.match(js, /-evidence\.json/);
   assert.match(js, /-evidence\.html/);
-  assert.ok(html.includes("behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
   assert.ok(html.includes("behavior-passport-app.css?v=4"));
   assert.match(html, /Export evidence package/);
 });
