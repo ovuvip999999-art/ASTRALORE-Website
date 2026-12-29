@@ -60,7 +60,7 @@ async function importGithub(repo){
   const treeRes=await fetch(treeUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!treeRes.ok)throw new Error("Could not read repository tree ("+treeRes.status+").");
   const tree=await treeRes.json();if(tree.truncated)throw new Error("Repository tree is too large for this first import.");
-  const files=(tree.tree||[]).filter(x=>x.type==="blob"&&ALLOWED.test(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
+  const files=(tree.tree||[]).filter(x=>x.type==="blob"&&isSupportedPath(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
   if(!files.length)throw new Error("No supported source files found.");
   const selected=files.slice(0,MAX_FILES);const total=selected.reduce((n,f)=>n+(f.size||0),0);if(total>MAX_TOTAL)throw new Error("Selected source exceeds the 1 MB import limit.");
   const loaded=await Promise.all(selected.map(async f=>{const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+f.path.split("/").map(encodeURIComponent).join("/");const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+f.path+" ("+response.status+").");return {path:f.path,size:f.size||0,content:await response.text()}}));
