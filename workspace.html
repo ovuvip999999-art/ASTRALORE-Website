@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=4">
-<script src="/behavior-passport-app.js?v=13" defer></script>
+<script src="/behavior-passport-app.js?v=14" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -52,6 +52,7 @@
 </section>
 <section class="bp-panel" id="panel-reports" role="tabpanel" hidden>
 <div class="bp-section-title"><div><span class="micro-label">PORTABLE EVIDENCE</span><h3>Reports & project history</h3><p>Export a portable evidence package with source inventory, architecture findings, impact analysis, release observations and a SHA-256 integrity checksum.</p></div><button class="button button-primary" id="exportPassport" disabled>Export evidence package <span>↓</span></button></div>
+<article class="bp-card bp-evidence-import"><span class="micro-label">RESTORE PORTABLE EVIDENCE</span><h4>Verify & import an evidence package</h4><p>Choose a Behavior Passport JSON export. Its SHA-256 checksum is verified before a new local project is created. Imported source paths and architecture findings are restored; original source contents are not included in exports.</p><label class="button button-primary bp-file-label" for="evidenceImportInput">Choose evidence JSON <span>↗</span></label><input id="evidenceImportInput" type="file" accept=".json,application/json" hidden><p id="evidenceImportStatus" class="bp-runner-status" role="status" aria-live="polite">No evidence package selected.</p></article>
 <div id="reportSummary" class="bp-report-summary"><div class="bp-empty-inline">No comparison report has been generated yet.</div></div>
 <div class="bp-history-head"><h4>History</h4><span id="historyCount">0 records</span></div><div id="historyList" class="bp-history-list"><div class="bp-empty-inline">Saved captures and comparisons will appear here.</div></div>
 </section>
