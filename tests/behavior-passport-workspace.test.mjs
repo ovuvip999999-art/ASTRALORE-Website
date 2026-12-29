@@ -125,7 +125,7 @@ test("large source imports use quota-checked IndexedDB blobs with bounded batche
   assert.match(html, /64 MB per-file safety cap/);
 });
 
-\ntest("Source Intelligence is wired as a read-only static architecture analysis panel", () => {
+test("Source Intelligence is wired as a read-only static architecture analysis panel", () => {
   assert.match(html, /data-panel="intelligence"/);
   assert.match(html, /id="panel-intelligence"/);
   assert.match(html, /id="runSourceIntelligence"/);
