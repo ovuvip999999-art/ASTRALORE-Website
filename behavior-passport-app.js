@@ -102,18 +102,20 @@ async function importGithub(repo){
   if(files.length>MAX_FILES)throw new Error("Repository has more than 10,000 supported files.");
   const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 64 MB per-file safety limit.");
   await checkImportCapacity(files.length,total);
-  const entries=[];
-  for(let start=0;start<files.length;start+=20){
-   const batch=files.slice(start,start+20);
-   for(const file of batch){
+  const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[],metadata=[];
+  try{
+   for(let index=0;index<files.length;index++){
+    const file=files[index];
     const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+file.path.split("/").map(encodeURIComponent).join("/");
     const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+file.path+" ("+response.status+").");
     const blob=await response.blob();if(blob.size!==file.size)throw new Error("Size mismatch while downloading "+file.path+".");
-    entries.push({path:file.path,size:blob.size,blob});
+    const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
+    if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
    }
-   $("sourceSummary").textContent="Downloading "+Math.min(start+batch.length,files.length).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
-  }
-  await importSources(entries,"GitHub · "+owner+"/"+name+" · "+meta.default_branch);
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};
+   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
+   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+  }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
 }
