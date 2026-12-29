@@ -379,8 +379,9 @@ async function importEvidencePackage(file){
   const manifest=doc.sourceInventory||null,manifestFiles=Array.isArray(manifest?.files)?manifest.files:[];
   if(manifestFiles.length>MAX_FILES)throw new Error("Evidence manifest exceeds the 10,000-file safety limit.");
   const files=manifestFiles.map(item=>{
-   if(!item||typeof item.path!=="string"||!item.path||item.path.split("/").some(part=>part===".."||part.startsWith("."))||!Number.isFinite(Number(item.size))||Number(item.size)<0)throw new Error("Evidence manifest contains an invalid source-file record.");
-   return {path:item.path,size:Number(item.size)};
+   const path=typeof item?.path==="string"?item.path.replace(/\\/g,"/"):"";
+   if(!path||path.startsWith("/")||/^[A-Za-z]:/.test(path)||path.split("/").some(part=>part===".."||part.startsWith("."))||!Number.isFinite(Number(item.size))||Number(item.size)<0)throw new Error("Evidence manifest contains an invalid source-file record.");
+   return {path,size:Number(item.size)};
   });
   const importedName=String(doc.project?.name||"Imported evidence").slice(0,80);
   const now=stamp();
