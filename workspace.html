@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=1">
-<script src="/behavior-passport-app.js?v=9" defer></script>
+<script src="/behavior-passport-app.js?v=10" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -23,7 +23,7 @@
 <div id="projectView" hidden>
 <div class="bp-project-header"><div><span class="micro-label">ACTIVE PROJECT</span><h2 id="activeProjectName">Project</h2><p id="activeProjectMeta"></p></div><div class="bp-header-actions"><button class="button button-quiet" id="renameProject">Rename</button><button class="button button-quiet danger" id="deleteProject">Delete</button></div></div>
 <div class="bp-tabs" role="tablist" aria-label="Project workflow">
-<button class="bp-tab active" data-panel="source" role="tab" aria-selected="true">01 · Project</button><button class="bp-tab" data-panel="capture" role="tab" aria-selected="false">02 · Capture</button><button class="bp-tab" data-panel="compare" role="tab" aria-selected="false">03 · Compare</button><button class="bp-tab" data-panel="reports" role="tab" aria-selected="false">04 · Reports & history</button>
+<button class="bp-tab active" data-panel="source" role="tab" aria-selected="true">01 · Project</button><button class="bp-tab" data-panel="intelligence" role="tab" aria-selected="false">02 · Intelligence</button><button class="bp-tab" data-panel="capture" role="tab" aria-selected="false">03 · Capture</button><button class="bp-tab" data-panel="compare" role="tab" aria-selected="false">04 · Compare</button><button class="bp-tab" data-panel="reports" role="tab" aria-selected="false">05 · Reports & history</button>
 </div>
 <section class="bp-panel active" id="panel-source" role="tabpanel">
 <div class="bp-section-title"><div><span class="micro-label">PROJECT WORKSPACE</span><h3>Connect your project</h3><p>Import source files to identify and document the project being tracked.</p></div><span class="bp-status">SOURCE-ONLY</span></div>
@@ -32,6 +32,12 @@
 <article class="bp-card"><div class="bp-card-icon">⌘</div><h4>Connect a public GitHub repo</h4><p>Read a public repository's source tree without requesting GitHub credentials.</p><form id="githubForm" class="bp-inline-form"><input id="githubRepo" type="text" placeholder="owner/repository" autocomplete="off" aria-label="Public GitHub repository" required><button class="button button-primary" id="githubImportButton" type="submit">Import repo <span>↗</span></button></form><small class="bp-help">Public repositories only · 10,000 files / 10 GB max · source is not executed</small></article>
 </div>
 <div class="bp-card bp-source-card"><div class="bp-section-title"><div><h4>Imported source inventory</h4><p id="sourceSummary">No source has been connected yet.</p></div><button class="button button-quiet" id="clearSource" disabled>Remove source</button></div><div class="bp-source-tools"><input id="sourceSearch" type="search" placeholder="Search files by path…" aria-label="Search imported files"><span id="sourceFilteredCount" class="bp-help"></span></div><div id="sourceFiles" class="bp-source-list"><div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div></div><div id="sourcePreview" class="bp-source-preview" hidden><div class="bp-preview-title" id="sourcePreviewTitle"></div><pre><code id="sourcePreviewCode"></code></pre></div></div>
+</section>
+<section class="bp-panel" id="panel-intelligence" role="tabpanel" hidden>
+<div class="bp-section-title"><div><span class="micro-label">STATIC SOURCE INTELLIGENCE</span><h3>Understand your project architecture</h3><p>Map entry points, folders, module relationships and detected dependencies from the imported source.</p></div><button class="button button-primary" id="runSourceIntelligence" type="button">Analyze source <span>→</span></button></div>
+<div class="bp-intel-boundary"><b>Analysis boundary</b><span>Read-only static inspection. Source files are never executed, installed, or uploaded. Results are heuristic and may not resolve dynamic imports, aliases, generated code, or runtime wiring.</span></div>
+<div id="sourceIntelligenceStatus" class="bp-runner-status" role="status" aria-live="polite">Import source files, then select Analyze source.</div>
+<div id="sourceIntelligenceResults"><div class="bp-empty-inline">Architecture findings, entry points, dependencies and module relationships will appear here.</div></div>
 </section>
 <section class="bp-panel" id="panel-capture" role="tabpanel" hidden>
 <div class="bp-section-title"><div><span class="micro-label">BASELINE & CANDIDATE CAPTURE</span><h3>Record observed behaviour</h3><p>Capture the known-good release, its observed test output, and a SHA-256 fingerprint of the imported source inventory.</p></div><span class="bp-status">SOURCE + BEHAVIOUR</span></div>
