@@ -102,3 +102,10 @@ test("capture actions prevent duplicate in-flight saves and bound history growth
   assert.match(js, /captureInFlight\.delete\(kind\)/);
   assert.match(js, /p\.history\.length>100/);
 });
+
+test("re-running the same comparison pair does not create duplicate history records", () => {
+  assert.match(js, /prior\.baselineObservationId===pair\.baseline\.id/);
+  assert.match(js, /prior\.candidateObservationId===pair\.candidate\.id/);
+  assert.match(js, /This exact capture pair was already compared/);
+  assert.match(js, /slice\(0,100\)/);
+});
