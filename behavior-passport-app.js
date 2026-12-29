@@ -1,7 +1,8 @@
 (() => {
 "use strict";
 const KEY="behavior-passport-workspace-v1";
-const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i;
+const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
+const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
 const $=id=>document.getElementById(id);
 let state=load(), activeId=null, latestComparison=null, toastTimer=null;
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return x&&Array.isArray(x.projects)?x:{projects:[]}}catch{return{projects:[]}}}
@@ -30,7 +31,7 @@ function createProject(e){e.preventDefault();const name=$("projectName").value.t
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
 function saveSource(files,label){
  const p=active();if(!p)return;
- const clean=files.filter(f=>ALLOWED.test(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
+ const clean=files.filter(f=>isSupportedPath(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
  const total=clean.reduce((n,f)=>n+f.size,0);if(clean.length===0){toast("No supported source files were found.");return}
  if(clean.length>MAX_FILES||total>MAX_TOTAL){toast("Import exceeds the 50-file / 1 MB limit.");return}
  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,content:f.content||""})),totalBytes:total,connectedAt:stamp()};
@@ -38,7 +39,7 @@ function saveSource(files,label){
  render();toast("Source inventory saved. No code was executed or uploaded.");
 }
 async function importFolder(fileList){
- const files=Array.from(fileList||[]).filter(f=>ALLOWED.test(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
+ const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
  const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL){toast("Supported source files exceed 1 MB.");return}
  try{const loaded=await Promise.all(files.map(async f=>({path:f.webkitRelativePath||f.name,size:f.size,content:await f.text()})));saveSource(loaded,"Local folder")}catch{toast("Could not read the selected project files.")}
 }
