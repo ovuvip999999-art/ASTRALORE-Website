@@ -113,7 +113,7 @@ test("re-running the same comparison pair does not create duplicate history reco
 test("large source imports use quota-checked IndexedDB blobs with bounded batches", () => {
   assert.match(js, /MAX_FILES=10000/);
   assert.match(js, /MAX_TOTAL=10\*1024\*1024\*1024/);
-  assert.match(js, /MAX_FILE=512\*1024\*1024/);
+  assert.match(js, /MAX_FILE=64\*1024\*1024/);
   assert.match(js, /indexedDB\.open\(DB_NAME,1\)/);
   assert.match(js, /navigator\.storage\.estimate/);
   assert.match(js, /navigator\.storage\.persist/);
