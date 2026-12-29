@@ -146,7 +146,8 @@ function compare(){
 }
 function renderComparison(r){
  const box=$("comparisonResult");const rows=r.changes.length?r.changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · BASELINE</b><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
- box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged fields</span></div>'+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
+ const provenance=r.baselineSourceSnapshot?.sha256&&r.candidateSourceSnapshot?.sha256?(r.sourceFingerprintChanged?"Source inventory changed between captures.":"Source inventory fingerprint matches."):"Source fingerprint comparison unavailable for one or both captures.";
+ box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged fields</span></div><p class="bp-help">'+esc(provenance)+'</p>'+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
 }
 function renderReports(p){
  const r=p.selectedComparison||p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
