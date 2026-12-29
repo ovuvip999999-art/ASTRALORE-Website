@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=1">
-<script src="/behavior-passport-app.js?v=5" defer></script>
+<script src="/behavior-passport-app.js?v=6" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -31,7 +31,7 @@
 <article class="bp-card"><div class="bp-card-icon">⌁</div><h4>Import a local folder</h4><p>Select a project directory. Supported source files are catalogued locally; no files are uploaded.</p><label class="button button-primary bp-file-label" for="folderInput">Choose project folder <span>↗</span></label><input id="folderInput" type="file" webkitdirectory directory multiple hidden><small class="bp-help">Up to 50 files / 1 MB total · JS, TS, JSON, HTML, CSS, Markdown</small></article>
 <article class="bp-card"><div class="bp-card-icon">⌘</div><h4>Connect a public GitHub repo</h4><p>Read a public repository's source tree without requesting GitHub credentials.</p><form id="githubForm" class="bp-inline-form"><input id="githubRepo" type="text" placeholder="owner/repository" autocomplete="off" aria-label="Public GitHub repository" required><button class="button button-primary" id="githubImportButton" type="submit">Import repo <span>↗</span></button></form><small class="bp-help">Public repositories only · source is not executed</small></article>
 </div>
-<div class="bp-card bp-source-card"><div class="bp-section-title"><div><h4>Imported source inventory</h4><p id="sourceSummary">No source has been connected yet.</p></div><button class="button button-quiet" id="clearSource" disabled>Remove source</button></div><div id="sourceFiles" class="bp-source-list"><div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div></div><div id="sourcePreview" class="bp-source-preview" hidden><div class="bp-preview-title" id="sourcePreviewTitle"></div><pre><code id="sourcePreviewCode"></code></pre></div></div>
+<div class="bp-card bp-source-card"><div class="bp-section-title"><div><h4>Imported source inventory</h4><p id="sourceSummary">No source has been connected yet.</p></div><button class="button button-quiet" id="clearSource" disabled>Remove source</button></div><div class="bp-source-tools"><input id="sourceSearch" type="search" placeholder="Search files by path…" aria-label="Search imported files"><span id="sourceFilteredCount" class="bp-help"></span></div><div id="sourceFiles" class="bp-source-list"><div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div></div><div id="sourcePreview" class="bp-source-preview" hidden><div class="bp-preview-title" id="sourcePreviewTitle"></div><pre><code id="sourcePreviewCode"></code></pre></div></div>
 </section>
 <section class="bp-panel" id="panel-capture" role="tabpanel" hidden>
 <div class="bp-section-title"><div><span class="micro-label">BASELINE & CANDIDATE CAPTURE</span><h3>Record observed behaviour</h3><p>Save the actual JSON output from a test you ran in your own controlled environment.</p></div><span class="bp-status">LOCAL HTTP + MANUAL</span></div>
