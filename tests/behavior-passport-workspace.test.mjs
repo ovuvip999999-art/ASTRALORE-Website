@@ -166,3 +166,19 @@ test("Impact Analysis traces potential downstream modules through the static loc
   assert.ok(html.includes("behavior-passport-app.js?v=12"));
   assert.ok(html.includes("behavior-passport-app.css?v=3"));
 });
+
+
+test("Evidence Reports export a versioned manifest with SHA-256 integrity metadata", () => {
+  assert.match(js, /async function exportReport\(\)/);
+  assert.match(js, /evidencePackageVersion:"2\.0\.0"/);
+  assert.match(js, /sourceInventory:/);
+  assert.match(js, /sourceIntelligence:sourceIntel/);
+  assert.match(js, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(js, /integrity:\{algorithm:"SHA-256"/);
+  assert.match(js, /not a digital signature/);
+  assert.match(js, /-evidence\.json/);
+  assert.match(js, /-evidence\.html/);
+  assert.ok(html.includes("behavior-passport-app.js?v=13"));
+  assert.ok(html.includes("behavior-passport-app.css?v=4"));
+  assert.match(html, /Export evidence package/);
+});
