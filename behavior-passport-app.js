@@ -44,7 +44,7 @@ async function importFolder(fileList){
 }
 async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
- const btn=$('#githubForm button');btn.disabled=true;btn.textContent="Loading…";
+ const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
   const [owner,name]=match;const metaRes=await fetch("https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name),{headers:{Accept:"application/vnd.github+json"}});
   if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
