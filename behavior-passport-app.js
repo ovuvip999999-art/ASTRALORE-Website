@@ -314,7 +314,7 @@ function buildImpactAnalysis(project,changes){
  const affected=new Map(),maxDepth=8;
  for(const changed of matched){const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path});queue.push({path:parent,depth:current.depth+1})}}}
  const affectedModules=[...affected.values()].sort((a,b)=>a.depth-b.depth||a.path.localeCompare(b.path));
- return{status:matched.length?'mapped':(Object.keys(reverse).length?'unmapped':'no-links'),reason:matched.length?'Potential downstream dependents were traced through the static local import graph.':(unmapped.length?'Changed observation fields did not exactly match imported source paths.':'No resolvable local module links are available.'),changedFiles:matched,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
+ return{status:matched.length?'mapped':((intel.localLinks||[]).length?'unmapped':'no-links'),reason:matched.length?'Potential downstream dependents were traced through the static local import graph.':(unmapped.length?'Changed observation fields did not exactly match imported source paths.':'No resolvable local module links are available.'),changedFiles:matched,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
 }
 function compare(){
  const p=active();if(!p)return;
