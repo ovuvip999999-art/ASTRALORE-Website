@@ -32,7 +32,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.match(html, /id="sourceFilteredCount"/);
   assert.match(js, /files\.map\(\(f,i\)=>\(\{f,i\}\)\)/);
   assert.match(js, /x\.f\.path\.toLowerCase\(\)\.includes\(query\)/);
-  assert.match(js, /lines\+" lines"/);
+  assert.match(js, /lines\+" lines · preview limited to first 256 KB"/);
   assert.match(js, /ALLOWED_NAMES=.*README/);
   assert.match(js, /isSupportedPath\(f\.path\)/);
   assert.match(js, /isSupportedPath\(f\.name\)/);
