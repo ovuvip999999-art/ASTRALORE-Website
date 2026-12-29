@@ -57,7 +57,7 @@ async function importSources(entries,label){
  const total=clean.reduce((n,f)=>n+f.size,0);
  if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 512 MB per-file safety limit.");
  await checkImportCapacity(clean.length,total);
- const oldKeys=p.source?.files?.map(f=>f.storageKey)||[],written=[];
+ const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
  try{
   for(let start=0;start<clean.length;start+=20){
    const batch=clean.slice(start,start+20);
@@ -74,7 +74,7 @@ async function importSources(entries,label){
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
   await deleteSourceBlobs(oldKeys);
   render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
- }catch(error){await deleteSourceBlobs(written);throw error}
+ }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
 }
 async function importFolder(fileList){
  const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.webkitRelativePath||f.name));
@@ -114,6 +114,20 @@ async function importGithub(repo){
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
 }
 
+async function migrateLegacySources(){
+ let changed=false;
+ for(const project of state.projects){
+  const files=project.source?.files||[];
+  for(const file of files){
+   if(!file.storageKey&&typeof file.content==="string"){
+    const key=uid();await putSourceBlob(key,new Blob([file.content],{type:"text/plain"}));
+    file.storageKey=key;delete file.content;changed=true;
+   }
+  }
+  if(files.length&&files.every(file=>file.storageKey))project.source.storage="indexeddb-blob-v2";
+ }
+ if(changed&&!persist())toast("Legacy source files were migrated, but project metadata could not be saved. Export your reports before clearing browser data.");
+}
 function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
 async function sourceSnapshot(p){
  const source=p.source;if(!source?.files?.length)return null;
@@ -242,5 +256,5 @@ $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.ta
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
 $("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
 $("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
-render();
+migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
