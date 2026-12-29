@@ -23,6 +23,10 @@ test("workspace implements local projects, source import, comparison, export and
   assert.match(html, /public GitHub repo/i);
   assert.match(html, /id="githubImportButton"/);
   assert.match(js, /\$\("githubImportButton"\)/);
+  assert.match(js, /const repoPath="\/repos\/"+owner+"\/"+name/);
+  assert.match(js, /new URL\(repoPath,"https:\/\/api\\.github\\.com"\)/);
+  assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
+  assert.match(html, /behavior-passport-app\.js\\?v=2/);
   assert.doesNotMatch(js, /\$\([\x27"]#githubForm button[\x27"]\)/);
   assert.match(html, /Source-only|SOURCE-ONLY/);
 });
