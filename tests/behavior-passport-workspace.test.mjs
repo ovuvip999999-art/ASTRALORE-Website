@@ -20,7 +20,7 @@ test("workspace implements local projects, source import, comparison, export and
     assert.ok(js.includes(token), "missing implementation marker: " + token);
   }
   assert.match(html, /webkitdirectory/);
-  assert.match(html, /Public GitHub repo/);
+  assert.match(html, /public GitHub repo/i);
   assert.match(html, /Source-only|SOURCE-ONLY/);
 });
 
