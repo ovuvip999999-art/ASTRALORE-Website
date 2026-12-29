@@ -5,6 +5,7 @@ const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|jso
 const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
 const $=id=>document.getElementById(id);
 let state=load(), activeId=null, latestComparison=null, toastTimer=null;
+const captureInFlight=new Set();
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return x&&Array.isArray(x.projects)?x:{projects:[]}}catch{return{projects:[]}}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{return false}}
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
@@ -86,16 +87,19 @@ async function capture(kind){
  const version=$(kind+"Version").value.trim(),scenario=$(kind+"Scenario").value.trim(),raw=$(kind+"Output").value.trim();
  if(!version||!scenario||!raw){toast("Enter version, scenario name and JSON output.");return false}
  let output;try{output=parseOutput(raw)}catch(e){toast(e.message);return false}
- const button=$(kind==="baseline"?"saveBaseline":"saveCandidate");if(button)button.disabled=true;
+ const button=$(kind==="baseline"?"saveBaseline":"saveCandidate");
+ if(captureInFlight.has(kind))return false;
+ captureInFlight.add(kind);if(button)button.disabled=true;
  try{
   const snapshot=await sourceSnapshot(p);
   const obs={id:uid(),kind,version,scenario,output,sourceSnapshot:snapshot,capturedAt:stamp()};
   p.observations.push(obs);
   p.history.unshift({id:uid(),type:kind,version,scenario,createdAt:obs.capturedAt,observationId:obs.id});
+  if(p.history.length>100)p.history.length=100;
   if(!persist()){p.observations.pop();p.history.shift();toast("Could not save. Browser storage may be full.");return false}
   renderReports(p);renderCaptureProvenance(p);toast((kind==="baseline"?"Baseline":"Candidate")+" observation saved"+(snapshot?.sha256?" with SHA-256 source fingerprint.":"."));
   return true;
- }finally{if(button)button.disabled=false}
+ }finally{captureInFlight.delete(kind);if(button)button.disabled=false}
 }
 function renderCaptureProvenance(p){
  const el=$("baselineProvenance");if(!el)return;
@@ -142,12 +146,20 @@ function compare(){
  const a=flatten(canonical(pair.baseline.output)),b=flatten(canonical(pair.candidate.output)),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
  const changes=keys.filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
  const result={id:uid(),scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes:changes.map(path=>({path,before:Object.prototype.hasOwnProperty.call(a,path)?a[path]:"<missing>",after:Object.prototype.hasOwnProperty.call(b,path)?b[path]:"<missing>"})),unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,baselineSourceSnapshot:pair.baseline.sourceSnapshot||null,candidateSourceSnapshot:pair.candidate.sourceSnapshot||null,sourceFingerprintChanged:!!(pair.baseline.sourceSnapshot?.sha256&&pair.candidate.sourceSnapshot?.sha256&&pair.baseline.sourceSnapshot.sha256!==pair.candidate.sourceSnapshot.sha256),disclaimer:"Comparison of user-supplied JSON observations only. No project source was executed or independently verified."};
- latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
+ latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});if(p.history.length>100)p.history.length=100;persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
+}
+function snapshotMarkup(label,s){
+ if(!s)return '<div class="bp-provenance-row"><b>'+esc(label)+'</b><span>Unavailable · no source snapshot was captured</span></div>';
+ return '<div class="bp-provenance-row"><b>'+esc(label)+'</b><span>'+esc(String(s.fileCount))+' files · '+esc(formatBytes(s.totalBytes||0))+' · '+(s.sha256?'<code>'+esc(s.sha256)+'</code>':'Fingerprint unavailable')+' · '+esc(new Date(s.capturedAt).toLocaleString())+'</span></div>';
 }
 function renderComparison(r){
- const box=$("comparisonResult");const rows=r.changes.length?r.changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · BASELINE</b><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
- const provenance=r.baselineSourceSnapshot?.sha256&&r.candidateSourceSnapshot?.sha256?(r.sourceFingerprintChanged?"Source inventory changed between captures.":"Source inventory fingerprint matches."):"Source fingerprint comparison unavailable for one or both captures.";
- box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged fields</span></div><p class="bp-help">'+esc(provenance)+'</p>'+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
+ const box=$("comparisonResult");
+ const rows=r.changes.length?r.changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · BASELINE</b><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
+ const a=r.baselineSourceSnapshot,b=r.candidateSourceSnapshot,available=!!(a?.sha256&&b?.sha256);
+ const status=available?(r.sourceFingerprintChanged?'CHANGED':'MATCHED'):'UNAVAILABLE';
+ const provenance='<section class="bp-comparison-provenance"><h4>Source fingerprint · '+status+'</h4>'+snapshotMarkup('Baseline source',a)+snapshotMarkup('Candidate source',b)+'</section>';
+ const total=r.changes.length+r.unchanged;
+ box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged · '+total+' total fields</span></div>'+provenance+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
 }
 function renderReports(p){
  const r=p.selectedComparison||p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
@@ -155,10 +167,15 @@ function renderReports(p){
 }
 function exportReport(){
  const p=active(),r=p?.selectedComparison||p?.latestComparison;if(!p||!r)return;
- const doc={format:"behavior-passport/v1",project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt:stamp(),comparison:r,history:p.history||[],limitations:["This passport compares user-supplied JSON observations only.","Uploaded source files were catalogued and fingerprinted but not executed.","A source fingerprint identifies the captured inventory; it does not prove runtime behaviour or repository authorship.","The report is not a security audit, test certification, or proof that all runtime behaviours were covered."]};
+ const generatedAt=stamp(),a=r.baselineSourceSnapshot,b=r.candidateSourceSnapshot;
+ const limitations=["This passport compares user-supplied JSON observations only.","Uploaded source files were catalogued and fingerprinted but not executed.","A source fingerprint identifies the captured inventory; it does not prove runtime behaviour or repository authorship.","The report is not a security audit, test certification, or proof that all runtime behaviours were covered."];
+ const doc={format:"behavior-passport/v1",project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt,comparison:r,history:(p.history||[]).slice(0,100),limitations};
  download("behavior-passport-"+slug(p.name)+".json",JSON.stringify(doc,null,2),"application/json");
- const htmlReport='<!doctype html><meta charset="utf-8"><title>Behavior Passport · '+esc(p.name)+'</title><style>body{font:15px system-ui;max-width:900px;margin:40px auto;padding:0 20px;color:#202637}pre{background:#f2f4f8;padding:16px;overflow:auto}li{margin:8px 0}.note{padding:14px;background:#fff7df}</style><h1>Behavior Passport</h1><h2>'+esc(p.name)+'</h2><p>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+' · '+esc(r.scenario)+'</p><h3>Observed differences</h3><ul>'+r.changes.map(c=>'<li><b>'+esc(c.path)+'</b><pre>Before: '+esc(JSON.stringify(c.before))+'\nAfter: '+esc(JSON.stringify(c.after))+'</pre></li>').join("")+'</ul><div class="note"><b>Scope:</b> '+esc(r.disclaimer)+' This report is not a security audit or runtime certification.</div>';
- download("behavior-passport-"+slug(p.name)+".html",htmlReport,"text/html");toast("JSON and HTML passport reports exported.");
+ const escJson=v=>esc(JSON.stringify(v,null,2));
+ const snapshotHtml=(label,s)=>'<section><h3>'+esc(label)+'</h3>'+(s?'<p>'+esc(String(s.fileCount))+' files · '+esc(formatBytes(s.totalBytes||0))+'</p><p>Captured: '+esc(new Date(s.capturedAt).toLocaleString())+'</p><p>SHA-256: <code class="hash">'+(s.sha256?esc(s.sha256):'Unavailable')+'</code></p>':'<p>Source snapshot unavailable.</p>')+'</section>';
+ const changeHtml=r.changes.length?r.changes.map(c=>'<li><b>'+esc(c.path)+'</b><pre>Before: '+escJson(c.before)+'\\nAfter: '+escJson(c.after)+'</pre></li>').join(""):'<li>No observed field differences.</li>';
+ const htmlReport='<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Behavior Passport · '+esc(p.name)+'</title><style>body{font:15px/1.6 system-ui;max-width:960px;margin:40px auto;padding:0 22px;color:#202637}h1,h2,h3{line-height:1.25}section,.summary,.note{border:1px solid #d8deea;border-radius:10px;padding:16px;margin:18px 0}.summary{background:#f4f6fb}.stats{display:flex;flex-wrap:wrap;gap:18px}.stats strong{display:block;font-size:22px}pre{background:#f2f4f8;padding:14px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere}code.hash{overflow-wrap:anywhere;font-size:12px}li{margin:12px 0}.note{background:#fff7df}.muted{color:#596579}</style><body><h1>Behavior Passport</h1><h2>'+esc(p.name)+'</h2><p>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+' · '+esc(r.scenario)+'</p><div class="summary"><div class="stats"><div><strong>'+r.changes.length+'</strong>Changed fields</div><div><strong>'+r.unchanged+'</strong>Unchanged fields</div><div><strong>'+(r.changes.length+r.unchanged)+'</strong>Total fields</div></div><p>Comparison generated: '+esc(new Date(r.createdAt).toLocaleString())+'</p></div><h2>Source provenance</h2><p><b>Fingerprint comparison: '+(a?.sha256&&b?.sha256?(r.sourceFingerprintChanged?'CHANGED':'MATCHED'):'UNAVAILABLE')+'</b></p>'+snapshotHtml('Baseline source snapshot',a)+snapshotHtml('Candidate source snapshot',b)+'<h2>Observed differences</h2><ul>'+changeHtml+'</ul><h2>Baseline observation</h2><pre>'+escJson(r.baseline)+'</pre><h2>Candidate observation</h2><pre>'+escJson(r.candidate)+'</pre><h2>Scope and limitations</h2><div class="note"><p>'+esc(r.disclaimer)+'</p><ul>'+limitations.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></div><p class="muted">Project: '+esc(p.name)+' · Source: '+esc(p.source?.label||'Not connected')+' · Exported: '+esc(new Date(generatedAt).toLocaleString())+'</p></body></html>';
+ download("behavior-passport-"+slug(p.name)+".html",htmlReport,"text/html");toast("Complete JSON and HTML passport reports exported.");
 }
 function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"project"}
