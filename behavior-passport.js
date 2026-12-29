@@ -80,6 +80,7 @@
     showObservation(order[(index + 1) % order.length]);
   });
 
+  document.body.classList.add("motion-ready");
   const revealItems = [...document.querySelectorAll(".reveal")];
   if ("IntersectionObserver" in window && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     const observer = new IntersectionObserver(entries => entries.forEach(entry => {
