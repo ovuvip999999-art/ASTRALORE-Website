@@ -3,7 +3,7 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
 (() => {
   const STORAGE_KEY = "astralore.nova.browser-inference.v1";
   const CDN_URL = "https://esm.run/@mlc-ai/web-llm@0.2.89";
-  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
+  const state = { enabled: false, loading: false, ready: false, busy: false, engine: null, worker: null, model: null, error: null, progress: "Not initialized", adapterAvailable: null };
   let enginePromise = null;
   let adapterProbePromise = null;
   const listeners = new Set();
@@ -24,7 +24,13 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     return typeof navigator !== "undefined" && !!navigator.gpu &&
       typeof WebAssembly !== "undefined" && typeof Worker !== "undefined";
   }
-  async function probeAdapter() {
+  async function probeAdapter({ force = false } = {}) {
+    if (force) {
+      state.adapterAvailable = null;
+      state.error = null;
+      state.progress = "Checking WebGPU again…";
+      notify();
+    }
     if (state.adapterAvailable !== null) return state.adapterAvailable;
     if (adapterProbePromise) return adapterProbePromise;
     adapterProbePromise = (async () => {
@@ -36,8 +42,6 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       try {
         const adapter = await navigator.gpu.requestAdapter();
         if (!adapter) throw new Error("The browser returned no WebGPU adapter.");
-        const device = await adapter.requestDevice();
-        device.destroy();
         state.adapterAvailable = true;
         state.error = null;
         return true;
@@ -68,7 +72,22 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       const model = chooseBrowserModel(webllm.prebuiltAppConfig?.model_list);
       state.model = model;
       setStatus("Downloading " + model + " for this browser. The first download may take several minutes.");
-      const engine = await webllm.CreateMLCEngine(model, {
+      const worker = new Worker(new URL("./astra-webllm-worker.js", import.meta.url), {
+        type: "module",
+        name: "nova-browser-inference"
+      });
+      state.worker = worker;
+      worker.addEventListener("error", event => {
+        if (state.worker !== worker) return;
+        state.error = String(event.message || "The local model worker stopped unexpectedly.").slice(0, 240);
+        state.ready = false;
+        state.loading = false;
+        state.engine = null;
+        state.worker = null;
+        state.progress = state.error;
+        notify();
+      });
+      const engine = await webllm.CreateWebWorkerMLCEngine(worker, model, {
         appConfig: { ...webllm.prebuiltAppConfig, cacheBackend: "cache" },
         initProgressCallback: report => {
           const text = report?.text || report?.progress || "Loading model…";
@@ -85,6 +104,8 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       state.loading = false;
       state.ready = false;
       state.engine = null;
+      try { state.worker?.terminate?.(); } catch {}
+      state.worker = null;
       state.error = String(error?.message || error).slice(0, 300);
       state.progress = state.error;
       notify();
@@ -146,6 +167,17 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
       }
       if (!reply.trim()) throw new Error("The browser model returned an empty response.");
       return { reply, provider: "webllm-browser", model: state.model };
+    } catch (error) {
+      if (/disposed|device lost|worker.*terminated/i.test(String(error?.message || error))) {
+        state.ready = false;
+        state.engine = null;
+        try { state.worker?.terminate?.(); } catch {}
+        state.worker = null;
+        state.error = "The local model session was interrupted. Nova will reinitialize the browser model on the next attempt.";
+        state.progress = state.error;
+        notify();
+      }
+      throw error;
     } finally {
       signal?.removeEventListener("abort", abort);
       state.busy = false;
@@ -174,15 +206,26 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         value.ready ? "Model cached · Browser AI off" : "Available · not enabled";
     }
     if (toggle) {
-      toggle.disabled = value.adapterAvailable !== true && !value.enabled;
+      // Keep the control actionable even when the first capability probe fails.
+      // Users can retry after changing browser/GPU settings without reloading ASTRA.
+      toggle.disabled = value.loading;
       toggle.textContent = value.loading ? "LOADING BROWSER MODEL…" :
-        value.enabled ? "TURN OFF BROWSER AI" : "ENABLE BROWSER AI";
+        value.enabled ? "TURN OFF BROWSER AI" :
+        value.adapterAvailable === false ? "RECHECK WEBGPU / ENABLE" : "ENABLE BROWSER AI";
     }
   }
   toggle?.addEventListener("click", async () => {
     try {
-      if (state.enabled) disable();
-      else await enable();
+      if (state.enabled) {
+        disable();
+      } else {
+        const available = await probeAdapter({ force: true });
+        if (!available) {
+          if (statusNode) statusNode.textContent = "Browser AI is still unavailable: this browser/device did not provide a WebGPU adapter. ASTRA chat remains available. Check Chrome graphics acceleration and the GPU driver, then press Recheck again.";
+          return;
+        }
+        await enable();
+      }
     } catch (error) {
       if (statusNode) statusNode.textContent = "Could not enable Browser AI · " + String(error?.message || error).slice(0, 180);
     } finally {

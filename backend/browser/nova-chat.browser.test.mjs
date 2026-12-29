@@ -71,6 +71,61 @@ function corsHeaders() {
   };
 }
 
+test("Nova Browser AI answers ordinary chat locally without calling hosted inference", async () => {
+  const fixture = await startFixtureServer();
+  const browser = await chromium.launch({ headless: true });
+  const hostedCalls = [];
+  const localCalls = [];
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      window.ASTRAWebLLM = {
+        isEnabled: () => true,
+        async chat(options) {
+          window.__novaBrowserChatCalls = (window.__novaBrowserChatCalls || []);
+          window.__novaBrowserChatCalls.push({
+            question: options.question,
+            history: options.history
+          });
+          options.onToken?.("Photosynthesis is how plants use light energy");
+          return {
+            reply: "Photosynthesis is how plants use light energy to make sugars. They take in carbon dioxide and water. Oxygen is released as a by-product.",
+            provider: "webllm-browser",
+            model: "test-local-model"
+          };
+        }
+      };
+    });
+    await page.route("https://worker.example/**", async route => {
+      hostedCalls.push(route.request().url());
+      await route.fulfill({
+        status: 500,
+        contentType: "application/json",
+        body: JSON.stringify({ error: "Hosted API must not be called for local Browser AI chat." })
+      });
+    });
+    await page.goto(fixture.url);
+    await page.locator("#astraInput").fill("Explain photosynthesis in three sentences.");
+    await page.locator("#astraForm button[type='submit']").click();
+    await page.getByText(/Photosynthesis is how plants use light energy/).waitFor({ timeout: 10000 });
+
+    const calls = await page.evaluate(() => window.__novaBrowserChatCalls || []);
+    assert.equal(calls.length, 1);
+    assert.equal(calls[0].question, "Explain photosynthesis in three sentences.");
+    assert.ok(hostedCalls.every(url => {
+      const path = new URL(url).pathname;
+      return path === "/agent/nova/provider-capacity" || path === "/agent/nova/credits";
+    }), "Browser AI must not call hosted inference or repository execution endpoints");
+    assert.equal(hostedCalls.some(url => {
+      const path = new URL(url).pathname;
+      return path === "/agent/nova/chat" || path === "/agent/nova/run";
+    }), false);
+  } finally {
+    await browser.close();
+    await fixture.close();
+  }
+});
+
 test("Nova conversational chat uses the authenticated unified Nova endpoint", async () => {
   const fixture = await startFixtureServer();
   const browser = await chromium.launch({ headless: true });
@@ -331,4 +386,15 @@ test("Nova-selected standalone source files use the artifact pipeline instead of
     await browser.close();
     await fixture.close();
   }
+});
+
+
+test("Nova Browser AI inference is isolated in a dedicated worker", async () => {
+  const main = await readFile(resolve(ROOT, "astra-webllm.js"), "utf8");
+  const worker = await readFile(resolve(ROOT, "astra-webllm-worker.js"), "utf8");
+  assert.match(main, /new Worker\(new URL\("\.\/astra-webllm-worker\.js", import\.meta\.url\)/);
+  assert.match(main, /CreateWebWorkerMLCEngine\(worker, model/);
+  assert.doesNotMatch(main, /CreateMLCEngine\(model/);
+  assert.match(worker, /WebWorkerMLCEngineHandler/);
+  assert.match(worker, /handler\.onmessage\(message\)/);
 });
