@@ -1,7 +1,8 @@
 (() => {
 "use strict";
 const KEY="behavior-passport-workspace-v1";
-const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i;
+const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
+const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
 const $=id=>document.getElementById(id);
 let state=load(), activeId=null, latestComparison=null, toastTimer=null;
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return x&&Array.isArray(x.projects)?x:{projects:[]}}catch{return{projects:[]}}}
@@ -19,9 +20,14 @@ function render(){
  renderSource(p);renderReports(p);
 }
 function renderSource(p){
- const files=p.source?.files||[];$("sourceSummary").textContent=p.source?files.length+" supported files · "+formatBytes(p.source.totalBytes||0)+" · "+p.source.label:"No source has been connected yet.";
+ const files=p.source?.files||[],query=$("sourceSearch").value.trim().toLowerCase();
+ const visible=files.map((f,i)=>({f,i})).filter(x=>!query||x.f.path.toLowerCase().includes(query));
+ const kinds={};files.forEach(f=>{const name=f.path.split("/").pop()||f.path,ext=name.includes(".")?name.split(".").pop().toLowerCase():"no extension";kinds[ext]=(kinds[ext]||0)+1});
+ const typeSummary=Object.entries(kinds).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>k+" "+v).join(" · ");
+ $("sourceSummary").textContent=p.source?files.length+" files · "+formatBytes(p.source.totalBytes||0)+(typeSummary?" · "+typeSummary:"")+" · "+p.source.label:"No source has been connected yet.";
  $("clearSource").disabled=!p.source;
- $("sourceFiles").innerHTML=files.length?files.map((f,i)=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">View</button></span></div>').join(""):'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
+ $("sourceFilteredCount").textContent=files.length?(visible.length+" of "+files.length+" files"):"";
+ $("sourceFiles").innerHTML=visible.length?visible.map(({f,i})=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">Inspect</button></span></div>').join(""):files.length?'<div class="bp-empty-inline">No files match this search.</div>':'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
  $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
 }
 function formatBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB"}
@@ -30,7 +36,7 @@ function createProject(e){e.preventDefault();const name=$("projectName").value.t
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
 function saveSource(files,label){
  const p=active();if(!p)return;
- const clean=files.filter(f=>ALLOWED.test(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
+ const clean=files.filter(f=>isSupportedPath(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
  const total=clean.reduce((n,f)=>n+f.size,0);if(clean.length===0){toast("No supported source files were found.");return}
  if(clean.length>MAX_FILES||total>MAX_TOTAL){toast("Import exceeds the 50-file / 1 MB limit.");return}
  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,content:f.content||""})),totalBytes:total,connectedAt:stamp()};
@@ -38,7 +44,7 @@ function saveSource(files,label){
  render();toast("Source inventory saved. No code was executed or uploaded.");
 }
 async function importFolder(fileList){
- const files=Array.from(fileList||[]).filter(f=>ALLOWED.test(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
+ const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
  const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL){toast("Supported source files exceed 1 MB.");return}
  try{const loaded=await Promise.all(files.map(async f=>({path:f.webkitRelativePath||f.name,size:f.size,content:await f.text()})));saveSource(loaded,"Local folder")}catch{toast("Could not read the selected project files.")}
 }
@@ -46,12 +52,20 @@ async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
  const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
-  const [owner,name]=match;const metaRes=await fetch("https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name),{headers:{Accept:"application/vnd.github+json"}});
+  const [,owner,name]=match;
+  // owner/name are constrained above to single safe path segments; never encode the pair as one segment.
+  const repoPath="/repos/"+owner+"/"+name;
+  const metaUrl=new URL(repoPath,"https://api.github.com");
+  if(metaUrl.pathname!==repoPath)throw new Error("Invalid GitHub repository path.");
+  const metaRes=await fetch(metaUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
-  const meta=await metaRes.json();const treeRes=await fetch("https://api.github.com/repos/"+owner+"/"+name+"/git/trees/"+encodeURIComponent(meta.default_branch)+"?recursive=1",{headers:{Accept:"application/vnd.github+json"}});
+  const meta=await metaRes.json();
+  const treeUrl=new URL(repoPath+"/git/trees/"+encodeURIComponent(meta.default_branch),"https://api.github.com");
+  treeUrl.searchParams.set("recursive","1");
+  const treeRes=await fetch(treeUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!treeRes.ok)throw new Error("Could not read repository tree ("+treeRes.status+").");
   const tree=await treeRes.json();if(tree.truncated)throw new Error("Repository tree is too large for this first import.");
-  const files=(tree.tree||[]).filter(x=>x.type==="blob"&&ALLOWED.test(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
+  const files=(tree.tree||[]).filter(x=>x.type==="blob"&&isSupportedPath(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
   if(!files.length)throw new Error("No supported source files found.");
   const selected=files.slice(0,MAX_FILES);const total=selected.reduce((n,f)=>n+(f.size||0),0);if(total>MAX_TOTAL)throw new Error("Selected source exceeds the 1 MB import limit.");
   const loaded=await Promise.all(selected.map(async f=>{const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+f.path.split("/").map(encodeURIComponent).join("/");const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+f.path+" ("+response.status+").");return {path:f.path,size:f.size||0,content:await response.text()}}));
@@ -135,7 +149,7 @@ document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path;$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
+ const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;const lines=(f.content||"").split("\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines";$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
