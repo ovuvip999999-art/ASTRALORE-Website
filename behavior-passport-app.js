@@ -1,7 +1,7 @@
 (() => {
 "use strict";
 const KEY="behavior-passport-workspace-v1";
-const MAX_FILES=10000, MAX_TOTAL=10*1024*1024*1024, MAX_FILE=512*1024*1024, DB_NAME="behavior-passport-source-v2", DB_STORE="files", ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
+const MAX_FILES=10000, MAX_TOTAL=10*1024*1024*1024, MAX_FILE=64*1024*1024, DB_NAME="behavior-passport-source-v2", DB_STORE="files", ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
 const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
 const $=id=>document.getElementById(id);
 let state=load(), activeId=null, latestComparison=null, toastTimer=null;
@@ -31,7 +31,7 @@ function renderSource(p){
  $("sourceFiles").innerHTML=visible.length?visible.map(({f,i})=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">Inspect</button></span></div>').join(""):files.length?'<div class="bp-empty-inline">No files match this search.</div>':'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
  $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
 }
-function formatBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB"}
+function formatBytes(n){if(n<1024)return n+" B";if(n<1024**2)return(n/1024).toFixed(1)+" KB";if(n<1024**3)return(n/1024**2).toFixed(1)+" MB";return(n/1024**3).toFixed(2)+" GB"}
 function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
 function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
