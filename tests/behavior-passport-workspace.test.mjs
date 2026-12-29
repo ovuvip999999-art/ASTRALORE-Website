@@ -64,3 +64,15 @@ test("HTTP runner restricts targets and never evaluates imported source", () => 
   assert.doesNotMatch(js, /\beval\s*\(/);
   assert.doesNotMatch(js, /\bnew\s+Function\s*\(/);
 });
+
+test("baseline capture records source provenance and a SHA-256 inventory fingerprint", () => {
+  assert.match(html, /id="baselineProvenance"/);
+  assert.match(html, /SOURCE \+ BEHAVIOUR/);
+  assert.match(js, /async function sourceSnapshot\(p\)/);
+  assert.match(js, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(js, /sourceSnapshot:snapshot/);
+  assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
+  assert.match(js, /sourceFingerprintChanged:/);
+  assert.match(js, /fingerprinted but not executed/);
+  assert.ok(html.includes("behavior-passport-app.js?v=7"));
+});
