@@ -7,7 +7,7 @@ const js = await readFile(new URL("../behavior-passport-app.js", import.meta.url
 const css = await readFile(new URL("../behavior-passport-app.css", import.meta.url), "utf8");
 
 test("workspace mounts the complete six-stage product workflow", () => {
-  for (const id of ["projectList","projectDialog","folderInput","githubForm","baselineOutput","candidateOutput","runComparison","exportPassport","historyList"]) {
+  for (const id of ["projectList","projectDialog","folderInput","githubForm","baselineOutput","candidateOutput","runnerMethod","runnerUrl","runnerHeaders","runnerBody","runBaselineRequest","runCandidateRequest","runnerStatus","runComparison","exportPassport","historyList"]) {
     assert.match(html, new RegExp('id="' + id + '"'));
   }
   for (const panel of ["source","capture","compare","reports"]) {
@@ -16,7 +16,7 @@ test("workspace mounts the complete six-stage product workflow", () => {
 });
 
 test("workspace implements local projects, source import, comparison, export and history", () => {
-  for (const token of ["localStorage", "importFolder", "importGithub", "saveBaseline", "saveCandidate", "function compare", "exportReport", "history"]) {
+  for (const token of ["localStorage", "importFolder", "importGithub", "saveBaseline", "saveCandidate", "async function runRequest", "credentials:\"omit\"", "redirect:\"manual\"", "function compare", "exportReport", "history"]) {
     assert.ok(js.includes(token), "missing implementation marker: " + token);
   }
   assert.match(html, /webkitdirectory/);
@@ -35,4 +35,15 @@ test("workspace assets are connected and responsive styles exist", () => {
   assert.match(html, /behavior-passport-app\.css/);
   assert.match(html, /behavior-passport-app\.js/);
   assert.match(css, /@media\(max-width:620px\)/);
+});
+
+
+test("HTTP runner restricts targets and never evaluates imported source", () => {
+  assert.match(js, /localHosts=\["localhost","127\.0\.0\.1","::1","\[::1\]"\]/);
+  assert.match(js, /url\.origin===location\.origin/);
+  assert.match(js, /confirm\("Send a "/);
+  assert.match(js, /AbortController/);
+  assert.match(js, /response\.status/);
+  assert.doesNotMatch(js, /\beval\s*\(/);
+  assert.doesNotMatch(js, /\bnew\s+Function\s*\(/);
 });
