@@ -20,9 +20,14 @@ function render(){
  renderSource(p);renderReports(p);
 }
 function renderSource(p){
- const files=p.source?.files||[];$("sourceSummary").textContent=p.source?files.length+" supported files · "+formatBytes(p.source.totalBytes||0)+" · "+p.source.label:"No source has been connected yet.";
+ const files=p.source?.files||[],query=$("sourceSearch").value.trim().toLowerCase();
+ const visible=files.map((f,i)=>({f,i})).filter(x=>!query||x.f.path.toLowerCase().includes(query));
+ const kinds={};files.forEach(f=>{const name=f.path.split("/").pop()||f.path,ext=name.includes(".")?name.split(".").pop().toLowerCase():"no extension";kinds[ext]=(kinds[ext]||0)+1});
+ const typeSummary=Object.entries(kinds).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>k+" "+v).join(" · ");
+ $("sourceSummary").textContent=p.source?files.length+" files · "+formatBytes(p.source.totalBytes||0)+(typeSummary?" · "+typeSummary:"")+" · "+p.source.label:"No source has been connected yet.";
  $("clearSource").disabled=!p.source;
- $("sourceFiles").innerHTML=files.length?files.map((f,i)=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">View</button></span></div>').join(""):'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
+ $("sourceFilteredCount").textContent=files.length?(visible.length+" of "+files.length+" files"):"";
+ $("sourceFiles").innerHTML=visible.length?visible.map(({f,i})=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">Inspect</button></span></div>').join(""):files.length?'<div class="bp-empty-inline">No files match this search.</div>':'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
  $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
 }
 function formatBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB"}
@@ -144,7 +149,7 @@ document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path;$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
+ const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;const lines=(f.content||"").split("\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines";$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
