@@ -1,11 +1,12 @@
 (() => {
 "use strict";
 const KEY="behavior-passport-workspace-v1";
-const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
+const MAX_FILES=10000, MAX_TOTAL=10*1024*1024*1024, MAX_FILE=64*1024*1024, DB_NAME="behavior-passport-source-v2", DB_STORE="files", ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
 const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
 const $=id=>document.getElementById(id);
 let state=load(), activeId=null, latestComparison=null, toastTimer=null;
 const captureInFlight=new Set();
+const SOURCE_SAFETY_NOTE="No code was executed or uploaded; imported source is stored locally only.";
 function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return x&&Array.isArray(x.projects)?x:{projects:[]}}catch{return{projects:[]}}}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{return false}}
 function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
@@ -31,56 +32,122 @@ function renderSource(p){
  $("sourceFiles").innerHTML=visible.length?visible.map(({f,i})=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">Inspect</button></span></div>').join(""):files.length?'<div class="bp-empty-inline">No files match this search.</div>':'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
  $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
 }
-function formatBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB"}
+function formatBytes(n){if(n<1024)return n+" B";if(n<1024**2)return(n/1024).toFixed(1)+" KB";if(n<1024**3)return(n/1024**2).toFixed(1)+" MB";return(n/1024**3).toFixed(2)+" GB"}
 function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
 function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
-function saveSource(files,label){
+function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
+async function putSourceBlob(key,blob){const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put({key,blob});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Source storage transaction aborted"))})}finally{db.close()}}
+async function getSourceBlob(key){const db=await openSourceDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction(DB_STORE,"readonly").objectStore(DB_STORE).get(key);req.onsuccess=()=>resolve(req.result?.blob||null);req.onerror=()=>reject(req.error)})}finally{db.close()}}
+async function deleteSourceBlobs(keys){if(!keys?.length)return;const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite"),store=tx.objectStore(DB_STORE);keys.forEach(key=>store.delete(key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}finally{db.close()}}
+async function checkImportCapacity(fileCount,totalBytes){
+ if(fileCount>MAX_FILES)throw new Error("Import contains more than 10,000 supported files.");
+ if(totalBytes>MAX_TOTAL)throw new Error("Import exceeds the 10 GB product limit.");
+ if([...arguments].length&&totalBytes<0)throw new Error("Invalid import size.");
+ if(!navigator.storage?.estimate)throw new Error("This browser cannot report storage quota, so a large import cannot be safely started.");
+ try{await navigator.storage.persist?.()}catch{}
+ const estimate=await navigator.storage.estimate(),available=Math.max(0,(estimate.quota||0)-(estimate.usage||0));
+ const usable=Math.floor(available*.85);
+ if(totalBytes>usable)throw new Error("Not enough browser storage. This import needs "+formatBytes(totalBytes)+"; current safe available capacity is about "+formatBytes(usable)+".");
+}
+async function importSources(entries,label){
  const p=active();if(!p)return;
- const clean=files.filter(f=>isSupportedPath(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
- const total=clean.reduce((n,f)=>n+f.size,0);if(clean.length===0){toast("No supported source files were found.");return}
- if(clean.length>MAX_FILES||total>MAX_TOTAL){toast("Import exceeds the 50-file / 1 MB limit.");return}
- p.source={label,files:clean.map(f=>({path:f.path,size:f.size,content:f.content||""})),totalBytes:total,connectedAt:stamp()};
- if(!persist()){p.source=null;toast("Browser storage is full. Remove another project or use a smaller import.");return}
- render();toast("Source inventory saved. No code was executed or uploaded.");
+ const clean=entries.filter(f=>isSupportedPath(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
+ if(!clean.length)throw new Error("No supported source files were found.");
+ if(clean.length>MAX_FILES)throw new Error("Import contains more than 10,000 supported files.");
+ const total=clean.reduce((n,f)=>n+f.size,0);
+ if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 64 MB per-file safety limit.");
+ await checkImportCapacity(clean.length,total);
+ const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
+ try{
+  for(let start=0;start<clean.length;start+=20){
+   const batch=clean.slice(start,start+20);
+   for(const file of batch){
+    const key=uid();
+    await putSourceBlob(key,file.blob);
+    written.push(key);
+    file.storageKey=key;
+   }
+   const progress=Math.min(start+batch.length,clean.length);
+   $("sourceSummary").textContent="Importing "+progress.toLocaleString()+" / "+clean.length.toLocaleString()+" files · "+formatBytes(total);
+  }
+  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};
+  if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
+  await deleteSourceBlobs(oldKeys);
+  render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+ }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
 }
 async function importFolder(fileList){
- const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
- const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL){toast("Supported source files exceed 1 MB.");return}
- try{const loaded=await Promise.all(files.map(async f=>({path:f.webkitRelativePath||f.name,size:f.size,content:await f.text()})));saveSource(loaded,"Local folder")}catch{toast("Could not read the selected project files.")}
+ const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.webkitRelativePath||f.name)||isSupportedPath(f.name));
+ const entries=files.map(f=>({path:f.webkitRelativePath||f.name,size:f.size,blob:f}));
+ try{await importSources(entries,"Local folder")}catch(error){toast(error.message||"Could not import the selected folder.")}
 }
 async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
  const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
   const [,owner,name]=match;
-  // owner/name are constrained above to single safe path segments; never encode the pair as one segment.
+  // Keep owner and repository as distinct, validated URL path segments.
   const repoPath="/repos/"+owner+"/"+name;
   const metaUrl=new URL(repoPath,"https://api.github.com");
-  if(metaUrl.pathname!==repoPath)throw new Error("Invalid GitHub repository path.");
   const metaRes=await fetch(metaUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
-  const meta=await metaRes.json();
-  const treeUrl=new URL(repoPath+"/git/trees/"+encodeURIComponent(meta.default_branch),"https://api.github.com");
+  const meta=await metaRes.json(),treeUrl=new URL(repoPath+"/git/trees/"+encodeURIComponent(meta.default_branch),"https://api.github.com");
   treeUrl.searchParams.set("recursive","1");
   const treeRes=await fetch(treeUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!treeRes.ok)throw new Error("Could not read repository tree ("+treeRes.status+").");
-  const tree=await treeRes.json();if(tree.truncated)throw new Error("Repository tree is too large for this first import.");
+  const tree=await treeRes.json();if(tree.truncated)throw new Error("GitHub marked this repository tree as truncated; no partial import was saved.");
   const files=(tree.tree||[]).filter(x=>x.type==="blob"&&isSupportedPath(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
   if(!files.length)throw new Error("No supported source files found.");
-  const selected=files.slice(0,MAX_FILES);const total=selected.reduce((n,f)=>n+(f.size||0),0);if(total>MAX_TOTAL)throw new Error("Selected source exceeds the 1 MB import limit.");
-  const loaded=await Promise.all(selected.map(async f=>{const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+f.path.split("/").map(encodeURIComponent).join("/");const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+f.path+" ("+response.status+").");return {path:f.path,size:f.size||0,content:await response.text()}}));
-  saveSource(loaded, "GitHub · "+owner+"/"+name+" · "+meta.default_branch);
+  if(files.length>MAX_FILES)throw new Error("Repository has more than 10,000 supported files.");
+  const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 64 MB per-file safety limit.");
+  await checkImportCapacity(files.length,total);
+  const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[],metadata=[];
+  try{
+   for(let index=0;index<files.length;index++){
+    const file=files[index];
+    const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+file.path.split("/").map(encodeURIComponent).join("/");
+    const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+file.path+" ("+response.status+").");
+    const blob=await response.blob();if(blob.size!==file.size)throw new Error("Size mismatch while downloading "+file.path+".");
+    const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
+    if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
+   }
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};
+   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
+   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+  }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
+}
+
+async function migrateLegacySources(){
+ let changed=false;
+ for(const project of state.projects){
+  const files=project.source?.files||[];
+  for(const file of files){
+   if(!file.storageKey&&typeof file.content==="string"){
+    const key=uid();await putSourceBlob(key,new Blob([file.content],{type:"text/plain"}));
+    file.storageKey=key;delete file.content;changed=true;
+   }
+  }
+  if(files.length&&files.every(file=>file.storageKey))project.source.storage="indexeddb-blob-v2";
+ }
+ if(changed&&!persist())toast("Legacy source files were migrated, but project metadata could not be saved. Export your reports before clearing browser data.");
 }
 function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
 async function sourceSnapshot(p){
  const source=p.source;if(!source?.files?.length)return null;
- const manifest=source.files.slice().sort((a,b)=>a.path.localeCompare(b.path)).map(f=>({path:f.path,size:f.size,content:f.content||""}));
- const payload=JSON.stringify(manifest);let sha256=null;
- if(globalThis.crypto?.subtle){try{const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}}
- return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,capturedAt:stamp()};
+ const manifest=[];
+ for(const file of source.files.slice().sort((a,b)=>a.path.localeCompare(b.path))){
+  const blob=await getSourceBlob(file.storageKey);if(!blob)throw new Error("Missing locally stored source file: "+file.path);
+  if(blob.size>MAX_FILE)throw new Error("A source file exceeds the fingerprint safety limit.");
+  const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
+  const fileHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  manifest.push({path:file.path,size:file.size,sha256:fileHash});
+ }
+ let sha256=null;
+ try{const payload=JSON.stringify({algorithm:"sha256-per-file-manifest-v2",files:manifest});const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}
+ return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",capturedAt:stamp()};
 }
 async function capture(kind){
  const p=active();if(!p)return;
@@ -182,18 +249,18 @@ function exportReport(){
 function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"project"}
 function rename(){const p=active();if(!p)return;const name=prompt("New project name",p.name);if(name?.trim()){p.name=name.trim().slice(0,80);persist();render();toast("Project renamed.")}}
-function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;persist();render();toast("Project deleted from this browser.")}
+function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;const keys=p.source?.files?.map(f=>f.storageKey)||[];deleteSourceBlobs(keys).catch(()=>{});state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;persist();render();toast("Project deleted from this browser.")}
 function historyClick(id){const p=active(),item=p?.history.find(x=>x.id===id);if(!p||!item)return;if(item.type==="comparison"){const record=(p.comparisons||[]).find(x=>x.id===id);if(record){p.selectedComparison=record;persist();renderComparison(record);renderReports(p);selectPanel("compare");return}}const o=p.observations.find(x=>x.id===item.observationId);if(!o){toast("This record is not available in the current local project.");return}selectPanel("capture");$(o.kind+"Version").value=o.version;$(o.kind+"Scenario").value=o.scenario;$(o.kind+"Output").value=JSON.stringify(o.output,null,2);toast("Capture loaded into the editor.")}
 document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;const lines=(f.content||"").split("\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines";$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
+ const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
-$("clearSource").addEventListener("click",()=>{const p=active();if(p){p.source=null;persist();render();toast("Source inventory removed.")}});
+$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
 $("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
-render();
+migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
