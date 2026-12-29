@@ -86,7 +86,10 @@ async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
  const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
-  const [,owner,name]=match,repoPath="/repos/"+owner+"/"+name,metaUrl=new URL(repoPath,"https://api.github.com");
+  const [,owner,name]=match;
+  // Keep owner and repository as distinct, validated URL path segments.
+  const repoPath="/repos/"+owner+"/"+name;
+  const metaUrl=new URL(repoPath,"https://api.github.com");
   const metaRes=await fetch(metaUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
   const meta=await metaRes.json(),treeUrl=new URL(repoPath+"/git/trees/"+encodeURIComponent(meta.default_branch),"https://api.github.com");
