@@ -156,7 +156,7 @@ test("Change Intelligence classifies observed differences and exports heuristic 
 
 test("Impact Analysis traces potential downstream modules through the static local dependency graph", () => {
   assert.match(js, /function buildImpactAnalysis\(project,changes\)/);
-  assert.match(js, /const reverse=new Map\(\)/);
+  assert.match(js, /reverse=new Map\(\)/);
   assert.match(js, /maxDepth=8/);
   assert.match(js, /impactAnalysis,unchanged/);
   assert.match(js, /Potential downstream modules/);
