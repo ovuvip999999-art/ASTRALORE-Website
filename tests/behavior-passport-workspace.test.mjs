@@ -193,6 +193,6 @@ test("Evidence Reports verify SHA-256 checksums and import portable evidence pac
   assert.ok(js.includes("state.projects.unshift(project)"));
   assert.ok(js.includes("observations:[baseline,candidate]"));
   assert.match(js, /sourceContentsIncluded:false/);
-  assert.match(js, /Original source contents are not part of this evidence package/);
+  assert.match(js, /Original source contents are not included/);
   assert.ok(html.includes("behavior-passport-app.js?v=15"));
 });
