@@ -66,7 +66,7 @@ function capture(kind){
  if(!version||!scenario||!raw){toast("Enter version, scenario name and JSON output.");return}
  let output;try{output=parseOutput(raw)}catch(e){toast(e.message);return}
  const obs={id:uid(),kind,version,scenario,output,capturedAt:stamp()};
- p.observations=p.observations.filter(o=>!(o.kind===kind&&o.scenario.toLowerCase()===scenario.toLowerCase()&&o.version===version));p.observations.push(obs);
+ p.observations.push(obs);
  p.history.unshift({id:uid(),type:kind,version,scenario,createdAt:obs.capturedAt,observationId:obs.id});
  if(!persist()){toast("Could not save. Browser storage may be full.");return}
  renderReports(p);toast((kind==="baseline"?"Baseline":"Candidate")+" observation saved.");
@@ -76,23 +76,23 @@ function flatten(v,prefix="",out={}){if(v&&typeof v==="object"&&!Array.isArray(v
 function compare(){
  const p=active();if(!p)return;
  const candidates=p.observations.filter(o=>o.kind==="candidate");let pair=null;
- for(const c of candidates.slice().reverse()){const b=p.observations.find(o=>o.kind==="baseline"&&o.scenario.toLowerCase()===c.scenario.toLowerCase());if(b){pair={baseline:b,candidate:c};break}}
+ for(const c of candidates.slice().reverse()){const b=p.observations.filter(o=>o.kind==="baseline"&&o.scenario.toLowerCase()===c.scenario.toLowerCase()).slice().reverse()[0];if(b){pair={baseline:b,candidate:c};break}}
  if(!pair){$("comparisonResult").innerHTML='<div class="bp-empty-inline">A matching baseline and candidate scenario are required. Save both captures first.</div>';return}
  const a=flatten(canonical(pair.baseline.output)),b=flatten(canonical(pair.candidate.output)),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
  const changes=keys.filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
  const result={id:uid(),scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes:changes.map(path=>({path,before:Object.prototype.hasOwnProperty.call(a,path)?a[path]:"<missing>",after:Object.prototype.hasOwnProperty.call(b,path)?b[path]:"<missing>"})),unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,disclaimer:"Comparison of user-supplied JSON observations only. No project source was executed or independently verified."};
- latestComparison=result;p.latestComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
+ latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
 }
 function renderComparison(r){
  const box=$("comparisonResult");const rows=r.changes.length?r.changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · BASELINE</b><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
  box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged fields</span></div>'+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
 }
 function renderReports(p){
- const r=p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
+ const r=p.selectedComparison||p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
  const h=p.history||[];$("historyCount").textContent=h.length+" records";$("historyList").innerHTML=h.length?h.map(item=>'<div class="bp-history-item"><div><b>'+esc(item.type==="comparison"?"Release comparison":item.type==="baseline"?"Baseline capture":"Candidate capture")+' · '+esc(item.scenario||"")+'</b><small>'+esc(item.version||item.summary||"")+' · '+esc(new Date(item.createdAt).toLocaleString())+'</small></div><button data-history="'+esc(item.id)+'">View record</button></div>').join(""):'<div class="bp-empty-inline">Saved captures and comparisons will appear here.</div>';
 }
 function exportReport(){
- const p=active(),r=p?.latestComparison;if(!p||!r)return;
+ const p=active(),r=p?.selectedComparison||p?.latestComparison;if(!p||!r)return;
  const doc={format:"behavior-passport/v1",project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt:stamp(),comparison:r,history:p.history||[],limitations:["This passport compares user-supplied JSON observations only.","Uploaded source files were catalogued but not executed.","The report is not a security audit, test certification, or proof that all runtime behaviours were covered."]};
  download("behavior-passport-"+slug(p.name)+".json",JSON.stringify(doc,null,2),"application/json");
  const htmlReport='<!doctype html><meta charset="utf-8"><title>Behavior Passport · '+esc(p.name)+'</title><style>body{font:15px system-ui;max-width:900px;margin:40px auto;padding:0 20px;color:#202637}pre{background:#f2f4f8;padding:16px;overflow:auto}li{margin:8px 0}.note{padding:14px;background:#fff7df}</style><h1>Behavior Passport</h1><h2>'+esc(p.name)+'</h2><p>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+' · '+esc(r.scenario)+'</p><h3>Observed differences</h3><ul>'+r.changes.map(c=>'<li><b>'+esc(c.path)+'</b><pre>Before: '+esc(JSON.stringify(c.before))+'\nAfter: '+esc(JSON.stringify(c.after))+'</pre></li>').join("")+'</ul><div class="note"><b>Scope:</b> '+esc(r.disclaimer)+' This report is not a security audit or runtime certification.</div>';
@@ -102,7 +102,7 @@ function download(name,content,type){const blob=new Blob([content],{type});const
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"project"}
 function rename(){const p=active();if(!p)return;const name=prompt("New project name",p.name);if(name?.trim()){p.name=name.trim().slice(0,80);persist();render();toast("Project renamed.")}}
 function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;persist();render();toast("Project deleted from this browser.")}
-function historyClick(id){const p=active(),item=p?.history.find(x=>x.id===id);if(!p||!item)return;if(item.type==="comparison"&&p.latestComparison?.id===id){renderComparison(p.latestComparison);selectPanel("compare");return}const o=p.observations.find(x=>x.id===item.observationId);if(!o){toast("This record is not available in the current local project.");return}selectPanel("capture");$(o.kind+"Version").value=o.version;$(o.kind+"Scenario").value=o.scenario;$(o.kind+"Output").value=JSON.stringify(o.output,null,2);toast("Capture loaded into the editor.")}
+function historyClick(id){const p=active(),item=p?.history.find(x=>x.id===id);if(!p||!item)return;if(item.type==="comparison"){const record=(p.comparisons||[]).find(x=>x.id===id);if(record){p.selectedComparison=record;persist();renderComparison(record);renderReports(p);selectPanel("compare");return}}const o=p.observations.find(x=>x.id===item.observationId);if(!o){toast("This record is not available in the current local project.");return}selectPanel("capture");$(o.kind+"Version").value=o.version;$(o.kind+"Scenario").value=o.scenario;$(o.kind+"Output").value=JSON.stringify(o.output,null,2);toast("Capture loaded into the editor.")}
 document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
