@@ -23,7 +23,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.match(html, /public GitHub repo/i);
   assert.match(html, /id="githubImportButton"/);
   assert.match(js, /\$\("githubImportButton"\)/);
-  assert.match(js, /const repoPath="\/repos\/"+owner+"\/"+name/);
+  assert.ok(js.includes('const repoPath="/repos/"+owner+"/"+name'));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
   assert.ok(html.includes("/behavior-passport-app.js?v=2"));
