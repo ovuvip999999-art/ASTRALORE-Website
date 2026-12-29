@@ -14,3 +14,17 @@
 .bp-impact-analysis{margin:14px 0;padding:15px;border:1px solid #3d655e;border-radius:11px;background:linear-gradient(145deg,rgba(22,52,49,.48),rgba(15,20,32,.94))}.bp-impact-analysis h4{margin:0;color:#d5f1e8}.bp-impact-analysis .bp-change-intel-head>span{color:#a9dfd0}.bp-impact-meta{margin:10px 0;color:#8fa99f;font:10px "DM Mono";line-height:1.6}.bp-impact-list{display:grid;gap:7px;list-style:none;margin:12px 0 0;padding:0}.bp-impact-list li{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;border-top:1px solid #29433f;padding-top:8px}.bp-impact-list code{color:#c8eadf;font:10px "DM Mono";overflow-wrap:anywhere}.bp-impact-list small{color:#829b91;font-size:10px}@media(max-width:620px){.bp-impact-analysis .bp-change-intel-head{flex-direction:column}}
 
 .bp-evidence-note{margin:12px 0 18px;padding:13px 15px;border:1px solid #46516b;border-radius:10px;background:#151d2d;color:#aebbd0;font-size:11px;line-height:1.6}.bp-evidence-note b{color:#e1dcff}.bp-report-card code{overflow-wrap:anywhere}
+
+
+/* Readable, high-contrast evidence comparison cards */
+#comparisonResult .bp-diff-row.changed{background:#111a29!important;border:1px solid #46536d!important;color:#edf2fb!important;box-shadow:none}
+#comparisonResult .bp-diff-side{min-width:0;padding:10px;border-radius:7px;background:#182337;color:#edf2fb}
+#comparisonResult .bp-diff-side.baseline{border-left:3px solid #8b9bb8}
+#comparisonResult .bp-diff-side.candidate{border-left:3px solid #65bda1}
+#comparisonResult .bp-diff-side b{color:#f1f4fa!important;line-height:1.6;overflow-wrap:anywhere}
+#comparisonResult .bp-diff-side code{display:block;margin-top:7px;padding:9px;border-radius:6px;background:#0b1220;color:#f0f4fc!important;line-height:1.6;overflow-wrap:anywhere;white-space:pre-wrap}
+#comparisonResult .bp-diff-side small{color:#c1ccdc!important}
+.bp-integrity-result{font:600 11px/1.7 'DM Mono',monospace;white-space:normal}
+.bp-integrity-result.pending{border-color:#6b5b32;background:#211d12;color:#f4df9e}
+.bp-integrity-result.verified{border-color:#347b61;background:#10271f;color:#b9f1d8}
+.bp-integrity-result.failed{border-color:#9a4852;background:#2b151b;color:#ffd0d5}
