@@ -74,7 +74,7 @@ test("baseline capture records source provenance and a SHA-256 inventory fingerp
   assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
   assert.match(js, /sourceFingerprintChanged:/);
   assert.match(js, /fingerprinted but not executed/);
-  assert.ok(html.includes("behavior-passport-app.js?v=9"));
+  assert.ok(html.includes("behavior-passport-app.js?v=10"));
 });
 
 
