@@ -124,3 +124,17 @@ test("large source imports use quota-checked IndexedDB blobs with bounded batche
   assert.match(html, /10,000 files \/ 10 GB/);
   assert.match(html, /64 MB per-file safety cap/);
 });
+
+\ntest("Source Intelligence is wired as a read-only static architecture analysis panel", () => {
+  assert.match(html, /data-panel="intelligence"/);
+  assert.match(html, /id="panel-intelligence"/);
+  assert.match(html, /id="runSourceIntelligence"/);
+  assert.match(html, /Source files are never executed, installed, or uploaded/);
+  assert.match(js, /async function analyzeSource\(\)/);
+  assert.match(js, /MAX_ANALYSIS_BYTES=32\*1024\*1024/);
+  assert.match(js, /MAX_PER_FILE=512\*1024/);
+  assert.match(js, /resolveLocal/);
+  assert.match(js, /sourceIntelligence/);
+  assert.doesNotMatch(js, /\beval\s*\(/);
+  assert.doesNotMatch(js, /\bnew\s+Function\s*\(/);
+});
