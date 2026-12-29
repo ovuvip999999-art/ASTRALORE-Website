@@ -122,5 +122,5 @@ test("large source imports use quota-checked IndexedDB blobs with bounded batche
   assert.match(js, /preview limited to first 256 KB/);
   assert.doesNotMatch(js, /Promise\.all\(selected\.map/);
   assert.match(html, /10,000 files \/ 10 GB/);
-  assert.match(html, /512 MB per-file safety cap/);
+  assert.match(html, /64 MB per-file safety cap/);
 });
