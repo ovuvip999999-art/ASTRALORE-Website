@@ -24,7 +24,13 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
     return typeof navigator !== "undefined" && !!navigator.gpu &&
       typeof WebAssembly !== "undefined" && typeof Worker !== "undefined";
   }
-  async function probeAdapter() {
+  async function probeAdapter({ force = false } = {}) {
+    if (force) {
+      state.adapterAvailable = null;
+      state.error = null;
+      state.progress = "Checking WebGPU again…";
+      notify();
+    }
     if (state.adapterAvailable !== null) return state.adapterAvailable;
     if (adapterProbePromise) return adapterProbePromise;
     adapterProbePromise = (async () => {
@@ -200,15 +206,26 @@ import { chooseBrowserModel, buildBrowserChatMessages } from "./astra-webllm-cor
         value.ready ? "Model cached · Browser AI off" : "Available · not enabled";
     }
     if (toggle) {
-      toggle.disabled = value.adapterAvailable !== true && !value.enabled;
+      // Keep the control actionable even when the first capability probe fails.
+      // Users can retry after changing browser/GPU settings without reloading ASTRA.
+      toggle.disabled = value.loading;
       toggle.textContent = value.loading ? "LOADING BROWSER MODEL…" :
-        value.enabled ? "TURN OFF BROWSER AI" : "ENABLE BROWSER AI";
+        value.enabled ? "TURN OFF BROWSER AI" :
+        value.adapterAvailable === false ? "RECHECK WEBGPU / ENABLE" : "ENABLE BROWSER AI";
     }
   }
   toggle?.addEventListener("click", async () => {
     try {
-      if (state.enabled) disable();
-      else await enable();
+      if (state.enabled) {
+        disable();
+      } else {
+        const available = await probeAdapter({ force: true });
+        if (!available) {
+          if (statusNode) statusNode.textContent = "Browser AI is still unavailable: this browser/device did not provide a WebGPU adapter. ASTRA chat remains available. Check Chrome graphics acceleration and the GPU driver, then press Recheck again.";
+          return;
+        }
+        await enable();
+      }
     } catch (error) {
       if (statusNode) statusNode.textContent = "Could not enable Browser AI · " + String(error?.message || error).slice(0, 180);
     } finally {
