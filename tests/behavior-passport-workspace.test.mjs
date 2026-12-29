@@ -27,7 +27,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.ok(js.includes("const [,owner,name]=match"));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
-  assert.ok(html.includes("/behavior-passport-app.js?v=7"));
+  assert.ok(html.includes("/behavior-passport-app.js?v=8"));
   assert.match(html, /id="sourceSearch"/);
   assert.match(html, /id="sourceFilteredCount"/);
   assert.match(js, /files\.map\(\(f,i\)=>\(\{f,i\}\)\)/);
@@ -74,5 +74,31 @@ test("baseline capture records source provenance and a SHA-256 inventory fingerp
   assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
   assert.match(js, /sourceFingerprintChanged:/);
   assert.match(js, /fingerprinted but not executed/);
-  assert.ok(html.includes("behavior-passport-app.js?v=7"));
+  assert.ok(html.includes("behavior-passport-app.js?v=8"));
+});
+
+
+test("comparison shows source fingerprint status and both capture snapshots", () => {
+  assert.match(js, /Source fingerprint · '\+status/);
+  assert.match(js, /Baseline source snapshot/);
+  assert.match(js, /Candidate source snapshot/);
+  assert.match(js, /total fields/);
+  assert.match(css, /bp-comparison-provenance/);
+});
+
+test("HTML evidence export includes observations, field counts, fingerprints, timestamps and limitations", () => {
+  assert.match(js, /Complete JSON and HTML passport reports exported/);
+  assert.match(js, /Baseline observation/);
+  assert.match(js, /Candidate observation/);
+  assert.match(js, /Fingerprint comparison:/);
+  assert.match(js, /SHA-256:/);
+  assert.match(js, /Observed differences/);
+  assert.match(js, /Scope and limitations/);
+  assert.match(js, /history:\(p\.history\|\|\[\]\)\.slice\(0,100\)/);
+});
+
+test("capture actions prevent duplicate in-flight saves and bound history growth", () => {
+  assert.match(js, /captureInFlight\.has\(kind\)/);
+  assert.match(js, /captureInFlight\.delete\(kind\)/);
+  assert.match(js, /p\.history\.length>100/);
 });
