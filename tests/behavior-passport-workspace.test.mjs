@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const html = await readFile(new URL("../workspace.html", import.meta.url), "utf8");
+const js = await readFile(new URL("../behavior-passport-app.js", import.meta.url), "utf8");
+const css = await readFile(new URL("../behavior-passport-app.css", import.meta.url), "utf8");
+
+test("workspace mounts the complete six-stage product workflow", () => {
+  for (const id of ["projectList","projectDialog","folderInput","githubForm","baselineOutput","candidateOutput","runComparison","exportPassport","historyList"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  for (const panel of ["source","capture","compare","reports"]) {
+    assert.match(html, new RegExp('id="panel-' + panel + '"'));
+  }
+});
+
+test("workspace implements local projects, source import, comparison, export and history", () => {
+  for (const token of ["localStorage", "importFolder", "importGithub", "saveBaseline", "saveCandidate", "function compare", "exportReport", "history"]) {
+    assert.ok(js.includes(token), "missing implementation marker: " + token);
+  }
+  assert.match(html, /webkitdirectory/);
+  assert.match(html, /Public GitHub repo/);
+  assert.match(html, /Source-only|SOURCE-ONLY/);
+});
+
+test("uploaded source is never evaluated in the browser", () => {
+  assert.doesNotMatch(js, /\beval\s*\(/);
+  assert.doesNotMatch(js, /\bnew\s+Function\s*\(/);
+  assert.match(js, /No code was executed or uploaded/);
+  assert.match(html, /never executed in this browser/);
+});
+
+test("workspace assets are connected and responsive styles exist", () => {
+  assert.match(html, /behavior-passport-app\.css/);
+  assert.match(html, /behavior-passport-app\.js/);
+  assert.match(css, /@media\(max-width:620px\)/);
+});
