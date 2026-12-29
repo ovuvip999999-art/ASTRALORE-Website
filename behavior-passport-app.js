@@ -1,0 +1,146 @@
+(() => {
+"use strict";
+const KEY="behavior-passport-workspace-v1";
+const MAX_FILES=50, MAX_TOTAL=1024*1024, ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i;
+const $=id=>document.getElementById(id);
+let state=load(), activeId=null, latestComparison=null, toastTimer=null;
+function load(){try{const x=JSON.parse(localStorage.getItem(KEY)||"{}");return x&&Array.isArray(x.projects)?x:{projects:[]}}catch{return{projects:[]}}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(state));return true}catch{return false}}
+function uid(){return crypto.randomUUID?crypto.randomUUID():Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function esc(v){return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+function active(){return state.projects.find(p=>p.id===activeId)||null}
+function toast(msg){const el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3000)}
+function stamp(){return new Date().toISOString()}
+function render(){
+ const list=$("projectList");list.innerHTML=state.projects.length?state.projects.map(p=>'<button class="bp-project-item '+(p.id===activeId?"active":"")+'" data-project="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(p.source?.label||"No source connected")+'</small></button>').join(""):'<p class="bp-muted">No projects yet. Create one to begin.</p>';
+ const p=active();$("emptyState").hidden=!!p;$("projectView").hidden=!p;
+ if(!p)return;
+ $("activeProjectName").textContent=p.name;$("activeProjectMeta").textContent=(p.description||"No description")+(p.createdAt?" · Created "+new Date(p.createdAt).toLocaleDateString():"");
+ renderSource(p);renderReports(p);
+}
+function renderSource(p){
+ const files=p.source?.files||[];$("sourceSummary").textContent=p.source?files.length+" supported files · "+formatBytes(p.source.totalBytes||0)+" · "+p.source.label:"No source has been connected yet.";
+ $("clearSource").disabled=!p.source;
+ $("sourceFiles").innerHTML=files.length?files.map((f,i)=>'<div class="bp-file-row"><span>'+esc(f.path)+'</span><span><small>'+formatBytes(f.size)+'</small> <button class="bp-mini-view" data-source-file="'+i+'">View</button></span></div>').join(""):'<div class="bp-empty-inline">Connect a folder or public repository to see supported files here.</div>';
+ $("sourcePreview").hidden=true;$("sourcePreviewCode").textContent="";
+}
+function formatBytes(n){return n<1024?n+" B":(n/1024).toFixed(1)+" KB"}
+function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
+function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
+function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
+function saveSource(files,label){
+ const p=active();if(!p)return;
+ const clean=files.filter(f=>ALLOWED.test(f.path)&&!f.path.split("/").some(x=>x===".."||x.startsWith("."))).slice(0,MAX_FILES);
+ const total=clean.reduce((n,f)=>n+f.size,0);if(clean.length===0){toast("No supported source files were found.");return}
+ if(clean.length>MAX_FILES||total>MAX_TOTAL){toast("Import exceeds the 50-file / 1 MB limit.");return}
+ p.source={label,files:clean.map(f=>({path:f.path,size:f.size,content:f.content||""})),totalBytes:total,connectedAt:stamp()};
+ if(!persist()){p.source=null;toast("Browser storage is full. Remove another project or use a smaller import.");return}
+ render();toast("Source inventory saved. No code was executed or uploaded.");
+}
+async function importFolder(fileList){
+ const files=Array.from(fileList||[]).filter(f=>ALLOWED.test(f.name));if(files.length>MAX_FILES){toast("Folder has more than 50 supported files.");return}
+ const total=files.reduce((n,f)=>n+f.size,0);if(total>MAX_TOTAL){toast("Supported source files exceed 1 MB.");return}
+ try{const loaded=await Promise.all(files.map(async f=>({path:f.webkitRelativePath||f.name,size:f.size,content:await f.text()})));saveSource(loaded,"Local folder")}catch{toast("Could not read the selected project files.")}
+}
+async function importGithub(repo){
+ const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
+ const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
+ try{
+  const [owner,name]=match;const metaRes=await fetch("https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name),{headers:{Accept:"application/vnd.github+json"}});
+  if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
+  const meta=await metaRes.json();const treeRes=await fetch("https://api.github.com/repos/"+owner+"/"+name+"/git/trees/"+encodeURIComponent(meta.default_branch)+"?recursive=1",{headers:{Accept:"application/vnd.github+json"}});
+  if(!treeRes.ok)throw new Error("Could not read repository tree ("+treeRes.status+").");
+  const tree=await treeRes.json();if(tree.truncated)throw new Error("Repository tree is too large for this first import.");
+  const files=(tree.tree||[]).filter(x=>x.type==="blob"&&ALLOWED.test(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
+  if(!files.length)throw new Error("No supported source files found.");
+  const selected=files.slice(0,MAX_FILES);const total=selected.reduce((n,f)=>n+(f.size||0),0);if(total>MAX_TOTAL)throw new Error("Selected source exceeds the 1 MB import limit.");
+  const loaded=await Promise.all(selected.map(async f=>{const url="https://raw.githubusercontent.com/"+owner+"/"+name+"/"+meta.default_branch+"/"+f.path.split("/").map(encodeURIComponent).join("/");const response=await fetch(url);if(!response.ok)throw new Error("Could not read "+f.path+" ("+response.status+").");return {path:f.path,size:f.size||0,content:await response.text()}}));
+  saveSource(loaded, "GitHub · "+owner+"/"+name+" · "+meta.default_branch);
+ }catch(err){toast(err.message||"Repository import failed.");}
+ finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
+}
+function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
+function capture(kind){
+ const p=active();if(!p)return;
+ const version=$(kind+"Version").value.trim(),scenario=$(kind+"Scenario").value.trim(),raw=$(kind+"Output").value.trim();
+ if(!version||!scenario||!raw){toast("Enter version, scenario name and JSON output.");return}
+ let output;try{output=parseOutput(raw)}catch(e){toast(e.message);return}
+ const obs={id:uid(),kind,version,scenario,output,capturedAt:stamp()};
+ p.observations.push(obs);
+ p.history.unshift({id:uid(),type:kind,version,scenario,createdAt:obs.capturedAt,observationId:obs.id});
+ if(!persist()){toast("Could not save. Browser storage may be full.");return}
+ renderReports(p);toast((kind==="baseline"?"Baseline":"Candidate")+" observation saved.");
+}
+async function runRequest(kind){
+ const p=active();if(!p)return;
+ const urlText=$("runnerUrl").value.trim(),method=$("runnerMethod").value;
+ if(!urlText){toast("Enter your local test URL.");return}
+ let url;try{url=new URL(urlText)}catch{toast("Enter a valid absolute URL.");return}
+ const localHosts=["localhost","127.0.0.1","::1","[::1]"];
+ if(url.username||url.password||!(url.origin===location.origin||localHosts.includes(url.hostname))){toast("For safety, requests are limited to this site's origin or localhost.");return}
+ if(url.protocol!=="http:"&&url.protocol!=="https:"){toast("Only HTTP and HTTPS targets are supported.");return}
+ if(!["GET","HEAD"].includes(method)&&!confirm("Send a "+method+" request to "+url.origin+"? This may change data on your local test server."))return;
+ let headers={};try{const raw=$("runnerHeaders").value.trim();headers=raw?JSON.parse(raw):{};if(!headers||Array.isArray(headers)||typeof headers!=="object")throw new Error()}catch{toast("Request headers must be a JSON object.");return}
+ for(const key of Object.keys(headers)){if(/^(host|cookie|origin|referer|content-length|connection|transfer-encoding)$/i.test(key)){toast("That request header is browser-controlled and cannot be set here.");return}}
+ let body;const rawBody=$("runnerBody").value.trim();if(!["GET","HEAD"].includes(method)&&rawBody){try{JSON.parse(rawBody);body=rawBody}catch{toast("Request body must be valid JSON.");return}}
+ const timeout=Math.max(1,Math.min(15,Number($("runnerTimeout").value)||10))*1000;
+ const version=$(kind+"Version").value.trim(),scenario=$(kind+"Scenario").value.trim();
+ if(!version||!scenario){toast("Enter the "+kind+" version and scenario name first.");selectPanel("capture");return}
+ const button=$(kind==="baseline"?"runBaselineRequest":"runCandidateRequest"),status=$("runnerStatus");
+ button.disabled=true;status.textContent="Request running…";const started=performance.now(),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const response=await fetch(url.href,{method,headers,body,signal:controller.signal,credentials:"omit",redirect:"manual",cache:"no-store",referrerPolicy:"no-referrer"});
+  const elapsed=Math.round(performance.now()-started),textBody=(await response.text()).slice(0,32768);
+  let observedBody=textBody;try{observedBody=JSON.parse(textBody)}catch{}
+  const safeHeaders={};for(const key of ["content-type","cache-control","etag","last-modified","location"])if(response.headers.has(key))safeHeaders[key]=response.headers.get(key);
+  const observation={request:{method,url:url.origin+url.pathname+url.search,headers:Object.keys(headers).sort(),body:body?JSON.parse(body):null},response:{status:response.status,statusText:response.statusText,ok:response.ok,headers:safeHeaders,body:observedBody,bodyTruncated:textBody.length>=32768},durationMs:elapsed};
+  $(""+kind+"Output").value=JSON.stringify(observation,null,2);capture(kind);
+  status.textContent=kind.toUpperCase()+" captured · HTTP "+response.status+" · "+elapsed+" ms";
+ }catch(error){const elapsed=Math.round(performance.now()-started);status.textContent=error.name==="AbortError"?"Request timed out after "+timeout/1000+" seconds.":"Request failed: "+error.message;toast(error.name==="AbortError"?"Local request timed out.":"Request failed. Check the local server and its CORS settings.");}
+ finally{clearTimeout(timer);button.disabled=false}
+}
+function canonical(v){if(Array.isArray(v))return v.map(canonical);if(v&&typeof v==="object"){return Object.keys(v).sort().reduce((o,k)=>(o[k]=canonical(v[k]),o),{})}return v}
+function flatten(v,prefix="",out={}){if(v&&typeof v==="object"&&!Array.isArray(v)){const keys=Object.keys(v);if(!keys.length)out[prefix||"$"]=JSON.stringify(v);else keys.forEach(k=>flatten(v[k],prefix?prefix+"."+k:k,out))}else if(Array.isArray(v)){if(!v.length)out[prefix||"$"]="[]";else v.forEach((x,i)=>flatten(x,prefix+"["+i+"]",out))}else out[prefix||"$"]=v;return out}
+function compare(){
+ const p=active();if(!p)return;
+ const candidates=p.observations.filter(o=>o.kind==="candidate");let pair=null;
+ for(const c of candidates.slice().reverse()){const b=p.observations.filter(o=>o.kind==="baseline"&&o.scenario.toLowerCase()===c.scenario.toLowerCase()).slice().reverse()[0];if(b){pair={baseline:b,candidate:c};break}}
+ if(!pair){$("comparisonResult").innerHTML='<div class="bp-empty-inline">A matching baseline and candidate scenario are required. Save both captures first.</div>';return}
+ const a=flatten(canonical(pair.baseline.output)),b=flatten(canonical(pair.candidate.output)),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
+ const changes=keys.filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k]));
+ const result={id:uid(),scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes:changes.map(path=>({path,before:Object.prototype.hasOwnProperty.call(a,path)?a[path]:"<missing>",after:Object.prototype.hasOwnProperty.call(b,path)?b[path]:"<missing>"})),unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,disclaimer:"Comparison of user-supplied JSON observations only. No project source was executed or independently verified."};
+ latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
+}
+function renderComparison(r){
+ const box=$("comparisonResult");const rows=r.changes.length?r.changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · BASELINE</b><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
+ box.innerHTML='<div class="bp-result-banner"><b>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</b><span>'+r.changes.length+' changed · '+r.unchanged+' unchanged fields</span></div>'+rows+'<p class="bp-help">'+esc(r.disclaimer)+'</p>';
+}
+function renderReports(p){
+ const r=p.selectedComparison||p.latestComparison;$("exportPassport").disabled=!r;$("reportSummary").innerHTML=r?'<div class="bp-report-card"><h4>'+esc(p.name)+' · '+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+'</h4><p>Scenario: '+esc(r.scenario)+'<br>'+r.changes.length+' changed fields · '+r.unchanged+' unchanged fields<br>Generated '+esc(new Date(r.createdAt).toLocaleString())+'</p><p>'+esc(r.disclaimer)+'</p></div>':'<div class="bp-empty-inline">No comparison report has been generated yet.</div>';
+ const h=p.history||[];$("historyCount").textContent=h.length+" records";$("historyList").innerHTML=h.length?h.map(item=>'<div class="bp-history-item"><div><b>'+esc(item.type==="comparison"?"Release comparison":item.type==="baseline"?"Baseline capture":"Candidate capture")+' · '+esc(item.scenario||"")+'</b><small>'+esc(item.version||item.summary||"")+' · '+esc(new Date(item.createdAt).toLocaleString())+'</small></div><button data-history="'+esc(item.id)+'">View record</button></div>').join(""):'<div class="bp-empty-inline">Saved captures and comparisons will appear here.</div>';
+}
+function exportReport(){
+ const p=active(),r=p?.selectedComparison||p?.latestComparison;if(!p||!r)return;
+ const doc={format:"behavior-passport/v1",project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt:stamp(),comparison:r,history:p.history||[],limitations:["This passport compares user-supplied JSON observations only.","Uploaded source files were catalogued but not executed.","The report is not a security audit, test certification, or proof that all runtime behaviours were covered."]};
+ download("behavior-passport-"+slug(p.name)+".json",JSON.stringify(doc,null,2),"application/json");
+ const htmlReport='<!doctype html><meta charset="utf-8"><title>Behavior Passport · '+esc(p.name)+'</title><style>body{font:15px system-ui;max-width:900px;margin:40px auto;padding:0 20px;color:#202637}pre{background:#f2f4f8;padding:16px;overflow:auto}li{margin:8px 0}.note{padding:14px;background:#fff7df}</style><h1>Behavior Passport</h1><h2>'+esc(p.name)+'</h2><p>'+esc(r.baselineVersion)+' → '+esc(r.candidateVersion)+' · '+esc(r.scenario)+'</p><h3>Observed differences</h3><ul>'+r.changes.map(c=>'<li><b>'+esc(c.path)+'</b><pre>Before: '+esc(JSON.stringify(c.before))+'\nAfter: '+esc(JSON.stringify(c.after))+'</pre></li>').join("")+'</ul><div class="note"><b>Scope:</b> '+esc(r.disclaimer)+' This report is not a security audit or runtime certification.</div>';
+ download("behavior-passport-"+slug(p.name)+".html",htmlReport,"text/html");toast("JSON and HTML passport reports exported.");
+}
+function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
+function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"project"}
+function rename(){const p=active();if(!p)return;const name=prompt("New project name",p.name);if(name?.trim()){p.name=name.trim().slice(0,80);persist();render();toast("Project renamed.")}}
+function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;persist();render();toast("Project deleted from this browser.")}
+function historyClick(id){const p=active(),item=p?.history.find(x=>x.id===id);if(!p||!item)return;if(item.type==="comparison"){const record=(p.comparisons||[]).find(x=>x.id===id);if(record){p.selectedComparison=record;persist();renderComparison(record);renderReports(p);selectPanel("compare");return}}const o=p.observations.find(x=>x.id===item.observationId);if(!o){toast("This record is not available in the current local project.");return}selectPanel("capture");$(o.kind+"Version").value=o.version;$(o.kind+"Scenario").value=o.scenario;$(o.kind+"Output").value=JSON.stringify(o.output,null,2);toast("Capture loaded into the editor.")}
+document.addEventListener("click",e=>{
+ const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
+ const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
+ const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
+ const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path;$("sourcePreviewCode").textContent=f.content||"(empty file)";}return}
+});
+$("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
+$("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
+$("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
+$("clearSource").addEventListener("click",()=>{const p=active();if(p){p.source=null;persist();render();toast("Source inventory removed.")}});
+$("saveBaseline").addEventListener("click",()=>capture("baseline"));$("saveCandidate").addEventListener("click",()=>capture("candidate"));$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
+render();
+})();
