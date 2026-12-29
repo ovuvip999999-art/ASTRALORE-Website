@@ -46,7 +46,7 @@ async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
  const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
-  const [owner,name]=match;
+  const [,owner,name]=match;
   // owner/name are constrained above to single safe path segments; never encode the pair as one segment.
   const repoPath="/repos/"+owner+"/"+name;
   const metaUrl=new URL(repoPath,"https://api.github.com");
