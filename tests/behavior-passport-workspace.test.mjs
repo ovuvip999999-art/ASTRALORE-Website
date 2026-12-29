@@ -27,7 +27,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.ok(js.includes("const [,owner,name]=match"));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
-  assert.ok(html.includes("/behavior-passport-app.js?v=12"));
+  assert.ok(html.includes("/behavior-passport-app.js?v=14"));
   assert.match(html, /id="sourceSearch"/);
   assert.match(html, /id="sourceFilteredCount"/);
   assert.match(js, /files\.map\(\(f,i\)=>\(\{f,i\}\)\)/);
@@ -74,7 +74,7 @@ test("baseline capture records source provenance and a SHA-256 inventory fingerp
   assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
   assert.match(js, /sourceFingerprintChanged:/);
   assert.match(js, /fingerprinted but not executed/);
-  assert.ok(html.includes("behavior-passport-app.js?v=12"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
 });
 
 
@@ -87,7 +87,8 @@ test("comparison shows source fingerprint status and both capture snapshots", ()
 });
 
 test("HTML evidence export includes observations, field counts, fingerprints, timestamps and limitations", () => {
-  assert.match(js, /Complete JSON and HTML passport reports exported/);
+  assert.match(js, /evidencePackageVersion:"2\.0\.0"/);
+  assert.match(js, /async function exportReport\(\)/);
   assert.match(js, /Baseline observation/);
   assert.match(js, /Candidate observation/);
   assert.match(js, /Fingerprint comparison:/);
@@ -149,8 +150,8 @@ test("Change Intelligence classifies observed differences and exports heuristic 
   assert.match(js, /field-name heuristics/);
   assert.match(css, /bp-change-intel/);
   assert.match(css, /bp-change-badge\.high/);
-  assert.ok(html.includes("behavior-passport-app.js?v=12"));
-  assert.ok(html.includes("behavior-passport-app.css?v=3"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
+  assert.ok(html.includes("behavior-passport-app.css?v=4"));
 });
 
 
@@ -163,6 +164,35 @@ test("Impact Analysis traces potential downstream modules through the static loc
   assert.match(js, /fields not mapped to source paths/);
   assert.match(js, /impactHtml/);
   assert.match(css, /bp-impact-analysis/);
-  assert.ok(html.includes("behavior-passport-app.js?v=12"));
-  assert.ok(html.includes("behavior-passport-app.css?v=3"));
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
+  assert.ok(html.includes("behavior-passport-app.css?v=4"));
+});
+
+
+test("Evidence Reports export a versioned manifest with SHA-256 integrity metadata", () => {
+  assert.match(js, /async function exportReport\(\)/);
+  assert.match(js, /evidencePackageVersion:"2\.0\.0"/);
+  assert.match(js, /sourceInventory:/);
+  assert.match(js, /sourceIntelligence:sourceIntel/);
+  assert.match(js, /crypto\.subtle\.digest\("SHA-256"/);
+  assert.match(js, /integrity:\{algorithm:"SHA-256"/);
+  assert.match(js, /not a digital signature/);
+  assert.match(js, /-evidence\.json/);
+  assert.match(js, /-evidence\.html/);
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
+  assert.ok(html.includes("behavior-passport-app.css?v=4"));
+  assert.match(html, /Export evidence package/);
+});
+
+
+test("Evidence Reports verify SHA-256 checksums and import portable evidence packages", () => {
+  for (const token of ["async function sha256Text(value)", "async function verifyEvidencePackage(doc)", "async function importEvidencePackage(file)", "Checksum mismatch", "evidence-manifest-only", "importedEvidence", "selfCheck=await verifyEvidencePackage(doc)"]) {
+    assert.ok(js.includes(token), "missing evidence integrity/import marker: " + token);
+  }
+  for (const id of ["evidenceImportInput","evidenceImportStatus"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.ok(js.includes("state.projects.unshift(project)"));
+  assert.ok(js.includes("observations:[baseline,candidate]"));
+  assert.match(js, /sourceContentsIncluded:false/);
+  assert.match(js, /Original source contents are not part of this evidence package/);
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
 });
