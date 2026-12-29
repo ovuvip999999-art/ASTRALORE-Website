@@ -71,6 +71,34 @@ function capture(kind){
  if(!persist()){toast("Could not save. Browser storage may be full.");return}
  renderReports(p);toast((kind==="baseline"?"Baseline":"Candidate")+" observation saved.");
 }
+async function runRequest(kind){
+ const p=active();if(!p)return;
+ const urlText=$("runnerUrl").value.trim(),method=$("runnerMethod").value;
+ if(!urlText){toast("Enter your local test URL.");return}
+ let url;try{url=new URL(urlText)}catch{toast("Enter a valid absolute URL.");return}
+ const localHosts=["localhost","127.0.0.1","::1","[::1]"];
+ if(url.username||url.password||!(url.origin===location.origin||localHosts.includes(url.hostname))){toast("For safety, requests are limited to this site's origin or localhost.");return}
+ if(url.protocol!=="http:"&&url.protocol!=="https:"){toast("Only HTTP and HTTPS targets are supported.");return}
+ if(!["GET","HEAD"].includes(method)&&!confirm("Send a "+method+" request to "+url.origin+"? This may change data on your local test server."))return;
+ let headers={};try{const raw=$("runnerHeaders").value.trim();headers=raw?JSON.parse(raw):{};if(!headers||Array.isArray(headers)||typeof headers!=="object")throw new Error()}catch{toast("Request headers must be a JSON object.");return}
+ for(const key of Object.keys(headers)){if(/^(host|cookie|origin|referer|content-length|connection|transfer-encoding)$/i.test(key)){toast("That request header is browser-controlled and cannot be set here.");return}}
+ let body;const rawBody=$("runnerBody").value.trim();if(!["GET","HEAD"].includes(method)&&rawBody){try{JSON.parse(rawBody);body=rawBody}catch{toast("Request body must be valid JSON.");return}}
+ const timeout=Math.max(1,Math.min(15,Number($("runnerTimeout").value)||10))*1000;
+ const version=$(kind+"Version").value.trim(),scenario=$(kind+"Scenario").value.trim();
+ if(!version||!scenario){toast("Enter the "+kind+" version and scenario name first.");selectPanel("capture");return}
+ const button=$(kind==="baseline"?"runBaselineRequest":"runCandidateRequest"),status=$("runnerStatus");
+ button.disabled=true;status.textContent="Request running…";const started=performance.now(),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),timeout);
+ try{
+  const response=await fetch(url.href,{method,headers,body,signal:controller.signal,credentials:"omit",redirect:"manual",cache:"no-store",referrerPolicy:"no-referrer"});
+  const elapsed=Math.round(performance.now()-started),textBody=(await response.text()).slice(0,32768);
+  let observedBody=textBody;try{observedBody=JSON.parse(textBody)}catch{}
+  const safeHeaders={};for(const key of ["content-type","cache-control","etag","last-modified","location"])if(response.headers.has(key))safeHeaders[key]=response.headers.get(key);
+  const observation={request:{method,url:url.origin+url.pathname+url.search,headers:Object.keys(headers).sort(),body:body?JSON.parse(body):null},response:{status:response.status,statusText:response.statusText,ok:response.ok,headers:safeHeaders,body:observedBody,bodyTruncated:textBody.length>=32768},durationMs:elapsed};
+  $(""+kind+"Output").value=JSON.stringify(observation,null,2);capture(kind);
+  status.textContent=kind.toUpperCase()+" captured · HTTP "+response.status+" · "+elapsed+" ms";
+ }catch(error){const elapsed=Math.round(performance.now()-started);status.textContent=error.name==="AbortError"?"Request timed out after "+timeout/1000+" seconds.":"Request failed: "+error.message;toast(error.name==="AbortError"?"Local request timed out.":"Request failed. Check the local server and its CORS settings.");}
+ finally{clearTimeout(timer);button.disabled=false}
+}
 function canonical(v){if(Array.isArray(v))return v.map(canonical);if(v&&typeof v==="object"){return Object.keys(v).sort().reduce((o,k)=>(o[k]=canonical(v[k]),o),{})}return v}
 function flatten(v,prefix="",out={}){if(v&&typeof v==="object"&&!Array.isArray(v)){const keys=Object.keys(v);if(!keys.length)out[prefix||"$"]=JSON.stringify(v);else keys.forEach(k=>flatten(v[k],prefix?prefix+"."+k:k,out))}else if(Array.isArray(v)){if(!v.length)out[prefix||"$"]="[]";else v.forEach((x,i)=>flatten(x,prefix+"["+i+"]",out))}else out[prefix||"$"]=v;return out}
 function compare(){
@@ -113,6 +141,6 @@ $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").ad
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
 $("clearSource").addEventListener("click",()=>{const p=active();if(p){p.source=null;persist();render();toast("Source inventory removed.")}});
-$("saveBaseline").addEventListener("click",()=>capture("baseline"));$("saveCandidate").addEventListener("click",()=>capture("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
+$("saveBaseline").addEventListener("click",()=>capture("baseline"));$("saveCandidate").addEventListener("click",()=>capture("candidate"));$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("exportPassport").addEventListener("click",exportReport);$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 render();
 })();
