@@ -55,7 +55,7 @@ async function importSources(entries,label){
  if(!clean.length)throw new Error("No supported source files were found.");
  if(clean.length>MAX_FILES)throw new Error("Import contains more than 10,000 supported files.");
  const total=clean.reduce((n,f)=>n+f.size,0);
- if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 512 MB per-file safety limit.");
+ if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 64 MB per-file safety limit.");
  await checkImportCapacity(clean.length,total);
  const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
  try{
@@ -96,7 +96,7 @@ async function importGithub(repo){
   const files=(tree.tree||[]).filter(x=>x.type==="blob"&&isSupportedPath(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
   if(!files.length)throw new Error("No supported source files found.");
   if(files.length>MAX_FILES)throw new Error("Repository has more than 10,000 supported files.");
-  const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 512 MB per-file safety limit.");
+  const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 64 MB per-file safety limit.");
   await checkImportCapacity(files.length,total);
   const entries=[];
   for(let start=0;start<files.length;start+=20){
