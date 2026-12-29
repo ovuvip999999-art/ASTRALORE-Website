@@ -87,8 +87,8 @@ test("comparison shows source fingerprint status and both capture snapshots", ()
 });
 
 test("HTML evidence export includes observations, field counts, fingerprints, timestamps and limitations", () => {
-  assert.match(js, /evidencePackageVersion:"2\\.0\\.0"/);
-  assert.match(js, /async function exportReport\\(\\)/);
+  assert.match(js, /evidencePackageVersion:"2\.0\.0"/);
+  assert.match(js, /async function exportReport\(\)/);
   assert.match(js, /Baseline observation/);
   assert.match(js, /Candidate observation/);
   assert.match(js, /Fingerprint comparison:/);
