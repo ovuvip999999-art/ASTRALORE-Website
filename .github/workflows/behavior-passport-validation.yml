@@ -1,0 +1,29 @@
+name: Behavior Passport workspace validation
+on:
+  push:
+    branches: [feature/behavior-passport-core-mvp]
+    paths:
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "tests/behavior-passport-workspace.test.mjs"
+      - ".github/workflows/behavior-passport-validation.yml"
+  pull_request:
+    paths:
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "tests/behavior-passport-workspace.test.mjs"
+      - ".github/workflows/behavior-passport-validation.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check browser JavaScript syntax
+        run: node --check behavior-passport-app.js
+      - name: Run workspace contract tests
+        run: node --test tests/behavior-passport-workspace.test.mjs
