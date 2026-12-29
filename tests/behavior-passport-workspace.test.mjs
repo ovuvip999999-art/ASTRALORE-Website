@@ -183,3 +183,16 @@ test("Evidence Reports export a versioned manifest with SHA-256 integrity metada
   assert.ok(html.includes("behavior-passport-app.css?v=4"));
   assert.match(html, /Export evidence package/);
 });
+
+
+test("Evidence Reports verify SHA-256 checksums and import portable evidence packages", () => {
+  for (const token of ["async function sha256Text(value)", "async function verifyEvidencePackage(doc)", "async function importEvidencePackage(file)", "Checksum mismatch", "evidence-manifest-only", "importedEvidence", "selfCheck=await verifyEvidencePackage(doc)"]) {
+    assert.ok(js.includes(token), "missing evidence integrity/import marker: " + token);
+  }
+  for (const id of ["evidenceImportInput","evidenceImportStatus"]) assert.match(html, new RegExp('id="' + id + '"'));
+  assert.match(js, /state.projects.unshift(project)/);
+  assert.match(js, /project.observations:[baseline,candidate]/);
+  assert.match(js, /sourceContentsIncluded:false/);
+  assert.match(js, /Original source contents are not part of this evidence package/);
+  assert.ok(html.includes("behavior-passport-app.js?v=14"));
+});
