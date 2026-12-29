@@ -27,10 +27,11 @@ test("workspace implements local projects, source import, comparison, export and
   assert.ok(js.includes("const [,owner,name]=match"));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
-  assert.ok(html.includes("/behavior-passport-app.js?v=4"));
+  assert.ok(html.includes("/behavior-passport-app.js?v=5"));
   assert.match(js, /ALLOWED_NAMES=.*README/);
   assert.match(js, /isSupportedPath\(f\.path\)/);
   assert.match(js, /isSupportedPath\(f\.name\)/);
+  assert.match(js, /x\.type===\"blob\"&&isSupportedPath\(x\.path\)/);
   assert.doesNotMatch(js, /\$\([\x27"]#githubForm button[\x27"]\)/);
   assert.match(html, /Source-only|SOURCE-ONLY/);
 });
