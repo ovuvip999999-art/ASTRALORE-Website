@@ -46,9 +46,17 @@ async function importGithub(repo){
  const p=active();if(!p)return;const match=repo.trim().match(/^([A-Za-z0-9_.-]{1,100})\/([A-Za-z0-9_.-]{1,100})$/);if(!match){toast("Enter a repository as owner/name.");return}
  const btn=$("githubImportButton");if(!btn){toast("GitHub import control is unavailable. Refresh the workspace and try again.");return}btn.disabled=true;btn.textContent="Loading…";
  try{
-  const [owner,name]=match;const metaRes=await fetch("https://api.github.com/repos/"+encodeURIComponent(owner)+"/"+encodeURIComponent(name),{headers:{Accept:"application/vnd.github+json"}});
+  const [owner,name]=match;
+  // owner/name are constrained above to single safe path segments; never encode the pair as one segment.
+  const repoPath="/repos/"+owner+"/"+name;
+  const metaUrl=new URL(repoPath,"https://api.github.com");
+  if(metaUrl.pathname!==repoPath)throw new Error("Invalid GitHub repository path.");
+  const metaRes=await fetch(metaUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!metaRes.ok)throw new Error(metaRes.status===404?"Repository not found or not public.":"GitHub request failed ("+metaRes.status+").");
-  const meta=await metaRes.json();const treeRes=await fetch("https://api.github.com/repos/"+owner+"/"+name+"/git/trees/"+encodeURIComponent(meta.default_branch)+"?recursive=1",{headers:{Accept:"application/vnd.github+json"}});
+  const meta=await metaRes.json();
+  const treeUrl=new URL(repoPath+"/git/trees/"+encodeURIComponent(meta.default_branch),"https://api.github.com");
+  treeUrl.searchParams.set("recursive","1");
+  const treeRes=await fetch(treeUrl.href,{headers:{Accept:"application/vnd.github+json"}});
   if(!treeRes.ok)throw new Error("Could not read repository tree ("+treeRes.status+").");
   const tree=await treeRes.json();if(tree.truncated)throw new Error("Repository tree is too large for this first import.");
   const files=(tree.tree||[]).filter(x=>x.type==="blob"&&ALLOWED.test(x.path)&&!x.path.split("/").some(s=>s===".."||s.startsWith("."))).sort((a,b)=>a.path.localeCompare(b.path));
