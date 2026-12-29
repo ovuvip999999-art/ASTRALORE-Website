@@ -51,7 +51,8 @@ function renderSourceIntelligence(p){
  const warnings=list((r.warnings||[]).map(x=>esc(x)),"No analysis-budget warnings.");
  root.innerHTML='<div class="bp-intel-metrics">'+metric(r.filesAnalyzed,"Files inspected")+metric(r.localLinks?.length||0,"Local links resolved")+metric(r.externalModules?.length||0,"External modules")+metric(r.dependencies?.length||0,"Manifest dependencies")+'</div><div class="bp-intel-grid"><article class="bp-card"><h4>Likely entry points</h4>'+entries+'</article><article class="bp-card"><h4>Project folders</h4>'+folders+'</article><article class="bp-card"><h4>Package dependencies</h4>'+deps+'</article><article class="bp-card"><h4>External modules</h4>'+external+'</article><article class="bp-card"><h4>Local module relationships</h4>'+edges+'</article><article class="bp-card"><h4>Source composition</h4>'+kinds+'</article></div><article class="bp-card bp-intel-stack"><h4>Detected architecture signals</h4>'+list((r.signals||[]).map(x=>'<b>'+esc(x.name)+'</b><small>'+esc(x.evidence)+'</small>'),"No specific framework or runtime signals detected.")+'</article><article class="bp-card bp-intel-stack"><h4>Analysis coverage & notes</h4><p class="bp-help">'+esc(r.coverage)+'</p>'+warnings+'</article>';
 }
-\nfunction openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
+
+function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
 function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
 function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
@@ -221,7 +222,8 @@ async function analyzeSource(){
  }catch(error){status.textContent="Analysis could not finish: "+error.message;toast(error.message||"Source analysis failed.");}
  finally{if(button){button.disabled=false;button.innerHTML='Analyze source <span>→</span>'}}
 }
-\nfunction parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
+
+function parseOutput(raw){let value;try{value=JSON.parse(raw)}catch{throw new Error("Output must be valid JSON.")}return value}
 async function sourceSnapshot(p){
  const source=p.source;if(!source?.files?.length)return null;
  const manifest=[];
