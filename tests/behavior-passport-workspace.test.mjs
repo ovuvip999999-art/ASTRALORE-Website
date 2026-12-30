@@ -231,3 +231,15 @@ test("workspace state mutations roll back when browser storage writes fail", () 
   assert.match(js, /No source files were removed/);
   assert.ok(js.includes("p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight"));
 });
+
+test("each observation retains immutable local source references across later imports", () => {
+  assert.match(js, /sourceFiles:source\.files\.map\(file=>\(\{path:file\.path,size:file\.size,storageKey:file\.storageKey\}\)\)/);
+  assert.match(js, /retainedKeys=new Set\(\(p\.observations\|\|\[\]\)\.flatMap\(o=>o\.sourceSnapshot\?\.sourceFiles\|\|\[\]\)\)/);
+  assert.match(js, /Earlier captured source snapshots remain preserved locally/);
+  assert.match(js, /o\.sourceSnapshot\?\.sourceFiles\|\|\[\]/);
+  assert.match(js, /delete snapshot\.sourceFiles/);
+  assert.match(js, /function impactPathKey\(path,root\)/);
+  assert.match(js, /activeByRelative=new Map/);
+  assert.match(js, /The two observations' independent per-file SHA-256 manifests/);
+  assert.doesNotMatch(js, /await deleteSourceBlobs\(oldKeys\);/);
+});
