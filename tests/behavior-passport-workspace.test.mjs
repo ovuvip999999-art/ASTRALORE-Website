@@ -234,7 +234,7 @@ test("workspace state mutations roll back when browser storage writes fail", () 
 
 test("each observation retains immutable local source references across later imports", () => {
   assert.match(js, /sourceFiles:source\.files\.map\(file=>\(\{path:file\.path,size:file\.size,storageKey:file\.storageKey\}\)\)/);
-  assert.match(js, /retainedKeys=new Set\(\(p\.observations\|\|\[\]\)\.flatMap\(o=>o\.sourceSnapshot\?\.sourceFiles\|\|\[\]\)\)/);
+  assert.match(js, /retainedKeys=new Set\(\(p\.observations\|\|\[\]\)\.flatMap\(o=>o\.sourceSnapshot\?\.sourceFiles\|\|\[\]\)\.map\(f=>f\.storageKey\)\.filter\(Boolean\)/);
   assert.match(js, /Earlier captured source snapshots remain preserved locally/);
   assert.match(js, /o\.sourceSnapshot\?\.sourceFiles\|\|\[\]/);
   assert.match(js, /delete snapshot\.sourceFiles/);
