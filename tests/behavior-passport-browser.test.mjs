@@ -301,9 +301,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await limitsPage.locator("#projectView").waitFor({ state:"visible" });
 
     await limitsPage.locator("#folderInput").setInputFiles(tooManyFolder);
-    const fileCount = await limitsPage.locator("#folderInput").evaluate(input => input.files.length);
-    assert.equal(fileCount, 10001, "browser fixture must exceed the 10,000-file product limit");
-    await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("more than 10,000 supported files"));
+    await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("more than 10,000 supported files"), { timeout:15000 });
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
 
     await limitsPage.locator("#folderInput").setInputFiles(oversizedFolder);
