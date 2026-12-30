@@ -20,6 +20,7 @@ test("dispatch validates a public repository, branch commit and active workflow 
   assert.equal(result.commitSha, "a".repeat(40));
   assert.equal(calls.at(-1).method, "POST");
   assert.match(calls.at(-1).body, /123e4567-e89b-42d3-a456-426614174000/);
+  assert.match(calls.at(-1).body, /"commit":"a{40}"/);
 });
 
 test("dispatch refuses private repositories before requesting a workflow run", async () => {
