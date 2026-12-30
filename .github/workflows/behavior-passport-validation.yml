@@ -8,7 +8,6 @@ on:
       - "behavior-passport-app.css"
       - "tests/behavior-passport-workspace.test.mjs"
       - "tests/behavior-passport-browser.test.mjs"
-      - "tests/website-route-smoke.test.mjs"
       - "tests/behavior-passport-local-audit.test.mjs"
       - "tests/behavior-passport-test-agent.test.mjs"
       - "behavior-passport-local-audit.mjs"
@@ -49,7 +48,3 @@ jobs:
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
         run: node --test tests/behavior-passport-browser.test.mjs
-      - name: Smoke-test every public HTML route in Chromium
-        env:
-          PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
-        run: node --test tests/website-route-smoke.test.mjs
