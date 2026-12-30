@@ -237,7 +237,7 @@ async function sourceSnapshot(p){
  }
  let sha256=null;
  try{const payload=JSON.stringify({algorithm:"sha256-per-file-manifest-v2",files:manifest});const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}
- return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",capturedAt:stamp()};
+ return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",fileManifest:manifest,capturedAt:stamp()};
 }
 async function capture(kind){
  const p=active();if(!p)return;
@@ -305,17 +305,24 @@ function classifyBehaviorChange(change){
  const rationale=high?'Touches an identity, security, payment, or privileged-operation field; review before release.':medium?'Touches an integration, data, or runtime-related field; check compatibility and downstream consumers.':'General observed behaviour change; confirm it matches the intended release.';
  return {...change,changeType,category,attention,rationale};
 }
-function buildImpactAnalysis(project,changes){
+function normalizeImpactPath(path){
+ const parts=String(path||"").replace(/\\\\/g,"/").split("/").filter(Boolean);
+ return parts.length>1?parts.slice(1).join("/"):parts.join("/");
+}
+function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
- if(!files.length||!intel)return{status:'unavailable',reason:'Import source and run Source Intelligence to build a local module map.',changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
- const known=new Set(files.map(f=>f.path)),reverse=new Map();
+ if(!files.length||!intel)return{status:"unavailable",reason:"Import source and run Source Intelligence to build a local module map.",changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
+ const known=new Set(files.map(f=>f.path)),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path),f.path])),reverse=new Map();
  for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
- const matched=[],unmapped=[];
- for(const change of changes){const key=String(change.path||'').replace(/\\\\/g,'/').replace(/^\.\//,'');if(known.has(key))matched.push({path:key,field:change.path});else unmapped.push(change.path)}
+ const baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest;
+ if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-aware comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after this update, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:(intel.localLinks||[]).length,needsRecapture:true};
+ const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path),x]));
+ const changedFiles=[],unmapped=[];
+ for(const key of new Set([...before.keys(),...after.keys()])){const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;const actualPath=byRelative.get(key)||b?.path||a?.path;const status=!a?"Added":!b?"Removed":"Modified";changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});if(!known.has(actualPath))unmapped.push(actualPath)}
  const affected=new Map(),maxDepth=8;
- for(const changed of matched){const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path});queue.push({path:parent,depth:current.depth+1})}}}
+ for(const changed of changedFiles){if(!known.has(changed.path))continue;const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path,changeStatus:changed.status});queue.push({path:parent,depth:current.depth+1})}}}
  const affectedModules=[...affected.values()].sort((a,b)=>a.depth-b.depth||a.path.localeCompare(b.path));
- return{status:matched.length?'mapped':((intel.localLinks||[]).length?'unmapped':'no-links'),reason:matched.length?'Potential downstream dependents were traced through the static local import graph.':(unmapped.length?'Changed observation fields did not exactly match imported source paths.':'No resolvable local module links are available.'),changedFiles:matched,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
+ return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from per-file SHA-256 hashes; potential downstream dependents were traced through the static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
 }
 function compare(){
  const p=active();if(!p)return;
@@ -327,7 +334,7 @@ function compare(){
  const a=flatten(canonical(pair.baseline.output)),b=flatten(canonical(pair.candidate.output)),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
  const changes=keys.filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])).map(path=>classifyBehaviorChange({path,before:Object.prototype.hasOwnProperty.call(a,path)?a[path]:"<missing>",after:Object.prototype.hasOwnProperty.call(b,path)?b[path]:"<missing>"}));
  const changeCounts={high:changes.filter(x=>x.attention==="High attention").length,review:changes.filter(x=>x.attention==="Review").length,routine:changes.filter(x=>x.attention==="Routine").length};
- const impactAnalysis=buildImpactAnalysis(p,changes);
+ const impactAnalysis=buildImpactAnalysis(p,changes,pair);
  const result={id:uid(),baselineObservationId:pair.baseline.id,candidateObservationId:pair.candidate.id,scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes,changeCounts,impactAnalysis,unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,baselineSourceSnapshot:pair.baseline.sourceSnapshot||null,candidateSourceSnapshot:pair.candidate.sourceSnapshot||null,sourceFingerprintChanged:!!(pair.baseline.sourceSnapshot?.sha256&&pair.candidate.sourceSnapshot?.sha256&&pair.baseline.sourceSnapshot.sha256!==pair.candidate.sourceSnapshot.sha256),disclaimer:"Change Intelligence classifies differences in user-supplied JSON observations using field-name heuristics. It does not inspect runtime impact or prove a defect."};
  latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});if(p.history.length>100)p.history.length=100;persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
 }
