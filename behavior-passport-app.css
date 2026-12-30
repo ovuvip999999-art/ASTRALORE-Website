@@ -28,3 +28,5 @@
 .bp-integrity-result.pending{border-color:#6b5b32;background:#211d12;color:#f4df9e}
 .bp-integrity-result.verified{border-color:#347b61;background:#10271f;color:#b9f1d8}
 .bp-integrity-result.failed{border-color:#9a4852;background:#2b151b;color:#ffd0d5}
+
+.bp-impact-files{margin:16px 0}.bp-impact-analysis h5{margin:12px 0 8px;color:var(--bp-text,#eef2f8);font-size:.82rem}.bp-impact-files .bp-impact-list{max-height:220px;overflow:auto}.bp-impact-list li{overflow-wrap:anywhere}.bp-impact-list li small{display:block;margin-top:3px;color:var(--bp-muted,#aab4c4)}
