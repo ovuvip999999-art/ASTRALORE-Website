@@ -150,6 +150,12 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#runnerHeaders").fill("");
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
 
+    // Change the imported source after baseline capture. Re-import clears Source Intelligence,
+    // so this proves file-level diffing does not depend on the dependency graph.
+    await writeFile(path.join(fixture, "app.js"), 'import "./src/lib.js"; export const ready = false;');
+    await page.locator("#folderInput").setInputFiles(fixture);
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("Imported 4 files"));
+
     await page.locator("#candidateVersion").fill("1.1.0");
     await page.locator("#candidateScenario").fill("health-check");
     await page.locator("#candidateOutput").fill("{ invalid json");
@@ -168,6 +174,12 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.waitForFunction(() => { const result = document.querySelector("#comparisonResult")?.textContent || ""; return result.includes(" changed · ") && result.includes(" total fields"); });
     assert.match(await page.locator("#comparisonResult").textContent(), /status/);
     assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
+    const impactText = await page.locator("#comparisonResult").textContent();
+    assert.match(impactText, /Source file changes · 1/);
+    assert.match(impactText, /app\.js/);
+    assert.match(impactText, /Modified/);
+    assert.match(impactText, /Dependency mapping unavailable/);
+    assert.doesNotMatch(impactText, /potential downstream modules were traced through the static import graph/i);
     await page.locator("#runComparison").click();
     await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("exact capture pair was already compared"));
     await page.reload({ waitUntil:"domcontentloaded" });
