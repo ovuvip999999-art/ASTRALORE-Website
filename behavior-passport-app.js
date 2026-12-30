@@ -62,7 +62,7 @@ function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{cons
 function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
 async function putSourceBlob(key,blob){const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put({key,blob});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Source storage transaction aborted"))})}finally{db.close()}}
 async function getSourceBlob(key){const db=await openSourceDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction(DB_STORE,"readonly").objectStore(DB_STORE).get(key);req.onsuccess=()=>resolve(req.result?.blob||null);req.onerror=()=>reject(req.error)})}finally{db.close()}}
-window.BehaviorPassportGetExecutionFiles=async function(){const p=active();if(!p?.source||p.source.storage!=="indexeddb-blob-v2")throw new Error("This source is not available as local project files.");const files=[];for(const entry of p.source.files||[]){const blob=await getSourceBlob(entry.storageKey);if(!blob)throw new Error("A local source file is missing: "+entry.path);files.push({path:entry.path,content:await blob.text()})}return {projectName:p.name,files,totalBytes:p.source.totalBytes||0}};
+window.BehaviorPassportGetExecutionFiles=async function(){const p=active();if(!p?.source||p.source.storage!=="indexeddb-blob-v2")throw new Error("This source is not available as local project files.");const files=[];for(const entry of p.source.files||[]){const blob=await getSourceBlob(entry.storageKey);if(!blob)throw new Error("A local source file is missing: "+entry.path);files.push({path:entry.path,content:await blob.text(),byteSize:blob.size})}return {projectName:p.name,files,totalBytes:p.source.totalBytes||0}};
 async function deleteSourceBlobs(keys){if(!keys?.length)return;const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite"),store=tx.objectStore(DB_STORE);keys.forEach(key=>store.delete(key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}finally{db.close()}}
 async function checkImportCapacity(fileCount,totalBytes){
  if(fileCount>MAX_FILES)throw new Error("Import contains more than 10,000 supported files.");
@@ -218,7 +218,7 @@ async function analyzeSource(){
    if(["index.html","index.js","index.mjs","index.ts","index.tsx","main.js","main.ts","app.js","app.ts","server.js","server.ts","worker.js"].includes(lower))entryPoints.push({path:f.path,reason:"Conventional entry-point filename"});
    if(f.size>MAX_PER_FILE||bytesRead+Math.min(f.size,MAX_PER_FILE)>MAX_ANALYSIS_BYTES){filesSkipped++;continue}
    const blob=await getSourceBlob(f.storageKey);if(!blob){filesSkipped++;warnings.push("Could not read locally stored file: "+f.path);continue}
-   const content=await blob.slice(0,MAX_PER_FILE).text();bytesRead+=new TextEncoder().encode(content).length;filesAnalyzed++;texts.set(f.path,content);
+   const content=await blob.slice(0,MAX_PER_FILE).text();bytesRead+=Math.min(blob.size,MAX_PER_FILE);filesAnalyzed++;texts.set(f.path,content);
    if(blob.size>MAX_PER_FILE)warnings.push(f.path+" was inspected only up to 512 KB.");
    if(lower==="package.json"){
     try{const pkg=JSON.parse(content);for(const [name,version] of Object.entries({...pkg.dependencies,...pkg.devDependencies,...pkg.peerDependencies}))manifestDeps.set(name,{name,version:String(version),source:"package.json"});if(pkg.main)entryPoints.push({path:normalizeSourcePath((dir==="/"?"":dir+"/")+pkg.main),reason:"package.json main field"});if(pkg.module)entryPoints.push({path:normalizeSourcePath((dir==="/"?"":dir+"/")+pkg.module),reason:"package.json module field"});if(pkg.scripts?.start)addSignal("Node.js application","package.json defines a start script");}catch{warnings.push("Could not parse "+f.path+" as JSON.")}
@@ -271,9 +271,10 @@ async function sourceSnapshot(p){
  for(const file of source.files.slice().sort((a,b)=>a.path.localeCompare(b.path))){
   const blob=await getSourceBlob(file.storageKey);if(!blob)throw new Error("Missing locally stored source file: "+file.path);
   if(blob.size>MAX_FILE)throw new Error("A source file exceeds the fingerprint safety limit.");
+  if(blob.size!==Number(file.size))throw new Error("Source size mismatch for "+file.path+": stored "+blob.size+" bytes, expected "+file.size+" bytes.");
   const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
   const fileHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
-  manifest.push({path:file.path,size:file.size,sha256:fileHash});
+  manifest.push({path:file.path,size:blob.size,sha256:fileHash});
  }
  let sha256=null;
  try{const payload=JSON.stringify({algorithm:"sha256-per-file-manifest-v2",files:manifest});const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}
