@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
+import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { readFile, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -162,6 +163,15 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#evidenceImportInput").setInputFiles(jsonPath);
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY VERIFIED"));
     assert.match(await page.locator("#evidenceImportStatus").textContent(), /Evidence package imported successfully/);
+    const importedProjectCount = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
+    const payloadForUnsafeManifest = { ...exported, sourceInventory:{ label:"unsafe manifest", totalBytes:1, files:[{ path:"../outside.js", size:1 }] } };
+    delete payloadForUnsafeManifest.integrity;
+    const unsafeDigest = createHash("sha256").update(JSON.stringify(payloadForUnsafeManifest)).digest("hex");
+    const unsafePackage = { ...payloadForUnsafeManifest, integrity:{ algorithm:"SHA-256", digest:unsafeDigest } };
+    await page.locator("#evidenceImportInput").setInputFiles({ name:"unsafe-manifest.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify(unsafePackage)) });
+    await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
+    assert.match(await page.locator("#evidenceImportStatus").textContent(), /invalid source-file record/i);
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length), importedProjectCount, "unsafe manifest must not create a project");
 
     const tampered = { ...exported, project:{ ...exported.project, name:"Tampered evidence" } };
     await page.locator("#evidenceImportInput").setInputFiles({ name:"tampered.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify(tampered)) });
@@ -172,6 +182,17 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
     const projectsAfterInvalidImport = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
     assert.equal(projectsAfterInvalidImport, projectsBeforeInvalidImport, "invalid evidence must not create a project");
+
+    const storageFailureState = await page.evaluate(() => {
+      const originalSetItem = Storage.prototype.setItem;
+      Storage.prototype.setItem = function(){ throw new DOMException("quota exceeded", "QuotaExceededError"); };
+      return { originalSetItem: originalSetItem.toString(), projectCount: JSON.parse(originalSetItem.call(localStorage, "__bp_test_snapshot__", localStorage.getItem("behavior-passport-workspace-v1")) || "null").projects.length };
+    });
+    await page.locator("#evidenceImportInput").setInputFiles(jsonPath);
+    await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("could not be saved"));
+    await page.evaluate(() => { Storage.prototype.setItem = Storage.prototype.__bpOriginalSetItem || Storage.prototype.setItem; });
+    const projectsAfterStorageFailure = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
+    assert.equal(projectsAfterStorageFailure, storageFailureState.projectCount, "evidence import must roll back when browser storage is full");
 
     await page.locator("#newProjectShortcut").click();
     await page.locator("#projectName").fill("GitHub import fixture");
