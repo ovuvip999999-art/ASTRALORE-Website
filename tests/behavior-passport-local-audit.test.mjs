@@ -64,3 +64,12 @@ test("markdown export states that source was not executed", () => {
   assert.match(markdown, /Execution: not executed/);
   assert.match(markdown, /not a substitute/);
 });
+
+
+test("local preflight uses original raw byte sizes when supplied", () => {
+  const report = analyzeBehaviorPassportLocalSource({ files: [
+    { path: "bom.txt", content: "hello", byteSize: 8 },
+    { path: "plain.txt", content: "world", byteSize: 9 }
+  ] });
+  assert.equal(report.inspectedBytes, 17);
+});
