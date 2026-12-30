@@ -223,12 +223,15 @@ test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch"
   assert.match(html, /behavior-passport-github\.js\?v=1/);
   assert.match(html, /ephemeral GitHub-hosted runner/);
   assert.match(html, /no repository secrets/);
+  assert.match(html, /public GitHub Actions run for seven days/);
   assert.match(html, /behavior-passport-test-agent\.yml/);
   assert.match(githubClient, /\/connections\/github\/start/);
   assert.match(githubClient, /\/agent\/behavior-passport\/tests\/dispatch/);
   assert.match(githubClient, /\/agent\/behavior-passport\/tests\/runs/);
   assert.match(githubClient, /crypto\.randomUUID\(\)/);
   assert.match(githubClient, /behavior-passport-project/);
+  assert.match(githubClient, /run\\.actor === githubLogin/);
+  assert.match(githubClient, /onAuthStateChange/);
   assert.match(css, /bp-agent-grid/);
   assert.match(css, /bp-agent-runs/);
 });
