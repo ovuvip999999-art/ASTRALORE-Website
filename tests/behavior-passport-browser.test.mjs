@@ -38,7 +38,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
   const browser = await chromium.launch({ headless:true });
   const context = await browser.newContext({ acceptDownloads:true });
   const page = await context.newPage();
-  page.on("pageerror", error => { throw error; });
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
   await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
 
   try {
@@ -102,6 +103,25 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.reload({ waitUntil:"domcontentloaded" });
     await page.locator("#projectView").waitFor({ state:"visible" });
     assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture \(evidence import\)/);
+    const rollbackContext = await browser.newContext();
+    const rollbackPage = await rollbackContext.newPage();
+    await rollbackPage.route(/^https?:\\/\\/(?!127\\.0\\.0\\.1)/, route => route.abort());
+    await rollbackPage.goto(`http://127.0.0.1:${address.port}/workspace.html`, { waitUntil:"domcontentloaded" });
+    await rollbackPage.locator("#emptyCreate").click();
+    await rollbackPage.locator("#projectName").fill("Storage rollback fixture");
+    await rollbackPage.locator("#projectForm button[type=submit]").click();
+    await rollbackPage.locator("#projectView").waitFor({ state:"visible" });
+    await rollbackPage.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("quota exceeded", "QuotaExceededError"); }; });
+    rollbackPage.on("dialog", dialog => dialog.accept("Changed name"));
+    await rollbackPage.locator("#renameProject").click();
+    assert.match(await rollbackPage.locator("#activeProjectName").textContent(), /Storage rollback fixture/);
+    rollbackPage.once("dialog", dialog => dialog.accept());
+    await rollbackPage.locator("#deleteProject").click();
+    await rollbackPage.locator("#projectView").waitFor({ state:"visible" });
+    assert.match(await rollbackPage.locator("#activeProjectName").textContent(), /Storage rollback fixture/);
+    await rollbackContext.close();
+
+    assert.deepEqual(pageErrors, [], "browser page should not emit uncaught JavaScript errors");
   } finally {
     await context.close();
     await browser.close();
