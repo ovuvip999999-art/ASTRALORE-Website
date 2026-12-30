@@ -28,10 +28,10 @@ function record(name, status, detail, durationMs = 0) {
   const output = raw.slice(-50000);
   const read = pattern => Number(raw.match(pattern)?.[1] || 0);
   const testSummary = {
-    total: read(/(?:ℹ\\s+tests|#\\s*tests)\\s+(\\d+)/i),
-    passed: read(/(?:ℹ\\s+pass|#\\s*pass)\\s+(\\d+)/i),
-    failed: read(/(?:ℹ\\s+fail|#\\s*fail)\\s+(\\d+)/i),
-    skipped: read(/(?:ℹ\\s+skipped|#\\s*skipped)\\s+(\\d+)/i)
+    total: read(/(?:ℹ\s+tests|#\s*tests)\s+(\d+)/i),
+    passed: read(/(?:ℹ\s+pass|#\s*pass)\s+(\d+)/i),
+    failed: read(/(?:ℹ\s+fail|#\s*fail)\s+(\d+)/i),
+    skipped: read(/(?:ℹ\s+skipped|#\s*skipped)\s+(\d+)/i)
   };
   results.push({ name, status, detail: output, diagnosis: diagnose(output, status), durationMs,
     ...(testSummary.total ? { testSummary } : {}) });
@@ -107,7 +107,7 @@ if (pkg) {
   const nodeTests = files.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
   if (nodeTests.length) {
     runnable++;
-    run("Discovered Node.js test files", "node", ["--test", ...nodeTests.slice(0, 500)]);
+    run("Discovered Node.js test files", "node", ["--test", "--test-reporter=spec", ...nodeTests.slice(0, 500)]);
   }
 }
 
