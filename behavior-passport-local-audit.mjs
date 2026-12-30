@@ -53,7 +53,7 @@ export function analyzeBehaviorPassportLocalSource(input) {
     const key = path.toLowerCase();
     if (byPath.has(key)) findings.push(finding("fail", "DUPLICATE_PATH", path, "Two imported files resolve to the same path (case-insensitive)."));
     else byPath.set(key, item.content);
-    totalBytes += new TextEncoder().encode(item.content).byteLength;
+    totalBytes += Number.isSafeInteger(item.byteSize) && item.byteSize >= 0 ? item.byteSize : new TextEncoder().encode(item.content).byteLength;
     if (totalBytes > MAX_BYTES) {
       findings.push(finding("review", "AUDIT_BUDGET", path, "Local preflight stopped at the 32 MB text-inspection budget."));
       break;
