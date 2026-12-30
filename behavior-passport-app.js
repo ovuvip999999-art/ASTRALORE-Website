@@ -271,7 +271,7 @@ async function sourceSnapshot(p){
  for(const file of source.files.slice().sort((a,b)=>a.path.localeCompare(b.path))){
   const blob=await getSourceBlob(file.storageKey);if(!blob)throw new Error("Missing locally stored source file: "+file.path);
   if(blob.size>MAX_FILE)throw new Error("A source file exceeds the fingerprint safety limit.");
-  if(blob.size!==Number(file.size))throw new Error("Source size mismatch for "+file.path+": stored "+blob.size+" bytes, expected "+file.size+" bytes.");
+  if(file.size!=null&&blob.size!==Number(file.size))throw new Error("Source size mismatch for "+file.path+": stored "+blob.size+" bytes, expected "+file.size+" bytes.");
   const digest=await crypto.subtle.digest("SHA-256",await blob.arrayBuffer());
   const fileHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   manifest.push({path:file.path,size:blob.size,sha256:fileHash});
