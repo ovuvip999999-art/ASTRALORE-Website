@@ -1,7 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import "../backend/behavior-passport-test-agent.test.mjs";
 
 const html = await readFile(new URL("../workspace.html", import.meta.url), "utf8");
 const js = await readFile(new URL("../behavior-passport-app.js", import.meta.url), "utf8");
