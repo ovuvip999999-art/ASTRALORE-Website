@@ -223,6 +223,7 @@ const markdown = [
 ].join("\n");
 await writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
 await writeFile(path.join(outDir, "report.md"), markdown);
+if (process.env.GITHUB_STEP_SUMMARY) await writeFile(process.env.GITHUB_STEP_SUMMARY, markdown);
 await writeFile(path.join(outDir, "test-logs.txt"), results.map(x => `===== ${x.status.toUpperCase()} · ${x.name} =====\n${x.diagnosis}\n${x.detail}`).join("\n\n"));
 console.log(markdown);
 if (report.counts.failed || report.counts.timedOut) process.exitCode = 1;
