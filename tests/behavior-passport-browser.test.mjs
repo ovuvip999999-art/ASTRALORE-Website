@@ -1,0 +1,111 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import { createServer } from "node:http";
+import { readFile, mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javascript", ".css":"text/css", ".json":"application/json", ".svg":"image/svg+xml" };
+
+test("workspace browser journey: project, local import, analysis, captures, comparison and evidence integrity", async () => {
+  const fixture = await mkdtemp(path.join(tmpdir(), "bp-browser-fixture-"));
+  await mkdir(path.join(fixture, "src"), { recursive: true });
+  await writeFile(path.join(fixture, "index.html"), '<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>');
+  await writeFile(path.join(fixture, "app.js"), 'import "./src/lib.js"; export const ready = true;');
+  await writeFile(path.join(fixture, "src", "lib.js"), 'export const value = 42;');
+  await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
+
+  const server = createServer(async (req, res) => {
+    try {
+      const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      const relative = pathname === "/" ? "workspace.html" : pathname.replace(/^\//, "");
+      const target = path.resolve(root, relative);
+      if (target !== root && !target.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
+      const body = await readFile(target);
+      res.writeHead(200, { "content-type": mime[path.extname(target)] || "application/octet-stream", "cache-control":"no-store" });
+      res.end(body);
+    } catch {
+      res.writeHead(404); res.end("Not found");
+    }
+  });
+  await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const browser = await chromium.launch({ headless:true });
+  const context = await browser.newContext({ acceptDownloads:true });
+  const page = await context.newPage();
+  page.on("pageerror", error => { throw error; });
+  await page.route(/^https?:\/\/(?!127\.0\.0\.1)/, route => route.abort());
+
+  try {
+    await page.goto(`http://127.0.0.1:${address.port}/workspace.html`, { waitUntil:"domcontentloaded" });
+    await page.locator("#emptyCreate").click();
+    await page.locator("#projectName").fill("Browser audit fixture");
+    await page.locator("#projectDescription").fill("Automated end-to-end test");
+    await page.locator("#projectForm button[type=submit]").click();
+    await page.locator("#projectView").waitFor({ state:"visible" });
+    assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture/);
+
+    await page.locator("#folderInput").setInputFiles(fixture);
+    await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
+    await page.waitForFunction(() => /files scanned/.test(document.querySelector("#localPreflightStatus")?.textContent || ""));
+    assert.match(await page.locator("#localPreflightStatus").textContent(), /files scanned/);
+
+    await page.locator('[data-panel="intelligence"]').click();
+    await page.locator("#runSourceIntelligence").click();
+    await page.waitForFunction(() => (document.querySelector("#sourceIntelligenceStatus")?.textContent || "").includes("Analysis saved"));
+    assert.match(await page.locator("#sourceIntelligenceResults").textContent(), /browser-based web application|JavaScript\/TypeScript modules/i);
+
+    await page.locator('[data-panel="capture"]').click();
+    await page.locator("#baselineVersion").fill("1.0.0");
+    await page.locator("#baselineScenario").fill("health-check");
+    await page.locator("#baselineOutput").fill(JSON.stringify({ status:"ok", version:1 }));
+    await page.locator("#saveBaseline").click();
+    await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
+
+    await page.locator("#candidateVersion").fill("1.1.0");
+    await page.locator("#candidateScenario").fill("health-check");
+    await page.locator("#candidateOutput").fill(JSON.stringify({ status:"ready", version:1 }));
+    await page.locator("#saveCandidate").click();
+    await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
+
+    await page.locator('[data-panel="compare"]').click();
+    await page.locator("#runComparison").click();
+    await page.waitForFunction(() => (document.querySelector("#comparisonResult")?.textContent || "").includes("1 changed"));
+    assert.match(await page.locator("#comparisonResult").textContent(), /status/);
+    assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
+
+    await page.locator('[data-panel="reports"]').click();
+    const jsonDownloadPromise = page.waitForEvent("download");
+    await page.locator("#exportPassport").click();
+    const jsonDownload = await jsonDownloadPromise;
+    const jsonPath = await jsonDownload.path();
+    assert.ok(jsonPath, "JSON evidence download should produce a file");
+    const exported = JSON.parse(await readFile(jsonPath, "utf8"));
+    assert.equal(exported.format, "behavior-passport/v1");
+    assert.equal(exported.evidencePackageVersion, "2.0.0");
+    assert.equal(exported.integrity.algorithm, "SHA-256");
+
+    await page.locator("#evidenceImportInput").setInputFiles(jsonPath);
+    await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY VERIFIED"));
+    assert.match(await page.locator("#evidenceImportStatus").textContent(), /Evidence package imported successfully/);
+
+    const tampered = { ...exported, project:{ ...exported.project, name:"Tampered evidence" } };
+    await page.locator("#evidenceImportInput").setInputFiles({ name:"tampered.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify(tampered)) });
+    await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
+    assert.match(await page.locator("#evidenceImportStatus").textContent(), /Checksum mismatch/);
+
+    await page.reload({ waitUntil:"domcontentloaded" });
+    await page.locator("#projectView").waitFor({ state:"visible" });
+    assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture \(evidence import\)/);
+  } finally {
+    await context.close();
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+    await rm(fixture, { recursive:true, force:true });
+  }
+});
