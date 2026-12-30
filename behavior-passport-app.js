@@ -17,7 +17,8 @@ function stamp(){return new Date().toISOString()}
 function render(){
  const list=$("projectList");list.innerHTML=state.projects.length?state.projects.map(p=>'<button class="bp-project-item '+(p.id===activeId?"active":"")+'" data-project="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(p.source?.label||"No source connected")+'</small></button>').join(""):'<p class="bp-muted">No projects yet. Create one to begin.</p>';
  const p=active();$("emptyState").hidden=!!p;$("projectView").hidden=!p;
- if(!p)return;
+ if(!p){window.dispatchEvent(new CustomEvent("behavior-passport-project",{detail:null}));return;}
+ window.dispatchEvent(new CustomEvent("behavior-passport-project",{detail:{projectId:p.id,repositoryFullName:p.source?.repositoryFullName||null,ref:p.source?.ref||null,sourceLabel:p.source?.label||null}}));
  $("activeProjectName").textContent=p.name;$("activeProjectMeta").textContent=(p.description||"No description")+(p.createdAt?" · Created "+new Date(p.createdAt).toLocaleDateString():"");
  renderSource(p);renderSourceIntelligence(p);renderReports(p);renderCaptureProvenance(p);
 }
@@ -131,7 +132,7 @@ async function importGithub(repo){
     const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
     if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
    }
-   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
    await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
