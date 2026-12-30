@@ -94,6 +94,12 @@ if (pkg) {
   }
 } else {
   record("JavaScript project discovery", "skipped", "No package.json was found.");
+  const files = await findFiles();
+  const nodeTests = files.filter(f => /(?:^|\\/)(?:test|tests|__tests__|spec)(?:\\/|\\.)|\\.(?:test|spec)\\.[cm]?[jt]sx?$/.test(f));
+  if (nodeTests.length) {
+    runnable++;
+    run("Discovered Node.js test files", "node", ["--test", ...nodeTests.slice(0, 500)]);
+  }
 }
 
 if (has("go.mod")) { runnable++; run("Go tests", "go", ["test", "./..."]); }
