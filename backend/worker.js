@@ -877,6 +877,10 @@ async function startGitHubOAuth(request, env, origin) {
   try {
     const config = githubOAuthConfig(env);
     if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
+    const requestedReturn = new URL(request.url).searchParams.get("return_to");
+    const returnTo = requestedReturn === "workspace" && isAllowedOrigin(origin)
+      ? new URL("/workspace.html", origin).toString()
+      : config.returnUrl.toString();
     stage = "pkce_generation";
     const pkce = await createPkcePair();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2,"0")).join("");
@@ -898,6 +902,7 @@ async function handleGitHubOAuthCallback(request, env) {
   const code=url.searchParams.get("code")||"",state=url.searchParams.get("state")||"";
   if(!code||code.length>4096||!state) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_MISSING_CODE_OR_STATE");
   let stage="configuration";
+  let safeReturnTo;
   try {
     const config=githubOAuthConfig(env);
     stage="state_validation";
