@@ -185,4 +185,4 @@ jobs:
           name: behavior-passport-test-report
           path: target/behavior-passport-report/
           if-no-files-found: warn
-          retention-days: 14
+          retention-days: 7
