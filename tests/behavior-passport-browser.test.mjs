@@ -23,6 +23,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
   const server = createServer(async (req, res) => {
     try {
       const pathname = decodeURIComponent(new URL(req.url, "http://127.0.0.1").pathname);
+      if (pathname === "/__test/health.json") { res.writeHead(200, { "content-type":"application/json" }); res.end(JSON.stringify({ status:"ok", service:"browser-fixture" })); return; }
       const relative = pathname === "/" ? "workspace.html" : pathname.replace(/^\//, "");
       const target = path.resolve(root, relative);
       if (target !== root && !target.startsWith(root + path.sep)) { res.writeHead(403); res.end(); return; }
@@ -55,6 +56,19 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
     await page.waitForFunction(() => /files scanned/.test(document.querySelector("#localPreflightStatus")?.textContent || ""));
     assert.match(await page.locator("#localPreflightStatus").textContent(), /files scanned/);
+    await page.locator('[data-panel="source"]').click();
+    await page.locator("#sourceSearch").fill("app.js");
+    assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 4 files/);
+    await page.locator("#sourceFiles [data-source-file]").click();
+    await page.waitForFunction(() => (document.querySelector("#sourcePreviewCode")?.textContent || "").includes('import "./src/lib.js"'));
+    const preflightJsonPromise = page.waitForEvent("download");
+    await page.locator('[data-local-preflight-export="json"]').click();
+    const preflightJson = await preflightJsonPromise;
+    assert.match(preflightJson.suggestedFilename(), /local-preflight\.json$/);
+    const preflightMarkdownPromise = page.waitForEvent("download");
+    await page.locator('[data-local-preflight-export="md"]').click();
+    const preflightMarkdown = await preflightMarkdownPromise;
+    assert.match(preflightMarkdown.suggestedFilename(), /local-preflight\.md$/);
 
     await page.locator('[data-panel="intelligence"]').click();
     await page.locator("#runSourceIntelligence").click();
@@ -64,8 +78,13 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator('[data-panel="capture"]').click();
     await page.locator("#baselineVersion").fill("1.0.0");
     await page.locator("#baselineScenario").fill("health-check");
-    await page.locator("#baselineOutput").fill(JSON.stringify({ status:"ok", version:1 }));
-    await page.locator("#saveBaseline").click();
+    await page.locator("#runnerUrl").fill(`http://127.0.0.1:${address.port}/__test/health.json`);
+    await page.locator("#runBaselineRequest").click();
+    await page.waitForFunction(() => (document.querySelector("#runnerStatus")?.textContent || "").includes("BASELINE captured"));
+    assert.match(await page.locator("#baselineOutput").inputValue(), /browser-fixture/);
+    await page.locator("#runnerUrl").fill("https://example.com/");
+    await page.locator("#runBaselineRequest").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("For safety"));
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
 
     await page.locator("#candidateVersion").fill("1.1.0");
