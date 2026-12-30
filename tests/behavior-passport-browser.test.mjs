@@ -175,6 +175,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await rollbackPage.locator("#candidateScenario").fill("storage-check");
     await rollbackPage.locator("#candidateOutput").fill(JSON.stringify({ status:"ready" }));
     await rollbackPage.locator("#saveCandidate").click();
+    await rollbackPage.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
     await rollbackPage.locator('[data-panel="compare"]').click();
     await rollbackPage.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("quota exceeded", "QuotaExceededError"); }; });
     await rollbackPage.locator("#runComparison").click();
