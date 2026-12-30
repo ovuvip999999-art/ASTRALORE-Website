@@ -130,7 +130,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#createProject").click();
     const githubSource = 'export const imported = true;';
     await page.route("https://api.github.com/repos/demo-owner/demo-repo", route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ default_branch:"main" }) }));
-    await page.route(url => url.startsWith("https://api.github.com/repos/demo-owner/demo-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ tree:[{ type:"blob", path:"src/index.js", size:Buffer.byteLength(githubSource) }] }) }));
+    await page.route(url => url.href.startsWith("https://api.github.com/repos/demo-owner/demo-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ tree:[{ type:"blob", path:"src/index.js", size:Buffer.byteLength(githubSource) }] }) }));
     await page.route("https://raw.githubusercontent.com/demo-owner/demo-repo/main/src/index.js", route => route.fulfill({ status:200, body:githubSource }));
     await page.locator("#sourceSearch").fill("");
     await page.locator("#githubRepo").fill("demo-owner/demo-repo");
