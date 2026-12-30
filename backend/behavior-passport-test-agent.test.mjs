@@ -60,11 +60,12 @@ test("dispatch refuses to run until the workflow exists and is active on the def
 
 test("run lookup returns only the matching request and safe status fields", async () => {
   const fetchImpl = async () => ok({ workflow_runs: [
-    { id: 10, display_title: "Behavior Passport tests · octo/demo · " + requestId, status: "completed", conclusion: "success", html_url: "https://github.com/run/10", run_number: 3 },
+    { id: 10, display_title: "Behavior Passport tests · octo/demo · " + requestId, actor: { login: "garvit" }, status: "completed", conclusion: "success", html_url: "https://github.com/run/10", run_number: 3 },
     { id: 11, display_title: "Another request", status: "queued", html_url: "https://github.com/run/11" }
   ] });
   const result = await listBehaviorPassportTestRuns({ accessToken: token, requestId, fetchImpl });
   assert.equal(result.runs.length, 1);
   assert.equal(result.runs[0].id, 10);
   assert.equal(result.runs[0].conclusion, "success");
+  assert.equal(result.runs[0].actor, "garvit");
 });
