@@ -8,6 +8,8 @@ on:
       - ".github/scripts/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-test-agent.yml"
       - "tests/behavior-passport-test-agent.test.mjs"
+      - "tests/behavior-passport-local-audit.test.mjs"
+      - "behavior-passport-local-audit.mjs"
       - "backend/behavior-passport-test-agent.mjs"
       - "backend/behavior-passport-test-agent.test.mjs"
       - "backend/worker.js"
@@ -129,7 +131,7 @@ jobs:
 
       - name: Validate the testing agent itself
         working-directory: .agent
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs tests/behavior-passport-local-audit.test.mjs backend/behavior-passport-test-agent.test.mjs
 
       - name: Check runner and backend syntax
         working-directory: .agent
