@@ -240,7 +240,7 @@ test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch"
   assert.match(worker, /const returnTo = requestedReturn === "workspace"/);
   assert.match(worker, /let safeReturnTo;/);
   assert.match(worker, /safeReturnTo = typeof signed.returnTo === "string"/);
-  assert.match(worker, /githubOAuthReturn\\(env,"connected",undefined,safeReturnTo\\)/);
+  assert.ok(worker.includes('githubOAuthReturn(env,"connected",undefined,safeReturnTo)'));
   assert.match(css, /bp-agent-grid/);
   assert.match(css, /bp-agent-runs/);
 });
