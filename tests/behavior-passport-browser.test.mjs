@@ -15,6 +15,7 @@ const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javasc
 
 test("workspace browser journey: project, local import, analysis, captures, comparison and evidence integrity", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "bp-browser-fixture-"));
+  const candidateFixture = await mkdtemp(path.join(tmpdir(), "bp-browser-candidate-"));
   const limitFixtures = await mkdtemp(path.join(tmpdir(), "bp-limit-fixtures-"));
   const tooManyFolder = path.join(limitFixtures, "too-many");
   const oversizedFolder = path.join(limitFixtures, "oversized");
@@ -26,10 +27,15 @@ test("workspace browser journey: project, local import, analysis, captures, comp
   await writeFile(path.join(oversizedFolder, "oversized.js"), Buffer.alloc(64 * 1024 * 1024 + 1));
   await writeFile(path.join(quotaFolder, "small.js"), "small");
   await mkdir(path.join(fixture, "src"), { recursive: true });
+  await mkdir(path.join(candidateFixture, "src"), { recursive: true });
   await writeFile(path.join(fixture, "index.html"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>', "utf8")]));
   await writeFile(path.join(fixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = true;', "utf8")]));
   await writeFile(path.join(fixture, "src", "lib.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export const value = 42;', "utf8")]));
   await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
+  await writeFile(path.join(candidateFixture, "index.html"), '<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>');
+  await writeFile(path.join(candidateFixture, "app.js"), 'import "./src/lib.js"; export const ready = false;');
+  await writeFile(path.join(candidateFixture, "src", "lib.js"), 'export const value = 42;');
+  await writeFile(path.join(candidateFixture, "package.json"), JSON.stringify({ name:"browser-fixture-candidate", scripts:{ test:"node --test" }, dependencies:{}}));
   await writeFile(path.join(fixture, ".env"), "SHOULD_NOT_IMPORT=true");
   await writeFile(path.join(fixture, ".hidden.js"), "export const hidden = true;");
   await mkdir(path.join(fixture, "assets"), { recursive:true });
@@ -150,10 +156,19 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#runnerHeaders").fill("");
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
 
-    // Change the imported source after baseline capture. Re-import clears Source Intelligence,
-    // so this proves file-level diffing does not depend on the dependency graph.
-    await writeFile(path.join(fixture, "app.js"), 'import "./src/lib.js"; export const ready = false;');
-    await page.locator("#folderInput").setInputFiles(fixture);
+    // Import a candidate copy with a different top-level folder name. The baseline's
+    // immutable file blobs and manifest must survive replacement of the active source.
+    const baselineRetention = await page.evaluate(async () => {
+      const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1"));
+      const project = state.projects.find(item => item.id === state.activeProjectId);
+      const baseline = project.observations.find(item => item.kind === "baseline");
+      const refs = baseline.sourceSnapshot.sourceFiles;
+      const db = await new Promise((resolve, reject) => { const request = indexedDB.open("behavior-passport-source-v2", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      try { const store = db.transaction("files", "readonly").objectStore("files"); const present = await Promise.all(refs.map(ref => new Promise((resolve, reject) => { const request = store.get(ref.storageKey); request.onsuccess = () => resolve(!!request.result?.blob && request.result.blob.size === ref.size); request.onerror = () => reject(request.error); }))); return { count:refs.length, allPresent:present.every(Boolean) }; } finally { db.close(); }
+    });
+    assert.equal(baselineRetention.count, 4, "baseline must retain references to all four source files");
+    assert.equal(baselineRetention.allPresent, true, "re-importing a candidate must not delete baseline source blobs");
+    await page.locator("#folderInput").setInputFiles(candidateFixture);
     await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("Imported 4 files"));
 
     await page.locator("#candidateVersion").fill("1.1.0");
@@ -373,6 +388,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await browser.close();
     await new Promise(resolve => server.close(resolve));
     await rm(fixture, { recursive:true, force:true });
+    await rm(candidateFixture, { recursive:true, force:true });
     await rm(limitFixtures, { recursive:true, force:true });
   }
 });
