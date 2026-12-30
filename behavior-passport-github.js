@@ -19,6 +19,8 @@
   let busy = false;
   let project = null;
   let currentRuns = [];
+  const AUTO_RUN_KEY = "bp-auto-test-pending";
+  const ACTIVE_RUN_KEY = "bp-active-test-request";
 
   function say(message, tone = "") {
     status.textContent = message;
@@ -74,14 +76,23 @@
     const hasPublicRepo = !!(project?.repositoryFullName && project?.ref);
     runButton.disabled = busy || !connected || !hasPublicRepo;
     if (!hasPublicRepo) {
-      say(project?.sourceLabel ? "This source is local-only. It stays in this browser and is not uploaded to GitHub Actions." : "Import a public GitHub repository to enable hosted automated tests.");
+      say(project?.localOnly ? "Local folder source stays in this browser. Hosted automated tests currently support public GitHub repositories." : project?.sourceLabel ? "This source is not a public GitHub repository. Hosted automated tests are unavailable for it." : "Import a public GitHub repository to enable hosted automated tests.");
     }
   }
   async function refreshRuns() {
     if (!connected) { renderRuns([]); return; }
     try {
       const payload = await api("/agent/behavior-passport/tests/runs");
-      renderRuns(payload.runs || []);
+      const runs = payload.runs || [];
+      renderRuns(runs);
+      const activeId = sessionStorage.getItem(ACTIVE_RUN_KEY);
+      const activeRun = activeId ? runs.find(run => (run.displayTitle || "").includes(activeId)) : null;
+      if (activeRun?.status === "completed") {
+        sessionStorage.removeItem(ACTIVE_RUN_KEY);
+        say("Testing finished · " + (activeRun.conclusion || "completed") + ". Open the run below for the full report.", activeRun.conclusion === "success" ? "success" : "error");
+      } else if (activeRun) {
+        say("Testing in progress · " + (activeRun.status || "queued") + ". ASTRA will update this status automatically.", "pending");
+      }
     } catch (error) {
       if (!/Sign in to your ASTRA account/.test(error.message)) say(error.message, "error");
     }
@@ -109,6 +120,7 @@
       disconnectButton.hidden = !connected;
       updateRunButton();
       await refreshRuns();
+      maybeAutoRun();
     } catch (error) {
       connected = false;
       connectionStatus.textContent = error.message || "GitHub connection status is unavailable.";
@@ -151,6 +163,7 @@
     runButton.disabled = true;
     runButton.textContent = "Starting test run…";
     const requestId = crypto.randomUUID();
+    sessionStorage.setItem(ACTIVE_RUN_KEY, requestId);
     const label = project.repositoryFullName + " @ " + project.ref;
     try {
       const dispatch = await api("/agent/behavior-passport/tests/dispatch", {
@@ -165,6 +178,7 @@
         matched = (payload.runs || []).find(run => (run.displayTitle || "").includes(requestId)) || null;
         if (matched) {
           if (matched.status === "completed") {
+            sessionStorage.removeItem(ACTIVE_RUN_KEY);
             say("Testing finished · " + (matched.conclusion || "completed") + " · " + label, matched.conclusion === "success" ? "success" : "error");
             await refreshRuns();
             break;
@@ -185,6 +199,16 @@
     }
   }
 
+  function maybeAutoRun() {
+    if (!connected || busy || !project?.repositoryFullName || !project?.ref) return;
+    let pending;
+    try { pending = JSON.parse(sessionStorage.getItem(AUTO_RUN_KEY) || "null"); } catch { sessionStorage.removeItem(AUTO_RUN_KEY); return; }
+    if (!pending || pending.projectId !== project.projectId || pending.repositoryFullName !== project.repositoryFullName || pending.ref !== project.ref) return;
+    sessionStorage.removeItem(AUTO_RUN_KEY);
+    say("Repository imported. ASTRA is starting its automated test suite…", "pending");
+    void runTests();
+  }
+
   connectButton.addEventListener("click", connectGitHub);
   disconnectButton?.addEventListener("click", disconnectGitHub);
   runButton.addEventListener("click", runTests);
@@ -193,9 +217,20 @@
     project = event.detail || null;
     updateRunButton();
   });
+  window.addEventListener("behavior-passport-source-imported", event => {
+    project = event.detail || null;
+    if (project?.repositoryFullName && project?.ref) {
+      sessionStorage.setItem(AUTO_RUN_KEY, JSON.stringify({ projectId: project.projectId, repositoryFullName: project.repositoryFullName, ref: project.ref }));
+    } else {
+      sessionStorage.removeItem(AUTO_RUN_KEY);
+    }
+    updateRunButton();
+    maybeAutoRun();
+  });
   project = window.BehaviorPassportProjectContext || null;
   updateRunButton();
   window.addEventListener("astra-auth-ready", refreshConnection);
   window.addEventListener("astra-auth-changed", refreshConnection);
   refreshConnection();
+  window.setInterval(() => { if (connected && !busy) void refreshRuns(); }, 15000);
 })();
