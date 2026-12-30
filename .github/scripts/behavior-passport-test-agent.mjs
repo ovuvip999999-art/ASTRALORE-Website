@@ -13,6 +13,7 @@ const ignored = new Set([".git", "node_modules", "vendor", "dist", "build", "cov
 
 function diagnose(output, status) {
   if (status === "timed_out") return "The command exceeded its 12-minute limit. Check for hanging tests, unavailable services, or long-running builds.";
+  if (status === "review") return "The dependency audit found lower-severity advisories. Review the package names, affected versions and available fixes in the report.";
   if (/Cannot find module|Module not found|ERR_MODULE_NOT_FOUND/i.test(output)) return "A required package or import could not be resolved. Check dependency declarations, lockfile consistency, and import paths.";
   if (/command not found|not recognized as an internal or external command/i.test(output)) return "A required command-line tool is missing from the runner image or project setup.";
   if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed/i.test(output)) return "A test appears to depend on an external service or network endpoint that was unavailable in the isolated runner.";
@@ -73,7 +74,7 @@ if (pkg) {
   const scripts = pkg.scripts || {};
   const installArgs = packageManager === "npm"
     ? (has("package-lock.json") ? ["ci", "--no-audit", "--no-fund"] : ["install", "--no-package-lock", "--no-audit", "--no-fund"])
-    : packageManager === "pnpm" ? ["pnpm", "install", "--frozen-lockfile"] : ["yarn", "install", "--immutable"];
+    : packageManager === "pnpm" ? ["pnpm", "install", "--frozen-lockfile"] : (Number(String(pkg.packageManager || "").match(/^yarn@(\\d+)/)?.[1] || 1) >= 2 ? ["yarn", "install", "--immutable"] : ["yarn", "install", "--frozen-lockfile"]);
   const installCommand = packageManager === "npm" ? "npm" : "corepack";
   const dependenciesReady = run("Dependency installation", installCommand, installArgs);
   if (!dependenciesReady) record("Dependency readiness", "skipped", "Project scripts were not run because dependency installation failed.");
@@ -89,7 +90,8 @@ if (pkg) {
       return rank(a) - rank(b) || a.localeCompare(b);
     });
   const hasTestScript = scriptEntries.some(([key]) => /^test(?:[:_-]|$)/i.test(key));
-  const browserScripts = scriptEntries.filter(([key]) => /e2e|browser/i.test(key));
+  const hasPlaywrightConfig = allFiles.some(f => /playwright\\.config\\./i.test(f));
+  const browserScripts = scriptEntries.filter(([key]) => /e2e|browser/i.test(key) || (hasPlaywrightConfig && /^test/i.test(key)));
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}), ...(pkg.optionalDependencies || {}) };
   let browserReady = true;
   if (dependenciesReady && browserScripts.length && (deps.playwright || deps["@playwright/test"] || allFiles.some(f => /playwright\.config\./i.test(f)))) {
