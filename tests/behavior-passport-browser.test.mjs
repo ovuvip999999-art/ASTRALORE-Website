@@ -96,6 +96,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#candidateOutput").fill(JSON.stringify({ status:"ready", version:1 }));
     await page.locator("#saveCandidate").click();
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
+    await page.locator('[data-panel="reports"]').click();
     await page.locator("#historyList [data-history]").first().click();
     assert.equal(await page.locator("#candidateVersion").inputValue(), "1.1.0");
 
