@@ -9,6 +9,8 @@ test("automated test workflow is manually dispatchable for public repositories a
   assert.match(workflow, /workflow_dispatch:/);
   assert.match(workflow, /repository:/);
   assert.match(workflow, /ref:/);
+  assert.match(workflow, /commit:/);
+  assert.match(workflow, /request_id:/);
   assert.match(workflow, /pull_request:/);
 });
 
