@@ -82,7 +82,7 @@ async function importSources(entries,label){
  const total=clean.reduce((n,f)=>n+f.size,0);
  if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 64 MB per-file safety limit.");
  await checkImportCapacity(clean.length,total);
- const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
+ const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],retainedKeys=new Set((p.observations||[]).flatMap(o=>o.sourceSnapshot?.sourceFiles||[]).map(f=>f.storageKey).filter(Boolean)),written=[];
  try{
   for(let start=0;start<clean.length;start+=20){
    const batch=clean.slice(start,start+20);
@@ -97,8 +97,8 @@ async function importSources(entries,label){
   }
   p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;p.localPreflight=null;
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
-  await deleteSourceBlobs(oldKeys);
-  render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});
+  await deleteSourceBlobs(oldKeys.filter(key=>!retainedKeys.has(key)));
+  render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Earlier captured source snapshots remain preserved locally; source was not executed or uploaded.");void runLocalPreflight({silent:true});
  }catch(error){p.source=previousSource;p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight;await deleteSourceBlobs(written);throw error}
 }
 async function importFolder(fileList){
@@ -126,7 +126,7 @@ async function importGithub(repo){
   if(files.length>MAX_FILES)throw new Error("Repository has more than 10,000 supported files.");
   const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 64 MB per-file safety limit.");
   await checkImportCapacity(files.length,total);
-  const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[],metadata=[];
+  const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],retainedKeys=new Set((p.observations||[]).flatMap(o=>o.sourceSnapshot?.sourceFiles||[]).map(f=>f.storageKey).filter(Boolean)),written=[],metadata=[];
   try{
    for(let index=0;index<files.length;index++){
     const file=files[index];
@@ -138,7 +138,7 @@ async function importGithub(repo){
    }
    p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;p.localPreflight=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
-   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
+   await deleteSourceBlobs(oldKeys.filter(key=>!retainedKeys.has(key)));render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Earlier captured source snapshots remain preserved locally; source was not executed or uploaded.");void runLocalPreflight({silent:true});window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
   }catch(error){p.source=previousSource;p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
@@ -278,7 +278,7 @@ async function sourceSnapshot(p){
  }
  let sha256=null;
  try{const payload=JSON.stringify({algorithm:"sha256-per-file-manifest-v2",files:manifest});const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}
- return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",fileManifest:manifest,capturedAt:stamp()};
+ return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",fileManifest:manifest,sourceFiles:source.files.map(file=>({path:file.path,size:file.size,storageKey:file.storageKey})),capturedAt:stamp()};
 }
 async function capture(kind){
  const p=active();if(!p)return;
@@ -348,27 +348,29 @@ function classifyBehaviorChange(change){
 }
 function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.path||"").replace(/\\/g,"/").split("/")[0]));return roots.size===1&&[...(files||[])].some(x=>String(x.path||"").includes("/"))?[...roots][0]:""}
 function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
+function impactPathKey(path,root){return normalizeImpactPath(path,root).normalize("NFC").toLocaleLowerCase("en-US")}
 function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
- if(!files.length)return{status:"unavailable",reason:"Import a source folder or repository and capture both versions to compare source files.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:0};
  const baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest;
- if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-file comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after importing the source, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:0,needsRecapture:true};
- const baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),known=new Set(files.map(f=>f.path)),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path,candidateRoot),f.path]));
- const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path,baseRoot),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path,candidateRoot),x]));
+ if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-file comparison needs per-file SHA-256 manifests. Re-capture both observations after importing each source version.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:0,needsRecapture:true};
+ const baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),activeRoot=manifestRoot(files);
+ const activeByRelative=new Map(files.map(file=>[impactPathKey(file.path,activeRoot),file.path]));
+ const before=new Map(baseline.map(file=>[impactPathKey(file.path,baseRoot),file]));
+ const after=new Map(candidate.map(file=>[impactPathKey(file.path,candidateRoot),file]));
  const changedFiles=[],unmapped=[];
  for(const key of new Set([...before.keys(),...after.keys()])){
   const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;
-  const actualPath=byRelative.get(key)||b?.path||a?.path,status=!a?"Added":!b?"Removed":"Modified";
-  changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});
-  if(!known.has(actualPath))unmapped.push(actualPath);
+  const sourcePath=b?.path||a?.path||key,relativePath=normalizeImpactPath(sourcePath,b?candidateRoot:baseRoot),actualPath=activeByRelative.get(key)||relativePath,status=!a?"Added":!b?"Removed":"Modified";
+  changedFiles.push({path:actualPath,relativePath,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});
+  if(!activeByRelative.has(key))unmapped.push(relativePath);
  }
- if(!intel)return{status:changedFiles.length?"changes-detected":"unchanged",reason:changedFiles.length?"Source changes were detected from per-file SHA-256 manifests. Run Source Intelligence to map potential downstream modules; dependency tracing is not available yet.":"No per-file source changes were detected. Run Source Intelligence if you also want downstream dependency mapping.",changedFiles,affectedModules:[],unmappedChanges:unmapped,linksConsidered:0,dependencyMappingAvailable:false};
- const reverse=new Map();
- for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
+ if(!intel)return{status:changedFiles.length?"changes-detected":"unchanged",reason:changedFiles.length?"Source changes were detected from the two observations' independent per-file SHA-256 manifests. Run Source Intelligence on the active candidate to map potential downstream modules; dependency tracing is not available yet.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules:[],unmappedChanges:unmapped,linksConsidered:0,dependencyMappingAvailable:false};
+ const reverse=new Map();let linksConsidered=0;
+ for(const edge of intel.localLinks||[]){const from=impactPathKey(edge.from,activeRoot),to=impactPathKey(edge.to,activeRoot);if(!activeByRelative.has(from)||!activeByRelative.has(to))continue;if(!reverse.has(to))reverse.set(to,new Set());reverse.get(to).add(from);linksConsidered++}
  const affected=new Map(),maxDepth=8;
- for(const changed of changedFiles){if(!known.has(changed.path))continue;const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path,changeStatus:changed.status});queue.push({path:parent,depth:current.depth+1})}}}
+ for(const changed of changedFiles){const key=impactPathKey(changed.relativePath,"");if(!activeByRelative.has(key))continue;const queue=[{key,path:activeByRelative.get(key),depth:0}],seen=new Set([key]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.key)||[]){if(seen.has(parent))continue;seen.add(parent);const parentPath=activeByRelative.get(parent)||parent,prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parentPath,depth:current.depth+1,dependsOn:current.path,changeStatus:changed.status});queue.push({key:parent,path:parentPath,depth:current.depth+1})}}}
  const affectedModules=[...affected.values()].sort((a,b)=>a.depth-b.depth||a.path.localeCompare(b.path));
- return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from per-file SHA-256 hashes; potential downstream dependents were traced through the static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth,dependencyMappingAvailable:true};
+ return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from independent per-file SHA-256 manifests; potential downstream dependents were traced through the candidate's static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered,maxDepth,dependencyMappingAvailable:true};
 }
 function compare(){
  const p=active();if(!p)return;
