@@ -147,6 +147,11 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     const [jsonDownload, htmlDownload] = await downloadsPromise;
     assert.match(jsonDownload.suggestedFilename(), /\.json$/);
     assert.match(htmlDownload.suggestedFilename(), /\.html$/);
+    const htmlPath = await htmlDownload.path();
+    assert.ok(htmlPath, "HTML evidence download should produce a file");
+    const exportedHtml = await readFile(htmlPath, "utf8");
+    assert.match(exportedHtml, /Scope and limitations/);
+    assert.match(exportedHtml, /not a digital signature/i);
     const jsonPath = await jsonDownload.path();
     assert.ok(jsonPath, "JSON evidence download should produce a file");
     const exported = JSON.parse(await readFile(jsonPath, "utf8"));
@@ -234,6 +239,18 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await rollbackPage.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("quota exceeded", "QuotaExceededError"); }; });
     await rollbackPage.locator("#runComparison").click();
     assert.match(await rollbackPage.locator("#comparisonResult").textContent(), /Save a baseline and candidate observation/);
+    await rollbackPage.locator("#folderInput").setInputFiles(fixture);
+    await rollbackPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("metadata could not be saved"));
+    const importRollback = await rollbackPage.evaluate(async () => {
+      const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1"));
+      const project = state.projects.find(item => item.id === state.activeProjectId);
+      const db = await new Promise((resolve, reject) => { const request = indexedDB.open("behavior-passport-source-v2", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      const keys = await new Promise((resolve, reject) => { const request = db.transaction("files", "readonly").objectStore("files").getAllKeys(); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      db.close();
+      return { source:project.source || null, blobCount:keys.length };
+    });
+    assert.equal(importRollback.source, null, "failed import must not persist a partial source inventory");
+    assert.equal(importRollback.blobCount, 0, "failed import must clean up all newly written IndexedDB blobs");
     rollbackPage.once("dialog", dialog => dialog.accept("Changed name"));
     await rollbackPage.locator("#renameProject").click();
     assert.match(await rollbackPage.locator("#activeProjectName").textContent(), /Storage rollback fixture/);
