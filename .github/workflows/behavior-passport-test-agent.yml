@@ -16,6 +16,11 @@ on:
       - "backend/behavior-passport-test-agent.mjs"
       - "backend/behavior-passport-test-agent.test.mjs"
       - "backend/worker.js"
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "behavior-passport-github.js"
+      - "tests/behavior-passport-workspace.test.mjs"
   workflow_dispatch:
     inputs:
       repository:
@@ -102,7 +107,15 @@ jobs:
 
       - name: Validate the testing agent itself
         working-directory: .agent
-        run: node --test tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+
+      - name: Check runner and backend syntax
+        working-directory: .agent
+        run: |
+          node --check .github/scripts/behavior-passport-test-agent.mjs
+          node --check behavior-passport-github.js
+          node --check backend/behavior-passport-test-agent.mjs
+          node --input-type=module --check < backend/worker.js
 
       - uses: actions/setup-python@v5
         with:
