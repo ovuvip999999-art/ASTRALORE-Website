@@ -95,7 +95,7 @@ async function importSources(entries,label){
    const progress=Math.min(start+batch.length,clean.length);
    $("sourceSummary").textContent="Importing "+progress.toLocaleString()+" / "+clean.length.toLocaleString()+" files · "+formatBytes(total);
   }
-  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
+  p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;p.localPreflight=null;
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
   await deleteSourceBlobs(oldKeys);
   render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});
@@ -136,7 +136,7 @@ async function importGithub(repo){
     const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
     if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
    }
-   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;p.localPreflight=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
    await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
@@ -489,7 +489,7 @@ document.addEventListener("click",e=>{
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
-$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
+$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;p.localPreflight=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
 $("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("runLocalPreflight").addEventListener("click",()=>runLocalPreflight());$("exportPassport").addEventListener("click",exportReport);$("evidenceImportInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importEvidencePackage(file);e.target.value="";});$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
