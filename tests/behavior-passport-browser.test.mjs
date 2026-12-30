@@ -105,7 +105,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture \(evidence import\)/);
     const rollbackContext = await browser.newContext();
     const rollbackPage = await rollbackContext.newPage();
-    await rollbackPage.route(/^https?:\\/\\/(?!127\\.0\\.0\\.1)/, route => route.abort());
+    await rollbackPage.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:") ? route.continue() : route.abort());
     await rollbackPage.goto(`http://127.0.0.1:${address.port}/workspace.html`, { waitUntil:"domcontentloaded" });
     await rollbackPage.locator("#emptyCreate").click();
     await rollbackPage.locator("#projectName").fill("Storage rollback fixture");
