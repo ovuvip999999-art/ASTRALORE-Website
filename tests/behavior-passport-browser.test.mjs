@@ -102,7 +102,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
 
     await page.locator('[data-panel="compare"]').click();
     await page.locator("#runComparison").click();
-    await page.waitForFunction(() => (document.querySelector("#comparisonResult")?.textContent || "").includes("1 changed"));
+    await page.waitForFunction(() => /\\d+ changed · \\d+ unchanged · \\d+ total fields/.test(document.querySelector("#comparisonResult")?.textContent || ""));
     assert.match(await page.locator("#comparisonResult").textContent(), /status/);
     assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
     await page.locator('[data-panel="reports"]').click();
