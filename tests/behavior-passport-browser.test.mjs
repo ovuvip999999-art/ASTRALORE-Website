@@ -160,6 +160,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.match(await page.locator("#observationTitle").textContent(), /Response payload shape/);
     await page.locator("#nextObservation").click();
     assert.match(await page.locator("#observationTitle").textContent(), /Error handling/);
+    await page.setViewportSize({ width:390, height:844 });
     await page.locator("#mobileMenu").click();
     assert.equal(await page.locator("#mobileMenu").getAttribute("aria-expanded"), "true");
     const rollbackContext = await browser.newContext();
