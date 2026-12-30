@@ -136,7 +136,7 @@ async function importGithub(repo){
    }
    p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
-   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
