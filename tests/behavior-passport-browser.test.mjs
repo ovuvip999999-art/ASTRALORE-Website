@@ -93,12 +93,17 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#candidateOutput").fill(JSON.stringify({ status:"ready", version:1 }));
     await page.locator("#saveCandidate").click();
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
+    await page.locator("#historyList [data-history]").first().click();
+    assert.equal(await page.locator("#candidateVersion").inputValue(), "1.1.0");
 
     await page.locator('[data-panel="compare"]').click();
     await page.locator("#runComparison").click();
     await page.waitForFunction(() => (document.querySelector("#comparisonResult")?.textContent || "").includes("1 changed"));
     assert.match(await page.locator("#comparisonResult").textContent(), /status/);
     assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
+    await page.locator('[data-panel="reports"]').click();
+    await page.locator("#historyList [data-history]").first().click();
+    await page.locator("#panel-compare").waitFor({ state:"visible" });
 
     await page.locator('[data-panel="reports"]').click();
     const jsonDownloadPromise = page.waitForEvent("download");
@@ -120,11 +125,26 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
     assert.match(await page.locator("#evidenceImportStatus").textContent(), /Checksum mismatch/);
 
+    await page.locator("#newProjectShortcut").click();
+    await page.locator("#projectName").fill("GitHub import fixture");
+    await page.locator("#createProject").click();
+    const githubSource = 'export const imported = true;';
+    await page.route("https://api.github.com/repos/demo-owner/demo-repo", route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ default_branch:"main" }) }));
+    await page.route(url => url.startsWith("https://api.github.com/repos/demo-owner/demo-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ tree:[{ type:"blob", path:"src/index.js", size:Buffer.byteLength(githubSource) }] }) }));
+    await page.route("https://raw.githubusercontent.com/demo-owner/demo-repo/main/src/index.js", route => route.fulfill({ status:200, body:githubSource }));
+    await page.locator("#githubRepo").fill("demo-owner/demo-repo");
+    await page.locator("#githubImportButton").click();
+    await page.waitForFunction(() => (document.querySelector("#sourceSummary")?.textContent || "").includes("GitHub · demo-owner/demo-repo · main"));
+    assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 1 files/);
+
     await page.reload({ waitUntil:"domcontentloaded" });
     await page.locator("#projectView").waitFor({ state:"visible" });
     const restoredImportedHeading = await page.locator("#activeProjectName").textContent();
-    assert.match(restoredImportedHeading, /Browser audit fixture/);
-    assert.match(restoredImportedHeading, /evidence import/);
+    assert.match(restoredImportedHeading, /GitHub import fixture/);
+    await page.once("dialog", dialog => dialog.accept());
+    await page.locator("#deleteProject").click();
+    const fallbackProjectHeading = await page.locator("#activeProjectName").textContent();
+    assert.match(fallbackProjectHeading, /Browser audit fixture/);
     const rollbackContext = await browser.newContext();
     const rollbackPage = await rollbackContext.newPage();
     await rollbackPage.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:") ? route.continue() : route.abort());
