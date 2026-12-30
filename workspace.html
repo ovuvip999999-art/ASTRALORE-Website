@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=6">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/astra-config.js"></script><script src="/behavior-passport-app.js?v=18" defer></script><script src="/behavior-passport-github.js?v=2" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/astra-config.js"></script><script src="/behavior-passport-app.js?v=21" defer></script><script src="/behavior-passport-github.js?v=2" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -42,6 +42,7 @@
 <section class="bp-panel" id="panel-testing" role="tabpanel" hidden>
 <div class="bp-section-title"><div><span class="micro-label">AUTOMATED TEST AGENT</span><h3>Run project checks automatically</h3><p>After a one-time GitHub connection, importing a public repository automatically starts supported test, build, lint, type-check, browser and dependency checks. ASTRA tracks the run and produces a readable report.</p></div><span class="bp-status">AUTOMATED RUNNER</span></div>
 <div class="bp-agent-boundary"><b>Execution and privacy</b><span>Project commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets. Test commands execute project code, so only run repositories you trust. Test logs and report artifacts are stored on ASTRA’s public GitHub Actions run for seven days; do not run tests that print sensitive data. No production deployment or automatic code edits are performed.</span></div>
+<article class="bp-card bp-intel-stack"><div class="bp-section-title"><div><span class="micro-label">PRIVATE · LOCAL-ONLY</span><h4>Automatic local source preflight</h4><p id="localPreflightStatus">Import a local folder or repository to start the read-only checks automatically.</p></div><button class="button button-quiet" id="runLocalPreflight" type="button">Run again</button></div><div id="localPreflightResults"><div class="bp-empty-inline">No local preflight report yet.</div></div><small class="bp-help">Runs in this browser against the imported source. It checks JSON, local HTML references, duplicate paths and credential-like values. It never runs project code, installs packages or uploads source. Use the hosted runner for actual project commands.</small></article>
 <div class="bp-agent-grid">
 <article class="bp-card"><div class="bp-card-icon">◎</div><h4>Automatic discovery</h4><p>Detects common JavaScript package scripts, Node test files, Python pytest, Go, Rust, Maven and Gradle checks. Build, lint, type-check and end-to-end scripts run when configured.</p></article>
 <article class="bp-card"><div class="bp-card-icon">⌁</div><h4>Failure triage</h4><p>Classifies common dependency, assertion, network, timeout, permission and TypeScript failures, then includes original output for deeper diagnosis.</p></article>

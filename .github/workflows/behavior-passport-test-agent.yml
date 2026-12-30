@@ -2,33 +2,6 @@ name: Behavior Passport · Automated Testing Agent
 run-name: Behavior Passport tests · ${{ inputs.repository || github.repository }} @ ${{ inputs.ref || github.ref_name }} · ${{ inputs.request_id || github.run_id }}
 
 on:
-  push:
-    branches: [feature/behavior-passport-ai-testing-agent]
-    paths:
-      - ".github/scripts/behavior-passport-test-agent.mjs"
-      - ".github/workflows/behavior-passport-test-agent.yml"
-      - "tests/behavior-passport-test-agent.test.mjs"
-      - "backend/behavior-passport-test-agent.mjs"
-      - "backend/behavior-passport-test-agent.test.mjs"
-      - "backend/worker.js"
-      - "workspace.html"
-      - "behavior-passport-app.js"
-      - "behavior-passport-app.css"
-      - "behavior-passport-github.js"
-      - "tests/behavior-passport-workspace.test.mjs"
-  pull_request:
-    paths:
-      - ".github/scripts/behavior-passport-test-agent.mjs"
-      - ".github/workflows/behavior-passport-test-agent.yml"
-      - "tests/behavior-passport-test-agent.test.mjs"
-      - "backend/behavior-passport-test-agent.mjs"
-      - "backend/behavior-passport-test-agent.test.mjs"
-      - "backend/worker.js"
-      - "workspace.html"
-      - "behavior-passport-app.js"
-      - "behavior-passport-app.css"
-      - "behavior-passport-github.js"
-      - "tests/behavior-passport-workspace.test.mjs"
   workflow_dispatch:
     inputs:
       repository:
@@ -129,7 +102,7 @@ jobs:
 
       - name: Validate the testing agent itself
         working-directory: .agent
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs tests/behavior-passport-local-audit.test.mjs backend/behavior-passport-test-agent.test.mjs
 
       - name: Check runner and backend syntax
         working-directory: .agent
