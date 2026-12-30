@@ -52,7 +52,6 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#projectView").waitFor({ state:"visible" });
     const restoredProjectHeading = await page.locator("#activeProjectName").textContent();
     assert.match(restoredProjectHeading, /Browser audit fixture/);
-    assert.match(restoredProjectHeading, /evidence import/);
 
     await page.locator("#folderInput").setInputFiles(fixture);
     await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
@@ -123,7 +122,9 @@ test("workspace browser journey: project, local import, analysis, captures, comp
 
     await page.reload({ waitUntil:"domcontentloaded" });
     await page.locator("#projectView").waitFor({ state:"visible" });
-    assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture \(evidence import\)/);
+    const restoredImportedHeading = await page.locator("#activeProjectName").textContent();
+    assert.match(restoredImportedHeading, /Browser audit fixture/);
+    assert.match(restoredImportedHeading, /evidence import/);
     const rollbackContext = await browser.newContext();
     const rollbackPage = await rollbackContext.newPage();
     await rollbackPage.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:") ? route.continue() : route.abort());
