@@ -70,7 +70,7 @@ export async function dispatchBehaviorPassportTests({
   const response = await fetchImpl(dispatchUrl, {
     method: "POST",
     headers: headers(accessToken, true),
-    body: JSON.stringify({ ref: workflowRef, inputs: { repository: repositoryFullName, ref, request_id: requestId } })
+    body: JSON.stringify({ ref: workflowRef, inputs: { repository: repositoryFullName, ref, commit: commitSha, request_id: requestId } })
   });
   if (response.status !== 204) {
     let body = {}; try { body = await response.json(); } catch {}
