@@ -47,7 +47,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#emptyCreate").click();
     await page.locator("#projectName").fill("Browser audit fixture");
     await page.locator("#projectDescription").fill("Automated end-to-end test");
-    await page.locator("#projectForm button[type=submit]").click();
+    await page.locator("#createProject").click();
     await page.locator("#projectView").waitFor({ state:"visible" });
     assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture/);
 
@@ -109,10 +109,10 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await rollbackPage.goto(`http://127.0.0.1:${address.port}/workspace.html`, { waitUntil:"domcontentloaded" });
     await rollbackPage.locator("#emptyCreate").click();
     await rollbackPage.locator("#projectName").fill("Storage rollback fixture");
-    await rollbackPage.locator("#projectForm button[type=submit]").click();
+    await rollbackPage.locator("#createProject").click();
     await rollbackPage.locator("#projectView").waitFor({ state:"visible" });
     await rollbackPage.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException("quota exceeded", "QuotaExceededError"); }; });
-    rollbackPage.on("dialog", dialog => dialog.accept("Changed name"));
+    rollbackPage.once("dialog", dialog => dialog.accept("Changed name"));
     await rollbackPage.locator("#renameProject").click();
     assert.match(await rollbackPage.locator("#activeProjectName").textContent(), /Storage rollback fixture/);
     rollbackPage.once("dialog", dialog => dialog.accept());
