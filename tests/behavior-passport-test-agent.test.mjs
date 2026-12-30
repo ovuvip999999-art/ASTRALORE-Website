@@ -12,6 +12,7 @@ test("automated test workflow is manually dispatchable for public repositories a
   assert.match(workflow, /commit:/);
   assert.match(workflow, /request_id:/);
   assert.match(workflow, /pull_request:/);
+  assert.match(workflow, /git check-ref-format --branch/);
 });
 
 test("runner checks out target source without persisting repository credentials", () => {
