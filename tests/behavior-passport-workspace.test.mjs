@@ -256,3 +256,13 @@ test("GitHub imports retain repository and branch metadata for the test agent", 
   assert.match(js, /behavior-passport-project/);
   assert.match(html, /Local-folder imports stay in this browser/);
 });
+
+test("workspace state mutations roll back when browser storage writes fail", () => {
+  assert.match(js, /if\(!persist\(\)\)\{state\.projects\.shift\(\);activeId=previousActiveId/);
+  assert.match(js, /if\(!persist\(\)\)\{state\.projects=priorProjects;activeId=priorActiveId/);
+  assert.match(js, /if\(!persist\(\)\)\{p\.name=previousName/);
+  assert.match(js, /p\.history=priorHistory/);
+  assert.match(js, /p\.comparisons\.length=priorComparisonCount/);
+  assert.match(js, /No source files were removed/);
+  assert.match(js, /previousIntel,previousPreflight/);
+});
