@@ -442,8 +442,8 @@ async function importEvidencePackage(file){
   if(!project.history.length){
    project.history=[{id:uid(),type:"comparison",scenario:comparison.scenario,createdAt:comparison.createdAt||now,summary:(comparison.changes||[]).length+" changed fields"},{id:uid(),type:"baseline",version:baseline.version,scenario:baseline.scenario,createdAt:baseline.capturedAt,observationId:baseline.id},{id:uid(),type:"candidate",version:candidate.version,scenario:candidate.scenario,createdAt:candidate.capturedAt,observationId:candidate.id}];
   }
-  state.projects.unshift(project);activeId=project.id;latestComparison=comparison;
-  if(!persist()){state.projects.shift();activeId=state.projects[0]?.id||null;throw new Error("Verified package could not be saved. Browser local storage may be full.");}
+  const previousActiveId=activeId,previousLatestComparison=latestComparison;state.projects.unshift(project);activeId=project.id;latestComparison=comparison;
+  if(!persist()){state.projects.shift();activeId=previousActiveId;latestComparison=previousLatestComparison;throw new Error("Verified package could not be saved. Browser local storage may be full.");}
   render();selectPanel("reports");renderComparison(comparison);
   status.className="bp-runner-status bp-integrity-result verified";status.textContent="INTEGRITY VERIFIED · SHA-256 "+integrity.digest+" · Evidence package imported successfully · "+files.length+" source-path records restored. Original source contents are not included.";
   toast("Checksum verified. Evidence package imported as a read-only source-manifest archive.");
