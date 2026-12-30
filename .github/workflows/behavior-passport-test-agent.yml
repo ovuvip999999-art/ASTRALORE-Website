@@ -1,6 +1,12 @@
 name: Behavior Passport · AI Testing Agent
 
 on:
+  push:
+    branches: [feature/behavior-passport-ai-testing-agent]
+    paths:
+      - ".github/scripts/behavior-passport-test-agent.mjs"
+      - ".github/workflows/behavior-passport-test-agent.yml"
+      - "tests/behavior-passport-test-agent.test.mjs"
   pull_request:
     paths:
       - ".github/scripts/behavior-passport-test-agent.mjs"
@@ -95,7 +101,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
-      - name: Run automatic discovery and test suite
+      - name: Run automatic discovery, tests and failure triage
         working-directory: target
         env:
           GITHUB_REPOSITORY: ${{ steps.target.outputs.repository }}
