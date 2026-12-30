@@ -32,10 +32,10 @@ test("workspace browser journey: project, local import, analysis, captures, comp
   await writeFile(path.join(fixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = true;', "utf8")]));
   await writeFile(path.join(fixture, "src", "lib.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export const value = 42;', "utf8")]));
   await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
-  await writeFile(path.join(candidateFixture, "index.html"), '<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>');
-  await writeFile(path.join(candidateFixture, "app.js"), 'import "./src/lib.js"; export const ready = false;');
-  await writeFile(path.join(candidateFixture, "src", "lib.js"), 'export const value = 42;');
-  await writeFile(path.join(candidateFixture, "package.json"), JSON.stringify({ name:"browser-fixture-candidate", scripts:{ test:"node --test" }, dependencies:{}}));
+  await writeFile(path.join(candidateFixture, "index.html"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>', "utf8")]));
+  await writeFile(path.join(candidateFixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = false;', "utf8")]));
+  await writeFile(path.join(candidateFixture, "src", "lib.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export const value = 42;', "utf8")]));
+  await writeFile(path.join(candidateFixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
   await writeFile(path.join(fixture, ".env"), "SHOULD_NOT_IMPORT=true");
   await writeFile(path.join(fixture, ".hidden.js"), "export const hidden = true;");
   await mkdir(path.join(fixture, "assets"), { recursive:true });
