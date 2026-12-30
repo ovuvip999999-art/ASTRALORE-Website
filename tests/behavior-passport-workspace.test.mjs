@@ -156,7 +156,7 @@ test("Change Intelligence classifies observed differences and exports heuristic 
 
 
 test("Impact Analysis traces potential downstream modules through the static local dependency graph", () => {
-  assert.match(js, /function buildImpactAnalysis\\(project,changes,pair\\)/);
+  assert.match(js, /function buildImpactAnalysis\(project,changes,pair\)/);
   assert.match(js, /reverse=new Map\(\)/);
   assert.match(js, /maxDepth=8/);
   assert.match(js, /impactAnalysis,unchanged/);
@@ -199,7 +199,7 @@ test("Evidence Reports verify SHA-256 checksums and import portable evidence pac
 
 test("Impact Analysis compares per-file SHA-256 manifests and maps downstream modules", () => {
   assert.match(js, /fileManifest:manifest/);
-  assert.match(js, /function normalizeImpactPath\(path\)/);
+  assert.match(js, /function normalizeImpactPath\(path,root\)/);
   assert.match(js, /function buildImpactAnalysis\(project,changes,pair\)/);
   assert.match(js, /sourceSnapshot\?\.fileManifest/);
   assert.match(js, /status=!a\?"Added":!b\?"Removed":"Modified"/);
