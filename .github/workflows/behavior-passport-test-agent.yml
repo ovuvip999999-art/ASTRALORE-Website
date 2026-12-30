@@ -101,6 +101,7 @@ jobs:
           echo "ref=$REF" >> "$GITHUB_OUTPUT"
 
       - name: Check out target project
+        if: github.event_name == 'workflow_dispatch'
         uses: actions/checkout@v4
         with:
           repository: ${{ steps.target.outputs.repository }}
@@ -126,21 +127,37 @@ jobs:
           node --input-type=module --check < backend/worker.js
 
       - uses: actions/setup-python@v5
+        if: github.event_name == 'workflow_dispatch'
         with:
           python-version: "3.12"
 
       - uses: actions/setup-go@v5
+        if: github.event_name == 'workflow_dispatch'
         with:
           go-version: "1.23"
 
+      - uses: actions/setup-java@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-dotnet@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          dotnet-version: "8.0.x"
+
       - uses: dtolnay/rust-toolchain@stable
+        if: github.event_name == 'workflow_dispatch'
 
       - name: Resolve checked-out target commit
+        if: github.event_name == 'workflow_dispatch'
         id: target-commit
         working-directory: target
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Run automatic discovery, tests and failure triage
+        if: github.event_name == 'workflow_dispatch'
         working-directory: target
         env:
           GITHUB_REPOSITORY: ${{ steps.target.outputs.repository }}
@@ -149,7 +166,7 @@ jobs:
         run: node ../.agent/.github/scripts/behavior-passport-test-agent.mjs
 
       - name: Upload readable test report and logs
-        if: always()
+        if: always() && github.event_name == 'workflow_dispatch'
         uses: actions/upload-artifact@v4
         with:
           name: behavior-passport-test-report
