@@ -110,11 +110,14 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#panel-compare").waitFor({ state:"visible" });
 
     await page.locator('[data-panel="reports"]').click();
-    const jsonDownloadPromise = page.waitForEvent("download");
-    const htmlDownloadPromise = page.waitForEvent("download");
+    const downloadsPromise = new Promise(resolve => {
+      const downloads = [];
+      const listener = download => { downloads.push(download); if (downloads.length === 2) { page.off("download", listener); resolve(downloads); } };
+      page.on("download", listener);
+    });
     await page.locator("#exportPassport").click();
-    const jsonDownload = await jsonDownloadPromise;
-    const htmlDownload = await htmlDownloadPromise;
+    const [jsonDownload, htmlDownload] = await downloadsPromise;
+    assert.match(jsonDownload.suggestedFilename(), /\\.json$/);
     assert.match(htmlDownload.suggestedFilename(), /\\.html$/);
     const jsonPath = await jsonDownload.path();
     assert.ok(jsonPath, "JSON evidence download should produce a file");
