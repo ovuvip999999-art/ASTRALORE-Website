@@ -99,6 +99,7 @@ export async function listBehaviorPassportTestRuns({ accessToken, requestId, fet
   const runs = (Array.isArray(data.workflow_runs) ? data.workflow_runs : []).map(run => ({
     id: Number.isSafeInteger(run.id) ? run.id : null,
     displayTitle: String(run.display_title || run.name || "").slice(0, 240),
+    actor: String(run.actor?.login || "").slice(0, 100),
     status: String(run.status || "unknown"),
     conclusion: run.conclusion ? String(run.conclusion) : null,
     createdAt: run.created_at || null,
