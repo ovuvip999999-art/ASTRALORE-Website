@@ -156,12 +156,12 @@ test("Change Intelligence classifies observed differences and exports heuristic 
 
 
 test("Impact Analysis traces potential downstream modules through the static local dependency graph", () => {
-  assert.match(js, /function buildImpactAnalysis\(project,changes\)/);
+  assert.match(js, /function buildImpactAnalysis\\(project,changes,pair\\)/);
   assert.match(js, /reverse=new Map\(\)/);
   assert.match(js, /maxDepth=8/);
   assert.match(js, /impactAnalysis,unchanged/);
   assert.match(js, /Potential downstream modules/);
-  assert.match(js, /fields not mapped to source paths/);
+  assert.match(js, /source files changed/);
   assert.match(js, /impactHtml/);
   assert.match(css, /bp-impact-analysis/);
   assert.ok(html.includes("behavior-passport-app.js?v=16"));
