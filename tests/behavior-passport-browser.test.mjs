@@ -79,6 +79,32 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.equal(byteAccounting.totalBytes - byteAccounting.decodedTextBytes, 9, "three UTF-8 BOMs reproduce the exact 9-byte discrepancy seen in the earlier report without any source data loss");
     const storedAppBytes = await page.evaluate(async () => { const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")); const project = state.projects.find(item => item.id === state.activeProjectId); const entry = project.source.files.find(file => file.path.endsWith("app.js")); const db = await new Promise((resolve, reject) => { const request = indexedDB.open("behavior-passport-source-v2", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); try { const blob = await new Promise((resolve, reject) => { const request = db.transaction("files", "readonly").objectStore("files").get(entry.storageKey); request.onsuccess = () => resolve(request.result?.blob); request.onerror = () => reject(request.error); }); return Array.from(new Uint8Array(await blob.arrayBuffer())); } finally { db.close(); } });
     assert.deepEqual(Buffer.from(storedAppBytes), await readFile(path.join(fixture, "app.js")), "stored source bytes must be byte-for-byte identical to the original selected file");
+    const blobIntegrity = await page.evaluate(async () => {
+      const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1"));
+      const project = state.projects.find(item => item.id === state.activeProjectId);
+      const entry = project.source.files.find(file => file.path.endsWith("app.js"));
+      const db = await new Promise((resolve, reject) => { const request = indexedDB.open("behavior-passport-source-v2", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      const store = db.transaction("files", "readonly").objectStore("files");
+      const original = await new Promise((resolve, reject) => { const request = store.get(entry.storageKey); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); });
+      const write = value => new Promise((resolve, reject) => { const tx = db.transaction("files", "readwrite"); tx.objectStore("files").put(value); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+      const remove = key => new Promise((resolve, reject) => { const tx = db.transaction("files", "readwrite"); tx.objectStore("files").delete(key); tx.oncomplete = resolve; tx.onerror = () => reject(tx.error); });
+      await write({ key:entry.storageKey, blob:new Blob(["corrupt-size"]) });
+      let sizeMismatch = "";
+      try { await window.BehaviorPassportGetExecutionFiles(); } catch (error) { sizeMismatch = error.message; }
+      await write(original);
+      await remove(entry.storageKey);
+      let missingBlob = "";
+      try { await window.BehaviorPassportGetExecutionFiles(); } catch (error) { missingBlob = error.message; }
+      await write(original);
+      db.close();
+      return { sizeMismatch, missingBlob };
+    });
+    assert.match(blobIntegrity.sizeMismatch, /Source size mismatch/);
+    assert.match(blobIntegrity.missingBlob, /local source file is missing/);
+    await page.reload({ waitUntil:"domcontentloaded" });
+    await page.locator("#projectView").waitFor({ state:"visible" });
+    const restoredSource = await page.evaluate(() => window.BehaviorPassportGetExecutionFiles());
+    assert.equal(restoredSource.totalBytes, byteAccounting.totalBytes, "original IndexedDB source files must remain available after a browser reload");
     await page.waitForFunction(() => /files scanned/.test(document.querySelector("#localPreflightStatus")?.textContent || ""));
     assert.match(await page.locator("#localPreflightStatus").textContent(), /files scanned/);
     const preflightByteCount = await page.evaluate(() => { const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")); const project = state.projects.find(item => item.id === state.activeProjectId); return project.localPreflight.inspectedBytes; });
@@ -144,6 +170,15 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
     await page.locator("#runComparison").click();
     await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("exact capture pair was already compared"));
+    await page.reload({ waitUntil:"domcontentloaded" });
+    await page.locator("#projectView").waitFor({ state:"visible" });
+    await page.locator('[data-panel="reports"]').click();
+    await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
+    assert.match(await page.locator("#historyList").textContent(), /Baseline capture/);
+    assert.match(await page.locator("#historyList").textContent(), /Candidate capture/);
+    await page.locator("#historyList [data-history]").first().click();
+    await page.locator("#panel-compare").waitFor({ state:"visible" });
+    assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
     await page.locator('[data-panel="reports"]').click();
     await page.locator("#historyList [data-history]").first().click();
     await page.locator("#panel-compare").waitFor({ state:"visible" });
