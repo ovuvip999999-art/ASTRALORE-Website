@@ -211,6 +211,10 @@ test("Impact Analysis compares per-file SHA-256 manifests and maps downstream mo
   assert.match(js, /Potential downstream modules/);
   assert.match(js, /Source file changes/);
   assert.match(js, /needs-recapture/);
+  assert.match(js, /status:changedFiles\.length\?"changes-detected":"unchanged"/);
+  assert.match(js, /if\(!intel\)return/);
+  assert.match(js, /dependencyMappingAvailable:false/);
+  assert.match(js, /Dependency mapping unavailable/);
   assert.match(js, /dependency links considered/);
   assert.ok(html.includes("behavior-passport-app.js?v=20"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
