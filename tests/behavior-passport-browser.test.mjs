@@ -183,16 +183,16 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     const projectsAfterInvalidImport = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
     assert.equal(projectsAfterInvalidImport, projectsBeforeInvalidImport, "invalid evidence must not create a project");
 
-    const storageFailureState = await page.evaluate(() => {
-      const originalSetItem = Storage.prototype.setItem;
+    const projectCountBeforeStorageFailure = await page.evaluate(() => {
+      window.__bpOriginalStorageSetItem = Storage.prototype.setItem;
       Storage.prototype.setItem = function(){ throw new DOMException("quota exceeded", "QuotaExceededError"); };
-      return { originalSetItem: originalSetItem.toString(), projectCount: JSON.parse(originalSetItem.call(localStorage, "__bp_test_snapshot__", localStorage.getItem("behavior-passport-workspace-v1")) || "null").projects.length };
+      return JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length;
     });
     await page.locator("#evidenceImportInput").setInputFiles(jsonPath);
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("could not be saved"));
-    await page.evaluate(() => { Storage.prototype.setItem = Storage.prototype.__bpOriginalSetItem || Storage.prototype.setItem; });
+    await page.evaluate(() => { Storage.prototype.setItem = window.__bpOriginalStorageSetItem; delete window.__bpOriginalStorageSetItem; });
     const projectsAfterStorageFailure = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
-    assert.equal(projectsAfterStorageFailure, storageFailureState.projectCount, "evidence import must roll back when browser storage is full");
+    assert.equal(projectsAfterStorageFailure, projectCountBeforeStorageFailure, "evidence import must roll back when browser storage is full");
 
     await page.locator("#newProjectShortcut").click();
     await page.locator("#projectName").fill("GitHub import fixture");
