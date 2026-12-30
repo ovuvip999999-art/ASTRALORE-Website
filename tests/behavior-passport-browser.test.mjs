@@ -170,6 +170,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await rollbackPage.locator("#baselineScenario").fill("storage-check");
     await rollbackPage.locator("#baselineOutput").fill(JSON.stringify({ status:"ok" }));
     await rollbackPage.locator("#saveBaseline").click();
+    await rollbackPage.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
     await rollbackPage.locator("#candidateVersion").fill("1.1.0");
     await rollbackPage.locator("#candidateScenario").fill("storage-check");
     await rollbackPage.locator("#candidateOutput").fill(JSON.stringify({ status:"ready" }));
