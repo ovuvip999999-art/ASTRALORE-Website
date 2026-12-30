@@ -66,6 +66,7 @@ async function findFiles(dir = root, found = []) {
 const pkg = await json("package.json");
 const lock = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].find(has);
 const packageManager = lock === "pnpm-lock.yaml" ? "pnpm" : lock === "yarn.lock" ? "yarn" : "npm";
+const allFiles = await findFiles();
 let runnable = 0;
 
 if (pkg) {
@@ -76,35 +77,68 @@ if (pkg) {
   const installCommand = packageManager === "npm" ? "npm" : "corepack";
   const dependenciesReady = run("Dependency installation", installCommand, installArgs);
   if (!dependenciesReady) record("Dependency readiness", "skipped", "Project scripts were not run because dependency installation failed.");
-  const scriptsToRun = [
-    ["Tests", "test"],
-    ["Build", "build"],
-    ["Type checking", "typecheck"],
-    ["Lint", "lint"],
-    ["Browser / end-to-end tests", "test:e2e"]
-  ];
-  let hasTestScript = false;
-  for (const [label, key] of scriptsToRun) {
-    if (typeof scripts[key] !== "string" || !scripts[key].trim()) continue;
-    if (key === "test") hasTestScript = true;
+
+  const scriptEntries = Object.entries(scripts)
+    .filter(([key, value]) => typeof value === "string" && value.trim() &&
+      /^(?:test(?::[a-z0-9._:-]+)?|build(?::[a-z0-9._:-]+)?|lint(?::[a-z0-9._:-]+)?|typecheck|type-check|check|validate|security(?::[a-z0-9._:-]+)?|audit|a11y|accessibility|format:check)$/i.test(key) &&
+      !/(?:watch|dev|serve|storybook|fix|write)/i.test(key))
+    .sort(([a], [b]) => {
+      const rank = key => /^test(?::(?:e2e|browser))?$/i.test(key) ? 0 : /^test/i.test(key) ? 1 :
+        /e2e|browser/i.test(key) ? 2 : /^build/i.test(key) ? 3 : /^type-?check$/i.test(key) ? 4 :
+        /^lint/i.test(key) ? 5 : 6;
+      return rank(a) - rank(b) || a.localeCompare(b);
+    });
+  const hasTestScript = scriptEntries.some(([key]) => /^test(?:[:_-]|$)/i.test(key));
+  const browserScripts = scriptEntries.filter(([key]) => /e2e|browser/i.test(key));
+  const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}), ...(pkg.optionalDependencies || {}) };
+  let browserReady = true;
+  if (dependenciesReady && browserScripts.length && (deps.playwright || deps["@playwright/test"] || allFiles.some(f => /playwright\.config\./i.test(f)))) {
+    browserReady = run("Install Playwright Chromium", "npx", ["playwright", "install", "--with-deps", "chromium"], { timeoutMs: 10 * 60 * 1000 });
+  }
+  if (dependenciesReady && browserScripts.length && deps.cypress) {
+    browserReady = run("Verify Cypress browser runtime", "npx", ["cypress", "verify"]) && browserReady;
+  }
+  for (const [key] of scriptEntries) {
     runnable++;
-    if (!dependenciesReady) { record(label, "skipped", "Skipped because dependencies could not be installed."); continue; }
+    const label = /e2e|browser/i.test(key) ? "Browser / end-to-end checks (" + key + ")" :
+      /^test/i.test(key) ? "Project tests (" + key + ")" :
+      /^build/i.test(key) ? "Build (" + key + ")" :
+      /^lint/i.test(key) ? "Lint (" + key + ")" :
+      /^security|audit/i.test(key) ? "Security check (" + key + ")" : "Quality check (" + key + ")";
+    if (!dependenciesReady) { record(label, "skipped", "Skipped because dependency installation failed."); continue; }
+    if (/e2e|browser/i.test(key) && !browserReady) { record(label, "skipped", "Skipped because the configured browser runtime could not be installed or verified."); continue; }
     const command = packageManager === "npm" ? "npm" : "corepack";
     const args = packageManager === "npm" ? ["run", key] : [packageManager, "run", key];
     run(label, command, args);
   }
   if (!hasTestScript && dependenciesReady) {
-    const files = await findFiles();
-  const nodeTests = files.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
+    const nodeTests = allFiles.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
     if (nodeTests.length) {
       runnable++;
       run("Discovered Node.js test files", "node", ["--test", "--test-reporter=spec", ...nodeTests.slice(0, 500)]);
     }
   }
+  if (packageManager === "npm" && has("package-lock.json")) {
+    const startAudit = Date.now();
+    const audit = spawnSync("npm", ["audit", "--json"], {
+      cwd: root, encoding: "utf8", timeout: 5 * 60 * 1000,
+      env: { ...process.env, CI: "true", FORCE_COLOR: "0" }, maxBuffer: 8 * 1024 * 1024, shell: false
+    });
+    const auditOutput = [audit.stdout, audit.stderr].filter(Boolean).join("\n");
+    let auditData = {};
+    try { auditData = JSON.parse(audit.stdout || "{}"); } catch {}
+    const vulnerabilities = auditData.metadata?.vulnerabilities || {};
+    const highCritical = (vulnerabilities.high || 0) + (vulnerabilities.critical || 0);
+    const moderateLow = (vulnerabilities.moderate || 0) + (vulnerabilities.low || 0);
+    const auditStatus = audit.error ? (audit.error.code === "ETIMEDOUT" ? "timed_out" : "failed") :
+      highCritical ? "failed" : moderateLow ? "review" : audit.status === 0 ? "passed" : "failed";
+    record("npm dependency vulnerability audit", auditStatus,
+      JSON.stringify({ vulnerabilities, advisories: Array.isArray(auditData.vulnerabilities) ? auditData.vulnerabilities.length : undefined, output: auditOutput.slice(-12000) }),
+      Date.now() - startAudit);
+  }
 } else {
   record("JavaScript project discovery", "skipped", "No package.json was found.");
-  const files = await findFiles();
-  const nodeTests = files.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
+  const nodeTests = allFiles.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
   if (nodeTests.length) {
     runnable++;
     run("Discovered Node.js test files", "node", ["--test", "--test-reporter=spec", ...nodeTests.slice(0, 500)]);
@@ -114,15 +148,20 @@ if (pkg) {
 if (has("go.mod")) { runnable++; run("Go tests", "go", ["test", "./..."]); }
 if (has("Cargo.toml")) { runnable++; run("Rust tests", "cargo", ["test"]); }
 if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg")) {
+  const requirements = allFiles.find(f => f === "requirements.txt" || f.endsWith("/requirements.txt"));
+  const installed = run("Python test dependencies", "python", requirements ? ["-m", "pip", "install", "-r", requirements] : ["-m", "pip", "install", "pytest"]);
   runnable++;
-  run("Python tests", "python", ["-m", "pytest", "-q"]);
+  if (installed) run("Python tests", "python", ["-m", "pytest", "-q"]);
+  else record("Python tests", "skipped", "Skipped because Python test dependencies could not be installed.");
 }
 if (has("pom.xml") && has("mvnw")) { runnable++; run("Maven tests", "./mvnw", ["test"]); }
 if (has("build.gradle") || has("build.gradle.kts")) {
   if (has("gradlew")) { runnable++; run("Gradle tests", "./gradlew", ["test"]); }
   else record("Gradle tests", "skipped", "Gradle build detected but no Gradle wrapper is present; no global Gradle version was assumed.");
 }
-if (runnable === 0) record("Test discovery", "skipped", "No supported runnable test/build scripts or recognised Go, Rust, Python, Maven, or Gradle test project were found. This is not a pass.");
+const dotnetProject = allFiles.find(f => /\.sln$|\.csproj$/i.test(f));
+if (dotnetProject) { runnable++; run(".NET tests", "dotnet", ["test", dotnetProject, "--nologo"]); }
+if (runnable === 0) record("Test discovery", "skipped", "No supported runnable test/build scripts or recognised Go, Rust, Python, Maven, Gradle or .NET test project were found. This is not a pass.");
 
 const report = {
   schema: "behavior-passport-test-report/v1",
@@ -143,6 +182,7 @@ const report = {
   counts: {
     passed: results.filter(x => x.status === "passed").length,
     failed: results.filter(x => x.status === "failed").length,
+    review: results.filter(x => x.status === "review").length,
     timedOut: results.filter(x => x.status === "timed_out").length,
     skipped: results.filter(x => x.status === "skipped").length,
     testCases: {
@@ -167,6 +207,7 @@ const markdown = [
   "",
   `- Passed: ${report.counts.passed}`,
   `- Failed: ${report.counts.failed}`,
+  `- Needs review: ${report.counts.review}`,
   `- Timed out: ${report.counts.timedOut}`,
   `- Skipped: ${report.counts.skipped}`,
   `- Test cases: ${report.counts.testCases.total} total · ${report.counts.testCases.passed} passed · ${report.counts.testCases.failed} failed · ${report.counts.testCases.skipped} skipped`,
