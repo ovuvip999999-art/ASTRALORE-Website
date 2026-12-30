@@ -125,7 +125,7 @@
     }
     connectButton.disabled = true;
     try {
-      const payload = await api("/connections/github/start", { method: "POST" });
+      const payload = await api("/connections/github/start?return_to=workspace", { method: "POST" });
       if (!payload.authorizationUrl || !/^https:\/\/github\.com\//.test(payload.authorizationUrl)) throw new Error("ASTRA did not return a valid GitHub authorisation link.");
       window.location.assign(payload.authorizationUrl);
     } catch (error) {
