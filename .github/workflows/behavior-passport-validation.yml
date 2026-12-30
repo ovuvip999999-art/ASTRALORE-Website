@@ -20,6 +20,12 @@ on:
       - "behavior-passport-app.js"
       - "behavior-passport-app.css"
       - "tests/behavior-passport-workspace.test.mjs"
+      - "tests/behavior-passport-browser.test.mjs"
+      - "tests/behavior-passport-local-audit.test.mjs"
+      - "tests/behavior-passport-test-agent.test.mjs"
+      - "behavior-passport-local-audit.mjs"
+      - "behavior-passport-github.js"
+      - "backend/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
