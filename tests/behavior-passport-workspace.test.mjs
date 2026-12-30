@@ -220,7 +220,7 @@ test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch"
   }
   assert.match(html, /astra-config\.js/);
   assert.match(html, /@supabase\/supabase-js/);
-  assert.match(html, /behavior-passport-github\.js\?v=1/);
+  assert.match(html, /behavior-passport-github\.js\?v=2/);
   assert.match(html, /ephemeral GitHub-hosted runner/);
   assert.match(html, /no repository secrets/);
   assert.match(html, /public GitHub Actions run for seven days/);
