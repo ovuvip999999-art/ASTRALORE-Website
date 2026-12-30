@@ -1,6 +1,7 @@
-import { analyzeBehaviorPassportLocalSource, formatBehaviorPassportLocalPreflightMarkdown } from "./behavior-passport-local-audit.mjs";
 (() => {
 "use strict";
+let localAuditModulePromise=null;
+function loadLocalAuditModule(){if(!localAuditModulePromise)localAuditModulePromise=import("./behavior-passport-local-audit.mjs");return localAuditModulePromise;}
 const KEY="behavior-passport-workspace-v1";
 const MAX_FILES=10000, MAX_TOTAL=10*1024*1024*1024, MAX_FILE=64*1024*1024, DB_NAME="behavior-passport-source-v2", DB_STORE="files", ALLOWED=/\.(?:js|mjs|cjs|ts|tsx|jsx|json|html|css|md|txt|ya?ml)$/i, ALLOWED_NAMES=/^(?:README|LICENSE|NOTICE|CHANGELOG|CONTRIBUTING|Dockerfile|Makefile|Procfile)$/i;
 const isSupportedPath=path=>{const name=path.split("/").pop()||"";return ALLOWED.test(name)||ALLOWED_NAMES.test(name)};
@@ -177,7 +178,8 @@ async function runLocalPreflight({silent=false}={}){
  if(status)status.textContent="Inspecting source locally. No code is being executed or uploaded.";
  try{
   const source=await window.BehaviorPassportGetExecutionFiles();
-  const report=analyzeBehaviorPassportLocalSource(source);
+  const audit=await loadLocalAuditModule();
+  const report=audit.analyzeBehaviorPassportLocalSource(source);
   p.localPreflight=report;
   if(!persist())throw new Error("Could not save the local preflight report in this browser.");
   renderLocalPreflight(p);
@@ -482,7 +484,7 @@ document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const localExport=e.target.closest("[data-local-preflight-export]");if(localExport){const report=active()?.localPreflight;if(report){const kind=localExport.dataset.localPreflightExport;const content=kind==="json"?JSON.stringify(report,null,2):formatBehaviorPassportLocalPreflightMarkdown(report);download("behavior-passport-local-preflight."+(kind==="json"?"json":"md"),content,kind==="json"?"application/json":"text/markdown");}return}const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f&&!f.storageKey){toast("This evidence archive includes the file path and size, not the original file contents.");return}if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
+ const localExport=e.target.closest("[data-local-preflight-export]");if(localExport){const report=active()?.localPreflight;if(report){const kind=localExport.dataset.localPreflightExport;const content=kind==="json"?JSON.stringify(report,null,2):null;if(content!==null)download("behavior-passport-local-preflight.json",content,"application/json");else loadLocalAuditModule().then(audit=>download("behavior-passport-local-preflight.md",audit.formatBehaviorPassportLocalPreflightMarkdown(report),"text/markdown")).catch(()=>toast("Markdown export is unavailable."));}return}const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f&&!f.storageKey){toast("This evidence archive includes the file path and size, not the original file contents.");return}if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
