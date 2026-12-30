@@ -149,7 +149,7 @@ const markdown = [
   `- Timed out: ${report.counts.timedOut}`,
   `- Skipped: ${report.counts.skipped}`,
   "",
-  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", `**Automatic triage:** ${x.diagnosis}`, "", x.detail ? ```text\n${x.detail.slice(-5000)}\n``` : "No output.", ""]),
+  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", `**Automatic triage:** ${x.diagnosis}`, "", x.detail ? " ```text\n" + x.detail.slice(-5000) + "\n```" : "No output.", ""]),
   "## Safety and coverage",
   "",
   "Project test/build commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets.",
