@@ -163,6 +163,7 @@
     runButton.disabled = true;
     runButton.textContent = "Starting test run…";
     const requestId = crypto.randomUUID();
+    let dispatchedSuccessfully = false;
     sessionStorage.setItem(ACTIVE_RUN_KEY, requestId);
     const label = project.repositoryFullName + " @ " + project.ref;
     try {
@@ -170,6 +171,7 @@
         method: "POST",
         body: { repository: project.repositoryFullName, ref: project.ref, requestId }
       });
+      dispatchedSuccessfully = true;
       say("Test run queued for " + label + ". ASTRA is waiting for GitHub Actions…", "pending");
       let matched = null;
       for (let attempt = 0; attempt < 36; attempt++) {
@@ -191,6 +193,7 @@
       if (matched?.htmlUrl) say((matched.conclusion ? "Testing finished · " + matched.conclusion : "Test run active") + " · " + label + " · open the run below for the full report.", matched.conclusion === "success" ? "success" : "pending");
       void dispatch;
     } catch (error) {
+      if (!dispatchedSuccessfully) sessionStorage.removeItem(ACTIVE_RUN_KEY);
       say(error.message || "Automated testing could not start.", "error");
     } finally {
       busy = false;
