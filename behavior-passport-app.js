@@ -350,17 +350,25 @@ function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.pat
 function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
 function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
- if(!files.length||!intel)return{status:"unavailable",reason:"Import source and run Source Intelligence to build a local module map.",changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
- const known=new Set(files.map(f=>f.path)),baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest,baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path,candidateRoot),f.path])),reverse=new Map();
- for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
- if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-aware comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after this update, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:(intel.localLinks||[]).length,needsRecapture:true};
+ if(!files.length)return{status:"unavailable",reason:"Import a source folder or repository and capture both versions to compare source files.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:0};
+ const baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest;
+ if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-file comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after importing the source, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:0,needsRecapture:true};
+ const baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),known=new Set(files.map(f=>f.path)),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path,candidateRoot),f.path]));
  const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path,baseRoot),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path,candidateRoot),x]));
  const changedFiles=[],unmapped=[];
- for(const key of new Set([...before.keys(),...after.keys()])){const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;const actualPath=byRelative.get(key)||b?.path||a?.path;const status=!a?"Added":!b?"Removed":"Modified";changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});if(!known.has(actualPath))unmapped.push(actualPath)}
+ for(const key of new Set([...before.keys(),...after.keys()])){
+  const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;
+  const actualPath=byRelative.get(key)||b?.path||a?.path,status=!a?"Added":!b?"Removed":"Modified";
+  changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});
+  if(!known.has(actualPath))unmapped.push(actualPath);
+ }
+ if(!intel)return{status:changedFiles.length?"changes-detected":"unchanged",reason:changedFiles.length?"Source changes were detected from per-file SHA-256 manifests. Run Source Intelligence to map potential downstream modules; dependency tracing is not available yet.":"No per-file source changes were detected. Run Source Intelligence if you also want downstream dependency mapping.",changedFiles,affectedModules:[],unmappedChanges:unmapped,linksConsidered:0,dependencyMappingAvailable:false};
+ const reverse=new Map();
+ for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
  const affected=new Map(),maxDepth=8;
  for(const changed of changedFiles){if(!known.has(changed.path))continue;const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path,changeStatus:changed.status});queue.push({path:parent,depth:current.depth+1})}}}
  const affectedModules=[...affected.values()].sort((a,b)=>a.depth-b.depth||a.path.localeCompare(b.path));
- return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from per-file SHA-256 hashes; potential downstream dependents were traced through the static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
+ return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from per-file SHA-256 hashes; potential downstream dependents were traced through the static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth,dependencyMappingAvailable:true};
 }
 function compare(){
  const p=active();if(!p)return;
