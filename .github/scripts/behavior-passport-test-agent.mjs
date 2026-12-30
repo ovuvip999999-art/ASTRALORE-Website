@@ -69,6 +69,7 @@ const lock = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].find(has);
 const packageManager = lock === "pnpm-lock.yaml" ? "pnpm" : lock === "yarn.lock" ? "yarn" : "npm";
 const allFiles = await findFiles();
 let runnable = 0;
+let testsDetected = false;
 
 if (pkg) {
   const scripts = pkg.scripts || {};
@@ -90,6 +91,7 @@ if (pkg) {
       return rank(a) - rank(b) || a.localeCompare(b);
     });
   const hasTestScript = scriptEntries.some(([key]) => /^test(?:[:_-]|$)/i.test(key));
+  testsDetected = hasTestScript;
   const hasPlaywrightConfig = allFiles.some(f => /playwright\.config\./i.test(f));
   const browserScripts = scriptEntries.filter(([key]) => /e2e|browser/i.test(key) || (hasPlaywrightConfig && /^test/i.test(key)));
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}), ...(pkg.optionalDependencies || {}) };
@@ -116,6 +118,7 @@ if (pkg) {
   if (!hasTestScript && dependenciesReady) {
     const nodeTests = allFiles.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
     if (nodeTests.length) {
+      testsDetected = true;
       runnable++;
       run("Discovered Node.js test files", "node", ["--test", "--test-reporter=spec", ...nodeTests.slice(0, 500)]);
     }
@@ -147,23 +150,24 @@ if (pkg) {
   }
 }
 
-if (has("go.mod")) { runnable++; run("Go tests", "go", ["test", "./..."]); }
-if (has("Cargo.toml")) { runnable++; run("Rust tests", "cargo", ["test"]); }
-if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg")) {
+if (has("go.mod")) { testsDetected = true; runnable++; run("Go tests", "go", ["test", "./..."]); }
+if (has("Cargo.toml")) { testsDetected = true; runnable++; run("Rust tests", "cargo", ["test"]); }
+if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg") || has("requirements.txt")) {
+  testsDetected = true;
   const requirements = allFiles.find(f => f === "requirements.txt" || f.endsWith("/requirements.txt"));
   const installed = run("Python test dependencies", "python", requirements ? ["-m", "pip", "install", "-r", requirements] : ["-m", "pip", "install", "pytest"]);
   runnable++;
   if (installed) run("Python tests", "python", ["-m", "pytest", "-q"]);
   else record("Python tests", "skipped", "Skipped because Python test dependencies could not be installed.");
 }
-if (has("pom.xml") && has("mvnw")) { runnable++; run("Maven tests", "./mvnw", ["test"]); }
+if (has("pom.xml") && has("mvnw")) { testsDetected = true; runnable++; run("Maven tests", "./mvnw", ["test"]); }
 if (has("build.gradle") || has("build.gradle.kts")) {
-  if (has("gradlew")) { runnable++; run("Gradle tests", "./gradlew", ["test"]); }
+  if (has("gradlew")) { testsDetected = true; runnable++; run("Gradle tests", "./gradlew", ["test"]); }
   else record("Gradle tests", "skipped", "Gradle build detected but no Gradle wrapper is present; no global Gradle version was assumed.");
 }
 const dotnetProject = allFiles.find(f => /\.sln$|\.csproj$/i.test(f));
-if (dotnetProject) { runnable++; run(".NET tests", "dotnet", ["test", dotnetProject, "--nologo"]); }
-if (runnable === 0) record("Test discovery", "skipped", "No supported runnable test/build scripts or recognised Go, Rust, Python, Maven, Gradle or .NET test project were found. This is not a pass.");
+if (dotnetProject) { testsDetected = true; runnable++; run(".NET tests", "dotnet", ["test", dotnetProject, "--nologo"]); }
+if (!testsDetected) record("Test discovery", "skipped", "No runnable test suite was detected. Build/lint checks may still run, but this project has no recognised automated test command. This is not a pass.");
 
 const report = {
   schema: "behavior-passport-test-report/v1",
