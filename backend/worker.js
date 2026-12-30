@@ -55,6 +55,7 @@ import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuild
 import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
+import { dispatchBehaviorPassportTests, listBehaviorPassportTestRuns } from "./behavior-passport-test-agent.mjs";
 import { classifyAstraIntent, hasAstraAgentActionTarget } from "./intent-router.mjs";
 import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
@@ -1299,6 +1300,66 @@ export default {
       const result = await connections.run(genericConnectionRoute[1], operation, { request, env, origin });
       if (result.ok) return result.response;
       return json({ error: result.error }, result.status, origin);
+    }
+
+    if (requestUrl.pathname === "/agent/behavior-passport/tests/dispatch") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to run automated tests." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "Testing request must be valid JSON." }, 400, origin); }
+      try {
+        const accessToken = await getGitHubAccessToken(env, user.id, "workflow");
+        const result = await dispatchBehaviorPassportTests({
+          accessToken,
+          repositoryFullName: input?.repository,
+          ref: input?.ref,
+          requestId: input?.requestId
+        });
+        return json(result, 202, origin);
+      } catch (error) {
+        const code = String(error?.code || "TEST_DISPATCH_FAILED");
+        const status = code === "TEST_REQUEST_INVALID" || code === "TEST_WORKFLOW_REF_INVALID" ? 400 :
+          code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" || code === "TEST_WORKFLOW_NOT_PUBLISHED" ? 409 :
+          code === "GITHUB_SCOPE_MISSING" || code === "TEST_PUBLIC_REPOSITORY_REQUIRED" || code === "TEST_DISPATCH_FORBIDDEN" ? 403 :
+          code === "TARGET_BRANCH_NOT_FOUND" ? 404 : 502;
+        const message = code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub to ASTRA before running hosted tests." :
+          code === "GITHUB_RECONNECT_REQUIRED" ? "Your GitHub connection needs to be renewed." :
+          code === "GITHUB_SCOPE_MISSING" ? "Reconnect GitHub and grant the workflow permission." :
+          code === "TEST_PUBLIC_REPOSITORY_REQUIRED" ? "The hosted runner currently supports public GitHub repositories only." :
+          code === "TEST_WORKFLOW_NOT_PUBLISHED" ? "The automated test workflow is not yet available on ASTRA's default branch." :
+          code === "TEST_REQUEST_INVALID" ? "The repository, branch or request identifier is invalid." :
+          code === "TEST_DISPATCH_FORBIDDEN" ? "GitHub denied permission to start the workflow." :
+          "ASTRA could not start the automated test run. Check the GitHub connection and repository access.";
+        console.warn("Behavior Passport test dispatch failed", code);
+        return json({ error: message, code }, status, origin);
+      }
+    }
+
+    if (requestUrl.pathname === "/agent/behavior-passport/tests/runs") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view automated test runs." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      try {
+        const accessToken = await getGitHubAccessToken(env, user.id, "workflow");
+        const requestId = requestUrl.searchParams.get("request_id") || undefined;
+        const result = await listBehaviorPassportTestRuns({ accessToken, requestId });
+        return json(result, 200, origin);
+      } catch (error) {
+        const code = String(error?.code || "TEST_RUN_LOOKUP_FAILED");
+        const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
+          code === "GITHUB_SCOPE_MISSING" ? 403 : code === "TEST_REQUEST_INVALID" ? 400 : 502;
+        console.warn("Behavior Passport test run lookup failed", code);
+        return json({ error: "ASTRA could not load the automated test status.", code }, status, origin);
+      }
     }
 
     if (requestUrl.pathname === "/oauth/google/start") {
