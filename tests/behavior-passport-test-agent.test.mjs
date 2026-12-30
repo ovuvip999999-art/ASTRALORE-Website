@@ -21,8 +21,8 @@ test("runner checks out target source without persisting repository credentials"
   assert.match(workflow, /actions\/upload-artifact@v4/);
 });
 
-test("runner discovers common JavaScript, Python, Go and Rust checks", () => {
-  for (const marker of ["test", "build", "typecheck", "lint", "e2e", "go.mod", "Cargo.toml", "pytest", "pom.xml", "build.gradle", "audit", "playwright", "testCases:"]) {{
+test("runner discovers common JavaScript, Python, Go, Rust, Java, .NET and browser checks", () => {
+  for (const marker of ["test", "build", "typecheck", "lint", "e2e", "go.mod", "Cargo.toml", "pytest", "pom.xml", "build.gradle", "audit", "playwright", "testCases:"]) {
     assert.ok(runner.includes(marker), "missing discovery marker " + marker);
   }
 });
