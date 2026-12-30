@@ -137,11 +137,15 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#githubImportButton").click();
     await page.waitForFunction(() => (document.querySelector("#sourceSummary")?.textContent || "").includes("GitHub · demo-owner/demo-repo · main"));
     assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 1 files/);
+    await page.locator("#clearSource").click();
+    assert.match(await page.locator("#sourceSummary").textContent(), /No source has been connected yet/);
+    await page.once("dialog", dialog => dialog.accept("Renamed GitHub fixture"));
+    await page.locator("#renameProject").click();
 
     await page.reload({ waitUntil:"domcontentloaded" });
     await page.locator("#projectView").waitFor({ state:"visible" });
     const restoredImportedHeading = await page.locator("#activeProjectName").textContent();
-    assert.match(restoredImportedHeading, /GitHub import fixture/);
+    assert.match(restoredImportedHeading, /Renamed GitHub fixture/);
     await page.once("dialog", dialog => dialog.accept());
     await page.locator("#deleteProject").click();
     const fallbackProjectHeading = await page.locator("#activeProjectName").textContent();
