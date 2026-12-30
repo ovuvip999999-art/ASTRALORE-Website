@@ -155,7 +155,7 @@ async function migrateLegacySources(){
 }
 
 function normalizeSourcePath(path){
- const parts=[];for(const part of path.replace(/\\\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
+ const parts=[];for(const part of path.replace(/\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
 }
 async function analyzeSource(){
  const p=active();if(!p?.source?.files?.length){toast("Import source files before running Source Intelligence.");return}
@@ -237,7 +237,7 @@ async function sourceSnapshot(p){
  }
  let sha256=null;
  try{const payload=JSON.stringify({algorithm:"sha256-per-file-manifest-v2",files:manifest});const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(payload));sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("")}catch{}
- return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",capturedAt:stamp()};
+ return {label:source.label,fileCount:manifest.length,totalBytes:source.totalBytes||0,sha256,algorithm:"sha256-per-file-manifest-v2",fileManifest:manifest,capturedAt:stamp()};
 }
 async function capture(kind){
  const p=active();if(!p)return;
@@ -305,17 +305,21 @@ function classifyBehaviorChange(change){
  const rationale=high?'Touches an identity, security, payment, or privileged-operation field; review before release.':medium?'Touches an integration, data, or runtime-related field; check compatibility and downstream consumers.':'General observed behaviour change; confirm it matches the intended release.';
  return {...change,changeType,category,attention,rationale};
 }
-function buildImpactAnalysis(project,changes){
+function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.path||"").replace(/\\/g,"/").split("/")[0]));return roots.size===1&&[...(files||[])].some(x=>String(x.path||"").includes("/"))?[...roots][0]:""}
+function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
+function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
- if(!files.length||!intel)return{status:'unavailable',reason:'Import source and run Source Intelligence to build a local module map.',changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
- const known=new Set(files.map(f=>f.path)),reverse=new Map();
+ if(!files.length||!intel)return{status:"unavailable",reason:"Import source and run Source Intelligence to build a local module map.",changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
+ const known=new Set(files.map(f=>f.path)),baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest,baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path,candidateRoot),f.path])),reverse=new Map();
  for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
- const matched=[],unmapped=[];
- for(const change of changes){const key=String(change.path||'').replace(/\\\\/g,'/').replace(/^\.\//,'');if(known.has(key))matched.push({path:key,field:change.path});else unmapped.push(change.path)}
+ if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-aware comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after this update, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:(intel.localLinks||[]).length,needsRecapture:true};
+ const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path,baseRoot),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path,candidateRoot),x]));
+ const changedFiles=[],unmapped=[];
+ for(const key of new Set([...before.keys(),...after.keys()])){const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;const actualPath=byRelative.get(key)||b?.path||a?.path;const status=!a?"Added":!b?"Removed":"Modified";changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});if(!known.has(actualPath))unmapped.push(actualPath)}
  const affected=new Map(),maxDepth=8;
- for(const changed of matched){const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path});queue.push({path:parent,depth:current.depth+1})}}}
+ for(const changed of changedFiles){if(!known.has(changed.path))continue;const queue=[{path:changed.path,depth:0}],seen=new Set([changed.path]);while(queue.length){const current=queue.shift();if(current.depth>=maxDepth)continue;for(const parent of reverse.get(current.path)||[]){if(seen.has(parent))continue;seen.add(parent);const prior=affected.get(parent);if(!prior||current.depth+1<prior.depth)affected.set(parent,{path:parent,depth:current.depth+1,dependsOn:current.path,changeStatus:changed.status});queue.push({path:parent,depth:current.depth+1})}}}
  const affectedModules=[...affected.values()].sort((a,b)=>a.depth-b.depth||a.path.localeCompare(b.path));
- return{status:matched.length?'mapped':((intel.localLinks||[]).length?'unmapped':'no-links'),reason:matched.length?'Potential downstream dependents were traced through the static local import graph.':(unmapped.length?'Changed observation fields did not exactly match imported source paths.':'No resolvable local module links are available.'),changedFiles:matched,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
+ return{status:changedFiles.length?"mapped":"unchanged",reason:changedFiles.length?"Added, removed and modified source files were identified from per-file SHA-256 hashes; potential downstream dependents were traced through the static import graph.":"No per-file source changes were detected between these captures.",changedFiles,affectedModules,unmappedChanges:unmapped,linksConsidered:(intel.localLinks||[]).length,maxDepth};
 }
 function compare(){
  const p=active();if(!p)return;
@@ -327,7 +331,7 @@ function compare(){
  const a=flatten(canonical(pair.baseline.output)),b=flatten(canonical(pair.candidate.output)),keys=[...new Set([...Object.keys(a),...Object.keys(b)])].sort();
  const changes=keys.filter(k=>JSON.stringify(a[k])!==JSON.stringify(b[k])).map(path=>classifyBehaviorChange({path,before:Object.prototype.hasOwnProperty.call(a,path)?a[path]:"<missing>",after:Object.prototype.hasOwnProperty.call(b,path)?b[path]:"<missing>"}));
  const changeCounts={high:changes.filter(x=>x.attention==="High attention").length,review:changes.filter(x=>x.attention==="Review").length,routine:changes.filter(x=>x.attention==="Routine").length};
- const impactAnalysis=buildImpactAnalysis(p,changes);
+ const impactAnalysis=buildImpactAnalysis(p,changes,pair);
  const result={id:uid(),baselineObservationId:pair.baseline.id,candidateObservationId:pair.candidate.id,scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes,changeCounts,impactAnalysis,unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,baselineSourceSnapshot:pair.baseline.sourceSnapshot||null,candidateSourceSnapshot:pair.candidate.sourceSnapshot||null,sourceFingerprintChanged:!!(pair.baseline.sourceSnapshot?.sha256&&pair.candidate.sourceSnapshot?.sha256&&pair.baseline.sourceSnapshot.sha256!==pair.candidate.sourceSnapshot.sha256),disclaimer:"Change Intelligence classifies differences in user-supplied JSON observations using field-name heuristics. It does not inspect runtime impact or prove a defect."};
  latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});if(p.history.length>100)p.history.length=100;persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
 }
@@ -338,11 +342,11 @@ function snapshotMarkup(label,s){
 function renderComparison(r){
  const box=$("comparisonResult");
  const changes=(r.changes||[]).map(classifyBehaviorChange),counts=r.changeCounts||{high:changes.filter(x=>x.attention==="High attention").length,review:changes.filter(x=>x.attention==="Review").length,routine:changes.filter(x=>x.attention==="Routine").length};
- const rows=changes.length?changes.map(c=>'<div class="bp-diff-row changed"><div><b>'+esc(c.path)+' · '+esc(c.changeType)+' · '+esc(c.category)+'</b><span class="bp-change-badge '+(c.attention==="High attention"?"high":c.attention==="Review"?"review":"routine")+'">'+esc(c.attention)+'</span><code>'+esc(JSON.stringify(c.before))+'</code></div><div><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code><small>'+esc(c.rationale)+'</small></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
+ const rows=changes.length?changes.map(c=>'<div class="bp-diff-row changed"><div class="bp-diff-side baseline"><b>'+esc(c.path)+' · '+esc(c.changeType)+' · '+esc(c.category)+'</b><span class="bp-change-badge '+(c.attention==="High attention"?"high":c.attention==="Review"?"review":"routine")+'">'+esc(c.attention)+'</span><code>'+esc(JSON.stringify(c.before))+'</code></div><div class="bp-diff-side candidate"><b>CANDIDATE</b><code>'+esc(JSON.stringify(c.after))+'</code><small>'+esc(c.rationale)+'</small></div></div>').join(""):'<div class="bp-empty-inline">No differences were found in the supplied JSON observations.</div>';
  const changeIntel='<section class="bp-change-intel"><div class="bp-change-intel-head"><div><h4>Change Intelligence</h4><p>Heuristic triage of observed field changes · not a runtime risk assessment</p></div><span>'+changes.length+' changes classified</span></div><div class="bp-change-metrics"><div><b>'+counts.high+'</b><small>High attention</small></div><div><b>'+counts.review+'</b><small>Review</small></div><div><b>'+counts.routine+'</b><small>Routine</small></div></div><p class="bp-help">Review high-attention changes first, then validate integration and data changes against the intended release. Labels are based on field names, not code execution.</p></section>';
  const impact=r.impactAnalysis||{status:'unavailable',reason:'No impact analysis was saved with this comparison.',changedFiles:[],affectedModules:[],unmappedChanges:[]};
- const impactRows=impact.affectedModules?.length?'<ul class="bp-impact-list">'+impact.affectedModules.map(x=>'<li><code>'+esc(x.path)+'</code><small>'+esc('Depth '+x.depth+' · depends on '+x.dependsOn)+'</small></li>').join('')+'</ul>':'<p class="bp-help">No downstream modules could be mapped from the changed observation fields.</p>';
- const impactMarkup='<section class="bp-impact-analysis"><div class="bp-change-intel-head"><div><h4>Impact Analysis</h4><p>Potential downstream modules from the imported static dependency graph</p></div><span>'+((impact.affectedModules||[]).length)+' potential modules</span></div><p class="bp-help">'+esc(impact.reason||'')+'</p><div class="bp-impact-meta">'+((impact.changedFiles||[]).length)+' source paths matched · '+(impact.linksConsidered||0)+' local links considered · '+((impact.unmappedChanges||[]).length)+' fields not mapped to source paths</div>'+impactRows+'</section>';
+ const fileRows=impact.changedFiles?.length?'<div class="bp-impact-files"><h5>Source file changes · '+impact.changedFiles.length+'</h5><ul class="bp-impact-list">'+impact.changedFiles.map(x=>'<li><code>'+esc(x.path)+'</code><small>'+esc(x.status)+'</small></li>').join('')+'</ul></div>':''; const impactRows=impact.affectedModules?.length?'<h5>Potential downstream modules</h5><ul class="bp-impact-list">'+impact.affectedModules.map(x=>'<li><code>'+esc(x.path)+'</code><small>'+esc('Depth '+x.depth+' · depends on '+x.dependsOn)+'</small></li>').join('')+'</ul>':'<p class="bp-help">No downstream modules were identified from the changed source files and available static links.</p>';
+ const impactMarkup='<section class="bp-impact-analysis"><div class="bp-change-intel-head"><div><h4>Impact Analysis</h4><p>Source-file changes and potential downstream modules from the static dependency graph</p></div><span>'+((impact.affectedModules||[]).length)+' potential modules</span></div><p class="bp-help">'+esc(impact.reason||'')+'</p><div class="bp-impact-meta">'+((impact.changedFiles||[]).length)+' source files changed · '+(impact.linksConsidered||0)+' dependency links considered · '+((impact.unmappedChanges||[]).length)+' changed files unmatched</div>'+fileRows+impactRows+'</section>';
  const a=r.baselineSourceSnapshot,b=r.candidateSourceSnapshot,available=!!(a?.sha256&&b?.sha256);
  const status=available?(r.sourceFingerprintChanged?'CHANGED':'MATCHED'):'UNAVAILABLE';
  const provenance='<section class="bp-comparison-provenance"><h4>Source fingerprint · '+status+'</h4>'+snapshotMarkup('Baseline source',a)+snapshotMarkup('Candidate source',b)+'</section>';
@@ -369,7 +373,7 @@ async function verifyEvidencePackage(doc){
 async function importEvidencePackage(file){
  const status=$("evidenceImportStatus");
  if(!file)return;
- status.textContent="Reading evidence package and verifying SHA-256…";
+ status.className="bp-runner-status bp-integrity-result pending";status.textContent="VERIFYING INTEGRITY · Reading package and checking SHA-256…";
  try{
   if(file.size>25*1024*1024)throw new Error("Evidence package exceeds the 25 MB import safety limit.");
   const doc=JSON.parse(await file.text());
@@ -402,10 +406,10 @@ async function importEvidencePackage(file){
   state.projects.unshift(project);activeId=project.id;latestComparison=comparison;
   if(!persist()){state.projects.shift();activeId=state.projects[0]?.id||null;throw new Error("Verified package could not be saved. Browser local storage may be full.");}
   render();selectPanel("reports");renderComparison(comparison);
-  status.textContent="Verified · SHA-256 "+integrity.digest+" · imported "+files.length+" source-path records. Original source contents are not part of this evidence package.";
+  status.className="bp-runner-status bp-integrity-result verified";status.textContent="INTEGRITY VERIFIED · SHA-256 "+integrity.digest+" · Evidence package imported successfully · "+files.length+" source-path records restored. Original source contents are not included.";
   toast("Checksum verified. Evidence package imported as a read-only source-manifest archive.");
  }catch(error){
-  status.textContent="Import rejected · "+(error.message||"Evidence package could not be verified.");
+  status.className="bp-runner-status bp-integrity-result failed";status.textContent="INTEGRITY NOT VERIFIED · Import rejected · "+(error.message||"Evidence package could not be verified.");
   toast(error.message||"Evidence import failed.");
  }
 }
