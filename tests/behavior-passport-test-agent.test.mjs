@@ -31,6 +31,7 @@ test("runner writes structured, readable reports and distinguishes skipped check
   assert.match(runner, /behavior-passport-test-report\/v1/);
   assert.match(runner, /report\.json/);
   assert.match(runner, /report\.md/);
+  assert.match(runner, /GITHUB_STEP_SUMMARY/);
   assert.match(runner, /test-logs\.txt/);
   assert.match(runner, /skipped/);
   assert.match(runner, /passing tests do not prove the absence of defects/);
