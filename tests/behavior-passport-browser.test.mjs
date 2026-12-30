@@ -290,24 +290,16 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await limitsPage.locator("#createProject").click();
     await limitsPage.locator("#projectView").waitFor({ state:"visible" });
 
-    const fileCount = await limitsPage.evaluate(() => {
-      const input = document.querySelector("#folderInput");
-      const transfer = new DataTransfer();
-      for (let i = 0; i < 10001; i++) transfer.items.add(new File([""], `file-${i}.js`, { type:"text/javascript" }));
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles:true }));
-      return input.files.length;
-    });
+    await limitsPage.locator("#folderInput").setInputFiles(Array.from({ length:10001 }, (_, i) => ({
+      name:`file-${i}.js`, mimeType:"text/javascript", buffer:Buffer.from("")
+    })));
+    const fileCount = await limitsPage.locator("#folderInput").evaluate(input => input.files.length);
     assert.equal(fileCount, 10001, "browser fixture must exceed the 10,000-file product limit");
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("more than 10,000 supported files"));
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
 
-    await limitsPage.evaluate(() => {
-      const input = document.querySelector("#folderInput");
-      const transfer = new DataTransfer();
-      transfer.items.add(new File([new Uint8Array(64 * 1024 * 1024 + 1)], "oversized.js", { type:"text/javascript" }));
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles:true }));
+    await limitsPage.locator("#folderInput").setInputFiles({
+      name:"oversized.js", mimeType:"text/javascript", buffer:Buffer.alloc(64 * 1024 * 1024 + 1)
     });
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("64 MB per-file safety limit"));
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
@@ -317,12 +309,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
       const originalEstimate = storage.estimate.bind(storage);
       Object.defineProperty(storage, "estimate", { configurable:true, value:async () => ({ quota:1024, usage:1024 }) });
       window.__bpRestoreStorageEstimate = () => Object.defineProperty(storage, "estimate", { configurable:true, value:originalEstimate });
-      const input = document.querySelector("#folderInput");
-      const transfer = new DataTransfer();
-      transfer.items.add(new File(["small"], "small.js", { type:"text/javascript" }));
-      input.files = transfer.files;
-      input.dispatchEvent(new Event("change", { bubbles:true }));
     });
+    await limitsPage.locator("#folderInput").setInputFiles({ name:"small.js", mimeType:"text/javascript", buffer:Buffer.from("small") });
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("Not enough browser storage"));
     await limitsPage.evaluate(() => window.__bpRestoreStorageEstimate());
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
