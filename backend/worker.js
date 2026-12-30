@@ -600,6 +600,8 @@ async function startGoogleOAuth(request, env, origin) {
     if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
     oauthStage = "pkce_generation";
     const pkce = await createPkcePair();
+    const requestedReturn = new URL(request.url).searchParams.get("return_to");
+    const returnTo = requestedReturn === "workspace" ? new URL("/workspace.html", config.returnUrl.origin).toString() : config.returnUrl.toString();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
     const expiresAt = Date.now() + 300000;
     oauthStage = "state_signing";
@@ -849,11 +851,22 @@ function githubOAuthConfig(env) {
   if (redirectUri.protocol !== "https:" || returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("GitHub OAuth redirect configuration is invalid.");
   return { redirectUri: redirectUri.toString(), returnUrl };
 }
-function githubOAuthReturn(env, result, diagnostic) {
+function githubOAuthReturn(env, result, diagnostic, requestedReturnTo) {
   const { returnUrl } = githubOAuthConfig(env);
-  returnUrl.searchParams.set("github", result);
-  if (diagnostic) returnUrl.searchParams.set("github_error", diagnostic);
-  return new Response(null, { status: 302, headers: { Location: returnUrl.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  const destination = new URL(returnUrl.toString());
+  if (typeof requestedReturnTo === "string") {
+    try {
+      const candidate = new URL(requestedReturnTo);
+      if (candidate.origin === returnUrl.origin && candidate.pathname === "/workspace.html") {
+        destination.pathname = candidate.pathname;
+        destination.search = "";
+        destination.hash = "";
+      }
+    } catch {}
+  }
+  destination.searchParams.set("github", result);
+  if (diagnostic) destination.searchParams.set("github_error", diagnostic);
+  return new Response(null, { status: 302, headers: { Location: destination.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 async function startGitHubOAuth(request, env, origin) {
   const auth = request.headers.get("Authorization") || "";
@@ -868,7 +881,7 @@ async function startGitHubOAuth(request, env, origin) {
     const pkce = await createPkcePair();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2,"0")).join("");
     const expiresAt = Date.now() + 300000;
-    const state = await signOAuthState({ userId:user.id, nonce, expiresAt, providerId:"github" }, env.ASTRA_OAUTH_STATE_SECRET);
+    const state = await signOAuthState({ userId:user.id, nonce, expiresAt, providerId:"github", returnTo }, env.ASTRA_OAUTH_STATE_SECRET);
     const encryptedVerifier = await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
     await oauthDb(env, "astra_oauth_transactions", { method:"POST", headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
       body:JSON.stringify({nonce_hash:await oauthHash(nonce),user_id:user.id,provider_id:"github",encrypted_pkce_verifier:encryptedVerifier,expires_at:new Date(expiresAt).toISOString()}) });
@@ -890,16 +903,17 @@ async function handleGitHubOAuthCallback(request, env) {
     stage="state_validation";
     const signed=await verifyOAuthState(state,env.ASTRA_OAUTH_STATE_SECRET);
     if(!signed||signed.providerId!=="github"||!OAUTH_UUID.test(signed.userId)||!/^[a-f0-9]{64}$/i.test(signed.nonce)) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_INVALID_STATE");
+    safeReturnTo = typeof signed.returnTo === "string" ? signed.returnTo : undefined;
     const hash=await oauthHash(signed.nonce);
     stage="transaction_lookup";
     const filter=new URLSearchParams({select:"nonce_hash,user_id,encrypted_pkce_verifier",nonce_hash:"eq."+hash,user_id:"eq."+signed.userId,provider_id:"eq.github",consumed_at:"is.null",expires_at:"gt."+new Date().toISOString(),limit:"1"});
     const rows=await oauthDb(env,"astra_oauth_transactions?"+filter);
     const transaction=Array.isArray(rows)?rows[0]:null;
-    if(!transaction)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED");
+    if(!transaction)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED",safeReturnTo);
     stage="transaction_claim";
     const claimed=await oauthDb(env,"astra_oauth_transactions?nonce_hash=eq."+hash+"&user_id=eq."+encodeURIComponent(signed.userId)+"&provider_id=eq.github&consumed_at=is.null&expires_at=gt."+encodeURIComponent(new Date().toISOString()),{
       method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({consumed_at:new Date().toISOString()})});
-    if(!Array.isArray(claimed)||claimed.length!==1)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_ALREADY_USED");
+    if(!Array.isArray(claimed)||claimed.length!==1)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_ALREADY_USED",safeReturnTo);
     stage="pkce_decryption";
     const verifier=await decryptOAuthSecret(transaction.encrypted_pkce_verifier,env.ASTRA_OAUTH_ENCRYPTION_KEY);
     stage="token_exchange";
@@ -915,7 +929,7 @@ async function handleGitHubOAuthCallback(request, env) {
         encrypted_token_payload:encrypted,token_scopes:tokens.scope.split(/[ ,]+/).filter(Boolean),
         token_expires_at:Number.isFinite(tokens.expires_in)?new Date(Date.now()+tokens.expires_in*1000).toISOString():null,
         status:"active",updated_at:new Date().toISOString()})});
-    return githubOAuthReturn(env,"connected");
+    return githubOAuthReturn(env,"connected",undefined,safeReturnTo);
   } catch(error) {
     const errorCode=String(error?.code||"");
     const suffix=stage==="token_exchange"&&/^[a-z_]{2,48}$/.test(errorCode)?"_"+errorCode.toUpperCase():stage==="account_lookup"&&/^GITHUB_API_(?:UNAUTHORIZED|HTTP_[0-9]{3}|FORBIDDEN_(?:SSO_REQUIRED|RATE_LIMITED|ABUSE_LIMITED|ORG_POLICY|SCOPE_OR_ACCESS|GENERIC))$/.test(errorCode)?"_"+errorCode:"";
@@ -928,7 +942,7 @@ async function handleGitHubOAuthCallback(request, env) {
     } else {
       console.error("GitHub OAuth callback failed",stage,String(error?.message||error).slice(0,120));
     }
-    try{return githubOAuthReturn(env,"error",diagnostic);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
+    try{return githubOAuthReturn(env,"error",diagnostic,safeReturnTo);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
   }
 }
 async function githubOAuthStatus(request,env,origin) {
