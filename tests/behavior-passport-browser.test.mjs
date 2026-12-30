@@ -16,7 +16,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
   const fixture = await mkdtemp(path.join(tmpdir(), "bp-browser-fixture-"));
   await mkdir(path.join(fixture, "src"), { recursive: true });
   await writeFile(path.join(fixture, "index.html"), '<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>');
-  await writeFile(path.join(fixture, "app.js"), 'import "./src/lib.js"; export const ready = true;');
+  await writeFile(path.join(fixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = true;', "utf8")]));
   await writeFile(path.join(fixture, "src", "lib.js"), 'export const value = 42;');
   await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
 
@@ -55,8 +55,13 @@ test("workspace browser journey: project, local import, analysis, captures, comp
 
     await page.locator("#folderInput").setInputFiles(fixture);
     await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
+    const byteAccounting = await page.evaluate(async () => { const source = await window.BehaviorPassportGetExecutionFiles(); const stored = source.files.reduce((sum, file) => sum + file.byteSize, 0); const bomFile = source.files.find(file => file.path.endsWith("app.js")); return { totalBytes: source.totalBytes, storedBytes: stored, bomByteSize: bomFile.byteSize, decodedTextBytes: new TextEncoder().encode(bomFile.content).byteLength }; });
+    assert.equal(byteAccounting.totalBytes, byteAccounting.storedBytes, "import metadata must equal the sum of original stored blob bytes");
+    assert.equal(byteAccounting.bomByteSize - byteAccounting.decodedTextBytes, 3, "UTF-8 BOM bytes must remain included in raw byte accounting even though text decoding removes the BOM");
     await page.waitForFunction(() => /files scanned/.test(document.querySelector("#localPreflightStatus")?.textContent || ""));
     assert.match(await page.locator("#localPreflightStatus").textContent(), /files scanned/);
+    const preflightByteCount = await page.evaluate(() => { const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")); const project = state.projects.find(item => item.id === state.activeProjectId); return project.localPreflight.inspectedBytes; });
+    assert.equal(preflightByteCount, byteAccounting.totalBytes, "local preflight must report original source bytes");
     await page.locator('[data-panel="source"]').click();
     await page.locator("#sourceSearch").fill("app.js");
     assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 4 files/);
@@ -78,6 +83,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#runSourceIntelligence").click();
     await page.waitForFunction(() => (document.querySelector("#sourceIntelligenceStatus")?.textContent || "").includes("Analysis saved"));
     assert.match(await page.locator("#sourceIntelligenceResults").textContent(), /browser-based web application|JavaScript\/TypeScript modules/i);
+    const analysisByteCount = await page.evaluate(() => { const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")); const project = state.projects.find(item => item.id === state.activeProjectId); return project.sourceIntelligence.bytesRead; });
+    assert.equal(analysisByteCount, byteAccounting.totalBytes, "source analysis must count original inspected bytes, not re-encoded decoded text");
 
     await page.locator('[data-panel="capture"]').click();
     await page.locator("#baselineVersion").fill("1.0.0");
