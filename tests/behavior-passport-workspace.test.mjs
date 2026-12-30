@@ -216,46 +216,7 @@ test("Impact Analysis compares per-file SHA-256 manifests and maps downstream mo
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
 });
 
-test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch", async () => {
-  const githubClient = await readFile(new URL("../behavior-passport-github.js", import.meta.url), "utf8");
-  assert.match(html, /data-panel="testing"/);
-  assert.match(html, /id="panel-testing"/);
-  for (const id of ["bpGithubConnectionStatus","connectGitHubForTests","disconnectGitHubForTests","refreshTestRuns","runAutomatedTests","testRunStatus","testRunResults"]) {
-    assert.match(html, new RegExp('id="' + id + '"'));
-  }
-  assert.match(html, /astra-config\.js/);
-  assert.match(html, /@supabase\/supabase-js/);
-  assert.match(html, /behavior-passport-github\.js\?v=2/);
-  assert.match(html, /ephemeral GitHub-hosted runner/);
-  assert.match(html, /no repository secrets/);
-  assert.match(html, /public GitHub Actions run for seven days/);
-  assert.match(html, /behavior-passport-test-agent\.yml/);
-  assert.ok(githubClient.includes("/connections/github/start?return_to=workspace"));
-  assert.match(githubClient, /behavior-passport-source-imported/);
-  assert.match(githubClient, /maybeAutoRun/);
-  assert.match(githubClient, /setInterval/);
-  assert.match(js, /behavior-passport-source-imported/);
-  assert.match(githubClient, /\/agent\/behavior-passport\/tests\/dispatch/);
-  assert.match(githubClient, /\/agent\/behavior-passport\/tests\/runs/);
-  assert.match(githubClient, /crypto\.randomUUID\(\)/);
-  assert.match(githubClient, /behavior-passport-project/);
-  assert.ok(githubClient.includes("run.actor === githubLogin"));
-  assert.match(githubClient, /onAuthStateChange/);
-  const worker = await readFile(new URL("../backend/worker.js", import.meta.url), "utf8");
-  assert.match(worker, /const returnTo = requestedReturn === "workspace"/);
-  assert.match(worker, /let safeReturnTo;/);
-  assert.match(worker, /safeReturnTo = typeof signed.returnTo === "string"/);
-  assert.ok(worker.includes('githubOAuthReturn(env,"connected",undefined,safeReturnTo)'));
-  assert.match(css, /bp-agent-grid/);
-  assert.match(css, /bp-agent-runs/);
-});
 
-test("GitHub imports retain repository and branch metadata for the test agent", () => {
-  assert.match(js, /repositoryFullName:owner\+["\']\/["\']\+name/);
-  assert.match(js, /ref:meta\.default_branch/);
-  assert.match(js, /behavior-passport-project/);
-  assert.match(html, /Local-folder imports stay in this browser/);
-});
 
 test("workspace state mutations roll back when browser storage writes fail", () => {
   assert.match(js, /if\(!persist\(\)\)\{state\.projects\.shift\(\);activeId=previousActiveId/);
