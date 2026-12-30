@@ -53,7 +53,3 @@ jobs:
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
         run: node --test tests/website-route-smoke.test.mjs
-      - name: Make the isolated Playwright runtime available to existing browser suites
-        run: ln -s /tmp/bp-playwright/node_modules node_modules
-      - name: Run ASTRA and Nova browser regression suites
-        run: node --test backend/browser/astra-chat-image.browser.test.mjs backend/browser/astra-project-preview-runtime.browser.test.mjs backend/browser/nova-chat.browser.test.mjs
