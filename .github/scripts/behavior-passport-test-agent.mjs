@@ -74,7 +74,7 @@ if (pkg) {
   const scripts = pkg.scripts || {};
   const installArgs = packageManager === "npm"
     ? (has("package-lock.json") ? ["ci", "--no-audit", "--no-fund"] : ["install", "--no-package-lock", "--no-audit", "--no-fund"])
-    : packageManager === "pnpm" ? ["pnpm", "install", "--frozen-lockfile"] : (Number(String(pkg.packageManager || "").match(/^yarn@(\\d+)/)?.[1] || 1) >= 2 ? ["yarn", "install", "--immutable"] : ["yarn", "install", "--frozen-lockfile"]);
+    : packageManager === "pnpm" ? ["pnpm", "install", "--frozen-lockfile"] : (Number(String(pkg.packageManager || "").match(/^yarn@(\d+)/)?.[1] || 1) >= 2 ? ["yarn", "install", "--immutable"] : ["yarn", "install", "--frozen-lockfile"]);
   const installCommand = packageManager === "npm" ? "npm" : "corepack";
   const dependenciesReady = run("Dependency installation", installCommand, installArgs);
   if (!dependenciesReady) record("Dependency readiness", "skipped", "Project scripts were not run because dependency installation failed.");
@@ -90,7 +90,7 @@ if (pkg) {
       return rank(a) - rank(b) || a.localeCompare(b);
     });
   const hasTestScript = scriptEntries.some(([key]) => /^test(?:[:_-]|$)/i.test(key));
-  const hasPlaywrightConfig = allFiles.some(f => /playwright\\.config\\./i.test(f));
+  const hasPlaywrightConfig = allFiles.some(f => /playwright\.config\./i.test(f));
   const browserScripts = scriptEntries.filter(([key]) => /e2e|browser/i.test(key) || (hasPlaywrightConfig && /^test/i.test(key)));
   const deps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}), ...(pkg.optionalDependencies || {}) };
   let browserReady = true;
