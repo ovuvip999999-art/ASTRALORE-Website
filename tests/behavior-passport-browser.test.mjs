@@ -50,7 +50,9 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#projectDescription").fill("Automated end-to-end test");
     await page.locator("#createProject").click();
     await page.locator("#projectView").waitFor({ state:"visible" });
-    assert.match(await page.locator("#activeProjectName").textContent(), /Browser audit fixture/);
+    const restoredProjectHeading = await page.locator("#activeProjectName").textContent();
+    assert.match(restoredProjectHeading, /Browser audit fixture/);
+    assert.match(restoredProjectHeading, /evidence import/);
 
     await page.locator("#folderInput").setInputFiles(fixture);
     await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
