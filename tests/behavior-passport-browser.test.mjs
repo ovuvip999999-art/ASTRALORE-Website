@@ -111,8 +111,11 @@ test("workspace browser journey: project, local import, analysis, captures, comp
 
     await page.locator('[data-panel="reports"]').click();
     const jsonDownloadPromise = page.waitForEvent("download");
+    const htmlDownloadPromise = page.waitForEvent("download");
     await page.locator("#exportPassport").click();
     const jsonDownload = await jsonDownloadPromise;
+    const htmlDownload = await htmlDownloadPromise;
+    assert.match(htmlDownload.suggestedFilename(), /\\.html$/);
     const jsonPath = await jsonDownload.path();
     assert.ok(jsonPath, "JSON evidence download should produce a file");
     const exported = JSON.parse(await readFile(jsonPath, "utf8"));
