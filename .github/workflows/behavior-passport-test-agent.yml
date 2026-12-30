@@ -8,6 +8,14 @@ on:
       - ".github/scripts/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-test-agent.yml"
       - "tests/behavior-passport-test-agent.test.mjs"
+      - "backend/behavior-passport-test-agent.mjs"
+      - "backend/behavior-passport-test-agent.test.mjs"
+      - "backend/worker.js"
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "behavior-passport-github.js"
+      - "tests/behavior-passport-workspace.test.mjs"
   pull_request:
     paths:
       - ".github/scripts/behavior-passport-test-agent.mjs"
