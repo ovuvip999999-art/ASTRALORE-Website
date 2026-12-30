@@ -105,12 +105,17 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
 
+      - name: Resolve checked-out target commit
+        id: target-commit
+        working-directory: target
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
       - name: Run automatic discovery, tests and failure triage
         working-directory: target
         env:
           GITHUB_REPOSITORY: ${{ steps.target.outputs.repository }}
           GITHUB_REF_NAME: ${{ steps.target.outputs.ref }}
-          GITHUB_SHA: ${{ steps.target.outputs.ref }}
+          GITHUB_SHA: ${{ steps.target-commit.outputs.sha }}
         run: node ../.agent/.github/scripts/behavior-passport-test-agent.mjs
 
       - name: Upload readable test report and logs
