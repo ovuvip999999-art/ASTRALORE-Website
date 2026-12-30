@@ -1324,7 +1324,7 @@ export default {
       } catch (error) {
         const code = String(error?.code || "TEST_DISPATCH_FAILED");
         const status = code === "TEST_REQUEST_INVALID" || code === "TEST_WORKFLOW_REF_INVALID" ? 400 :
-          code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" || code === "TEST_WORKFLOW_NOT_PUBLISHED" ? 409 :
+          code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" || code === "TEST_WORKFLOW_NOT_PUBLISHED" || code === "TEST_WORKFLOW_NOT_FOUND" ? 409 :
           code === "GITHUB_SCOPE_MISSING" || code === "TEST_PUBLIC_REPOSITORY_REQUIRED" || code === "TEST_DISPATCH_FORBIDDEN" ? 403 :
           code === "TARGET_BRANCH_NOT_FOUND" ? 404 : 502;
         const message = code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub to ASTRA before running hosted tests." :
