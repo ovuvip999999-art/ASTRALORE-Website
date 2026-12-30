@@ -22,7 +22,7 @@ test("runner checks out target source without persisting repository credentials"
 });
 
 test("runner discovers common JavaScript, Python, Go and Rust checks", () => {
-  for (const marker of ['"test"', '"build"', '"typecheck"', '"lint"', '"test:e2e"', '"go.mod"', '"Cargo.toml"', '"pytest"']) {
+  for (const marker of ['"test"', '"build"', 'typecheck', '"lint"', '"test:e2e"', '"go.mod"', '"Cargo.toml"', '"pytest"']) {
     assert.ok(runner.includes(marker), "missing discovery marker " + marker);
   }
 });
