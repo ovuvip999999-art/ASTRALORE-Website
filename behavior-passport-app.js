@@ -155,7 +155,7 @@ async function migrateLegacySources(){
 }
 
 function normalizeSourcePath(path){
- const parts=[];for(const part of path.replace(/\\\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
+ const parts=[];for(const part of path.replace(/\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
 }
 async function analyzeSource(){
  const p=active();if(!p?.source?.files?.length){toast("Import source files before running Source Intelligence.");return}
@@ -305,8 +305,8 @@ function classifyBehaviorChange(change){
  const rationale=high?'Touches an identity, security, payment, or privileged-operation field; review before release.':medium?'Touches an integration, data, or runtime-related field; check compatibility and downstream consumers.':'General observed behaviour change; confirm it matches the intended release.';
  return {...change,changeType,category,attention,rationale};
 }
-function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.path||"").replace(/\\\\/g,"/").split("/")[0]));return roots.size===1&&[...(files||[])].some(x=>String(x.path||"").includes("/"))?[...roots][0]:""}
-function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
+function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.path||"").replace(/\\/g,"/").split("/")[0]));return roots.size===1&&[...(files||[])].some(x=>String(x.path||"").includes("/"))?[...roots][0]:""}
+function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
 function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
  if(!files.length||!intel)return{status:"unavailable",reason:"Import source and run Source Intelligence to build a local module map.",changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
