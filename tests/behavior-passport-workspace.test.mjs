@@ -210,3 +210,14 @@ test("Impact Analysis compares per-file SHA-256 manifests and maps downstream mo
   assert.ok(html.includes("behavior-passport-app.js?v=16"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
 });
+
+test("Automated Testing Agent panel explains execution scope and secure authorisation boundary", () => {
+  assert.match(html, /data-panel="testing"/);
+  assert.match(html, /id="panel-testing"/);
+  assert.match(html, /Automated tests/);
+  assert.match(html, /ephemeral GitHub-hosted runner/);
+  assert.match(html, /no repository secrets/);
+  assert.match(html, /true in-app one-click runs/);
+  assert.match(html, /behavior-passport-test-agent\.yml/);
+  assert.match(css, /bp-agent-grid/);
+});
