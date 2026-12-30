@@ -48,6 +48,11 @@ test("uploaded source is never evaluated in the browser", () => {
   assert.match(html, /never executed in this browser/);
 });
 
+test("large source projects skip local preflight before loading all source blobs", () => {
+  assert.match(js, /sourceBytes=Number\(p\.source\.totalBytes\)\|\|0/);
+  assert.match(js, /source exceeds the 32 MB inspection budget/);
+});
+
 test("workspace assets are connected and responsive styles exist", () => {
   assert.match(html, /behavior-passport-app\.css/);
   assert.match(html, /behavior-passport-app\.js/);
