@@ -1,4 +1,4 @@
-name: Behavior Passport · AI Testing Agent
+name: Behavior Passport · Automated Testing Agent
 run-name: Behavior Passport tests · ${{ inputs.repository || github.repository }} @ ${{ inputs.ref || github.ref_name }} · ${{ inputs.request_id || github.run_id }}
 
 on:
