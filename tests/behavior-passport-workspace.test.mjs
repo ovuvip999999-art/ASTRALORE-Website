@@ -234,7 +234,7 @@ test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch"
 });
 
 test("GitHub imports retain repository and branch metadata for the test agent", () => {
-  assert.match(js, /repositoryFullName:owner\+"\/"+name/);
+  assert.match(js, /repositoryFullName:owner\+["\']\/["\']\+name/);
   assert.match(js, /ref:meta\.default_branch/);
   assert.match(js, /behavior-passport-project/);
   assert.match(html, /Local-folder imports stay in this browser/);
