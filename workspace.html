@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=6">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/astra-config.js"></script><script src="/behavior-passport-app.js?v=17" defer></script><script src="/behavior-passport-github.js?v=1" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/astra-config.js"></script><script src="/behavior-passport-app.js?v=18" defer></script><script src="/behavior-passport-github.js?v=2" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -40,7 +40,7 @@
 <div id="sourceIntelligenceResults"><div class="bp-empty-inline">Architecture findings, entry points, dependencies and module relationships will appear here.</div></div>
 </section>
 <section class="bp-panel" id="panel-testing" role="tabpanel" hidden>
-<div class="bp-section-title"><div><span class="micro-label">AUTOMATED TEST AGENT</span><h3>Run project checks automatically</h3><p>ASTRA discovers supported test, build, lint and type-check commands, executes them in an isolated GitHub-hosted runner, and collects readable reports.</p></div><span class="bp-status">AUTOMATED RUNNER</span></div>
+<div class="bp-section-title"><div><span class="micro-label">AUTOMATED TEST AGENT</span><h3>Run project checks automatically</h3><p>After a one-time GitHub connection, importing a public repository automatically starts supported test, build, lint, type-check, browser and dependency checks. ASTRA tracks the run and produces a readable report.</p></div><span class="bp-status">AUTOMATED RUNNER</span></div>
 <div class="bp-agent-boundary"><b>Execution and privacy</b><span>Project commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets. Test commands execute project code, so only run repositories you trust. Test logs and report artifacts are stored on ASTRA’s public GitHub Actions run for seven days; do not run tests that print sensitive data. No production deployment or automatic code edits are performed.</span></div>
 <div class="bp-agent-grid">
 <article class="bp-card"><div class="bp-card-icon">◎</div><h4>Automatic discovery</h4><p>Detects common JavaScript package scripts, Node test files, Python pytest, Go, Rust, Maven and Gradle checks. Build, lint, type-check and end-to-end scripts run when configured.</p></article>
@@ -56,11 +56,11 @@
 <button class="button button-quiet" id="refreshTestRuns" type="button">Refresh status</button>
 <button class="button button-primary" id="runAutomatedTests" type="button" disabled>Run GitHub test suite <span>→</span></button><button class="button button-quiet" id="runLocalTests" type="button" disabled>Run private local tests</button>
 </div>
-<div id="testRunStatus" class="bp-runner-status" role="status" aria-live="polite">Import a public GitHub repository to enable automated tests.</div>
+<div id="testRunStatus" class="bp-runner-status" role="status" aria-live="polite">Connect GitHub once, then import a public repository to start automated tests automatically.</div>
 <div id="testRunResults" class="bp-agent-runs"><div class="bp-empty-inline">Recent automated test runs will appear here.</div></div>
 </div>
 </div>
-<div class="bp-agent-setup-note"><b>Supported source boundary.</b> The hosted runner currently accepts public GitHub repositories only. Local-folder imports stay in this browser and are never uploaded; private repositories are not dispatched. The workflow must be published on ASTRA's default branch before in-app runs can start.</div>
+<div class="bp-agent-setup-note"><b>Supported source boundary.</b> The hosted runner currently accepts public GitHub repositories only. Local-folder imports stay in this browser and are never uploaded; private repositories are not dispatched. The workflow must be published on ASTRA's default branch before in-app runs can start. Importing a public repository triggers a run automatically once GitHub is connected.</div>
 <p class="bp-help"><a href="https://github.com/ovuvip999999-art/ASTRALORE-Website/actions/workflows/behavior-passport-test-agent.yml" target="_blank" rel="noopener noreferrer">Open GitHub Actions run history ↗</a></p>
 </section>
 <section class="bp-panel" id="panel-capture" role="tabpanel" hidden>
