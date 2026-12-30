@@ -1418,7 +1418,8 @@ export default {
       return json({ error: "Nova route not found." }, 404, origin);
     }
 
-    if (requestUrl.pathname === "/agent/execution-submit" ||
+    if (requestUrl.pathname === "/agent/execution-capabilities" ||
+        requestUrl.pathname === "/agent/execution-submit" ||
         requestUrl.pathname === "/agent/execution-artifacts" ||
         requestUrl.pathname === "/agent/execution-jobs" ||
         /^\/agent\/execution-jobs\/[0-9a-f-]{36}$/i.test(requestUrl.pathname)) {
