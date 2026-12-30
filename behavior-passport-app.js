@@ -470,10 +470,12 @@ async function exportReport(){
  const p=active(),r=p?.selectedComparison||p?.latestComparison;if(!p||!r)return;
  try{
   const generatedAt=stamp(),evidenceId=uid(),a=r.baselineSourceSnapshot,b=r.candidateSourceSnapshot;
+  const comparisonExport=JSON.parse(JSON.stringify(r));
+  for(const snapshot of [comparisonExport.baselineSourceSnapshot,comparisonExport.candidateSourceSnapshot])if(snapshot)delete snapshot.sourceFiles;
   const limitations=["Change Intelligence uses field-name heuristics to prioritize review; it is not a runtime risk assessment.","Impact Analysis traces only exact source-path matches through the static import graph; it does not prove runtime impact.","This passport compares user-supplied JSON observations only.","Uploaded source files were catalogued and fingerprinted but not executed.","A source fingerprint identifies the captured inventory; it does not prove runtime behaviour or repository authorship.","The SHA-256 checksum detects changes to the exported JSON payload but is not a digital signature or proof of authorship.","The report is not a security audit, test certification, or proof that all runtime behaviours were covered."];
   const sourceFiles=(p.source?.files||[]).map(f=>({path:f.path,size:f.size}));
   const sourceIntel=p.sourceIntelligence||null;
-  const evidenceCore={format:"behavior-passport/v1",evidencePackageVersion:"2.0.0",evidenceId,project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt,sourceInventory:{label:p.source?.label||null,fileCount:sourceFiles.length,totalBytes:p.source?.totalBytes||0,files:sourceFiles},sourceIntelligence:sourceIntel,comparison:r,history:(p.history||[]).slice(0,100),limitations};
+  const evidenceCore={format:"behavior-passport/v1",evidencePackageVersion:"2.0.0",evidenceId,project:{name:p.name,description:p.description,source:p.source?.label||null},generatedAt,sourceInventory:{label:p.source?.label||null,fileCount:sourceFiles.length,totalBytes:p.source?.totalBytes||0,files:sourceFiles},sourceIntelligence:sourceIntel,comparison:comparisonExport,history:(p.history||[]).slice(0,100),limitations};
   const payload=JSON.stringify(evidenceCore),checksum=await sha256Text(payload);
   const doc={...evidenceCore,integrity:{algorithm:"SHA-256",scope:"JSON serialization of all evidence fields except the integrity object.",digest:checksum}};
   const selfCheck=await verifyEvidencePackage(doc);if(!selfCheck.valid||selfCheck.digest!==checksum)throw new Error("Generated evidence checksum did not verify.");
