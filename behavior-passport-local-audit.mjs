@@ -85,7 +85,7 @@ export function analyzeBehaviorPassportLocalSource(input) {
   const knownPaths = new Set([...byPath.keys()]);
   for (const [path, content] of byPath) {
     if (!/\.html?$/i.test(path)) continue;
-    const refs = [...content.matchAll(/\b(?:src|href)\s*=\s*["']([^"'\s]+)["']/gi)].map(match => match[1]);
+    const refs = [...content.matchAll(/<(?:script|a)\b[^>]*\b(?:src|href)\s*=\s*["\x27]([^"\x27\s]+)["\x27]/gi), ...content.matchAll(/<link\b(?=[^>]*\brel\s*=\s*["\x27](?:stylesheet|modulepreload|preload)["\x27])[^>]*\bhref\s*=\s*["\x27]([^"\x27\s]+)["\x27]/gi)].map(match => match[1]).filter(ref => /\.(?:html?|js|mjs|css|json)(?:[?#]|$)/i.test(ref));
     for (const ref of refs) {
       if (isExternal(ref)) continue;
       const clean = ref.split(/[?#]/, 1)[0];
