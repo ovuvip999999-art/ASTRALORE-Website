@@ -601,7 +601,7 @@ async function startGoogleOAuth(request, env, origin) {
     oauthStage = "pkce_generation";
     const pkce = await createPkcePair();
     const requestedReturn = new URL(request.url).searchParams.get("return_to");
-    const returnTo = requestedReturn === "workspace" ? new URL("/workspace.html", config.returnUrl.origin).toString() : config.returnUrl.toString();
+    const returnTo = requestedReturn === "workspace" && isAllowedOrigin(origin) ? new URL("/workspace.html", origin).toString() : config.returnUrl.toString();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
     const expiresAt = Date.now() + 300000;
     oauthStage = "state_signing";
@@ -857,7 +857,7 @@ function githubOAuthReturn(env, result, diagnostic, requestedReturnTo) {
   if (typeof requestedReturnTo === "string") {
     try {
       const candidate = new URL(requestedReturnTo);
-      if (candidate.origin === returnUrl.origin && candidate.pathname === "/workspace.html") {
+      if (isAllowedOrigin(candidate.origin) && candidate.pathname === "/workspace.html") {
         destination.pathname = candidate.pathname;
         destination.search = "";
         destination.hash = "";
