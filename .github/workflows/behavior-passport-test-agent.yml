@@ -1,4 +1,5 @@
 name: Behavior Passport · AI Testing Agent
+run-name: Behavior Passport tests · ${{ inputs.repository || github.repository }} @ ${{ inputs.ref || github.ref_name }} · ${{ inputs.request_id || github.run_id }}
 
 on:
   push:
@@ -12,6 +13,9 @@ on:
       - ".github/scripts/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-test-agent.yml"
       - "tests/behavior-passport-test-agent.test.mjs"
+      - "backend/behavior-passport-test-agent.mjs"
+      - "backend/behavior-passport-test-agent.test.mjs"
+      - "backend/worker.js"
   workflow_dispatch:
     inputs:
       repository:
@@ -20,9 +24,14 @@ on:
         default: "ovuvip999999-art/ASTRALORE-Website"
         type: string
       ref:
-        description: "Branch, tag, or commit to test"
+        description: "Branch to test"
         required: true
         default: "main"
+        type: string
+      request_id:
+        description: "Unique request identifier used to match the run to ASTRA"
+        required: true
+        default: "manual"
         type: string
 
 permissions:
@@ -93,7 +102,7 @@ jobs:
 
       - name: Validate the testing agent itself
         working-directory: .agent
-        run: node --test tests/behavior-passport-test-agent.test.mjs
+        run: node --test tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
 
       - uses: actions/setup-python@v5
         with:
