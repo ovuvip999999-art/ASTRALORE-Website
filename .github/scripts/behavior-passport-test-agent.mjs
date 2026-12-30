@@ -24,8 +24,17 @@ function diagnose(output, status) {
   return "No common failure signature was detected.";
 }
 function record(name, status, detail, durationMs = 0) {
-  const output = String(detail || "").slice(-12000);
-  results.push({ name, status, detail: output, diagnosis: diagnose(output, status), durationMs });
+  const raw = String(detail || "");
+  const output = raw.slice(-50000);
+  const read = pattern => Number(raw.match(pattern)?.[1] || 0);
+  const testSummary = {
+    total: read(/(?:ℹ\\s+tests|#\\s*tests)\\s+(\\d+)/i),
+    passed: read(/(?:ℹ\\s+pass|#\\s*pass)\\s+(\\d+)/i),
+    failed: read(/(?:ℹ\\s+fail|#\\s*fail)\\s+(\\d+)/i),
+    skipped: read(/(?:ℹ\\s+skipped|#\\s*skipped)\\s+(\\d+)/i)
+  };
+  results.push({ name, status, detail: output, diagnosis: diagnose(output, status), durationMs,
+    ...(testSummary.total ? { testSummary } : {}) });
 }
 function run(name, command, args, options = {}) {
   const start = Date.now();
@@ -89,7 +98,7 @@ if (pkg) {
   const nodeTests = files.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
     if (nodeTests.length) {
       runnable++;
-      run("Discovered Node.js test files", "node", ["--test", ...nodeTests.slice(0, 500)]);
+      run("Discovered Node.js test files", "node", ["--test", "--test-reporter=spec", ...nodeTests.slice(0, 500)]);
     }
   }
 } else {
@@ -135,7 +144,13 @@ const report = {
     passed: results.filter(x => x.status === "passed").length,
     failed: results.filter(x => x.status === "failed").length,
     timedOut: results.filter(x => x.status === "timed_out").length,
-    skipped: results.filter(x => x.status === "skipped").length
+    skipped: results.filter(x => x.status === "skipped").length,
+    testCases: {
+      total: results.reduce((sum, x) => sum + (x.testSummary?.total || 0), 0),
+      passed: results.reduce((sum, x) => sum + (x.testSummary?.passed || 0), 0),
+      failed: results.reduce((sum, x) => sum + (x.testSummary?.failed || 0), 0),
+      skipped: results.reduce((sum, x) => sum + (x.testSummary?.skipped || 0), 0)
+    }
   },
   results
 };
@@ -154,8 +169,9 @@ const markdown = [
   `- Failed: ${report.counts.failed}`,
   `- Timed out: ${report.counts.timedOut}`,
   `- Skipped: ${report.counts.skipped}`,
+  `- Test cases: ${report.counts.testCases.total} total · ${report.counts.testCases.passed} passed · ${report.counts.testCases.failed} failed · ${report.counts.testCases.skipped} skipped`,
   "",
-  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", `**Automatic triage:** ${x.diagnosis}`, "", x.detail ? " ```text\n" + x.detail.slice(-5000) + "\n```" : "No output.", ""]),
+  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", `**Automatic triage:** ${x.diagnosis}`, "", x.detail ? " ```text\n" + x.detail.slice(-12000) + "\n```" : "No output.", ""]),
   "## Safety and coverage",
   "",
   "Project test/build commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets.",
