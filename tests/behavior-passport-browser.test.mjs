@@ -231,6 +231,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.equal(exported.format, "behavior-passport/v1");
     assert.equal(exported.evidencePackageVersion, "2.0.0");
     assert.equal(exported.integrity.algorithm, "SHA-256");
+    assert.equal("sourceFiles" in exported.comparison.baselineSourceSnapshot, false, "portable evidence must not expose browser-local IndexedDB storage keys");
+    assert.equal("sourceFiles" in exported.comparison.candidateSourceSnapshot, false, "portable evidence must not expose browser-local IndexedDB storage keys");
 
     await page.locator("#evidenceImportInput").setInputFiles(jsonPath);
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY VERIFIED"));
