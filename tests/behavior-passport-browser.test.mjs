@@ -99,10 +99,19 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#runnerUrl").fill("https://example.com/");
     await page.locator("#runBaselineRequest").click();
     await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("For safety"));
+    await page.locator("#runnerUrl").fill(`http://127.0.0.1:${address.port}/__test/health.json`);
+    await page.locator("#runnerHeaders").fill('{"Host":"attacker.example"}');
+    await page.locator("#runBaselineRequest").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("browser-controlled"));
+    await page.locator("#runnerHeaders").fill("");
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Baseline capture"));
 
     await page.locator("#candidateVersion").fill("1.1.0");
     await page.locator("#candidateScenario").fill("health-check");
+    await page.locator("#candidateOutput").fill("{ invalid json");
+    await page.locator("#saveCandidate").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("valid JSON"));
+    assert.doesNotMatch(await page.locator("#historyList").textContent(), /Candidate capture/);
     await page.locator("#candidateOutput").fill(JSON.stringify({ status:"ready", version:1 }));
     await page.locator("#saveCandidate").click();
     await page.waitForFunction(() => (document.querySelector("#historyList")?.textContent || "").includes("Candidate capture"));
@@ -115,6 +124,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.waitForFunction(() => { const result = document.querySelector("#comparisonResult")?.textContent || ""; return result.includes(" changed · ") && result.includes(" total fields"); });
     assert.match(await page.locator("#comparisonResult").textContent(), /status/);
     assert.match(await page.locator("#comparisonResult").textContent(), /Source fingerprint/);
+    await page.locator("#runComparison").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("exact capture pair was already compared"));
     await page.locator('[data-panel="reports"]').click();
     await page.locator("#historyList [data-history]").first().click();
     await page.locator("#panel-compare").waitFor({ state:"visible" });
@@ -144,6 +155,11 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#evidenceImportInput").setInputFiles({ name:"tampered.json", mimeType:"application/json", buffer:Buffer.from(JSON.stringify(tampered)) });
     await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
     assert.match(await page.locator("#evidenceImportStatus").textContent(), /Checksum mismatch/);
+    const projectsBeforeInvalidImport = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
+    await page.locator("#evidenceImportInput").setInputFiles({ name:"invalid.json", mimeType:"application/json", buffer:Buffer.from("{ invalid json") });
+    await page.waitForFunction(() => (document.querySelector("#evidenceImportStatus")?.textContent || "").includes("INTEGRITY NOT VERIFIED"));
+    const projectsAfterInvalidImport = await page.evaluate(() => JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")).projects.length);
+    assert.equal(projectsAfterInvalidImport, projectsBeforeInvalidImport, "invalid evidence must not create a project");
 
     await page.locator("#newProjectShortcut").click();
     await page.locator("#projectName").fill("GitHub import fixture");
@@ -154,12 +170,21 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.route(url => url.href.startsWith("https://api.github.com/repos/demo-owner/demo-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ tree:[{ type:"blob", path:"src/index.js", size:Buffer.byteLength(githubSource) }] }) }));
     await page.route("https://raw.githubusercontent.com/demo-owner/demo-repo/main/src/index.js", route => route.fulfill({ status:200, body:githubSource }));
     await page.locator("#sourceSearch").fill("");
+    await page.locator("#githubRepo").fill("not-a-repository-url");
+    await page.locator("#githubImportButton").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("owner/name"));
     await page.locator("#githubRepo").fill("demo-owner/demo-repo");
     await page.locator("#githubImportButton").click();
     await page.waitForFunction(() => (document.querySelector("#sourceSummary")?.textContent || "").includes("GitHub · demo-owner/demo-repo · main"));
     assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 1 files/);
     await page.locator("#clearSource").click();
     assert.match(await page.locator("#sourceSummary").textContent(), /No source has been connected yet/);
+    await page.route("https://api.github.com/repos/demo-owner/truncated-repo", route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ default_branch:"main" }) }));
+    await page.route(url => url.href.startsWith("https://api.github.com/repos/demo-owner/truncated-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ truncated:true, tree:[{ type:"blob", path:"partial.js", size:12 }] }) }));
+    await page.locator("#githubRepo").fill("demo-owner/truncated-repo");
+    await page.locator("#githubImportButton").click();
+    await page.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("tree as truncated"));
+    assert.match(await page.locator("#sourceSummary").textContent(), /No source has been connected yet/, "truncated GitHub trees must not partially replace the source inventory");
     await page.once("dialog", dialog => dialog.accept("Renamed GitHub fixture"));
     await page.locator("#renameProject").click();
 
