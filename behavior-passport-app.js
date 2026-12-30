@@ -305,18 +305,15 @@ function classifyBehaviorChange(change){
  const rationale=high?'Touches an identity, security, payment, or privileged-operation field; review before release.':medium?'Touches an integration, data, or runtime-related field; check compatibility and downstream consumers.':'General observed behaviour change; confirm it matches the intended release.';
  return {...change,changeType,category,attention,rationale};
 }
-function normalizeImpactPath(path){
- const parts=String(path||"").replace(/\\\\/g,"/").split("/").filter(Boolean);
- return parts.length>1?parts.slice(1).join("/"):parts.join("/");
-}
+function manifestRoot(files){const roots=new Set((files||[]).map(x=>String(x.path||"").replace(/\\\\/g,"/").split("/")[0]));return roots.size===1&&[...(files||[])].some(x=>String(x.path||"").includes("/"))?[...roots][0]:""}
+function normalizeImpactPath(path,root){const parts=String(path||"").replace(/\\\\/g,"/").split("/").filter(Boolean);if(root&&parts[0]===root)parts.shift();return parts.join("/")}
 function buildImpactAnalysis(project,changes,pair){
  const files=project.source?.files||[],intel=project.sourceIntelligence;
  if(!files.length||!intel)return{status:"unavailable",reason:"Import source and run Source Intelligence to build a local module map.",changedFiles:[],affectedModules:[],unmappedChanges:changes.map(x=>x.path),linksConsidered:0};
- const known=new Set(files.map(f=>f.path)),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path),f.path])),reverse=new Map();
+ const known=new Set(files.map(f=>f.path)),baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest,baseRoot=manifestRoot(baseline),candidateRoot=manifestRoot(candidate),byRelative=new Map(files.map(f=>[normalizeImpactPath(f.path,candidateRoot),f.path])),reverse=new Map();
  for(const edge of intel.localLinks||[]){if(!known.has(edge.from)||!known.has(edge.to))continue;if(!reverse.has(edge.to))reverse.set(edge.to,new Set());reverse.get(edge.to).add(edge.from)}
- const baseline=pair?.baseline?.sourceSnapshot?.fileManifest,candidate=pair?.candidate?.sourceSnapshot?.fileManifest;
  if(!Array.isArray(baseline)||!Array.isArray(candidate))return{status:"needs-recapture",reason:"Source-aware comparison needs per-file SHA-256 manifests. Re-capture the baseline and candidate after this update, then compare again.",changedFiles:[],affectedModules:[],unmappedChanges:[],linksConsidered:(intel.localLinks||[]).length,needsRecapture:true};
- const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path),x]));
+ const before=new Map(baseline.map(x=>[normalizeImpactPath(x.path,baseRoot),x])),after=new Map(candidate.map(x=>[normalizeImpactPath(x.path,candidateRoot),x]));
  const changedFiles=[],unmapped=[];
  for(const key of new Set([...before.keys(),...after.keys()])){const a=before.get(key),b=after.get(key);if(a&&b&&a.sha256===b.sha256)continue;const actualPath=byRelative.get(key)||b?.path||a?.path;const status=!a?"Added":!b?"Removed":"Modified";changedFiles.push({path:actualPath,relativePath:key,status,beforeSha256:a?.sha256||null,afterSha256:b?.sha256||null});if(!known.has(actualPath))unmapped.push(actualPath)}
  const affected=new Map(),maxDepth=8;
