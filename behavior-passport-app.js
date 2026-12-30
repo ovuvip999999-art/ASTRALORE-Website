@@ -1,3 +1,4 @@
+import { analyzeBehaviorPassportLocalSource, formatBehaviorPassportLocalPreflightMarkdown } from "./behavior-passport-local-audit.mjs";
 (() => {
 "use strict";
 const KEY="behavior-passport-workspace-v1";
@@ -21,7 +22,7 @@ function render(){
  window.BehaviorPassportProjectContext={projectId:p.id,repositoryFullName:p.source?.repositoryFullName||null,ref:p.source?.ref||null,sourceLabel:p.source?.label||null,fileCount:p.source?.files?.length||0,totalBytes:p.source?.totalBytes||0,hasPackageJson:!!p.source?.files?.some(f=>/(^|\/)package\.json$/i.test(f.path)),sourceAvailable:p.source?.storage==="indexeddb-blob-v2",localOnly:!p.source?.repositoryFullName&&p.source?.storage==="indexeddb-blob-v2"};
  window.dispatchEvent(new CustomEvent("behavior-passport-project",{detail:window.BehaviorPassportProjectContext}));
  $("activeProjectName").textContent=p.name;$("activeProjectMeta").textContent=(p.description||"No description")+(p.createdAt?" · Created "+new Date(p.createdAt).toLocaleDateString():"");
- renderSource(p);renderSourceIntelligence(p);renderReports(p);renderCaptureProvenance(p);
+ renderSource(p);renderSourceIntelligence(p);renderLocalPreflight(p);renderReports(p);renderCaptureProvenance(p);
 }
 function renderSource(p){
  const files=p.source?.files||[],query=$("sourceSearch").value.trim().toLowerCase();
@@ -96,7 +97,7 @@ async function importSources(entries,label){
   p.source={label,files:clean.map(f=>({path:f.path,size:f.size,storageKey:f.storageKey})),totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
   await deleteSourceBlobs(oldKeys);
-  render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+  render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});
  }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
 }
 async function importFolder(fileList){
@@ -136,7 +137,7 @@ async function importGithub(repo){
    }
    p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
-   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
+   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
@@ -157,6 +158,37 @@ async function migrateLegacySources(){
  if(changed&&!persist())toast("Legacy source files were migrated, but project metadata could not be saved. Export your reports before clearing browser data.");
 }
 
+
+function renderLocalPreflight(p){
+ const root=$("localPreflightResults"),status=$("localPreflightStatus"),report=p?.localPreflight;
+ if(!root||!status)return;
+ if(!p?.source){status.textContent="Import a local folder or repository to run the private preflight.";root.innerHTML='<div class="bp-empty-inline">No local source is connected.</div>';return}
+ if(!report){status.textContent="Local source imported · automatic preflight is waiting to run.";root.innerHTML='<div class="bp-empty-inline">The read-only checks will run automatically after import.</div>';return}
+ status.textContent=report.status.toUpperCase()+" · "+report.fileCount.toLocaleString()+" files scanned · "+new Date(report.generatedAt).toLocaleString();
+ const metric=(value,label)=>'<div class="bp-intel-metric"><strong>'+esc(String(value))+'</strong><span>'+esc(label)+'</span></div>';
+ const findings=report.findings.map(item=>'<li><b>'+esc(item.severity.toUpperCase())+' · '+esc(item.code)+'</b>'+(item.file?' · <code>'+esc(item.file)+'</code>':'')+'<small>'+esc(item.message)+'</small></li>').join("");
+ root.innerHTML='<div class="bp-intel-metrics">'+metric(report.counts.pass,"Passed")+metric(report.counts.review,"Needs review")+metric(report.counts.fail,"Failed")+'</div><div class="bp-card bp-intel-stack"><p class="bp-help">'+esc(report.sourceBoundary)+' This is a static preflight, not a real test/build run.</p><p class="bp-help">'+report.jsonFiles+' JSON files · '+report.htmlFiles+' HTML files · '+report.testFiles+' likely test files · '+report.packageManifests+' package manifests · '+report.declaredScripts+' declared scripts</p><div class="bp-agent-actions"><button class="button button-quiet" type="button" data-local-preflight-export="json">Download JSON</button><button class="button button-quiet" type="button" data-local-preflight-export="md">Download Markdown</button></div><ul class="bp-intel-list">'+findings+'</ul></div>';
+}
+async function runLocalPreflight({silent=false}={}){
+ const p=active();if(!p?.source?.files?.length){if(!silent)toast("Import source files before running the local preflight.");return}
+ const button=$("runLocalPreflight"),status=$("localPreflightStatus");
+ if(button?.disabled)return;
+ if(button){button.disabled=true;button.textContent="Scanning…"}
+ if(status)status.textContent="Inspecting source locally. No code is being executed or uploaded.";
+ try{
+  const source=await window.BehaviorPassportGetExecutionFiles();
+  const report=analyzeBehaviorPassportLocalSource(source);
+  p.localPreflight=report;
+  if(!persist())throw new Error("Could not save the local preflight report in this browser.");
+  renderLocalPreflight(p);
+  if(!silent)toast("Local preflight complete · "+report.counts.fail+" failed · "+report.counts.review+" review.");
+ }catch(error){
+  if(status)status.textContent="Local preflight could not finish: "+(error.message||"source read failed.");
+  if(!silent)toast(error.message||"Local preflight failed.");
+ }finally{
+  if(button){button.disabled=false;button.textContent="Run again"}
+ }
+}
 function normalizeSourcePath(path){
  const parts=[];for(const part of path.replace(/\\/g,"/").split("/")){if(!part||part===".")continue;if(part===".."){parts.pop();continue}parts.push(part)}return parts.join("/");
 }
@@ -450,12 +482,12 @@ document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
  const tab=e.target.closest("[data-panel]");if(tab){selectPanel(tab.dataset.panel);return}
  const history=e.target.closest("[data-history]");if(history){historyClick(history.dataset.history);return}
- const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f&&!f.storageKey){toast("This evidence archive includes the file path and size, not the original file contents.");return}if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
+ const localExport=e.target.closest("[data-local-preflight-export]");if(localExport){const report=active()?.localPreflight;if(report){const kind=localExport.dataset.localPreflightExport;const content=kind==="json"?JSON.stringify(report,null,2):formatBehaviorPassportLocalPreflightMarkdown(report);download("behavior-passport-local-preflight."+(kind==="json"?"json":"md"),content,kind==="json"?"application/json":"text/markdown");}return}const sourceFile=e.target.closest("[data-source-file]");if(sourceFile){const f=active()?.source?.files?.[Number(sourceFile.dataset.sourceFile)];if(f&&!f.storageKey){toast("This evidence archive includes the file path and size, not the original file contents.");return}if(f){$("sourcePreview").hidden=false;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · loading preview…";$("sourcePreviewCode").textContent="";getSourceBlob(f.storageKey).then(blob=>blob?blob.slice(0,256*1024).text():"").then(content=>{const lines=(content||"").split("\\n").length;$("sourcePreviewTitle").textContent=f.path+" · "+formatBytes(f.size)+" · "+lines+" lines · preview limited to first 256 KB";$("sourcePreviewCode").textContent=content||"(empty file)"}).catch(()=>{$("sourcePreviewCode").textContent="Preview unavailable; local source blob could not be read."});}return}
 });
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
 $("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
-$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("exportPassport").addEventListener("click",exportReport);$("evidenceImportInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importEvidencePackage(file);e.target.value="";});$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
+$("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("runLocalPreflight").addEventListener("click",()=>runLocalPreflight());$("exportPassport").addEventListener("click",exportReport);$("evidenceImportInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importEvidencePackage(file);e.target.value="";});$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
