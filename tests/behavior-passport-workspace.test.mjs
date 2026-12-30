@@ -264,5 +264,5 @@ test("workspace state mutations roll back when browser storage writes fail", () 
   assert.match(js, /p\.history=priorHistory/);
   assert.match(js, /p\.comparisons\.length=priorComparisonCount/);
   assert.match(js, /No source files were removed/);
-  assert.match(js, /p\\.sourceIntelligence=previousIntel;p\\.localPreflight=previousPreflight/);
+  assert.ok(js.includes("p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight"));
 });
