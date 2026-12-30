@@ -57,7 +57,7 @@ function renderSourceIntelligence(p){
 }
 
 function openDialog(){ $("projectName").value="";$("projectDescription").value="";$("projectDialog").showModal();setTimeout(()=>$("projectName").focus(),30)}
-function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;persist();$("projectDialog").close();render();toast("Project created on this device.")}
+function createProject(e){e.preventDefault();const name=$("projectName").value.trim();if(!name)return;const previousActiveId=activeId,p={id:uid(),name,description:$("projectDescription").value.trim(),createdAt:stamp(),source:null,observations:[],history:[]};state.projects.unshift(p);activeId=p.id;if(!persist()){state.projects.shift();activeId=previousActiveId;toast("Project could not be saved. Browser storage may be full.");return}$("projectDialog").close();render();toast("Project created on this device.")}
 function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{const on=b.dataset.panel===name;b.classList.toggle("active",on);b.setAttribute("aria-selected",String(on))});document.querySelectorAll(".bp-panel").forEach(el=>{const on=el.id==="panel-"+name;el.hidden=!on;el.classList.toggle("active",on)})}
 function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
 async function putSourceBlob(key,blob){const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put({key,blob});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Source storage transaction aborted"))})}finally{db.close()}}
@@ -82,7 +82,7 @@ async function importSources(entries,label){
  const total=clean.reduce((n,f)=>n+f.size,0);
  if(clean.some(f=>f.size>MAX_FILE))throw new Error("A source file exceeds the 64 MB per-file safety limit.");
  await checkImportCapacity(clean.length,total);
- const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
+ const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[];
  try{
   for(let start=0;start<clean.length;start+=20){
    const batch=clean.slice(start,start+20);
@@ -99,7 +99,7 @@ async function importSources(entries,label){
   if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
   await deleteSourceBlobs(oldKeys);
   render();toast("Imported "+clean.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});
- }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
+ }catch(error){p.source=previousSource;p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight;await deleteSourceBlobs(written);throw error}
 }
 async function importFolder(fileList){
  const files=Array.from(fileList||[]).filter(f=>isSupportedPath(f.webkitRelativePath||f.name)||isSupportedPath(f.name));
@@ -126,7 +126,7 @@ async function importGithub(repo){
   if(files.length>MAX_FILES)throw new Error("Repository has more than 10,000 supported files.");
   const total=files.reduce((n,f)=>n+(f.size||0),0);if(files.some(f=>(f.size||0)>MAX_FILE))throw new Error("A repository file exceeds the 64 MB per-file safety limit.");
   await checkImportCapacity(files.length,total);
-  const previousSource=p.source,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[],metadata=[];
+  const previousSource=p.source,previousIntel=p.sourceIntelligence,previousPreflight=p.localPreflight,oldKeys=p.source?.files?.map(f=>f.storageKey).filter(Boolean)||[],written=[],metadata=[];
   try{
    for(let index=0;index<files.length;index++){
     const file=files[index];
@@ -139,7 +139,7 @@ async function importGithub(repo){
    p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;p.localPreflight=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
    await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");void runLocalPreflight({silent:true});window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
-  }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
+  }catch(error){p.source=previousSource;p.sourceIntelligence=previousIntel;p.localPreflight=previousPreflight;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}
 }
@@ -288,11 +288,11 @@ async function capture(kind){
  captureInFlight.add(kind);if(button)button.disabled=true;
  try{
   const snapshot=await sourceSnapshot(p);
-  const obs={id:uid(),kind,version,scenario,output,sourceSnapshot:snapshot,capturedAt:stamp()};
+  const priorHistory=p.history.slice(),obs={id:uid(),kind,version,scenario,output,sourceSnapshot:snapshot,capturedAt:stamp()};
   p.observations.push(obs);
   p.history.unshift({id:uid(),type:kind,version,scenario,createdAt:obs.capturedAt,observationId:obs.id});
   if(p.history.length>100)p.history.length=100;
-  if(!persist()){p.observations.pop();p.history.shift();toast("Could not save. Browser storage may be full.");return false}
+  if(!persist()){p.observations.pop();p.history=priorHistory;toast("Could not save. Browser storage may be full.");return false}
   renderReports(p);renderCaptureProvenance(p);toast((kind==="baseline"?"Baseline":"Candidate")+" observation saved"+(snapshot?.sha256?" with SHA-256 source fingerprint.":"."));
   return true;
  }finally{captureInFlight.delete(kind);if(button)button.disabled=false}
@@ -372,7 +372,7 @@ function compare(){
  const changeCounts={high:changes.filter(x=>x.attention==="High attention").length,review:changes.filter(x=>x.attention==="Review").length,routine:changes.filter(x=>x.attention==="Routine").length};
  const impactAnalysis=buildImpactAnalysis(p,changes,pair);
  const result={id:uid(),baselineObservationId:pair.baseline.id,candidateObservationId:pair.candidate.id,scenario:pair.baseline.scenario,baselineVersion:pair.baseline.version,candidateVersion:pair.candidate.version,baseline:pair.baseline.output,candidate:pair.candidate.output,changes,changeCounts,impactAnalysis,unchanged:keys.length-changes.length,createdAt:stamp(),source:p.source?.label||null,baselineSourceSnapshot:pair.baseline.sourceSnapshot||null,candidateSourceSnapshot:pair.candidate.sourceSnapshot||null,sourceFingerprintChanged:!!(pair.baseline.sourceSnapshot?.sha256&&pair.candidate.sourceSnapshot?.sha256&&pair.baseline.sourceSnapshot.sha256!==pair.candidate.sourceSnapshot.sha256),disclaimer:"Change Intelligence classifies differences in user-supplied JSON observations using field-name heuristics. It does not inspect runtime impact or prove a defect."};
- latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});if(p.history.length>100)p.history.length=100;persist();renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
+ const priorLatest=p.latestComparison,priorSelected=p.selectedComparison,priorHistory=p.history.slice(),priorComparisonCount=(p.comparisons||[]).length;latestComparison=result;p.comparisons=p.comparisons||[];p.comparisons.push(result);p.latestComparison=result;p.selectedComparison=result;p.history.unshift({id:result.id,type:"comparison",scenario:result.scenario,createdAt:result.createdAt,summary:changes.length+" changed fields"});if(p.history.length>100)p.history.length=100;if(!persist()){p.comparisons.length=priorComparisonCount;p.latestComparison=priorLatest||null;p.selectedComparison=priorSelected||null;p.history=priorHistory;latestComparison=priorLatest||null;renderComparison(priorSelected||priorLatest||null);renderReports(p);toast("Comparison could not be saved. Browser storage may be full.");return}renderComparison(result);renderReports(p);toast("Comparison generated from saved observations.");
 }
 function snapshotMarkup(label,s){
  if(!s)return '<div class="bp-provenance-row"><b>'+esc(label)+'</b><span>Unavailable · no source snapshot was captured</span></div>';
@@ -479,8 +479,8 @@ async function exportReport(){
 }
 function download(name,content,type){const blob=new Blob([content],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1500)}
 function slug(s){return String(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"project"}
-function rename(){const p=active();if(!p)return;const name=prompt("New project name",p.name);if(name?.trim()){p.name=name.trim().slice(0,80);persist();render();toast("Project renamed.")}}
-function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;const keys=p.source?.files?.map(f=>f.storageKey)||[];deleteSourceBlobs(keys).catch(()=>{});state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;persist();render();toast("Project deleted from this browser.")}
+function rename(){const p=active();if(!p)return;const previousName=p.name,name=prompt("New project name",p.name);if(name?.trim()){p.name=name.trim().slice(0,80);if(!persist()){p.name=previousName;render();toast("Rename could not be saved. Browser storage may be full.");return}render();toast("Project renamed.")}}
+function removeProject(){const p=active();if(!p)return;if(!confirm('Delete "'+p.name+'" and its local captures/history?'))return;const priorProjects=state.projects.slice(),priorActiveId=activeId,priorLatest=latestComparison,keys=p.source?.files?.map(f=>f.storageKey)||[];state.projects=state.projects.filter(x=>x.id!==p.id);activeId=state.projects[0]?.id||null;latestComparison=null;if(!persist()){state.projects=priorProjects;activeId=priorActiveId;latestComparison=priorLatest;render();toast("Project deletion could not be saved. No source files were removed.");return}deleteSourceBlobs(keys).catch(error=>console.error("Could not clean deleted project source blobs",error));render();toast("Project deleted from this browser.")}
 function historyClick(id){const p=active(),item=p?.history.find(x=>x.id===id);if(!p||!item)return;if(item.type==="comparison"){const record=(p.comparisons||[]).find(x=>x.id===id);if(record){p.selectedComparison=record;persist();renderComparison(record);renderReports(p);selectPanel("compare");return}}const o=p.observations.find(x=>x.id===item.observationId);if(!o){toast("This record is not available in the current local project.");return}selectPanel("capture");$(o.kind+"Version").value=o.version;$(o.kind+"Scenario").value=o.scenario;$(o.kind+"Output").value=JSON.stringify(o.output,null,2);toast("Capture loaded into the editor.")}
 document.addEventListener("click",e=>{
  const project=e.target.closest("[data-project]");if(project){activeId=project.dataset.project;latestComparison=active()?.latestComparison||null;render();selectPanel("source");return}
@@ -491,7 +491,7 @@ document.addEventListener("click",e=>{
 $("newProjectShortcut").addEventListener("click",openDialog);$("emptyCreate").addEventListener("click",openDialog);$("projectForm").addEventListener("submit",createProject);
 $("folderInput").addEventListener("change",e=>{importFolder(e.target.files);e.target.value=""});
 $("githubForm").addEventListener("submit",e=>{e.preventDefault();importGithub($("githubRepo").value)});
-$("clearSource").addEventListener("click",()=>{const p=active();if(p){const keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;p.localPreflight=null;persist();deleteSourceBlobs(keys).catch(()=>{});render();toast("Source inventory removed.")}});
+$("clearSource").addEventListener("click",()=>{const p=active();if(p){const previous={source:p.source,sourceIntelligence:p.sourceIntelligence,localPreflight:p.localPreflight},keys=p.source?.files?.map(f=>f.storageKey)||[];p.source=null;p.sourceIntelligence=null;p.localPreflight=null;if(!persist()){Object.assign(p,previous);toast("Source inventory could not be removed from saved storage.");return}deleteSourceBlobs(keys).catch(error=>console.error("Could not clean removed source blobs",error));render();toast("Source inventory removed.")}});
 $("saveBaseline").addEventListener("click",()=>{capture("baseline")});$("saveCandidate").addEventListener("click",()=>{capture("candidate")});$("runBaselineRequest").addEventListener("click",()=>runRequest("baseline"));$("runCandidateRequest").addEventListener("click",()=>runRequest("candidate"));$("runComparison").addEventListener("click",compare);$("runSourceIntelligence").addEventListener("click",analyzeSource);$("runLocalPreflight").addEventListener("click",()=>runLocalPreflight());$("exportPassport").addEventListener("click",exportReport);$("evidenceImportInput").addEventListener("change",e=>{const file=e.target.files?.[0];if(file)importEvidencePackage(file);e.target.value="";});$("renameProject").addEventListener("click",rename);$("deleteProject").addEventListener("click",removeProject);
 migrateLegacySources().then(render).catch(error=>{console.error("Source storage migration failed",error);render();toast("Some older source files could not be migrated. Re-import that source to use large-import storage.")});
 })();
