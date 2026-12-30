@@ -186,6 +186,8 @@
     project = event.detail || null;
     updateRunButton();
   });
+  project = window.BehaviorPassportProjectContext || null;
+  updateRunButton();
   window.addEventListener("astra-auth-ready", refreshConnection);
   window.addEventListener("astra-auth-changed", refreshConnection);
   refreshConnection();
