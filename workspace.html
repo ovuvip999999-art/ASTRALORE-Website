@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/behavior-passport.css?v=1"><link rel="stylesheet" href="/behavior-passport-app.css?v=6">
-<script src="/behavior-passport-app.js?v=16" defer></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script><script src="/astra-config.js"></script><script src="/behavior-passport-app.js?v=17" defer></script><script src="/behavior-passport-github.js?v=1" defer></script>
 </head>
 <body class="bp-app">
 <div class="ambient-grid" aria-hidden="true"></div><div class="ambient-glow ambient-glow-a" aria-hidden="true"></div>
@@ -40,15 +40,28 @@
 <div id="sourceIntelligenceResults"><div class="bp-empty-inline">Architecture findings, entry points, dependencies and module relationships will appear here.</div></div>
 </section>
 <section class="bp-panel" id="panel-testing" role="tabpanel" hidden>
-<div class="bp-section-title"><div><span class="micro-label">AUTOMATED TEST AGENT</span><h3>Run project checks automatically</h3><p>Discover available test, build, lint and type-check commands, execute them in an isolated GitHub-hosted runner, and collect readable logs.</p></div><span class="bp-status">RUNNER READY</span></div>
-<div class="bp-agent-boundary"><b>Execution and privacy</b><span>Project commands run only in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets. Test commands execute project code, so only run repositories you trust. No production deployment or automatic code edits are performed.</span></div>
+<div class="bp-section-title"><div><span class="micro-label">AUTOMATED TEST AGENT</span><h3>Run project checks automatically</h3><p>ASTRA discovers supported test, build, lint and type-check commands, executes them in an isolated GitHub-hosted runner, and collects readable reports.</p></div><span class="bp-status">AUTOMATED RUNNER</span></div>
+<div class="bp-agent-boundary"><b>Execution and privacy</b><span>Project commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets. Test commands execute project code, so only run repositories you trust. No production deployment or automatic code edits are performed.</span></div>
 <div class="bp-agent-grid">
 <article class="bp-card"><div class="bp-card-icon">◎</div><h4>Automatic discovery</h4><p>Detects common JavaScript package scripts, Node test files, Python pytest, Go, Rust, Maven and Gradle checks. Build, lint, type-check and end-to-end scripts run when configured.</p></article>
-<article class="bp-card"><div class="bp-card-icon">⌁</div><h4>Failure triage</h4><p>Classifies common dependency, assertion, network, timeout, permission and TypeScript failures, then includes the original output for deeper diagnosis.</p></article>
+<article class="bp-card"><div class="bp-card-icon">⌁</div><h4>Failure triage</h4><p>Classifies common dependency, assertion, network, timeout, permission and TypeScript failures, then includes original output for deeper diagnosis.</p></article>
 <article class="bp-card"><div class="bp-card-icon">▤</div><h4>Evidence report</h4><p>Creates JSON, Markdown and raw-log artifacts with passed, failed, timed-out and skipped checks. Skipped checks are never counted as passes.</p></article>
 </div>
-<div class="bp-agent-launch"><div><span class="micro-label">GITHUB ACTIONS EXECUTION</span><h4>Launch the hosted test workflow</h4><p>For an imported public repository, select its owner/name and branch in the workflow form. Private repositories and local-only folders are not sent to GitHub.</p><a class="button button-primary" href="https://github.com/ovuvip999999-art/ASTRALORE-Website/actions/workflows/behavior-passport-test-agent.yml" target="_blank" rel="noopener noreferrer">Open automated test runner <span>↗</span></a></div></div>
-<div class="bp-agent-setup-note"><b>One-time integration still required for true in-app one-click runs.</b> GitHub must authorise ASTRA to dispatch workflows securely. The browser will never ask you to paste a personal access token or store a GitHub secret. Until that secure connection is configured, the workflow can be launched from GitHub Actions; this is not yet a zero-click in-app trigger.</div>
+<div class="bp-agent-launch">
+<div><span class="micro-label">SECURE GITHUB CONNECTION</span><h4>Connect once, then launch tests from ASTRA</h4><p>ASTRA uses its existing GitHub OAuth connection. Your GitHub token stays encrypted on the server; it is never pasted into this page or sent to the test runner.</p>
+<div id="bpGithubConnectionStatus" class="bp-runner-status" role="status" aria-live="polite">Checking your ASTRA account and GitHub connection…</div>
+<div class="bp-agent-actions">
+<button class="button button-primary" id="connectGitHubForTests" type="button">Connect GitHub</button>
+<button class="button button-quiet" id="disconnectGitHubForTests" type="button" hidden>Disconnect</button>
+<button class="button button-quiet" id="refreshTestRuns" type="button">Refresh status</button>
+<button class="button button-primary" id="runAutomatedTests" type="button" disabled>Run full test suite <span>→</span></button>
+</div>
+<div id="testRunStatus" class="bp-runner-status" role="status" aria-live="polite">Import a public GitHub repository to enable automated tests.</div>
+<div id="testRunResults" class="bp-agent-runs"><div class="bp-empty-inline">Recent automated test runs will appear here.</div></div>
+</div>
+</div>
+<div class="bp-agent-setup-note"><b>Supported source boundary.</b> The hosted runner currently accepts public GitHub repositories only. Local-folder imports stay in this browser and are never uploaded; private repositories are not dispatched. The workflow must be published on ASTRA's default branch before in-app runs can start.</div>
+<p class="bp-help"><a href="https://github.com/ovuvip999999-art/ASTRALORE-Website/actions/workflows/behavior-passport-test-agent.yml" target="_blank" rel="noopener noreferrer">Open GitHub Actions run history ↗</a></p>
 </section>
 <section class="bp-panel" id="panel-capture" role="tabpanel" hidden>
 <div class="bp-section-title"><div><span class="micro-label">BASELINE & CANDIDATE CAPTURE</span><h3>Record observed behaviour</h3><p>Capture the known-good release, its observed test output, and a SHA-256 fingerprint of the imported source inventory.</p></div><span class="bp-status">SOURCE + BEHAVIOUR</span></div>
