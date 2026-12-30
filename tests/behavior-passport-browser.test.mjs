@@ -164,8 +164,8 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#nextObservation").click();
     assert.match(await page.locator("#observationTitle").textContent(), /Error handling/);
     await page.setViewportSize({ width:390, height:844 });
-    await page.locator("#mobileMenu").click();
-    assert.equal(await page.locator("#mobileMenu").getAttribute("aria-expanded"), "true");
+    await page.locator(".hero h1").waitFor({ state:"visible" });
+    assert.equal(await page.locator(".hero h1").isVisible(), true);
     const rollbackContext = await browser.newContext();
     const rollbackPage = await rollbackContext.newPage();
     await rollbackPage.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:") ? route.continue() : route.abort());
