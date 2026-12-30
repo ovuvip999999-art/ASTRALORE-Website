@@ -62,6 +62,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     assert.match(await page.locator("#sourceFilteredCount").textContent(), /1 of 4 files/);
     await page.locator("#sourceFiles [data-source-file]").click();
     await page.waitForFunction(() => (document.querySelector("#sourcePreviewCode")?.textContent || "").includes('import "./src/lib.js"'));
+    await page.locator('[data-panel="intelligence"]').click();
     const preflightJsonPromise = page.waitForEvent("download");
     await page.locator('[data-local-preflight-export="json"]').click();
     const preflightJson = await preflightJsonPromise;
