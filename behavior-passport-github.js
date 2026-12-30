@@ -14,6 +14,8 @@
 
   let client = window.ASTRASupabase || null;
   let connected = false;
+  let githubLogin = "";
+  let authListenerRegistered = false;
   let busy = false;
   let project = null;
   let currentRuns = [];
@@ -23,7 +25,7 @@
     status.dataset.tone = tone;
   }
   function renderRuns(runs) {
-    currentRuns = Array.isArray(runs) ? runs : [];
+    currentRuns = Array.isArray(runs) ? runs.filter(run => !githubLogin || run.actor === githubLogin) : [];
     results.innerHTML = currentRuns.length ? currentRuns.slice(0, 6).map(run => {
       const label = [run.status, run.conclusion].filter(Boolean).join(" · ");
       const href = typeof run.htmlUrl === "string" && /^https:\/\/github\.com\//.test(run.htmlUrl) ? run.htmlUrl : "";
@@ -42,6 +44,10 @@
       window.ASTRASupabase = client;
     }
     if (!client?.auth?.getSession) return null;
+    if (!authListenerRegistered && client.auth.onAuthStateChange) {
+      authListenerRegistered = true;
+      client.auth.onAuthStateChange(() => { void refreshConnection(); });
+    }
     const { data, error } = await client.auth.getSession();
     if (error) throw error;
     return data.session?.access_token || null;
@@ -94,6 +100,7 @@
       }
       const payload = await api("/connections/github/status");
       connected = payload.connected === true;
+      githubLogin = connected ? String(payload.account?.login || "") : "";
       connectionStatus.textContent = connected
         ? "GitHub connected · " + (payload.account?.login || "account authorised")
         : "GitHub is not connected to this ASTRA account.";
