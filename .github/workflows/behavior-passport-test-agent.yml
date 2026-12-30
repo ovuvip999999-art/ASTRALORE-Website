@@ -3,7 +3,7 @@ run-name: Behavior Passport tests · ${{ inputs.repository || github.repository 
 
 on:
   push:
-    branches: [feature/behavior-passport-ai-testing-agent]
+    branches: [feature/behavior-passport-ai-testing-agent, feature/behavior-passport-private-local-audit]
     paths:
       - ".github/scripts/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-test-agent.yml"
