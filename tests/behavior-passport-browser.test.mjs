@@ -150,6 +150,13 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#deleteProject").click();
     const fallbackProjectHeading = await page.locator("#activeProjectName").textContent();
     assert.match(fallbackProjectHeading, /Browser audit fixture/);
+    await page.goto(`http://127.0.0.1:${address.port}/behavior-passport.html`, { waitUntil:"domcontentloaded" });
+    await page.locator('.sample-tab[data-tab="response"]').click();
+    assert.match(await page.locator("#observationTitle").textContent(), /Response payload shape/);
+    await page.locator("#nextObservation").click();
+    assert.match(await page.locator("#observationTitle").textContent(), /Error handling/);
+    await page.locator("#mobileMenu").click();
+    assert.equal(await page.locator("#mobileMenu").getAttribute("aria-expanded"), "true");
     const rollbackContext = await browser.newContext();
     const rollbackPage = await rollbackContext.newPage();
     await rollbackPage.route("**/*", route => route.request().url().startsWith("http://127.0.0.1:") ? route.continue() : route.abort());
