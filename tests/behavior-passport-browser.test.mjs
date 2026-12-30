@@ -132,6 +132,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await page.locator("#newProjectShortcut").click();
     await page.locator("#projectName").fill("GitHub import fixture");
     await page.locator("#createProject").click();
+    await page.locator('[data-panel="source"]').click();
     const githubSource = 'export const imported = true;';
     await page.route("https://api.github.com/repos/demo-owner/demo-repo", route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ default_branch:"main" }) }));
     await page.route(url => url.href.startsWith("https://api.github.com/repos/demo-owner/demo-repo/git/trees/main"), route => route.fulfill({ status:200, contentType:"application/json", body:JSON.stringify({ tree:[{ type:"blob", path:"src/index.js", size:Buffer.byteLength(githubSource) }] }) }));
