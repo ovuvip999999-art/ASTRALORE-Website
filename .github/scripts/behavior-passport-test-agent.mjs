@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
 import path from "node:path";
 
@@ -9,9 +9,23 @@ await mkdir(outDir, { recursive: true });
 const results = [];
 const startedAt = new Date().toISOString();
 const timeoutMs = 12 * 60 * 1000;
+const ignored = new Set([".git", "node_modules", "vendor", "dist", "build", "coverage", ".next", ".venv", "venv"]);
 
+function diagnose(output, status) {
+  if (status === "timed_out") return "The command exceeded its 12-minute limit. Check for hanging tests, unavailable services, or long-running builds.";
+  if (/Cannot find module|Module not found|ERR_MODULE_NOT_FOUND/i.test(output)) return "A required package or import could not be resolved. Check dependency declarations, lockfile consistency, and import paths.";
+  if (/command not found|not recognized as an internal or external command/i.test(output)) return "A required command-line tool is missing from the runner image or project setup.";
+  if (/ECONNREFUSED|ENOTFOUND|ETIMEDOUT|fetch failed/i.test(output)) return "A test appears to depend on an external service or network endpoint that was unavailable in the isolated runner.";
+  if (/AssertionError|Assertion failed|Expected .* to (?:equal|deepEqual|strictEqual)|expect\(/i.test(output)) return "A test assertion failed. Inspect the expected and actual values in the log.";
+  if (/TS\d{4}:|Type error:/i.test(output)) return "A TypeScript type-checking error was reported. Review the referenced file and diagnostic code.";
+  if (/ESLint|eslint/i.test(output)) return "A lint rule was reported. Review the first lint diagnostic and the configured rule.";
+  if (/permission denied|EACCES/i.test(output)) return "The command encountered a permission restriction in the hosted runner.";
+  if (status === "failed") return "The command exited unsuccessfully. Review the captured output; automatic triage could not confidently classify the cause.";
+  return "No common failure signature was detected.";
+}
 function record(name, status, detail, durationMs = 0) {
-  results.push({ name, status, detail: String(detail || "").slice(-12000), durationMs });
+  const output = String(detail || "").slice(-12000);
+  results.push({ name, status, detail: output, diagnosis: diagnose(output, status), durationMs });
 }
 function run(name, command, args, options = {}) {
   const start = Date.now();
@@ -30,6 +44,16 @@ function run(name, command, args, options = {}) {
 }
 function has(file) { return existsSync(path.join(root, file)); }
 async function json(file) { try { return JSON.parse(await readFile(path.join(root, file), "utf8")); } catch { return null; } }
+async function findFiles(dir = root, found = []) {
+  let entries;
+  try { entries = await readdir(dir, { withFileTypes: true }); } catch { return found; }
+  for (const entry of entries) {
+    if (entry.isDirectory() && !ignored.has(entry.name)) await findFiles(path.join(dir, entry.name), found);
+    else if (entry.isFile()) found.push(path.relative(root, path.join(dir, entry.name)).replaceAll(path.sep, "/"));
+  }
+  return found;
+}
+
 const pkg = await json("package.json");
 const lock = ["package-lock.json", "pnpm-lock.yaml", "yarn.lock"].find(has);
 const packageManager = lock === "pnpm-lock.yaml" ? "pnpm" : lock === "yarn.lock" ? "yarn" : "npm";
@@ -37,19 +61,12 @@ let runnable = 0;
 
 if (pkg) {
   const scripts = pkg.scripts || {};
-  const installArgs = packageManager === "npm" ? (has("package-lock.json") ? ["ci"] : ["install", "--no-audit", "--no-fund"]) :
-    packageManager === "pnpm" ? ["install", "--frozen-lockfile"] : ["install", "--immutable"];
-  if (lock) {
-    const installed = run("corepack", ["pnpm", "--version"]);
-    if (packageManager === "pnpm" && !installed) record("Dependency setup", "failed", "Could not activate pnpm through Corepack.");
-    else {
-      const command = packageManager === "npm" ? "npm" : "corepack";
-      const args = packageManager === "npm" ? installArgs : packageManager === "pnpm" ? ["pnpm", ...installArgs] : ["yarn", ...installArgs];
-      if (run("npm install dependencies", command, args)) runnable++;
-    }
-  } else {
-    record("Dependency setup", "skipped", "No supported package lockfile found; dependencies were not installed automatically.");
-  }
+  const installArgs = packageManager === "npm"
+    ? (has("package-lock.json") ? ["ci", "--no-audit", "--no-fund"] : ["install", "--no-package-lock", "--no-audit", "--no-fund"])
+    : packageManager === "pnpm" ? ["pnpm", "install", "--frozen-lockfile"] : ["yarn", "install", "--immutable"];
+  const installCommand = packageManager === "npm" ? "npm" : "corepack";
+  const dependenciesReady = run("Dependency installation", installCommand, installArgs);
+  if (!dependenciesReady) record("Dependency readiness", "skipped", "Project scripts were not run because dependency installation failed.");
   const scriptsToRun = [
     ["Tests", "test"],
     ["Build", "build"],
@@ -57,35 +74,40 @@ if (pkg) {
     ["Lint", "lint"],
     ["Browser / end-to-end tests", "test:e2e"]
   ];
+  let hasTestScript = false;
   for (const [label, key] of scriptsToRun) {
     if (typeof scripts[key] !== "string" || !scripts[key].trim()) continue;
+    if (key === "test") hasTestScript = true;
     runnable++;
-    const cmd = packageManager === "npm" ? "npm" : "corepack";
-    const args = packageManager === "npm" ? ["run", key] : ["", packageManager, "run", key].filter(Boolean);
-    run(label, cmd, args);
+    if (!dependenciesReady) { record(label, "skipped", "Skipped because dependencies could not be installed."); continue; }
+    const command = packageManager === "npm" ? "npm" : "corepack";
+    const args = packageManager === "npm" ? ["run", key] : [packageManager, "run", key];
+    run(label, command, args);
+  }
+  if (!hasTestScript && dependenciesReady) {
+    const files = await findFiles();
+    const nodeTests = files.filter(f => /(?:^|\/)(?:test|tests|__tests__|spec)(?:\/|\.)|\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f));
+    if (nodeTests.length) {
+      runnable++;
+      run("Discovered Node.js test files", "node", ["--test", ...nodeTests.slice(0, 500)]);
+    }
   }
 } else {
   record("JavaScript project discovery", "skipped", "No package.json was found.");
 }
 
-if (has("go.mod")) {
-  runnable++;
-  run("Go tests", "go", ["test", "./..."]);
-}
-if (has("Cargo.toml")) {
-  runnable++;
-  run("Rust tests", "cargo", ["test", "--locked"]);
-}
+if (has("go.mod")) { runnable++; run("Go tests", "go", ["test", "./..."]); }
+if (has("Cargo.toml")) { runnable++; run("Rust tests", "cargo", ["test"]); }
 if (has("pyproject.toml") || has("pytest.ini") || has("setup.cfg")) {
   runnable++;
   run("Python tests", "python", ["-m", "pytest", "-q"]);
 }
-if (has("*.sln")) {
-  record(".NET tests", "skipped", "Solution discovery is present, but automatic .NET restore/test is not enabled in this first runner version.");
+if (has("pom.xml") && has("mvnw")) { runnable++; run("Maven tests", "./mvnw", ["test"]); }
+if (has("build.gradle") || has("build.gradle.kts")) {
+  if (has("gradlew")) { runnable++; run("Gradle tests", "./gradlew", ["test"]); }
+  else record("Gradle tests", "skipped", "Gradle build detected but no Gradle wrapper is present; no global Gradle version was assumed.");
 }
-if (runnable === 0) {
-  record("Test discovery", "skipped", "No supported runnable test/build scripts or recognised Go, Rust, or Python test project were found. This is not a pass.");
-}
+if (runnable === 0) record("Test discovery", "skipped", "No supported runnable test/build scripts or recognised Go, Rust, Python, Maven, or Gradle test project were found. This is not a pass.");
 
 const report = {
   schema: "behavior-passport-test-report/v1",
@@ -100,7 +122,7 @@ const report = {
     repositoryCredentialsPersisted: false,
     repositorySecretsExposed: false,
     productionDeployments: false,
-    note: "Test commands execute project code in an ephemeral hosted runner. No repository secrets are passed to the job. Treat untrusted repositories as executable code."
+    note: "Project-defined test commands execute project code in an ephemeral hosted runner. No repository secrets are passed to the job. Treat untrusted repositories as executable code."
   },
   discovered: { packageManager: pkg ? packageManager : null, lockfile: lock || null, scripts: pkg?.scripts || {} },
   counts: {
@@ -127,7 +149,7 @@ const markdown = [
   `- Timed out: ${report.counts.timedOut}`,
   `- Skipped: ${report.counts.skipped}`,
   "",
-  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", x.detail ? ```text\n${x.detail.slice(-5000)}\n``` : "No output.", ""]),
+  ...results.flatMap(x => [`### ${x.status.toUpperCase()} · ${x.name}`, "", `**Automatic triage:** ${x.diagnosis}`, "", x.detail ? ```text\n${x.detail.slice(-5000)}\n``` : "No output.", ""]),
   "## Safety and coverage",
   "",
   "Project test/build commands run in an ephemeral GitHub-hosted runner with read-only repository permissions and no repository secrets.",
@@ -136,6 +158,6 @@ const markdown = [
 ].join("\n");
 await writeFile(path.join(outDir, "report.json"), JSON.stringify(report, null, 2));
 await writeFile(path.join(outDir, "report.md"), markdown);
-await writeFile(path.join(outDir, "test-logs.txt"), results.map(x => `===== ${x.status.toUpperCase()} · ${x.name} =====\n${x.detail}`).join("\n\n"));
+await writeFile(path.join(outDir, "test-logs.txt"), results.map(x => `===== ${x.status.toUpperCase()} · ${x.name} =====\n${x.diagnosis}\n${x.detail}`).join("\n\n"));
 console.log(markdown);
 if (report.counts.failed || report.counts.timedOut) process.exitCode = 1;
