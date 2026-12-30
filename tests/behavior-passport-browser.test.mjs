@@ -15,6 +15,16 @@ const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javasc
 
 test("workspace browser journey: project, local import, analysis, captures, comparison and evidence integrity", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "bp-browser-fixture-"));
+  const limitFixtures = await mkdtemp(path.join(tmpdir(), "bp-limit-fixtures-"));
+  const tooManyFolder = path.join(limitFixtures, "too-many");
+  const oversizedFolder = path.join(limitFixtures, "oversized");
+  const quotaFolder = path.join(limitFixtures, "quota");
+  await mkdir(tooManyFolder, { recursive:true });
+  await mkdir(oversizedFolder, { recursive:true });
+  await mkdir(quotaFolder, { recursive:true });
+  await Promise.all(Array.from({ length:10001 }, (_, i) => writeFile(path.join(tooManyFolder, `file-${i}.js`), "")));
+  await writeFile(path.join(oversizedFolder, "oversized.js"), Buffer.alloc(64 * 1024 * 1024 + 1));
+  await writeFile(path.join(quotaFolder, "small.js"), "small");
   await mkdir(path.join(fixture, "src"), { recursive: true });
   await writeFile(path.join(fixture, "index.html"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>', "utf8")]));
   await writeFile(path.join(fixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = true;', "utf8")]));
@@ -290,17 +300,13 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await limitsPage.locator("#createProject").click();
     await limitsPage.locator("#projectView").waitFor({ state:"visible" });
 
-    await limitsPage.locator("#folderInput").setInputFiles(Array.from({ length:10001 }, (_, i) => ({
-      name:`file-${i}.js`, mimeType:"text/javascript", buffer:Buffer.from("")
-    })));
+    await limitsPage.locator("#folderInput").setInputFiles(tooManyFolder);
     const fileCount = await limitsPage.locator("#folderInput").evaluate(input => input.files.length);
     assert.equal(fileCount, 10001, "browser fixture must exceed the 10,000-file product limit");
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("more than 10,000 supported files"));
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
 
-    await limitsPage.locator("#folderInput").setInputFiles({
-      name:"oversized.js", mimeType:"text/javascript", buffer:Buffer.alloc(64 * 1024 * 1024 + 1)
-    });
+    await limitsPage.locator("#folderInput").setInputFiles(oversizedFolder);
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("64 MB per-file safety limit"));
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
 
@@ -310,7 +316,7 @@ test("workspace browser journey: project, local import, analysis, captures, comp
       Object.defineProperty(storage, "estimate", { configurable:true, value:async () => ({ quota:1024, usage:1024 }) });
       window.__bpRestoreStorageEstimate = () => Object.defineProperty(storage, "estimate", { configurable:true, value:originalEstimate });
     });
-    await limitsPage.locator("#folderInput").setInputFiles({ name:"small.js", mimeType:"text/javascript", buffer:Buffer.from("small") });
+    await limitsPage.locator("#folderInput").setInputFiles(quotaFolder);
     await limitsPage.waitForFunction(() => (document.querySelector("#toast")?.textContent || "").includes("Not enough browser storage"));
     await limitsPage.evaluate(() => window.__bpRestoreStorageEstimate());
     assert.match(await limitsPage.locator("#sourceSummary").textContent(), /No source has been connected yet/);
@@ -322,5 +328,6 @@ test("workspace browser journey: project, local import, analysis, captures, comp
     await browser.close();
     await new Promise(resolve => server.close(resolve));
     await rm(fixture, { recursive:true, force:true });
+    await rm(limitFixtures, { recursive:true, force:true });
   }
 });
