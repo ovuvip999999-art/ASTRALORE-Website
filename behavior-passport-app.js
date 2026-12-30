@@ -17,7 +17,9 @@ function stamp(){return new Date().toISOString()}
 function render(){
  const list=$("projectList");list.innerHTML=state.projects.length?state.projects.map(p=>'<button class="bp-project-item '+(p.id===activeId?"active":"")+'" data-project="'+esc(p.id)+'"><b>'+esc(p.name)+'</b><small>'+esc(p.source?.label||"No source connected")+'</small></button>').join(""):'<p class="bp-muted">No projects yet. Create one to begin.</p>';
  const p=active();$("emptyState").hidden=!!p;$("projectView").hidden=!p;
- if(!p)return;
+ if(!p){window.BehaviorPassportProjectContext=null;window.dispatchEvent(new CustomEvent("behavior-passport-project",{detail:null}));return;}
+ window.BehaviorPassportProjectContext={projectId:p.id,repositoryFullName:p.source?.repositoryFullName||null,ref:p.source?.ref||null,sourceLabel:p.source?.label||null,fileCount:p.source?.files?.length||0,totalBytes:p.source?.totalBytes||0,hasPackageJson:!!p.source?.files?.some(f=>/(^|\/)package\.json$/i.test(f.path)),sourceAvailable:p.source?.storage==="indexeddb-blob-v2",localOnly:!p.source?.repositoryFullName&&p.source?.storage==="indexeddb-blob-v2"};
+ window.dispatchEvent(new CustomEvent("behavior-passport-project",{detail:window.BehaviorPassportProjectContext}));
  $("activeProjectName").textContent=p.name;$("activeProjectMeta").textContent=(p.description||"No description")+(p.createdAt?" · Created "+new Date(p.createdAt).toLocaleDateString():"");
  renderSource(p);renderSourceIntelligence(p);renderReports(p);renderCaptureProvenance(p);
 }
@@ -58,6 +60,7 @@ function selectPanel(name){document.querySelectorAll(".bp-tab").forEach(b=>{cons
 function openSourceDb(){return new Promise((resolve,reject)=>{const request=indexedDB.open(DB_NAME,1);request.onupgradeneeded=()=>{const db=request.result;if(!db.objectStoreNames.contains(DB_STORE))db.createObjectStore(DB_STORE,{keyPath:"key"})};request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error||new Error("IndexedDB unavailable"))})}
 async function putSourceBlob(key,blob){const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite");tx.objectStore(DB_STORE).put({key,blob});tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error("Source storage transaction aborted"))})}finally{db.close()}}
 async function getSourceBlob(key){const db=await openSourceDb();try{return await new Promise((resolve,reject)=>{const req=db.transaction(DB_STORE,"readonly").objectStore(DB_STORE).get(key);req.onsuccess=()=>resolve(req.result?.blob||null);req.onerror=()=>reject(req.error)})}finally{db.close()}}
+window.BehaviorPassportGetExecutionFiles=async function(){const p=active();if(!p?.source||p.source.storage!=="indexeddb-blob-v2")throw new Error("This source is not available as local project files.");const files=[];for(const entry of p.source.files||[]){const blob=await getSourceBlob(entry.storageKey);if(!blob)throw new Error("A local source file is missing: "+entry.path);files.push({path:entry.path,content:await blob.text()})}return {projectName:p.name,files,totalBytes:p.source.totalBytes||0}};
 async function deleteSourceBlobs(keys){if(!keys?.length)return;const db=await openSourceDb();try{await new Promise((resolve,reject)=>{const tx=db.transaction(DB_STORE,"readwrite"),store=tx.objectStore(DB_STORE);keys.forEach(key=>store.delete(key));tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}finally{db.close()}}
 async function checkImportCapacity(fileCount,totalBytes){
  if(fileCount>MAX_FILES)throw new Error("Import contains more than 10,000 supported files.");
@@ -131,9 +134,9 @@ async function importGithub(repo){
     const key=uid();await putSourceBlob(key,blob);written.push(key);metadata.push({path:file.path,size:blob.size,storageKey:key});
     if((index+1)%20===0||index===files.length-1)$("sourceSummary").textContent="Importing "+(index+1).toLocaleString()+" / "+files.length.toLocaleString()+" files · "+formatBytes(total);
    }
-   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
+   p.source={label:"GitHub · "+owner+"/"+name+" · "+meta.default_branch,repositoryFullName:owner+"/"+name,ref:meta.default_branch,visibility:"public",files:metadata,totalBytes:total,connectedAt:stamp(),storage:"indexeddb-blob-v2"};p.sourceIntelligence=null;
    if(!persist())throw new Error("Project metadata could not be saved. Browser local storage is full.");
-   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");
+   await deleteSourceBlobs(oldKeys);render();toast("Imported "+files.length.toLocaleString()+" files · "+formatBytes(total)+". Source remains local and was not executed or uploaded.");window.dispatchEvent(new CustomEvent("behavior-passport-source-imported",{detail:window.BehaviorPassportProjectContext}));
   }catch(error){p.source=previousSource;await deleteSourceBlobs(written);throw error}
  }catch(err){toast(err.message||"Repository import failed.");}
  finally{btn.disabled=false;btn.innerHTML='Import repo <span>↗</span>'}

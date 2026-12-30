@@ -1,0 +1,188 @@
+name: Behavior Passport · Automated Testing Agent
+run-name: Behavior Passport tests · ${{ inputs.repository || github.repository }} @ ${{ inputs.ref || github.ref_name }} · ${{ inputs.request_id || github.run_id }}
+
+on:
+  push:
+    branches: [feature/behavior-passport-ai-testing-agent]
+    paths:
+      - ".github/scripts/behavior-passport-test-agent.mjs"
+      - ".github/workflows/behavior-passport-test-agent.yml"
+      - "tests/behavior-passport-test-agent.test.mjs"
+      - "backend/behavior-passport-test-agent.mjs"
+      - "backend/behavior-passport-test-agent.test.mjs"
+      - "backend/worker.js"
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "behavior-passport-github.js"
+      - "tests/behavior-passport-workspace.test.mjs"
+  pull_request:
+    paths:
+      - ".github/scripts/behavior-passport-test-agent.mjs"
+      - ".github/workflows/behavior-passport-test-agent.yml"
+      - "tests/behavior-passport-test-agent.test.mjs"
+      - "backend/behavior-passport-test-agent.mjs"
+      - "backend/behavior-passport-test-agent.test.mjs"
+      - "backend/worker.js"
+      - "workspace.html"
+      - "behavior-passport-app.js"
+      - "behavior-passport-app.css"
+      - "behavior-passport-github.js"
+      - "tests/behavior-passport-workspace.test.mjs"
+  workflow_dispatch:
+    inputs:
+      repository:
+        description: "Public GitHub repository (owner/name)"
+        required: true
+        default: "ovuvip999999-art/ASTRALORE-Website"
+        type: string
+      ref:
+        description: "Branch to test"
+        required: true
+        default: "main"
+        type: string
+      commit:
+        description: "Exact commit SHA captured when the run was requested"
+        required: false
+        type: string
+      request_id:
+        description: "Unique request identifier used to match the run to ASTRA"
+        required: true
+        default: "manual"
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: behavior-passport-test-agent-${{ github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  automated-project-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - name: Check out the trusted report runner
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository }}
+          ref: ${{ github.sha }}
+          path: .agent
+          persist-credentials: false
+
+      - name: Resolve target repository and ref
+        id: target
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_REPOSITORY: ${{ inputs.repository }}
+          INPUT_REF: ${{ inputs.ref }}
+          INPUT_COMMIT: ${{ inputs.commit }}
+          PR_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_REF: ${{ github.event.pull_request.head.sha }}
+          DEFAULT_REPOSITORY: ${{ github.repository }}
+          DEFAULT_REF: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            REPOSITORY="$INPUT_REPOSITORY"
+            REF="$INPUT_REF"
+            CHECKOUT_REF="${INPUT_COMMIT:-$INPUT_REF}"
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            REPOSITORY="${PR_REPOSITORY:-$DEFAULT_REPOSITORY}"
+            REF="${PR_REF:-$DEFAULT_REF}"
+            CHECKOUT_REF="$REF"
+          else
+            REPOSITORY="$DEFAULT_REPOSITORY"
+            REF="$DEFAULT_REF"
+            CHECKOUT_REF="$REF"
+          fi
+          if ! [[ "$REPOSITORY" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]{0,98}/[A-Za-z0-9][A-Za-z0-9_.-]{0,98}$ ]]; then
+            echo "Invalid repository. Use owner/name." >&2
+            exit 2
+          fi
+          if ! git check-ref-format --branch "$REF" >/dev/null 2>&1; then
+            echo "Invalid or empty branch ref." >&2
+            exit 2
+          fi
+          if [[ "$CHECKOUT_REF" =~ ^[0-9a-fA-F]{40}$ ]]; then :; elif [ "$CHECKOUT_REF" != "$REF" ]; then
+            echo "Invalid commit SHA." >&2
+            exit 2
+          fi
+          echo "repository=$REPOSITORY" >> "$GITHUB_OUTPUT"
+          echo "ref=$REF" >> "$GITHUB_OUTPUT"
+          echo "checkout_ref=$CHECKOUT_REF" >> "$GITHUB_OUTPUT"
+
+      - name: Check out target project
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ steps.target.outputs.repository }}
+          ref: ${{ steps.target.outputs.checkout_ref }}
+          path: target
+          persist-credentials: false
+          fetch-depth: 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Validate the testing agent itself
+        working-directory: .agent
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+
+      - name: Check runner and backend syntax
+        working-directory: .agent
+        run: |
+          node --check .github/scripts/behavior-passport-test-agent.mjs
+          node --check behavior-passport-github.js
+          node --check backend/behavior-passport-test-agent.mjs
+          node --input-type=module --check < backend/worker.js
+
+      - uses: actions/setup-python@v5
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-go@v5
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          go-version: "1.23"
+
+      - uses: actions/setup-java@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-dotnet@v4
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          dotnet-version: "8.0.x"
+
+      - uses: dtolnay/rust-toolchain@stable
+        if: github.event_name == 'workflow_dispatch'
+
+      - name: Resolve checked-out target commit
+        if: github.event_name == 'workflow_dispatch'
+        id: target-commit
+        working-directory: target
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Run automatic discovery, tests and failure triage
+        if: github.event_name == 'workflow_dispatch'
+        working-directory: target
+        env:
+          GITHUB_REPOSITORY: ${{ steps.target.outputs.repository }}
+          GITHUB_REF_NAME: ${{ steps.target.outputs.ref }}
+          GITHUB_SHA: ${{ steps.target-commit.outputs.sha }}
+        run: node ../.agent/.github/scripts/behavior-passport-test-agent.mjs
+
+      - name: Upload readable test report and logs
+        if: always() && github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v4
+        with:
+          name: behavior-passport-test-report
+          path: target/behavior-passport-report/
+          if-no-files-found: warn
+          retention-days: 7

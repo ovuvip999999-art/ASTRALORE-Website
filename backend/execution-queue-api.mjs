@@ -102,6 +102,14 @@ function executionQueueMessage(job){
 export async function handleAstraExecutionQueueRequest({request,env,user,fetchImpl=fetch}={}){
  const url=new URL(request.url),path=url.pathname;
  try{
+  if(path==="/agent/execution-capabilities"&&request.method==="GET"){
+   return json({
+    enabled:env.ASTRA_EXECUTION_QUEUE_ENABLED==="true",
+    runnerConfigured:env.ASTRA_EXECUTION_RUNNER_READY==="true",
+    targets:["node"],toolchain:"node22",maxFiles:40,maxBytes:250000,
+    sourceStorage:"private",provider:env.ASTRA_EXECUTION_PROVIDER||"gvisor"
+   });
+  }
   if(path==="/agent/execution-submit"&&request.method==="POST"){
    const body=await readJson(request,MAX_BODY);
    if(typeof body?.message!=="string"||!Array.isArray(body?.files)||

@@ -55,6 +55,7 @@ import { dispatchUniversalBuild, listUniversalBuildArtifacts, listUniversalBuild
 import { extractApkFromArtifactZip } from "./zip-apk-extract.mjs";
 import { enqueueApkBuildJob, claimNextApkBuildJob, markApkBuildDispatched, failApkBuildDispatch, updateApkBuildStatus, findUserApkBuildJob } from "./apk-build-queue.mjs";
 import { createAgentConnectionRegistry } from "./agent-connection-registry.mjs";
+import { dispatchBehaviorPassportTests, listBehaviorPassportTestRuns } from "./behavior-passport-test-agent.mjs";
 import { classifyAstraIntent, hasAstraAgentActionTarget } from "./intent-router.mjs";
 import { parseExplicitGitHubFileRead, parseExplicitGitHubFileReads, parseExplicitGitHubRepositoryContext } from "./github-request-parser.mjs";
 import { recordAstraLiveOperation, listAstraLiveOperations } from "./live-operations.mjs";
@@ -599,6 +600,8 @@ async function startGoogleOAuth(request, env, origin) {
     if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
     oauthStage = "pkce_generation";
     const pkce = await createPkcePair();
+    const requestedReturn = new URL(request.url).searchParams.get("return_to");
+    const returnTo = requestedReturn === "workspace" && isAllowedOrigin(origin) ? new URL("/workspace.html", origin).toString() : config.returnUrl.toString();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, "0")).join("");
     const expiresAt = Date.now() + 300000;
     oauthStage = "state_signing";
@@ -848,11 +851,22 @@ function githubOAuthConfig(env) {
   if (redirectUri.protocol !== "https:" || returnUrl.protocol !== "https:" || !isAllowedOrigin(returnUrl.origin)) throw new Error("GitHub OAuth redirect configuration is invalid.");
   return { redirectUri: redirectUri.toString(), returnUrl };
 }
-function githubOAuthReturn(env, result, diagnostic) {
+function githubOAuthReturn(env, result, diagnostic, requestedReturnTo) {
   const { returnUrl } = githubOAuthConfig(env);
-  returnUrl.searchParams.set("github", result);
-  if (diagnostic) returnUrl.searchParams.set("github_error", diagnostic);
-  return new Response(null, { status: 302, headers: { Location: returnUrl.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
+  const destination = new URL(returnUrl.toString());
+  if (typeof requestedReturnTo === "string") {
+    try {
+      const candidate = new URL(requestedReturnTo);
+      if (isAllowedOrigin(candidate.origin) && candidate.pathname === "/workspace.html") {
+        destination.pathname = candidate.pathname;
+        destination.search = "";
+        destination.hash = "";
+      }
+    } catch {}
+  }
+  destination.searchParams.set("github", result);
+  if (diagnostic) destination.searchParams.set("github_error", diagnostic);
+  return new Response(null, { status: 302, headers: { Location: destination.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" } });
 }
 async function startGitHubOAuth(request, env, origin) {
   const auth = request.headers.get("Authorization") || "";
@@ -863,11 +877,15 @@ async function startGitHubOAuth(request, env, origin) {
   try {
     const config = githubOAuthConfig(env);
     if (!OAUTH_UUID.test(user.id)) throw new Error("Invalid account ID.");
+    const requestedReturn = new URL(request.url).searchParams.get("return_to");
+    const returnTo = requestedReturn === "workspace" && isAllowedOrigin(origin)
+      ? new URL("/workspace.html", origin).toString()
+      : config.returnUrl.toString();
     stage = "pkce_generation";
     const pkce = await createPkcePair();
     const nonce = [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2,"0")).join("");
     const expiresAt = Date.now() + 300000;
-    const state = await signOAuthState({ userId:user.id, nonce, expiresAt, providerId:"github" }, env.ASTRA_OAUTH_STATE_SECRET);
+    const state = await signOAuthState({ userId:user.id, nonce, expiresAt, providerId:"github", returnTo }, env.ASTRA_OAUTH_STATE_SECRET);
     const encryptedVerifier = await encryptOAuthSecret(pkce.verifier, env.ASTRA_OAUTH_ENCRYPTION_KEY);
     await oauthDb(env, "astra_oauth_transactions", { method:"POST", headers:{"Content-Type":"application/json",Prefer:"return=minimal"},
       body:JSON.stringify({nonce_hash:await oauthHash(nonce),user_id:user.id,provider_id:"github",encrypted_pkce_verifier:encryptedVerifier,expires_at:new Date(expiresAt).toISOString()}) });
@@ -884,21 +902,23 @@ async function handleGitHubOAuthCallback(request, env) {
   const code=url.searchParams.get("code")||"",state=url.searchParams.get("state")||"";
   if(!code||code.length>4096||!state) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_MISSING_CODE_OR_STATE");
   let stage="configuration";
+  let safeReturnTo;
   try {
     const config=githubOAuthConfig(env);
     stage="state_validation";
     const signed=await verifyOAuthState(state,env.ASTRA_OAUTH_STATE_SECRET);
     if(!signed||signed.providerId!=="github"||!OAUTH_UUID.test(signed.userId)||!/^[a-f0-9]{64}$/i.test(signed.nonce)) return githubOAuthReturn(env,"error","GITHUB_CALLBACK_INVALID_STATE");
+    safeReturnTo = typeof signed.returnTo === "string" ? signed.returnTo : undefined;
     const hash=await oauthHash(signed.nonce);
     stage="transaction_lookup";
     const filter=new URLSearchParams({select:"nonce_hash,user_id,encrypted_pkce_verifier",nonce_hash:"eq."+hash,user_id:"eq."+signed.userId,provider_id:"eq.github",consumed_at:"is.null",expires_at:"gt."+new Date().toISOString(),limit:"1"});
     const rows=await oauthDb(env,"astra_oauth_transactions?"+filter);
     const transaction=Array.isArray(rows)?rows[0]:null;
-    if(!transaction)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED");
+    if(!transaction)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_NOT_FOUND_OR_EXPIRED",safeReturnTo);
     stage="transaction_claim";
     const claimed=await oauthDb(env,"astra_oauth_transactions?nonce_hash=eq."+hash+"&user_id=eq."+encodeURIComponent(signed.userId)+"&provider_id=eq.github&consumed_at=is.null&expires_at=gt."+encodeURIComponent(new Date().toISOString()),{
       method:"PATCH",headers:{"Content-Type":"application/json",Prefer:"return=representation"},body:JSON.stringify({consumed_at:new Date().toISOString()})});
-    if(!Array.isArray(claimed)||claimed.length!==1)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_ALREADY_USED");
+    if(!Array.isArray(claimed)||claimed.length!==1)return githubOAuthReturn(env,"expired","GITHUB_CALLBACK_TRANSACTION_ALREADY_USED",safeReturnTo);
     stage="pkce_decryption";
     const verifier=await decryptOAuthSecret(transaction.encrypted_pkce_verifier,env.ASTRA_OAUTH_ENCRYPTION_KEY);
     stage="token_exchange";
@@ -914,7 +934,7 @@ async function handleGitHubOAuthCallback(request, env) {
         encrypted_token_payload:encrypted,token_scopes:tokens.scope.split(/[ ,]+/).filter(Boolean),
         token_expires_at:Number.isFinite(tokens.expires_in)?new Date(Date.now()+tokens.expires_in*1000).toISOString():null,
         status:"active",updated_at:new Date().toISOString()})});
-    return githubOAuthReturn(env,"connected");
+    return githubOAuthReturn(env,"connected",undefined,safeReturnTo);
   } catch(error) {
     const errorCode=String(error?.code||"");
     const suffix=stage==="token_exchange"&&/^[a-z_]{2,48}$/.test(errorCode)?"_"+errorCode.toUpperCase():stage==="account_lookup"&&/^GITHUB_API_(?:UNAUTHORIZED|HTTP_[0-9]{3}|FORBIDDEN_(?:SSO_REQUIRED|RATE_LIMITED|ABUSE_LIMITED|ORG_POLICY|SCOPE_OR_ACCESS|GENERIC))$/.test(errorCode)?"_"+errorCode:"";
@@ -927,7 +947,7 @@ async function handleGitHubOAuthCallback(request, env) {
     } else {
       console.error("GitHub OAuth callback failed",stage,String(error?.message||error).slice(0,120));
     }
-    try{return githubOAuthReturn(env,"error",diagnostic);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
+    try{return githubOAuthReturn(env,"error",diagnostic,safeReturnTo);}catch{return new Response("GitHub connection could not be completed.",{status:400});}
   }
 }
 async function githubOAuthStatus(request,env,origin) {
@@ -1301,6 +1321,66 @@ export default {
       return json({ error: result.error }, result.status, origin);
     }
 
+    if (requestUrl.pathname === "/agent/behavior-passport/tests/dispatch") {
+      if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to run automated tests." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      let input;
+      try { input = await request.json(); } catch { return json({ error: "Testing request must be valid JSON." }, 400, origin); }
+      try {
+        const accessToken = await getGitHubAccessToken(env, user.id, "workflow");
+        const result = await dispatchBehaviorPassportTests({
+          accessToken,
+          repositoryFullName: input?.repository,
+          ref: input?.ref,
+          requestId: input?.requestId
+        });
+        return json(result, 202, origin);
+      } catch (error) {
+        const code = String(error?.code || "TEST_DISPATCH_FAILED");
+        const status = code === "TEST_REQUEST_INVALID" || code === "TEST_WORKFLOW_REF_INVALID" ? 400 :
+          code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" || code === "TEST_WORKFLOW_NOT_PUBLISHED" || code === "TEST_WORKFLOW_NOT_FOUND" ? 409 :
+          code === "GITHUB_SCOPE_MISSING" || code === "TEST_PUBLIC_REPOSITORY_REQUIRED" || code === "TEST_DISPATCH_FORBIDDEN" ? 403 :
+          code === "TARGET_BRANCH_NOT_FOUND" ? 404 : 502;
+        const message = code === "GITHUB_NOT_CONNECTED" ? "Connect GitHub to ASTRA before running hosted tests." :
+          code === "GITHUB_RECONNECT_REQUIRED" ? "Your GitHub connection needs to be renewed." :
+          code === "GITHUB_SCOPE_MISSING" ? "Reconnect GitHub and grant the workflow permission." :
+          code === "TEST_PUBLIC_REPOSITORY_REQUIRED" ? "The hosted runner currently supports public GitHub repositories only." :
+          code === "TEST_WORKFLOW_NOT_PUBLISHED" ? "The automated test workflow is not yet available on ASTRA's default branch." :
+          code === "TEST_REQUEST_INVALID" ? "The repository, branch or request identifier is invalid." :
+          code === "TEST_DISPATCH_FORBIDDEN" ? "GitHub denied permission to start the workflow." :
+          "ASTRA could not start the automated test run. Check the GitHub connection and repository access.";
+        console.warn("Behavior Passport test dispatch failed", code);
+        return json({ error: message, code }, status, origin);
+      }
+    }
+
+    if (requestUrl.pathname === "/agent/behavior-passport/tests/runs") {
+      if (request.method !== "GET") return json({ error: "Method not allowed." }, 405, origin);
+      const authorization = request.headers.get("Authorization") || "";
+      if (!authorization.startsWith("Bearer ")) return json({ error: "Sign in to view automated test runs." }, 401, origin);
+      let user;
+      try { user = await getAuthenticatedUser(request, env); }
+      catch { return json({ error: "Account verification is temporarily unavailable." }, 503, origin); }
+      if (!user) return json({ error: "Your ASTRA session is invalid or expired." }, 401, origin);
+      try {
+        const accessToken = await getGitHubAccessToken(env, user.id, "workflow");
+        const requestId = requestUrl.searchParams.get("request_id") || undefined;
+        const result = await listBehaviorPassportTestRuns({ accessToken, requestId });
+        return json(result, 200, origin);
+      } catch (error) {
+        const code = String(error?.code || "TEST_RUN_LOOKUP_FAILED");
+        const status = code === "GITHUB_NOT_CONNECTED" || code === "GITHUB_RECONNECT_REQUIRED" ? 409 :
+          code === "GITHUB_SCOPE_MISSING" ? 403 : code === "TEST_REQUEST_INVALID" ? 400 : 502;
+        console.warn("Behavior Passport test run lookup failed", code);
+        return json({ error: "ASTRA could not load the automated test status.", code }, status, origin);
+      }
+    }
+
     if (requestUrl.pathname === "/oauth/google/start") {
       if (request.method !== "POST") return json({ error: "Method not allowed." }, 405, origin);
       return startGoogleOAuth(request, env, origin);
@@ -1343,7 +1423,8 @@ export default {
       return json({ error: "Nova route not found." }, 404, origin);
     }
 
-    if (requestUrl.pathname === "/agent/execution-submit" ||
+    if (requestUrl.pathname === "/agent/execution-capabilities" ||
+        requestUrl.pathname === "/agent/execution-submit" ||
         requestUrl.pathname === "/agent/execution-artifacts" ||
         requestUrl.pathname === "/agent/execution-jobs" ||
         /^\/agent\/execution-jobs\/[0-9a-f-]{36}$/i.test(requestUrl.pathname)) {
