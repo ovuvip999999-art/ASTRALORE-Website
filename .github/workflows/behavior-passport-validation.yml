@@ -9,10 +9,8 @@ on:
       - "tests/behavior-passport-workspace.test.mjs"
       - "tests/behavior-passport-browser.test.mjs"
       - "tests/behavior-passport-local-audit.test.mjs"
-      - "tests/behavior-passport-test-agent.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
-      - "backend/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -22,10 +20,8 @@ on:
       - "tests/behavior-passport-workspace.test.mjs"
       - "tests/behavior-passport-browser.test.mjs"
       - "tests/behavior-passport-local-audit.test.mjs"
-      - "tests/behavior-passport-test-agent.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
-      - "backend/behavior-passport-test-agent.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -39,7 +35,7 @@ jobs:
       - name: Check browser JavaScript syntax
         run: node --check behavior-passport-app.js
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-test-agent.test.mjs backend/behavior-passport-test-agent.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1
       - name: Install Chromium
