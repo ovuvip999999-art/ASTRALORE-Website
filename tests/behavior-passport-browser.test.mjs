@@ -15,9 +15,9 @@ const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javasc
 test("workspace browser journey: project, local import, analysis, captures, comparison and evidence integrity", async () => {
   const fixture = await mkdtemp(path.join(tmpdir(), "bp-browser-fixture-"));
   await mkdir(path.join(fixture, "src"), { recursive: true });
-  await writeFile(path.join(fixture, "index.html"), '<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>');
+  await writeFile(path.join(fixture, "index.html"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('<!doctype html><html><head><script src="./app.js"></script></head><body>Fixture</body></html>', "utf8")]));
   await writeFile(path.join(fixture, "app.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('import "./src/lib.js"; export const ready = true;', "utf8")]));
-  await writeFile(path.join(fixture, "src", "lib.js"), 'export const value = 42;');
+  await writeFile(path.join(fixture, "src", "lib.js"), Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('export const value = 42;', "utf8")]));
   await writeFile(path.join(fixture, "package.json"), JSON.stringify({ name:"browser-fixture", scripts:{ test:"node --test" }, dependencies:{}}));
 
   const server = createServer(async (req, res) => {
@@ -55,9 +55,10 @@ test("workspace browser journey: project, local import, analysis, captures, comp
 
     await page.locator("#folderInput").setInputFiles(fixture);
     await page.waitForFunction(() => document.querySelector("#sourceSummary")?.textContent.includes("4 files"));
-    const byteAccounting = await page.evaluate(async () => { const source = await window.BehaviorPassportGetExecutionFiles(); const stored = source.files.reduce((sum, file) => sum + file.byteSize, 0); const bomFile = source.files.find(file => file.path.endsWith("app.js")); return { totalBytes: source.totalBytes, storedBytes: stored, bomByteSize: bomFile.byteSize, decodedTextBytes: new TextEncoder().encode(bomFile.content).byteLength }; });
+    const byteAccounting = await page.evaluate(async () => { const source = await window.BehaviorPassportGetExecutionFiles(); const stored = source.files.reduce((sum, file) => sum + file.byteSize, 0); const decoded = source.files.reduce((sum, file) => sum + new TextEncoder().encode(file.content).byteLength, 0); const bomFile = source.files.find(file => file.path.endsWith("app.js")); return { totalBytes: source.totalBytes, storedBytes: stored, decodedTextBytes: decoded, bomByteSize: bomFile.byteSize, appDecodedBytes: new TextEncoder().encode(bomFile.content).byteLength }; });
     assert.equal(byteAccounting.totalBytes, byteAccounting.storedBytes, "import metadata must equal the sum of original stored blob bytes");
-    assert.equal(byteAccounting.bomByteSize - byteAccounting.decodedTextBytes, 3, "UTF-8 BOM bytes must remain included in raw byte accounting even though text decoding removes the BOM");
+    assert.equal(byteAccounting.bomByteSize - byteAccounting.appDecodedBytes, 3, "UTF-8 BOM bytes must remain included in raw byte accounting even though text decoding removes the BOM");
+    assert.equal(byteAccounting.totalBytes - byteAccounting.decodedTextBytes, 9, "three UTF-8 BOMs reproduce the exact 9-byte discrepancy seen in the earlier report without any source data loss");
     const storedAppBytes = await page.evaluate(async () => { const state = JSON.parse(localStorage.getItem("behavior-passport-workspace-v1")); const project = state.projects.find(item => item.id === state.activeProjectId); const entry = project.source.files.find(file => file.path.endsWith("app.js")); const db = await new Promise((resolve, reject) => { const request = indexedDB.open("behavior-passport-source-v2", 1); request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error); }); try { const blob = await new Promise((resolve, reject) => { const request = db.transaction("files", "readonly").objectStore("files").get(entry.storageKey); request.onsuccess = () => resolve(request.result?.blob); request.onerror = () => reject(request.error); }); return Array.from(new Uint8Array(await blob.arrayBuffer())); } finally { db.close(); } });
     assert.deepEqual(Buffer.from(storedAppBytes), await readFile(path.join(fixture, "app.js")), "stored source bytes must be byte-for-byte identical to the original selected file");
     await page.waitForFunction(() => /files scanned/.test(document.querySelector("#localPreflightStatus")?.textContent || ""));
