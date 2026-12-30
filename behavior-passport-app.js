@@ -174,6 +174,8 @@ async function runLocalPreflight({silent=false}={}){
  const p=active();if(!p?.source?.files?.length){if(!silent)toast("Import source files before running the local preflight.");return}
  const button=$("runLocalPreflight"),status=$("localPreflightStatus");
  if(button?.disabled)return;
+ const sourceBytes=Number(p.source.totalBytes)||0;
+ if(sourceBytes>32*1024*1024){const message="Local preflight skipped: source exceeds the 32 MB inspection budget. No source files were loaded for this scan.";if(status)status.textContent=message;if(!silent)toast(message);return}
  if(button){button.disabled=true;button.textContent="Scanning…"}
  if(status)status.textContent="Inspecting source locally. No code is being executed or uploaded.";
  try{
