@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import "../backend/behavior-passport-test-agent.test.mjs";
 
 const html = await readFile(new URL("../workspace.html", import.meta.url), "utf8");
 const js = await readFile(new URL("../behavior-passport-app.js", import.meta.url), "utf8");
@@ -27,7 +28,7 @@ test("workspace implements local projects, source import, comparison, export and
   assert.ok(js.includes("const [,owner,name]=match"));
   assert.ok(js.includes('new URL(repoPath,"https://api.github.com")'));
   assert.match(js, /treeUrl\.searchParams\.set\("recursive","1"\)/);
-  assert.ok(html.includes("/behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("/behavior-passport-app.js?v=17"));
   assert.match(html, /id="sourceSearch"/);
   assert.match(html, /id="sourceFilteredCount"/);
   assert.match(js, /files\.map\(\(f,i\)=>\(\{f,i\}\)\)/);
@@ -74,7 +75,7 @@ test("baseline capture records source provenance and a SHA-256 inventory fingerp
   assert.match(js, /baselineSourceSnapshot:pair\.baseline\.sourceSnapshot/);
   assert.match(js, /sourceFingerprintChanged:/);
   assert.match(js, /fingerprinted but not executed/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
 });
 
 
@@ -150,7 +151,7 @@ test("Change Intelligence classifies observed differences and exports heuristic 
   assert.match(js, /field-name heuristics/);
   assert.match(css, /bp-change-intel/);
   assert.match(css, /bp-change-badge\.high/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
 });
 
@@ -164,7 +165,7 @@ test("Impact Analysis traces potential downstream modules through the static loc
   assert.match(js, /source files changed/);
   assert.match(js, /impactHtml/);
   assert.match(css, /bp-impact-analysis/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
 });
 
@@ -179,7 +180,7 @@ test("Evidence Reports export a versioned manifest with SHA-256 integrity metada
   assert.match(js, /not a digital signature/);
   assert.match(js, /-evidence\.json/);
   assert.match(js, /-evidence\.html/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
   assert.match(html, /Export evidence package/);
 });
@@ -194,7 +195,7 @@ test("Evidence Reports verify SHA-256 checksums and import portable evidence pac
   assert.ok(js.includes("observations:[baseline,candidate]"));
   assert.match(js, /sourceContentsIncluded:false/);
   assert.match(js, /Original source contents are not included/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
 });
 
 test("Impact Analysis compares per-file SHA-256 manifests and maps downstream modules", () => {
@@ -207,17 +208,35 @@ test("Impact Analysis compares per-file SHA-256 manifests and maps downstream mo
   assert.match(js, /Source file changes/);
   assert.match(js, /needs-recapture/);
   assert.match(js, /dependency links considered/);
-  assert.ok(html.includes("behavior-passport-app.js?v=16"));
+  assert.ok(html.includes("behavior-passport-app.js?v=17"));
   assert.ok(html.includes("behavior-passport-app.css?v=6"));
 });
 
-test("Automated Testing Agent panel explains execution scope and secure authorisation boundary", () => {
+test("Automated Testing Agent is wired to ASTRA auth and secure GitHub dispatch", async () => {
+  const githubClient = await readFile(new URL("../behavior-passport-github.js", import.meta.url), "utf8");
   assert.match(html, /data-panel="testing"/);
   assert.match(html, /id="panel-testing"/);
-  assert.match(html, /Automated tests/);
+  for (const id of ["bpGithubConnectionStatus","connectGitHubForTests","disconnectGitHubForTests","refreshTestRuns","runAutomatedTests","testRunStatus","testRunResults"]) {
+    assert.match(html, new RegExp('id="' + id + '"'));
+  }
+  assert.match(html, /astra-config\.js/);
+  assert.match(html, /@supabase\/supabase-js/);
+  assert.match(html, /behavior-passport-github\.js\?v=1/);
   assert.match(html, /ephemeral GitHub-hosted runner/);
   assert.match(html, /no repository secrets/);
-  assert.match(html, /true in-app one-click runs/);
   assert.match(html, /behavior-passport-test-agent\.yml/);
+  assert.match(githubClient, /\/connections\/github\/start/);
+  assert.match(githubClient, /\/agent\/behavior-passport\/tests\/dispatch/);
+  assert.match(githubClient, /\/agent\/behavior-passport\/tests\/runs/);
+  assert.match(githubClient, /crypto\.randomUUID\(\)/);
+  assert.match(githubClient, /behavior-passport-project/);
   assert.match(css, /bp-agent-grid/);
+  assert.match(css, /bp-agent-runs/);
+});
+
+test("GitHub imports retain repository and branch metadata for the test agent", () => {
+  assert.match(js, /repositoryFullName:owner\+"\/"+name/);
+  assert.match(js, /ref:meta\.default_branch/);
+  assert.match(js, /behavior-passport-project/);
+  assert.match(html, /Local-folder imports stay in this browser/);
 });
