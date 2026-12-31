@@ -194,7 +194,9 @@ def setup_compositor():
     # Blender 5.x replaced Scene.node_tree with a separate compositor node
     # group and removed several legacy compositor nodes used below. Skip the
     # optional glow/color-grade pass for this first compatibility preview.
-    if hasattr(scene, "compositing_node_group"):
+    # Use Blender's version number rather than checking for a property:
+    # some 5.x builds expose different compositor API surfaces.
+    if bpy.app.version >= (5, 0, 0):
         log("Blender 5.x detected: skipping legacy compositor effects for preview.")
         return
 
