@@ -50,13 +50,13 @@ currentPreviewPath=route;
 renderPageSelect();
 const doc=new DOMParser().parseFromString(entry.content,"text/html"),diagnostics=[];
 for(const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]){
-const raw=link.getAttribute("href"),asset=previewAssetUrl(raw,entry.path,map,diagnostics);
+const raw=link.getAttribute("href");
 const resolvedStyle=resolveProjectReference(raw,entry.path),styleFile=resolvedStyle&&map.get(resolvedStyle.path);
 if(styleFile?.kind==="text"&&/\\.css$/i.test(styleFile.path)){
 const style=doc.createElement("style");
 style.textContent=styleFile.content.replace(/url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi,(whole,quote,ref)=>{const url=previewAssetUrl(ref,styleFile.path,map,diagnostics);return url?'url("'+url+'")':whole});
 link.replaceWith(style);
-}else if(asset){link.href=asset}else if(resolvedStyle&&!styleFile){diagnostics.push("Stylesheet unavailable: "+raw);link.remove()}
+}else if(resolvedStyle&&!styleFile){diagnostics.push("Stylesheet unavailable: "+raw);link.remove()}
 }
 for(const node of [...doc.querySelectorAll("[src], [poster]")]){
 if(node.tagName==="SCRIPT")continue;
