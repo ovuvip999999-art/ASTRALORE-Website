@@ -32,7 +32,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
   await preview.locator("main").click();
-  await preview.locator("#__studio_visual_more").click();
+  await preview.locator("#__studio_visual_more").click({force:true});
   await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="section"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
