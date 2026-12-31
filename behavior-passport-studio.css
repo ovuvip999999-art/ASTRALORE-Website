@@ -335,3 +335,8 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .project-library-actions{display:flex;align-items:center;gap:10px;flex-shrink:0}.project-library-empty{padding:34px 12px;text-align:center;color:#aab3bf}
 .project-library-foot{border-top:1px solid #292f37;border-bottom:0}.project-library-foot span{max-width:390px;line-height:1.5}
 @media(max-width:640px){.project-library-card{align-items:flex-start;flex-direction:column}.project-library-actions{width:100%;justify-content:flex-end}.project-library-foot{align-items:flex-start;flex-direction:column}}
+
+/* Reliability fallback: keep source text visible even if syntax overlay desynchronizes. */
+.code-highlight{display:none!important}
+#code-editor{z-index:3!important;background:#111821!important;color:#dce7f3!important;-webkit-text-fill-color:#dce7f3!important;caret-color:#f1f6fc!important}
+.code-line-gutter{z-index:4!important}
