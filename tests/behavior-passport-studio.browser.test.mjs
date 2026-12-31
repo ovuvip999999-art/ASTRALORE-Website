@@ -30,6 +30,17 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   const headings=preview.locator("h1");assert.equal(await headings.count(),2);
   await headings.nth(1).click();await preview.locator("body").press("Delete");
   await page.waitForFunction(()=>new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html").querySelectorAll("h1").length===1,{timeout:5000});
+  await preview.locator("main").click();
+  await page.locator('[data-insert-element="section"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
+  await preview.locator("section").last().click();
+  await page.locator("#visual-width").fill("100%");
+  await page.locator("#apply-visual-layout").click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("width: 100%"),{timeout:5000});
+  await preview.locator("main").click();
+  await page.locator('[data-insert-element="image"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes('alt="New image"'),{timeout:5000});
+
   await page.waitForFunction(()=>document.querySelector("#save-state")?.textContent==="Saved on this device",{timeout:5000});
 
   await page.locator("#add-file").click();await page.locator("#new-file-path").fill("scripts/check.js");await page.locator("#confirm-new-file").click();await page.locator('#file-tree [data-path="scripts%2Fcheck.js"]').waitFor({state:"visible"});
