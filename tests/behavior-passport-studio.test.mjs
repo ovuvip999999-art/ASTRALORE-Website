@@ -1,5 +1,5 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
-import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection } from "../website-studio-editor.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair } from "../website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
@@ -63,4 +63,24 @@ test("Visual inspector accepts only constrained source selectors and safe style 
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
   for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
   for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","marginTop:getComputedStyle(el).marginTop","e.data.kind!=='style'"])assert.ok(js.includes(token));
+});
+
+test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
+  const highlighted=highlightCode('<h1 class="hero">Hello</h1>',"HTML");
+  assert.match(highlighted,/tok-tag/);
+  assert.match(highlighted,/tok-string/);
+  assert.equal(highlightCode('<img src=x onerror=alert(1)>',"HTML").includes("<img"),false);
+  assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
+  assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
+  assert.equal(highlightCode("plain <text>","Plain text"),"plain &lt;text&gt;");
+  assert.equal(lineNumbers("a\\nb\\nc"),"1\\n2\\n3");
+  assert.equal(matchingPair("{"),"}");
+  assert.equal(matchingPair("x"),"");
+});
+test("Editor syntax surface and gutter remain in the single local workspace",()=>{
+  for(const id of ["code-editor-wrap","code-line-gutter","code-highlight","code-highlight-content","code-editor"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["syncCodeSurface","syncEditorScroll","highlightCode","lineNumbers","matchingPair","persist().then"])assert.ok(js.includes(token));
+  assert.match(css,/\.tok-keyword/);
+  assert.match(css,/\.code-line-gutter/);
+  assert.doesNotMatch(html,/monaco-editor|codemirror|cdn\\./i);
 });
