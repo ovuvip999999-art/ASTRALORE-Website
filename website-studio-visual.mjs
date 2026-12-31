@@ -7,8 +7,8 @@ export function isSafeVisualSelector(value) {
 
 export function normalizeVisualStyles(input = {}) {
   const styles = {};
-  if (COLOR.test(String(input.color || ""))) styles.color = String(input.color);
-  if (COLOR.test(String(input.backgroundColor || ""))) styles.backgroundColor = String(input.backgroundColor);
+  if (input.useColor !== false && COLOR.test(String(input.color || ""))) styles.color = String(input.color);
+  if (input.useBackground !== false && COLOR.test(String(input.backgroundColor || ""))) styles.backgroundColor = String(input.backgroundColor);
   for (const key of ["fontSize", "padding"]) {
     if (input[key] === "" || input[key] == null) continue;
     const number = Number(input[key]);
