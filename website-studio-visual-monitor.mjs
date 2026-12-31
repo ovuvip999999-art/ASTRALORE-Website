@@ -1,7 +1,7 @@
 export const visualMonitorScript = String.raw`(()=>{ 
 "use strict";
 const send=(kind,detail)=>{try{parent.postMessage({source:"BP_STUDIO_PREVIEW",kind,detail:typeof detail==="object"?detail:String(detail||"").slice(0,1000)},"*")}catch{}};
-const safeSelector=/^body(?:\\s*>\\s*[a-z][a-z0-9-]*:nth-of-type\\([1-9]\\d*\\))*$/i;
+const safeSelector=/^body(?:\s*>\s*[a-z][a-z0-9-]*:nth-of-type\([1-9]\d*\))*$/i;
 const pathFor=el=>{const parts=[];while(el&&el!==document.body){let n=1;for(let sib=el.previousElementSibling;sib;sib=sib.previousElementSibling)if(sib.tagName===el.tagName)n++;parts.unshift(el.tagName.toLowerCase()+":nth-of-type("+n+")");el=el.parentElement}return "body"+(parts.length?" > "+parts.join(" > "):"")};
 const describe=el=>({selector:pathFor(el),tag:el.tagName.toLowerCase(),text:(el.innerText||el.textContent||"").slice(0,100),color:getComputedStyle(el).color,backgroundColor:getComputedStyle(el).backgroundColor,fontSize:getComputedStyle(el).fontSize,padding:getComputedStyle(el).padding,marginTop:getComputedStyle(el).marginTop,borderRadius:getComputedStyle(el).borderRadius,textAlign:getComputedStyle(el).textAlign,fontWeight:getComputedStyle(el).fontWeight});
 let mode=false,selected=null,overlay=null,active=null;
