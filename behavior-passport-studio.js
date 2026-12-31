@@ -49,7 +49,7 @@ function assetData(f){return "data:"+(f.mime||"application/octet-stream")+";base
 function renderPageSelect(){const select=$("page-select");if(!select)return;const pages=listHtmlPages(project?.files||[]);select.innerHTML=pages.map(path=>'<option value="'+esc(path)+'">'+esc(path)+'</option>').join("");select.disabled=!pages.length;if(pages.includes(currentPreviewPath))select.value=currentPreviewPath;else if(pages.length)select.value=pages[0]}
 function previewAssetUrl(raw,fromPath,map,diagnostics){const resolved=resolveProjectReference(raw,fromPath),file=resolved&&map.get(resolved.path);if(file?.kind==="asset")return assetData(file);if(file?.kind==="text"&&/\.svg$/i.test(file.path))return "data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(file.content)));if(resolved)diagnostics.push("Asset unavailable: "+raw);return null}
 function buildPreview(requestedRoute){
-if(!project)return;
+if(!project)return;selectedVisual=null;$("visual-selection").textContent="Select an element in the preview";$("apply-visual-style").disabled=true;
 const map=new Map(project.files.map(f=>[f.path,f]));
 const initial=map.get("index.html")||project.files.find(f=>/\.html?$/i.test(f.path));
 if(!initial){$("preview-status").textContent="Add an index.html file to run the preview.";return}
