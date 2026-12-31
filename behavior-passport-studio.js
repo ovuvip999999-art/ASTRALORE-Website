@@ -131,12 +131,12 @@ function resolveVisualSourceTarget(doc,selection){
  if(!doc||!selection)return null;
  const normalized=value=>String(value||"").replace(/\s+/g," ").trim().slice(0,100);
  const identity=selection.identity||{};
- const identityKeys=["id","className","alt","name","type","href"].filter(key=>typeof identity[key]==="string"&&identity[key]!=="");
+ const identityKeys=["className","alt","name","type","href"].filter(key=>typeof identity[key]==="string"&&identity[key]!=="");
  const matches=node=>{
   if(!node||node.tagName?.toLowerCase()!==selection.tag)return false;
-  if(identityKeys.length&&identityKeys.some(key=>String(key==="className"?node.className:node.getAttribute(key==="id"?"id":key)||"")!==identity[key]))return false;
-  if(!identityKeys.length&&selection.text&&normalized(node.innerText||node.textContent)!==selection.text)return false;
-  if(!identity.id&&selection.text&&normalized(node.innerText||node.textContent)!==selection.text)return false;
+  if(identity.id)return node.id===identity.id;
+  if(identityKeys.length&&identityKeys.some(key=>String(key==="className"?node.className:node.getAttribute(key)||"")!==identity[key]))return false;
+  if(selection.text&&normalized(node.innerText||node.textContent)!==selection.text)return false;
   return true;
  };
  let target=null;try{target=doc.querySelector(selection.selector)}catch{}
