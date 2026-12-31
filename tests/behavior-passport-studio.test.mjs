@@ -50,7 +50,10 @@ test("Professional editor controls and keyboard workflows are mounted in the uni
 });
 
 test("Visual inspector accepts only constrained source selectors and safe style values",()=>{
-  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);\n  assert.equal(isSafeVisualSelector("#hero"),true);\n  assert.equal(isSafeVisualSelector("body > main.hero > button.primary"),true);\n  assert.equal(isSafeVisualSelector("body > main.hero > button:not(.primary)"),false);
+  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
+  assert.equal(isSafeVisualSelector("#hero"),true);
+  assert.equal(isSafeVisualSelector("body > main.hero > button.primary"),true);
+  assert.equal(isSafeVisualSelector("body > main.hero > button:not(.primary)"),false);
   assert.equal(isSafeVisualSelector("body > *"),false);
   assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
