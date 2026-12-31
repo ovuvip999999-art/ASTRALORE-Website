@@ -1,5 +1,5 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
-import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair } from "../website-studio-editor.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions } from "../website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
@@ -83,4 +83,20 @@ test("Editor syntax surface and gutter remain in the single local workspace",()=
   assert.match(css,/\.tok-keyword/);
   assert.match(css,/\.code-line-gutter/);
   assert.doesNotMatch(html,/monaco-editor|codemirror|cdn\\./i);
+});
+
+test("Offline autocomplete offers contextual HTML, CSS and JavaScript completions",()=>{
+  assert.ok(autocompleteSuggestions("<di",3,"HTML").some(item=>item.label==="div"&&item.text==="div>"));
+  assert.ok(autocompleteSuggestions('<div cl',7,"HTML").some(item=>item.label==="class"));
+  assert.ok(autocompleteSuggestions(".hero { mar",12,"CSS").some(item=>item.label==="margin"));
+  assert.ok(autocompleteSuggestions(".hero { display: fl",20,"CSS").some(item=>item.label==="flex"));
+  assert.ok(autocompleteSuggestions("const res",9,"JavaScript").some(item=>item.label==="return"||item.label==="const"));
+  assert.deepEqual(autocompleteSuggestions("plain text",10,"Plain text"),[]);
+});
+test("Autocomplete dropdown is integrated with keyboard navigation and local editor",()=>{
+  assert.ok(html.includes('id="autocomplete-menu"'));
+  assert.match(js,/acceptAutocomplete/);
+  assert.match(js,/ArrowDown/);
+  assert.match(css,/\.autocomplete-menu/);
+  assert.doesNotMatch(js,/https?:\/\/.*autocomplete/i);
 });
