@@ -156,3 +156,5 @@ test("Visual editing options are consolidated inside the selected-element three-
   assert.match(css,/\.visual-context-panel\[open\]/);
   assert.match(css,/\.visual-inspector\{position:relative\}/);
 });
+
+test("Visual editor uses nested category menus rather than one long settings list",()=>{for(const category of ["text","background","spacing","layout","border-image","add"])assert.ok(html.includes('data-visual-menu-category="'+category+'"'));assert.match(js,/function showVisualMenuCategory/);assert.match(js,/function showVisualMenuRoot/);assert.match(js,/data-visual-menu-back/);assert.match(css,/\.visual-menu-option/);assert.match(css,/\.visual-menu-subpanel\[hidden\]/)});
