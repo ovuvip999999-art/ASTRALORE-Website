@@ -106,7 +106,7 @@ if(node.tagName==="SCRIPT")continue;
 for(const attr of ["src","poster"]){if(!node.hasAttribute(attr))continue;const raw=node.getAttribute(attr),url=previewAssetUrl(raw,entry.path,map,diagnostics);if(url)node.setAttribute(attr,url);else if(resolveProjectReference(raw,entry.path))node.removeAttribute(attr)}
 if(node.hasAttribute("srcset")){const rewritten=node.getAttribute("srcset").split(",").map(item=>{const bits=item.trim().split(/\s+/),url=previewAssetUrl(bits[0],entry.path,map,diagnostics);return (url||bits[0])+(bits[1]?" "+bits[1]:"")}).join(", ");node.setAttribute("srcset",rewritten)}
 }
-for(const node of [...doc.querySelectorAll("[style]")]){const style=node.getAttribute("style");if(!style||!/url\\(/i.test(style))continue;const rewritten=style.replace(/url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi,(whole,quote,raw)=>{const url=previewAssetUrl(raw,entry.path,map,diagnostics);return url?'url("'+url+'")':whole});node.setAttribute("style",rewritten)}
+for(const node of [...doc.querySelectorAll("[style]")]){const style=node.getAttribute("style");if(!style||!/url\(/i.test(style))continue;const rewritten=style.replace(/url\(\s*(["']?)([^)'"]+)\1\s*\)/gi,(whole,quote,raw)=>{const url=previewAssetUrl(raw,entry.path,map,diagnostics);return url?'url("'+url+'")':whole});node.setAttribute("style",rewritten)}
 for(const script of [...doc.querySelectorAll("script[src]")]){
 const raw=script.getAttribute("src"),resolvedScript=resolveProjectReference(raw,entry.path),file=resolvedScript&&map.get(resolvedScript.path);
 if(file?.kind==="text"&&/\.(?:js|mjs)$/i.test(file.path)){script.removeAttribute("src");script.textContent=file.content}
