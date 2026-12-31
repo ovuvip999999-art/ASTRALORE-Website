@@ -1,4 +1,5 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection } from "../website-studio-editor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
 test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","add-page","add-folder","project-name","file-tree","code-editor","preview-frame","page-select","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function addPage","function addFolder","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
@@ -26,4 +27,22 @@ test("Static-site resolver rejects traversal outside the project and malformed e
   assert.equal(resolveProjectReference("%E0%A4%A","index.html"),null);
   assert.equal(resolveProjectReference("https://example.com/page.html","index.html"),null);
   assert.equal(resolveProjectReference("//example.com/page.html","index.html"),null);
+});
+
+test("Editor identifies common web languages and reports cursor coordinates",()=>{
+  assert.equal(languageForPath("src/App.tsx"),"TSX");
+  assert.equal(languageForPath("styles.css"),"CSS");
+  assert.equal(languageForPath("README"),"Plain text");
+  assert.deepEqual(lineColumn("one\\ntwo",5),{line:2,column:2});
+});
+test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
+  assert.deepEqual(findNextMatch("Alpha beta alpha","alpha",6),{start:11,end:16});
+  assert.deepEqual(replaceAllText("a+b A+B","a+b","x"),{value:"x x",count:2});
+  const indented=indentSelection("one\\ntwo",0,7);
+  assert.equal(indented.value,"  one\\n  two");
+  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\\ntwo");
+});
+test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
+  for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["handleEditorKeys","replaceEveryMatch","findNext","languageForPath","indentSelection"])assert.ok(js.includes(token));
 });
