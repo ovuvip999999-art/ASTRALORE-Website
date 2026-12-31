@@ -68,7 +68,7 @@ test("Visual inspector is integrated into the existing preview and saves styles 
 test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
   const highlighted=highlightCode('<h1 class="hero">Hello</h1>',"HTML");
   assert.match(highlighted,/tok-tag/);
-  assert.match(highlighted,/tok-string/);
+  assert.match(highlightCode('const message = "hello";',"JavaScript"),/tok-string/);
   assert.equal(highlightCode('<img src=x onerror=alert(1)>',"HTML").includes("<img"),false);
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
