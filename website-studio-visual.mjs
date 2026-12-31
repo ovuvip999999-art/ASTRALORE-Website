@@ -12,7 +12,7 @@ export function normalizeVisualStyles(input = {}) {
   for (const key of ["fontSize", "padding"]) {
     if (input[key] === "" || input[key] == null) continue;
     const number = Number(input[key]);
-    if (Number.isFinite(number) && number >= 0 && number <= 160) styles[key] = number + "px";
+    if (input["use" + key[0].toUpperCase() + key.slice(1)] !== false && Number.isFinite(number) && number >= 0 && number <= 160) styles[key] = number + "px";
   }
   return styles;
 }
