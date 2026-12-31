@@ -61,6 +61,12 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#background-image-file").setInputFiles({name:"hero.png",mimeType:"image/png",buffer:png});
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("assets/backgrounds/hero.png"),{timeout:5000});
   assert.ok((await page.locator("#code-editor").inputValue()).includes('background-image: url(&quot;assets/backgrounds/hero.png&quot;)'));
+  // Undo/redo must restore imported image assets together with their source references.
+  await page.locator("#undo-edit").click();
+  await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return !source.includes("assets/backgrounds/hero.png")},{timeout:5000});
+  await page.locator("#redo-edit").click();
+  await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("assets/backgrounds/hero.png")},{timeout:5000});
+
   await page.locator("#background-video-file").setInputFiles({name:"hero-loop.mp4",mimeType:"video/mp4",buffer:Buffer.from([0,0,0,24,102,116,121,112,105,115,111,109])});
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("data-studio-background-video"),{timeout:5000});
   assert.match(await page.locator("#code-editor").inputValue(),/assets\/backgrounds\/hero-loop\.mp4/);
