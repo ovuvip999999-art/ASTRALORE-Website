@@ -31,7 +31,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator('[data-visual-menu-category="text"]').click();await page.locator("#visual-color").fill("#ff0000");await page.locator("#use-visual-font-size").uncheck();await page.locator("#apply-visual-style").click();await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("color: rgb(255, 0, 0)"),{timeout:5000});await page.waitForFunction(()=>document.querySelector("#preview-frame")?.srcdoc.includes("color: rgb(255, 0, 0)"),{timeout:5000});await preview.locator("#hello-button").waitFor();assert.equal(await preview.locator("#hello-button").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");assert.notEqual(await preview.locator("h1").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
-  await preview.locator("section").last().click();
+  await preview.locator("main").click();
   await preview.locator("#__studio_visual_more").click();
   await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="section"]').click();
