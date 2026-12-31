@@ -42,9 +42,7 @@ const map=new Map(project.files.map(f=>[f.path,f]));
 const initial=map.get("index.html")||project.files.find(f=>/\\.html?$/i.test(f.path));
 if(!initial){$("preview-status").textContent="Add an index.html file to run the preview.";return}
 const target=typeof requestedRoute==="string"&&requestedRoute?requestedRoute:currentPreviewPath||initial.path;
-const resolved=resolveProjectReference(target,currentPreviewPath||initial.path);
-const requestPath=resolved?resolved.path:target.replace(/^\\//,"");
-const page=resolvePageEntry(project.files,requestPath,initial.path);
+const page=resolvePageEntry(project.files,target,initial.path);
 const entry=page.entry||initial,route=entry.path,search=page.search||"",hash=page.hash||"";
 currentPreviewPath=route;
 renderPageSelect();
