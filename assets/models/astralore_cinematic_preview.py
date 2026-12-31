@@ -190,6 +190,14 @@ def setup_world_space():
 # =============================================================================
 def setup_compositor():
     scene = bpy.context.scene
+
+    # Blender 5.x replaced Scene.node_tree with a separate compositor node
+    # group and removed several legacy compositor nodes used below. Skip the
+    # optional glow/color-grade pass for this first compatibility preview.
+    if hasattr(scene, "compositing_node_group"):
+        log("Blender 5.x detected: skipping legacy compositor effects for preview.")
+        return
+
     scene.use_nodes = True
     nt = scene.node_tree
     nt.nodes.clear()
