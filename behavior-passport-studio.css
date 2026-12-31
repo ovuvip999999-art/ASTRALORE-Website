@@ -383,3 +383,9 @@ button:disabled{cursor:not-allowed;opacity:.45}
   .explorer .layer-panel{min-height:130px;max-height:220px;margin-top:8px}
   .explorer .file-tree{min-height:130px}
 }
+
+.visual-image-adjust{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:8px;background:#141b24}
+.visual-range-control{display:grid;grid-template-columns:minmax(110px,1fr) minmax(100px,1.5fr) 42px;align-items:center;gap:8px;color:#c6d0dc;font-size:11px}
+.visual-range-control input{width:100%;accent-color:#a9bfd8}
+.visual-range-control output{text-align:right;color:#a9bfd8;font:11px ui-monospace,monospace}
+.visual-image-adjust .button{justify-self:start}
