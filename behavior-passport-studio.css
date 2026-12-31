@@ -36,3 +36,11 @@
 .layer-row:hover{background:#202c3a}
 .layer-row.selected:hover{background:#29384a}
 @media(max-width:1050px){.layer-panel{max-height:260px}}
+
+.layer-disclosure{flex:0 0 18px;width:18px;height:22px;padding:0;border:0;border-radius:4px;background:transparent;color:#91a9c2;font-size:12px;cursor:pointer}
+.layer-disclosure:disabled{cursor:default;opacity:.45}
+.layer-row[draggable="true"] .layer-name{cursor:grab}
+.layer-row.is-dragging{opacity:.38}
+.layer-row.drop-before{box-shadow:inset 0 2px 0 #9bbbdc}
+.layer-row.drop-after{box-shadow:inset 0 -2px 0 #9bbbdc}
+.layer-row[draggable="false"]{opacity:.82}
