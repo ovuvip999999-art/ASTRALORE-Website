@@ -46,6 +46,8 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes('alt="New image"'),{timeout:5000});
 
   // Local image and video files are copied into the project and saved into the selected element source.
+  await preview.locator("main").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"body > main:nth-of-type(1)",tag:"main",text:"",identity:{id:el.id,className:el.className,alt:"",name:"",type:"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:getComputedStyle(el).color,backgroundColor:getComputedStyle(el).backgroundColor,fontSize:getComputedStyle(el).fontSize,padding:getComputedStyle(el).padding,marginTop:getComputedStyle(el).marginTop,borderRadius:getComputedStyle(el).borderRadius,textAlign:getComputedStyle(el).textAlign,fontWeight:getComputedStyle(el).fontWeight}},"*")});
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<main>"),{timeout:3000});
   const png=Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/pWQAAAAASUVORK5CYII=","base64");
   await page.locator("#background-image-file").setInputFiles({name:"hero.png",mimeType:"image/png",buffer:png});
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("assets/backgrounds/hero.png"),{timeout:5000});
