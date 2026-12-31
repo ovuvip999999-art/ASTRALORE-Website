@@ -52,11 +52,11 @@ test("Visual inspector accepts only constrained source selectors and safe style 
   assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
   assert.equal(isSafeVisualSelector("body > *"),false);
   assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
-  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});\n  assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});
+  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});\n  assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});\n  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"#000000",fontSize:20,padding:10,useBackground:false,usePadding:false}),{color:"#ffffff",fontSize:"20px"});
   assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
   assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
-  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
+  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
   for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","kind:'select'","e.data.kind!=='style'"])assert.ok(js.includes(token));
 });
