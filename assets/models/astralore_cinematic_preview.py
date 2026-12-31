@@ -448,7 +448,7 @@ def build_scene_1_planet(col):
 
     # Core Planet
     bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=9.5, location=planet_center)
-    planet = bpy.context.active_object
+    planet = bpy.context.view_layer.objects.active
     planet.name = "Astralore_Planet"
     set_smooth(planet)
     planet.data.materials.append(make_planet_material())
@@ -456,7 +456,7 @@ def build_scene_1_planet(col):
 
     # Cloud Layer
     bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=9.72, location=planet_center)
-    clouds = bpy.context.active_object
+    clouds = bpy.context.view_layer.objects.active
     clouds.name = "Planet_Clouds"
     set_smooth(clouds)
     clouds.data.materials.append(make_cloud_material())
@@ -464,7 +464,7 @@ def build_scene_1_planet(col):
 
     # Atmosphere Halo Shell
     bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=10.35, location=planet_center)
-    atmo = bpy.context.active_object
+    atmo = bpy.context.view_layer.objects.active
     atmo.name = "Planet_Atmosphere"
     set_smooth(atmo)
     atmo.data.materials.append(make_atmosphere_material())
@@ -472,7 +472,7 @@ def build_scene_1_planet(col):
 
     # Subtle Planetary Rings
     bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type='NOTHING', location=planet_center)
-    ring_obj = bpy.context.active_object
+    ring_obj = bpy.context.view_layer.objects.active
     bm = bmesh.new()
     segments = 96
     inner_r, outer_r = 12.2, 20.5
@@ -558,7 +558,7 @@ def build_scene_2_gateway(col):
             location=(gw_center.x, gw_center.y + y_offset * 0.25, gw_center.z),
             rotation=(math.radians(90), 0.0, 0.0)
         )
-        ring = bpy.context.active_object
+        ring = bpy.context.view_layer.objects.active
         ring.name = f"Gateway_Ring_{idx + 1}"
         set_smooth(ring)
         ring.data.materials.append(mat)
@@ -612,7 +612,7 @@ def build_scene_3_city_and_title(col):
 
     # Reflective City Ground Plane
     bpy.ops.mesh.primitive_plane_add(size=180.0, location=city_center)
-    ground = bpy.context.active_object
+    ground = bpy.context.view_layer.objects.active
     ground.name = "City_Ground"
     ground.data.materials.append(mat_ground)
     link_to_collection(ground, col)
@@ -623,7 +623,7 @@ def build_scene_3_city_and_title(col):
         vertices=8, radius1=4.2, radius2=0.55, depth=tower_h,
         location=(city_center.x, city_center.y, city_center.z + tower_h * 0.5)
     )
-    tower = bpy.context.active_object
+    tower = bpy.context.view_layer.objects.active
     tower.name = "Central_Tower"
     tower.data.materials.append(mat_building)
     link_to_collection(tower, col)
@@ -633,7 +633,7 @@ def build_scene_3_city_and_title(col):
         segments=24, ring_count=12, radius=1.1,
         location=(city_center.x, city_center.y, city_center.z + tower_h + 0.6)
     )
-    crown = bpy.context.active_object
+    crown = bpy.context.view_layer.objects.active
     crown.name = "Central_Tower_Beacon"
     set_smooth(crown)
     crown.data.materials.append(mat_accent)
