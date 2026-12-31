@@ -52,7 +52,21 @@ function renderTabs(){$("open-tabs").innerHTML=openTabs.filter(p=>project.files.
 function renderEditor(){const f=project.files.find(x=>x.path===activePath),editable=f?.kind==="text";$("active-file-path").textContent=f?.path||"Select a file";$("active-file-size").textContent=f?bytes(fileBytes(f)):"";$("editor-language").textContent=editable?languageForPath(f.path):f?.kind==="asset"?"Binary asset":"No file";$("code-editor").disabled=!editable;$("code-editor").value=editable?f.content:"";$("code-editor").placeholder=f?.kind==="asset"?"Binary asset selected. It is stored and exported, not edited as text.":"Select a text file from the explorer to edit it.";$("rename-file").disabled=!f;$("delete-file").disabled=!f;updateEditorPosition();syncCodeSurface();if(f?.kind==="asset")$("preview-status").textContent="Asset selected · binary asset preserved."}
 function openFile(path){if(!project.files.some(f=>f.path===path))return;activePath=path;if(!openTabs.includes(path))openTabs.push(path);renderTree();renderTabs();renderEditor()}
 function createProject(template){const name=prompt("Project name","My website");if(!name?.trim())return;project={id:crypto.randomUUID(),name:name.trim().slice(0,80),files:template==="starter"?starterFiles.map(f=>({...f})):[],folders:[],createdAt:Date.now(),updatedAt:Date.now()};activePath=null;openTabs=[];persist().then(()=>{render();toast("Project created and saved locally.")}).catch(e=>{project=null;setStatus(e.message,true)})}
-function addPage(){if(!project)return;const path=prompt("New page path","about.html");if(!path?.trim())return;try{const safe=safePath(path.trim());if(!/\\.html?$/i.test(safe))throw new Error("A page must use an .html extension.");if(project.files.some(f=>f.path.toLowerCase()===safe.toLowerCase()))throw new Error("That page already exists.");project.files.push({path:safe,kind:"text",content:"<!doctype html>\\n<html lang=\\"en\\">\\n<head>\\n  <meta charset=\\"utf-8\\">\\n  <meta name=\\"viewport\\" content=\\"width=device-width,initial-scale=1\\">\\n  <title>"+esc(safe.split("/").pop().replace(/\\.html?$/i,""))+"</title>\\n</head>\\n<body>\\n  <main>\\n    <h1>New page</h1>\\n    <p>Start building this page.</p>\\n    <a href=\\"index.html\\">Home</a>\\n  </main>\\n</body>\\n</html>"});activePath=safe;openFile(safe);scheduleSave();render();toast("Page created.")}catch(e){toast(e.message)}}
+function addPage(){if(!project)return;const path=prompt("New page path","about.html");if(!path?.trim())return;try{const safe=safePath(path.trim());if(!/\.html?$/i.test(safe))throw new Error("A page must use an .html extension.");if(project.files.some(f=>f.path.toLowerCase()===safe.toLowerCase()))throw new Error("That page already exists.");project.files.push({path:safe,kind:"text",content:`<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>${esc(safe.split("/").pop().replace(/\.html?$/i,""))}</title>
+</head>
+<body>
+  <main>
+    <h1>New page</h1>
+    <p>Start building this page.</p>
+    <a href="index.html">Home</a>
+  </main>
+</body>
+</html>`});activePath=safe;openFile(safe);scheduleSave();render();toast("Page created.")}catch(e){toast(e.message)}}
 function addFolder(){if(!project)return;const path=prompt("New folder path","assets");if(!path?.trim())return;try{const safe=safePath(path.trim());if(project.folders?.some(x=>x.toLowerCase()===safe.toLowerCase()))throw new Error("Folder already exists.");project.folders=project.folders||[];project.folders.push(safe);scheduleSave();renderTree();toast("Folder added to the project.")}catch(e){toast(e.message)}}
 function addFile(){if(!project)return;$("new-file-path").value=activePath?.includes("/")?activePath.split("/").slice(0,-1).join("/")+"/":"";$("file-dialog-error").textContent="";$("file-dialog").showModal();$("new-file-path").focus()}
 function commitNewFile(e){e.preventDefault();try{const path=safePath($("new-file-path").value);if(project.files.some(f=>f.path.toLowerCase()===path.toLowerCase()))throw new Error("A file with that path already exists.");if(project.files.length>=MAX_FILES)throw new Error("Project file limit reached.");project.files.push({path,kind:"text",content:""});$("file-dialog").close();activePath=path;openFile(path);scheduleSave();render()}catch(error){$("file-dialog-error").textContent=error.message}}
