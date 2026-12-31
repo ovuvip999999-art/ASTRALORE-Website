@@ -133,3 +133,11 @@ test("Layer locks remain attached to their elements after reordering",()=>{asser
 
 
 test("Layer drag-and-drop supports safe nesting with cycle and container guards",()=>{assert.match(js,/function canContainLayer/);assert.match(js,/source\.contains\(target\)/);assert.match(js,/target\.appendChild\(source\)/);assert.match(js,/placement===\"inside\"/);assert.match(js,/Drop inside a container layer/);assert.match(js,/placement=ratio<\.25\?\"before\":ratio>\.75\?\"after\":\"inside\"/);assert.match(css,/\.layer-row\.drop-inside/);assert.match(css,/prefers-reduced-motion/)});
+
+test("Direct canvas editing supports eight resize handles, keyboard nudging and safe structure actions",()=>{
+  for(const token of ["for(const pos of [\\"n\\",\\"ne\\",\\"e\\",\\"se\\",\\"s\\",\\"sw\\",\\"w\\",\\"nw\\"])","e.key===\\"ArrowLeft\\"","e.key===\\"Delete\\"","send(\\"visual-structure\\""])assert.ok(visualMonitorScript.includes(token));
+  assert.match(js,/function applyDirectStructurePatch/);
+  assert.match(js,/detail.action===\\"delete\\"/);
+  assert.match(js,/target.after\(clone\)/);
+  assert.match(js,/key===\\"translate\\"/);
+});
