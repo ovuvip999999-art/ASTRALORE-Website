@@ -1,6 +1,7 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
+import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
 test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","add-page","add-folder","project-name","file-tree","code-editor","preview-frame","page-select","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function addPage","function addFolder","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
@@ -62,7 +63,7 @@ test("Visual inspector accepts only constrained source selectors and safe style 
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
   for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
-  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","marginTop:getComputedStyle(el).marginTop","e.data.kind!=='style'"])assert.ok(js.includes(token));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","function applyDirectVisualPatch","function applyDirectTextPatch","visualMonitorScript"])assert.ok(js.includes(token));for(const token of ["send(\"select\"","marginTop:getComputedStyle(el).marginTop","e.data.kind===\"style\"","pointerdown","visual-edit","visual-text"])assert.ok(visualMonitorScript.includes(token));
 });
 
 test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
