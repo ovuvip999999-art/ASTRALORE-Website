@@ -53,7 +53,7 @@ const raw=link.getAttribute("href");
 const resolvedStyle=resolveProjectReference(raw,entry.path),styleFile=resolvedStyle&&map.get(resolvedStyle.path);
 if(styleFile?.kind==="text"&&/\.css$/i.test(styleFile.path)){
 const style=doc.createElement("style");
-style.textContent=styleFile.content.replace(/url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi,(whole,quote,ref)=>{const url=previewAssetUrl(ref,styleFile.path,map,diagnostics);return url?'url("'+url+'")':whole});
+style.textContent=styleFile.content.replace(/url\(\s*(['"]?)([^)'"]+)\1\s*\)/gi,(whole,quote,ref)=>{const url=previewAssetUrl(ref,styleFile.path,map,diagnostics);return url?'url("'+url+'")':whole});
 link.replaceWith(style);
 }else if(resolvedStyle&&!styleFile){diagnostics.push("Stylesheet unavailable: "+raw);link.remove()}
 }
