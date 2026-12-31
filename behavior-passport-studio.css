@@ -139,3 +139,42 @@ button:disabled{cursor:not-allowed;opacity:.45}
 @media(max-width:1250px){.workbench{grid-template-columns:210px minmax(300px,1fr);height:auto}.preview-panel{grid-column:1/-1;min-height:500px}}
 @media(max-width:760px){.topbar{align-items:flex-start;flex-direction:column}.top-actions{width:100%;overflow-x:auto;padding:2px 0 5px}.top-actions>*{flex:0 0 auto}.workbench{display:flex;flex-direction:column}.explorer{min-height:260px}.editor-panel{min-height:520px}.preview-panel{min-height:440px}.project-bar{align-items:flex-start;flex-direction:column}.welcome{margin-top:4vh;border-radius:10px}.welcome-actions{flex-wrap:wrap}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
+
+
+/* Workspace refinement: give the live site the visual priority. */
+@media (min-width:1251px){
+  .workbench{
+    grid-template-columns:210px minmax(350px,.88fr) minmax(560px,1.42fr);
+    gap:12px;
+    height:calc(100vh - 190px);
+    min-height:640px;
+  }
+  .preview-panel{min-height:640px}
+  .preview-toolbar{min-height:64px;padding:11px 15px}
+  .preview-toolbar .eyebrow{font-size:10px}
+  .preview-toolbar strong{font-size:15px;font-weight:650}
+  .preview-stage{min-height:390px;padding:14px;background:#0c1014}
+  .preview-stage iframe{min-height:360px;border:1px solid #d2d9df;border-radius:6px;box-shadow:0 12px 32px #0006}
+  .layer-panel{max-height:145px;flex:0 0 auto}
+  .layer-panel-heading{min-height:35px}
+  .layers-list{max-height:108px;overflow:auto}
+  .visual-inspector{padding:9px 12px}
+  .visual-inspector-heading{margin-bottom:6px}
+  .visual-controls{gap:7px 10px}
+}
+@media (min-width:1251px) and (max-height:820px){
+  .workbench{height:calc(100vh - 175px);min-height:560px}
+  .preview-panel{min-height:560px}
+  .preview-stage{min-height:310px}
+  .layer-panel{max-height:115px}
+  .layers-list{max-height:78px}
+}
+@media (min-width:761px) and (max-width:1250px){
+  .workbench{grid-template-columns:205px minmax(0,1fr);gap:12px}
+  .preview-panel{grid-column:1/-1;min-height:640px}
+  .preview-stage{min-height:440px}
+}
+.preview-toolbar>div:first-child{min-width:140px}
+.preview-actions{flex-wrap:wrap;justify-content:flex-end}
+.preview-actions select{min-height:34px}
+.preview-status{font-size:11px}
