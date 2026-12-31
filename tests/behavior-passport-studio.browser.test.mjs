@@ -30,7 +30,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator('[data-insert-element="section"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
   await preview.locator("section").last().click();
-  await page.locator('[data-visual-menu-panel="add"] [data-visual-menu-back]').click();
+  await preview.locator("#__studio_visual_more").click();
   await page.locator('[data-visual-menu-category="layout"]').click();
   assert.equal(await page.locator('[data-visual-menu-panel="layout"]').isVisible(),true);
   await page.locator('[data-visual-menu-panel="layout"] [data-visual-menu-back]').click();
