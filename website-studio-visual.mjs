@@ -27,5 +27,5 @@ export function visualSelectionSummary(input = {}) {
   const tag = String(input.tag || "").toLowerCase();
   if (!/^[a-z][a-z0-9-]{0,30}$/.test(tag)) return null;
   const text = String(input.text || "").replace(/\s+/g, " ").trim().slice(0, 100);
-  return { selector: input.selector, tag, text };
+  const raw = input.identity && typeof input.identity === "object" ? input.identity : {};\n  const identity = {};\n  for (const key of ["id", "className", "alt", "name", "type", "href"]) {\n    const value = raw[key];\n    if (typeof value === "string" && value.length <= 300) identity[key] = value;\n  }\n  return { selector: input.selector, tag, text, identity };
 }
