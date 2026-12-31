@@ -103,11 +103,11 @@ test("Autocomplete dropdown is integrated with keyboard navigation and local edi
 
 test("Offline formatter formats HTML, CSS and JSON without remote services",()=>{
   const htmlResult=formatDocument("<main><h1>Hello</h1><p>World</p></main>","HTML");
-  assert.equal(htmlResult.formatted,"<main>\\n  <h1>Hello</h1>\\n  <p>World</p>\\n</main>\\n");
+  assert.equal(htmlResult.formatted,"<main>\n  <h1>Hello</h1>\n  <p>World</p>\n</main>\n");
   const cssResult=formatDocument(".card{color:red;display:flex}","CSS");
-  assert.equal(cssResult.formatted,".card {\\n  color: red;\\n  display: flex;\\n}\\n");
+  assert.equal(cssResult.formatted,".card {\n  color: red;\n  display: flex;\n}\n");
   const jsonResult=formatDocument('{"name":"Nova","enabled":true}',"JSON");
-  assert.equal(jsonResult.formatted,'{\\n  "name": "Nova",\\n  "enabled": true\\n}\\n');
+  assert.equal(jsonResult.formatted,'{\n  "name": "Nova",\n  "enabled": true\n}\n');
 });
 test("Formatter reports invalid JSON and unsupported languages without changing source",()=>{
   const invalid=formatDocument('{"broken":}',"JSON");
