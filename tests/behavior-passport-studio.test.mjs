@@ -73,7 +73,7 @@ test("Editor syntax highlighting safely escapes source and highlights common tok
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
   assert.equal(highlightCode("plain <text>","Plain text"),"plain &lt;text&gt;");
-  assert.equal(lineNumbers("a\\nb\\nc"),"1\\n2\\n3");
+  assert.equal(lineNumbers("a\nb\nc"),"1\n2\n3");
   assert.equal(matchingPair("{"),"}");
   assert.equal(matchingPair("x"),"");
 });
