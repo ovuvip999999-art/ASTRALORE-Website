@@ -109,18 +109,18 @@ const JS_WORDS = ["async","await","break","case","catch","class","const","contin
 
 export function autocompleteSuggestions(source, cursor, language) {
   const text = String(source ?? ""), at = Math.max(0, Math.min(text.length, Number(cursor) || 0));
-  const before = text.slice(0, at), line = before.slice(before.lastIndexOf("\\n") + 1);
-  const match = line.match(/[A-Za-z_][\\w-]*$/), prefix = match?.[0] || "";
+  const before = text.slice(0, at), line = before.slice(before.lastIndexOf("\n") + 1);
+  const match = line.match(/[A-Za-z_][\w-]*$/), prefix = match?.[0] || "";
   const start = at - prefix.length;
   let pool = [], kind = "keyword", insert = value => value;
   if (["HTML","XML","SVG"].includes(language)) {
-    const tag = line.match(/<([A-Za-z][\\w-]*)?$/);
-    const attr = line.match(/<([A-Za-z][\\w-]*)\\s+([A-Za-z-]*)$/);
+    const tag = line.match(/<([A-Za-z][\w-]*)?$/);
+    const attr = line.match(/<([A-Za-z][\w-]*)\s+([A-Za-z-]*)$/);
     if (tag) { pool = HTML_TAGS; kind = "tag"; insert = value => value + ">"; }
     else if (attr) { pool = HTML_ATTRIBUTES; kind = "attribute"; }
   } else if (["CSS","SCSS","LESS"].includes(language)) {
-    const declaration = line.match(/(?:^|[;{])\\s*([\\w-]*)$/);
-    const value = line.match(/:\\s*([\\w-]*)$/);
+    const declaration = line.match(/(?:^|[;{])\s*([\w-]*)$/);
+    const value = line.match(/:\s*([\w-]*)$/);
     if (value) { pool = CSS_VALUES; kind = "value"; }
     else if (declaration) { pool = CSS_PROPERTIES; kind = "property"; }
   } else if (["JavaScript","JSX","TypeScript","TSX"].includes(language)) {
