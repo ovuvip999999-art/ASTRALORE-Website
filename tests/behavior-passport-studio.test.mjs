@@ -1,5 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection } from "../website-studio-editor.mjs";
+import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
 test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","add-page","add-folder","project-name","file-tree","code-editor","preview-frame","page-select","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function addPage","function addFolder","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
@@ -45,4 +46,17 @@ test("Editor find wraps, replaces literal text safely, and indents selected line
 test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
   for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
   for(const token of ["handleEditorKeys","replaceEveryMatch","findNext","languageForPath","indentSelection"])assert.ok(js.includes(token));
+});
+
+test("Visual inspector accepts only constrained source selectors and safe style values",()=>{
+  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
+  assert.equal(isSafeVisualSelector("body > *"),false);
+  assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
+  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
+  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
+  assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
+});
+test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
+  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","kind:'select'","kind:'style'"])assert.ok(js.includes(token));
 });
