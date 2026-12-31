@@ -128,15 +128,20 @@ function crc32(bytes){let c=0xffffffff;for(const b of bytes){c^=b;for(let k=0;k<
 function zipProject(files){const enc=new TextEncoder(),locals=[],centrals=[];let offset=0,total=0;if(files.length>MAX_FILES)throw new Error("Too many files for ZIP export.");for(const f of files){const name=enc.encode(f.path),data=f.kind==="asset"?Uint8Array.from(atob(f.base64),c=>c.charCodeAt(0)):enc.encode(f.content||"");total+=data.length;if(total>MAX_TOTAL)throw new Error("ZIP export exceeds the 100 MB limit.");const crc=crc32(data),local=new Uint8Array(30+name.length+data.length),lv=new DataView(local.buffer);lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);lv.setUint16(26,name.length,true);local.set(name,30);local.set(data,30+name.length);locals.push(local);const central=new Uint8Array(46+name.length),cv=new DataView(central.buffer);cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);cv.setUint16(28,name.length,true);cv.setUint32(42,offset,true);central.set(name,46);centrals.push(central);offset+=local.length}const centralSize=centrals.reduce((n,x)=>n+x.length,0),end=new Uint8Array(22),ev=new DataView(end.buffer);ev.setUint32(0,0x06054b50,true);ev.setUint16(8,files.length,true);ev.setUint16(10,files.length,true);ev.setUint32(12,centralSize,true);ev.setUint32(16,offset,true);const out=new Uint8Array(offset+centralSize+22);let at=0;for(const x of locals){out.set(x,at);at+=x.length}for(const x of centrals){out.set(x,at);at+=x.length}out.set(end,at);return out}
 function exportProject(){if(!project)return;const blob=new Blob([zipProject(project.files)],{type:"application/zip"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(project.name||"website").toLowerCase().replace(/[^a-z0-9-]+/g,"-")+".zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Project ZIP exported.")}
 function resolveVisualSourceTarget(doc,selection){
- if(!doc||!selection)return null;
- const normalized=value=>String(value||"").replace(/\s+/g," ").trim().slice(0,100);
+ if(!doc||!selection||!isSafeVisualSelector(selection.selector))return null;
+ const normalized=value=>String(value||"").replace(/\s+/g," ").trim();
  const identity=selection.identity||{};
- const identityKeys=["className","alt","name","type","href"].filter(key=>typeof identity[key]==="string"&&identity[key]!=="");
+ const classTokens=String(identity.className||"").split(/\s+/).filter(Boolean);
+ const attributeKeys=["alt","name","type","href"].filter(key=>typeof identity[key]==="string"&&identity[key]!=="");
  const matches=node=>{
   if(!node||node.tagName?.toLowerCase()!==selection.tag)return false;
-  if(identity.id)return node.id===identity.id;
-  if(identityKeys.length&&identityKeys.some(key=>String(key==="className"?node.className:node.getAttribute(key)||"")!==identity[key]))return false;
-  if(selection.text&&normalized(node.innerText||node.textContent)!==selection.text)return false;
+  if(identity.id&&node.id!==identity.id)return false;
+  if(classTokens.length&&!classTokens.every(token=>node.classList?.contains(token)))return false;
+  if(attributeKeys.some(key=>(node.getAttribute(key)||"")!==identity[key]))return false;
+  if(selection.text){
+   const sourceText=normalized(node.textContent).slice(0,100);
+   if(sourceText!==selection.text&&!sourceText.startsWith(selection.text)&&!selection.text.startsWith(sourceText))return false;
+  }
   return true;
  };
  let target=null;try{target=doc.querySelector(selection.selector)}catch{}
