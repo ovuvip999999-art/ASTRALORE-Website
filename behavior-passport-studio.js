@@ -129,7 +129,7 @@ function zipProject(files){const enc=new TextEncoder(),locals=[],centrals=[];let
 function exportProject(){if(!project)return;const blob=new Blob([zipProject(project.files)],{type:"application/zip"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(project.name||"website").toLowerCase().replace(/[^a-z0-9-]+/g,"-")+".zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Project ZIP exported.")}
 function resolveVisualSourceTarget(doc,selection){
  if(!doc||!selection)return null;
- const normalized=value=>String(value||"").replace(/\\s+/g," ").trim().slice(0,100);
+ const normalized=value=>String(value||"").replace(/\s+/g," ").trim().slice(0,100);
  const identity=selection.identity||{};
  const identityKeys=["id","className","alt","name","type","href"].filter(key=>typeof identity[key]==="string"&&identity[key]!=="");
  const matches=node=>{
