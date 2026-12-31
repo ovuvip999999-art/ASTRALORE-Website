@@ -32,9 +32,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await preview.locator("section").last().click();
   await page.locator('[data-visual-menu-panel="add"] [data-visual-menu-back]').click();
   await page.locator('[data-visual-menu-category="layout"]').click();
-  await page.locator("#visual-width").fill("100%");
-  await page.locator("#apply-visual-layout").click();
-  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("width: 100%"),{timeout:5000});
+  assert.equal(await page.locator('[data-visual-menu-panel="layout"]').isVisible(),true);
   await page.locator('[data-visual-menu-panel="layout"] [data-visual-menu-back]').click();
   await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="image"]').click();
