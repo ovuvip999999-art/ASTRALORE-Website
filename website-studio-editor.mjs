@@ -140,7 +140,7 @@ function formatCss(source, indentText = "  ") {
   for (let i = 0; i < input.length; i++) {
     const ch = input[i], next = input[i + 1];
     if (comment) { buffer += ch; if (ch === "*" && next === "/") { buffer += next; i++; comment = false; } continue; }
-    if (quote) { buffer += ch; if (escaped) escaped = false; else if (ch === "\\") escaped = true; else if (ch === quote) quote = ""; continue; }
+    if (quote) { buffer += ch; if (escaped) escaped = false; else if (ch.charCodeAt(0) === 92) escaped = true; else if (ch === quote) quote = ""; continue; }
     if (ch === "/" && next === "*") { buffer += "/*"; i++; comment = true; continue; }
     if (ch === "'" || ch === '"') { quote = ch; buffer += ch; continue; }
     if (ch === "(") parens++;
@@ -159,40 +159,40 @@ function formatCss(source, indentText = "  ") {
 }
 
 function formatHtml(source, indentText = "  ") {
-  const input = String(source).replace(/>(?=<)/g, ">\\n");
-  const lines = input.split(/\\r?\\n/), output = [];
+  const input = String(source).replace(/>(?=<)/g, ">\n");
+  const lines = input.split(/\r?\n/), output = [];
   const voidTags = new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
   let depth = 0, preserve = 0;
   for (const raw of lines) {
     const line = raw.trim();
     if (!line) continue;
-    const tags = [...line.matchAll(/<\\/?([A-Za-z][\\w:-]*)\\b[^>]*>/g)];
+    const tags = [...line.matchAll(/<\/?([A-Za-z][\w:-]*)\b[^>]*>/g)];
     const first = tags[0]?.[0] || "";
-    const firstClosing = /^<\\//.test(first);
+    const firstClosing = /^<\//.test(first);
     if (!preserve && firstClosing) depth = Math.max(0, depth - 1);
     output.push((preserve ? "" : indentText.repeat(depth)) + line);
     if (preserve) {
-      if (tags.some(match => /^<\\/(?:pre|textarea|script|style)\\b/i.test(match[0]))) { preserve = 0; if (firstClosing) depth = Math.max(0, depth - 1); }
+      if (tags.some(match => /^<\/(?:pre|textarea|script|style)\b/i.test(match[0]))) { preserve = 0; if (firstClosing) depth = Math.max(0, depth - 1); }
       continue;
     }
     for (const match of tags) {
       const token = match[0], name = match[1].toLowerCase();
-      if (/^<\\//.test(token)) {
+      if (/^<\//.test(token)) {
         if (["pre","textarea","script","style"].includes(name) && preserve) preserve = 0;
         if (!firstClosing || token !== first) depth = Math.max(0, depth - 1);
-      } else if (!/^<!|^<\\?|\\/>$/.test(token) && !voidTags.has(name) && !/\\/>$/.test(token)) {
+      } else if (!/^<!|^<\?|\/>$/.test(token) && !voidTags.has(name) && !/\/>$/.test(token)) {
         depth++;
         if (["pre","textarea","script","style"].includes(name)) preserve = 1;
       }
     }
   }
-  return output.join("\\n") + (output.length ? "\\n" : "");
+  return output.join("\n") + (output.length ? "\n" : "");
 }
 
 export function formatDocument(source, language) {
   const input = String(source ?? "");
   try {
-    if (language === "JSON") return { formatted: JSON.stringify(JSON.parse(input), null, 2) + "\\n", changed: true };
+    if (language === "JSON") return { formatted: JSON.stringify(JSON.parse(input), null, 2) + "\n", changed: true };
     if (["CSS","SCSS","LESS"].includes(language)) return { formatted: formatCss(input), changed: true };
     if (["HTML","XML","SVG"].includes(language)) return { formatted: formatHtml(input), changed: true };
     return { formatted: input, changed: false, unsupported: true };
