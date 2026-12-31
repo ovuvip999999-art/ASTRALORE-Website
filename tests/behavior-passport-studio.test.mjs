@@ -60,5 +60,5 @@ test("Visual inspector accepts only constrained source selectors and safe style 
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
   for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
-  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","kind:'select'","e.data.kind!=='style'"])assert.ok(js.includes(token));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","kind:'select'","e.data.kind!=='style'"])assert.ok(js.includes(token));
 });
