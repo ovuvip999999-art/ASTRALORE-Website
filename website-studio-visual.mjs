@@ -1,5 +1,5 @@
 const COLOR = /^#[0-9a-f]{6}$/i;
-const SELECTOR = /^(?:body|#[A-Za-z_][A-Za-z0-9_-]*)(?:\s*>\s*(?:#[A-Za-z_][A-Za-z0-9_-]*|[a-z][a-z0-9-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)*(?::nth-of-type\([1-9]\d*\))?))*$/i;
+const SELECTOR = /^(?:body|#[A-Za-z_][A-Za-z0-9_-]*)(?:\s*>\s*(?:[a-z][a-z0-9-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)+(?::nth-of-type\([1-9]\d*\))?|[a-z][a-z0-9-]*:nth-of-type\([1-9]\d*\)|#[A-Za-z_][A-Za-z0-9_-]*))*$/i;
 
 export function isSafeVisualSelector(value) {
   return typeof value === "string" && value.length <= 500 && SELECTOR.test(value);
