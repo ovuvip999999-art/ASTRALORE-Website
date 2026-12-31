@@ -520,8 +520,12 @@ def build_scene_1_planet(col):
         ))
         if (pos - planet_center).length < 24:
             continue
-        bmesh.ops.create_icosphere(bm, subdivisions=1, radius=random.uniform(0.06, 0.16), matrix=
-            ((1, 0, 0, pos.x), (0, 1, 0, pos.y), (0, 0, 1, pos.z), (0, 0, 0, 1)))
+        bmesh.ops.create_icosphere(
+            bm,
+            subdivisions=1,
+            radius=random.uniform(0.06, 0.16),
+            matrix=Matrix(((1, 0, 0, pos.x), (0, 1, 0, pos.y), (0, 0, 1, pos.z), (0, 0, 0, 1)))
+        )
     bm.to_mesh(star_mesh)
     bm.free()
     stars = bpy.data.objects.new("Starfield", star_mesh)
