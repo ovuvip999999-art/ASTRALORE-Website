@@ -145,7 +145,10 @@ function resolveVisualSourceTarget(doc,selection){
   return true;
  };
  let target=null;try{target=doc.querySelector(selection.selector)}catch{}
- if(matches(target))return target;
+ // The preview and source are parsed separately. Browser innerText can normalize
+ // whitespace differently from source textContent, so text must not veto an
+ // otherwise exact, safe structural selector match.
+ if(target&&target.tagName?.toLowerCase()===selection.tag&&(!identity.id||target.id===identity.id))return target;
  const candidates=[...doc.querySelectorAll(selection.tag)].filter(matches);
  return candidates.length===1?candidates[0]:null;
 }
