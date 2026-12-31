@@ -1,7 +1,8 @@
+import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
-const $=id=>document.getElementById(id);let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[];
+const $=id=>document.getElementById(id);let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html";
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
 {path:"styles.css",kind:"text",content:"*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101827;color:#f3f6fb;font:18px system-ui,sans-serif}.hero{max-width:720px;padding:48px}h1{font-size:clamp(42px,8vw,76px);letter-spacing:-.05em;margin:10px 0}.eyebrow{font-size:12px;letter-spacing:.2em;color:#9dbbdb}button{border:0;border-radius:8px;padding:12px 18px;background:#dbe8f5;color:#172438;font-weight:700;cursor:pointer}"},
@@ -18,7 +19,7 @@ function safePath(path){path=String(path||"").replace(/\\/g,"/").normalize("NFC"
 function fileBytes(f){return f.kind==="asset"?Math.floor((f.base64||"").length*3/4):new TextEncoder().encode(f.content||"").byteLength}
 function validateProject(files){if(!Array.isArray(files)||files.length>MAX_FILES)throw new Error("Project exceeds the 2,000-file limit.");const seen=new Set();let total=0;for(const f of files){f.path=safePath(f.path);const key=f.path.toLowerCase();if(seen.has(key))throw new Error("Duplicate project path: "+f.path);seen.add(key);const size=fileBytes(f);if(size>MAX_FILE)throw new Error(f.path+" exceeds 64 MB.");total+=size;if(total>MAX_TOTAL)throw new Error("Project exceeds the 100 MB local workspace limit.");if(f.kind==="text"&&typeof f.content!=="string")throw new Error("Invalid text file: "+f.path);if(f.kind==="asset"&&typeof f.base64!=="string")throw new Error("Invalid asset file: "+f.path)}return total}
 function esc(v){return String(v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
-function render(){if(!project){$("welcome").hidden=false;$("workspace").hidden=true;return}$("welcome").hidden=true;$("workspace").hidden=false;$("project-name").value=project.name;$("file-count").textContent=project.files.length+" files";$("project-size").textContent=bytes(project.files.reduce((n,f)=>n+fileBytes(f),0));renderTree();renderTabs();renderEditor();if(!activePath&&project.files.length)openFile(project.files.find(f=>f.path==="index.html")?.path||project.files[0].path)}
+function render(){if(!project){$("welcome").hidden=false;$("workspace").hidden=true;return}$("welcome").hidden=true;$("workspace").hidden=false;$("project-name").value=project.name;$("file-count").textContent=project.files.length+" files";$("project-size").textContent=bytes(project.files.reduce((n,f)=>n+fileBytes(f),0));renderTree();renderTabs();renderEditor();renderPageSelect();if(!activePath&&project.files.length)openFile(project.files.find(f=>f.path==="index.html")?.path||project.files[0].path)}
 function renderTree(){const q=$("file-search").value.trim().toLowerCase();$("file-tree").innerHTML=[...project.files].sort((a,b)=>a.path.localeCompare(b.path)).filter(f=>f.path.toLowerCase().includes(q)).map(f=>'<button class="file-row '+(f.path===activePath?"active":"")+'" data-path="'+encodeURIComponent(f.path)+'"><span class="file-icon">'+(f.kind==="asset"?"◇":"▤")+'</span><span class="file-name">'+esc(f.path)+'</span></button>').join("")||'<div class="muted" style="padding:12px">No matching files.</div>'}
 function renderTabs(){$("open-tabs").innerHTML=openTabs.filter(p=>project.files.some(f=>f.path===p)).map(p=>'<button class="tab '+(p===activePath?"active":"")+'" data-tab="'+encodeURIComponent(p)+'">'+esc(p.split("/").pop())+'</button>').join("")}
 function renderEditor(){const f=project.files.find(x=>x.path===activePath),editable=f?.kind==="text";$("active-file-path").textContent=f?.path||"Select a file";$("active-file-size").textContent=f?bytes(fileBytes(f)):"";$("code-editor").disabled=!editable;$("code-editor").value=editable?f.content:"";$("code-editor").placeholder=f?.kind==="asset"?"Binary asset selected. It is stored and exported, not edited as text.":"Select a text file from the explorer to edit it.";$("rename-file").disabled=!f;$("delete-file").disabled=!f;if(f?.kind==="asset")$("preview-status").textContent="Asset selected · binary asset preserved."}
@@ -33,59 +34,48 @@ function toBase64(buf){const u=new Uint8Array(buf);let s="";for(let i=0;i<u.leng
 function isText(f){return /\.(?:html?|css|js|mjs|cjs|jsx|ts|tsx|json|md|txt|xml|ya?ml|svg|webmanifest|toml|ini|sh|py|sql)$/i.test(f.name)||/^text\//.test(f.type)||/javascript|json|xml/.test(f.type)}
 async function importFiles(list){if(!project){createProject("blank");if(!project)return}const selected=Array.from(list||[]).filter(f=>!(f.webkitRelativePath||f.name).split("/").some(p=>p.startsWith(".")||["node_modules","dist","build"].includes(p.toLowerCase())));if(!selected.length)throw new Error("No eligible project files found.");if(project.files.length+selected.length>MAX_FILES)throw new Error("Import would exceed 2,000 files.");let incoming=[],total=project.files.reduce((n,f)=>n+fileBytes(f),0);for(const f of selected){const path=safePath(f.webkitRelativePath||f.name);if(f.size>MAX_FILE)throw new Error(path+" exceeds 64 MB.");total+=f.size;if(total>MAX_TOTAL)throw new Error("Import exceeds the 100 MB local workspace limit.");incoming.push(isText(f)?{path,kind:"text",content:await f.text()}:{path,kind:"asset",base64:toBase64(await f.arrayBuffer()),mime:f.type||"application/octet-stream"})}const seen=new Set(project.files.map(f=>f.path.toLowerCase()));for(const f of incoming){if(seen.has(f.path.toLowerCase()))throw new Error("Import contains a path already in the project: "+f.path);seen.add(f.path.toLowerCase())}project.files.push(...incoming);scheduleSave();render();toast("Imported "+incoming.length+" files. Hidden and generated folders were skipped.")}
 function assetData(f){return "data:"+(f.mime||"application/octet-stream")+";base64,"+f.base64}
-function resolveProjectReference(reference,fromPath){
-if(!reference||/^(?:[a-z][a-z0-9+.-]*:|\/\/|#|data:|blob:|mailto:|tel:|javascript:)/i.test(reference))return null;
-try{
-const base=new URL("https://bp-preview.invalid/"+fromPath.split("/").map(encodeURIComponent).join("/"));
-const target=new URL(reference,base);
-if(target.origin!=="https://bp-preview.invalid")return null;
-let decoded=decodeURIComponent(target.pathname).replace(/^\/+/,"");
-const parts=[];
-for(const part of decoded.split("/")){if(!part||part===".")continue;if(part===".."){if(!parts.length)return null;parts.pop()}else parts.push(part)}
-let path=parts.join("/");
-if(target.pathname.endsWith("/"))path+=(path?"/":"")+"index.html";
-return {path,search:target.search,hash:target.hash};
-}catch{return null}
-}
+function renderPageSelect(){const select=$("page-select");if(!select)return;const pages=listHtmlPages(project?.files||[]);select.innerHTML=pages.map(path=>'<option value="'+esc(path)+'">'+esc(path)+'</option>').join("");select.disabled=!pages.length;if(pages.includes(currentPreviewPath))select.value=currentPreviewPath;else if(pages.length)select.value=pages[0]}
+function previewAssetUrl(raw,fromPath,map,diagnostics){const resolved=resolveProjectReference(raw,fromPath),file=resolved&&map.get(resolved.path);if(file?.kind==="asset")return assetData(file);if(file?.kind==="text"&&/\\.svg$/i.test(file.path))return "data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(file.content)));if(resolved)diagnostics.push("Asset unavailable: "+raw);return null}
 function buildPreview(requestedRoute){
 if(!project)return;
 const map=new Map(project.files.map(f=>[f.path,f]));
-const initial=map.get("index.html")||project.files.find(f=>/\.html?$/i.test(f.path));
+const initial=map.get("index.html")||project.files.find(f=>/\\.html?$/i.test(f.path));
 if(!initial){$("preview-status").textContent="Add an index.html file to run the preview.";return}
-let route=initial.path,search="",hash="";
-if(requestedRoute){const resolved=resolveProjectReference(requestedRoute,"index.html");if(resolved){route=resolved.path;search=resolved.search;hash=resolved.hash}}
-if(route.endsWith("/"))route+="index.html";
-let entry=map.get(route);
-if(!entry&&map.has(route+"/index.html")){route+="/index.html";entry=map.get(route)}
-if(!entry||entry.kind!=="text"||!/\.html?$/i.test(entry.path)){entry=initial;route=initial.path;search="";hash=""}
+const target=typeof requestedRoute==="string"&&requestedRoute?requestedRoute:currentPreviewPath||initial.path;
+const resolved=resolveProjectReference(target,currentPreviewPath||initial.path);
+const requestPath=resolved?resolved.path:target.replace(/^\\//,"");
+const page=resolvePageEntry(project.files,requestPath,initial.path);
+const entry=page.entry||initial,route=entry.path,search=page.search||"",hash=page.hash||"";
+currentPreviewPath=route;
+renderPageSelect();
 const doc=new DOMParser().parseFromString(entry.content,"text/html"),diagnostics=[];
-const resolve=(ref,from)=>resolveProjectReference(ref,from);
 for(const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]){
-const raw=link.getAttribute("href"),resolved=resolve(raw,entry.path),f=resolved&&map.get(resolved.path);
-if(f?.kind==="text"&&/\.css$/i.test(f.path)){const style=doc.createElement("style");style.textContent=f.content;link.replaceWith(style)}
-else if(resolved&&!f){diagnostics.push("Stylesheet unavailable: "+raw);link.remove()}
+const raw=link.getAttribute("href"),asset=previewAssetUrl(raw,entry.path,map,diagnostics);
+const resolvedStyle=resolveProjectReference(raw,entry.path),styleFile=resolvedStyle&&map.get(resolvedStyle.path);
+if(styleFile?.kind==="text"&&/\\.css$/i.test(styleFile.path)){
+const style=doc.createElement("style");
+style.textContent=styleFile.content.replace(/url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi,(whole,quote,ref)=>{const url=previewAssetUrl(ref,styleFile.path,map,diagnostics);return url?'url("'+url+'")':whole});
+link.replaceWith(style);
+}else if(asset){link.href=asset}else if(resolvedStyle&&!styleFile){diagnostics.push("Stylesheet unavailable: "+raw);link.remove()}
 }
 for(const node of [...doc.querySelectorAll("[src], [poster]")]){
 if(node.tagName==="SCRIPT")continue;
-for(const attr of ["src","poster"]){if(!node.hasAttribute(attr))continue;const raw=node.getAttribute(attr),resolved=resolve(raw,entry.path),f=resolved&&map.get(resolved.path);
-if(f?.kind==="asset")node.setAttribute(attr,assetData(f));
-else if(f?.kind==="text"&&/\.svg$/i.test(f.path))node.setAttribute(attr,"data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(f.content))));
-else if(resolved){diagnostics.push("Asset unavailable: "+raw);node.removeAttribute(attr)}
-}
+for(const attr of ["src","poster"]){if(!node.hasAttribute(attr))continue;const raw=node.getAttribute(attr),url=previewAssetUrl(raw,entry.path,map,diagnostics);if(url)node.setAttribute(attr,url);else if(resolveProjectReference(raw,entry.path))node.removeAttribute(attr)}
+if(node.hasAttribute("srcset")){const rewritten=node.getAttribute("srcset").split(",").map(item=>{const bits=item.trim().split(/\\s+/),url=previewAssetUrl(bits[0],entry.path,map,diagnostics);return (url||bits[0])+(bits[1]?" "+bits[1]:"")}).join(", ");node.setAttribute("srcset",rewritten)}
 }
 for(const script of [...doc.querySelectorAll("script[src]")]){
-const raw=script.getAttribute("src"),resolved=resolve(raw,entry.path),f=resolved&&map.get(resolved.path);
-if(f?.kind==="text"&&/\.(?:js|mjs)$/i.test(f.path)){script.removeAttribute("src");script.textContent=f.content}
+const raw=script.getAttribute("src"),resolvedScript=resolveProjectReference(raw,entry.path),file=resolvedScript&&map.get(resolvedScript.path);
+if(file?.kind==="text"&&/\\.(?:js|mjs)$/i.test(file.path)){script.removeAttribute("src");script.textContent=file.content}
 else{diagnostics.push("Script blocked or missing: "+raw);script.remove()}
 }
-const base=doc.createElement("base");base.href="https://bp-preview.invalid/"+entry.path.split("/").map(encodeURIComponent).join("/");doc.head.prepend(base);
+const base=doc.createElement("base");base.href="https://studio-preview.invalid/"+entry.path.split("/").map(encodeURIComponent).join("/");doc.head.prepend(base);
 const csp=doc.createElement("meta");csp.httpEquiv="Content-Security-Policy";csp.content="default-src 'none'; img-src data: blob:; media-src data: blob:; style-src 'unsafe-inline' data:; script-src 'unsafe-inline' data: blob:; font-src data:; connect-src 'none'; form-action 'none';";doc.head.prepend(csp);
 const monitor=doc.createElement("script");
-monitor.textContent="(()=>{const send=(kind,detail)=>{try{parent.postMessage({source:'BP_STUDIO_PREVIEW',kind,detail:String(detail||'').slice(0,1000)},'*')}catch{}};addEventListener('error',e=>send('error',e.message));addEventListener('unhandledrejection',e=>send('error',e.reason?.message||e.reason));document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const href=a.getAttribute('href');if(!href||a.hasAttribute('download')||a.target&&a.target!=='_self')return;const u=new URL(href,document.baseURI);if(/^(mailto:|tel:)/i.test(href)){e.preventDefault();return}e.preventDefault();if(u.origin==='https://bp-preview.invalid')send('navigate',u.pathname+u.search+u.hash)});addEventListener('DOMContentLoaded',()=>send('ready','Preview loaded'))})();";
+monitor.textContent="(()=>{const send=(kind,detail)=>{try{parent.postMessage({source:'BP_STUDIO_PREVIEW',kind,detail:String(detail||'').slice(0,1000)},'*')}catch{}};addEventListener('error',e=>send('error',e.message));addEventListener('unhandledrejection',e=>send('error',e.reason?.message||e.reason));document.addEventListener('click',e=>{const a=e.target.closest('a[href]');if(!a)return;const href=a.getAttribute('href');if(!href||href.startsWith('#')||a.hasAttribute('download')||a.target&&a.target!=='_self')return;const u=new URL(href,document.baseURI);if(/^(mailto:|tel:)/i.test(href)){e.preventDefault();return}e.preventDefault();if(u.origin==='https://studio-preview.invalid')send('navigate',u.pathname+u.search+u.hash)});addEventListener('DOMContentLoaded',()=>send('ready','Preview loaded'))})();";
 doc.head.append(monitor);
 $("preview-frame").srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
-$("preview-status").textContent="Opening "+route+search+hash+" · isolated preview";
-$("bottom-problems").textContent=diagnostics.length?diagnostics.join("\n"):"No missing local assets detected.";
+$("preview-status").textContent=(page.missing?"Route not found; showing fallback · ":"Opening ")+route+search+hash+" · isolated preview";
+$("bottom-problems").textContent=diagnostics.length?diagnostics.join("\\n"):"No missing local assets detected.";
 switchBottom("problems");
 }function schedulePreview(){clearTimeout(previewTimer);previewTimer=setTimeout(buildPreview,550)}
 function switchBottom(name){document.querySelectorAll(".bottom-tab").forEach(b=>b.classList.toggle("active",b.dataset.bottom===name));document.querySelectorAll(".bottom-content").forEach(el=>el.hidden=el.id!=="bottom-"+name)}
@@ -95,5 +85,5 @@ function zipProject(files){const enc=new TextEncoder(),locals=[],centrals=[];let
 function exportProject(){if(!project)return;const blob=new Blob([zipProject(project.files)],{type:"application/zip"}),url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download=(project.name||"website").toLowerCase().replace(/[^a-z0-9-]+/g,"-")+".zip";a.click();setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Project ZIP exported.")}
 function onMessage(e){if(e.source!==$("preview-frame").contentWindow||e.data?.source!=="BP_STUDIO_PREVIEW"||typeof e.data.kind!=="string")return;if(e.data.kind==="ready"){$("preview-status").textContent="Preview running · isolated sandbox";logLine("info",e.data.detail)}else if(e.data.kind==="navigate"&&typeof e.data.detail==="string"){buildPreview(e.data.detail)}else if(e.data.kind==="error"){logLine("error",e.data.detail);$("bottom-problems").textContent="Runtime error: "+e.data.detail;switchBottom("problems")}}
 async function boot(){db=await openDB();const rows=await allProjects();project=rows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0]||null;if(project){validateProject(project.files);render();setStatus("Restored from this device")}else render()}
-$("new-blank").addEventListener("click",()=>createProject("blank"));$("new-starter").addEventListener("click",()=>createProject("starter"));$("welcome-blank").addEventListener("click",()=>createProject("blank"));$("welcome-starter").addEventListener("click",()=>createProject("starter"));$("add-file").addEventListener("click",addFile);$("import-assets").addEventListener("click",()=>$("folder-import").click());$("folder-import").addEventListener("change",e=>importFiles(e.target.files).catch(err=>toast(err.message)).finally(()=>{e.target.value=""}));$("file-form").addEventListener("submit",commitNewFile);$("file-tree").addEventListener("click",e=>{const b=e.target.closest("[data-path]");if(b)openFile(decodeURIComponent(b.dataset.path))});$("open-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)openFile(decodeURIComponent(b.dataset.tab))});$("file-search").addEventListener("input",renderTree);$("code-editor").addEventListener("input",()=>{const f=project?.files.find(x=>x.path===activePath);if(f?.kind==="text"){f.content=$("code-editor").value;scheduleSave();schedulePreview()}});$("project-name").addEventListener("input",()=>{if(project){project.name=$("project-name").value.slice(0,80);scheduleSave()}});$("rename-file").addEventListener("click",renameFile);$("delete-file").addEventListener("click",deleteFile);$("delete-project").addEventListener("click",deleteProject);$("run-preview").addEventListener("click",buildPreview);$("refresh-preview").addEventListener("click",buildPreview);$("export-project").addEventListener("click",()=>{try{exportProject()}catch(e){toast(e.message)}});$("viewport").addEventListener("change",e=>{$("preview-frame").style.maxWidth=e.target.value;$("preview-frame").style.margin="0 auto"});document.querySelectorAll(".bottom-tab").forEach(b=>b.addEventListener("click",()=>switchBottom(b.dataset.bottom)));window.addEventListener("message",onMessage);boot().catch(e=>{setStatus("Storage unavailable: "+e.message,true);toast("Local storage could not be opened.")});
+$("new-blank").addEventListener("click",()=>createProject("blank"));$("new-starter").addEventListener("click",()=>createProject("starter"));$("welcome-blank").addEventListener("click",()=>createProject("blank"));$("welcome-starter").addEventListener("click",()=>createProject("starter"));$("add-file").addEventListener("click",addFile);$("import-assets").addEventListener("click",()=>$("folder-import").click());$("folder-import").addEventListener("change",e=>importFiles(e.target.files).catch(err=>toast(err.message)).finally(()=>{e.target.value=""}));$("file-form").addEventListener("submit",commitNewFile);$("file-tree").addEventListener("click",e=>{const b=e.target.closest("[data-path]");if(b)openFile(decodeURIComponent(b.dataset.path))});$("open-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-tab]");if(b)openFile(decodeURIComponent(b.dataset.tab))});$("file-search").addEventListener("input",renderTree);$("code-editor").addEventListener("input",()=>{const f=project?.files.find(x=>x.path===activePath);if(f?.kind==="text"){f.content=$("code-editor").value;scheduleSave();schedulePreview()}});$("project-name").addEventListener("input",()=>{if(project){project.name=$("project-name").value.slice(0,80);scheduleSave()}});$("rename-file").addEventListener("click",renameFile);$("delete-file").addEventListener("click",deleteFile);$("delete-project").addEventListener("click",deleteProject);$("run-preview").addEventListener("click",()=>buildPreview(currentPreviewPath));$("page-select").addEventListener("change",e=>buildPreview(e.target.value));$("refresh-preview").addEventListener("click",buildPreview);$("export-project").addEventListener("click",()=>{try{exportProject()}catch(e){toast(e.message)}});$("viewport").addEventListener("change",e=>{$("preview-frame").style.maxWidth=e.target.value;$("preview-frame").style.margin="0 auto"});document.querySelectorAll(".bottom-tab").forEach(b=>b.addEventListener("click",()=>switchBottom(b.dataset.bottom)));window.addEventListener("message",onMessage);boot().catch(e=>{setStatus("Storage unavailable: "+e.message,true);toast("Local storage could not be opened.")});
 })();
