@@ -162,3 +162,6 @@ test("Visual editing options are consolidated inside the selected-element three-
 });
 
 test("Visual editor uses nested category menus rather than one long settings list",()=>{for(const category of ["text","background","spacing","layout","border-image","add"])assert.ok(html.includes('data-visual-menu-category="'+category+'"'));assert.match(js,/function showVisualMenuCategory/);assert.match(js,/function showVisualMenuRoot/);assert.match(js,/data-visual-menu-back/);assert.match(css,/\.visual-menu-option/);assert.match(css,/\.visual-menu-subpanel\[hidden\]/)});
+
+test("Background images can be repositioned and scaled with mouse- and keyboard-friendly range controls",()=>{for(const id of ["visual-bg-x","visual-bg-y","visual-bg-scale","apply-visual-image-adjust"])assert.ok(html.includes('id="'+id+'"'));assert.match(js,/backgroundPosition=x\+"% "\+y\+"%"/);assert.match(js,/backgroundSize=scale\+"%"/);assert.match(js,/objectPosition=x\+"% "\+y\+"%"/)});
+test("Video file picker accepts common extensions and MIME-less Windows file selections",()=>{assert.match(html,/accept="video\/\*,\.mp4,\.m4v,\.webm,\.ogv,\.ogg"/);assert.match(js,/detectedMime=file\.type\|\|/);assert.match(js,/mp4:"video\/mp4"/);assert.match(js,/mime:detectedMime/);});
