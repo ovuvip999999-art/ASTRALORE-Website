@@ -1,5 +1,5 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
-import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions } from "../website-studio-editor.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
@@ -99,4 +99,27 @@ test("Autocomplete dropdown is integrated with keyboard navigation and local edi
   assert.match(js,/ArrowDown/);
   assert.match(css,/\.autocomplete-menu/);
   assert.doesNotMatch(js,/https?:\/\/.*autocomplete/i);
+});
+
+test("Offline formatter formats HTML, CSS and JSON without remote services",()=>{
+  const htmlResult=formatDocument("<main><h1>Hello</h1><p>World</p></main>","HTML");
+  assert.equal(htmlResult.formatted,"<main>\\n  <h1>\\n    Hello\\n  </h1>\\n  <p>\\n    World\\n  </p>\\n</main>\\n");
+  const cssResult=formatDocument(".card{color:red;display:flex}","CSS");
+  assert.equal(cssResult.formatted,".card {\\n  color: red;\\n  display: flex;\\n}\\n");
+  const jsonResult=formatDocument('{"name":"Nova","enabled":true}',"JSON");
+  assert.equal(jsonResult.formatted,'{\\n  "name": "Nova",\\n  "enabled": true\\n}\\n');
+});
+test("Formatter reports invalid JSON and unsupported languages without changing source",()=>{
+  const invalid=formatDocument('{"broken":}',"JSON");
+  assert.equal(invalid.changed,false);
+  assert.ok(invalid.error);
+  assert.equal(invalid.formatted,'{"broken":}');
+  assert.equal(formatDocument("let x=1","JavaScript").unsupported,true);
+});
+test("Format command is available in the editor and keyboard shortcut",()=>{
+  assert.ok(html.includes('id="format-document"'));
+  assert.match(js,/function formatActiveDocument/);
+  assert.match(js,/format-document/);
+  assert.match(js,/shiftKey&&e\.altKey/);
+  assert.match(js,/scheduleSave/);
 });
