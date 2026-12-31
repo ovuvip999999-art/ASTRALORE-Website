@@ -23,12 +23,12 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   const preview=page.frameLocator("#preview-frame"),heading=preview.locator("h1");await heading.dblclick();await heading.press("Control+A");await heading.pressSequentially("Direct edit saved to source");await preview.locator("body").evaluate(el=>document.activeElement?.blur());
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("Direct edit saved to source"),{timeout:5000});
   assert.match(await page.locator("#code-editor").inputValue(),/Direct edit saved to source/);
-  await heading.click();await heading.press("ArrowRight");
-  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("translate: 1px 0px")||document.querySelector("#code-editor")?.value.includes("translate(1px 0px)"),{timeout:5000}).catch(()=>{});
-  await heading.press("Control+d");
+  await heading.click();await preview.locator("body").press("ArrowRight");
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("translate: 1px 0px"),{timeout:5000});
+  await preview.locator("body").press("Control+d");
   await page.waitForFunction(()=>{const d=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return [...d.querySelectorAll("h1")].some((el,i,a)=>i>0&&el.textContent===a[0].textContent)},{timeout:5000});
   const headings=preview.locator("h1");assert.equal(await headings.count(),2);
-  await headings.nth(1).click();await headings.nth(1).press("Delete");
+  await headings.nth(1).click();await preview.locator("body").press("Delete");
   await page.waitForFunction(()=>new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html").querySelectorAll("h1").length===1,{timeout:5000});
   await page.waitForFunction(()=>document.querySelector("#save-state")?.textContent==="Saved on this device",{timeout:5000});
 
