@@ -229,3 +229,16 @@ button:disabled{cursor:not-allowed;opacity:.45}
   .setting-card label{display:flex;align-items:center;gap:7px;flex-wrap:wrap;font-size:10px}
   .setting-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px}
 }
+
+
+/* Direct canvas editing: keep the canvas primary and advanced controls secondary. */
+.visual-edit-toggle{min-width:112px}
+.visual-edit-toggle.active{border-color:#b8d7c7;background:#c4d8cd;color:#111714}
+.visual-edit-hint{margin:8px 0 12px;color:#aab5bd;font-size:11px;line-height:1.6}
+.advanced-visual-controls{border-top:1px solid #2b3239;padding-top:9px}
+.advanced-visual-controls>summary{cursor:pointer;list-style:none;color:#b9c7bf;font-size:11px;font-weight:600;padding:7px 2px}
+.advanced-visual-controls>summary::-webkit-details-marker{display:none}
+.advanced-visual-controls>summary:after{content:"＋";float:right;color:#a9c7b7}
+.advanced-visual-controls[open]>summary:after{content:"−"}
+.advanced-visual-controls .visual-controls{margin-top:10px}
+@media(max-width:760px){.visual-edit-hint{font-size:10px}.visual-edit-toggle{min-height:34px}}
