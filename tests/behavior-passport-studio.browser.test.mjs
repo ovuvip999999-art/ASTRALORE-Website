@@ -25,13 +25,18 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   assert.match(await page.locator("#code-editor").inputValue(),/Direct edit saved to source/);
   await heading.click();await page.locator("#visual-context-menu").waitFor({state:"visible"});await page.locator("#visual-context-menu").click();assert.equal(await page.locator(".advanced-visual-controls").evaluate(el=>el.open),true);assert.equal(await page.locator("#visual-menu-root").isVisible(),true);await page.locator('[data-visual-menu-category="text"]').click();assert.equal(await page.locator('[data-visual-menu-panel="text"]').isVisible(),true);assert.equal(await page.locator("#visual-menu-root").isVisible(),false);await page.locator('[data-visual-menu-panel="text"] [data-visual-menu-back]').click();assert.equal(await page.locator("#visual-menu-root").isVisible(),true);await page.locator("#visual-context-menu").click();assert.equal(await page.locator(".advanced-visual-controls").evaluate(el=>el.open),false);// Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.\n  await preview.locator("main").click();
+  await page.locator("#visual-context-menu").click();
+  await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="section"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
   await preview.locator("section").last().click();
+  await page.locator('[data-visual-menu-panel="add"] [data-visual-menu-back]').click();
+  await page.locator('[data-visual-menu-category="layout"]').click();
   await page.locator("#visual-width").fill("100%");
   await page.locator("#apply-visual-layout").click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("width: 100%"),{timeout:5000});
-  await preview.locator("main").click();
+  await page.locator('[data-visual-menu-panel="layout"] [data-visual-menu-back]').click();
+  await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="image"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes('alt="New image"'),{timeout:5000});
 
