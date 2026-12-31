@@ -60,7 +60,7 @@ export function indentSelection(text, start, end, indent = "  ", outdent = false
 }
 
 
-const TOKEN_PATTERN = /(<!--[\\s\\S]*?-->|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|`(?:\\\\.|[^`\\\\])*`|<\\/?[A-Za-z][^>]*>|@[A-Za-z-]+|\\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|let|new|null|of|return|static|super|switch|this|throw|true|try|typeof|var|void|while|yield|interface|type|public|private|protected|implements|enum)\\b|\\b\\d+(?:\\.\\d+)?\\b)/g;
+const TOKEN_PATTERN = /(<!--[\\s\\S]*?-->|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|<\\/?[A-Za-z][^>]*>|@[A-Za-z-]+|\\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|let|new|null|of|return|static|super|switch|this|throw|true|try|typeof|var|void|while|yield|interface|type|public|private|protected|implements|enum)\\b|\\b\\d+(?:\\.\\d+)?\\b)/g;
 
 function escapeMarkup(value) {
   return String(value).replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
@@ -68,7 +68,7 @@ function escapeMarkup(value) {
 
 function tokenClass(token, language) {
   if (/^(?:<!--|\\/\\*|\\/\\/)/.test(token)) return "comment";
-  if (/^(?:"|'|`)/.test(token)) return "string";
+  if (/^(?:"|')/.test(token)) return "string";
   if (/^<\\/?[A-Za-z]/.test(token)) return "tag";
   if (/^@/.test(token)) return "keyword";
   if (/^\\d/.test(token)) return "number";
@@ -93,9 +93,9 @@ export function highlightCode(source, language = "Plain text") {
 }
 
 export function lineNumbers(source) {
-  return Array.from({ length: Math.max(1, String(source ?? "").split("\\n").length) }, (_, index) => index + 1).join("\\n");
+  return Array.from({ length: Math.max(1, String(source ?? "").split("\n").length) }, (_, index) => index + 1).join("\n");
 }
 
 export function matchingPair(key) {
-  return ({ "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" })[key] || "";
+  return ({ "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "\`": "\`" })[key] || "";
 }
