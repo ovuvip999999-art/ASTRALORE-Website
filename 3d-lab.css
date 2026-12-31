@@ -47,3 +47,7 @@
 .detail-note p{font-size:10px;line-height:1.7;color:#909baa;margin:7px 0 0}
 @media(max-width:1050px){.catalogue-tools{grid-template-columns:1fr}.subject-tabs{grid-row:2}.chapter-filter{grid-column:1}.lab-workspace{grid-template-columns:1fr}.catalogue-panel{position:static}.model-list{max-height:330px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.catalogue-tools{padding:12px}.subject-tab{flex:1;padding:11px 7px;font-size:8px}.model-list{grid-template-columns:1fr;max-height:300px}.model-detail{padding:18px}.lab-stats{gap:12px}.chapter-filter{flex-wrap:wrap}.chapter-filter #resultCount{width:100%;margin-left:0}}
+
+
+/* ASTRALORE signature monogram */
+.lab-brand .astra-monogram{width:24px;height:24px;vertical-align:middle;margin-right:8px;color:#d7c7a7;filter:drop-shadow(0 2px 7px rgba(215,199,167,.18))}
