@@ -8,7 +8,7 @@ on:
       - "behavior-passport-app.css"
       - "tests/behavior-passport-workspace.test.mjs"
       - "tests/behavior-passport-browser.test.mjs"
-      - "tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs"
+      - "tests/behavior-passport-local-audit.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
       - "behavior-passport-studio.html"
@@ -27,6 +27,11 @@ on:
       - "tests/behavior-passport-local-audit.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
+      - "behavior-passport-studio.html"
+      - "behavior-passport-studio.js"
+      - "behavior-passport-studio.css"
+      - "tests/behavior-passport-studio.test.mjs"
+      - "tests/behavior-passport-studio.browser.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -42,7 +47,7 @@ jobs:
       - name: Check Studio JavaScript syntax
         run: node --check behavior-passport-studio.js
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1
       - name: Install Chromium
@@ -50,4 +55,4 @@ jobs:
       - name: Run real browser workflow tests
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
-        run: node --test tests/behavior-passport-browser.test.mjs
+        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs
