@@ -7,7 +7,7 @@ import path from "node:path";
 import {fileURLToPath} from "node:url";
 const require=createRequire(import.meta.url),{chromium}=require(process.env.PLAYWRIGHT_MODULE_PATH||"playwright");
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),"..");
-const mime={".html":"text/html",".js":"text/javascript",".css":"text/css",".svg":"image/svg+xml"};
+const mime={".html":"text/html",".js":"text/javascript",".mjs":"text/javascript",".css":"text/css",".svg":"image/svg+xml"};
 test("Studio browser journey: create, edit, preview, reload and export",async()=>{
  const server=createServer(async(req,res)=>{try{const pathname=decodeURIComponent(new URL(req.url,"http://127.0.0.1").pathname),relative=pathname==="/"?"behavior-passport-studio.html":pathname.replace(/^\//,""),target=path.resolve(root,relative);if(target!==root&&!target.startsWith(root+path.sep)){res.writeHead(403);res.end();return}const body=await readFile(target);res.writeHead(200,{"content-type":mime[path.extname(target)]||"application/octet-stream","cache-control":"no-store"});res.end(body)}catch{res.writeHead(404);res.end("Not found")}});
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));const address=server.address(),browser=await chromium.launch({headless:true}),context=await browser.newContext({acceptDownloads:true}),page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));await page.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
