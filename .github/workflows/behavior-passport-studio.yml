@@ -7,6 +7,8 @@ on:
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
       - "website-studio-routing.mjs"
+      - "website-studio-editor.mjs"
+      - "website-studio-visual.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
   pull_request:
