@@ -299,3 +299,20 @@ button:disabled{cursor:not-allowed;opacity:.45}
 @media(max-width:760px){
  .visual-context-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:75vh}
 }
+
+/* Nested contextual editor: category list first, focused submenu second. */
+.visual-context-panel{width:min(360px,calc(100% - 20px));padding:10px}
+.visual-menu-heading{padding:8px 10px 12px;color:#9eada4;font-size:10px;font-weight:700;letter-spacing:.14em}
+.visual-menu-option{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:43px;padding:10px 12px;border:0;border-radius:7px;background:transparent;color:#e4eae6;text-align:left;font:inherit;font-size:12px;cursor:pointer}
+.visual-menu-option:hover,.visual-menu-option:focus-visible{outline:none;background:#252e29;color:#e5f0e9}
+.visual-menu-option span:last-child{color:#a9c7b7;font-size:20px}
+.visual-menu-subpanel{display:grid;gap:12px}
+.visual-menu-subpanel[hidden],.visual-menu-root[hidden]{display:none!important}
+.visual-menu-subpanel h3{margin:0;color:#e2e9e5;font-size:14px;font-weight:650}
+.visual-menu-back{justify-self:start;border:0;background:transparent;color:#b8d7c7;padding:5px 2px;font:inherit;font-size:11px;cursor:pointer}
+.visual-menu-subpanel .visual-controls{display:grid;grid-template-columns:1fr;gap:8px}
+.visual-menu-subpanel .setting-card{padding:9px;border:1px solid #303840;border-radius:7px;background:#1a2025}
+.visual-menu-subpanel .visual-extra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.visual-menu-subpanel .setting-actions{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding-top:10px;border-top:1px solid #303840}
+.visual-menu-subpanel .setting-actions span,.visual-menu-description{margin:0;color:#9da9a2;font-size:10px;line-height:1.5}
+@media(max-width:760px){.visual-context-panel{left:auto;right:12px;top:auto;bottom:12px;width:min(360px,calc(100vw - 24px));max-height:75vh}}
