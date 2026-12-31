@@ -50,7 +50,7 @@ test("Professional editor controls and keyboard workflows are mounted in the uni
 });
 
 test("Visual inspector accepts only constrained source selectors and safe style values",()=>{
-  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
+  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);\n  assert.equal(isSafeVisualSelector("#hero"),true);\n  assert.equal(isSafeVisualSelector("body > main.hero > button.primary"),true);\n  assert.equal(isSafeVisualSelector("body > main.hero > button:not(.primary)"),false);
   assert.equal(isSafeVisualSelector("body > *"),false);
   assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
@@ -58,12 +58,12 @@ test("Visual inspector accepts only constrained source selectors and safe style 
   assert.deepEqual(normalizeVisualStyles({margin:200,borderRadius:120,textAlign:"inherit",fontWeight:100}),{});
   assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"#000000",fontSize:20,padding:10,useBackground:false,usePadding:false}),{color:"#ffffff",fontSize:"20px"});
-  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
+  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world ",identity:{id:"cta",className:"primary",alt:"",name:"",type:"button",href:"/go"}}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world",identity:{id:"cta",className:"primary",alt:"",name:"",type:"button",href:"/go"}});
   assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
   for(const id of ["visual-selection","visual-context-menu","visual-width","visual-height","visual-display","visual-gap","visual-align","visual-justify","visual-border-width","visual-border-style","visual-border-color","visual-object-fit","visual-image-asset","visual-background-asset","apply-visual-layout","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
-  for(const token of ["visualSelectionSummary","normalizeVisualStyles","visual-context-menu","aria-expanded","function applyVisualStyle","selectedVisual=null","function applyDirectVisualPatch","function applyDirectTextPatch","function applyVisualLayout","function insertVisualElement","visualAssetOptions","visual-background-asset","querySelectorAll(\"[style]\")","visualMonitorScript"])assert.ok(js.includes(token));for(const token of ["send(\"select\"","marginTop:getComputedStyle(el).marginTop","e.data.kind===\"style\"","pointerdown","visual-edit","visual-text"])assert.ok(visualMonitorScript.includes(token));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","visual-context-menu","aria-expanded","function applyVisualStyle","selectedVisual=null","function applyDirectVisualPatch","function applyDirectTextPatch","function applyVisualLayout","function insertVisualElement","visualAssetOptions","visual-background-asset","querySelectorAll(\"[style]\")","visualMonitorScript","function resolveVisualSourceTarget","selected element to the source"])assert.ok(js.includes(token));for(const token of ["send(\"select\"","marginTop:getComputedStyle(el).marginTop","e.data.kind===\"style\"","pointerdown","visual-edit","visual-text"])assert.ok(visualMonitorScript.includes(token));
 });
 
 test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
