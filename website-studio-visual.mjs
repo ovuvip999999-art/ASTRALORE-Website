@@ -9,11 +9,16 @@ export function normalizeVisualStyles(input = {}) {
   const styles = {};
   if (input.useColor !== false && COLOR.test(String(input.color || ""))) styles.color = String(input.color);
   if (input.useBackground !== false && COLOR.test(String(input.backgroundColor || ""))) styles.backgroundColor = String(input.backgroundColor);
-  for (const key of ["fontSize", "padding"]) {
+  for (const key of ["fontSize", "padding", "margin", "borderRadius"]) {
     if (input[key] === "" || input[key] == null) continue;
     const number = Number(input[key]);
-    if (input["use" + key[0].toUpperCase() + key.slice(1)] !== false && Number.isFinite(number) && number >= 0 && number <= 160) styles[key] = number + "px";
+    const max = key === "borderRadius" ? 80 : 160;
+    if (input["use" + key[0].toUpperCase() + key.slice(1)] !== false && Number.isFinite(number) && number >= 0 && number <= max) {
+      styles[key] = number + "px";
+    }
   }
+  if (input.useTextAlign !== false && ["left", "center", "right", "justify"].includes(input.textAlign)) styles.textAlign = input.textAlign;
+  if (input.useFontWeight !== false && ["300", "400", "500", "600", "700", "800", "900"].includes(String(input.fontWeight))) styles.fontWeight = String(input.fontWeight);
   return styles;
 }
 
