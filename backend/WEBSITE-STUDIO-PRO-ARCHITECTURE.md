@@ -2,7 +2,7 @@
 
 ## Product objective
 
-Build a practical, extensible website-development studio that can create, edit, preview, validate, and export real websites. It must support multiple site categories and project types without pretending that unsupported runtimes already work.
+Build a practical, extensible website-development studio that can create, edit, preview, validate, and export real websites. All capabilities must be presented inside ONE unified Web Development workspace/page. Internal services are modular engineering layers, not separate user-facing product pages. It must support multiple site categories and project types without pretending that unsupported runtimes already work.
 
 ## Non-negotiable product constraints
 
@@ -22,6 +22,10 @@ Build a practical, extensible website-development studio that can create, edit, 
 - Documentation, knowledge bases, and blogs.
 - Portfolios, creative sites, and campaign pages.
 - Multi-page web applications.
+
+## Unified Web Development workspace (single user-facing destination)
+
+The user opens one Web Development workspace and stays there to create, structure, design, code, preview, validate, and deliver a website. Page management, visual editing, responsive controls, components/templates, assets, diagnostics, data tools, and export are integrated as contextual panels, tabs, inspectors, and workspace actions. Do not create separate standalone pages for these capabilities. The workspace should progressively reveal tools relevant to the selected project and current task while keeping the code editor and preview central.
 
 ## System architecture
 
@@ -96,6 +100,8 @@ Start with local JSON/CSV data and clearly labelled mock data. Optional external
 
 Provide faithful ZIP export, portable project metadata, import validation, collision resolution, backups/recovery, and clear runtime requirements. Export must not silently omit files or transform binary assets.
 
+All workflows below happen within the same unified Web Development workspace; they are not separate product pages.
+
 ## User workflows
 
 1. Create: choose blank, starter, or a supported project type.
@@ -164,4 +170,4 @@ Provide faithful ZIP export, portable project metadata, import validation, colli
 
 ## First engineering slice
 
-Implement and test the static multi-page route/path resolver as a small, isolated change. Then connect it to preview navigation and asset rewriting. Avoid introducing framework runtimes, cloud dependencies, or unrelated UI changes in this first slice.
+Implement and test the static multi-page route/path resolver as a small, isolated change. Then connect it to preview navigation and asset rewriting inside the existing unified Web Development workspace. Do not split page management into another page. Avoid introducing framework runtimes, cloud dependencies, or unrelated UI changes in this first slice.
