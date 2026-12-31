@@ -60,18 +60,18 @@ export function indentSelection(text, start, end, indent = "  ", outdent = false
 }
 
 
-const TOKEN_PATTERN = /(<!--[\\s\\S]*?-->|\\/\\*[\\s\\S]*?\\*\\/|\\/\\/[^\\n]*|"(?:\\\\.|[^"\\\\])*"|'(?:\\\\.|[^'\\\\])*'|<\\/?[A-Za-z][^>]*>|@[A-Za-z-]+|\\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|let|new|null|of|return|static|super|switch|this|throw|true|try|typeof|var|void|while|yield|interface|type|public|private|protected|implements|enum)\\b|\\b\\d+(?:\\.\\d+)?\\b)/g;
+const TOKEN_PATTERN = /(<!--[\s\S]*?-->|\/\*[\s\S]*?\*\/|\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|<\/?[A-Za-z][^>]*>|@[A-Za-z-]+|\b(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|false|finally|for|from|function|if|import|in|instanceof|let|new|null|of|return|static|super|switch|this|throw|true|try|typeof|var|void|while|yield|interface|type|public|private|protected|implements|enum)\b|\b\d+(?:\.\d+)?\b)/g;
 
 function escapeMarkup(value) {
   return String(value).replace(/[&<>"]/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
 }
 
 function tokenClass(token, language) {
-  if (/^(?:<!--|\\/\\*|\\/\\/)/.test(token)) return "comment";
+  if (/^(?:<!--|\/\*|\/\/)/.test(token)) return "comment";
   if (/^(?:"|')/.test(token)) return "string";
-  if (/^<\\/?[A-Za-z]/.test(token)) return "tag";
+  if (/^<\/?[A-Za-z]/.test(token)) return "tag";
   if (/^@/.test(token)) return "keyword";
-  if (/^\\d/.test(token)) return "number";
+  if (/^\d/.test(token)) return "number";
   if (/^(?:true|false|null)$/.test(token)) return "literal";
   if (/^(?:async|await|break|case|catch|class|const|continue|debugger|default|delete|do|else|export|extends|finally|for|from|function|if|import|in|instanceof|let|new|of|return|static|super|switch|this|throw|try|typeof|var|void|while|yield|interface|type|public|private|protected|implements|enum)$/.test(token)) return "keyword";
   return language === "CSS" && /^[-a-z]+$/i.test(token) ? "property" : "";
