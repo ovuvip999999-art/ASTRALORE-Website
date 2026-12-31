@@ -148,7 +148,7 @@ function formatCss(source, indentText = "  ") {
     if (parens === 0 && ch === "{") { emit(" {"); depth++; }
     else if (parens === 0 && ch === ";") emit(";");
     else if (parens === 0 && ch === "}") {
-      emit(buffer.trim().endsWith(";") ? "" : "");
+      emit(";");
       depth = Math.max(0, depth - 1);
       output.push(indentText.repeat(depth) + "}");
     } else if (ch === "\n" || ch === "\r" || ch === "\t") buffer += " ";
@@ -159,7 +159,7 @@ function formatCss(source, indentText = "  ") {
 }
 
 function formatHtml(source, indentText = "  ") {
-  const input = String(source).replace(/>\\s*</g, ">\\n<");
+  const input = String(source).replace(/>(?=<)/g, ">\\n");
   const lines = input.split(/\\r?\\n/), output = [];
   const voidTags = new Set(["area","base","br","col","embed","hr","img","input","link","meta","param","source","track","wbr"]);
   let depth = 0, preserve = 0;
