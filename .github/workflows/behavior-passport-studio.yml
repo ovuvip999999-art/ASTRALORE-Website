@@ -14,6 +14,7 @@ on:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
+      - "website-studio-routing.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
 jobs:
