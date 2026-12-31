@@ -283,3 +283,19 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .visual-tool-section{display:grid;gap:9px;padding:12px 0;border-top:1px solid var(--line,#29313a)}.visual-tool-section>strong{font-size:10px;letter-spacing:.12em;color:var(--muted,#9aa4b2)}.visual-insert-tools{display:flex;flex-wrap:wrap;gap:7px}.visual-insert-tools .button{min-height:32px;padding:6px 11px;font-size:11px}.visual-extra-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}.visual-extra-grid label{display:grid;gap:5px;min-width:0;font-size:11px;color:var(--muted,#aab3bf)}.visual-extra-grid input,.visual-extra-grid select{width:100%;min-width:0;min-height:34px;padding:6px 8px;border:1px solid var(--line,#303943);border-radius:7px;background:var(--surface,#141a21);color:inherit}.visual-asset-picker{grid-column:span 2}@media(max-width:680px){.visual-extra-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .visual-inspector-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}.visual-selection-meta{display:grid;gap:4px;min-width:0}.visual-context-menu{width:36px;height:34px;flex:0 0 auto;font-size:22px;line-height:1;letter-spacing:1px;border-radius:9px}.visual-context-menu[hidden]{display:none}.visual-context-menu:not([hidden]){display:inline-grid;place-items:center}.visual-context-menu:hover{border-color:var(--accent,#b7d8c6);background:rgba(183,216,198,.1)}
+
+
+/* Contextual editing popover: every selected-element control lives under its 3-dot trigger. */
+.visual-inspector{position:relative}
+.visual-context-panel{position:absolute;z-index:30;right:10px;top:52px;width:min( min(680px, calc(100vw - 36px)), calc(100% - 20px));max-height:min(72vh,720px);overflow:auto;padding:14px;border:1px solid #46514b;border-radius:11px;background:#151a1f;box-shadow:0 18px 48px #000b}
+.visual-context-panel:not([open]){display:none}
+.visual-context-panel[open]{display:block}
+.visual-context-panel .visual-controls{margin-top:0}
+.visual-context-panel .visual-tool-section:first-of-type{margin-top:8px}
+.visual-context-panel .setting-actions{margin-top:8px}
+.visual-context-panel .visual-tool-section>strong{color:#c5d7cc}
+.visual-context-panel .setting-card{background:#1a2025}
+.visual-context-panel .setting-card-title{color:#e2e9e5}
+@media(max-width:760px){
+ .visual-context-panel{position:fixed;left:12px;right:12px;top:auto;bottom:12px;width:auto;max-height:75vh}
+}
