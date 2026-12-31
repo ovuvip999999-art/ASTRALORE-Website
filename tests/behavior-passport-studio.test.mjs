@@ -53,12 +53,14 @@ test("Visual inspector accepts only constrained source selectors and safe style 
   assert.equal(isSafeVisualSelector("body > *"),false);
   assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
+  assert.deepEqual(normalizeVisualStyles({margin:12,borderRadius:24,textAlign:"center",fontWeight:700}),{margin:"12px",borderRadius:"24px",textAlign:"center",fontWeight:"700"});
+  assert.deepEqual(normalizeVisualStyles({margin:200,borderRadius:120,textAlign:"inherit",fontWeight:100}),{});
   assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"#000000",fontSize:20,padding:10,useBackground:false,usePadding:false}),{color:"#ffffff",fontSize:"20px"});
   assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
   assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
-  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
-  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","e.data.kind!=='style'"])assert.ok(js.includes(token));
+  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","marginTop:getComputedStyle(el).marginTop","e.data.kind!=='style'"])assert.ok(js.includes(token));
 });
