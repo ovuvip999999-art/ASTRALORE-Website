@@ -242,3 +242,5 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .advanced-visual-controls[open]>summary:after{content:"−"}
 .advanced-visual-controls .visual-controls{margin-top:10px}
 @media(max-width:760px){.visual-edit-hint{font-size:10px}.visual-edit-toggle{min-height:34px}}
+
+.visual-edit-toggle.active{box-shadow:0 0 0 2px rgba(184,215,199,.12),0 5px 18px rgba(0,0,0,.24)}
