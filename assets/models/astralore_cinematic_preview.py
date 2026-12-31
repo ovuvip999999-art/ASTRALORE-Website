@@ -102,7 +102,10 @@ def setup_render():
     scene.render.resolution_y = RES_Y
     scene.render.resolution_percentage = 100
 
-    # Output format: H.264 MP4
+    # Blender 5.0+ filters file_format choices by media_type.
+    # Select VIDEO before requesting FFMPEG; older Blender versions skip this property.
+    if hasattr(scene.render.image_settings, "media_type"):
+        scene.render.image_settings.media_type = 'VIDEO'
     scene.render.image_settings.file_format = 'FFMPEG'
     scene.render.ffmpeg.format = 'MPEG4'
     scene.render.ffmpeg.codec = 'H264'
@@ -756,10 +759,32 @@ def main():
     bpy.ops.wm.save_as_mainfile(filepath=BLEND_PATH)
     log(f"Saved Blender project: {BLEND_PATH}")
 
-    # Render full 18-second MP4 animation
-    log("Starting H.264 MP4 render (432 frames @ 1920x1080, 24 FPS)...")
-    bpy.ops.render.render(animation=True)
-    log(f"Render complete! Video saved to: {MP4_PATH}")
+    # SAFE DEFAULT: render three low-resolution still previews first.
+    # Change FULL_RENDER to True only after inspecting the preview images.
+    FULL_RENDER = False
+    if FULL_RENDER:
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = 'VIDEO'
+        scene.render.image_settings.file_format = 'FFMPEG'
+        scene.render.ffmpeg.format = 'MPEG4'
+        scene.render.ffmpeg.codec = 'H264'
+        scene.render.filepath = MP4_PATH
+        scene.render.resolution_percentage = 100
+        log("Starting full H.264 MP4 render (432 frames @ 1920x1080, 24 FPS)...")
+        bpy.ops.render.render(animation=True)
+        log(f"Render complete! Video saved to: {MP4_PATH}")
+    else:
+        if hasattr(scene.render.image_settings, "media_type"):
+            scene.render.image_settings.media_type = 'IMAGE'
+        scene.render.image_settings.file_format = 'PNG'
+        scene.render.image_settings.color_mode = 'RGBA'
+        scene.render.resolution_percentage = 50
+        for frame in (72, 216, 360):
+            scene.frame_set(frame)
+            scene.render.filepath = os.path.join(OUTPUT_DIR, f"preview-frame-{frame:03d}.png")
+            log(f"Rendering safe preview frame {frame}/432 at 50% resolution...")
+            bpy.ops.render.render(write_still=True)
+        log(f"Preview complete. Inspect the three PNG images in: {OUTPUT_DIR}")
 
 
 if __name__ == "__main__":
