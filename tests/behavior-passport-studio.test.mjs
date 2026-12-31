@@ -145,3 +145,14 @@ test("Direct canvas editing supports eight resize handles, keyboard nudging and 
   assert.match(js,/target.after\(clone\)/);
   assert.match(js,/key==="translate"/);
 });
+
+
+test("Visual editing options are consolidated inside the selected-element three-dot menu",()=>{
+  assert.ok(html.includes('id="visual-context-menu"'));
+  assert.ok(html.includes('class="advanced-visual-controls visual-context-panel"'));
+  assert.doesNotMatch(html,/<summary>Advanced style controls<\/summary>/);
+  assert.match(js,/visual-context-panel/);
+  assert.match(js,/e\.key===\"Escape\"/);
+  assert.match(css,/\.visual-context-panel\[open\]/);
+  assert.match(css,/\.visual-inspector\{position:relative\}/);
+});
