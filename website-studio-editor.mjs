@@ -172,7 +172,7 @@ function formatHtml(source, indentText = "  ") {
     if (!preserve && firstClosing) depth = Math.max(0, depth - 1);
     output.push((preserve ? "" : indentText.repeat(depth)) + line);
     if (preserve) {
-      if (tags.some(match => /^<\\/(?:pre|textarea|script|style)\\b/i.test(match[0]))) preserve = 0;
+      if (tags.some(match => /^<\\/(?:pre|textarea|script|style)\\b/i.test(match[0]))) { preserve = 0; if (firstClosing) depth = Math.max(0, depth - 1); }
       continue;
     }
     for (const match of tags) {
