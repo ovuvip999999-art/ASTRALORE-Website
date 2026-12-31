@@ -2,6 +2,26 @@
   const videos = [...document.querySelectorAll("video[data-studio-video]")];
   if (!videos.length) return;
 
+  const menuToggle = document.querySelector(".menu-toggle");
+  const navigation = document.querySelector("#primary-navigation");
+  if (menuToggle && navigation) {
+    const closeMenu = () => {
+      menuToggle.setAttribute("aria-expanded", "false");
+      menuToggle.setAttribute("aria-label", "Open navigation menu");
+      navigation.classList.remove("is-open");
+    };
+    menuToggle.addEventListener("click", () => {
+      const isOpen = menuToggle.getAttribute("aria-expanded") === "true";
+      menuToggle.setAttribute("aria-expanded", String(!isOpen));
+      menuToggle.setAttribute("aria-label", isOpen ? "Open navigation menu" : "Close navigation menu");
+      navigation.classList.toggle("is-open", !isOpen);
+    });
+    navigation.querySelectorAll("a").forEach(link => link.addEventListener("click", closeMenu));
+    document.addEventListener("keydown", event => {
+      if (event.key === "Escape") closeMenu();
+    });
+  }
+
   const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const play = video => {
     if (reducedMotion || document.hidden) return;
