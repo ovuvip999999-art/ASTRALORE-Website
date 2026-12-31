@@ -57,6 +57,16 @@ def link_to_collection(obj, col):
     col.objects.link(obj)
 
 
+
+def create_mesh_object(operator, **kwargs):
+    """Create a mesh object without relying on Blender's active-object context."""
+    before = set(bpy.data.objects.keys())
+    operator(**kwargs)
+    created = [obj for obj in bpy.data.objects if obj.name not in before]
+    if not created:
+        raise RuntimeError("Mesh operator did not create an object.")
+    return created[-1]
+
 def set_smooth(obj):
     if obj.type == 'MESH' and obj.data:
         for poly in obj.data.polygons:
@@ -447,32 +457,28 @@ def build_scene_1_planet(col):
     planet_center = Vector((0.0, 0.0, 0.0))
 
     # Core Planet
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=9.5, location=planet_center)
-    planet = bpy.context.view_layer.objects.active
+    planet = create_mesh_object(bpy.ops.mesh.primitive_uv_sphere_add, segments=64, ring_count=32, radius=9.5, location=planet_center)
     planet.name = "Astralore_Planet"
     set_smooth(planet)
     planet.data.materials.append(make_planet_material())
     link_to_collection(planet, col)
 
     # Cloud Layer
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=64, ring_count=32, radius=9.72, location=planet_center)
-    clouds = bpy.context.view_layer.objects.active
+    clouds = create_mesh_object(bpy.ops.mesh.primitive_uv_sphere_add, segments=64, ring_count=32, radius=9.72, location=planet_center)
     clouds.name = "Planet_Clouds"
     set_smooth(clouds)
     clouds.data.materials.append(make_cloud_material())
     link_to_collection(clouds, col)
 
     # Atmosphere Halo Shell
-    bpy.ops.mesh.primitive_uv_sphere_add(segments=48, ring_count=24, radius=10.35, location=planet_center)
-    atmo = bpy.context.view_layer.objects.active
+    atmo = create_mesh_object(bpy.ops.mesh.primitive_uv_sphere_add, segments=48, ring_count=24, radius=10.35, location=planet_center)
     atmo.name = "Planet_Atmosphere"
     set_smooth(atmo)
     atmo.data.materials.append(make_atmosphere_material())
     link_to_collection(atmo, col)
 
     # Subtle Planetary Rings
-    bpy.ops.mesh.primitive_circle_add(vertices=96, radius=1.0, fill_type='NOTHING', location=planet_center)
-    ring_obj = bpy.context.view_layer.objects.active
+    ring_obj = create_mesh_object(bpy.ops.mesh.primitive_circle_add, vertices=96, radius=1.0, fill_type='NOTHING', location=planet_center)
     bm = bmesh.new()
     segments = 96
     inner_r, outer_r = 12.2, 20.5
@@ -550,15 +556,12 @@ def build_scene_2_gateway(col):
     ]
 
     for idx, (radius, thickness, mat, y_offset, rot_deg) in enumerate(ring_specs):
-        bpy.ops.mesh.primitive_torus_add(
-            major_radius=radius,
+        ring = create_mesh_object(bpy.ops.mesh.primitive_torus_add, major_radius=radius,
             minor_radius=thickness,
             major_segments=64,
             minor_segments=12,
             location=(gw_center.x, gw_center.y + y_offset * 0.25, gw_center.z),
-            rotation=(math.radians(90), 0.0, 0.0)
-        )
-        ring = bpy.context.view_layer.objects.active
+            rotation=(math.radians(90), 0.0, 0.0))
         ring.name = f"Gateway_Ring_{idx + 1}"
         set_smooth(ring)
         ring.data.materials.append(mat)
@@ -611,29 +614,22 @@ def build_scene_3_city_and_title(col):
     mat_sub = make_emissive_material("Mat_Subtitle_Cyan", (0.35, 0.82, 1.0), 9.0)
 
     # Reflective City Ground Plane
-    bpy.ops.mesh.primitive_plane_add(size=180.0, location=city_center)
-    ground = bpy.context.view_layer.objects.active
+    ground = create_mesh_object(bpy.ops.mesh.primitive_plane_add, size=180.0, location=city_center)
     ground.name = "City_Ground"
     ground.data.materials.append(mat_ground)
     link_to_collection(ground, col)
 
     # Central Futuristic Tower (Spire)
     tower_h = 34.0
-    bpy.ops.mesh.primitive_cone_add(
-        vertices=8, radius1=4.2, radius2=0.55, depth=tower_h,
-        location=(city_center.x, city_center.y, city_center.z + tower_h * 0.5)
-    )
-    tower = bpy.context.view_layer.objects.active
+    tower = create_mesh_object(bpy.ops.mesh.primitive_cone_add, vertices=8, radius1=4.2, radius2=0.55, depth=tower_h,
+        location=(city_center.x, city_center.y, city_center.z + tower_h * 0.5))
     tower.name = "Central_Tower"
     tower.data.materials.append(mat_building)
     link_to_collection(tower, col)
 
     # Glowing Beacon Crown on Central Tower
-    bpy.ops.mesh.primitive_uv_sphere_add(
-        segments=24, ring_count=12, radius=1.1,
-        location=(city_center.x, city_center.y, city_center.z + tower_h + 0.6)
-    )
-    crown = bpy.context.view_layer.objects.active
+    crown = create_mesh_object(bpy.ops.mesh.primitive_uv_sphere_add, segments=24, ring_count=12, radius=1.1,
+        location=(city_center.x, city_center.y, city_center.z + tower_h + 0.6))
     crown.name = "Central_Tower_Beacon"
     set_smooth(crown)
     crown.data.materials.append(mat_accent)
