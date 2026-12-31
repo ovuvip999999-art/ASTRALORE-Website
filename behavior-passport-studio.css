@@ -12,3 +12,10 @@
 #code-editor::selection{background:rgba(126,164,210,.32);color:transparent}
 .tok-comment{color:#71849a;font-style:italic}.tok-string{color:#b7d69b}.tok-tag{color:#83b8df}.tok-keyword{color:#c5a7e8}.tok-number{color:#e6bd83}.tok-literal{color:#e5a3a3}
 @media(max-width:680px){.code-line-gutter{width:36px}.code-highlight{padding-left:49px}#code-editor{padding-left:49px}}
+
+.autocomplete-menu{position:absolute;z-index:5;top:38px;left:58px;width:min(280px,calc(100% - 70px));max-height:220px;overflow:auto;border:1px solid #435367;border-radius:7px;background:#182331;box-shadow:0 12px 28px #0008;padding:4px}
+.autocomplete-menu[hidden]{display:none}
+.completion-item{display:flex;align-items:center;justify-content:space-between;width:100%;gap:12px;padding:6px 8px;border:0;border-radius:4px;background:transparent;color:#e4edf7;text-align:left;font:12px ui-monospace,monospace}
+.completion-item small{color:#92a5ba;font:10px ui-sans-serif,sans-serif}
+.completion-item.active,.completion-item:hover{background:#2b3b4e}
+@media(max-width:680px){.autocomplete-menu{left:49px;width:calc(100% - 58px)}}
