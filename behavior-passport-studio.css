@@ -340,3 +340,46 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .code-highlight{display:none!important}
 #code-editor{z-index:3!important;background:#111821!important;color:#dce7f3!important;-webkit-text-fill-color:#dce7f3!important;caret-color:#f1f6fc!important}
 .code-line-gutter{z-index:4!important}
+
+
+/* Layers live in the Explorer sidebar so the canvas keeps its full height. */
+.explorer .layer-panel{
+  flex:0 0 auto;
+  min-height:150px;
+  max-height:clamp(170px,28vh,270px);
+  margin:0 8px 9px;
+  border:1px solid #2b333b;
+  border-radius:8px;
+  overflow:hidden;
+}
+.explorer .layer-panel-heading{
+  min-height:36px;
+  padding:8px 9px;
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  border-bottom:1px solid #2b333b;
+  font-size:9px;
+  letter-spacing:.1em;
+}
+.explorer .layer-panel-heading span{
+  font-size:9px;
+  letter-spacing:0;
+  color:#87939d;
+  text-align:right;
+}
+.explorer .layers-list{
+  max-height:none;
+  min-height:0;
+  overflow:auto;
+  padding:5px;
+}
+.explorer .layer-row{min-width:0;gap:3px}
+.explorer .layer-name{min-width:0;overflow:hidden}
+.explorer .layer-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.explorer .layer-kind{flex:0 0 auto}
+@media(max-width:760px){
+  .explorer .layer-panel{min-height:130px;max-height:220px;margin-top:8px}
+  .explorer .file-tree{min-height:130px}
+}
