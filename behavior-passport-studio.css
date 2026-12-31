@@ -44,3 +44,4 @@
 .layer-row.drop-before{box-shadow:inset 0 2px 0 #9bbbdc}
 .layer-row.drop-after{box-shadow:inset 0 -2px 0 #9bbbdc}
 .layer-row[draggable="false"]{opacity:.82}
+\n.layer-row{transition:background-color .14s ease,opacity .14s ease,box-shadow .14s ease;will-change:box-shadow}\n.layer-row.drop-inside{background:rgba(132,174,214,.14);box-shadow:inset 0 0 0 1px #9bbbdc, inset 0 0 0 3px rgba(155,187,220,.10)}\n.layer-row.drop-before,.layer-row.drop-after{box-shadow:inset 0 2px 0 #a8c8e8}\n.layer-row.drop-after{box-shadow:inset 0 -2px 0 #a8c8e8}\n.layer-row.is-dragging{opacity:.35;transform:scale(.99)}\n.layer-name:focus-visible,.layer-disclosure:focus-visible,.layer-action:focus-visible{outline:1px solid #a8c8e8;outline-offset:1px}\n@media(prefers-reduced-motion:reduce){.layer-row{transition:none}}\n
