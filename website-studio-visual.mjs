@@ -10,6 +10,7 @@ export function normalizeVisualStyles(input = {}) {
   if (COLOR.test(String(input.color || ""))) styles.color = String(input.color);
   if (COLOR.test(String(input.backgroundColor || ""))) styles.backgroundColor = String(input.backgroundColor);
   for (const key of ["fontSize", "padding"]) {
+    if (input[key] === "" || input[key] == null) continue;
     const number = Number(input[key]);
     if (Number.isFinite(number) && number >= 0 && number <= 160) styles[key] = number + "px";
   }
