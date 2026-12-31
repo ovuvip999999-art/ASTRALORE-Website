@@ -29,6 +29,12 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
   await preview.locator("#hello-button").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
   await page.locator('[data-visual-menu-category="text"]').click();await page.locator("#visual-color").fill("#ff0000");await page.locator("#use-visual-font-size").uncheck();await page.locator("#apply-visual-style").click();await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("color: rgb(255, 0, 0)"),{timeout:5000});await page.waitForFunction(()=>document.querySelector("#preview-frame")?.srcdoc.includes("color: rgb(255, 0, 0)"),{timeout:5000});await preview.locator("#hello-button").waitFor();assert.equal(await preview.locator("#hello-button").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");assert.notEqual(await preview.locator("h1").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");
+  // Background color can be explicitly cleared, then changed to re-enable it.
+  await page.locator('[data-visual-menu-panel="text"] [data-visual-menu-back]').click();await page.locator('[data-visual-menu-category="background"]').click();
+  await page.locator("#use-visual-background").uncheck();await page.locator("#apply-visual-background-only").click();
+  await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return !doc.querySelector("#hello-button")?.style.backgroundColor},{timeout:5000});
+  await page.locator("#visual-background").fill("#00ff00");assert.equal(await page.locator("#use-visual-background").isChecked(),true,"Choosing a background color should re-enable the background property");await page.locator("#apply-visual-background-only").click();
+  await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return doc.querySelector("#hello-button")?.style.backgroundColor==="rgb(0, 255, 0)"},{timeout:5000});
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
   await preview.locator("main").click();
