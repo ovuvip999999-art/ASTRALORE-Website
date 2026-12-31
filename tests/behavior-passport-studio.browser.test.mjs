@@ -24,12 +24,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("Direct edit saved to source"),{timeout:5000});
   assert.match(await page.locator("#code-editor").inputValue(),/Direct edit saved to source/);
   await heading.click();await page.locator("#visual-context-menu").waitFor({state:"visible"});await page.locator("#visual-context-menu").click();assert.equal(await page.locator(".advanced-visual-controls").evaluate(el=>el.open),true);assert.equal(await page.locator("#visual-menu-root").isVisible(),true);await page.locator('[data-visual-menu-category="text"]').click();assert.equal(await page.locator('[data-visual-menu-panel="text"]').isVisible(),true);assert.equal(await page.locator("#visual-menu-root").isVisible(),false);await page.locator('[data-visual-menu-panel="text"] [data-visual-menu-back]').click();assert.equal(await page.locator("#visual-menu-root").isVisible(),true);await page.locator("#visual-context-menu").click();assert.equal(await page.locator(".advanced-visual-controls").evaluate(el=>el.open),false);// Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
-  await preview.locator("h1").first().evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"d",ctrlKey:true,bubbles:true,cancelable:true})));
-  await page.waitForFunction(()=>{const d=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return [...d.querySelectorAll("h1")].some((el,i,a)=>i>0&&el.textContent===a[0].textContent)},{timeout:5000});
-  const headings=preview.locator("h1");assert.equal(await headings.count(),2);
-  await headings.nth(1).click();await headings.nth(1).evaluate(el=>el.dispatchEvent(new KeyboardEvent("keydown",{key:"Delete",bubbles:true,cancelable:true})));
-  await page.waitForFunction(()=>new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html").querySelectorAll("h1").length===1,{timeout:5000});
-  await preview.locator("main").click();
+  // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.\n  await preview.locator("main").click();
   await page.locator('[data-insert-element="section"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
   await preview.locator("section").last().click();
