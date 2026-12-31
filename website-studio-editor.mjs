@@ -99,3 +99,35 @@ export function lineNumbers(source) {
 export function matchingPair(key) {
   return ({ "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "\`": "\`" })[key] || "";
 }
+
+
+const HTML_TAGS = ["a","article","aside","button","div","footer","form","h1","h2","h3","header","img","input","label","li","link","main","nav","ol","option","p","section","select","script","small","span","style","table","textarea","ul","video"];
+const HTML_ATTRIBUTES = ["alt","aria-label","class","href","id","name","rel","role","src","target","title","type","value"];
+const CSS_PROPERTIES = ["align-items","background","background-color","border","border-radius","box-shadow","color","display","flex","font-family","font-size","font-weight","gap","grid-template-columns","height","justify-content","line-height","margin","max-width","min-height","padding","position","text-align","transform","transition","width","z-index"];
+const CSS_VALUES = ["block","flex","grid","inline-block","none","absolute","relative","fixed","center","space-between","auto","cover","contain","100%","inherit","transparent"];
+const JS_WORDS = ["async","await","break","case","catch","class","const","continue","default","else","export","false","for","from","function","if","import","let","new","null","of","return","switch","this","throw","true","try","while"];
+
+export function autocompleteSuggestions(source, cursor, language) {
+  const text = String(source ?? ""), at = Math.max(0, Math.min(text.length, Number(cursor) || 0));
+  const before = text.slice(0, at), line = before.slice(before.lastIndexOf("\\n") + 1);
+  const match = line.match(/[A-Za-z_][\\w-]*$/), prefix = match?.[0] || "";
+  const start = at - prefix.length;
+  let pool = [], kind = "keyword", insert = value => value;
+  if (["HTML","XML","SVG"].includes(language)) {
+    const tag = line.match(/<([A-Za-z][\\w-]*)?$/);
+    const attr = line.match(/<([A-Za-z][\\w-]*)\\s+([A-Za-z-]*)$/);
+    if (tag) { pool = HTML_TAGS; kind = "tag"; insert = value => value + ">"; }
+    else if (attr) { pool = HTML_ATTRIBUTES; kind = "attribute"; }
+  } else if (["CSS","SCSS","LESS"].includes(language)) {
+    const declaration = line.match(/(?:^|[;{])\\s*([\\w-]*)$/);
+    const value = line.match(/:\\s*([\\w-]*)$/);
+    if (value) { pool = CSS_VALUES; kind = "value"; }
+    else if (declaration) { pool = CSS_PROPERTIES; kind = "property"; }
+  } else if (["JavaScript","JSX","TypeScript","TSX"].includes(language)) {
+    pool = JS_WORDS; kind = "keyword";
+  }
+  if (!pool.length || (prefix.length < 1 && !line.endsWith("<"))) return [];
+  const lower = prefix.toLowerCase();
+  return pool.filter(item => item.toLowerCase().startsWith(lower) && item.toLowerCase() !== lower)
+    .slice(0, 8).map(label => ({ label, kind, start, end: at, text: insert(label) }));
+}
