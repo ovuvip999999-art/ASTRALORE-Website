@@ -33,14 +33,14 @@ test("Editor identifies common web languages and reports cursor coordinates",()=
   assert.equal(languageForPath("src/App.tsx"),"TSX");
   assert.equal(languageForPath("styles.css"),"CSS");
   assert.equal(languageForPath("README"),"Plain text");
-  assert.deepEqual(lineColumn("one\\ntwo",5),{line:2,column:2});
+  assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
 });
 test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
   assert.deepEqual(findNextMatch("Alpha beta alpha","alpha",6),{start:11,end:16});
   assert.deepEqual(replaceAllText("a+b A+B","a+b","x"),{value:"x x",count:2});
-  const indented=indentSelection("one\\ntwo",0,7);
-  assert.equal(indented.value,"  one\\n  two");
-  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\\ntwo");
+  const indented=indentSelection("one\ntwo",0,7);
+  assert.equal(indented.value,"  one\n  two");
+  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\ntwo");
 });
 test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
   for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
