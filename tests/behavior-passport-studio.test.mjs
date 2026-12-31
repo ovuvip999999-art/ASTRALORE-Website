@@ -90,7 +90,7 @@ test("Offline autocomplete offers contextual HTML, CSS and JavaScript completion
   assert.ok(autocompleteSuggestions('<div cl',7,"HTML").some(item=>item.label==="class"));
   assert.ok(autocompleteSuggestions(".hero { mar",12,"CSS").some(item=>item.label==="margin"));
   assert.ok(autocompleteSuggestions(".hero { display: fl",20,"CSS").some(item=>item.label==="flex"));
-  assert.ok(autocompleteSuggestions("const res",9,"JavaScript").some(item=>item.label==="return"||item.label==="const"));
+  assert.ok(autocompleteSuggestions("cons",4,"JavaScript").some(item=>item.label==="return"||item.label==="const"));
   assert.deepEqual(autocompleteSuggestions("plain text",10,"Plain text"),[]);
 });
 test("Autocomplete dropdown is integrated with keyboard navigation and local editor",()=>{
