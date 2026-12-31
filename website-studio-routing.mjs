@@ -5,8 +5,20 @@
 export function resolveProjectReference(reference, fromPath = "index.html") {
   if (typeof reference !== "string" || !reference.trim()) return null;
   const value = reference.trim();
-  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|data:|blob:|mailto:|tel:|javascript:)/i.test(value)) return null;
+  if (/^(?:[a-z][a-z0-9+.-]*:|\/\/|data:|blob:|mailto:|tel:|javascript:)/i.test(value) || value.startsWith("#")) return null;
   try {
+    const rawPath = value.split(/[?#]/, 1)[0];
+    if (!rawPath.startsWith("/")) {
+      const baseParts = String(fromPath || "index.html").split("/").slice(0, -1);
+      for (const rawSegment of rawPath.split("/")) {
+        const segment = decodeURIComponent(rawSegment);
+        if (!segment || segment === ".") continue;
+        if (segment === "..") {
+          if (!baseParts.length) return null;
+          baseParts.pop();
+        } else baseParts.push(segment);
+      }
+    }
     const encodedBase = String(fromPath || "index.html").split("/").map(encodeURIComponent).join("/");
     const base = new URL("https://studio-preview.invalid/" + encodedBase);
     const target = new URL(value, base);
