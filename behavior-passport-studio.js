@@ -72,7 +72,7 @@ const target=typeof requestedRoute==="string"&&requestedRoute?requestedRoute:cur
 const page=resolvePageEntry(project.files,target,initial.path);
 const entry=page.entry||initial,route=entry.path,search=page.search||"",hash=page.hash||"";
 currentPreviewPath=route;
-renderPageSelect();
+renderPageSelect();renderLayers();
 const doc=new DOMParser().parseFromString(entry.content,"text/html"),diagnostics=[];
 for(const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]){
 const raw=link.getAttribute("href");
