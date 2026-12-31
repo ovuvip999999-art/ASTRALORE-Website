@@ -136,7 +136,7 @@ export function autocompleteSuggestions(source, cursor, language) {
 function formatCss(source, indentText = "  ") {
   const input = String(source), output = [];
   let buffer = "", depth = 0, quote = "", comment = false, escaped = false, parens = 0;
-  const emit = suffix => { const value = buffer.trim().replace(/^([\\w-]+)\\s*:\\s*/, "$1: "); if (value) output.push(indentText.repeat(depth) + value + suffix); buffer = ""; };
+  const emit = suffix => { const value = buffer.trim().replace(/^([\w-]+)\s*:\s*/, "$1: "); if (value) output.push(indentText.repeat(depth) + value + suffix); buffer = ""; };
   for (let i = 0; i < input.length; i++) {
     const ch = input[i], next = input[i + 1];
     if (comment) { buffer += ch; if (ch === "*" && next === "/") { buffer += next; i++; comment = false; } continue; }
