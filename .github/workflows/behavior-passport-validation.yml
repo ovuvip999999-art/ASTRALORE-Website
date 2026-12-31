@@ -1,7 +1,7 @@
 name: Behavior Passport workspace validation
 on:
   push:
-    branches: [feature/behavior-passport-core-mvp, feature/behavior-passport-private-local-audit]
+    branches: [feature/behavior-passport-core-mvp, feature/behavior-passport-private-local-audit, feature/behavior-passport-studio-foundation]
     paths:
       - "workspace.html"
       - "behavior-passport-app.js"
@@ -11,6 +11,11 @@ on:
       - "tests/behavior-passport-local-audit.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
+      - "behavior-passport-studio.html"
+      - "behavior-passport-studio.js"
+      - "behavior-passport-studio.css"
+      - "tests/behavior-passport-studio.test.mjs"
+      - "tests/behavior-passport-studio.browser.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -22,6 +27,11 @@ on:
       - "tests/behavior-passport-local-audit.test.mjs"
       - "behavior-passport-local-audit.mjs"
       - "behavior-passport-github.js"
+      - "behavior-passport-studio.html"
+      - "behavior-passport-studio.js"
+      - "behavior-passport-studio.css"
+      - "tests/behavior-passport-studio.test.mjs"
+      - "tests/behavior-passport-studio.browser.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -34,8 +44,10 @@ jobs:
           node-version: 22
       - name: Check browser JavaScript syntax
         run: node --check behavior-passport-app.js
+      - name: Check Studio JavaScript syntax
+        run: node --check behavior-passport-studio.js
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1
       - name: Install Chromium
@@ -43,4 +55,4 @@ jobs:
       - name: Run real browser workflow tests
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
-        run: node --test tests/behavior-passport-browser.test.mjs
+        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs

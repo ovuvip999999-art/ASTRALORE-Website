@@ -1,0 +1,29 @@
+name: Behavior Passport Studio validation
+on:
+  push:
+    branches: [feature/behavior-passport-studio-foundation]
+    paths:
+      - "behavior-passport-studio.html"
+      - "behavior-passport-studio.js"
+      - "behavior-passport-studio.css"
+      - "tests/behavior-passport-studio.test.mjs"
+      - ".github/workflows/behavior-passport-studio.yml"
+  pull_request:
+    paths:
+      - "behavior-passport-studio.html"
+      - "behavior-passport-studio.js"
+      - "behavior-passport-studio.css"
+      - "tests/behavior-passport-studio.test.mjs"
+      - ".github/workflows/behavior-passport-studio.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check Studio JavaScript syntax
+        run: node --check behavior-passport-studio.js
+      - name: Run Studio contract tests
+        run: node --test tests/behavior-passport-studio.test.mjs
