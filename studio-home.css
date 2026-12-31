@@ -55,3 +55,7 @@
  .topbar nav{top:calc(100% + 8px);left:20px;right:20px;min-width:0}
  .hero-content{padding-top:190px}
 }
+
+
+/* ASTRALORE signature monogram */
+.brand .astra-monogram{width:29px;height:29px;flex:0 0 29px;color:var(--warm);filter:drop-shadow(0 2px 8px rgba(215,199,167,.18))}footer .brand .astra-monogram{width:27px;height:27px}
