@@ -1,7 +1,134 @@
+import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
+import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
-test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","project-name","file-tree","code-editor","preview-frame","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
+test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","add-page","add-folder","project-name","file-tree","code-editor","preview-frame","page-select","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function addPage","function addFolder","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
 test("Project inventory supports text and binary assets with bounded storage and safe paths",()=>{assert.match(js,/MAX_FILES=2000/);assert.match(js,/MAX_FILE=64\*1024\*1024/);assert.match(js,/MAX_TOTAL=100\*1024\*1024/);assert.match(js,/function safePath/);assert.match(js,/kind:"asset"/);assert.match(js,/Duplicate project path/);assert.match(js,/node_modules/);assert.match(js,/\.env/)});
 test("Preview executes project code only in an opaque sandbox and blocks network requests",()=>{assert.match(html,/sandbox="allow-scripts"/);assert.match(js,/default-src 'none'/);assert.match(js,/connect-src 'none'/);assert.match(js,/srcdoc/);assert.match(js,/BP_STUDIO_PREVIEW/);assert.doesNotMatch(html,/allow-same-origin/)});
 test("ZIP export uses CRC32 and preserves binary asset bytes",()=>{assert.match(js,/function crc32/);assert.match(js,/Uint8Array\.from\(atob\(f\.base64\)/);assert.match(js,/application\/zip/)});
 test("Studio has responsive editor, preview and diagnostics panels",()=>{assert.match(css,/@media\(max-width:1050px\)/);assert.match(css,/@media\(max-width:680px\)/);assert.match(html,/LIVE PREVIEW/);assert.match(html,/EXPLORER/);assert.match(html,/LOCAL DIAGNOSTICS/)});
+
+test("Static-site route resolver handles nested pages, extensionless routes, query and hash",()=>{
+  const files=[
+    {path:"index.html",kind:"text",content:"home"},
+    {path:"about.html",kind:"text",content:"about"},
+    {path:"docs/index.html",kind:"text",content:"docs"},
+    {path:"docs/guide.html",kind:"text",content:"guide"}
+  ];
+  assert.deepEqual(resolveProjectReference("../about.html","docs/guide.html"),{path:"about.html",search:"",hash:""});
+  assert.equal(resolvePageEntry(files,"about").entry.path,"about.html");
+  assert.equal(resolvePageEntry(files,"docs/").entry.path,"docs/index.html");
+  assert.equal(resolvePageEntry(files,"docs/guide.html?mode=edit#intro").search,"?mode=edit");
+  assert.equal(resolvePageEntry(files,"docs/guide.html#intro").hash,"#intro");
+  assert.deepEqual(listHtmlPages(files),["index.html","about.html","docs/guide.html","docs/index.html"]);
+});
+test("Static-site resolver rejects traversal outside the project and malformed encoded paths",()=>{
+  assert.equal(resolveProjectReference("../../../secret.html","pages/index.html"),null);
+  assert.equal(resolveProjectReference("%E0%A4%A","index.html"),null);
+  assert.equal(resolveProjectReference("https://example.com/page.html","index.html"),null);
+  assert.equal(resolveProjectReference("//example.com/page.html","index.html"),null);
+});
+
+test("Editor identifies common web languages and reports cursor coordinates",()=>{
+  assert.equal(languageForPath("src/App.tsx"),"TSX");
+  assert.equal(languageForPath("styles.css"),"CSS");
+  assert.equal(languageForPath("README"),"Plain text");
+  assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
+});
+test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
+  assert.deepEqual(findNextMatch("Alpha beta alpha","alpha",6),{start:11,end:16});
+  assert.deepEqual(replaceAllText("a+b A+B","a+b","x"),{value:"x x",count:2});
+  const indented=indentSelection("one\ntwo",0,7);
+  assert.equal(indented.value,"  one\n  two");
+  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\ntwo");
+});
+test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
+  for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["handleEditorKeys","replaceEveryMatch","findNext","languageForPath","indentSelection"])assert.ok(js.includes(token));
+});
+
+test("Visual inspector accepts only constrained source selectors and safe style values",()=>{
+  assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
+  assert.equal(isSafeVisualSelector("body > *"),false);
+  assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
+  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
+  assert.deepEqual(normalizeVisualStyles({margin:12,borderRadius:24,textAlign:"center",fontWeight:700}),{margin:"12px",borderRadius:"24px",textAlign:"center",fontWeight:"700"});
+  assert.deepEqual(normalizeVisualStyles({margin:200,borderRadius:120,textAlign:"inherit",fontWeight:100}),{});
+  assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});
+  assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"#000000",fontSize:20,padding:10,useBackground:false,usePadding:false}),{color:"#ffffff",fontSize:"20px"});
+  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
+  assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
+});
+test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
+  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","marginTop:getComputedStyle(el).marginTop","e.data.kind!=='style'"])assert.ok(js.includes(token));
+});
+
+test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
+  const highlighted=highlightCode('<h1 class="hero">Hello</h1>',"HTML");
+  assert.match(highlighted,/tok-tag/);
+  assert.match(highlightCode('const message = "hello";',"JavaScript"),/tok-string/);
+  assert.equal(highlightCode('<img src=x onerror=alert(1)>',"HTML").includes("<img"),false);
+  assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
+  assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
+  assert.equal(highlightCode("plain <text>","Plain text"),"plain &lt;text&gt;");
+  assert.equal(lineNumbers("a\nb\nc"),"1\n2\n3");
+  assert.equal(matchingPair("{"),"}");
+  assert.equal(matchingPair("x"),"");
+});
+test("Editor syntax surface and gutter remain in the single local workspace",()=>{
+  for(const id of ["code-editor-wrap","code-line-gutter","code-highlight","code-highlight-content","code-editor"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["syncCodeSurface","syncEditorScroll","highlightCode","lineNumbers","matchingPair","persist().then"])assert.ok(js.includes(token));
+  assert.match(css,/\.tok-keyword/);
+  assert.match(css,/\.code-line-gutter/);
+  assert.doesNotMatch(html,/monaco-editor|codemirror|cdn\\./i);
+});
+
+test("Offline autocomplete offers contextual HTML, CSS and JavaScript completions",()=>{
+  assert.ok(autocompleteSuggestions("<di",3,"HTML").some(item=>item.label==="div"&&item.text==="div>"));
+  assert.ok(autocompleteSuggestions('<div cl',7,"HTML").some(item=>item.label==="class"));
+  assert.ok(autocompleteSuggestions(".hero { mar",12,"CSS").some(item=>item.label==="margin"));
+  assert.ok(autocompleteSuggestions(".hero { display: fl",20,"CSS").some(item=>item.label==="flex"));
+  assert.ok(autocompleteSuggestions("cons",4,"JavaScript").some(item=>item.label==="return"||item.label==="const"));
+  assert.deepEqual(autocompleteSuggestions("plain text",10,"Plain text"),[]);
+});
+test("Autocomplete dropdown is integrated with keyboard navigation and local editor",()=>{
+  assert.ok(html.includes('id="autocomplete-menu"'));
+  assert.match(js,/acceptAutocomplete/);
+  assert.match(js,/ArrowDown/);
+  assert.match(css,/\.autocomplete-menu/);
+  assert.doesNotMatch(js,/https?:\/\/.*autocomplete/i);
+});
+
+test("Offline formatter formats HTML, CSS and JSON without remote services",()=>{
+  const htmlResult=formatDocument("<main><h1>Hello</h1><p>World</p></main>","HTML");
+  assert.equal(htmlResult.formatted,"<main>\n  <h1>Hello</h1>\n  <p>World</p>\n</main>\n");
+  const cssResult=formatDocument(".card{color:red;display:flex}","CSS");
+  assert.equal(cssResult.formatted,".card {\n  color: red;\n  display: flex;\n}\n");
+  const jsonResult=formatDocument('{"name":"Nova","enabled":true}',"JSON");
+  assert.equal(jsonResult.formatted,'{\n  "name": "Nova",\n  "enabled": true\n}\n');
+});
+test("Formatter reports invalid JSON and unsupported languages without changing source",()=>{
+  const invalid=formatDocument('{"broken":}',"JSON");
+  assert.equal(invalid.changed,false);
+  assert.ok(invalid.error);
+  assert.equal(invalid.formatted,'{"broken":}');
+  assert.equal(formatDocument("let x=1","JavaScript").unsupported,true);
+});
+test("Format command is available in the editor and keyboard shortcut",()=>{
+  assert.ok(html.includes('id="format-document"'));
+  assert.match(js,/function formatActiveDocument/);
+  assert.match(js,/format-document/);
+  assert.match(js,/shiftKey&&e\.altKey/);
+  assert.match(js,/scheduleSave/);
+});
+
+test("Page layer panel provides hierarchy, selection, visibility, locking, rename and sibling ordering",()=>{for(const id of ["layers-list","preview-frame"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function renderLayers","function handleLayerAction","function layerSelector","data-layer-select","data-layer-action","select-layer","layerLocks","data-studio-layer-name"])assert.ok(js.includes(token));assert.match(css,/\.layer-panel/);assert.match(css,/\.layer-row/);assert.match(js,/This layer is locked/);assert.ok(js.includes("currentPreviewPath=route;\nrenderPageSelect();renderLayers();"))});
+
+test("Layer tree supports collapsible nested groups and drag reordering among siblings",()=>{assert.match(js,/collapsedLayers=new Set/);assert.match(js,/data-layer-toggle/);assert.match(js,/function handleLayerDrop/);assert.match(js,/draggable=/);assert.match(js,/addEventListener\("dragstart"/);assert.match(js,/addEventListener\("dragover"/);assert.match(js,/addEventListener\("drop"/);assert.match(js,/source\.parentElement!==target\.parentElement/);assert.match(css,/\.layer-disclosure/);assert.match(css,/\.drop-before/);assert.match(css,/\.drop-after/)});
+
+test("Layer locks remain attached to their elements after reordering",()=>{assert.match(js,/function captureLockedLayerNodes/);assert.match(js,/function refreshLayerLocks/);assert.match(js,/refreshLayerLocks\(lockedNodes\)/);assert.match(js,/ratio<\.25\?"before":ratio>\.75\?"after":"inside"/)});
+
+
+test("Layer drag-and-drop supports safe nesting with cycle and container guards",()=>{assert.match(js,/function canContainLayer/);assert.match(js,/source\.contains\(target\)/);assert.match(js,/target\.appendChild\(source\)/);assert.match(js,/placement===\"inside\"/);assert.match(js,/Drop inside a container layer/);assert.match(js,/placement=ratio<\.25\?\"before\":ratio>\.75\?\"after\":\"inside\"/);assert.match(css,/\.layer-row\.drop-inside/);assert.match(css,/prefers-reduced-motion/)});

@@ -1,11 +1,14 @@
 name: Behavior Passport Studio validation
 on:
   push:
-    branches: [feature/behavior-passport-studio-foundation]
+    branches: [feature/behavior-passport-studio-foundation, feature/website-studio-pro-architecture]
     paths:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
+      - "website-studio-routing.mjs"
+      - "website-studio-editor.mjs"
+      - "website-studio-visual.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
   pull_request:
@@ -13,6 +16,7 @@ on:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
+      - "website-studio-routing.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
 jobs:
