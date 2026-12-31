@@ -35,11 +35,11 @@ function isText(f){return /\.(?:html?|css|js|mjs|cjs|jsx|ts|tsx|json|md|txt|xml|
 async function importFiles(list){if(!project){createProject("blank");if(!project)return}const selected=Array.from(list||[]).filter(f=>!(f.webkitRelativePath||f.name).split("/").some(p=>p.startsWith(".")||["node_modules","dist","build"].includes(p.toLowerCase())));if(!selected.length)throw new Error("No eligible project files found.");if(project.files.length+selected.length>MAX_FILES)throw new Error("Import would exceed 2,000 files.");let incoming=[],total=project.files.reduce((n,f)=>n+fileBytes(f),0);for(const f of selected){const path=safePath(f.webkitRelativePath||f.name);if(f.size>MAX_FILE)throw new Error(path+" exceeds 64 MB.");total+=f.size;if(total>MAX_TOTAL)throw new Error("Import exceeds the 100 MB local workspace limit.");incoming.push(isText(f)?{path,kind:"text",content:await f.text()}:{path,kind:"asset",base64:toBase64(await f.arrayBuffer()),mime:f.type||"application/octet-stream"})}const seen=new Set(project.files.map(f=>f.path.toLowerCase()));for(const f of incoming){if(seen.has(f.path.toLowerCase()))throw new Error("Import contains a path already in the project: "+f.path);seen.add(f.path.toLowerCase())}project.files.push(...incoming);scheduleSave();render();toast("Imported "+incoming.length+" files. Hidden and generated folders were skipped.")}
 function assetData(f){return "data:"+(f.mime||"application/octet-stream")+";base64,"+f.base64}
 function renderPageSelect(){const select=$("page-select");if(!select)return;const pages=listHtmlPages(project?.files||[]);select.innerHTML=pages.map(path=>'<option value="'+esc(path)+'">'+esc(path)+'</option>').join("");select.disabled=!pages.length;if(pages.includes(currentPreviewPath))select.value=currentPreviewPath;else if(pages.length)select.value=pages[0]}
-function previewAssetUrl(raw,fromPath,map,diagnostics){const resolved=resolveProjectReference(raw,fromPath),file=resolved&&map.get(resolved.path);if(file?.kind==="asset")return assetData(file);if(file?.kind==="text"&&/\\.svg$/i.test(file.path))return "data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(file.content)));if(resolved)diagnostics.push("Asset unavailable: "+raw);return null}
+function previewAssetUrl(raw,fromPath,map,diagnostics){const resolved=resolveProjectReference(raw,fromPath),file=resolved&&map.get(resolved.path);if(file?.kind==="asset")return assetData(file);if(file?.kind==="text"&&/\.svg$/i.test(file.path))return "data:image/svg+xml;base64,"+btoa(unescape(encodeURIComponent(file.content)));if(resolved)diagnostics.push("Asset unavailable: "+raw);return null}
 function buildPreview(requestedRoute){
 if(!project)return;
 const map=new Map(project.files.map(f=>[f.path,f]));
-const initial=map.get("index.html")||project.files.find(f=>/\\.html?$/i.test(f.path));
+const initial=map.get("index.html")||project.files.find(f=>/\.html?$/i.test(f.path));
 if(!initial){$("preview-status").textContent="Add an index.html file to run the preview.";return}
 if(!requestedRoute&&!map.has(currentPreviewPath))currentPreviewPath=initial.path;
 const target=typeof requestedRoute==="string"&&requestedRoute?requestedRoute:currentPreviewPath||initial.path;
@@ -51,7 +51,7 @@ const doc=new DOMParser().parseFromString(entry.content,"text/html"),diagnostics
 for(const link of [...doc.querySelectorAll('link[rel~="stylesheet"][href]')]){
 const raw=link.getAttribute("href");
 const resolvedStyle=resolveProjectReference(raw,entry.path),styleFile=resolvedStyle&&map.get(resolvedStyle.path);
-if(styleFile?.kind==="text"&&/\\.css$/i.test(styleFile.path)){
+if(styleFile?.kind==="text"&&/\.css$/i.test(styleFile.path)){
 const style=doc.createElement("style");
 style.textContent=styleFile.content.replace(/url\\(\\s*(['"]?)([^)'"]+)\\1\\s*\\)/gi,(whole,quote,ref)=>{const url=previewAssetUrl(ref,styleFile.path,map,diagnostics);return url?'url("'+url+'")':whole});
 link.replaceWith(style);
@@ -60,11 +60,11 @@ link.replaceWith(style);
 for(const node of [...doc.querySelectorAll("[src], [poster]")]){
 if(node.tagName==="SCRIPT")continue;
 for(const attr of ["src","poster"]){if(!node.hasAttribute(attr))continue;const raw=node.getAttribute(attr),url=previewAssetUrl(raw,entry.path,map,diagnostics);if(url)node.setAttribute(attr,url);else if(resolveProjectReference(raw,entry.path))node.removeAttribute(attr)}
-if(node.hasAttribute("srcset")){const rewritten=node.getAttribute("srcset").split(",").map(item=>{const bits=item.trim().split(/\\s+/),url=previewAssetUrl(bits[0],entry.path,map,diagnostics);return (url||bits[0])+(bits[1]?" "+bits[1]:"")}).join(", ");node.setAttribute("srcset",rewritten)}
+if(node.hasAttribute("srcset")){const rewritten=node.getAttribute("srcset").split(",").map(item=>{const bits=item.trim().split(/\s+/),url=previewAssetUrl(bits[0],entry.path,map,diagnostics);return (url||bits[0])+(bits[1]?" "+bits[1]:"")}).join(", ");node.setAttribute("srcset",rewritten)}
 }
 for(const script of [...doc.querySelectorAll("script[src]")]){
 const raw=script.getAttribute("src"),resolvedScript=resolveProjectReference(raw,entry.path),file=resolvedScript&&map.get(resolvedScript.path);
-if(file?.kind==="text"&&/\\.(?:js|mjs)$/i.test(file.path)){script.removeAttribute("src");script.textContent=file.content}
+if(file?.kind==="text"&&/\.(?:js|mjs)$/i.test(file.path)){script.removeAttribute("src");script.textContent=file.content}
 else{diagnostics.push("Script blocked or missing: "+raw);script.remove()}
 }
 const base=doc.createElement("base");base.href="https://studio-preview.invalid/"+entry.path.split("/").map(encodeURIComponent).join("/");doc.head.prepend(base);
@@ -74,7 +74,7 @@ monitor.textContent="(()=>{const send=(kind,detail)=>{try{parent.postMessage({so
 doc.head.append(monitor);
 $("preview-frame").srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
 $("preview-status").textContent=(page.missing?"Route not found; showing fallback · ":"Opening ")+route+search+hash+" · isolated preview";
-$("bottom-problems").textContent=diagnostics.length?diagnostics.join("\\n"):"No missing local assets detected.";
+$("bottom-problems").textContent=diagnostics.length?diagnostics.join("\n"):"No missing local assets detected.";
 switchBottom("problems");
 }function schedulePreview(){clearTimeout(previewTimer);previewTimer=setTimeout(buildPreview,550)}
 function switchBottom(name){document.querySelectorAll(".bottom-tab").forEach(b=>b.classList.toggle("active",b.dataset.bottom===name));document.querySelectorAll(".bottom-content").forEach(el=>el.hidden=el.id!=="bottom-"+name)}
