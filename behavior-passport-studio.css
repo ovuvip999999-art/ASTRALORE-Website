@@ -467,3 +467,13 @@ button:disabled{cursor:not-allowed;opacity:.45}
   .preview-actions { justify-content: flex-start; }
   .preview-stage { padding: 9px; }
 }
+
+
+/* Fix invisible selected text in the textarea-based code editor. */
+#code-editor::selection,
+#code-editor::-moz-selection {
+  background: rgba(154, 196, 255, .34) !important;
+  color: #f4f8ff !important;
+  -webkit-text-fill-color: #f4f8ff !important;
+  text-shadow: none !important;
+}
