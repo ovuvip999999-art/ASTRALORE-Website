@@ -23,5 +23,6 @@ jobs:
         run: |
           node --check website-studio.js
           node --check backend/intelligent-component-diagnostics.mjs
+          node --check backend/intelligent-component-repair.mjs
       - name: Run Intelligent Component diagnostics tests
-        run: node --test backend/intelligent-component-diagnostics.test.mjs
+        run: node --test backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
