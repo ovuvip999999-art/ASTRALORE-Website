@@ -31,7 +31,7 @@ test("closes all unclosed delimiters in reverse opening order", () => {
 
 test("does not propose an ambiguous fix for mismatched delimiters", () => {
   const files = [{ path: "app.js", content: "const value = [1, 2);" }];
-  const report = (await import("./intelligent-component-diagnostics.mjs")).analyzeProjectDiagnostics(files);
+  const report = analyzeProjectDiagnostics(files);
   const issue = report.diagnostics.find(item => item.code === "MISMATCHED_DELIMITER");
   assert.ok(issue);
   assert.equal(createSafeRepairProposal(files, issue.id), null);
