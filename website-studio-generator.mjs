@@ -109,6 +109,8 @@ function analyzeBrief(description, category) {
 }
 
 function inferCategory(text) {
+  const niche = NICHE_RULES.find(rule => includesAny(text, rule.terms));
+  if (niche && ["education", "travel"].includes(niche.id)) return "business";
   return CATEGORIES.find(category => includesAny(text, category.terms))?.id || "business";
 }
 
@@ -261,7 +263,7 @@ function renderNicheHome(spec) {
       hero + '<section class="education-dashboard"><div class="education-dashboard-copy"><p class="eyebrow">YOUR LEARNING SPACE</p><h2>A plan that makes the next step clear.</h2><p>Bring lessons, practice and progress into one connected learning journey.</p></div><div class="education-dashboard-board"><span>THIS WEEK / YOUR PLAN</span><b>3 learning goals</b><i>Foundations <em></em></i><i>Practice <em></em></i><i>Review <em></em></i></div></section>' + courseSection + progress,
       educationPath + '<div class="education-reverse-hero">'+hero+'</div>' + progress + courseSection
     ];
-    return '<div class="niche-home niche-education education-home composition-'+spec.variant+'">'+variants[spec.variant] + difference + next + '<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-education education-home" data-composition="'+spec.variant+'">'+variants[spec.variant] + difference + next + '<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "travel") {
     const destinations = (plan.offerings.length ? plan.offerings : ["Coastal escapes","Mountain hideaways","Slow city weekends"]).map((item,index)=>'<article class="travel-destination destination-'+index+'"><span>DESTINATION / 0'+(index+1)+'</span><h3>'+escapeHtml(titleCase(item))+'</h3><a href="'+contact+'">Explore journey ↗</a></article>').join("");
@@ -274,7 +276,7 @@ function renderNicheHome(spec) {
       destinationSection + travelHero + '<section class="travel-note"><span>01 — THE WANDERWILD WAY</span><h2>Leave room for the unexpected.</h2><p>Thoughtful planning, meaningful places and experiences that stay with you.</p></section>' + itinerary,
       itinerary + '<div class="travel-feature-hero">'+travelHero+'</div>' + destinationSection
     ];
-    return '<div class="niche-home niche-travel travel-home composition-'+spec.variant+'">'+variants[spec.variant] + difference + next + '<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-travel travel-home" data-composition="'+spec.variant+'">'+variants[spec.variant] + difference + next + '<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   const genericVariants = [
     hero + offerings + difference + next,
@@ -282,7 +284,7 @@ function renderNicheHome(spec) {
     offerings + '<div class="niche-feature-band">'+hero+'</div>' + difference + next,
     '<div class="niche-reverse-band">'+hero+'</div>' + difference + offerings + next
   ];
-  return '<div class="niche-home niche-'+escapeHtml(niche.id)+' composition-'+spec.variant+'">'+genericVariants[spec.variant]+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+  return '<div class="niche-home niche-'+escapeHtml(niche.id)+'" data-composition="'+spec.variant+'">'+genericVariants[spec.variant]+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
 }
 function getBriefStyles(spec) {
   const style = spec.plan?.style || "balanced";
