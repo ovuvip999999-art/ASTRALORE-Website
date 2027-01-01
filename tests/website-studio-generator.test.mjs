@@ -181,7 +181,7 @@ test("different business niches produce purpose-built homepage structures and co
 });
 
 test("uses explicit brand names and escapes them in generated markup", () => {
-  const result = createWebsiteProject("Create a luxury beauty salon called <script>alert(1)</script> with online booking.");
+  const result = createWebsiteProject("Create a luxury beauty salon with online booking.", { name: "<script>alert(1)</script>" });
   assert.match(result.name, /script/);
   const home = result.files.find(file => file.path === "index.html").content;
   assert.doesNotMatch(home, /<script>alert\(1\)<\/script>/);
