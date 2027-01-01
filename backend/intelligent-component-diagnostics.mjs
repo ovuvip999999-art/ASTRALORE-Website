@@ -12,7 +12,7 @@ function locationAt(source, offset) {
   return { line: lines.length, column: lines[lines.length - 1].length + 1, offset };
 }
 
-function diagnostic({ path, source, offset = 0, code, severity = "error", message, rule }) {
+function diagnostic({ path, source, offset = 0, code, severity = "error", message, rule, delimiter }) {
   return Object.freeze({
     id: path + ":" + code + ":" + offset,
     path,
@@ -20,7 +20,8 @@ function diagnostic({ path, source, offset = 0, code, severity = "error", messag
     code,
     rule,
     severity,
-    message
+    message,
+    ...(delimiter ? { delimiter } : {})
   });
 }
 
@@ -81,7 +82,7 @@ function scanDelimiters(source, path, language) {
 
   if (quote) {
     issues.push(diagnostic({
-      path, source, offset: source.length, code: "UNTERMINATED_STRING",
+      path, source, offset: source.length, code: "UNTERMINATED_STRING", delimiter: quote,
       rule: language + "/terminated-string",
       message: "A string or template literal is not terminated."
     }));
@@ -95,7 +96,7 @@ function scanDelimiters(source, path, language) {
   }
   for (const opening of stack) {
     issues.push(diagnostic({
-      path, source, offset: opening.offset, code: "UNCLOSED_DELIMITER",
+      path, source, offset: opening.offset, code: "UNCLOSED_DELIMITER", delimiter: opening.ch,
       rule: language + "/balanced-delimiters",
       message: "Opening '" + opening.ch + "' has no matching closing delimiter."
     }));
