@@ -129,7 +129,9 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator('.generator-candidate [data-generator-candidate="2"]').click();
   await page.locator("#describe-build-dialog").waitFor({state:"hidden",timeout:5000});
   await page.waitForFunction(()=>document.querySelector("#project-name")?.value==="Cedar House",{timeout:5000});
-  assert.match(await page.locator("#code-editor").inputValue(),/variant-2/,"Selecting a candidate should open that exact generated layout");
+  const selectedVariant=candidateFrames[2].match(/data-generator-variant="(\d+)"/)?.[1];
+  assert.ok(selectedVariant!==undefined,"The selected candidate preview should expose its generated variant");
+  assert.match(await page.locator("#code-editor").inputValue(),new RegExp("data-generator-variant=\\""+selectedVariant+"\\""),"Selecting a candidate should open that exact generated layout");
   for(const path of ["index.html","menu.html","gallery.html","about.html","contact.html","styles.css","app.js","README.md"]){
     await page.locator('#file-tree [data-path="'+encodeURIComponent(path)+'"]').waitFor({state:"visible",timeout:5000});
   }
