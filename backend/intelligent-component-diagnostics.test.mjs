@@ -92,3 +92,49 @@ test("preserves the opening stack after a mismatched closing delimiter", () => {
   assert.ok(report.diagnostics.some(item => item.code === "MISMATCHED_DELIMITER"));
   assert.ok(report.diagnostics.some(item => item.code === "UNCLOSED_DELIMITER" && item.delimiter === "["));
 });
+
+
+test("resolves extensionless relative imports and reports missing local modules", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "src/app.js", content: 'import { run } from "./utils/run"; import "./missing.js";' },
+    { path: "src/utils/run.ts", content: "export function run() {}" }
+  ]);
+  const unresolved = report.diagnostics.filter(item => item.code === "UNRESOLVED_LOCAL_IMPORT");
+  assert.equal(unresolved.length, 1);
+  assert.match(unresolved[0].message, /missing\.js/);
+});
+
+test("checks bare package imports against declared project dependencies", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "package.json", content: '{"dependencies":{"react":"^19.0.0"}}' },
+    { path: "src/app.jsx", content: 'import React from "react"; import charting from "charting-kit";' }
+  ]);
+  const missing = report.diagnostics.filter(item => item.code === "UNDECLARED_DEPENDENCY");
+  assert.equal(missing.length, 1);
+  assert.match(missing[0].message, /charting-kit/);
+});
+
+test("flags Node built-ins used by browser projects", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "app.js", content: 'import fs from "node:fs";' }
+  ]);
+  assert.ok(report.diagnostics.some(item => item.code === "NODE_BUILTIN_IN_BROWSER"));
+});
+
+test("warns rather than errors when package imports have no dependency manifest", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "app.js", content: 'import React from "react";' }
+  ]);
+  assert.ok(report.diagnostics.some(item =>
+    item.code === "DEPENDENCY_MANIFEST_MISSING" && item.severity === "warning"
+  ));
+  assert.equal(report.counts.error, 0);
+});
+
+test("reports invalid package manifests", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "package.json", content: '{"dependencies":' },
+    { path: "app.js", content: 'import React from "react";' }
+  ]);
+  assert.ok(report.diagnostics.some(item => item.code === "INVALID_PACKAGE_MANIFEST"));
+});
