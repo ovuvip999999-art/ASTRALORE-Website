@@ -60,6 +60,8 @@ jobs:
         run: node --check behavior-passport-app.js
       - name: Check Studio JavaScript syntax
         run: node --check behavior-passport-studio.js
+      - name: Install TypeScript compiler for local diagnostics tests
+        run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Run workspace and module tests
         run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs
       - name: Install Playwright
