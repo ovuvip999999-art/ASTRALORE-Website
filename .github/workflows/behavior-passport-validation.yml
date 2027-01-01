@@ -1,4 +1,4 @@
-name: Behavior Passport workspace validation
+name: Behavior Passport workspace validation # V2 atomic repair regression gate
 on:
   push:
     branches: [feature/behavior-passport-core-mvp, feature/behavior-passport-private-local-audit, feature/behavior-passport-studio-foundation, feature/studio-intelligent-component-v2]
