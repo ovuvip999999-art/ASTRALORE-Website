@@ -26,3 +26,9 @@ jobs:
           node --check backend/intelligent-component-repair.mjs
       - name: Run Intelligent Component diagnostics tests
         run: node --test backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright
+          npx playwright install --with-deps chromium
+      - name: Verify Studio diagnostics and repair interactions in Chromium
+        run: node tests/intelligent-component-studio.browser.test.mjs
