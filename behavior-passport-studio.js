@@ -226,17 +226,17 @@ async function generateDescribedProject(){
  if(prompt.length<12||prompt.length>2000){error.textContent="Describe your website in 12–2,000 characters.";return}
  button.disabled=true;button.textContent="Generating locally…";
  try{
-  const generated=createWebsiteProject(prompt);
+  const generated=createWebsiteProject(prompt,{seed:crypto.randomUUID()});
   validateProject(generated.files);
   if(project){clearTimeout(saveTimer);await persist()}
   const previous=project;
   project={id:crypto.randomUUID(),name:generated.name,files:generated.files,folders:[],createdAt:Date.now(),updatedAt:Date.now()};
   activePath=null;openTabs=[];currentPreviewPath="index.html";selectedVisual=null;resetProjectHistory();
   try{await persist()}catch(storageError){project=previous;render();throw storageError}
-  render();buildPreview("index.html");$("describe-build-dialog").close();$("describe-build-prompt").value="";
+  render();buildPreview("index.html");$("describe-build-dialog").close();
   toast(generated.summary);
  }catch(generationError){error.textContent=generationError.message||"Website generation failed."}
- finally{button.disabled=false;button.textContent="Generate website"}
+ finally{button.disabled=false;button.textContent="Generate another version"}
 }
 $("describe-build-open").addEventListener("click",()=>{$("describe-build-error").textContent="";$("describe-build-dialog").showModal();$("describe-build-prompt").focus()});
 $("describe-build-close").addEventListener("click",()=>$("describe-build-dialog").close());
