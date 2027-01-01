@@ -124,21 +124,48 @@ export function buildWebsiteCompositionPlan(prompt, generationSeed = "") {
     editorial: "a publication layout with masthead, lead story, article hierarchy and issue/archive navigation",
     service: "a service-led experience with a clear proposition, differentiated service architecture, process and proof"
   };
+  const topologyOptions = [
+    "asymmetric editorial canvas with one dominant column and offset supporting rail",
+    "split-screen composition with independently paced primary and secondary panels",
+    "modular bento field with deliberately unequal cell spans and varied content proportions",
+    "full-bleed immersive stage followed by narrow editorial content bands",
+    "persistent navigation rail with a dense, task-oriented workspace canvas",
+    "catalogue grid with filter/navigation region and image-led item surfaces",
+    "vertical narrative sequence with alternating wide and narrow content stages"
+  ];
+  const blueprint = Object.freeze({
+    topology: topologyOptions[hash(seed + "::topology") % topologyOptions.length],
+    navigation: ["floating minimal navigation", "fixed utility rail", "full-width masthead", "compact segmented navigation", "contextual side navigation"][hash(seed + "::nav") % 5],
+    firstViewport: ["oversized typographic statement", "image-dominant stage", "split content and visual", "data-first workspace", "poster-like composition"][hash(seed + "::viewport") % 5],
+    contentGeometry: ["12-column asymmetric grid", "two-column editorial grid", "three-zone workspace", "overlapping layered panels", "single-column narrative with inset moments"][hash(seed + "::geometry") % 5],
+    density: ["airy editorial spacing", "compact information density", "large visual breathing room", "balanced mixed density"][hash(seed + "::density") % 4],
+    interactionPattern: ["sticky contextual navigation", "filterable content surface", "progressive disclosure panels", "timeline or step navigation", "direct manipulation controls"][hash(seed + "::interaction") % 5],
+    signature: hash(category + "::" + seed + "::" + architecture).toString(36)
+  });
   return Object.freeze({
     category,
     variant,
     architecture,
     sectionOrder: [...sectionOrder],
     visualDirection: visualDirections[category],
+    blueprint,
     seed,
     prompt: [
       "MANDATORY WEBSITE COMPOSITION PLAN (follow this structurally, not as copy suggestions):",
       "Recognised website intent: " + category + ".",
       "Selected layout architecture: " + architecture + " (candidate " + (variant + 1) + " of 4 for this intent).",
       "Visual direction: " + visualDirections[category] + ".",
+      "DESIGN BLUEPRINT — implement these as actual layout decisions, not labels:",
+      "Overall topology: " + blueprint.topology + ".",
+      "Navigation model: " + blueprint.navigation + ".",
+      "First viewport composition: " + blueprint.firstViewport + ".",
+      "Content geometry: " + blueprint.contentGeometry + ".",
+      "Content density: " + blueprint.density + ".",
+      "Interaction pattern: " + blueprint.interactionPattern + ".",
       "Required semantic section order: " + sectionOrder.join(" -> ") + ".",
       "Create a bespoke DOM hierarchy for this architecture. Do not reuse a generic hero + three equal cards + feature band + CTA stack.",
       "Use materially different section types, widths, alignments, grid geometry, whitespace and content density. Make the first viewport and at least three downstream sections visibly specific to this website's purpose.",
+      "The HTML must expose data-composition-signature=\"" + blueprint.signature + "\" on the main container. The stylesheet must define --astra-composition-signature: \"" + blueprint.signature + "\" and implement real grid/flex/positioning geometry. Comments or marker attributes alone do not satisfy this contract.",
       "Put data-site-archetype=\"" + category + "\" and data-layout-archetype=\"" + architecture + "\" on the main page container. Give each major section a meaningful data-section-role attribute matching its role.",
       "The same category may use another composition on a new generation. This generation variation seed is: " + seed + ". Do not print the seed in the visible website.",
       "Treat the user's requested content and features as authoritative. Do not omit them to satisfy the composition plan."
@@ -161,7 +188,12 @@ export function auditWebsiteComposition(files, plan) {
     { id: "category-marker", passed: category === plan.category, detail: "Main page identifies the interpreted website category." },
     { id: "layout-marker", passed: archetype === plan.architecture, detail: "Main page identifies the selected composition architecture." },
     { id: "section-hierarchy", passed: uniqueRoles.length >= 4, detail: "At least four distinct semantic section roles are present." },
-    { id: "section-elements", passed: (html.match(/<section\b/gi) || []).length >= 3, detail: "The page uses multiple distinct section containers." }
+    { id: "section-elements", passed: (html.match(/<section\b/gi) || []).length >= 3, detail: "The page uses multiple distinct section containers." },
+    { id: "composition-signature", passed: html.includes('data-composition-signature="' + plan.blueprint.signature + '"'), detail: "The generated DOM carries this run's composition signature." },
+    { id: "semantic-order", passed: roles.length >= 4 && roles.every((role, index) => index === 0 || (plan.sectionOrder.indexOf(roles[index - 1]) >= 0 && plan.sectionOrder.indexOf(roles[index]) > plan.sectionOrder.indexOf(roles[index - 1]))), detail: "Major semantic sections follow the planned order." },
+    { id: "layout-geometry", passed: /(?:display\s*:\s*(?:grid|flex)|grid-template-(?:columns|areas)|column-count\s*:|position\s*:\s*(?:absolute|sticky|fixed))/i.test(String((Array.isArray(files) ? files : []).find(file => /(?:^|\/)styles\.css$/i.test(String(file?.path || "")))?.content || "")), detail: "The stylesheet implements real layout geometry rather than relying on labels." },
+    { id: "geometry-variety", passed: (String((Array.isArray(files) ? files : []).find(file => /(?:^|\/)styles\.css$/i.test(String(file?.path || "")))?.content || "").match(/(?:grid-template-columns|grid-template-areas|display\s*:\s*(?:grid|flex)|position\s*:\s*(?:absolute|sticky|fixed)|column-count\s*:)/gi) || []).length >= 2, detail: "The stylesheet contains multiple layout primitives." },
+    { id: "css-composition-signature", passed: String((Array.isArray(files) ? files : []).find(file => /(?:^|\/)styles\.css$/i.test(String(file?.path || "")))?.content || "").includes("--astra-composition-signature") && String((Array.isArray(files) ? files : []).find(file => /(?:^|\/)styles\.css$/i.test(String(file?.path || "")))?.content || "").includes(plan.blueprint.signature), detail: "The stylesheet implements the run-specific composition contract." }
   ];
   const ok = checks.every(check => check.passed);
   const failed = checks.filter(check => !check.passed).map(check => check.id);
@@ -169,6 +201,6 @@ export function auditWebsiteComposition(files, plan) {
     ok, checks, category, archetype, sectionRoles: uniqueRoles,
     feedback: ok ? "" : "COMPOSITION STRUCTURE REPAIR REQUIRED: " + failed.join(", ") +
       ". Rebuild the HTML DOM to match category " + plan.category + " and architecture " + plan.architecture +
-      ". The main element must carry data-site-archetype and data-layout-archetype, and at least four distinct major sections must carry meaningful data-section-role attributes. Do not attempt to fix this with CSS-only changes."
+      ". The main element must carry the category, layout and composition-signature attributes; at least four semantic sections must follow the planned order; styles.css must implement the run-specific signature and real layout geometry. Rebuild HTML and CSS where necessary; do not fix this with marker attributes alone."
   });
 }

@@ -31,17 +31,28 @@ test("the same prompt receives a new structural candidate for a new generation s
 
 test("semantic composition audit compares actual HTML structure rather than CSS or colour", () => {
   const plan = buildWebsiteCompositionPlan("Create a wedding invitation website", "audit-seed");
-  const html = '<main data-site-archetype="wedding" data-layout-archetype="' + plan.architecture + '">' +
-    '<section data-section-role="invitation"><h1>Join us</h1></section>' +
-    '<section data-section-role="couple"><h2>Our story</h2></section>' +
-    '<section data-section-role="ceremony"><h2>Ceremony</h2></section>' +
-    '<section data-section-role="events"><h2>Events</h2></section>' +
-    '<section data-section-role="rsvp"><form><button>Respond</button></form></section></main>';
-  const audit = auditWebsiteComposition([{ path: "index.html", content: html }], plan);
+  const html = '<main data-site-archetype="wedding" data-layout-archetype="' + plan.architecture + '" data-composition-signature="' + plan.blueprint.signature + '">' +
+    plan.sectionOrder.map(role => '<section data-section-role="' + role + '"><h2>' + role + '</h2></section>').join("") + '</main>';
+  const css = ':root{--astra-composition-signature:"' + plan.blueprint.signature + '"}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr))}main section{position:relative}';
+  const audit = auditWebsiteComposition([{ path: "index.html", content: html }, { path: "styles.css", content: css }], plan);
   assert.equal(audit.ok, true);
   assert.equal(audit.archetype, plan.architecture);
-  assert.equal(audit.sectionRoles.length, 5);
-  const generic = auditWebsiteComposition([{ path: "index.html", content: "<main><h1>Hello</h1><div class='cards'>one two three</div></main>" }], plan);
+  assert.equal(audit.sectionRoles.length, plan.sectionOrder.length);
+  const generic = auditWebsiteComposition([{ path: "index.html", content: "<main><h1>Hello</h1><div class='cards'>one two three</div></main>" }, { path: "styles.css", content: ".cards{display:flex}" }], plan);
   assert.equal(generic.ok, false);
   assert.ok(generic.checks.some(check => check.id === "section-hierarchy" && !check.passed));
+});
+
+test("blueprints vary independent layout dimensions and reject marker-only imitation", () => {
+  const prompt = "Create a premium wedding invitation website.";
+  const plans = ["blueprint-a", "blueprint-b", "blueprint-c", "blueprint-d", "blueprint-e"]
+    .map(seed => buildWebsiteCompositionPlan(prompt, seed));
+  assert.ok(new Set(plans.map(plan => plan.blueprint.signature)).size > 1);
+  assert.ok(new Set(plans.map(plan => plan.blueprint.topology)).size > 1);
+  const plan = plans[0];
+  const html = '<main data-site-archetype="wedding" data-layout-archetype="' + plan.architecture + '" data-composition-signature="' + plan.blueprint.signature + '">' +
+    plan.sectionOrder.map(role => '<section data-section-role="' + role + '"><h2>' + role + '</h2></section>').join("") + '</main>';
+  const markerOnly = auditWebsiteComposition([{ path: "index.html", content: html }, { path: "styles.css", content: '/* --astra-composition-signature: ' + plan.blueprint.signature + ' */' }], plan);
+  assert.equal(markerOnly.ok, false);
+  assert.ok(markerOnly.checks.some(item => item.id === "layout-geometry" && !item.passed));
 });
