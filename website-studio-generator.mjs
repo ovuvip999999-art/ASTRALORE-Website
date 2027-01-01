@@ -163,6 +163,55 @@ function renderCategoryHome(spec) {
   return '<div class="agency-home"><section class="agency-hero"><div><p class="eyebrow">STRATEGY · DESIGN · DELIVERY / ' + label + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p>' + escapeHtml(copy[1]) + '</p><a class="button" href="' + contact + '">Start a conversation ↗</a></div><div class="agency-monogram" aria-hidden="true"><span>' + name.slice(0,1) + '</span><small>THOUGHTFUL WORK / EST. 2027</small></div></section><section class="agency-services"><div><p class="eyebrow">WHAT WE DO</p><h2>From the first question to the final detail.</h2></div><div class="agency-service-list"><a href="' + target + '"><span>01</span><b>Strategy & direction</b><i>↗</i></a><a href="' + target + '"><span>02</span><b>Design & experience</b><i>↗</i></a><a href="' + target + '"><span>03</span><b>Build & delivery</b><i>↗</i></a></div></section><section class="agency-note"><h2>Let’s make the next thing matter.</h2><a class="text-link" href="' + contact + '">Tell us what you are thinking ↗</a></section></div>';
 }
 
+function getVariantStyles(spec) {
+  const patterns = {
+    restaurant: [
+      ".restaurant-hero{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:4vw}.restaurant-plate{right:6%;width:min(30vw,350px)}",
+      ".restaurant-hero{display:flex;flex-direction:column;align-items:flex-start;padding-bottom:390px}.restaurant-plate{right:9%;top:auto;bottom:35px;width:min(34vw,340px)}",
+      ".restaurant-hero{text-align:center;display:flex;flex-direction:column;align-items:center}.restaurant-hero>p:not(.eyebrow){margin-left:auto;margin-right:auto}.restaurant-plate{position:relative;right:auto;top:auto;margin:35px auto 0;width:min(34vw,340px)}",
+      ".restaurant-hero{display:grid;grid-template-columns:.85fr 1.15fr;align-items:center}.restaurant-hero h1{grid-column:1;grid-row:1}.restaurant-hero>p:not(.eyebrow){grid-column:1}.restaurant-plate{position:relative;grid-column:2;grid-row:1/4;right:auto;top:auto;width:min(32vw,360px);justify-self:center}"
+    ],
+    portfolio: [
+      ".portfolio-hero{display:flex;flex-direction:column;align-items:flex-start}.portfolio-intro{max-width:100%;width:100%}.portfolio-orbit{right:7%;top:24%}",
+      ".portfolio-hero{display:flex;flex-direction:column;justify-content:center;min-height:760px}.portfolio-hero h1{max-width:720px}.portfolio-intro{margin-left:auto;max-width:560px}.portfolio-orbit{right:9%;top:12%;width:170px}",
+      ".portfolio-hero{text-align:center;display:flex;flex-direction:column;align-items:center}.portfolio-intro{flex-direction:column;align-items:center}.portfolio-orbit{position:relative;right:auto;top:auto;margin:35px auto 0}",
+      ".portfolio-hero{display:grid;grid-template-columns:1.2fr .8fr;align-items:center;gap:3vw}.portfolio-hero>.eyebrow,.portfolio-hero h1,.portfolio-intro{grid-column:1}.portfolio-orbit{position:relative;grid-column:2;grid-row:1/4;right:auto;top:auto;width:min(22vw,250px);justify-self:center}"
+    ],
+    ecommerce: [
+      ".shop-hero{grid-template-columns:1.1fr .9fr}.shop-product-stage{min-height:500px}",
+      ".shop-hero{grid-template-columns:1fr;gap:30px}.shop-product-stage{min-height:540px;max-width:760px;width:100%;margin:auto}",
+      ".shop-hero{grid-template-columns:.85fr 1.15fr}.shop-hero-copy{grid-column:2;grid-row:1}.shop-product-stage{grid-column:1;grid-row:1;min-height:470px}",
+      ".shop-hero{grid-template-columns:1fr;max-width:1050px;margin:auto;text-align:center}.shop-hero-copy>p:not(.eyebrow){margin-left:auto;margin-right:auto}.shop-product-stage{min-height:440px}"
+    ],
+    saas: [
+      ".saas-hero{grid-template-columns:1.15fr .85fr}.saas-dashboard{transform:rotate(0);border-radius:4px}",
+      ".saas-hero{grid-template-columns:1fr;max-width:1100px;margin:auto}.saas-dashboard{max-width:760px;width:100%;margin:20px auto 0}",
+      ".saas-hero{grid-template-columns:.8fr 1.2fr}.saas-copy{grid-column:2;grid-row:1}.saas-dashboard{grid-column:1;grid-row:1;transform:rotate(-2deg)}",
+      ".saas-hero{display:flex;flex-direction:column;text-align:center;align-items:center}.saas-copy>p:not(.eyebrow){margin-left:auto;margin-right:auto}.saas-proof{justify-content:center}.saas-dashboard{width:min(100%,760px);margin-top:25px;transform:none}"
+    ],
+    blog: [
+      ".journal-masthead{max-width:1100px;margin:auto}.journal-masthead h1{max-width:720px}.journal-feature{grid-template-columns:1.2fr .8fr}",
+      ".journal-masthead{text-align:center}.journal-masthead h1,.journal-masthead>p:last-child{margin-left:auto;margin-right:auto}.journal-feature{grid-template-columns:1fr;max-width:850px;margin:auto}.journal-feature-art{min-height:300px}",
+      ".journal-masthead{padding-top:130px;padding-bottom:110px}.journal-feature{grid-template-columns:.8fr 1.2fr}.journal-feature-art{min-height:500px}",
+      ".journal-masthead{display:grid;grid-template-columns:1fr .7fr;align-items:end;gap:30px}.journal-masthead h1{grid-column:1/-1}.journal-masthead>p:last-child{grid-column:2}.journal-feature{grid-template-columns:1fr 1fr}"
+    ],
+    agency: [
+      ".agency-hero{grid-template-columns:1.2fr .8fr}.agency-monogram{border-radius:0;transform:rotate(4deg)}",
+      ".agency-hero{grid-template-columns:1fr;text-align:center}.agency-hero>div>p:not(.eyebrow){margin-left:auto;margin-right:auto}.agency-monogram{width:55%;margin:35px auto 0}",
+      ".agency-hero{grid-template-columns:.75fr 1.25fr}.agency-monogram{grid-column:1;grid-row:1}.agency-hero>div{grid-column:2;grid-row:1}",
+      ".agency-hero{display:flex;flex-direction:column;align-items:flex-start}.agency-monogram{width:100%;max-width:330px;align-self:flex-end;border-radius:50%}.agency-services{grid-template-columns:1fr 1fr}"
+    ],
+    business: [
+      ".hero{grid-template-columns:1.1fr .9fr}.feature-grid{grid-template-columns:repeat(3,1fr)}",
+      ".hero{grid-template-columns:1fr;min-height:720px}.hero-art{width:min(48vw,430px);margin-left:auto;margin-top:-65px}.feature-grid{grid-template-columns:1fr 1fr}",
+      ".hero{text-align:center;justify-items:center}.hero-copy-wrap{margin:auto}.hero-art{width:min(56vw,390px);margin:25px auto 0}.feature-grid{grid-template-columns:repeat(3,1fr)}",
+      ".hero{grid-template-columns:.8fr 1.2fr;min-height:700px}.hero-copy-wrap{grid-column:2;grid-row:1}.hero-art{grid-column:1;grid-row:1;transform:rotate(-5deg) scale(.94)}.feature-grid{grid-template-columns:1fr}"
+    ]
+  };
+  const rules = patterns[spec.category] || patterns.business;
+  return rules[spec.variant] || rules[0];
+}
+
 function renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
   const copy = getCopy(page, spec.category);
@@ -179,7 +228,7 @@ function renderPage(path, spec) {
     : [["01", "Thoughtful", "Every detail has a reason"], ["02", "Purposeful", "Made around what matters"], ["03", "Human", "Designed for real people"]];
   const heroMarkup = '<section class="hero"><div class="hero-copy-wrap"><p class="eyebrow"><span class="eyebrow-dot"></span>' + escapeHtml(spec.label) + ' <span class="eyebrow-separator">/</span> ' + (isHome ? "WELCOME" : escapeHtml(titleCase(page))) + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p class="hero-copy">' + escapeHtml(copy[1]) + '</p><a class="button" href="' + (isHome ? (spec.pages.includes("contact") ? "contact.html" : "about.html") : "index.html") + '">' + escapeHtml(copy[2]) + ' <span aria-hidden="true">↗</span></a><div class="hero-note"><span class="note-line"></span><span>Considered in every detail</span></div></div>' + visual + '</section>';
   const extra = isHome ? renderCategoryHome(spec) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
-  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '>' + getVariantStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
 }
 
 function renderStyles(theme) {
@@ -203,7 +252,7 @@ export function createWebsiteProject(description, options = {}) {
   const layout = includesAny(text, ["editorial", "magazine", "minimal", "typography", "story-led"]) ? "editorial"
     : includesAny(text, ["centered", "symmetrical", "simple", "minimalist"]) ? "centered"
     : "split";
-  const variant = hash % 4;
+  const variant = Number.isInteger(options.variant) ? ((options.variant % 4) + 4) % 4 : hash % 4;
   const spec = { name, category, label: CATEGORIES.find(item => item.id === category)?.label || "Business website", theme: themeId, colors: THEMES[themeId], pages, layout, variant };
   const files = [
     { path: "index.html", kind: "text", content: renderPage("index.html", spec) },
