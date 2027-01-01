@@ -347,7 +347,7 @@ test("eight layout directions stay structurally distinct for core categories and
 test("fitness niche uses eight genuinely different structural layout architectures", () => {
   const brief = "Create a fitness measurement and wellness tracking platform with assessment history, progress charts and activity records.";
   const results = Array.from({ length: 8 }, (_, variant) => createWebsiteProject(brief, { seed: "fitness-architecture-proof", variant }));
-  const names = results.map(result => result.files.find(file => file.path === "index.html").content.match(/data-layout-architecture="([^"]+)"/)?.[1]);
+  const names = results.map(result => result.files.find(file => file.path === "index.html").content.match(/<div class="niche-home[^"]*" data-layout-architecture="([^"]+)"/)?.[1]);
   assert.deepEqual(names, ["editorial", "asymmetric", "bento", "sidebar", "immersive", "magazine", "dashboard", "stacked"]);
   assert.equal(new Set(names).size, 8, "Every candidate must select a distinct architecture");
   const styles = results.map(result => { const html = result.files.find(file => file.path === "index.html").content; const start = html.indexOf("<style data-generator-variant="); return html.slice(start, html.indexOf("</style>", start) + 8); });
