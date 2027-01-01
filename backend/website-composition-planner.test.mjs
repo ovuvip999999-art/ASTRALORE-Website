@@ -37,7 +37,7 @@ test("semantic composition audit compares actual HTML structure rather than CSS 
   const audit = auditWebsiteComposition([{ path: "index.html", content: html }, { path: "styles.css", content: css }], plan);
   assert.equal(audit.ok, true);
   assert.equal(audit.archetype, plan.architecture);
-  assert.equal(audit.sectionRoles.length, 5);
+  assert.equal(audit.sectionRoles.length, plan.sectionOrder.length);
   const generic = auditWebsiteComposition([{ path: "index.html", content: "<main><h1>Hello</h1><div class='cards'>one two three</div></main>" }, { path: "styles.css", content: ".cards{display:flex}" }], plan);
   assert.equal(generic.ok, false);
   assert.ok(generic.checks.some(check => check.id === "section-hierarchy" && !check.passed));
