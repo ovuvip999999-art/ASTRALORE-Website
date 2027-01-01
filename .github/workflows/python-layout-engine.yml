@@ -4,10 +4,14 @@ on:
     branches: [feature/python-assisted-layout-engine]
     paths:
       - "tools/layout_engine/**"
+      - "website-studio-layout-renderer.mjs"
+      - "tests/website-studio-layout-renderer.test.mjs"
       - ".github/workflows/python-layout-engine.yml"
   pull_request:
     paths:
       - "tools/layout_engine/**"
+      - "website-studio-layout-renderer.mjs"
+      - "tests/website-studio-layout-renderer.test.mjs"
       - ".github/workflows/python-layout-engine.yml"
 jobs:
   validate:
@@ -17,9 +21,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Run layout engine unit tests
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Python layout engine tests
         run: python -m unittest discover -s tools/layout_engine -p "test_*.py" -v
       - name: Validate JSON blueprint contract
         run: |
           python tools/layout_engine/layout_engine.py "Premium travel website with cinematic destinations and booking" --seed ci > /tmp/layouts.json
-          python -c "import json; d=json.load(open('/tmp/layouts.json')); assert d['selected_count']==4 and d['unique_archetypes']==4; print('4 structurally distinct blueprints validated:', ', '.join(x['archetype'] for x in d['layouts']))"
+          python -c "import json; d=json.load(open('/tmp/layouts.json')); assert d['selected_count']==4 and d['unique_archetypes']==4; print('4 distinct blueprints:', ', '.join(x['archetype'] for x in d['layouts']))"
+      - name: Validate browser renderer syntax
+        run: node --check website-studio-layout-renderer.mjs
+      - name: Test eight independent HTML/CSS templates
+        run: node --test tests/website-studio-layout-renderer.test.mjs
