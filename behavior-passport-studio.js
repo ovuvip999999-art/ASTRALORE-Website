@@ -227,7 +227,7 @@ function renderWebsiteCandidates(candidates){
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
-  const direction=document.createElement("span");direction.textContent=candidate.spec.category+" · layout "+(candidate.spec.variant+1);
+  const direction=document.createElement("span");direction.textContent=candidate.spec.label+" · layout "+(candidate.spec.variant+1);
   head.append(title,direction);
   const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
