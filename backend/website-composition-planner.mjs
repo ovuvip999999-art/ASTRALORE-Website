@@ -145,3 +145,30 @@ export function buildWebsiteCompositionPlan(prompt, generationSeed = "") {
     ].join("\n")
   });
 }
+
+export function auditWebsiteComposition(files, plan) {
+  const entry = (Array.isArray(files) ? files : []).find(file =>
+    /(^|\\/)index\\.html?$/i.test(String(file?.path || ""))
+  ) || (Array.isArray(files) ? files.find(file => /\\.html?$/i.test(String(file?.path || ""))) : null);
+  const html = String(entry?.content || "");
+  const main = html.match(/<main\\b([^>]*)>([\\s\\S]*?)<\\/main>/i);
+  const roles = [...html.matchAll(/data-section-role\\s*=\\s*["']([^"']+)["']/gi)].map(match => match[1].trim().toLowerCase());
+  const uniqueRoles = [...new Set(roles)];
+  const archetype = html.match(/data-layout-archetype\\s*=\\s*["']([^"']+)["']/i)?.[1] || "";
+  const category = html.match(/data-site-archetype\\s*=\\s*["']([^"']+)["']/i)?.[1] || "";
+  const checks = [
+    { id: "semantic-main", passed: Boolean(main), detail: "Entry page has a semantic main container." },
+    { id: "category-marker", passed: category === plan.category, detail: "Main page identifies the interpreted website category." },
+    { id: "layout-marker", passed: archetype === plan.architecture, detail: "Main page identifies the selected composition architecture." },
+    { id: "section-hierarchy", passed: uniqueRoles.length >= 4, detail: "At least four distinct semantic section roles are present." },
+    { id: "section-elements", passed: (html.match(/<section\\b/gi) || []).length >= 3, detail: "The page uses multiple distinct section containers." }
+  ];
+  const ok = checks.every(check => check.passed);
+  const failed = checks.filter(check => !check.passed).map(check => check.id);
+  return Object.freeze({
+    ok, checks, category, archetype, sectionRoles: uniqueRoles,
+    feedback: ok ? "" : "COMPOSITION STRUCTURE REPAIR REQUIRED: " + failed.join(", ") +
+      ". Rebuild the HTML DOM to match category " + plan.category + " and architecture " + plan.architecture +
+      ". The main element must carry data-site-archetype and data-layout-archetype, and at least four distinct major sections must carry meaningful data-section-role attributes. Do not attempt to fix this with CSS-only changes."
+  });
+}
