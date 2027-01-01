@@ -503,7 +503,8 @@ function getStructuralArchitectureStyles(spec) {
   ];
   return layouts.join("") + '@media(max-width:760px){' + r[2] + ',' + r[3] + ',' + r[6] + '{display:block}' + '.niche-home[data-layout-architecture]>*{width:100%!important;max-width:100%;margin:0 auto 28px!important;position:static!important;min-height:0}' + r[4] + '>:first-child{width:100vw;min-height:620px;padding:70px 7vw;margin-left:calc(50% - 50vw)!important}}';
 }
-\nfunction renderPage(path, spec) {
+
+function renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
   const copy = getCopy(page, spec.category, spec.plan);
   const nav = spec.pages.map(id => '<a href="' + (id === "index" ? "index.html" : id + ".html") + '"' + (id === page ? ' aria-current="page"' : "") + '>' + escapeHtml(id === "index" ? "Home" : titleCase(id)) + '</a>').join("");
