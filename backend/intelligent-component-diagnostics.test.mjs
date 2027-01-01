@@ -35,10 +35,13 @@ test("detects missing local script and stylesheet references", () => {
 });
 
 test("does not report external asset URLs as missing local files", () => {
-  const report = analyzeProjectDiagnostics([{
-    path: "index.html",
-    content: '<link rel="stylesheet" href="https://cdn.example.test/site.css"><script src="/assets/app.js"></script>'
-  }]);
+  const report = analyzeProjectDiagnostics([
+    {
+      path: "index.html",
+      content: '<link rel="stylesheet" href="https://cdn.example.test/site.css"><script src="/assets/app.js"></script>'
+    },
+    { path: "assets/app.js", content: "console.log('local');" }
+  ]);
   assert.equal(report.issueCount, 0);
 });
 
