@@ -40,7 +40,7 @@ test("escapes user-provided site names instead of injecting markup", () => {
 test("uses only local static assets and makes demo form limitations explicit", () => {
   const result = createWebsiteProject("Create a business website with a contact form.");
   assert.ok(result.files.every(file => !/https?:\/\//i.test(file.content)));
-  assert.match(result.files.find(file => file.path === "contact.html").content, /not connected to a server/);
+  assert.match(result.files.find(file => file.path === "contact.html").content, /no message is sent to a server/);
   assert.equal(websiteGeneratorLimits.aiRequired, false);
   assert.equal(websiteGeneratorLimits.networkRequired, false);
 });
