@@ -19,6 +19,12 @@ on:
       - ".github/workflows/python-layout-engine.yml"
   pull_request:
     paths:
+      - "tests/website-studio-diversity.test.mjs"
+      - "website-studio-diversity.mjs"
+      - "backend/universal-static-project-service.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/website-composition-planner.test.mjs"
+      - "backend/website-composition-planner.mjs"
       - "tools/layout_engine/**"
       - "website-studio-layout-renderer.mjs"
       - "tests/website-studio-layout-renderer.test.mjs"
