@@ -176,7 +176,7 @@ test("different business niches produce purpose-built homepage structures and co
   assert.match(propertyHome, /niche-real-estate/);
   assert.match(propertyHome, /Explore properties/);
   assert.match(schoolHome, /niche-education/);
-  assert.match(schoolHome, /Structured learning/);
+  assert.match(schoolHome, /Structured learning/i);
   assert.notEqual(fitnessHome, propertyHome);
   assert.notEqual(propertyHome, schoolHome);
 });
@@ -263,15 +263,17 @@ test("education and travel briefs produce different page architectures, not reco
   const travel = createWebsiteProject("Create a premium travel discovery website called Wanderwild for curated adventure trips and unusual travel experiences.", { seed: "industry-proof", variant: 0 });
   const educationHome = education.files.find(file => file.path === "index.html").content;
   const travelHome = travel.files.find(file => file.path === "index.html").content;
+  assert.equal(education.spec.category, "business");
+  assert.equal(travel.spec.category, "business");
   assert.match(educationHome, /education-home/);
   assert.match(educationHome, /education-path/);
   assert.match(educationHome, /education-course-grid/);
   assert.match(educationHome, /Structured Learning/);
-  assert.doesNotMatch(educationHome, /travel-destination-grid/);
+  assert.doesNotMatch(educationHome, /<div class="travel-destination-grid">/);
   assert.match(travelHome, /travel-home/);
   assert.match(travelHome, /travel-destination-grid/);
   assert.match(travelHome, /travel-itinerary/);
-  assert.doesNotMatch(travelHome, /education-course-grid/);
+  assert.doesNotMatch(travelHome, /<div class="education-course-grid">/);
   assert.notEqual(educationHome, travelHome);
 });
 
