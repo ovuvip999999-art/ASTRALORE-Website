@@ -140,7 +140,7 @@ export function analyzeWithTypeScript(ts, inputFiles) {
   };
   const absolutePath = value => {
     const parts = [];
-    for (const part of String(value || "").replace(/\\\\/g, "/").split("/")) {
+    for (const part of String(value || "").replace(/\\/g, "/").split("/")) {
       if (!part || part === ".") continue;
       if (part === "..") parts.pop();
       else parts.push(part);
