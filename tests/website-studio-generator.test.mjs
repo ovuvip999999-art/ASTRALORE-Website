@@ -187,3 +187,19 @@ test("uses explicit brand names and escapes them in generated markup", () => {
   assert.doesNotMatch(home, /<script>alert\(1\)<\/script>/);
   assert.match(home, /style-luxury/);
 });
+
+test("assigns useful niche-specific names when no brand is supplied", () => {
+  assert.equal(createWebsiteProject("Create a yoga studio website with class schedules.").name, "Move Studio");
+  assert.equal(createWebsiteProject("Create a real estate website with property listings.").name, "Goodground Realty");
+  assert.equal(createWebsiteProject("Create an education academy with online courses.").name, "Learning House");
+});
+
+test("keeps niche content and the chosen design variation deterministic", () => {
+  const brief = "Create a premium yoga studio website for busy professionals with online booking and membership options.";
+  const first = createWebsiteProject(brief, { seed: "niche-stable", variant: 3 });
+  const repeat = createWebsiteProject(brief, { seed: "niche-stable", variant: 3 });
+  assert.deepEqual(first.files, repeat.files);
+  assert.equal(first.name, "Move Studio");
+  assert.equal(first.spec.plan.niche.id, "fitness");
+  assert.equal(first.spec.variant, 3);
+});
