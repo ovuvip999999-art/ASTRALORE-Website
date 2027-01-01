@@ -531,3 +531,6 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .code-repair-columns pre{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font:10px/1.5 ui-monospace,monospace}
 .code-diagnostic p{margin:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
 @media(max-width:650px){.code-repair-columns{grid-template-columns:1fr}}
+
+.code-compiler-status{margin:2px 0 9px;padding:7px 9px;border:1px solid #34485e;border-radius:6px;background:#182331;color:#b7c9dc;font-size:10px}
+.code-compiler-status.is-warning{border-color:#6b5938;background:#2a2419;color:#e2c58f}
