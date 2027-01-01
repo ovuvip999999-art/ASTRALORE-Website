@@ -375,7 +375,7 @@ function getBriefStyles(spec) {
     ".fitness-hero,.estate-hero,.beauty-hero,.pet-hero,.auto-hero{grid-template-columns:1.25fr .75fr;min-height:720px}.fitness-orbit,.estate-hero-mark,.beauty-stilllife,.pet-portrait,.auto-visual{min-height:540px}.fitness-programs,.estate-listings,.beauty-menu,.event-calendar,.pet-care,.auto-services,.cause-programs{background:var(--surface-alt);padding:75px 5vw}.event-hero,.cause-hero{min-height:700px}.event-card-grid,.cause-program-grid{grid-template-columns:1fr}"
   ];
   const selectedExtra = spec.variant >= 4 ? extraLayouts[spec.variant - 4] + nicheExtra[spec.variant - 4] : "";
-  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra;
+  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra + getStructuralArchitectureStyles(spec);
 }
 
 function renderCategoryHome(spec) {
@@ -480,7 +480,30 @@ function getVariantStyles(spec) {
   return (rules[spec.variant % rules.length] || rules[0]) + extra + "@media(max-width:760px){" + mobile + "}";
 }
 
-function renderPage(path, spec) {
+
+const LAYOUT_ARCHITECTURES = Object.freeze(["editorial","asymmetric","bento","sidebar","immersive","magazine","dashboard","stacked"]);
+function applyStructuralArchitecture(spec, markup) {
+  if (!spec.plan?.niche) return markup;
+  const architecture = LAYOUT_ARCHITECTURES[spec.variant] || LAYOUT_ARCHITECTURES[0];
+  return markup.replace(/<div class="(niche-home[^"]*)"/, '<div class="$1 layout-architecture-' + spec.variant + '" data-layout-architecture="' + architecture + '"');
+}
+function getStructuralArchitectureStyles(spec) {
+  if (!spec.plan?.niche) return "";
+  const root = name => '.niche-home[data-layout-architecture="' + name + '"]';
+  const r = LAYOUT_ARCHITECTURES.map(root);
+  const layouts = [
+    r[0] + '> :first-child{padding-top:clamp(70px,11vw,150px);padding-bottom:clamp(70px,10vw,130px);border-bottom:1px solid var(--line)}' + r[0] + '> :nth-child(2){max-width:1050px;margin-left:auto;margin-right:auto}' + r[0] + '> :nth-child(3){border-top:1px solid var(--line)}',
+    r[1] + '> :first-child{width:84%;margin-left:0;margin-right:auto;min-height:650px}' + r[1] + '> :nth-child(2){width:68%;margin-left:auto;margin-right:0}' + r[1] + '> :nth-child(3){width:90%;margin-left:5%;margin-right:auto}' + r[1] + '> :nth-child(4){width:76%;margin-left:auto;margin-right:0}',
+    r[2] + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}' + r[2] + '> :first-child{grid-column:1/-1}' + r[2] + '> :nth-child(2){grid-column:1/span 7}' + r[2] + '> :nth-child(3){grid-column:8/-1}' + r[2] + '> :nth-child(4){grid-column:1/span 5}' + r[2] + '> :nth-child(n+5){grid-column:6/-1}',
+    r[3] + '{display:grid;grid-template-columns:minmax(190px,.34fr) minmax(0,1fr);gap:clamp(24px,5vw,76px);align-items:start}' + r[3] + '> :first-child{grid-column:1;position:sticky;top:24px;align-self:start}' + r[3] + '> :nth-child(n+2){grid-column:2}' + r[3] + '> :nth-child(2){margin-top:70px}',
+    r[4] + '> :first-child{width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding:clamp(90px,14vw,190px) max(7vw,calc((100vw - 1240px)/2));min-height:88vh;display:flex;flex-direction:column;justify-content:center;background:var(--surface-alt)}' + r[4] + '> :nth-child(2){width:min(1100px,90%);margin:80px auto}' + r[4] + '> :nth-child(3){width:100%;padding:6vw;background:var(--surface)}',
+    r[5] + '> :first-child{width:78%;margin:50px auto 90px 0;padding:clamp(55px,8vw,110px) 0}' + r[5] + '> :nth-child(2){width:62%;margin:0 0 90px auto}' + r[5] + '> :nth-child(3){width:88%;margin:0 auto 90px 0}' + r[5] + '> :nth-child(4){width:70%;margin-left:auto}',
+    r[6] + '{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);gap:18px;align-items:stretch}' + r[6] + '> :first-child{grid-column:1/-1}' + r[6] + '> :nth-child(2){grid-column:1}' + r[6] + '> :nth-child(3){grid-column:2}' + r[6] + '> :nth-child(4){grid-column:1/-1}' + r[6] + '> :nth-child(n+5){grid-column:span 1}',
+    r[7] + '> *{border:1px solid var(--line);padding:clamp(24px,4vw,58px);background:var(--surface)}' + r[7] + '> :first-child{background:var(--surface-alt);border-width:2px;min-height:620px}' + r[7] + '> :nth-child(2n){margin-left:7%;width:93%}' + r[7] + '> :nth-child(2n+1):not(:first-child){margin-right:7%;width:93%}'
+  ];
+  return layouts.join("") + '@media(max-width:760px){' + r[2] + ',' + r[3] + ',' + r[6] + '{display:block}' + '.niche-home[data-layout-architecture]>*{width:100%!important;max-width:100%;margin:0 auto 28px!important;position:static!important;min-height:0}' + r[4] + '>:first-child{width:100vw;min-height:620px;padding:70px 7vw;margin-left:calc(50% - 50vw)!important}}';
+}
+\nfunction renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
   const copy = getCopy(page, spec.category, spec.plan);
   const nav = spec.pages.map(id => '<a href="' + (id === "index" ? "index.html" : id + ".html") + '"' + (id === page ? ' aria-current="page"' : "") + '>' + escapeHtml(id === "index" ? "Home" : titleCase(id)) + '</a>').join("");
@@ -495,7 +518,7 @@ function renderPage(path, spec) {
     ? [["01", "Curiosity", "A starting point for every project"], ["02", "Collaboration", "Better ideas, made together"], ["03", "Craft", "Care in every detail"]]
     : [["01", "Thoughtful", "Every detail has a reason"], ["02", "Purposeful", "Made around what matters"], ["03", "Human", "Designed for real people"]];
   const heroMarkup = '<section class="hero"><div class="hero-copy-wrap"><p class="eyebrow"><span class="eyebrow-dot"></span>' + escapeHtml(spec.label) + ' <span class="eyebrow-separator">/</span> ' + (isHome ? "WELCOME" : escapeHtml(titleCase(page))) + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p class="hero-copy">' + escapeHtml(copy[1]) + '</p><a class="button" href="' + (isHome ? (spec.pages.includes("contact") ? "contact.html" : "about.html") : "index.html") + '">' + escapeHtml(copy[2]) + ' <span aria-hidden="true">↗</span></a><div class="hero-note"><span class="note-line"></span><span>Considered in every detail</span></div></div>' + visual + '</section>';
-  const extra = isHome ? renderCategoryHome(spec) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
+  const extra = isHome ? applyStructuralArchitecture(spec, renderCategoryHome(spec)) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '">' + getVariantStyles(spec) + getBriefStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + ' style-' + spec.plan.style + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
 }
 
