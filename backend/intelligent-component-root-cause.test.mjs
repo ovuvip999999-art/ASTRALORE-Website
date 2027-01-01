@@ -104,3 +104,19 @@ test("deduplicates repeated same-file proposals into one staged edit", () => {
   assert.equal(transaction.status, "staged");
   assert.equal(transaction.filesChanged, 1);
 });
+
+
+test("traces transitive affected files through multi-hop import chains", () => {
+  const files = [
+    { path: "src/page.js", content: 'import "./components/card.js";' },
+    { path: "src/components/card.js", content: 'import "../data/model.js";' },
+    { path: "src/data/model.js", content: "export const model = ;" }
+  ];
+  const diagnostics = [
+    { id: "root-model", path: "src/data/model.js", code: "TS1109", severity: "error", line: 1, offset: 20, message: "Expression expected" }
+  ];
+  const report = analyzeRootCauses(files, diagnostics);
+  assert.deepEqual(report.rootCauses[0].affectedFiles, [
+    "src/components/card.js", "src/data/model.js", "src/page.js"
+  ]);
+});
