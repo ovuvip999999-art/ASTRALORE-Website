@@ -1,0 +1,25 @@
+name: Python layout research engine
+on:
+  push:
+    branches: [feature/python-assisted-layout-engine]
+    paths:
+      - "tools/layout_engine/**"
+      - ".github/workflows/python-layout-engine.yml"
+  pull_request:
+    paths:
+      - "tools/layout_engine/**"
+      - ".github/workflows/python-layout-engine.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run layout engine unit tests
+        run: python -m unittest discover -s tools/layout_engine -p "test_*.py" -v
+      - name: Validate JSON blueprint contract
+        run: |
+          python tools/layout_engine/layout_engine.py "Premium travel website with cinematic destinations and booking" --seed ci > /tmp/layouts.json
+          python -c "import json; d=json.load(open('/tmp/layouts.json')); assert d['selected_count']==4 and d['unique_archetypes']==4; print('4 structurally distinct blueprints validated:', ', '.join(x['archetype'] for x in d['layouts']))"
