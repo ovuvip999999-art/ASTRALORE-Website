@@ -133,8 +133,8 @@ function inferPages(text, category) {
 }
 
 function inferName(description, category, niche) {
-  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
-  const forBrand = description.match(/\bfor\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
+  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:for|with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
+  const forBrand = description.match(/\bfor\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:for|with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
   const named = called || forBrand;
   if (named) {
     const cleaned = named[1].trim().replace(/[.,!?]+$/, "");
