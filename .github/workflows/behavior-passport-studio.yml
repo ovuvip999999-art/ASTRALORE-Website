@@ -1,7 +1,7 @@
 name: Behavior Passport Studio validation
 on:
   push:
-    branches: [feature/behavior-passport-studio-foundation, feature/website-studio-pro-architecture, feature/studio-describe-and-build]
+    branches: [feature/behavior-passport-studio-foundation, feature/website-studio-pro-architecture, feature/studio-describe-and-build, feature/studio-intelligent-component-v2]
     paths:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
