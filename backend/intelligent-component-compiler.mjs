@@ -8,7 +8,7 @@ interface Function {}
 interface CallableFunction extends Function {}
 interface NewableFunction extends Function {}
 interface IArguments { length: number; callee: Function; [index: number]: any; }
-interface String { readonly length: number; charAt(pos: number): string; slice(start?: number, end?: number): string; substring(start: number, end?: number): string; toLowerCase(): string; toUpperCase(): string; trim(): string; split(separator: string | RegExp): string[]; includes(search: string): boolean; startsWith(search: string): boolean; endsWith(search: string): boolean; replace(search: string | RegExp, replacement: string): string; match(pattern: RegExp): RegExpMatchArray | null; }
+interface String { readonly length: number; charAt(pos: number): string; slice(start?: number, end?: number): string; substring(start: number, end?: number): string; toLowerCase(): string; toUpperCase(): string; trim(): string; trimStart(): string; trimEnd(): string; split(separator: string | RegExp): string[]; includes(search: string): boolean; startsWith(search: string): boolean; endsWith(search: string): boolean; indexOf(search: string): number; lastIndexOf(search: string): number; replace(search: string | RegExp, replacement: string): string; replaceAll(search: string, replacement: string): string; match(pattern: RegExp): RegExpMatchArray | null; matchAll(pattern: RegExp): Iterable<RegExpMatchArray>; padStart(length: number, fill?: string): string; padEnd(length: number, fill?: string): string; repeat(count: number): string; }
 interface Number {}
 interface Boolean {}
 interface RegExp {}\ninterface RegExpMatchArray extends Array<string> { index?: number; input?: string; }
@@ -27,8 +27,8 @@ interface PromiseLike<T> { then<TResult1 = T, TResult2 = never>(onfulfilled?: ((
 interface Promise<T> extends PromiseLike<T> { catch<TResult = never>(onrejected?: ((reason: any) => TResult | PromiseLike<TResult>) | null): Promise<T | TResult>; finally(onfinally?: (() => void) | null): Promise<T>; }
 interface PromiseConstructor { new <T>(executor: (resolve: (value: T | PromiseLike<T>) => void, reject: (reason?: any) => void) => void): Promise<T>; resolve<T>(value: T | PromiseLike<T>): Promise<T>; reject(reason?: any): Promise<never>; all<T>(values: readonly (T | PromiseLike<T>)[]): Promise<T[]>; }
 declare var Promise: PromiseConstructor;
-interface Map<K, V> { get(key: K): V | undefined; set(key: K, value: V): this; has(key: K): boolean; delete(key: K): boolean; }
-interface Set<T> { add(value: T): this; has(value: T): boolean; delete(value: T): boolean; }
+interface Map<K, V> { readonly size: number; get(key: K): V | undefined; set(key: K, value: V): this; has(key: K): boolean; delete(key: K): boolean; clear(): void; keys(): Iterable<K>; values(): Iterable<V>; entries(): Iterable<[K, V]>; forEach(callback: (value: V, key: K, map: Map<K, V>) => void): void; }
+interface Set<T> { readonly size: number; add(value: T): this; has(value: T): boolean; delete(value: T): boolean; clear(): void; values(): Iterable<T>; keys(): Iterable<T>; entries(): Iterable<[T, T]>; forEach(callback: (value: T, key: T, set: Set<T>) => void): void; }
 interface WeakMap<K extends object, V> { get(key: K): V | undefined; set(key: K, value: V): this; }
 interface WeakSet<T extends object> { add(value: T): this; has(value: T): boolean; }
 interface SymbolConstructor { readonly iterator: symbol; readonly asyncIterator: symbol; }
