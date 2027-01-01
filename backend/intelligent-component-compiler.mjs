@@ -139,8 +139,13 @@ export function analyzeWithTypeScript(ts, inputFiles) {
     allowNonTsExtensions: true
   };
   const absolutePath = value => {
-    const path = normalize(value);
-    return path.startsWith("/") ? path : "/" + path;
+    const parts = [];
+    for (const part of String(value || "").replace(/\\\\/g, "/").split("/")) {
+      if (!part || part === ".") continue;
+      if (part === "..") parts.pop();
+      else parts.push(part);
+    }
+    return "/" + parts.join("/");
   };
   const host = {
     getCurrentDirectory: () => "/",
