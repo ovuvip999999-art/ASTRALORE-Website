@@ -48,6 +48,7 @@ jobs:
       - name: Check Studio JavaScript syntax
         run: |
           node --check behavior-passport-studio.js
-          node --check website-studio-formatters.mjs\n          node --check website-studio-diversity.mjs
+          node --check website-studio-formatters.mjs
+          node --check website-studio-diversity.mjs
       - name: Run Studio contract tests
         run: node --test tests/behavior-passport-studio.test.mjs tests/website-studio-generator.test.mjs tests/website-studio-diversity.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
