@@ -112,7 +112,7 @@ function scanHtml(files, htmlEntries) {
 
   for (const [path, source] of htmlEntries) {
     const documentIds = new Set();
-    for (const match of source.matchAll(/\\bid\\s*=\\s*(["'])(.*?)\\1/gi)) {
+    for (const match of source.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)) {
       const id = match[2];
       const offset = match.index + match[0].indexOf(match[2]);
       if (documentIds.has(id)) {
@@ -129,7 +129,7 @@ function scanHtml(files, htmlEntries) {
 
   for (const [path, source] of files) {
     if (!SOURCE_EXTENSIONS.test(path)) continue;
-    for (const match of source.matchAll(/(?:getElementById\\s*\\(\\s*["']([^"']+)["']\\s*\\)|querySelector(?:All)?\\s*\\(\\s*["']#([\\w-]+)["']\\s*\\))/g)) {
+    for (const match of source.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
       const id = match[1] || match[2];
       if (!declared.has(id)) {
         issues.push(diagnostic({
@@ -150,8 +150,8 @@ function scanLocalReferences(files, htmlEntries) {
   for (const [path, source] of htmlEntries) {
     const base = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
     const refs = [
-      ...source.matchAll(/<(?:script|link)\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>/gi),
-      ...source.matchAll(/<link\\b[^>]*?\\bhref\\s*=\\s*["']([^"']+)["'][^>]*>/gi)
+      ...source.matchAll(/<(?:script|link)\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi),
+      ...source.matchAll(/<link\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi)
     ];
     for (const match of refs) {
       const raw = match[1].split(/[?#]/, 1)[0];
