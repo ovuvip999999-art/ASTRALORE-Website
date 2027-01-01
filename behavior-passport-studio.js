@@ -384,10 +384,12 @@ function renderWebsiteCandidates(candidates){
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
   const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
-  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
+  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
   const css=candidate.files.find(file=>file.path==="styles.css").content;
-  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"");
+  const appJs=candidate.files.find(file=>file.path==="app.js")?.content||"";
+  const safeAppJs=appJs.replace(/<\/script/gi,"<\\x3c/script");
+  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script src="app\.js"><\/script>/i,"<script>"+safeAppJs+"</script>");
   const foot=document.createElement("div");foot.className="generator-candidate-foot";
   const note=document.createElement("p");note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · editable source";
   const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
