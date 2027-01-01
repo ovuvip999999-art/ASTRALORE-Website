@@ -150,7 +150,7 @@ test("interprets niche, audience, requested features and visual direction for a 
   const home = result.files.find(file => file.path === "index.html").content;
   assert.equal(result.spec.category, "business");
   assert.equal(result.spec.plan.niche.id, "fitness");
-  assert.equal(result.spec.plan.audience, "professionals");
+  assert.equal(result.spec.plan.audience, "busy professionals");
   assert.equal(result.spec.plan.style, "luxury");
   assert.ok(result.spec.pages.includes("booking"));
   assert.ok(result.spec.pages.includes("classes"));
@@ -171,7 +171,7 @@ test("different business niches produce purpose-built homepage structures and co
   const propertyHome = property.files.find(file => file.path === "index.html").content;
   const schoolHome = school.files.find(file => file.path === "index.html").content;
   assert.match(fitnessHome, /niche-fitness/);
-  assert.match(fitnessHome, /Personal coaching/);
+  assert.match(fitnessHome, /Membership options/);\n  assert.match(fitnessHome, /Classes &amp; workshops/);
   assert.match(propertyHome, /niche-real-estate/);
   assert.match(propertyHome, /Explore properties/);
   assert.match(schoolHome, /niche-education/);
