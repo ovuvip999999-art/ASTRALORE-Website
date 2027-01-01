@@ -4,7 +4,7 @@ import { createRestrictedStaticProjectRunner } from "./restricted-static-project
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 import { createStaticProjectDiagnosticRecorder } from "./static-project-diagnostics.mjs";
-import { buildWebsiteCompositionPlan } from "./website-composition-planner.mjs";
+import { buildWebsiteCompositionPlan, auditWebsiteComposition } from "./website-composition-planner.mjs";
 
 function hasManifestShape(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4 || seen.has(value)) return false;
@@ -549,7 +549,14 @@ export async function createStaticProjectArtifact({
             diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: "STATIC_SOURCE_VALIDATION_FAILED", message: String(stageError?.message || stageError).slice(0, 300) });
             throw stageError;
           }
-          const review = auditStaticProjectDesign(writeStep.files);
+          const visualReview = auditStaticProjectDesign(writeStep.files);
+          const compositionReview = context.designSeed ? auditWebsiteComposition(writeStep.files, compositionPlan) : { ok: true, checks: [], feedback: "" };
+          const review = Object.freeze({
+            ...visualReview,
+            ok: visualReview.ok && compositionReview.ok,
+            checks: [...(visualReview.checks || []), ...(compositionReview.checks || [])],
+            feedback: [visualReview.feedback, compositionReview.feedback].filter(Boolean).join(" ")
+          });
           designReview = review;
           diagnostics.record({ stage: "DESIGN_AUDIT", type: "QUALITY_CHECKS", ok: review.ok, attempt: attempt + 1, failedCheckIds: (review.checks || []).filter(item => !item.passed).map(item => item.label), passedCheckIds: (review.checks || []).filter(item => item.passed).map(item => item.label), files: writeStep.files });
           if (!review.ok) {
