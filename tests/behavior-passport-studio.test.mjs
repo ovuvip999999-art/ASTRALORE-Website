@@ -202,8 +202,7 @@ test("Format command awaits formatter and protects edits made during formatter l
 });
 
 test("Global toast notifications render above every editor and overlay layer",()=>{
-  assert.match(css,/#toast\.toast\\{[^}]*position:fixed/);
-  assert.match(css,/#toast\.toast\\{[^}]*z-index:20000/);
-  assert.match(css,/#toast\.toast\.show\\{[^}]*visibility:visible/);
-  assert.match(css,/#toast\.toast\\{[^}]*max-width:min\\(560px,calc\\(100vw - 32px\\)\\)/);
+  assert.ok(css.includes("#toast.toast{position:fixed;z-index:20000;"));
+  assert.ok(css.includes("#toast.toast.show{z-index:20000;opacity:1;visibility:visible;}"));
+  assert.ok(css.includes("max-width:min(560px,calc(100vw - 32px))"));
 });
