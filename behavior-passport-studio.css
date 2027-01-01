@@ -547,3 +547,8 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .code-root-cause p{margin:0;color:#aab6ae;font-size:10px;line-height:1.5}
 .code-root-cause small{color:#87958b;font-size:9px;overflow-wrap:anywhere}
 @media(max-width:650px){.code-root-cause-summary{padding:9px}.code-root-cause>div{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+/* Global notification layer: keep every toast above editors, panels and contextual overlays. */
+#toast.toast{position:fixed;z-index:20000;left:50%;bottom:max(20px,env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 32px));white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:none;isolation:isolate;}
+#toast.toast.show{z-index:20000;opacity:1;visibility:visible;}
