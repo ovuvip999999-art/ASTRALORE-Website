@@ -5,7 +5,7 @@ const CATEGORIES = [
   { id: "portfolio", terms: ["portfolio", "photographer", "designer", "artist", "personal website"], label: "Portfolio" },
   { id: "ecommerce", terms: ["ecommerce", "e-commerce", "online store", "shop", "products", "shopping"], label: "Online store" },
   { id: "saas", terms: ["saas", "software", "app", "platform", "dashboard", "subscription"], label: "Software" },
-  { id: "agency", terms: ["agency", "consultancy", "consulting", "services", "studio"], label: "Agency" },
+  { id: "agency", terms: ["agency", "consultancy", "consulting", "services", "creative studio", "design studio", "branding studio", "digital studio"], label: "Agency" },
   { id: "blog", terms: ["blog", "news", "articles", "magazine"], label: "Blog" }
 ];
 
@@ -118,7 +118,7 @@ function inferPages(text, category) {
   return ["index", ...new Set([...defaults, ...selected].filter(id => id !== "features" || category === "saas"))].slice(0, 8);
 }
 
-function inferName(description, category) {
+function inferName(description, category, niche) {
   const called = description.match(/\b(?:called|named)\s+["']?([A-Z][a-z0-9 &'’-]{1,42})/);
   const forBrand = description.match(/\bfor\s+["']?([A-Z][a-z0-9 &'’-]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and)\b|[,.;!?]|$)/);
   const named = called || forBrand;
@@ -126,7 +126,8 @@ function inferName(description, category) {
     const cleaned = named[1].trim().replace(/[.,!?]+$/, "");
     if (cleaned.length >= 2) return titleCase(cleaned);
   }
-  return ({ restaurant: "The Local Table", portfolio: "Creative Portfolio", ecommerce: "Everyday Goods", saas: "Northstar", agency: "Northstar Studio", blog: "The Journal", business: "Northstar Studio" })[category];
+  const nicheNames = { fitness: "Move Studio", "real-estate": "Goodground Realty", education: "Learning House", travel: "Elsewhere Travel", beauty: "Studio Ritual", events: "Gather & Co.", pets: "Good Companion", automotive: "Northline Auto", nonprofit: "Common Ground" };
+  return (niche && nicheNames[niche.id]) || ({ restaurant: "The Local Table", portfolio: "Creative Portfolio", ecommerce: "Everyday Goods", saas: "Northstar", agency: "Northstar Studio", blog: "The Journal", business: "Northstar Studio" })[category];
 }
 
 function getCopy(page, category, plan) {
