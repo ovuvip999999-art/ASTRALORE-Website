@@ -54,7 +54,7 @@ export function compareLayoutSimilarity(left, right) {
   const roles = jaccard(a.roles, b.roles);
   const order = orderSimilarity(a.roleOrder, b.roleOrder);
   const visual = jaccard(a.visual, b.visual);
-  return Math.min(1, Math.max(0, architecture * 0.34 + roles * 0.20 + order * 0.20 + visual * 0.26));
+  return Math.min(1, Math.max(0, architecture * 0.18 + roles * 0.24 + order * 0.32 + visual * 0.26));
 }
 
 export function evaluateWebsiteCandidate(candidate) {
@@ -78,7 +78,7 @@ export function evaluateWebsiteCandidate(candidate) {
 
 export function selectDiverseCandidates(candidates, options = {}) {
   const limit = Math.max(1, Math.min(8, Number.isInteger(options.limit) ? options.limit : 4));
-  const maxSimilarity = Number.isFinite(options.maxSimilarity) ? Math.min(1, Math.max(0, options.maxSimilarity)) : 0.84;
+  const maxSimilarity = Number.isFinite(options.maxSimilarity) ? Math.min(1, Math.max(0, options.maxSimilarity)) : 0.80;
   const ranked = (Array.isArray(candidates) ? candidates : [])
     .filter(candidate => candidate && Array.isArray(candidate.files))
     .map(candidate => ({ candidate, report: evaluateWebsiteCandidate(candidate) }))
