@@ -58,3 +58,34 @@ test("handles empty and malformed input without throwing", () => {
   assert.equal(report.analyzedFiles, 0);
   assert.equal(report.issueCount, 0);
 });
+
+test("does not treat the same id on separate HTML pages as a duplicate", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "index.html", content: '<main id="app"></main>' },
+    { path: "about.html", content: '<main id="app"></main>' }
+  ]);
+  assert.equal(report.diagnostics.filter(item => item.code === "DUPLICATE_HTML_ID").length, 0);
+});
+
+test("resolves root-relative local asset references against the project root", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "index.html", content: '<script src="/assets/app.js"></script>' },
+    { path: "assets/app.js", content: "console.log('ok');" }
+  ]);
+  assert.equal(report.diagnostics.filter(item => item.code === "MISSING_LOCAL_ASSET").length, 0);
+});
+
+test("reports a missing root-relative asset", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "index.html", content: '<link rel="stylesheet" href="/styles/missing.css">' }
+  ]);
+  assert.equal(report.diagnostics.filter(item => item.code === "MISSING_LOCAL_ASSET").length, 1);
+});
+
+test("preserves the opening stack after a mismatched closing delimiter", () => {
+  const report = analyzeProjectDiagnostics([
+    { path: "app.js", content: "const value = ([1, 2); }" }
+  ]);
+  assert.ok(report.diagnostics.some(item => item.code === "MISMATCHED_DELIMITER"));
+  assert.ok(report.diagnostics.some(item => item.code === "UNCLOSED_DELIMITER" && item.delimiter === "["));
+});
