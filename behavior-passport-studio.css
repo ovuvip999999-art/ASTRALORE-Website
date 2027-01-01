@@ -477,3 +477,15 @@ button:disabled{cursor:not-allowed;opacity:.45}
   -webkit-text-fill-color: #ffffff !important;
   text-shadow: none !important;
 }
+
+.describe-build-dialog{width:min(640px,calc(100vw - 28px));max-width:640px;padding:24px}
+.describe-build-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:22px}
+.describe-build-head h2{margin:7px 0;font-size:24px;letter-spacing:-.04em}
+.describe-build-head p{margin:0;color:var(--muted);font-size:13px;max-width:470px}
+.describe-build-dialog>label{display:block;margin-bottom:8px;color:var(--text);font-weight:650;font-size:13px}
+#describe-build-prompt{display:block;width:100%;resize:vertical;min-height:140px;padding:13px;border:1px solid var(--line);border-radius:8px;background:#101720;color:var(--text);font:13px/1.6 ui-monospace,monospace;outline:none}
+#describe-build-prompt:focus{border-color:#91a9c5;box-shadow:0 0 0 3px #91a9c51c}
+.describe-build-meta{display:flex;justify-content:space-between;gap:12px;margin-top:9px;color:var(--muted);font-size:10px}
+.describe-build-dialog .dialog-actions{margin-top:20px}
+.describe-build-dialog .error{min-height:16px;margin:8px 0 0}
+@media(max-width:680px){.describe-build-dialog{padding:17px}.describe-build-meta{flex-direction:column;gap:3px}}
