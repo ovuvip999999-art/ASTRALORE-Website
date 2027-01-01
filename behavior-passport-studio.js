@@ -8,6 +8,7 @@ import { createSafeRepairProposal } from "./backend/intelligent-component-repair
 import { loadTypeScriptCompiler, analyzeWithTypeScript } from "./backend/intelligent-component-compiler.mjs";
 import { analyzeRootCauses, createRootCauseRepairPlan, createAtomicRepairTransaction } from "./backend/intelligent-component-root-cause.mjs";
 import { analyzeRuntimeError } from "./backend/intelligent-component-runtime.mjs";
+import { analyzeBuildConfiguration } from "./backend/intelligent-component-build.mjs";
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
@@ -76,6 +77,8 @@ function renderCodeIntelligence(){
  const rootReport=analyzeRootCauses(project.files.filter(file=>file.kind==="text"),issues);
  const repairPlan=createRootCauseRepairPlan(project.files.filter(file=>file.kind==="text"),issues,rootReport);
  const atomicPlan=createAtomicRepairTransaction(project.files.filter(file=>file.kind==="text"),issues,rootReport);
+ const buildReport=analyzeBuildConfiguration(project.files.filter(file=>file.kind==="text"));
+ const buildMarkup='<section class="code-build-summary"><strong>Build configuration · '+esc(buildReport.framework)+' · '+esc(buildReport.status.replace(/-/g," "))+'</strong>'+(buildReport.buildCommand?'<p>Build script: <code>'+esc(buildReport.buildCommand)+'</code></p>':'')+(buildReport.diagnostics.length?buildReport.diagnostics.map(item=>'<p>'+esc(item.message)+'</p>').join(""):'<p>Static framework and build configuration checks passed.</p>')+'<small>'+esc(buildReport.limitations)+'</small></section>';
  const rootMarkup=rootReport.rootCauses.length
   ?'<section class="code-root-cause-summary"><strong>Root-cause analysis · '+rootReport.rootCauseCount+' likely causes</strong>'+rootReport.rootCauses.map(root=>'<article class="code-root-cause"><div><b>'+esc(root.kind.replace(/-/g," "))+'</b><span>'+esc(root.confidence.toUpperCase())+' confidence</span></div><p>'+esc(root.message)+'</p><small>'+esc(root.path)+':'+Number(root.line||1)+' · '+root.diagnostics.length+' related finding(s) · '+root.affectedFiles.length+' affected file(s)'+(root.upstreamFindings.length?' · '+root.upstreamFindings.length+' upstream finding(s)':'')+'</small></article>').join("")+'<small>'+repairPlan.steps.length+' deterministic repair step(s) available for review · '+repairPlan.manualReview.length+' finding group(s) need manual diagnosis</small>'+(atomicPlan.status==='staged'?'<a href="#" class="code-repair-link" data-code-repair-atomic-preview>Preview atomic repair · '+atomicPlan.filesChanged+' file(s)</a>':'')+'</section>'
   :'<section class="code-root-cause-summary"><strong>Root-cause analysis</strong><p>No error root causes found by the available checks.</p></section>';
@@ -87,8 +90,8 @@ function renderCodeIntelligence(){
    :activeCompilerStatus==="checking"
     ?'<div class="code-compiler-status">TypeScript Compiler · checking source locally…</div>'
     :'<div class="code-compiler-status">Compiler check runs before preview. Project source is never uploaded or executed by diagnostics.</div>';
- if(!issues.length){host.innerHTML=compilerStatus+rootMarkup+'<div class="code-health-ok">Code Health · No issues found by the available checks.</div>';return}
- host.innerHTML=compilerStatus+rootMarkup+'<div class="code-health-summary"><strong>'+report.errors+' errors</strong><span>'+issues.length+' total findings · live analysis</span></div>'+issues.map(issue=>{
+ if(!issues.length){host.innerHTML=compilerStatus+rootMarkup+buildMarkup+'<div class="code-health-ok">Code Health · No issues found by the available checks.</div>';return}
+ host.innerHTML=compilerStatus+rootMarkup+buildMarkup+'<div class="code-health-summary"><strong>'+report.errors+' errors</strong><span>'+issues.length+' total findings · live analysis</span></div>'+issues.map(issue=>{
   const proposal=createSafeRepairProposal(project.files.filter(file=>file.kind==="text"),issue.id);
   return '<article class="code-diagnostic"><div class="code-diagnostic-heading"><strong>'+esc(issue.message)+'</strong><span>'+esc(issue.severity.toUpperCase())+'</span></div><div class="code-diagnostic-location"><a href="#" data-code-open="'+esc(issue.path)+'" data-code-line="'+Number(issue.line||1)+'">'+esc(issue.path)+':'+Number(issue.line||1)+':'+Number(issue.column||1)+'</a> · '+esc(issue.code)+'</div>'+(proposal?'<a href="#" class="code-repair-link" data-code-repair-preview="'+esc(issue.id)+'">Preview safe correction</a>':'')+'</article>';
  }).join("");
