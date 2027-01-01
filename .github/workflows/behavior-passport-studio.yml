@@ -9,11 +9,13 @@ on:
       - "behavior-passport-studio.css"
       - "website-studio-routing.mjs"
       - "website-studio-generator.mjs"
+      - "website-studio-diversity.mjs"
       - "website-studio-editor.mjs"
       - "website-studio-formatters.mjs"
       - "website-studio-visual.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/website-studio-generator.test.mjs"
+      - "tests/website-studio-diversity.test.mjs"
       - "backend/intelligent-component-diagnostics.mjs"
       - "backend/intelligent-component-diagnostics.test.mjs"
       - "backend/intelligent-component-repair.mjs"
@@ -46,4 +48,4 @@ jobs:
           node --check behavior-passport-studio.js
           node --check website-studio-formatters.mjs
       - name: Run Studio contract tests
-        run: node --test tests/behavior-passport-studio.test.mjs tests/website-studio-generator.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
+        run: node --test tests/behavior-passport-studio.test.mjs tests/website-studio-generator.test.mjs tests/website-studio-diversity.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
