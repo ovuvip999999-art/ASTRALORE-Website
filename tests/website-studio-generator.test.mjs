@@ -461,7 +461,7 @@ test("the four premium candidate architectures create visibly different semantic
   const homes=candidates.map(item=>item.files.find(file=>file.path==="index.html").content);
   const orders=homes.map(html=>html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
   assert.equal(new Set(orders).size,4,"The four chosen directions must use four different semantic section orders");
-  const styles=homes.map(html=>html.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1]||"");
+  const styles=homes.map(html=>html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1]||"");
   assert.equal(new Set(styles).size,4,"The four directions must have distinct responsive composition rules");
   for(const html of homes) assert.match(html,/data-blueprint-layout="(editorial|bento|magazine|stacked)"/);
 });
