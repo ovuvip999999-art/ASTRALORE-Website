@@ -28,6 +28,8 @@ on:
       - "behavior-passport-studio.css"
       - "website-studio-routing.mjs"
       - "website-studio-generator.mjs"
+      - "website-studio-diversity.mjs"
+      - "tests/website-studio-diversity.test.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/website-studio-generator.test.mjs"
       - "backend/intelligent-component-diagnostics.mjs"
