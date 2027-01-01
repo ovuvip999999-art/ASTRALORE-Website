@@ -53,8 +53,8 @@ function scanDelimiters(source, path, language) {
     }
     if (quote) {
       if (escaped) { escaped = false; continue; }
-      if (ch === "\\\\") { escaped = true; continue; }
-      if (language === "javascript" && quote !== "`" && ch === "\\n") {
+      if (ch === "\\") { escaped = true; continue; }
+      if (language === "javascript" && quote !== "`" && ch === "\n") {
         issues.push(diagnostic({
           path, source, offset: i, code: "UNTERMINATED_STRING", delimiter: quote,
           rule: language + "/terminated-string",
