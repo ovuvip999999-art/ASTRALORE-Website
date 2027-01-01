@@ -111,6 +111,9 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#describe-build-generate").click();
   await page.locator("#describe-build-candidates").waitFor({state:"visible",timeout:5000});
   assert.equal(await page.locator(".generator-candidate").count(),4,"One prompt should produce four comparable design candidates");
+  const interpretedBrief=await page.locator("#describe-build-understanding").innerText();
+  assert.match(interpretedBrief,/Restaurant/,"The gallery should show the interpreted website category");
+  assert.match(interpretedBrief,/warm palette/,"The gallery should show the inferred visual palette");
   const candidateFrames=await page.locator(".generator-candidate-preview").evaluateAll(frames=>frames.map(frame=>frame.getAttribute("srcdoc")||""));
   assert.equal(candidateFrames.length,4);
   for(let index=0;index<4;index++)assert.match(candidateFrames[index],new RegExp("variant-"+index),"Each candidate must use a distinct layout variant");
