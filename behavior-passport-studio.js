@@ -270,7 +270,9 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const candidates=Array.from({length:4},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
+  const availableVariants=Array.from({length:8},(_,variant)=>variant);
+  for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
+  const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
   candidates.forEach(candidate=>validateProject(candidate.files));
   generatedWebsiteCandidates=candidates;
   renderWebsiteCandidates(candidates);
