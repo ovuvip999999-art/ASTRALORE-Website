@@ -209,7 +209,7 @@ test("Global toast notifications render above every editor and overlay layer",()
 
 test("Describe & Build evaluates eight architectures and selects four diverse, quality-scored options",()=>{
   assert.ok(js.includes('import { selectDiverseCandidates } from "./website-studio-diversity.mjs";'));
-    assert.match(js,/Array\\.from\\(\\{length:8\\},\\(_,variant\\)=>createWebsiteProject/);
+    assert.match(js,/Array\.from\(\{length:8\},\(_,variant\)=>createWebsiteProject/);
   assert.match(js,/selectDiverseCandidates\(pool,\{limit:4,maxSimilarity:0\.80\}\)/);
   assert.match(js,/const candidates=selection\.candidates/);
   assert.match(js,/diversityReport\.evaluated\+" layouts evaluated/);
