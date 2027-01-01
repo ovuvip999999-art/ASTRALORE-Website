@@ -108,27 +108,28 @@ function scanDelimiters(source, path, language) {
 
 function scanHtml(files, htmlEntries) {
   const issues = [];
-  const ids = new Map();
   const declared = new Set();
 
   for (const [path, source] of htmlEntries) {
-    for (const match of source.matchAll(/\bid\s*=\s*(["'])(.*?)\1/gi)) {
+    const documentIds = new Set();
+    for (const match of source.matchAll(/\\bid\\s*=\\s*(["'])(.*?)\\1/gi)) {
       const id = match[2];
       const offset = match.index + match[0].indexOf(match[2]);
-      if (ids.has(id)) {
+      if (documentIds.has(id)) {
         issues.push(diagnostic({
           path, source, offset, code: "DUPLICATE_HTML_ID",
           rule: "html/unique-id",
-          message: "The id '" + id + "' is duplicated; IDs must be unique within the document."
+          message: "The id '" + id + "' is duplicated in this HTML document; IDs must be unique within a document."
         }));
-      } else ids.set(id, { path, source, offset });
+      }
+      documentIds.add(id);
       declared.add(id);
     }
   }
 
   for (const [path, source] of files) {
     if (!SOURCE_EXTENSIONS.test(path)) continue;
-    for (const match of source.matchAll(/(?:getElementById\s*\(\s*["']([^"']+)["']\s*\)|querySelector(?:All)?\s*\(\s*["']#([\w-]+)["']\s*\))/g)) {
+    for (const match of source.matchAll(/(?:getElementById\\s*\\(\\s*["']([^"']+)["']\\s*\\)|querySelector(?:All)?\\s*\\(\\s*["']#([\\w-]+)["']\\s*\\))/g)) {
       const id = match[1] || match[2];
       if (!declared.has(id)) {
         issues.push(diagnostic({
@@ -149,13 +150,13 @@ function scanLocalReferences(files, htmlEntries) {
   for (const [path, source] of htmlEntries) {
     const base = path.includes("/") ? path.slice(0, path.lastIndexOf("/") + 1) : "";
     const refs = [
-      ...source.matchAll(/<(?:script|link)\b[^>]*?\bsrc\s*=\s*["']([^"']+)["'][^>]*>/gi),
-      ...source.matchAll(/<link\b[^>]*?\bhref\s*=\s*["']([^"']+)["'][^>]*>/gi)
+      ...source.matchAll(/<(?:script|link)\\b[^>]*?\\bsrc\\s*=\\s*["']([^"']+)["'][^>]*>/gi),
+      ...source.matchAll(/<link\\b[^>]*?\\bhref\\s*=\\s*["']([^"']+)["'][^>]*>/gi)
     ];
     for (const match of refs) {
       const raw = match[1].split(/[?#]/, 1)[0];
-      if (!raw || /^(?:[a-z]+:|\/\/|#|data:|blob:|\/)/i.test(raw)) continue;
-      const parts = (base + raw).split("/");
+      if (!raw || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(raw)) continue;
+      const parts = ((raw.startsWith("/") ? "" : base) + raw).split("/");
       const normalized = [];
       for (const part of parts) {
         if (!part || part === ".") continue;
