@@ -14,7 +14,7 @@ on:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
-      - "tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs"
+      - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
       - "backend/intelligent-component-diagnostics.mjs"
       - "backend/intelligent-component-diagnostics.test.mjs"
@@ -55,7 +55,7 @@ jobs:
       - name: Check Studio JavaScript syntax
         run: node --check behavior-passport-studio.js
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1
       - name: Install Chromium
