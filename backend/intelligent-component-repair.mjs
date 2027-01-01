@@ -37,7 +37,7 @@ export function createSafeRepairProposal(files, diagnosticId) {
     // Deliberately reject nested calls, literals, and compound syntax: those
     // require parser-level intent and must remain manual-review cases.
     if (issue.delimiter === "(") {
-      const prefix = file.content.slice(0, issue.offset);
+      const prefix = file.content.slice(0, issue.offset + 1);
       const control = prefix.match(/\b(if|while|for|switch|catch)\s*\($/);
       const block = file.content.indexOf("{", issue.offset + 1);
       if (control && block !== -1) {
@@ -53,6 +53,9 @@ export function createSafeRepairProposal(files, diagnosticId) {
             });
           }
         }
+        // A control-flow block was recognized, but its condition was too
+        // complex for a safe insertion. Do not fall back to an EOF append.
+        return null;
       }
     }
 
