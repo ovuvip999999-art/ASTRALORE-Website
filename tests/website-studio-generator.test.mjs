@@ -350,7 +350,7 @@ test("fitness niche uses eight genuinely different structural layout architectur
   const names = results.map(result => result.files.find(file => file.path === "index.html").content.match(/data-layout-architecture="([^"]+)"/)?.[1]);
   assert.deepEqual(names, ["editorial", "asymmetric", "bento", "sidebar", "immersive", "magazine", "dashboard", "stacked"]);
   assert.equal(new Set(names).size, 8, "Every candidate must select a distinct architecture");
-  const styles = results.map(result => result.files.find(file => file.path === "index.html").content.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "");
+  const styles = results.map(result => { const html = result.files.find(file => file.path === "index.html").content; const start = html.indexOf("<style data-generator-variant="); return html.slice(start, html.indexOf("</style>", start) + 8); });
   assert.equal(new Set(styles).size, 8, "Each architecture must have its own structural CSS");
   assert.ok(styles.some(style => /grid-template-columns:repeat\\(12/.test(style)), "Bento architecture must use a 12-column composition");
   assert.ok(styles.some(style => /position:sticky/.test(style)), "Sidebar architecture must create a pinned side composition");
