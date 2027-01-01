@@ -560,7 +560,7 @@ function applyPageBlueprint(spec, markup) {
   const annotated = ordered.map((node, index) => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="' + node.role + '" data-blueprint-index="' + index + '"'));
   const finalNodes = annotated.concat(navigation.map(node => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="navigation" data-blueprint-index="' + ordered.length + '"')));
   const architecture = LAYOUT_ARCHITECTURES[spec.variant] || 'editorial';
-  const rootOpen = opening[0].replace(/class=["']([^"']*)["']/, 'class="$1 blueprint-composed layout-architecture-' + spec.variant + '"').replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
+  const rootOpen = opening[0].replace(/class=["']([^"']*)["']/, 'class="$1 blueprint-composed layout-architecture-' + spec.variant + '"').replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-premium-composition="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
   return markup.slice(0, opening.index) + rootOpen + finalNodes.join('') + markup.slice(closeStart);
 }
 
@@ -596,6 +596,82 @@ function getStructuralArchitectureStyles(spec) {
   return layouts.join("") + '@media(max-width:760px){' + r[2] + ',' + r[3] + ',' + r[6] + '{display:block}' + '.niche-home[data-layout-architecture]>*{width:100%!important;max-width:100%;margin:0 auto 28px!important;position:static!important;min-height:0}' + r[4] + '>:first-child{width:100vw;min-height:620px;padding:70px 7vw;margin-left:calc(50% - 50vw)!important}}';
 }
 
+
+function getPremiumCompositionStyles(spec) {
+  const architecture = LAYOUT_ARCHITECTURES[spec.variant] || "editorial";
+  const root = '.blueprint-composed[data-premium-composition="' + architecture + '"]';
+  const role = name => root + '>[data-blueprint-role="' + name + '"]';
+  const recipes = {
+    editorial:
+      root + '{display:block;max-width:1320px;margin-inline:auto;padding-inline:clamp(24px,6vw,88px)}' +
+      role('hero') + '{width:100%;min-height:clamp(560px,72vh,820px);padding:clamp(90px,12vw,160px) 0;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line)}' +
+      role('hero') + ' h1{max-width:1050px;font:500 clamp(64px,10vw,142px)/.88 Georgia,serif;letter-spacing:-.075em}' +
+      role('offerings') + '{width:82%;margin:clamp(65px,9vw,120px) auto;}' +
+      role('proof') + '{width:66%;margin:0 auto clamp(65px,9vw,120px) 0;padding:clamp(28px,5vw,64px);border-left:2px solid var(--accent)}' +
+      role('process') + '{width:76%;margin:0 0 90px auto}' +
+      role('conversion') + '{padding:clamp(35px,6vw,80px);background:var(--surface);border-block:1px solid var(--line)}',
+    asymmetric:
+      root + '{display:block;max-width:1440px;margin-inline:auto;padding-inline:clamp(18px,4vw,60px)}' +
+      role('hero') + '{width:84%;min-height:680px;margin:35px 0 100px auto;padding:clamp(60px,8vw,110px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('hero') + ' h1{font-size:clamp(58px,9vw,124px);max-width:850px;line-height:.88;letter-spacing:-.09em}' +
+      role('offerings') + '{width:69%;margin:0 auto 100px 0}' +
+      role('proof') + '{width:76%;margin:0 0 100px auto;padding:48px;background:var(--surface);box-shadow:18px 18px 0 var(--surface-alt)}' +
+      role('process') + '{width:88%;margin:0 auto 100px 4%}' +
+      role('conversion') + '{width:72%;margin:0 0 100px auto;padding:48px;border:1px solid var(--accent)}',
+    bento:
+      root + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:stretch}' +
+      role('hero') + '{grid-column:1/-1;min-height:570px;padding:clamp(48px,7vw,96px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('hero') + ' h1{max-width:950px;font-size:clamp(58px,8vw,112px);line-height:.9}' +
+      role('offerings') + '{grid-column:span 7;min-height:420px;padding:clamp(25px,4vw,48px);background:var(--surface);border:1px solid var(--line)}' +
+      role('proof') + '{grid-column:span 5;padding:clamp(25px,4vw,48px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('process') + '{grid-column:span 5;padding:clamp(25px,4vw,48px);border:1px solid var(--line)}' +
+      role('conversion') + '{grid-column:span 7;padding:clamp(25px,4vw,48px);background:var(--accent);color:var(--accent-text)}' +
+      role('feature') + '{grid-column:span 6;padding:32px;background:var(--surface);border:1px solid var(--line)}',
+    sidebar:
+      root + '{display:grid;grid-template-columns:minmax(190px,.32fr) minmax(0,1fr);gap:clamp(24px,4vw,68px);align-items:start;max-width:1380px;margin-inline:auto;padding-inline:clamp(20px,5vw,72px)}' +
+      role('hero') + '{grid-column:2;grid-row:1/span 2;min-height:640px;padding:clamp(45px,6vw,82px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('hero') + ' h1{font-size:clamp(54px,7vw,96px);line-height:.92}' +
+      role('proof') + ',' + role('process') + '{grid-column:1;padding:28px 0;border-top:1px solid var(--line)}' +
+      role('offerings') + '{grid-column:2;padding:clamp(28px,4vw,54px);background:var(--surface);border:1px solid var(--line)}' +
+      role('conversion') + '{grid-column:2;padding:clamp(28px,4vw,54px);border:1px solid var(--accent)}',
+    immersive:
+      root + '{display:block;width:100%;max-width:none;padding:0;overflow:hidden}' +
+      role('hero') + '{width:100%;max-width:none;min-height:88vh;margin:0;padding:clamp(90px,13vw,180px) max(7vw,calc((100vw - 1240px)/2));display:flex;flex-direction:column;justify-content:flex-end;background:radial-gradient(ellipse at 75% 20%,color-mix(in srgb,var(--glow) 30%,transparent),transparent 45%),linear-gradient(135deg,var(--surface-alt),var(--bg));border-bottom:1px solid var(--line)}' +
+      role('hero') + ' h1{max-width:1100px;font-size:clamp(70px,12vw,170px);line-height:.84;letter-spacing:-.1em}' +
+      role('offerings') + '{width:min(1180px,88%);margin:clamp(70px,10vw,140px) auto;padding:clamp(28px,5vw,68px);background:var(--surface);border:1px solid var(--line)}' +
+      role('proof') + '{width:100%;padding:clamp(65px,9vw,120px) 8vw;background:var(--surface-alt)}' +
+      role('process') + '{width:min(1120px,88%);margin:90px auto}' +
+      role('conversion') + '{width:100%;padding:clamp(70px,10vw,130px) 8vw;background:var(--surface);border-block:1px solid var(--line)}',
+    magazine:
+      root + '{display:block;max-width:1440px;margin-inline:auto;padding-inline:clamp(18px,4vw,60px)}' +
+      role('hero') + '{width:86%;min-height:700px;margin:45px auto 90px 0;padding:clamp(50px,8vw,110px) 0;position:relative}' +
+      role('hero') + ' h1{max-width:1050px;font:500 clamp(72px,12vw,164px)/.82 Georgia,serif;letter-spacing:-.09em}' +
+      role('offerings') + '{width:70%;margin:0 0 95px auto;padding:clamp(30px,5vw,68px);background:var(--surface);border-top:4px solid var(--accent)}' +
+      role('proof') + '{width:92%;margin:0 auto 95px 0;padding:clamp(35px,6vw,80px);background:var(--surface-alt)}' +
+      role('process') + '{width:76%;margin:0 0 95px auto}' +
+      role('conversion') + '{display:grid;grid-template-columns:.35fr 1fr;gap:30px;padding:50px 0;border-top:1px solid var(--line)}',
+    dashboard:
+      root + '{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(260px,.8fr);gap:18px;align-items:stretch;max-width:1380px;margin-inline:auto;padding-inline:clamp(18px,4vw,60px)}' +
+      role('hero') + '{grid-column:1/-1;min-height:520px;padding:clamp(45px,7vw,90px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('hero') + ' h1{max-width:980px;font-size:clamp(58px,8vw,112px);line-height:.9}' +
+      role('offerings') + '{grid-column:1;padding:clamp(28px,4vw,52px);background:var(--surface);border:1px solid var(--line)}' +
+      role('proof') + '{grid-column:2;padding:clamp(28px,4vw,52px);background:var(--surface-alt);border:1px solid var(--line)}' +
+      role('process') + '{grid-column:1/-1;padding:clamp(28px,4vw,52px);border-block:1px solid var(--line)}' +
+      role('conversion') + '{grid-column:1/-1;padding:clamp(35px,5vw,65px);background:var(--surface);border:1px solid var(--line)}',
+    stacked:
+      root + '{display:block;max-width:1240px;margin-inline:auto;padding-inline:clamp(18px,4vw,60px)}' +
+      root + '>[data-blueprint-role]{position:relative;margin:0 0 22px;padding:clamp(28px,5vw,66px);border:1px solid var(--line);background:var(--surface);box-shadow:0 18px 50px color-mix(in srgb,var(--glow) 8%,transparent)}' +
+      role('hero') + '{min-height:590px;display:flex;flex-direction:column;justify-content:center;background:var(--surface-alt);border-width:2px}' +
+      role('hero') + ' h1{font-size:clamp(58px,9vw,124px);line-height:.88;letter-spacing:-.09em}' +
+      role('offerings') + '{width:92%;margin-left:auto}' +
+      role('proof') + '{width:84%;margin-right:auto}' +
+      role('process') + '{width:90%;margin-left:auto}' +
+      role('conversion') + '{width:78%;margin-right:auto;background:var(--bg);border-color:var(--accent)}'
+  };
+  const mobile = root + '{display:block;padding-inline:6vw}' + root + '>[data-blueprint-role]{grid-column:auto!important;grid-row:auto!important;width:100%!important;max-width:100%;min-height:0;margin:0 0 22px!important;padding:clamp(24px,7vw,42px)!important}' + role('hero') + '{min-height:0;padding-top:72px!important;padding-bottom:72px!important}' + role('hero') + ' h1{font-size:clamp(48px,13vw,76px)}';
+  return '/* premium-composition:' + architecture + ' */' + (recipes[architecture] || recipes.editorial) + '@media(max-width:760px){' + mobile + '}';
+}
+
 function renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
   const copy = getCopy(page, spec.category, spec.plan);
@@ -612,7 +688,7 @@ function renderPage(path, spec) {
     : [["01", "Thoughtful", "Every detail has a reason"], ["02", "Purposeful", "Made around what matters"], ["03", "Human", "Designed for real people"]];
   const heroMarkup = '<section class="hero"><div class="hero-copy-wrap"><p class="eyebrow"><span class="eyebrow-dot"></span>' + escapeHtml(spec.label) + ' <span class="eyebrow-separator">/</span> ' + (isHome ? "WELCOME" : escapeHtml(titleCase(page))) + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p class="hero-copy">' + escapeHtml(copy[1]) + '</p><a class="button" href="' + (isHome ? (spec.pages.includes("contact") ? "contact.html" : "about.html") : "index.html") + '">' + escapeHtml(copy[2]) + ' <span aria-hidden="true">↗</span></a><div class="hero-note"><span class="note-line"></span><span>Considered in every detail</span></div></div>' + visual + '</section>';
   const extra = isHome ? applyPageBlueprint(spec, applyStructuralArchitecture(spec, renderCategoryHome(spec))) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
-  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '">' + getVariantStyles(spec) + getBriefStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + ' style-' + spec.plan.style + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
+  return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '">' + getVariantStyles(spec) + getBriefStyles(spec) + getPremiumCompositionStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + ' style-' + spec.plan.style + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
 }
 
 function renderStyles(theme) {
