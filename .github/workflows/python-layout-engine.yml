@@ -16,6 +16,8 @@ on:
       - "tools/layout_engine/**"
       - "website-studio-layout-renderer.mjs"
       - "tests/website-studio-layout-renderer.test.mjs"
+      - "website-studio-generator.mjs"
+      - "tests/website-studio-generator.test.mjs"
       - ".github/workflows/python-layout-engine.yml"
 jobs:
   validate:
@@ -40,5 +42,9 @@ jobs:
           node --check behavior-passport-studio.js
       - name: Run Studio contract tests
         run: node --test tests/behavior-passport-studio.test.mjs
+      - name: Test native premium website generation and composition recipes
+        run: |
+          node --test tests/website-studio-generator.test.mjs
+          node --test tests/website-studio-diversity.test.mjs
       - name: Test eight independent HTML/CSS templates
         run: node --test tests/website-studio-layout-renderer.test.mjs
