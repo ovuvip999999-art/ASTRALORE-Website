@@ -39,7 +39,7 @@ const PARSERS = {
   Shell: ["sh", ["sh"]]
 };
 const formatterPromises = new Map();
-const sqlFormatterPromise = import("https://esm.sh/sql-formatter@15.5.2?bundle");
+let sqlFormatterPromise;\nfunction loadSqlFormatter() {\n  if (!sqlFormatterPromise) sqlFormatterPromise = import("https://esm.sh/sql-formatter@15.5.2?bundle").catch(error => { sqlFormatterPromise = null; throw new Error("Could not load the SQL formatter. Check your connection and retry. " + error.message); });\n  return sqlFormatterPromise;\n}
 
 function pluginModule(name) {
   if (!formatterPromises.has(name)) {
@@ -75,7 +75,7 @@ export async function formatDocumentAsync(source, language, options = {}) {
       return { formatted, changed: formatted !== input };
     }
     if (language === "SQL") {
-      const mod = await sqlFormatterPromise;
+      const mod = await loadSqlFormatter();
       const format = mod.format || mod.default?.format;
       if (typeof format !== "function") throw new Error("SQL formatter did not expose its format function.");
       const formatted = format(input, { language: options.sqlDialect || "sql", tabWidth: 2, keywordCase: "upper", linesBetweenQueries: 2 });
