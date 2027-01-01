@@ -353,7 +353,7 @@ test("fitness niche uses eight genuinely different structural layout architectur
   const styles = results.map(result => { const html = result.files.find(file => file.path === "index.html").content; const start = html.indexOf("<style data-generator-variant="); return html.slice(start, html.indexOf("</style>", start) + 8); });
   assert.equal(new Set(styles).size, 8, "Each architecture must have its own structural CSS");
   assert.ok(styles.some(style => /grid-template-columns:repeat\\(12/.test(style)), "Bento architecture must use a 12-column composition");
-  assert.ok(styles.some(style => /position:sticky/.test(style)), "Sidebar architecture must create a pinned side composition");
-  assert.ok(styles.some(style => /min-height:88vh/.test(style)), "Immersive architecture must create a full-screen opening composition");
+  assert.ok(styles.some(style => style.includes("position:sticky")), "Sidebar architecture must create a pinned side composition");
+  assert.ok(styles.some(style => style.includes("min-height:88vh")), "Immersive architecture must create a full-screen opening composition");
   assert.ok(styles.some(style => /nth-child\\(2n\\)/.test(style)), "Stacked architecture must create alternating section geometry");
 });
