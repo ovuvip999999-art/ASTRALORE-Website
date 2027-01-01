@@ -197,9 +197,9 @@ function getCopy(page, category, plan) {
     faq: ["Good questions deserve clear answers.", "Find useful answers to the things people ask most often.", "Browse answers"]
   };
   const fallback = ["A little more of what matters.", "Discover the people, ideas and details that make this experience different.", "Learn more"];
-  if (page === "index" && plan?.niche) return [niche.title, niche.description, plan.cta];
+  if (page === "index" && plan?.niche) return [plan.niche.title, plan.niche.description, plan.cta];
   if (tailoredPages[page]) return tailoredPages[page];
-  if (plan?.niche && page === "services") return ["Support that fits your needs.", niche.description, "Explore services"];
+  if (plan?.niche && page === "services") return ["Support that fits your needs.", plan.niche.description, "Explore services"];
   return (copy[category] && copy[category][page]) || fallback;
 }
 
@@ -227,7 +227,7 @@ function getCards(category, page, plan) {
   if ((page === "services" || page === "products" || page === "menu") && plan?.offerings?.length) return plan.offerings.map((item,index)=>[String(index+1).padStart(2,"0"),titleCase(item),"Explore "+item+" with "+(plan.audience?"an approach designed for "+plan.audience:"thoughtful details and clear next steps")+"."]);
   if (pageCards[page]) return pageCards[page];
   if (plan?.features?.length) return plan.features.slice(0, 3).map((feature, index) => [String(index + 1).padStart(2, "0"), feature.title, feature.description]);
-  if (plan?.niche?.cards && page !== "contact") return niche.cards;
+  if (plan?.niche?.cards && page !== "contact") return plan.niche.cards;
   return data[category] || data.business;
 }
 
