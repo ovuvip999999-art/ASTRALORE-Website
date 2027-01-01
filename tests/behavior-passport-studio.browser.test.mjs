@@ -17,7 +17,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#describe-build-open").click();
   await page.locator("#describe-build-prompt").fill("Create a premium yoga studio website for busy professionals with class schedules and membership options.");
   await page.locator("#describe-build-generate").click();
-  await page.waitForFunction(()=>document.querySelectorAll(".generator-candidate").length===4,{timeout:10000});
+  await page.waitForFunction(()=>document.querySelectorAll(".generator-candidate").length===4,null,{timeout:10000});
   const candidateEvidence=await page.locator(".generator-candidate").evaluateAll(cards=>cards.map(card=>({label:card.querySelector(".generator-candidate-head span")?.textContent||"",preview:card.querySelector("iframe")?.srcdoc||""})));
   assert.equal(new Set(candidateEvidence.map(item=>item.label)).size,4,"A generation must offer four distinct layout directions");
   assert.equal(new Set(candidateEvidence.map(item=>item.preview)).size,4,"Each candidate preview must have a different rendered composition");
