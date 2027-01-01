@@ -13,7 +13,7 @@ const PAGE_RULES = [
   { id: "about", terms: ["about", "our story", "team", "who we are"] },
   { id: "services", terms: ["service", "services", "what we do", "solutions"] },
   { id: "products", terms: ["product", "products", "shop", "store", "catalog"] },
-  { id: "pricing", terms: ["pricing", "plans", "subscription", "packages"] },
+  { id: "pricing", terms: ["pricing", "price plans", "subscription", "packages"] },
   { id: "menu", terms: ["menu", "dishes", "food", "drinks"] },
   { id: "gallery", terms: ["gallery", "portfolio", "work", "projects"] },
   { id: "blog", terms: ["blog", "articles", "news", "updates"] },
