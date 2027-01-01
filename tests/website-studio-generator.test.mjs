@@ -171,7 +171,8 @@ test("different business niches produce purpose-built homepage structures and co
   const propertyHome = property.files.find(file => file.path === "index.html").content;
   const schoolHome = school.files.find(file => file.path === "index.html").content;
   assert.match(fitnessHome, /niche-fitness/);
-  assert.match(fitnessHome, /Membership options/);\n  assert.match(fitnessHome, /Classes &amp; workshops/);
+  assert.match(fitnessHome, /Membership options/);
+  assert.match(fitnessHome, /Classes &amp; workshops/);
   assert.match(propertyHome, /niche-real-estate/);
   assert.match(propertyHome, /Explore properties/);
   assert.match(schoolHome, /niche-education/);
