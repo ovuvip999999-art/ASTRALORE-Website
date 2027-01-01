@@ -4,6 +4,10 @@ on:
     branches: [feature/python-assisted-layout-engine]
     paths:
       - "tools/layout_engine/**"
+      - "backend/universal-static-project-service.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/website-composition-planner.test.mjs"
+      - "backend/website-composition-planner.mjs"
       - "website-studio-layout-renderer.mjs"
       - "website-studio-generator.mjs"
       - "website-studio-diversity.mjs"
@@ -42,11 +46,15 @@ jobs:
         run: |
           node --check website-studio-layout-renderer.mjs
           node --check behavior-passport-studio.js
+          node --check backend/website-composition-planner.mjs
+          node --check backend/universal-static-project-service.mjs
       - name: Run Studio contract tests
         run: node --test tests/behavior-passport-studio.test.mjs
       - name: Test native premium website generation and composition recipes
         run: |
           node --test tests/website-studio-generator.test.mjs
           node --test tests/website-studio-diversity.test.mjs
+          node --test backend/website-composition-planner.test.mjs
+          node --test backend/universal-static-project-service.test.mjs
       - name: Test eight independent HTML/CSS templates
         run: node --test tests/website-studio-layout-renderer.test.mjs
