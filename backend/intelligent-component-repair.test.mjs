@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSafeRepairProposal } from "./intelligent-component-repair.mjs";
+import { analyzeProjectDiagnostics } from "./intelligent-component-diagnostics.mjs";
 
 test("proposes closing an unterminated string without changing other source", () => {
   const files = [{ path: "app.js", content: 'const title = "broken' }];
-  const proposal = createSafeRepairProposal(files, "app.js:UNTERMINATED_STRING:20");
+  const issue = analyzeProjectDiagnostics(files).diagnostics.find(item => item.code === "UNTERMINATED_STRING");
+  const proposal = createSafeRepairProposal(files, issue.id);
   assert.ok(proposal);
   assert.equal(proposal.correctedContent, 'const title = "broken"');
   assert.equal(files[0].content, 'const title = "broken');
@@ -12,18 +14,19 @@ test("proposes closing an unterminated string without changing other source", ()
 
 test("proposes closing an unterminated block comment", () => {
   const files = [{ path: "app.js", content: "const ready = true; /* unfinished" }];
-  const proposal = createSafeRepairProposal(files, "app.js:UNTERMINATED_COMMENT:32");
+  const issue = analyzeProjectDiagnostics(files).diagnostics.find(item => item.code === "UNTERMINATED_COMMENT");
+  const proposal = createSafeRepairProposal(files, issue.id);
   assert.ok(proposal);
   assert.equal(proposal.correctedContent, "const ready = true; /* unfinished\n*/");
 });
 
 test("closes all unclosed delimiters in reverse opening order", () => {
   const files = [{ path: "app.js", content: "function run() { return [1, 2" }];
-  const report = (await import("./intelligent-component-diagnostics.mjs")).analyzeProjectDiagnostics(files);
+  const report = analyzeProjectDiagnostics(files);
   const issue = report.diagnostics.find(item => item.code === "UNCLOSED_DELIMITER");
   const proposal = createSafeRepairProposal(files, issue.id);
   assert.ok(proposal);
-  assert.equal(proposal.correctedContent, "function run() { return [1, 2]} )");
+  assert.equal(proposal.correctedContent, "function run() { return [1, 2]}");
 });
 
 test("does not propose an ambiguous fix for mismatched delimiters", () => {
