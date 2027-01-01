@@ -387,7 +387,7 @@ function runStaticChecks() {
     if (doc.querySelector("form")) issues.push("REVIEW: forms are disabled in the sandbox.");
     if (doc.querySelector("iframe,object,embed")) issues.push("REVIEW: embedded content is blocked in the sandbox.");
     const source = state.files.map(file => file.content).join("\n");
-    if (/\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
+    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
   }
 
   const report = analyzeProjectDiagnostics(state.files);
