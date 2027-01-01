@@ -7,6 +7,8 @@ on:
     paths:
       - "backend/community-compute/public-generation-policy.mjs"
       - "backend/community-compute/public-generation-policy.test.mjs"
+      - "backend/community-compute/inference-worker-runtime.mjs"
+      - "backend/community-compute/inference-worker-runtime.test.mjs"
       - ".github/workflows/nadi-public-generation-tests.yml"
   pull_request:
     branches:
@@ -31,6 +33,6 @@ jobs:
         with:
           node-version: "22"
       - name: Syntax validation
-        run: node --check backend/community-compute/public-generation-policy.mjs
+        run: node --check backend/community-compute/public-generation-policy.mjs && node --check backend/community-compute/inference-worker-runtime.mjs
       - name: Public generation privacy and routing tests
-        run: node --test backend/community-compute/public-generation-policy.test.mjs backend/community-compute/nadi-control-plane.e2e.test.mjs
+        run: node --test backend/community-compute/public-generation-policy.test.mjs backend/community-compute/inference-worker-runtime.test.mjs backend/community-compute/nadi-control-plane.e2e.test.mjs
