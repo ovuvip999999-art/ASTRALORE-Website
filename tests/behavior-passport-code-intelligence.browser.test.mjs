@@ -55,7 +55,8 @@ try {
   if (!/TypeScript Compiler/.test(compilerPanel)) throw new Error("Compiler failed to load in browser: " + compilerPanel);
   await page.waitForFunction(() => /TS\d+/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
   await page.getByText(/Root-cause analysis/).waitFor({ timeout: 5000 });
-  await page.getByText(/likely causes|syntax/i).waitFor({ timeout: 5000 });
+  await page.locator(".code-root-cause").first().waitFor({ timeout: 5000 });
+  assert.match(await page.locator(".code-root-cause").first().innerText(), /syntax/i);
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"), { timeout: 10000 });
   assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
 
