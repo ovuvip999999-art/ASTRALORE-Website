@@ -16,6 +16,7 @@ on:
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "tests/behavior-passport-code-intelligence.browser.test.mjs"
       - "backend/intelligent-component-diagnostics.mjs"
       - "backend/intelligent-component-diagnostics.test.mjs"
       - "backend/intelligent-component-repair.mjs"
@@ -36,6 +37,7 @@ on:
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "tests/behavior-passport-code-intelligence.browser.test.mjs"
       - "backend/intelligent-component-diagnostics.mjs"
       - "backend/intelligent-component-diagnostics.test.mjs"
       - "backend/intelligent-component-repair.mjs"
@@ -63,4 +65,4 @@ jobs:
       - name: Run real browser workflow tests
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
-        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs
+        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs tests/behavior-passport-code-intelligence.browser.test.mjs
