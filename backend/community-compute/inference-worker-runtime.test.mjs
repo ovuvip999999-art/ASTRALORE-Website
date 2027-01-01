@@ -23,7 +23,7 @@ function lease(overrides={}){
 }
 function executor(runModel=async()=>"<main>Generated page</main>"){
   return createNadiInferenceWorkerExecutor({
-    workerId,secret,modelId:"test/model",modelRevision,runModel,
+    workerId,secret,modelId:"test/model",modelRevision:revision,runModel,
     consumeControllerNonce:async()=>true,now
   });
 }
@@ -64,7 +64,7 @@ test("rejects expired leases and model revision substitution",async()=>{
 test("rejects replayed or invalid controller signatures",async()=>{
   const signed=await envelope(lease());
   const worker= createNadiInferenceWorkerExecutor({
-    workerId,secret,modelId:"test/model",modelRevision,runModel:async()=>"ok",
+    workerId,secret,modelId:"test/model",modelRevision:revision,runModel:async()=>"ok",
     consumeControllerNonce:async()=>false,now
   });
   await assert.rejects(()=>worker.execute(signed),/SIGNATURE_NONCE_REPLAYED/);
