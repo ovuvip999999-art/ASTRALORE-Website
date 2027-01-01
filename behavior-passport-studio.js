@@ -1,11 +1,12 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
+import { createWebsiteProject } from "./website-studio-generator.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "./website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "./website-studio-visual.mjs";
 import { visualMonitorScript } from "./website-studio-visual-monitor.mjs";
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
-const $=id=>document.getElementById(id);let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
+const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
 {path:"styles.css",kind:"text",content:"*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101827;color:#f3f6fb;font:18px system-ui,sans-serif}.hero{max-width:720px;padding:48px}h1{font-size:clamp(42px,8vw,76px);letter-spacing:-.05em;margin:10px 0}.eyebrow{font-size:12px;letter-spacing:.2em;color:#9dbbdb}button{border:0;border-radius:8px;padding:12px 18px;background:#dbe8f5;color:#172438;font-weight:700;cursor:pointer}"},
@@ -218,5 +219,71 @@ $("layers-refresh").addEventListener("click",renderLayers);$("open-project-libra
  const panels=document.querySelectorAll("[data-visual-menu-panel]");panels.forEach(panel=>{const category=panel.dataset.visualMenuPanel;panel.hidden=true;panel.dataset.available=String(!!allow[category])});
  showVisualMenuRoot();
 }
-function showVisualMenuRoot(){document.querySelectorAll("[data-visual-menu-panel]").forEach(panel=>panel.hidden=true);$("visual-menu-root").hidden=false}function showVisualMenuCategory(category){const panel=document.querySelector(`[data-visual-menu-panel="${category}"]`);if(!panel)return;$("visual-menu-root").hidden=true;document.querySelectorAll("[data-visual-menu-panel]").forEach(item=>item.hidden=item!==panel);panel.querySelector("input,select,button:not([data-visual-menu-back])")?.focus({preventScroll:true})}document.querySelector(".visual-context-panel").addEventListener("click",e=>{const option=e.target.closest("[data-visual-menu-category]");if(option){showVisualMenuCategory(option.dataset.visualMenuCategory);return}if(e.target.closest("[data-visual-menu-back]"))showVisualMenuRoot()});$("visual-context-menu").addEventListener("click",()=>{const details=document.querySelector(".visual-context-panel");if(!selectedVisual||!details)return;details.open=!details.open;$("visual-context-menu").setAttribute("aria-expanded",String(details.open));if(details.open)showVisualMenuRoot()});$("choose-background-image").addEventListener("click",()=>$("background-image-file").click());$("choose-background-video").addEventListener("click",()=>$("background-video-file").click());$("background-image-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"image").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("background-video-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"video").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("visual-background-asset").addEventListener("change",()=>{if($("visual-background-asset").value)$("visual-background-video-asset").value="";applyVisualBackground()});$("visual-background-video-asset").addEventListener("change",()=>{if($("visual-background-video-asset").value)$("visual-background-asset").value="";applyVisualBackground()});$("apply-visual-spacing").addEventListener("click",applyVisualStyle);$("apply-visual-layout-border").addEventListener("click",applyVisualLayout);document.addEventListener("keydown",e=>{if(e.key==="Escape"){const details=document.querySelector(".visual-context-panel");if(details?.open){details.open=false;showVisualMenuRoot();$("visual-context-menu").setAttribute("aria-expanded","false")}}});boot().catch(e=>{document.documentElement.dataset.studioReady="error";setStatus("Storage unavailable: "+e.message,true);toast("Local storage could not be opened.")});
+function showVisualMenuRoot(){document.querySelectorAll("[data-visual-menu-panel]").forEach(panel=>panel.hidden=true);$("visual-menu-root").hidden=false}function showVisualMenuCategory(category){const panel=document.querySelector(`[data-visual-menu-panel="${category}"]`);if(!panel)return;$("visual-menu-root").hidden=true;document.querySelectorAll("[data-visual-menu-panel]").forEach(item=>item.hidden=item!==panel);panel.querySelector("input,select,button:not([data-visual-menu-back])")?.focus({preventScroll:true})}document.querySelector(".visual-context-panel").addEventListener("click",e=>{const option=e.target.closest("[data-visual-menu-category]");if(option){showVisualMenuCategory(option.dataset.visualMenuCategory);return}if(e.target.closest("[data-visual-menu-back]"))showVisualMenuRoot()});$("visual-context-menu").addEventListener("click",()=>{const details=document.querySelector(".visual-context-panel");if(!selectedVisual||!details)return;details.open=!details.open;$("visual-context-menu").setAttribute("aria-expanded",String(details.open));if(details.open)showVisualMenuRoot()});$("choose-background-image").addEventListener("click",()=>$("background-image-file").click());$("choose-background-video").addEventListener("click",()=>$("background-video-file").click());$("background-image-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"image").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("background-video-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"video").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("visual-background-asset").addEventListener("change",()=>{if($("visual-background-asset").value)$("visual-background-video-asset").value="";applyVisualBackground()});$("visual-background-video-asset").addEventListener("change",()=>{if($("visual-background-video-asset").value)$("visual-background-asset").value="";applyVisualBackground()});$("apply-visual-spacing").addEventListener("click",applyVisualStyle);$("apply-visual-layout-border").addEventListener("click",applyVisualLayout);document.addEventListener("keydown",e=>{if(e.key==="Escape"){const details=document.querySelector(".visual-context-panel");if(details?.open){details.open=false;showVisualMenuRoot();$("visual-context-menu").setAttribute("aria-expanded","false")}}});
+function renderWebsiteCandidates(candidates){
+ const host=$("describe-build-candidate-grid"),section=$("describe-build-candidates"),insight=$("describe-build-understanding");
+ host.replaceChildren();
+ const plan=candidates[0]?.spec.plan||{},spec=candidates[0]?.spec||{};
+ insight.replaceChildren();
+ const insightTitle=document.createElement("strong");insightTitle.textContent="What we understood from your brief";
+ const tags=document.createElement("div");tags.className="describe-build-insight-tags";
+ const values=[spec.label,spec.theme?spec.theme+" palette":"",plan.audience?"For "+plan.audience:"",plan.style?plan.style+" visual direction":"",plan.objective?plan.objective.replace("-"," "):"",...(plan.features||[]).map(feature=>feature.title)].filter(Boolean);
+ values.forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag)});
+ insight.append(insightTitle,tags);
+ candidates.forEach((candidate,index)=>{
+  const card=document.createElement("article");card.className="generator-candidate";
+  const head=document.createElement("div");head.className="generator-candidate-head";
+  const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
+  const direction=document.createElement("span");direction.textContent=candidate.spec.label+" · layout "+(candidate.spec.variant+1);
+  head.append(title,direction);
+  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
+  const html=candidate.files.find(file=>file.path==="index.html").content;
+  const css=candidate.files.find(file=>file.path==="styles.css").content;
+  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"");
+  const foot=document.createElement("div");foot.className="generator-candidate-foot";
+  const note=document.createElement("p");note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · editable source";
+  const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
+  foot.append(note,choose);card.append(head,frame,foot);host.append(card);
+ });
+ section.hidden=false;
+ host.onclick=event=>{const button=event.target.closest("[data-generator-candidate]");if(button)selectGeneratedCandidate(Number(button.dataset.generatorCandidate));};
+}
+async function selectGeneratedCandidate(index){
+ const generated=generatedWebsiteCandidates[index],error=$("describe-build-error");
+ if(!generated)return;
+ try{
+  validateProject(generated.files);
+  if(project){clearTimeout(saveTimer);await persist()}
+  const previous=project;
+  project={id:crypto.randomUUID(),name:generated.name,files:generated.files,folders:[],createdAt:Date.now(),updatedAt:Date.now()};
+  activePath=null;openTabs=[];currentPreviewPath="index.html";selectedVisual=null;resetProjectHistory();
+  try{await persist()}catch(storageError){project=previous;render();throw storageError}
+  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;
+  render();buildPreview("index.html");$("describe-build-dialog").close();
+  toast(generated.summary);
+ }catch(generationError){error.textContent=generationError.message||"Could not open this design. Your current project is unchanged."}
+}
+async function generateDescribedProject(){
+ const prompt=$("describe-build-prompt").value.trim(),error=$("describe-build-error"),button=$("describe-build-generate");
+ error.textContent="";
+ if(prompt.length<12||prompt.length>2000){error.textContent="Describe your website in 12–2,000 characters.";return}
+ generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
+ button.disabled=true;button.textContent="Creating four directions…";
+ try{
+  const availableVariants=Array.from({length:8},(_,variant)=>variant);
+  for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
+  const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
+  candidates.forEach(candidate=>validateProject(candidate.files));
+  generatedWebsiteCandidates=candidates;
+  renderWebsiteCandidates(candidates);
+  button.textContent="Generate four new options";
+ }catch(generationError){error.textContent=generationError.message||"Website generation failed."}
+ finally{button.disabled=false;if(button.textContent==="Creating four directions…")button.textContent="Generate four options"}
+}
+$("describe-build-open").addEventListener("click",()=>{$("describe-build-error").textContent="";$("describe-build-dialog").showModal();$("describe-build-prompt").focus()});
+$("describe-build-close").addEventListener("click",()=>$("describe-build-dialog").close());
+$("describe-build-cancel").addEventListener("click",()=>$("describe-build-dialog").close());
+$("describe-build-generate").addEventListener("click",generateDescribedProject);
+$("describe-build-prompt").addEventListener("keydown",event=>{if((event.ctrlKey||event.metaKey)&&event.key==="Enter"){event.preventDefault();generateDescribedProject()}});
+boot().catch(e=>{document.documentElement.dataset.studioReady="error";setStatus("Storage unavailable: "+e.message,true);toast("Local storage could not be opened.")});
 })();
