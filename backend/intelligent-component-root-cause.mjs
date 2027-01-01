@@ -199,3 +199,78 @@ export function createRootCauseRepairPlan(files, diagnostics, rootCauseReport) {
     note: "This plan proposes edits only. It never applies changes; each step must be reviewed and verified against the latest project revision."
   });
 }
+
+
+/**
+ * Prepare an atomic, multi-file repair transaction.
+ *
+ * Every proposal is checked against the exact source revision it was created
+ * from. Conflicting proposals for one file are rejected rather than merged.
+ * The staged project is re-analyzed before it can be offered for approval.
+ * This function never mutates the caller's files or applies the transaction.
+ */
+export function createAtomicRepairTransaction(files, diagnostics, rootCauseReport) {
+  const sourceFiles = (Array.isArray(files) ? files : []).filter(file =>
+    file && typeof file.path === "string" && typeof file.content === "string"
+  );
+  const plan = createRootCauseRepairPlan(sourceFiles, diagnostics, rootCauseReport);
+  const byPath = new Map();
+  const rejected = [];
+  for (const step of plan.steps) {
+    const existing = byPath.get(step.path);
+    if (!existing) {
+      byPath.set(step.path, step);
+      continue;
+    }
+    if (existing.correctedContent !== step.correctedContent) {
+      rejected.push({
+        path: step.path,
+        reason: "Multiple proposed edits conflict in this file; no edit for this file will be staged."
+      });
+    }
+  }
+
+  const conflicted = new Set(rejected.map(item => item.path));
+  const stagedByPath = new Map();
+  const accepted = [];
+  for (const [path, step] of byPath) {
+    if (conflicted.has(path)) continue;
+    const current = sourceFiles.find(file => normalize(file.path) === normalize(path));
+    if (!current || current.content !== step.originalContent) {
+      rejected.push({ path, reason: "The source changed after diagnosis. Re-run analysis before repairing." });
+      continue;
+    }
+    stagedByPath.set(path, step.correctedContent);
+    accepted.push(step);
+  }
+
+  const stagedFiles = sourceFiles.map(file => stagedByPath.has(file.path)
+    ? { ...file, content: stagedByPath.get(file.path) }
+    : { ...file }
+  );
+  const before = analyzeProjectDiagnostics(sourceFiles);
+  const after = analyzeProjectDiagnostics(stagedFiles);
+  const signature = issue => [issue.path, issue.code, issue.message].join("\\u0000");
+  const beforeErrors = new Set(before.diagnostics.filter(issue => issue.severity === "error").map(signature));
+  const introduced = after.diagnostics.filter(issue =>
+    issue.severity === "error" && !beforeErrors.has(signature(issue))
+  );
+  const blocked = rejected.length > 0 || introduced.length > 0 || accepted.length === 0;
+
+  return Object.freeze({
+    schemaVersion: 2,
+    status: blocked ? "blocked" : "staged",
+    filesChanged: blocked ? 0 : accepted.length,
+    steps: Object.freeze(blocked ? [] : accepted),
+    rejected: Object.freeze(rejected),
+    introducedDiagnostics: Object.freeze(introduced),
+    manualReview: plan.manualReview,
+    stagedFiles: Object.freeze(blocked ? [] : stagedFiles),
+    requiresUserApproval: true,
+    verification: "lightweight-static",
+    compilerVerificationRequired: true,
+    note: blocked
+      ? "The transaction was not staged because a conflict, stale source revision, new static error, or missing safe repair was detected."
+      : "All staged files passed the lightweight static regression check. The caller must also run the configured compiler/build checks, revalidate the current project revision, and obtain user approval before committing."
+  });
+}
