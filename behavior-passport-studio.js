@@ -70,7 +70,8 @@ function renderCodeIntelligence(){
  const host=$("bottom-problems");if(!host)return;
  if(!project){host.textContent="Open a project to analyze its code.";return}
  const report=collectCodeDiagnostics(),issues=report.diagnostics;
- const activeCompilerStatus=compilerReport.projectId===project.id?compilerReport.status:"idle";\n const compilerStatus=activeCompilerStatus==="ready"
+ const activeCompilerStatus=compilerReport.projectId===project.id?compilerReport.status:"idle";
+ const compilerStatus=activeCompilerStatus==="ready"
   ?'<div class="code-compiler-status">TypeScript Compiler '+esc(compilerReport.version)+' · checked '+compilerReport.analyzedFiles+' source files · source stays on this device</div>'
   :activeCompilerStatus==="unavailable"
    ?'<div class="code-compiler-status is-warning">Compiler unavailable · showing basic static checks only. '+esc(compilerReport.error)+'</div>'
