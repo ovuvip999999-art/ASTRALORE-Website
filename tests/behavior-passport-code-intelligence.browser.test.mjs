@@ -63,6 +63,13 @@ try {
   await editor.fill("const compilerMustCatchThis = 42;");
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
   await page.waitForFunction(() => /TypeScript Compiler/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
+  await page.locator("#preview-frame").evaluate(frame => frame.contentWindow.postMessage({
+    source: "BP_STUDIO_PREVIEW",
+    kind: "error",
+    detail: "TypeError: runtime regression\\n    at render (http://localhost:5173/app.js:3:2)"
+  }, "*"));
+  await page.waitForFunction(() => /RUNTIME_ERROR/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 5000 });
+  await page.locator('[data-code-open="app.js"][data-code-line="3"]').waitFor({ timeout: 5000 });
   assert.deepEqual(pageErrors, []);
   console.log("PASS: compiler catches syntax errors, root-cause analysis appears, and preview stays blocked until corrected");
 } finally {
