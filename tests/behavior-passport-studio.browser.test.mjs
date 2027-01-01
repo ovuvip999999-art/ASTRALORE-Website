@@ -104,6 +104,24 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#add-file").click();await page.locator("#new-file-path").fill("scripts/check.js");await page.locator("#confirm-new-file").click();await page.locator('#file-tree [data-path="scripts%2Fcheck.js"]').waitFor({state:"visible"});
   await page.waitForTimeout(500);await page.reload({waitUntil:"domcontentloaded"});await page.waitForFunction(()=>Boolean(document.documentElement.dataset.studioReady),{timeout:10000});assert.equal(await page.locator("html").getAttribute("data-studio-ready"),"true","Studio failed to restore after reload. pageerrors="+JSON.stringify(errors)+" console="+JSON.stringify(consoleErrors));await page.locator("#workspace").waitFor({state:"visible"});assert.equal(await page.locator("#project-name").inputValue(),"Studio browser test");await page.locator('#file-tree [data-path="scripts%2Fcheck.js"]').waitFor({state:"visible"});assert.equal(await page.locator('#file-tree [data-path="scripts%2Fcheck.js"] .file-name').textContent(),"check.js");
   const downloadPromise=page.waitForEvent("download");await page.locator("#export-project").click();const download=await downloadPromise;assert.match(download.suggestedFilename(),/studio-browser-test\.zip/);await page.locator("#open-project-library").click();await page.waitForFunction(()=>document.querySelectorAll("#project-library-list .project-library-card").length===1,{timeout:5000});assert.equal(await page.locator("#project-library-list .project-library-card").count(),1,"Saved project should remain listed");await page.locator("#close-project-library").click();
+  // Describe & Build creates a separate, editable multi-page project without deleting the current one.
+  await page.locator("#describe-build-open").click();
+  await page.locator("#describe-build-dialog").waitFor({state:"visible"});
+  await page.locator("#describe-build-prompt").fill("Create a warm restaurant website for Cedar House with a menu, gallery, about and contact page.");
+  await page.locator("#describe-build-generate").click();
+  await page.locator("#describe-build-dialog").waitFor({state:"hidden",timeout:5000});
+  await page.waitForFunction(()=>document.querySelector("#project-name")?.value==="Cedar House",{timeout:5000});
+  for(const path of ["index.html","menu.html","gallery.html","about.html","contact.html","styles.css","app.js","README.md"]){
+    await page.locator('#file-tree [data-path="'+encodeURIComponent(path)+'"]').waitFor({state:"visible",timeout:5000});
+  }
+  await page.locator("#run-preview").click();
+  const generatedPreview=page.frameLocator("#preview-frame");
+  await generatedPreview.locator("h1").waitFor({timeout:5000});
+  assert.match(await generatedPreview.locator("h1").textContent(),/Make your next move/);
+  await page.locator("#open-project-library").click();
+  await page.waitForFunction(()=>document.querySelectorAll("#project-library-list .project-library-card").length===2,{timeout:5000});
+  assert.equal(await page.locator("#project-library-list .project-library-card").count(),2,"Describe & Build must preserve the previous project and save the generated project separately");
+  await page.locator("#close-project-library").click();
   assert.deepEqual(errors,[]);
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
 });
