@@ -232,7 +232,7 @@ function renderWebsiteCandidates(candidates){
   const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
   const css=candidate.files.find(file=>file.path==="styles.css").content;
-  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script[^>]*><\\/script>/gi,"");
+  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"");
   const foot=document.createElement("div");foot.className="generator-candidate-foot";
   const note=document.createElement("p");note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · editable source";
   const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
