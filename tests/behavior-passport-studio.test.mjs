@@ -210,7 +210,8 @@ test("Global toast notifications render above every editor and overlay layer",()
 test("Describe & Build offers four deliberately distinct layout families instead of a random subset",()=>{
   assert.ok(js.includes("const architectureFamilies=[[0,5],[1,3],[2,6],[4,7]]"));
   for(const label of ["Editorial · type-led","Asymmetric · offset","Bento · modular grid","Sidebar · split rail","Immersive · full-bleed","Magazine · layered","Dashboard · modular","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
-  assert.match(js,/const availableVariants=architectureFamilies\.map\(family=>family\[Math\.floor\(Math\.random\(\)\*family\.length\)\]\)/);\n  assert.match(js,/const candidates=availableVariants\.slice\(0,4\)\.map\(variant=>createWebsiteProject/);
+  assert.match(js,/const availableVariants=architectureFamilies\.map\(family=>family\[Math\.floor\(Math\.random\(\)\*family\.length\)\]\)/);
+  assert.match(js,/const candidates=availableVariants\.slice\(0,4\)\.map\(variant=>createWebsiteProject/);
 });
 
 test("Describe & Build option previews execute only the generated local visual runtime in an isolated sandbox",()=>{
