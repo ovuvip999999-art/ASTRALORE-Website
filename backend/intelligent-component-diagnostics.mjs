@@ -53,7 +53,17 @@ function scanDelimiters(source, path, language) {
     }
     if (quote) {
       if (escaped) { escaped = false; continue; }
-      if (ch === "\\") { escaped = true; continue; }
+      if (ch === "\\\\") { escaped = true; continue; }
+      if (language === "javascript" && quote !== "`" && ch === "\\n") {
+        issues.push(diagnostic({
+          path, source, offset: i, code: "UNTERMINATED_STRING", delimiter: quote,
+          rule: language + "/terminated-string",
+          message: "This string literal reaches a line break before its closing quote."
+        }));
+        quote = null;
+        escaped = false;
+        continue;
+      }
       if (ch === quote) { quote = null; template = false; }
       continue;
     }
