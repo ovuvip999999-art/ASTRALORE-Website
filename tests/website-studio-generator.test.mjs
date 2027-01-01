@@ -482,11 +482,11 @@ test("all eight premium compositions are strongly differentiated across every ge
     const outputs = expected.map((architecture, variant) => {
       const project = createWebsiteProject(prompt, { seed: "premium-composition-contract", variant });
       const html = project.files.find(file => file.path === "index.html").content;
-      const style = html.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "";
+      const style = html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "";
       assert.match(html, new RegExp('data-premium-composition="' + architecture + '"'), prompt + " / " + architecture);
       assert.ok(style.includes("/* premium-composition:" + architecture + " */"), prompt + " / " + architecture);
       assert.ok(style.includes("data-blueprint-role"), "Composition must target semantic regions, not just colors");
-      assert.match(style, /@media\\(max-width:760px\\)/, "Every composition needs mobile adaptation");
+      assert.match(style, /@media\(max-width:760px\)/, "Every composition needs mobile adaptation");
       return style;
     });
     assert.equal(new Set(outputs).size, 8, "All eight compositions must have distinct structural CSS for: " + prompt);
@@ -500,7 +500,7 @@ test("premium composition recipes preserve the original generator's premium visu
   const app = project.files.find(file => file.path === "app.js").content;
   assert.match(html, /class="site-header"/);
   assert.match(html, /class="site-footer"/);
-  assert.match(html, /<script src="app\\.js"><\\/script>/);
+  assert.match(html, /<script src="app\.js"><\/script>/);
   assert.match(css, /premium-motion-ready/);
   assert.match(css, /prefers-reduced-motion:reduce/);
   assert.match(app, /IntersectionObserver/);
