@@ -210,7 +210,7 @@ test("four candidates for one niche change the actual niche homepage composition
   const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "niche-variants", variant }));
   const inlineStyles = variants.map((result, index) => {
     const html = result.files.find(file => file.path === "index.html").content;
-    assert.match(html, /class="niche-home niche-fitness fitness-home"/);
+    assert.match(html, /class="niche-home niche-fitness fitness-home layout-architecture-/);
     const style = html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
     assert.ok(style?.includes(".niche-hero"));
     if (index === 3) assert.match(style, /@media\(max-width:760px\)/);
@@ -341,5 +341,72 @@ test("eight layout directions stay structurally distinct for core categories and
     const styles=html.map(page=>page.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1]);
     assert.equal(new Set(styles).size,8,kind+" must produce eight distinct layout style sets");
     for(const page of html) assert.doesNotMatch(page,/>undefined</);
+  }
+});
+
+test("fitness niche uses eight genuinely different structural layout architectures", () => {
+  const brief = "Create a fitness measurement and wellness tracking platform with assessment history, progress charts and activity records.";
+  const results = Array.from({ length: 8 }, (_, variant) => createWebsiteProject(brief, { seed: "fitness-architecture-proof", variant }));
+  const names = results.map(result => result.files.find(file => file.path === "index.html").content.match(/<div class="niche-home[^"]*" data-layout-architecture="([^"]+)"/)?.[1]);
+  assert.deepEqual(names, ["editorial", "asymmetric", "bento", "sidebar", "immersive", "magazine", "dashboard", "stacked"]);
+  assert.equal(new Set(names).size, 8, "Every candidate must select a distinct architecture");
+  const styles = results.map(result => { const html = result.files.find(file => file.path === "index.html").content; const start = html.indexOf("<style data-generator-variant="); return html.slice(start, html.indexOf("</style>", start) + 8); });
+  assert.equal(new Set(styles).size, 8, "Each architecture must have its own structural CSS");
+  assert.ok(styles.some(style => style.includes("grid-template-columns:repeat(12")), "Bento architecture must use a 12-column composition");
+  assert.ok(styles.some(style => style.includes("position:sticky")), "Sidebar architecture must create a pinned side composition");
+  assert.ok(styles.some(style => style.includes("min-height:88vh")), "Immersive architecture must create a full-screen opening composition");
+  assert.ok(styles.some(style => style.includes("nth-child(2n)")), "Stacked architecture must create alternating section geometry");
+});
+
+
+test("fitness niche receives a semantic page blueprint with real section roles and composition order", () => {
+  const brief = "Create a premium fitness coaching website for busy professionals with personal training programs, progress tracking, testimonials and membership options.";
+  const results = Array.from({ length: 8 }, (_, variant) => createWebsiteProject(brief, { seed: "blueprint-proof", variant }));
+  const pages = results.map(result => result.files.find(file => file.path === "index.html").content);
+  for (const html of pages) {
+    assert.match(html, /data-blueprint-version="1"/);
+    assert.match(html, /data-blueprint-layout="(editorial|asymmetric|bento|sidebar|immersive|magazine|dashboard|stacked)"/);
+    assert.match(html, /data-blueprint-role="hero"/);
+    assert.match(html, /data-blueprint-role="offerings"/);
+    assert.match(html, /data-blueprint-role="navigation"/);
+  }
+  const layouts = pages.map(html => html.match(/data-blueprint-layout="([^"]+)"/)?.[1]);
+  assert.equal(new Set(layouts).size, 8, "All eight blueprints must remain independently addressable");
+  const orders = pages.map(html => html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
+  assert.ok(new Set(orders).size >= 4, "Candidate blueprints must produce materially different semantic section orders: " + JSON.stringify(orders));
+  const roleStyles = pages.map(html => html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "");
+  assert.ok(roleStyles.every(style => style.includes("data-blueprint-role")), "Blueprint layouts must target semantic section roles, not only nth-child positions");
+});
+
+
+test("fitness tracking prompts generate an analytics product instead of the coaching-site template", () => {
+  const analytics = createWebsiteProject("Create a fitness measurement and wellness tracking platform with assessment history, progress charts, activity records and analytics dashboard.", { seed: "fitness-mode", variant: 0 });
+  const coaching = createWebsiteProject("Create a premium fitness coaching studio website with personal training programs, group classes and membership options.", { seed: "fitness-mode", variant: 0 });
+  const analyticsHtml = analytics.files.find(file => file.path === "index.html").content;
+  const coachingHtml = coaching.files.find(file => file.path === "index.html").content;
+  assert.match(analyticsHtml, /class="[^"]*\bfitness-dashboard\b/);
+  assert.match(analyticsHtml, /class="fitness-metrics"/);
+  assert.match(analyticsHtml, /class="fitness-assessments"/);
+  assert.match(analyticsHtml, /class="fitness-activity"/);
+  assert.doesNotMatch(analyticsHtml, /class="fitness-programs"/);
+  assert.match(coachingHtml, /class="fitness-programs"/);
+  assert.doesNotMatch(coachingHtml, /class="fitness-metrics"/);
+});
+
+
+test("all website categories receive semantic page blueprints, not only niche templates", () => {
+  const prompts = [
+    "Create a modern restaurant website with a seasonal menu, chef story and reservations.",
+    "Create a premium creative portfolio for a product designer with selected work and contact details.",
+    "Create a SaaS platform website with product features, analytics dashboard and pricing plans.",
+    "Create an online store for handmade home goods with product collections and a brand story."
+  ];
+  for (const prompt of prompts) {
+    const result = createWebsiteProject(prompt, { seed: "category-blueprint", variant: 5 });
+    const html = result.files.find(file => file.path === "index.html").content;
+    assert.match(html, /data-blueprint-version="1"/, prompt);
+    assert.match(html, /data-blueprint-layout="(editorial|asymmetric|bento|sidebar|immersive|magazine|dashboard|stacked)"/, prompt);
+    assert.match(html, /data-blueprint-role="hero"/, prompt);
+    assert.match(html, /blueprint-composed/, prompt);
   }
 });

@@ -105,7 +105,8 @@ function analyzeBrief(description, category) {
   const objective = includesAny(text, ["sell","sales","buy","shop","purchase","products"]) ? "conversion" : includesAny(text, ["book","booking","appointment","reservation","enquiry","inquiry","contact"]) ? "lead-generation" : includesAny(text, ["teach","learn","course","education","guide"]) ? "learning" : "discovery";
   const cta = objective === "conversion" ? "Explore the collection" : objective === "lead-generation" ? "Start a conversation" : objective === "learning" ? "Explore learning" : "Discover more";
   const nichePlan = niche ? { id:niche.id,label:niche.label,title:niche.title,description:niche.description + (audience ? " Designed for " + audience + "." : ""),cards:niche.cards } : null;
-  return { niche:nichePlan, audience, features:features.map(({id,title,description})=>({id,title,description})), offerings, offeringsKind, differentiators, requestedSections, voice, style, objective, cta };
+  const siteMode = includesAny(text, ["dashboard","analytics","tracking","tracker","measurement","assessment history","activity records","progress charts","metrics","reporting","monitoring"]) ? "dashboard" : includesAny(text, ["booking","appointments","reservations","schedule a visit","book a session"]) ? "booking" : includesAny(text, ["online store","ecommerce","e-commerce","shopping cart","product catalogue","product catalog"]) ? "commerce" : "service";
+  return { niche:nichePlan, audience, features:features.map(({id,title,description})=>({id,title,description})), offerings, offeringsKind, differentiators, requestedSections, voice, style, objective, cta, siteMode };
 }
 
 function inferCategory(text) {
@@ -251,6 +252,15 @@ function renderNicheHome(spec) {
   const hero = '<section class="niche-hero"><div class="niche-hero-copy"><p class="eyebrow">'+escapeHtml(niche.label.toUpperCase())+' / '+escapeHtml(spec.name.toUpperCase())+'</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p>'+voice+'<div class="niche-actions"><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a>'+(spec.pages.includes("services")?'<a class="text-link" href="services.html">Explore services ↓</a>':'')+'</div></div><div class="niche-visual" aria-hidden="true"><span class="niche-visual-index">FIELD NOTES / 01</span><strong>'+escapeHtml(spec.name.slice(0,1).toUpperCase())+'</strong><span class="niche-visual-caption">'+escapeHtml(niche.label)+'</span></div></section>';
   const offerings = '<section class="niche-offerings"><div class="niche-section-heading"><p class="eyebrow">BUILT AROUND YOUR NEEDS</p><h2>'+(plan.offeringsKind==="products"?"Explore the collection.":"What we can help with.")+'</h2></div><div class="niche-card-grid">'+cardMarkup+'</div></section>';
   const next = '<section class="niche-next"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Start with what you need.</h2></div><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>';
+  if (niche.id === "fitness" && plan.siteMode === "dashboard") {
+    const analyticsHero = '<section class="fitness-analytics-hero"><div><p class="eyebrow">WELLNESS INTELLIGENCE / '+escapeHtml(spec.name.toUpperCase())+'</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></div><div class="fitness-analytics-art"><span>YOUR HEALTH, IN CONTEXT</span><b>01</b><small>MEASURE · UNDERSTAND · IMPROVE</small></div></section>';
+    const metrics = '<section class="fitness-metrics"><p class="eyebrow">AT A GLANCE</p><h2>Progress you can understand.</h2><div class="fitness-metric-grid"><article><span>ASSESSMENTS</span><b>12</b><small>Review history</small></article><article><span>ACTIVITY LOGS</span><b>36</b><small>Recorded sessions</small></article><article><span>WEEKLY CONSISTENCY</span><b>84%</b><small>Illustrative demo metric</small></article><article><span>WELLNESS CHECK-INS</span><b>08</b><small>Personal reflections</small></article></div></section>';
+    const assessments = '<section class="fitness-assessments"><div><p class="eyebrow">ASSESSMENT HISTORY</p><h2>See the bigger picture.</h2><p>Keep measurements, check-ins and review notes together over time.</p></div><ol><li><b>01</b><span><strong>Baseline assessment</strong><small>Starting point and personal goals</small></span></li><li><b>02</b><span><strong>Progress review</strong><small>Compare changes with context</small></span></li><li><b>03</b><span><strong>Next review</strong><small>Plan the next check-in</small></span></li></ol></section>';
+    const activity = '<section class="fitness-activity"><div><p class="eyebrow">RECENT ACTIVITY</p><h2>A clear record of the work.</h2></div><div class="fitness-activity-list"><article><span>MON / 09:30</span><b>Strength session</b><small>Training record</small></article><article><span>WED / 17:15</span><b>Mobility check-in</b><small>Wellness record</small></article><article><span>FRI / 08:00</span><b>Weekly review</b><small>Progress note</small></article></div></section>';
+    const insight = '<section class="fitness-insights"><p class="eyebrow">PERSONAL INSIGHTS</p><h2>Patterns matter more than isolated numbers.</h2><p>Bring activity, assessments and reflections together to make informed next steps.</p></section>';
+    const variants = [analyticsHero+metrics+assessments+activity+insight, metrics+analyticsHero+activity+assessments+insight, analyticsHero+assessments+insight+metrics+activity, activity+analyticsHero+metrics+insight+assessments];
+    return '<div class="niche-home niche-fitness fitness-home fitness-dashboard">'+variants[spec.variant % 4]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+  }
   if (niche.id === "fitness") {
     const programs = cards.map((card,index)=>'<article class="fitness-program"><span>PROGRAM / 0'+(index+1)+'</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p><a href="'+contact+'">Explore programme ↗</a></article>').join("");
     const schedule = '<section class="fitness-schedule"><div><p class="eyebrow">FIND YOUR RHYTHM</p><h2>Make movement part of your week.</h2><p>Explore sessions and choose a pace that works for you.</p></div><ol><li><b>MON</b><span>Strength & conditioning</span><small>Build a strong foundation</small></li><li><b>WED</b><span>Mobility & movement</span><small>Move with more freedom</small></li><li><b>FRI</b><span>Group training</span><small>Find your momentum</small></li></ol></section>';
@@ -375,7 +385,7 @@ function getBriefStyles(spec) {
     ".fitness-hero,.estate-hero,.beauty-hero,.pet-hero,.auto-hero{grid-template-columns:1.25fr .75fr;min-height:720px}.fitness-orbit,.estate-hero-mark,.beauty-stilllife,.pet-portrait,.auto-visual{min-height:540px}.fitness-programs,.estate-listings,.beauty-menu,.event-calendar,.pet-care,.auto-services,.cause-programs{background:var(--surface-alt);padding:75px 5vw}.event-hero,.cause-hero{min-height:700px}.event-card-grid,.cause-program-grid{grid-template-columns:1fr}"
   ];
   const selectedExtra = spec.variant >= 4 ? extraLayouts[spec.variant - 4] + nicheExtra[spec.variant - 4] : "";
-  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra;
+  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra + getStructuralArchitectureStyles(spec) + getBlueprintCompositionStyles(spec) + (spec.plan?.siteMode === "dashboard" && spec.plan?.niche?.id === "fitness" ? ".fitness-analytics-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:5vw;align-items:center;min-height:620px;padding:75px 0}.fitness-analytics-art{min-height:430px;background:var(--surface-alt);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px}.fitness-analytics-art b{font-size:clamp(110px,18vw,210px);line-height:1;color:var(--accent)}.fitness-analytics-art span,.fitness-analytics-art small{font:10px ui-monospace,monospace;letter-spacing:.14em;color:var(--muted)}.fitness-metrics,.fitness-assessments,.fitness-activity,.fitness-insights{padding:58px 0;border-top:1px solid var(--line)}.fitness-metric-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:28px}.fitness-metric-grid article{padding:24px;background:var(--surface-alt);border:1px solid var(--line);display:flex;flex-direction:column;gap:8px}.fitness-metric-grid span,.fitness-activity-list span{font:10px ui-monospace,monospace;letter-spacing:.12em;color:var(--muted)}.fitness-metric-grid b{font-size:42px;line-height:1;color:var(--accent)}.fitness-metric-grid small,.fitness-activity-list small{color:var(--muted)}.fitness-assessments,.fitness-activity{display:grid;grid-template-columns:.8fr 1.2fr;gap:6vw}.fitness-assessments ol{list-style:none;padding:0;margin:0}.fitness-assessments li{display:flex;gap:20px;padding:18px 0;border-bottom:1px solid var(--line)}.fitness-assessments li b{color:var(--accent)}.fitness-assessments li span{display:grid}.fitness-assessments li small{color:var(--muted)}.fitness-activity-list{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.fitness-activity-list article{display:flex;flex-direction:column;gap:10px;padding:22px;border:1px solid var(--line)}.fitness-insights{padding:75px 8vw;background:var(--surface-alt)}@media(max-width:760px){.fitness-analytics-hero,.fitness-assessments,.fitness-activity{grid-template-columns:1fr}.fitness-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.fitness-activity-list{grid-template-columns:1fr}}" : "");
 }
 
 function renderCategoryHome(spec) {
@@ -480,6 +490,112 @@ function getVariantStyles(spec) {
   return (rules[spec.variant % rules.length] || rules[0]) + extra + "@media(max-width:760px){" + mobile + "}";
 }
 
+
+const LAYOUT_ARCHITECTURES = Object.freeze(["editorial","asymmetric","bento","sidebar","immersive","magazine","dashboard","stacked"]);
+function applyStructuralArchitecture(spec, markup) {
+  if (!spec.plan?.niche) return markup;
+  const architecture = LAYOUT_ARCHITECTURES[spec.variant] || LAYOUT_ARCHITECTURES[0];
+  return markup.replace(/<div class="(niche-home[^"]*)"/, '<div class="$1 layout-architecture-' + spec.variant + '" data-layout-architecture="' + architecture + '"');
+}
+function splitBlueprintNodes(markup) {
+  const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+  const token = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
+  const nodes = []; let depth = 0; let start = -1; let match;
+  while ((match = token.exec(markup))) {
+    const raw = match[0], tag = match[1].toLowerCase(), closing = raw[1] === '/';
+    if (closing) {
+      if (depth > 0) depth--;
+      if (depth === 0 && start >= 0) { nodes.push(markup.slice(start, token.lastIndex)); start = -1; }
+    } else {
+      if (depth === 0) start = match.index;
+      if (!voidTags.has(tag) && !/\/\s*>$/.test(raw)) depth++;
+      else if (depth === 0 && start >= 0) { nodes.push(markup.slice(start, token.lastIndex)); start = -1; }
+    }
+  }
+  return nodes;
+}
+
+function blueprintRole(node) {
+  const classes = (node.match(/^<[a-z][^>]*\bclass=["']([^"']+)["']/i)?.[1] || '').toLowerCase();
+  if (/\b(nav|page-links)\b/.test(classes)) return 'navigation';
+  if (/\b(hero|masthead|editorial-intro|editorial|feature-band|reverse-band)\b/.test(classes)) return 'hero';
+  if (/\b(difference|impact|testimonial|review|proof|stats|progress|promise|metrics|analytics|results)\b/.test(classes)) return 'proof';
+  if (/\b(offerings?|programs?|courses?|services?|products?|menus?|destinations?|work|projects?|card-grid|calendars?|listings?|assessments?)\b/.test(classes)) return 'offerings';
+  if (/\b(process|path|journey|visit|itinerary|steps|timeline|schedule|activity|history|records)\b/.test(classes)) return 'process';
+  if (/\b(next|cta|ways|contact|membership|pricing|action)\b/.test(classes)) return 'conversion';
+  return 'feature';
+}
+
+function applyPageBlueprint(spec, markup) {
+  if (!markup.includes('<div') || !markup.includes('class=')) return markup;
+  const opening = /<div\b[^>]*\bclass=["'][^"']+["'][^>]*>/i.exec(markup);
+  if (!opening) return markup;
+  const divToken = /<\/?div\b[^>]*>/gi; divToken.lastIndex = opening.index;
+  let depth = 0, closeStart = -1, closeEnd = -1, match;
+  while ((match = divToken.exec(markup))) {
+    if (match[0][1] === '/') depth--; else if (!/\/\s*>$/.test(match[0])) depth++;
+    if (depth === 0) { closeStart = match.index; closeEnd = divToken.lastIndex; break; }
+  }
+  if (closeStart < 0) return markup;
+  const inner = markup.slice(opening.index + opening[0].length, closeStart);
+  const nodes = splitBlueprintNodes(inner).map((html, index) => ({ html, index, role: blueprintRole(html) }));
+  if (nodes.length < 3) return markup;
+  const navigation = nodes.filter(node => node.role === 'navigation');
+  const content = nodes.filter(node => node.role !== 'navigation');
+  const orders = [
+    ['hero','offerings','process','proof','conversion','feature'],
+    ['proof','hero','offerings','process','conversion','feature'],
+    ['offerings','hero','proof','conversion','process','feature'],
+    ['process','hero','offerings','proof','conversion','feature'],
+    ['hero','proof','process','offerings','conversion','feature'],
+    ['conversion','hero','offerings','proof','process','feature'],
+    ['offerings','proof','hero','process','conversion','feature'],
+    ['hero','process','proof','conversion','offerings','feature']
+  ];
+  const remaining = content.slice(); const ordered = [];
+  for (const role of orders[spec.variant % orders.length]) {
+    for (let i = 0; i < remaining.length;) { if (remaining[i].role === role) ordered.push(remaining.splice(i, 1)[0]); else i++; }
+  }
+  ordered.push(...remaining);
+  const annotated = ordered.map((node, index) => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="' + node.role + '" data-blueprint-index="' + index + '"'));
+  const finalNodes = annotated.concat(navigation.map(node => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="navigation" data-blueprint-index="' + ordered.length + '"')));
+  const architecture = LAYOUT_ARCHITECTURES[spec.variant] || 'editorial';
+  const rootOpen = opening[0].replace(/class=["']([^"']*)["']/, 'class="$1 blueprint-composed layout-architecture-' + spec.variant + '"').replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
+  return markup.slice(0, opening.index) + rootOpen + finalNodes.join('') + markup.slice(closeStart);
+}
+
+function getBlueprintCompositionStyles(spec) {
+  const root = '.blueprint-composed[data-blueprint-version="1"]';
+  const role = name => root + '>[data-blueprint-role="' + name + '"]';
+  const layouts = [
+    role('hero') + '{padding-top:clamp(76px,10vw,140px);padding-bottom:clamp(76px,10vw,140px)}' + role('offerings') + '{max-width:1080px;margin-left:auto;margin-right:auto}' + role('proof') + '{border-top:1px solid var(--line)}',
+    role('hero') + '{width:86%;margin-left:auto;margin-right:0}' + role('offerings') + '{width:72%;margin-right:auto;margin-left:0}' + role('process') + '{width:88%;margin-left:auto}',
+    root + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}' + role('hero') + '{grid-column:1/-1}' + role('offerings') + '{grid-column:1/span 7}' + role('proof') + '{grid-column:8/-1}' + role('process') + '{grid-column:1/span 5}' + role('conversion') + '{grid-column:6/-1}' + role('feature') + '{grid-column:span 6}',
+    root + '{display:grid;grid-template-columns:minmax(190px,.32fr) minmax(0,1fr);gap:clamp(22px,4vw,64px);align-items:start}' + role('hero') + '{grid-column:2;grid-row:1/span 2}' + role('proof') + ',' + role('process') + '{grid-column:1}' + role('offerings') + ',' + role('conversion') + '{grid-column:2}',
+    role('hero') + '{width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding:clamp(90px,14vw,180px) max(7vw,calc((100vw - 1240px)/2));min-height:86vh;display:flex;flex-direction:column;justify-content:center;background:var(--surface-alt)}' + role('offerings') + '{width:min(1100px,90%);margin:70px auto}' + role('proof') + '{width:100%;padding:6vw;background:var(--surface)}',
+    role('hero') + '{width:80%;margin:45px auto 85px 0;padding:clamp(55px,8vw,105px) 0}' + role('offerings') + '{width:66%;margin:0 0 85px auto}' + role('proof') + '{width:88%;margin:0 auto 85px 0}' + role('process') + '{width:72%;margin-left:auto}',
+    root + '{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(250px,.85fr);gap:18px;align-items:stretch}' + role('hero') + '{grid-column:1/-1}' + role('offerings') + '{grid-column:1}' + role('proof') + '{grid-column:2}' + role('process') + '{grid-column:1/-1}' + role('feature') + '{grid-column:span 1}',
+    role('hero') + '{border:2px solid var(--line);padding:clamp(32px,6vw,80px);background:var(--surface-alt);min-height:540px}' + role('offerings') + '{border:1px solid var(--line);padding:clamp(26px,4vw,58px);background:var(--surface)}' + role('proof') + '{width:92%;margin-left:auto;border-top:1px solid var(--line);padding-top:35px}' + role('process') + '{width:92%;margin-right:auto;border-top:1px solid var(--line);padding-top:35px}'
+  ];
+  return layouts[spec.variant % layouts.length] + '@media(max-width:760px){' + root + '{display:block}' + root + '>[data-blueprint-role]{width:100%!important;max-width:100%;margin:0 auto 28px!important;min-height:0;padding-left:0;padding-right:0;grid-column:auto!important;grid-row:auto!important}' + role('hero') + '{min-height:0;padding-top:65px;padding-bottom:65px}' + '}';
+}
+function getStructuralArchitectureStyles(spec) {
+  if (!spec.plan?.niche) return "";
+  const root = name => '.niche-home[data-layout-architecture="' + name + '"]';
+  const r = LAYOUT_ARCHITECTURES.map(root);
+  const layouts = [
+    r[0] + '> :first-child{padding-top:clamp(70px,11vw,150px);padding-bottom:clamp(70px,10vw,130px);border-bottom:1px solid var(--line)}' + r[0] + '> :nth-child(2){max-width:1050px;margin-left:auto;margin-right:auto}' + r[0] + '> :nth-child(3){border-top:1px solid var(--line)}',
+    r[1] + '> :first-child{width:84%;margin-left:0;margin-right:auto;min-height:650px}' + r[1] + '> :nth-child(2){width:68%;margin-left:auto;margin-right:0}' + r[1] + '> :nth-child(3){width:90%;margin-left:5%;margin-right:auto}' + r[1] + '> :nth-child(4){width:76%;margin-left:auto;margin-right:0}',
+    r[2] + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}' + r[2] + '> :first-child{grid-column:1/-1}' + r[2] + '> :nth-child(2){grid-column:1/span 7}' + r[2] + '> :nth-child(3){grid-column:8/-1}' + r[2] + '> :nth-child(4){grid-column:1/span 5}' + r[2] + '> :nth-child(n+5){grid-column:6/-1}',
+    r[3] + '{display:grid;grid-template-columns:minmax(190px,.34fr) minmax(0,1fr);gap:clamp(24px,5vw,76px);align-items:start}' + r[3] + '> :first-child{grid-column:1;position:sticky;top:24px;align-self:start}' + r[3] + '> :nth-child(n+2){grid-column:2}' + r[3] + '> :nth-child(2){margin-top:70px}',
+    r[4] + '> :first-child{width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding:clamp(90px,14vw,190px) max(7vw,calc((100vw - 1240px)/2));min-height:88vh;display:flex;flex-direction:column;justify-content:center;background:var(--surface-alt)}' + r[4] + '> :nth-child(2){width:min(1100px,90%);margin:80px auto}' + r[4] + '> :nth-child(3){width:100%;padding:6vw;background:var(--surface)}',
+    r[5] + '> :first-child{width:78%;margin:50px auto 90px 0;padding:clamp(55px,8vw,110px) 0}' + r[5] + '> :nth-child(2){width:62%;margin:0 0 90px auto}' + r[5] + '> :nth-child(3){width:88%;margin:0 auto 90px 0}' + r[5] + '> :nth-child(4){width:70%;margin-left:auto}',
+    r[6] + '{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(260px,.85fr);gap:18px;align-items:stretch}' + r[6] + '> :first-child{grid-column:1/-1}' + r[6] + '> :nth-child(2){grid-column:1}' + r[6] + '> :nth-child(3){grid-column:2}' + r[6] + '> :nth-child(4){grid-column:1/-1}' + r[6] + '> :nth-child(n+5){grid-column:span 1}',
+    r[7] + '> *{border:1px solid var(--line);padding:clamp(24px,4vw,58px);background:var(--surface)}' + r[7] + '> :first-child{background:var(--surface-alt);border-width:2px;min-height:620px}' + r[7] + '> :nth-child(2n){margin-left:7%;width:93%}' + r[7] + '> :nth-child(2n+1):not(:first-child){margin-right:7%;width:93%}'
+  ];
+  return layouts.join("") + '@media(max-width:760px){' + r[2] + ',' + r[3] + ',' + r[6] + '{display:block}' + '.niche-home[data-layout-architecture]>*{width:100%!important;max-width:100%;margin:0 auto 28px!important;position:static!important;min-height:0}' + r[4] + '>:first-child{width:100vw;min-height:620px;padding:70px 7vw;margin-left:calc(50% - 50vw)!important}}';
+}
+
 function renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
   const copy = getCopy(page, spec.category, spec.plan);
@@ -495,7 +611,7 @@ function renderPage(path, spec) {
     ? [["01", "Curiosity", "A starting point for every project"], ["02", "Collaboration", "Better ideas, made together"], ["03", "Craft", "Care in every detail"]]
     : [["01", "Thoughtful", "Every detail has a reason"], ["02", "Purposeful", "Made around what matters"], ["03", "Human", "Designed for real people"]];
   const heroMarkup = '<section class="hero"><div class="hero-copy-wrap"><p class="eyebrow"><span class="eyebrow-dot"></span>' + escapeHtml(spec.label) + ' <span class="eyebrow-separator">/</span> ' + (isHome ? "WELCOME" : escapeHtml(titleCase(page))) + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p class="hero-copy">' + escapeHtml(copy[1]) + '</p><a class="button" href="' + (isHome ? (spec.pages.includes("contact") ? "contact.html" : "about.html") : "index.html") + '">' + escapeHtml(copy[2]) + ' <span aria-hidden="true">↗</span></a><div class="hero-note"><span class="note-line"></span><span>Considered in every detail</span></div></div>' + visual + '</section>';
-  const extra = isHome ? renderCategoryHome(spec) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
+  const extra = isHome ? applyPageBlueprint(spec, applyStructuralArchitecture(spec, renderCategoryHome(spec))) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '">' + getVariantStyles(spec) + getBriefStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + ' style-' + spec.plan.style + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
 }
 
@@ -527,13 +643,13 @@ export function createWebsiteProject(description, options = {}) {
     : includesAny(text, ["centered", "symmetrical", "simple", "minimalist"]) ? "centered"
     : "split";
   const variant = Number.isInteger(options.variant) ? ((options.variant % 8) + 8) % 8 : hash % 8;
-  const spec = { name, category, label: plan.niche?.label || CATEGORIES.find(item => item.id === category)?.label || "Business website", theme: themeId, colors: THEMES[themeId], pages, layout, variant, plan };
+  const spec = { name, category, label: plan.niche?.label || CATEGORIES.find(item => item.id === category)?.label || "Business website", theme: themeId, colors: THEMES[themeId], pages, layout, variant, architecture: LAYOUT_ARCHITECTURES[variant] || "editorial", plan };
   const files = [
     { path: "index.html", kind: "text", content: renderPage("index.html", spec) },
     ...pages.filter(page => page !== "index").map(page => ({ path: page + ".html", kind: "text", content: renderPage(page + ".html", spec) })),
     { path: "styles.css", kind: "text", content: renderStyles(THEMES[themeId]) },
     { path: "app.js", kind: "text", content: renderScript() },
-    { path: "README.md", kind: "text", content: "# " + name + "\n\nGenerated locally by ASTRALORE Describe & Build.\n\n- Type: " + spec.label + "\n- Pages: " + pages.map(page => page === "index" ? "Home" : titleCase(page)).join(", ") + "\n- Theme: " + themeId + "\n- Layout: " + layout + "\n- Design variation: " + (variant + 1) + "\n- Visual direction: " + plan.style + "\n- Website goal: " + plan.objective + "\n- Audience: " + (plan.audience || "Not specified") + "\n- Interpreted niche: " + (plan.niche?.label || "General " + spec.label) + "\n- Requested capabilities: " + (plan.features.map(feature => feature.title).join(", ") || "Core website sections") + "\n\nOpen \`index.html\` in a browser or import this project into ASTRALORE Studio.\n\nThis is a static starter. Contact forms are demo-only and no backend, payment, booking or external service is connected.\n" }
+    { path: "README.md", kind: "text", content: "# " + name + "\n\nGenerated locally by ASTRALORE Describe & Build.\n\n- Type: " + spec.label + "\n- Pages: " + pages.map(page => page === "index" ? "Home" : titleCase(page)).join(", ") + "\n- Theme: " + themeId + "\n- Layout: " + layout + "\n- Design variation: " + (variant + 1) + "\n- Layout architecture: " + (LAYOUT_ARCHITECTURES[variant] || "editorial") + "\n- Visual direction: " + plan.style + "\n- Website goal: " + plan.objective + "\n- Audience: " + (plan.audience || "Not specified") + "\n- Interpreted niche: " + (plan.niche?.label || "General " + spec.label) + "\n- Requested capabilities: " + (plan.features.map(feature => feature.title).join(", ") || "Core website sections") + "\n\nOpen \`index.html\` in a browser or import this project into ASTRALORE Studio.\n\nThis is a static starter. Contact forms are demo-only and no backend, payment, booking or external service is connected.\n" }
   ];
   return { name, spec, summary: "Created a " + spec.label.toLowerCase() + " website with " + pages.length + " pages, a " + themeId + " visual theme and a " + layout + " layout. All files are editable and stored locally.", files };
 }
