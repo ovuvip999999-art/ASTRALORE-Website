@@ -448,7 +448,7 @@ test("each Describe & Build candidate receives its own original SVG artwork comp
   assert.equal(new Set(scripts).size, 8, "Each candidate must carry a distinct generated artwork selection");
   for (const script of scripts) {
     assert.match(script, /data-artwork-variation/);
-    assert.match(script, /createElementNS\("http:\/\/www\.w3\.org\/2000\/svg","g"\)/);
+    assert.ok(script.includes('createElementNS("http:"+"//www.w3.org/2000/svg","g")'));
     assert.match(script, /artworkOverlay\.innerHTML=artworkVariants\[artVariant%artworkVariants\.length\]/);
   }
 });
