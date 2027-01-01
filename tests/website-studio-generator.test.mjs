@@ -357,3 +357,23 @@ test("fitness niche uses eight genuinely different structural layout architectur
   assert.ok(styles.some(style => style.includes("min-height:88vh")), "Immersive architecture must create a full-screen opening composition");
   assert.ok(styles.some(style => style.includes("nth-child(2n)")), "Stacked architecture must create alternating section geometry");
 });
+
+
+test("fitness niche receives a semantic page blueprint with real section roles and composition order", () => {
+  const brief = "Create a premium fitness coaching website for busy professionals with personal training programs, progress tracking, testimonials and membership options.";
+  const results = Array.from({ length: 8 }, (_, variant) => createWebsiteProject(brief, { seed: "blueprint-proof", variant }));
+  const pages = results.map(result => result.files.find(file => file.path === "index.html").content);
+  for (const html of pages) {
+    assert.match(html, /data-blueprint-version="1"/);
+    assert.match(html, /data-blueprint-layout="(editorial|asymmetric|bento|sidebar|immersive|magazine|dashboard|stacked)"/);
+    assert.match(html, /data-blueprint-role="hero"/);
+    assert.match(html, /data-blueprint-role="offerings"/);
+    assert.match(html, /data-blueprint-role="navigation"/);
+  }
+  const layouts = pages.map(html => html.match(/data-blueprint-layout="([^"]+)"/)?.[1]);
+  assert.equal(new Set(layouts).size, 8, "All eight blueprints must remain independently addressable");
+  const orders = pages.map(html => html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
+  assert.ok(new Set(orders).size >= 4, "Candidate blueprints must produce materially different semantic section orders");
+  const roleStyles = pages.map(html => html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "");
+  assert.ok(roleStyles.every(style => style.includes("data-blueprint-role")), "Blueprint layouts must target semantic section roles, not only nth-child positions");
+});

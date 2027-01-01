@@ -375,7 +375,7 @@ function getBriefStyles(spec) {
     ".fitness-hero,.estate-hero,.beauty-hero,.pet-hero,.auto-hero{grid-template-columns:1.25fr .75fr;min-height:720px}.fitness-orbit,.estate-hero-mark,.beauty-stilllife,.pet-portrait,.auto-visual{min-height:540px}.fitness-programs,.estate-listings,.beauty-menu,.event-calendar,.pet-care,.auto-services,.cause-programs{background:var(--surface-alt);padding:75px 5vw}.event-hero,.cause-hero{min-height:700px}.event-card-grid,.cause-program-grid{grid-template-columns:1fr}"
   ];
   const selectedExtra = spec.variant >= 4 ? extraLayouts[spec.variant - 4] + nicheExtra[spec.variant - 4] : "";
-  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra + getStructuralArchitectureStyles(spec);
+  return base + (variants[spec.variant % 4] || variants[0]) + (rules[style] || "") + industry + archetypes + selectedExtra + getStructuralArchitectureStyles(spec) + getBlueprintCompositionStyles(spec);
 }
 
 function renderCategoryHome(spec) {
@@ -487,6 +487,89 @@ function applyStructuralArchitecture(spec, markup) {
   const architecture = LAYOUT_ARCHITECTURES[spec.variant] || LAYOUT_ARCHITECTURES[0];
   return markup.replace(/<div class="(niche-home[^"]*)"/, '<div class="$1 layout-architecture-' + spec.variant + '" data-layout-architecture="' + architecture + '"');
 }
+function splitBlueprintNodes(markup) {
+  const voidTags = new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);
+  const token = /<\/?([a-z][a-z0-9:-]*)\b[^>]*>/gi;
+  const nodes = []; let depth = 0; let start = -1; let match;
+  while ((match = token.exec(markup))) {
+    const raw = match[0], tag = match[1].toLowerCase(), closing = raw[1] === '/';
+    if (closing) {
+      if (depth > 0) depth--;
+      if (depth === 0 && start >= 0) { nodes.push(markup.slice(start, token.lastIndex)); start = -1; }
+    } else {
+      if (depth === 0) start = match.index;
+      if (!voidTags.has(tag) && !/\/\s*>$/.test(raw)) depth++;
+      else if (depth === 0 && start >= 0) { nodes.push(markup.slice(start, token.lastIndex)); start = -1; }
+    }
+  }
+  return nodes;
+}
+
+function blueprintRole(node) {
+  const classes = (node.match(/^<[a-z][^>]*\bclass=["']([^"']+)["']/i)?.[1] || '').toLowerCase();
+  if (/\b(nav|page-links)\b/.test(classes)) return 'navigation';
+  if (/\b(hero|masthead|editorial-intro|editorial|feature-band|reverse-band)\b/.test(classes)) return 'hero';
+  if (/\b(difference|impact|testimonial|review|proof|stats|progress|promise)\b/.test(classes)) return 'proof';
+  if (/\b(offering|program|course|service|product|menu|destination|work|project|card-grid|calendar|listing)\b/.test(classes)) return 'offerings';
+  if (/\b(process|path|journey|visit|itinerary|steps|timeline)\b/.test(classes)) return 'process';
+  if (/\b(next|cta|ways|contact|membership|pricing|action)\b/.test(classes)) return 'conversion';
+  return 'feature';
+}
+
+function applyPageBlueprint(spec, markup) {
+  if (!spec.plan?.niche || !markup.includes('class="niche-home')) return markup;
+  const opening = /<div\b[^>]*\bclass=["'][^"']*\bniche-home\b[^"']*["'][^>]*>/i.exec(markup);
+  if (!opening) return markup;
+  const divToken = /<\/?div\b[^>]*>/gi; divToken.lastIndex = opening.index;
+  let depth = 0, closeStart = -1, closeEnd = -1, match;
+  while ((match = divToken.exec(markup))) {
+    if (match[0][1] === '/') depth--; else if (!/\/\s*>$/.test(match[0])) depth++;
+    if (depth === 0) { closeStart = match.index; closeEnd = divToken.lastIndex; break; }
+  }
+  if (closeStart < 0) return markup;
+  const inner = markup.slice(opening.index + opening[0].length, closeStart);
+  const nodes = splitBlueprintNodes(inner).map((html, index) => ({ html, index, role: blueprintRole(html) }));
+  if (nodes.length < 3) return markup;
+  const navigation = nodes.filter(node => node.role === 'navigation');
+  const content = nodes.filter(node => node.role !== 'navigation');
+  const orders = [
+    ['hero','offerings','process','proof','conversion','feature'],
+    ['proof','hero','offerings','process','conversion','feature'],
+    ['offerings','hero','proof','conversion','process','feature'],
+    ['process','hero','offerings','proof','conversion','feature'],
+    ['hero','proof','process','offerings','conversion','feature'],
+    ['conversion','hero','offerings','proof','process','feature'],
+    ['offerings','proof','hero','process','conversion','feature'],
+    ['hero','process','proof','conversion','offerings','feature']
+  ];
+  const remaining = content.slice(); const ordered = [];
+  for (const role of orders[spec.variant % orders.length]) {
+    for (let i = remaining.length - 1; i >= 0; i--) if (remaining[i].role === role) ordered.push(remaining.splice(i, 1)[0]);
+  }
+  ordered.push(...remaining);
+  const annotated = ordered.map((node, index) => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="' + node.role + '" data-blueprint-index="' + index + '"'));
+  const finalNodes = annotated.concat(navigation.map(node => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="navigation" data-blueprint-index="' + ordered.length + '"')));
+  const architecture = LAYOUT_ARCHITECTURES[spec.variant] || 'editorial';
+  const rootOpen = opening[0].replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
+  return markup.slice(0, opening.index) + rootOpen + finalNodes.join('') + markup.slice(closeStart);
+}
+
+function getBlueprintCompositionStyles(spec) {
+  if (!spec.plan?.niche) return '';
+  const root = '.niche-home[data-blueprint-version="1"]';
+  const role = name => root + '>[data-blueprint-role="' + name + '"]';
+  const layouts = [
+    role('hero') + '{padding-top:clamp(76px,10vw,140px);padding-bottom:clamp(76px,10vw,140px)}' + role('offerings') + '{max-width:1080px;margin-left:auto;margin-right:auto}' + role('proof') + '{border-top:1px solid var(--line)}',
+    role('hero') + '{width:86%;margin-left:auto;margin-right:0}' + role('offerings') + '{width:72%;margin-right:auto;margin-left:0}' + role('process') + '{width:88%;margin-left:auto}',
+    root + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:18px;align-items:start}' + role('hero') + '{grid-column:1/-1}' + role('offerings') + '{grid-column:1/span 7}' + role('proof') + '{grid-column:8/-1}' + role('process') + '{grid-column:1/span 5}' + role('conversion') + '{grid-column:6/-1}' + role('feature') + '{grid-column:span 6}',
+    root + '{display:grid;grid-template-columns:minmax(190px,.32fr) minmax(0,1fr);gap:clamp(22px,4vw,64px);align-items:start}' + role('hero') + '{grid-column:2;grid-row:1/span 2}' + role('proof') + ',' + role('process') + '{grid-column:1}' + role('offerings') + ',' + role('conversion') + '{grid-column:2}',
+    role('hero') + '{width:100vw;max-width:none;margin-left:calc(50% - 50vw);padding:clamp(90px,14vw,180px) max(7vw,calc((100vw - 1240px)/2));min-height:86vh;display:flex;flex-direction:column;justify-content:center;background:var(--surface-alt)}' + role('offerings') + '{width:min(1100px,90%);margin:70px auto}' + role('proof') + '{width:100%;padding:6vw;background:var(--surface)}',
+    role('hero') + '{width:80%;margin:45px auto 85px 0;padding:clamp(55px,8vw,105px) 0}' + role('offerings') + '{width:66%;margin:0 0 85px auto}' + role('proof') + '{width:88%;margin:0 auto 85px 0}' + role('process') + '{width:72%;margin-left:auto}',
+    root + '{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(250px,.85fr);gap:18px;align-items:stretch}' + role('hero') + '{grid-column:1/-1}' + role('offerings') + '{grid-column:1}' + role('proof') + '{grid-column:2}' + role('process') + '{grid-column:1/-1}' + role('feature') + '{grid-column:span 1}',
+    role('hero') + '{border:2px solid var(--line);padding:clamp(32px,6vw,80px);background:var(--surface-alt);min-height:540px}' + role('offerings') + '{border:1px solid var(--line);padding:clamp(26px,4vw,58px);background:var(--surface)}' + role('proof') + '{width:92%;margin-left:auto;border-top:1px solid var(--line);padding-top:35px}' + role('process') + '{width:92%;margin-right:auto;border-top:1px solid var(--line);padding-top:35px}'
+  ];
+  return layouts[spec.variant % layouts.length] + '@media(max-width:760px){' + root + '{display:block}' + root + '>[data-blueprint-role]{width:100%!important;max-width:100%;margin:0 auto 28px!important;min-height:0;padding-left:0;padding-right:0;grid-column:auto!important;grid-row:auto!important}' + role('hero') + '{min-height:0;padding-top:65px;padding-bottom:65px}' + '}';
+}
 function getStructuralArchitectureStyles(spec) {
   if (!spec.plan?.niche) return "";
   const root = name => '.niche-home[data-layout-architecture="' + name + '"]';
@@ -519,7 +602,7 @@ function renderPage(path, spec) {
     ? [["01", "Curiosity", "A starting point for every project"], ["02", "Collaboration", "Better ideas, made together"], ["03", "Craft", "Care in every detail"]]
     : [["01", "Thoughtful", "Every detail has a reason"], ["02", "Purposeful", "Made around what matters"], ["03", "Human", "Designed for real people"]];
   const heroMarkup = '<section class="hero"><div class="hero-copy-wrap"><p class="eyebrow"><span class="eyebrow-dot"></span>' + escapeHtml(spec.label) + ' <span class="eyebrow-separator">/</span> ' + (isHome ? "WELCOME" : escapeHtml(titleCase(page))) + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p class="hero-copy">' + escapeHtml(copy[1]) + '</p><a class="button" href="' + (isHome ? (spec.pages.includes("contact") ? "contact.html" : "about.html") : "index.html") + '">' + escapeHtml(copy[2]) + ' <span aria-hidden="true">↗</span></a><div class="hero-note"><span class="note-line"></span><span>Considered in every detail</span></div></div>' + visual + '</section>';
-  const extra = isHome ? applyStructuralArchitecture(spec, renderCategoryHome(spec)) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
+  const extra = isHome ? applyPageBlueprint(spec, applyStructuralArchitecture(spec, renderCategoryHome(spec))) : '<section class="content"><div class="section-heading"><div><p class="eyebrow">A CLOSER LOOK</p><h2>' + escapeHtml(page === "about" ? "What guides us." : "The details matter.") + '</h2></div><span class="section-index">01 — 03</span></div>' + body + '</section>'
   return '<!doctype html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width,initial-scale=1">\n<meta name="description" content="' + escapeHtml(copy[1]) + '">\n<meta name="theme-color" content="' + spec.colors.background + '">\n<title>' + escapeHtml(isHome ? spec.name : titleCase(page) + " · " + spec.name) + '</title>\n<link rel="stylesheet" href="styles.css">\n<style data-generator-variant="' + spec.variant + '">' + getVariantStyles(spec) + getBriefStyles(spec) + '</style>\n</head>\n<body class="template-' + spec.category + ' layout-' + spec.layout + ' variant-' + spec.variant + ' style-' + spec.plan.style + '">\n<header class="site-header"><a class="wordmark" href="index.html"><span class="wordmark-mark">' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><span>' + escapeHtml(spec.name) + '<small>' + escapeHtml(spec.label) + '</small></span></a><button class="menu-toggle" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button><nav id="site-nav" class="site-nav">' + nav + '<a class="nav-contact" href="' + (spec.pages.includes("contact") ? "contact.html" : "about.html") + '">Let’s talk <span aria-hidden="true">↗</span></a></nav></header>\n<main>' + (isHome ? extra : heroMarkup + '<section class="intro-band compact-intro"><p class="eyebrow">A LITTLE MORE CONTEXT</p><h2>' + escapeHtml(copy[1]) + '</h2></section>' + extra) + '</main>\n<footer class="site-footer"><a class="footer-brand" href="index.html">' + escapeHtml(spec.name) + '</a><span>© <span data-year></span> ' + escapeHtml(spec.name) + '</span><span>Built with intention · ASTRALORE Studio</span></footer>\n<script src="app.js"></script>\n</body>\n</html>';
 }
 
