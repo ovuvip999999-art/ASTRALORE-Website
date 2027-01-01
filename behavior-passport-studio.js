@@ -126,6 +126,7 @@ async function applyAtomicRepair(){
  if(fresh.status!=="staged"||fresh.filesChanged!==pending.transaction.filesChanged){pendingAtomicRepair=null;toast("Repair rejected: the project changed after preview.");renderCodeIntelligence();return}
  const changed=fresh.stagedFiles.filter(staged=>{const current=project.files.find(file=>file.path===staged.path);return current&&current.content!==staged.content});
  const originals=changed.map(staged=>({path:staged.path,content:project.files.find(file=>file.path===staged.path).content}));
+ const previousCompilerReport=compilerReport;
  if(!changed.length){pendingAtomicRepair=null;toast("No source changes remain to apply.");return}
  for(const staged of changed){const current=project.files.find(file=>file.path===staged.path);current.content=staged.content}
  codeRevision++;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project.id};
@@ -133,7 +134,7 @@ async function applyAtomicRepair(){
  const remaining=collectCodeDiagnostics().diagnostics.filter(issue=>issue.severity==="error");
  if(verified.status!=="ready"||remaining.length){
   for(const original of originals){const current=project.files.find(file=>file.path===original.path);if(current)current.content=original.content}
-  codeRevision++;pendingAtomicRepair=null;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project.id};
+  codeRevision++;pendingAtomicRepair=null;compilerReport=previousCompilerReport;
   renderCodeIntelligence();schedulePreview();toast(verified.status!=="ready"?"Repair rolled back: compiler verification was unavailable.":"Repair rolled back: compiler found remaining errors.");
   return;
  }
