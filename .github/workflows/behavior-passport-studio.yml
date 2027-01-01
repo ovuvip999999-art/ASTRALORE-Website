@@ -26,6 +26,10 @@ on:
       - "website-studio-generator.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/website-studio-generator.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
 jobs:
   validate:
