@@ -47,13 +47,14 @@ function classify(item) {
   if (/UNTERMINATED|MISMATCHED_DELIMITER|UNCLOSED_DELIMITER|^TS(100[0-9]|11[0-9]{2}|13[0-9]{2})$/.test(code)) return "syntax";
   if (/MISSING_DOM_TARGET|DUPLICATE_HTML_ID/.test(code)) return "dom-contract";
   if (/^TS(2304|2552|2339|2345|2322|2741|2769)$/.test(code)) return "symbol-or-type";
+  if (/RUNTIME_ERROR/.test(code)) return "runtime";
   if (/COMPILER_SIZE_LIMIT/.test(code)) return "analysis-limit";
   return "unclassified";
 }
 
 function confidenceFor(kind, diagnostics) {
   if (kind === "syntax" || kind === "dependency" || kind === "dom-contract") return "high";
-  if (kind === "symbol-or-type" && diagnostics.length === 1) return "medium";
+  if ((kind === "symbol-or-type" || kind === "runtime") && diagnostics.length === 1) return "medium";
   return "low";
 }
 
@@ -115,6 +116,8 @@ export function analyzeRootCauses(files, diagnostics) {
           ? "The HTML and code disagree about a DOM identifier or target."
           : kind === "symbol-or-type"
             ? "A symbol or type contract is inconsistent; inspect its declaration and the call site."
+            : kind === "runtime"
+              ? "The preview raised a runtime exception. Use the mapped stack frame, when available, to inspect the failing source location."
             : kind === "analysis-limit"
               ? "The analyzer skipped part of this file; findings may be incomplete."
               : "The available checks cannot confidently identify an upstream cause.";
