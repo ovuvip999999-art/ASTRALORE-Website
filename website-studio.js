@@ -386,7 +386,7 @@ function runStaticChecks() {
     }
     if (doc.querySelector("form")) issues.push("REVIEW: forms are disabled in the sandbox.");
     if (doc.querySelector("iframe,object,embed")) issues.push("REVIEW: embedded content is blocked in the sandbox.");
-    const source = state.files.map(file => file.content).join("\\n");
+    const source = state.files.map(file => file.content).join("\n");
     if (/\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
   }
 
@@ -448,7 +448,7 @@ $("project-checks").addEventListener("click", event => {
   const editor = $("editor");
   const line = Math.max(1, Number(link.dataset.diagnosticLine) || 1);
   const column = Math.max(1, Number(link.dataset.diagnosticColumn) || 1);
-  const lines = editor.value.split("\\n");
+  const lines = editor.value.split("\n");
   const offset = lines.slice(0, line - 1).reduce((total, value) => total + value.length + 1, 0) + column - 1;
   editor.focus();
   editor.setSelectionRange(Math.min(offset, editor.value.length), Math.min(offset + 1, editor.value.length));
