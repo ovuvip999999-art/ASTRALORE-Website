@@ -174,7 +174,7 @@ test("different business niches produce purpose-built homepage structures and co
   assert.match(fitnessHome, /Membership options/);
   assert.match(fitnessHome, /Classes &amp; workshops/);
   assert.match(propertyHome, /niche-real-estate/);
-  assert.match(propertyHome, /Explore properties/);
+  assert.match(propertyHome, /Spaces with a story to tell/);
   assert.match(schoolHome, /niche-education/);
   assert.match(schoolHome, /Structured learning/i);
   assert.notEqual(fitnessHome, propertyHome);
@@ -210,7 +210,7 @@ test("four candidates for one niche change the actual niche homepage composition
   const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "niche-variants", variant }));
   const inlineStyles = variants.map((result, index) => {
     const html = result.files.find(file => file.path === "index.html").content;
-    assert.match(html, /class="niche-home niche-fitness(?:\\s|")/);
+    assert.match(html, /class="niche-home niche-fitness fitness-home"/);
     const style = html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
     assert.ok(style?.includes(".niche-hero"));
     if (index === 3) assert.match(style, /@media\(max-width:760px\)/);
