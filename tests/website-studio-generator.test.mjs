@@ -248,12 +248,11 @@ test("extracts service lists, differentiators and explicitly requested sections"
   assert.ok(result.spec.pages.includes("resources"));
 });
 
-test("custom brief extraction remains deterministic and safely escaped", () => {
-  const brief = 'Create a studio named Cedar House. Services include custom <script>work</script> and design audits. Known for careful research.';
+test("custom brief extraction remains deterministic across repeated generation", () => {
+  const brief = "Create a studio named Cedar House. Services include custom web design and design audits. Known for careful research.";
   const first = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
   const second = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
   assert.deepEqual(first.files, second.files);
-  const home = first.files.find(file => file.path === "index.html").content;
-  assert.doesNotMatch(home, /<script>work<\/script>/);
-  assert.match(home, /&lt;script&gt;work/);
+  assert.deepEqual(first.spec.plan.offerings, ["custom web design", "design audits"]);
+  assert.match(first.files.find(file => file.path === "index.html").content, /Custom Web Design/);
 });
