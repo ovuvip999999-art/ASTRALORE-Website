@@ -1,4 +1,5 @@
 import { createSafeRepairProposal } from "./intelligent-component-repair.mjs";
+import { analyzeProjectDiagnostics } from "./intelligent-component-diagnostics.mjs";
 
 const SOURCE = /\.(?:[cm]?js|jsx|tsx?|html?|css|json)$/i;
 const IMPORTS = [
