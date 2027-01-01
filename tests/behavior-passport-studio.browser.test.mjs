@@ -33,6 +33,10 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   // same stable element before opening the next contextual editor operation.
   await preview.locator("#hello-button").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"#hello-button",tag:"button",text:el.innerText,identity:{id:el.id,className:el.className,alt:"",name:"",type:el.getAttribute("type")||"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
   await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
+  // Re-open the contextual menu after the preview rebuild before navigating categories.
+  await preview.locator("#__studio_visual_more").click();
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
+  await page.locator('[data-visual-menu-category="text"]').click();
   // Background color can be explicitly cleared, then changed to re-enable it.
   await page.locator('[data-visual-menu-panel="text"] [data-visual-menu-back]').click();await page.locator('[data-visual-menu-category="background"]').click();
   await page.locator("#visual-background").evaluate(el=>{el.value="#ff0000";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))});await page.locator("#apply-visual-background-only").click();
