@@ -379,7 +379,7 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
  const values=[spec.label,spec.theme?spec.theme+" palette":"",plan.audience?"For "+plan.audience:"",plan.style?plan.style+" visual direction":"",plan.objective?plan.objective.replace("-"," "):"",...(plan.features||[]).map(feature=>feature.title)].filter(Boolean);
  values.forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag)});
  insight.append(insightTitle,tags);
- if(diversityReport){const quality=document.createElement("span");quality.className="describe-build-diversity-summary";quality.textContent=diversityReport.evaluated+" layouts evaluated · "+diversityReport.selected+" distinct options selected";insight.append(quality)}
+ if(diversityReport){const quality=document.createElement("span");quality.className="describe-build-diversity-summary";quality.textContent=diversityReport.evaluated+" layouts evaluated · "+diversityReport.selected+" distinct options selected";tags.append(quality)}
  candidates.forEach((candidate,index)=>{
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
@@ -393,7 +393,7 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
   const safeAppJs=appJs.replace(/<\/script/gi,"<\\x3c/script");
   frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script src="app\.js"><\/script>/i,"<script>"+safeAppJs+"</script>");
   const foot=document.createElement("div");foot.className="generator-candidate-foot";
-  const note=document.createElement("p");note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · editable source";
+  const note=document.createElement("p");const qualityScore=diversityReport?.qualityScores?.[index]?.score;note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · "+(Number.isFinite(qualityScore)?qualityScore+"/100 quality · ":"")+"editable source";
   const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
   foot.append(note,choose);card.append(head,frame,foot);host.append(card);
  });
@@ -424,7 +424,7 @@ async function generateDescribedProject(){
  try{
   const pool=Array.from({length:8},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
   pool.forEach(candidate=>validateProject(candidate.files));
-  const selection=selectDiverseCandidates(pool,{limit:4,maxSimilarity:0.84});
+  const selection=selectDiverseCandidates(pool,{limit:4,maxSimilarity:0.80});
   if(selection.candidates.length!==4)throw new Error("The layout evaluator could not find four distinct, valid designs. Try refining your brief.");
   const candidates=selection.candidates;
   generatedWebsiteCandidates=candidates;
