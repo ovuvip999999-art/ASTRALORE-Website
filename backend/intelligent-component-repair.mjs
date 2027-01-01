@@ -21,6 +21,14 @@ export function createSafeRepairProposal(files, diagnosticId) {
     append = (file.content.endsWith("\n") || !file.content ? "" : "\n") + "*/";
     description = "Close the unterminated block comment at the end of this file.";
   } else if (issue.code === "UNTERMINATED_STRING" && ["'", '"', "`"].includes(issue.delimiter)) {
+    if (issue.offset < file.content.length && file.content[issue.offset] === "\\n") {
+      const correctedContent = file.content.slice(0, issue.offset) + issue.delimiter + file.content.slice(issue.offset);
+      return Object.freeze({
+        diagnosticId: issue.id, path: file.path, code: issue.code,
+        description: "Close the string before the line break that currently makes the JavaScript invalid.",
+        originalContent: file.content, correctedContent, append: issue.delimiter, insertAt: issue.offset
+      });
+    }
     append = issue.delimiter;
     description = "Close the unterminated string or template literal at the end of this file.";
   } else if (issue.code === "UNCLOSED_DELIMITER") {
