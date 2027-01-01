@@ -1,6 +1,7 @@
 import { createWebsiteZip } from "./backend/website-zip.mjs";
 import { readWebsiteZip } from "./backend/website-zip-import.mjs";
 import { analyzeProjectDiagnostics } from "./backend/intelligent-component-diagnostics.mjs";
+import { createSafeRepairProposal } from "./backend/intelligent-component-repair.mjs";
 const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
@@ -412,6 +413,27 @@ function runStaticChecks() {
     link.style.color = item.severity === "error" ? "#ffb0bd" : "#d7c7a7";
     link.style.textDecoration = "none";
     panel.append(link);
+    const proposal = createSafeRepairProposal(state.files, item.id);
+    if (proposal) {
+      const separator = document.createElement("span");
+      separator.textContent = " · ";
+      panel.append(separator);
+      const repairLink = document.createElement("a");
+      repairLink.href = "#";
+      repairLink.dataset.repairAction = "preview";
+      repairLink.dataset.diagnosticId = item.id;
+      repairLink.textContent = "Preview safe fix";
+      panel.append(repairLink);
+    }
+  }
+  if (repairUndo.length) {
+    const undoLink = document.createElement("a");
+    undoLink.href = "#";
+    undoLink.dataset.repairAction = "undo";
+    undoLink.textContent = "Undo last repair";
+    undoLink.style.display = "block";
+    undoLink.style.marginTop = "10px";
+    panel.append(undoLink);
   }
   for (const issue of issues) {
     const row = document.createElement("div");
@@ -431,6 +453,131 @@ function runStaticChecks() {
 }
 
 let diagnosticsTimer = null;
+let pendingRepair = null;
+const repairUndo = [];
+
+function minimalRepairDiff(before, after) {
+  let start = 0;
+  while (start < before.length && start < after.length && before[start] === after[start]) start++;
+  let beforeEnd = before.length;
+  let afterEnd = after.length;
+  while (beforeEnd > start && afterEnd > start && before[beforeEnd - 1] === after[afterEnd - 1]) {
+    beforeEnd--; afterEnd--;
+  }
+  const removed = before.slice(start, beforeEnd);
+  const added = after.slice(start, afterEnd);
+  return [
+    "--- " + (pendingRepair?.path || "source"),
+    ...removed.split("\n").map(line => "- " + line),
+    "+++ repaired",
+    ...added.split("\n").map(line => "+ " + line)
+  ].join("\n");
+}
+
+function showSafeRepairPreview(diagnosticId) {
+  const proposal = createSafeRepairProposal(state.files, diagnosticId);
+  if (!proposal) { setStatus("No safe automatic repair is available for this finding", true); return; }
+  pendingRepair = proposal;
+  const panel = $("project-checks");
+  panel.querySelector("#repair-preview")?.remove();
+  const preview = document.createElement("section");
+  preview.id = "repair-preview";
+  preview.style.marginTop = "12px";
+  preview.style.padding = "10px";
+  preview.style.border = "1px solid rgba(180,190,205,.25)";
+  preview.style.borderRadius = "8px";
+  const heading = document.createElement("strong");
+  heading.textContent = "SAFE REPAIR PREVIEW · " + proposal.path;
+  const explanation = document.createElement("p");
+  explanation.textContent = proposal.description + " This edit only appends the missing closing token(s); unrelated source is unchanged.";
+  const diff = document.createElement("pre");
+  diff.textContent = minimalRepairDiff(proposal.originalContent, proposal.correctedContent);
+  diff.style.whiteSpace = "pre-wrap";
+  diff.style.overflowWrap = "anywhere";
+  const apply = document.createElement("a");
+  apply.href = "#";
+  apply.dataset.repairAction = "apply";
+  apply.dataset.diagnosticId = diagnosticId;
+  apply.textContent = "Apply this repair";
+  const cancel = document.createElement("a");
+  cancel.href = "#";
+  cancel.dataset.repairAction = "cancel";
+  cancel.textContent = "Dismiss";
+  cancel.style.marginLeft = "14px";
+  preview.append(heading, explanation, diff, apply, cancel);
+  panel.append(preview);
+  setStatus("Review the proposed source change before applying it");
+}
+
+function applySafeRepair(diagnosticId) {
+  const proposal = pendingRepair?.diagnosticId === diagnosticId
+    ? pendingRepair : createSafeRepairProposal(state.files, diagnosticId);
+  if (!proposal) { setStatus("Repair preview expired; inspect the finding again", true); return; }
+  const current = state.files.find(file => file.path === proposal.path);
+  if (!current || current.content !== proposal.originalContent) {
+    pendingRepair = null;
+    setStatus("Source changed after the preview. No repair was applied; review the latest diagnostics.", true);
+    runStaticChecks();
+    return;
+  }
+  const before = analyzeProjectDiagnostics(state.files);
+  const nextFiles = state.files.map(file => file.path === proposal.path
+    ? { ...file, content: proposal.correctedContent } : file);
+  const after = analyzeProjectDiagnostics(nextFiles);
+  const targetRemains = after.diagnostics.some(item => item.path === proposal.path && item.code === proposal.code);
+  const counts = report => report.diagnostics.reduce((map, item) => {
+    const key = item.path + "|" + item.code + "|" + item.severity;
+    map.set(key, (map.get(key) || 0) + 1);
+    return map;
+  }, new Map());
+  const beforeCounts = counts(before);
+  const afterCounts = counts(after);
+  const introducedIssue = [...afterCounts].some(([key, count]) => count > (beforeCounts.get(key) || 0));
+  if (targetRemains || introducedIssue) {
+    pendingRepair = null;
+    setStatus("Verification rejected this repair. Your original source is unchanged.", true);
+    return;
+  }
+
+  const previousFiles = state.files;
+  state.files = nextFiles;
+  try { validProject(); }
+  catch (error) {
+    state.files = previousFiles;
+    pendingRepair = null;
+    setStatus("Repair rejected by project validation: " + error.message, true);
+    return;
+  }
+  repairUndo.push({
+    path: proposal.path,
+    originalContent: proposal.originalContent,
+    appliedContent: proposal.correctedContent
+  });
+  if (repairUndo.length > 10) repairUndo.shift();
+  pendingRepair = null;
+  render();
+  queueSave();
+  runStaticChecks();
+  setStatus("Safe repair applied and source diagnostics passed for the repaired defect");
+}
+
+function undoSafeRepair() {
+  const last = repairUndo[repairUndo.length - 1];
+  if (!last) { setStatus("There is no repair to undo", true); return; }
+  const file = state.files.find(item => item.path === last.path);
+  if (!file || file.content !== last.appliedContent) {
+    setStatus("Undo paused because this file has changed since the repair. Your current edits were preserved.", true);
+    return;
+  }
+  repairUndo.pop();
+  file.content = last.originalContent;
+  pendingRepair = null;
+  render();
+  queueSave();
+  runStaticChecks();
+  setStatus("Last repair undone; original source restored");
+}
+
 function scheduleIntelligentDiagnostics() {
   clearTimeout(diagnosticsTimer);
   diagnosticsTimer = setTimeout(() => {
@@ -440,6 +587,16 @@ function scheduleIntelligentDiagnostics() {
 }
 
 $("project-checks").addEventListener("click", event => {
+  const action = event.target.closest("a[data-repair-action]");
+  if (action) {
+    event.preventDefault();
+    const kind = action.dataset.repairAction;
+    if (kind === "preview") showSafeRepairPreview(action.dataset.diagnosticId);
+    else if (kind === "apply") applySafeRepair(action.dataset.diagnosticId);
+    else if (kind === "undo") undoSafeRepair();
+    else if (kind === "cancel") { pendingRepair = null; $("repair-preview")?.remove(); }
+    return;
+  }
   const link = event.target.closest("a[data-diagnostic-path]");
   if (!link) return;
   event.preventDefault();
