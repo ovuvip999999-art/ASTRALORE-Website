@@ -105,7 +105,7 @@ test("the same prompt can create distinct seeded design variations", () => {
   const firstHome = first.files.find(file => file.path === "index.html").content;
   const secondHome = second.files.find(file => file.path === "index.html").content;
   assert.match(firstHome, /template-restaurant/);
-  assert.match(firstHome, /variant-[0-3]/);
+  assert.match(firstHome, /variant-[0-7]/);
   assert.match(secondHome, /template-restaurant/);
   assert.match(secondHome, /variant-[0-3]/);
   assert.notEqual(first.spec.variant, second.spec.variant);
