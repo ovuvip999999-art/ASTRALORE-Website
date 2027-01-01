@@ -81,7 +81,7 @@ const FEATURE_RULES = [
 function analyzeBrief(description, category) {
   const text = description.toLowerCase();
   const niche = NICHE_RULES.find(rule => includesAny(text, rule.terms)) || null;
-  const audienceMatch = description.match(/\b(?:for|serving|helping|built for|designed for)\s+(?:the\s+)?(small businesses|startups|founders|students|parents|families|creators|freelancers|professionals|local businesses|young learners|business owners|homeowners|travellers|travelers|pet owners|teams|restaurants|artists|photographers|brides|couples)\b/i);
+  const audienceMatch = description.match(/\b(?:for|serving|helping|built for|designed for)\s+(?:the\s+)?(small businesses|startups|founders|students|parents|families|creators|freelancers|busy professionals|professionals|local businesses|young learners|business owners|homeowners|travellers|travelers|pet owners|teams|restaurants|artists|photographers|brides|couples)\b/i);
   const audience = audienceMatch ? audienceMatch[1].toLowerCase() : "";
   const features = FEATURE_RULES.filter(rule => includesAny(text, rule.terms));
   const style = includesAny(text, ["luxury","premium","elegant","refined"]) ? "luxury"
