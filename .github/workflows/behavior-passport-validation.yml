@@ -14,8 +14,12 @@ on:
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
-      - "tests/behavior-passport-studio.test.mjs"
+      - "tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -32,6 +36,10 @@ on:
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
