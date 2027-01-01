@@ -382,7 +382,7 @@ function renderWebsiteCandidates(candidates){
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
-  const direction=document.createElement("span");direction.textContent=candidate.spec.label+" · "+(candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
+  const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
   const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
@@ -418,7 +418,7 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const availableVariants=Array.from({length:8},(_,variant)=>variant);
+  const availableVariants=[0,2,5,7]; // Deliberately span four high-contrast composition families: editorial, bento, magazine and stacked.
   for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
   const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
   candidates.forEach(candidate=>validateProject(candidate.files));
