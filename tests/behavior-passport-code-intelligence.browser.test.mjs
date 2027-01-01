@@ -11,6 +11,11 @@ const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javasc
 const server = createServer(async (request, response) => {
   try {
     const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    if (pathname === "/__compiler/typescript.js") {
+      response.writeHead(200, { "content-type": "text/javascript" });
+      response.end(await readFile(resolve(root, "node_modules/typescript/lib/typescript.js")));
+      return;
+    }
     const file = resolve(root, "." + pathname);
     if (file !== root && !file.startsWith(root + sep)) throw new Error("Invalid path");
     response.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
@@ -27,6 +32,7 @@ try {
   const page = await browser.newPage();
   const pageErrors = [];
   page.on("pageerror", error => pageErrors.push(error.message));
+  await page.addInitScript(() => { window.ASTRA_TYPESCRIPT_COMPILER_URL = "/__compiler/typescript.js"; });
   await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`, { waitUntil: "domcontentloaded" });
   page.on("dialog", dialog => dialog.accept("Code Intelligence regression"));
   await page.locator("#new-starter").click();
@@ -42,8 +48,18 @@ try {
   await page.waitForFunction(() => document.querySelector("#code-editor").value === 'const message = "broken"\nconsole.log(message);');
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
   assert.equal(await editor.inputValue(), 'const message = "broken"\nconsole.log(message);');
+
+  await editor.fill("const compilerMustCatchThis = ;");
+  await page.getByText(/TypeScript Compiler/i).waitFor({ timeout: 10000 });
+  await page.getByText(/TS\d+/).waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"), { timeout: 10000 });
+  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
+
+  await editor.fill("const compilerMustCatchThis = 42;");
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
+  await page.getByText(/TypeScript Compiler/i).waitFor();
   assert.deepEqual(pageErrors, []);
-  console.log("PASS: live diagnostics, blocked invalid preview, inline repair, verification, and preview recovery");
+  console.log("PASS: compiler catches syntax errors the lightweight scanner misses and blocks preview until corrected");
 } finally {
   await browser.close();
   await new Promise(resolveClose => server.close(resolveClose));
