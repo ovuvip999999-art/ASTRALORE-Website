@@ -15,7 +15,8 @@ import { analyzeBuildConfiguration } from "./backend/intelligent-component-build
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
 let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0,pendingAtomicRepair=null,runtimeDiagnostic=null;
-const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
+const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];
+const candidatePreviewObserver=typeof ResizeObserver!=="undefined"?new ResizeObserver(entries=>entries.forEach(entry=>{const frame=entry.target.querySelector("iframe");const width=entry.contentRect.width;if(!frame||width<=0)return;const scale=width/1280;frame.style.transform="scale("+scale+")";entry.target.style.height=Math.min(235,1000*scale)+"px"})):null;let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
 {path:"styles.css",kind:"text",content:"*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#101827;color:#f3f6fb;font:18px system-ui,sans-serif}.hero{max-width:720px;padding:48px}h1{font-size:clamp(42px,8vw,76px);letter-spacing:-.05em;margin:10px 0}.eyebrow{font-size:12px;letter-spacing:.2em;color:#9dbbdb}button{border:0;border-radius:8px;padding:12px 18px;background:#dbe8f5;color:#172438;font-weight:700;cursor:pointer}"},
@@ -387,6 +388,10 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
   const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed",minimal:"Minimal · whitespace",split:"Split-screen · narrative",storefront:"Storefront · product grid"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
   const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
+  const previewStage=document.createElement("div");previewStage.className="generator-candidate-preview-stage";
+  frame.style.width="1280px";frame.style.height="1000px";previewStage.append(frame);
+  if(candidatePreviewObserver)candidatePreviewObserver.observe(previewStage);
+  else{const fit=()=>{const scale=(previewStage.clientWidth||320)/1280;frame.style.transform="scale("+scale+")";previewStage.style.height=Math.min(235,1000*scale)+"px"};requestAnimationFrame(fit);window.addEventListener("resize",fit,{passive:true});}
   const html=candidate.files.find(file=>file.path==="index.html").content;
   const css=candidate.files.find(file=>file.path==="styles.css").content;
   const appJs=candidate.files.find(file=>file.path==="app.js")?.content||"";
@@ -395,7 +400,7 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
   const foot=document.createElement("div");foot.className="generator-candidate-foot";
   const note=document.createElement("p");const qualityScore=diversityReport?.qualityScores?.[index]?.score;note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · "+(Number.isFinite(qualityScore)?qualityScore+"/100 quality · ":"")+"editable source";
   const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
-  foot.append(note,choose);card.append(head,frame,foot);host.append(card);
+  foot.append(note,choose);card.append(head,previewStage,foot);host.append(card);
  });
  section.hidden=false;
  host.onclick=event=>{const button=event.target.closest("[data-generator-candidate]");if(button)selectGeneratedCandidate(Number(button.dataset.generatorCandidate));};
