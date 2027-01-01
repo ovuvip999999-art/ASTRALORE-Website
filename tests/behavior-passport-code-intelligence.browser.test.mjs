@@ -55,6 +55,7 @@ try {
   await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
   await editor.fill("const atomicValue = 'unfinished");
   await page.waitForFunction(() => !!document.querySelector("[data-code-repair-atomic-preview]"), { timeout: 10000 });
+  await page.waitForFunction(() => /TypeScript Compiler/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 15000 });
   await page.locator("[data-code-repair-atomic-preview]").click();
   await page.locator(".code-repair-file").nth(1).waitFor({ timeout: 5000 });
   await page.locator("[data-code-repair-atomic-apply]").click();
