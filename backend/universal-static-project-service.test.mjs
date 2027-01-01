@@ -649,5 +649,5 @@ test("static website generation applies the deterministic composition renderer b
   assert.ok(finalCss.includes(plan.blueprint.signature));
   const renderEvent = result.diagnosticReport.timeline.find(item => item.stage === "COMPOSITION_RENDER");
   assert.equal(renderEvent?.ok, true);
-  assert.equal(renderEvent?.architecture, plan.architecture);
+  assert.equal(renderEvent?.type, "DETERMINISTIC_LAYOUT_APPLICATION");
 });
