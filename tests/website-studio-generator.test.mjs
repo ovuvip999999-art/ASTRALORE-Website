@@ -61,8 +61,8 @@ test("same brief produces the same files while different briefs produce distinct
   assert.notEqual(first.spec.category, other.spec.category);
   assert.notEqual(first.spec.layout, other.spec.layout);
   assert.notEqual(first.spec.theme, other.spec.theme);
-  assert.match(first.files.find(file => file.path === "index.html").content, /class="template-restaurant layout-split);
-  assert.match(other.files.find(file => file.path === "index.html").content, /class="template-portfolio layout-editorial);
+  assert.match(first.files.find(file => file.path === "index.html").content, /template-restaurant layout-split/);
+  assert.match(other.files.find(file => file.path === "index.html").content, /template-portfolio layout-editorial/);
 });
 
 test("different website categories generate structurally different homepages", () => {
