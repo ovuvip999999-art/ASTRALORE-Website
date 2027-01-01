@@ -430,7 +430,7 @@ test("generated websites include local premium motion, accessible reduced-motion
     assert.match(js, /IntersectionObserver/);
     assert.match(js, /prefers-reduced-motion: reduce/);
     assert.match(js, /generated-visual/);
-    assert.match(js, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
+    assert.match(js, /<svg viewBox=/);
     assert.match(html, /<main>/);
     assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/, "Generated visual runtime must not depend on remote image services");
   }
