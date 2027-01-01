@@ -200,3 +200,10 @@ test("Format command awaits formatter and protects edits made during formatter l
   assert.match(js,/Formatting cancelled because the document changed while the formatter was loading/);
   assert.match(js,/No safe formatter is available for this file type yet/);
 });
+
+test("Global toast notifications render above every editor and overlay layer",()=>{
+  assert.match(css,/#toast\\.toast\\{[^}]*position:fixed/);
+  assert.match(css,/#toast\\.toast\\{[^}]*z-index:20000/);
+  assert.match(css,/#toast\\.toast\\.show\\{[^}]*visibility:visible/);
+  assert.match(css,/#toast\\.toast\\{[^}]*max-width:min\\(560px,calc\\(100vw - 32px\\)\\)/);
+});
