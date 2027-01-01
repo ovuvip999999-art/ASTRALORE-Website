@@ -37,6 +37,7 @@ try {
   page.on("dialog", dialog => dialog.accept("Code Intelligence regression"));
   await page.locator("#new-starter").click();
   await page.locator("#code-editor").waitFor();
+  await page.locator(".code-build-summary").waitFor({ timeout: 5000 });
   await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
   const editor = page.locator("#code-editor");
   await editor.fill('const message = "broken\nconsole.log(message);');
