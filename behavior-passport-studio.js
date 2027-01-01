@@ -1,6 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
-import { createWebsiteProject } from "./website-studio-generator.mjs";
-import { selectDiverseCandidates } from "./website-studio-diversity.mjs";
+import { createWebsiteProject } from "./website-studio-generator.mjs?v=2";
+import { selectDiverseCandidates } from "./website-studio-diversity.mjs?v=2";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "./website-studio-editor.mjs";
 import { formatDocumentAsync } from "./website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "./website-studio-visual.mjs";
