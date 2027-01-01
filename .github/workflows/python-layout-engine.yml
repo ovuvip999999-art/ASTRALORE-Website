@@ -6,6 +6,7 @@ on:
       - "tools/layout_engine/**"
       - "website-studio-layout-renderer.mjs"
       - "behavior-passport-studio.js"
+      - "tests/behavior-passport-studio.test.mjs"
       - "tests/website-studio-layout-renderer.test.mjs"
       - ".github/workflows/python-layout-engine.yml"
   pull_request:
