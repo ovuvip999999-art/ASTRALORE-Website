@@ -50,3 +50,31 @@ test("rejects empty, too-short and oversized prompts", () => {
   assert.throws(() => createWebsiteProject("tiny"), /at least 12 characters/);
   assert.throws(() => createWebsiteProject("x".repeat(2001)), /2,000 characters or fewer/);
 });
+
+
+test("same brief produces the same files while different briefs produce distinct design directions", () => {
+  const brief = "Create a warm restaurant website for Cedar House with a menu and contact page.";
+  const first = createWebsiteProject(brief);
+  const repeat = createWebsiteProject(brief);
+  const other = createWebsiteProject("Create an editorial photographer portfolio with a clean light theme and selected projects.");
+  assert.deepEqual(first.files, repeat.files);
+  assert.notEqual(first.spec.category, other.spec.category);
+  assert.notEqual(first.spec.layout, other.spec.layout);
+  assert.notEqual(first.spec.theme, other.spec.theme);
+  assert.match(first.files.find(file => file.path === "index.html").content, /class="layout-split/);
+  assert.match(other.files.find(file => file.path === "index.html").content, /class="layout-editorial/);
+});
+
+test("home page includes a complete visual hierarchy and responsive design system", () => {
+  const result = createWebsiteProject("Create a modern business website for Northstar with services and contact.");
+  const home = result.files.find(file => file.path === "index.html").content;
+  const css = result.files.find(file => file.path === "styles.css").content;
+  assert.match(home, /class="hero"/);
+  assert.match(home, /class="intro-band"/);
+  assert.match(home, /class="feature-grid"/);
+  assert.match(home, /class="statement-band"/);
+  assert.match(home, /class="closing-content"/);
+  assert.match(css, /@media\(max-width:760px\)/);
+  assert.match(css, /body\.layout-centered/);
+  assert.match(css, /body\.variant-2/);
+});
