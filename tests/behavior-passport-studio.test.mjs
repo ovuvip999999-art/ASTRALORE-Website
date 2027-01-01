@@ -212,3 +212,11 @@ test("Describe & Build offers four deliberately distinct layout families instead
   for(const label of ["Editorial · type-led","Bento · modular grid","Magazine · layered","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
   assert.match(js,/const candidates=availableVariants\.slice\(0,4\)\.map\(variant=>createWebsiteProject/);
 });
+
+test("Describe & Build option previews execute only the generated local visual runtime in an isolated sandbox",()=>{
+  assert.match(js,/frame\.setAttribute\("sandbox","allow-scripts"\)/);
+  assert.match(js,/const appJs=candidate\.files\.find\(file=>file\.path==="app\.js"\)/);
+  assert.match(js,/const safeAppJs=appJs\.replace/);
+  assert.match(js,/replace\(\/\<script src="app\\.js"/);
+  assert.doesNotMatch(js,/sandbox","allow-scripts allow-same-origin/);
+});
