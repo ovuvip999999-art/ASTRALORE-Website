@@ -42,7 +42,7 @@ export function createSafeRepairProposal(files, diagnosticId) {
       const block = file.content.indexOf("{", issue.offset + 1);
       if (control && block !== -1) {
         const condition = file.content.slice(issue.offset + 1, block);
-        if (!condition.includes(")") && /^[\s\w$.,!?<>=&|+\-*/%;:]*$/.test(condition)) {
+        if (!condition.includes(")") && /^[\s\w$.,!?<>=&|+\-*%;:]*$/.test(condition)) {
           const correctedContent = file.content.slice(0, block) + ")" + file.content.slice(block);
           const verified = analyzeProjectDiagnostics([{ ...file, content: correctedContent }]);
           if (verified.counts.error < report.counts.error) {
