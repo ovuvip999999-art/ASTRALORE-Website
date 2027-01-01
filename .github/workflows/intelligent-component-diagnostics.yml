@@ -22,6 +22,7 @@ jobs:
       - name: Check Studio and diagnostics syntax
         run: |
           node --check website-studio.js
+          node --input-type=module --check < behavior-passport-studio.js
           node --check backend/intelligent-component-diagnostics.mjs
           node --check backend/intelligent-component-repair.mjs
       - name: Run Intelligent Component diagnostics tests
