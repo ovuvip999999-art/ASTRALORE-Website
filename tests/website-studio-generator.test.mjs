@@ -249,7 +249,7 @@ test("extracts service lists, differentiators and explicitly requested sections"
 });
 
 test("custom brief extraction remains deterministic and safely escaped", () => {
-  const brief = 'Create a studio named Cedar House offering "custom <script>work</script>" and design audits. Known for careful research.';
+  const brief = 'Create a studio named Cedar House. Services include custom <script>work</script> and design audits. Known for careful research.';
   const first = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
   const second = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
   assert.deepEqual(first.files, second.files);
