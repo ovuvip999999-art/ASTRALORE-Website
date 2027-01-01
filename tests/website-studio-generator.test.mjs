@@ -265,6 +265,8 @@ test("education and travel briefs produce different page architectures, not reco
   const travelHome = travel.files.find(file => file.path === "index.html").content;
   assert.equal(education.spec.category, "business");
   assert.equal(travel.spec.category, "business");
+  assert.equal(education.name, "Learnova");
+  assert.equal(travel.name, "Wanderwild");
   assert.match(educationHome, /education-home/);
   assert.match(educationHome, /education-path/);
   assert.match(educationHome, /education-course-grid/);
