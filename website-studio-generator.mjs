@@ -23,7 +23,7 @@ const PAGE_RULES = [
   { id: "locations", terms: ["locations", "our locations", "find us", "branches"] },
   { id: "team", terms: ["team", "our people", "staff", "meet the team"] },
   { id: "reviews", terms: ["reviews", "testimonials", "client stories", "customer stories"] },
-  { id: "classes", terms: ["classes", "workshops", "lessons", "sessions"] },
+  { id: "classes", terms: ["classes", "class schedule", "class schedules", "workshops", "lessons", "sessions"] },
   { id: "courses", terms: ["courses", "curriculum", "learning paths", "training"] },
   { id: "resources", terms: ["resources", "guides", "downloads", "knowledge base"] },
   { id: "shipping", terms: ["shipping", "delivery information", "returns", "refunds"] }
@@ -74,7 +74,7 @@ const FEATURE_RULES = [
   { id: "custom", terms: ["custom orders", "made to order", "personalised", "personalized"], title: "Made around you", description: "Show how customers can request a tailored option." },
   { id: "membership", terms: ["membership", "memberships", "subscription"], title: "Membership options", description: "Present the ways people can join, participate or subscribe." },
   { id: "consultation", terms: ["consultation", "consultations", "discovery call"], title: "Talk it through", description: "Give visitors a clear route to ask questions and discuss their needs." },
-  { id: "classes", terms: ["classes", "workshops", "lessons"], title: "Classes & workshops", description: "Help visitors discover sessions, formats and learning opportunities." },
+  { id: "classes", terms: ["classes", "class schedule", "class schedules", "workshops", "lessons"], title: "Classes & workshops", description: "Help visitors discover sessions, formats and learning opportunities." },
   { id: "testimonials", terms: ["testimonials", "reviews", "client stories"], title: "Real experiences", description: "Create a place for verified customer feedback and stories." },
   { id: "faq", terms: ["faq", "frequently asked questions"], title: "Helpful answers", description: "Bring common questions and practical details together." }
 ];
@@ -102,7 +102,7 @@ function inferCategory(text) {
 
 function inferTheme(text) {
   if (includesAny(text, ["light", "bright", "white", "minimal", "clean", "airy"])) return "light";
-  if (includesAny(text, ["warm", "earthy", "natural", "organic", "cozy", "rustic"])) return "warm";
+  if (includesAny(text, ["warm", "earthy", "natural", "organic", "cozy", "rustic", "luxury", "elegant"])) return "warm";
   if (includesAny(text, ["bold", "vibrant", "creative", "colorful", "coral", "playful"])) return "bold";
   return "modern";
 }
@@ -207,13 +207,14 @@ function renderNicheHome(spec) {
 
 function getBriefStyles(spec) {
   const style = spec.plan?.style || "balanced";
+  const base = ".niche-home{width:min(1240px,100%);margin:20px auto 0;padding:0 6vw}.niche-hero{display:grid;grid-template-columns:1.1fr .9fr;align-items:center;gap:6vw;min-height:590px;padding:70px 0}.niche-hero-copy{max-width:680px}.niche-hero h1{font-size:clamp(52px,7.5vw,96px);line-height:.94;letter-spacing:-.075em;margin:0 0 25px}.niche-hero-copy>p:not(.eyebrow){max-width:560px;color:var(--muted);font-size:17px}.niche-actions{display:flex;align-items:center;gap:22px;flex-wrap:wrap;margin-top:30px}.niche-visual{aspect-ratio:1;max-width:440px;width:100%;justify-self:center;background:var(--surface-alt);border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;overflow:hidden}.niche-visual:before,.niche-visual:after{content:'';position:absolute;width:72%;aspect-ratio:1;border:1px solid var(--accent);border-radius:50%;opacity:.35}.niche-visual:after{width:48%;opacity:.55}.niche-visual strong{font:800 clamp(120px,20vw,230px)/1 ui-sans-serif;letter-spacing:-.12em;color:var(--accent);z-index:1}.niche-visual-index,.niche-visual-caption{position:absolute;z-index:2;font:10px ui-monospace,monospace;letter-spacing:.12em;color:var(--muted)}.niche-visual-index{top:20px;left:20px}.niche-visual-caption{bottom:20px;right:20px}.niche-offerings{padding:55px 0 80px;border-top:1px solid var(--line)}.niche-section-heading h2,.niche-next h2{font-size:clamp(32px,5vw,58px);line-height:1;letter-spacing:-.06em;margin:0}.niche-card-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:32px}.niche-card-grid article{padding:25px;background:var(--surface);border:1px solid var(--line);min-height:190px}.niche-card-grid article>span{font:11px ui-monospace,monospace;color:var(--accent)}.niche-card-grid h3{font-size:20px;margin:25px 0 8px}.niche-card-grid p{font-size:13px;color:var(--muted);margin:0}.niche-next{padding:55px 0;border-top:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:25px}.niche-page-links{display:flex;flex-wrap:wrap;gap:20px;padding:20px 0 45px;border-top:1px solid var(--line)}.niche-page-links a{font-size:12px;color:var(--muted);text-decoration:none}@media(max-width:760px){.niche-home{padding:0 7vw}.niche-hero{grid-template-columns:1fr;min-height:0;padding:55px 0;gap:30px}.niche-hero h1{font-size:clamp(48px,13vw,72px)}.niche-visual{max-width:310px}.niche-card-grid{grid-template-columns:1fr}.niche-next{align-items:flex-start;flex-direction:column}.niche-offerings{padding:45px 0 55px}}";
   const rules = {
     luxury: ".style-luxury .niche-hero h1,.style-luxury .hero h1{font-family:Georgia,serif;font-weight:400;letter-spacing:-.065em}.style-luxury .niche-visual{border-radius:2px}.style-luxury .button{border-radius:2px;letter-spacing:.08em;text-transform:uppercase}",
     playful: ".style-playful .niche-visual{border-radius:48% 52% 42% 58%}.style-playful .niche-card-grid article{border-radius:22px}.style-playful .button{border-radius:999px}",
     minimal: ".style-minimal .niche-hero,.style-minimal .niche-offerings{padding-top:clamp(48px,7vw,82px);padding-bottom:clamp(48px,7vw,82px)}.style-minimal .niche-card-grid article{background:transparent;border-left:0;border-right:0;border-radius:0}",
     editorial: ".style-editorial .niche-hero h1,.style-editorial .hero h1{font-family:Georgia,serif;font-weight:500;letter-spacing:-.08em}.style-editorial .niche-visual{transform:rotate(-2deg)}.style-editorial .niche-section-heading h2{font-family:Georgia,serif}"
   };
-  return rules[style] || "";
+  return base + (rules[style] || "");
 }
 
 function renderCategoryHome(spec) {
