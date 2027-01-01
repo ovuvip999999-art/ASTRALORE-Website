@@ -256,3 +256,36 @@ test("custom brief extraction remains deterministic across repeated generation",
   assert.deepEqual(first.spec.plan.offerings, ["custom web design", "design audits"]);
   assert.match(first.files.find(file => file.path === "index.html").content, /Custom Web Design/);
 });
+
+
+test("education and travel briefs produce different page architectures, not recoloured shared templates", () => {
+  const education = createWebsiteProject("Build a premium online learning platform called Learnova for students. Include courses, structured study plans, mock tests and learning progress.", { seed: "industry-proof", variant: 0 });
+  const travel = createWebsiteProject("Create a premium travel discovery website called Wanderwild for curated adventure trips and unusual travel experiences.", { seed: "industry-proof", variant: 0 });
+  const educationHome = education.files.find(file => file.path === "index.html").content;
+  const travelHome = travel.files.find(file => file.path === "index.html").content;
+  assert.match(educationHome, /education-home/);
+  assert.match(educationHome, /education-path/);
+  assert.match(educationHome, /education-course-grid/);
+  assert.match(educationHome, /Structured Learning/);
+  assert.doesNotMatch(educationHome, /travel-destination-grid/);
+  assert.match(travelHome, /travel-home/);
+  assert.match(travelHome, /travel-destination-grid/);
+  assert.match(travelHome, /travel-itinerary/);
+  assert.doesNotMatch(travelHome, /education-course-grid/);
+  assert.notEqual(educationHome, travelHome);
+});
+
+test("same-industry candidate variants change actual content architecture", () => {
+  const educationBrief = "Build an online learning platform with courses and study plans.";
+  const travelBrief = "Build a travel discovery website for curated adventure trips.";
+  const educationA = createWebsiteProject(educationBrief, { seed: "architecture-variants", variant: 0 }).files.find(file => file.path === "index.html").content;
+  const educationB = createWebsiteProject(educationBrief, { seed: "architecture-variants", variant: 1 }).files.find(file => file.path === "index.html").content;
+  const travelA = createWebsiteProject(travelBrief, { seed: "architecture-variants", variant: 0 }).files.find(file => file.path === "index.html").content;
+  const travelB = createWebsiteProject(travelBrief, { seed: "architecture-variants", variant: 1 }).files.find(file => file.path === "index.html").content;
+  assert.match(educationA, /education-path/);
+  assert.match(educationB, /education-masthead/);
+  assert.match(travelA, /travel-hero/);
+  assert.match(travelB, /travel-editorial/);
+  assert.notEqual(educationA, educationB);
+  assert.notEqual(travelA, travelB);
+});
