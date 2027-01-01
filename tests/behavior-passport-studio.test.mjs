@@ -206,3 +206,9 @@ test("Global toast notifications render above every editor and overlay layer",()
   assert.ok(css.includes("#toast.toast.show{z-index:20000;opacity:1;visibility:visible;}"));
   assert.ok(css.includes("max-width:min(560px,calc(100vw - 32px))"));
 });
+
+test("Describe & Build offers four deliberately distinct layout families instead of a random subset",()=>{
+  assert.ok(js.includes("const availableVariants=[0,2,5,7]"));
+  for(const label of ["Editorial · type-led","Bento · modular grid","Magazine · layered","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
+  assert.match(js,/const candidates=availableVariants\.slice\(0,4\)\.map\(variant=>createWebsiteProject/);
+});
