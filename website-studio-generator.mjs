@@ -18,7 +18,15 @@ const PAGE_RULES = [
   { id: "gallery", terms: ["gallery", "portfolio", "work", "projects"] },
   { id: "blog", terms: ["blog", "articles", "news", "updates"] },
   { id: "contact", terms: ["contact", "get in touch", "enquiry", "inquiry", "booking", "book"] },
-  { id: "faq", terms: ["faq", "frequently asked", "questions"] }
+  { id: "faq", terms: ["faq", "frequently asked", "questions"] },
+  { id: "booking", terms: ["booking", "book a", "appointments", "schedule a visit", "reservations"] },
+  { id: "locations", terms: ["locations", "our locations", "find us", "branches"] },
+  { id: "team", terms: ["team", "our people", "staff", "meet the team"] },
+  { id: "reviews", terms: ["reviews", "testimonials", "client stories", "customer stories"] },
+  { id: "classes", terms: ["classes", "workshops", "lessons", "sessions"] },
+  { id: "courses", terms: ["courses", "curriculum", "learning paths", "training"] },
+  { id: "resources", terms: ["resources", "guides", "downloads", "knowledge base"] },
+  { id: "shipping", terms: ["shipping", "delivery information", "returns", "refunds"] }
 ];
 
 const THEMES = {
@@ -49,6 +57,43 @@ function hashText(value) {
   return hash >>> 0;
 }
 
+const NICHE_RULES = [
+  { id: "fitness", terms: ["gym", "fitness", "personal training", "yoga studio", "pilates", "wellness studio"], label: "Fitness & wellness", title: "Move with purpose. Feel the difference.", description: "A welcoming space for movement, coaching and steady progress.", cards: [["01","Personal coaching","Guidance shaped around your goals and experience."],["02","Classes & sessions","Find a format, time and pace that works for you."],["03","A stronger routine","Build consistency with support at every step."]] },
+  { id: "real-estate", terms: ["real estate", "realtor", "property agency", "property consultant", "homes for sale"], label: "Real estate", title: "Find a place that feels like yours.", description: "Explore considered property guidance, local insight and a clearer path to your next move.", cards: [["01","Explore properties","Discover homes and spaces that fit your brief."],["02","Local perspective","Understand neighbourhoods, details and opportunities."],["03","Guided next steps","Get clear support from first viewing to decision."]] },
+  { id: "education", terms: ["school", "academy", "education", "tutoring", "learning platform", "coaching institute"], label: "Education", title: "Make learning lead somewhere.", description: "A focused learning experience with clear pathways, useful resources and support along the way.", cards: [["01","Structured learning","Follow a clear path from foundations to confidence."],["02","Expert guidance","Get support when a concept needs another perspective."],["03","Track your progress","See what you have covered and what comes next."]] },
+  { id: "travel", terms: ["travel agency", "tour operator", "travel experiences", "holiday packages", "tours"], label: "Travel & experiences", title: "Go beyond the expected.", description: "Discover thoughtfully planned journeys, local experiences and useful guidance for your next trip.", cards: [["01","Curated journeys","Explore trips shaped around interests and pace."],["02","Local experiences","Find the details that make a place memorable."],["03","Travel support","Get help planning the practical parts of the journey."]] },
+  { id: "beauty", terms: ["salon", "beauty studio", "skincare", "makeup artist", "spa"], label: "Beauty & personal care", title: "A little time, thoughtfully yours.", description: "Explore services, specialists and appointment options in one calm, considered space.", cards: [["01","Explore services","Find the treatment or service that suits your needs."],["02","Meet the specialists","Get to know the people behind the experience."],["03","Plan your visit","See appointment details and prepare for your session."]] },
+  { id: "events", terms: ["event planner", "event management", "wedding planner", "venue", "concerts"], label: "Events", title: "Bring people together beautifully.", description: "A clear starting point for discovering experiences, planning occasions and finding the details that matter.", cards: [["01","The experience","Explore the format, atmosphere and possibilities."],["02","Plan the details","Keep timings, venue information and essentials together."],["03","Make an enquiry","Start a conversation about your event."]] },
+  { id: "pets", terms: ["pet care", "veterinary", "vet clinic", "dog grooming", "pet store"], label: "Pet care", title: "Thoughtful care for every companion.", description: "Find useful services, care information and the right next step for the animals in your life.", cards: [["01","Care services","Explore the support and services available."],["02","Meet the team","Learn about the people providing care."],["03","Plan a visit","Find contact details and appointment information."]] },
+  { id: "automotive", terms: ["car dealership", "auto repair", "car service", "automotive", "garage"], label: "Automotive", title: "A clearer route to your next drive.", description: "Explore vehicles, services and practical support with the details easy to find.", cards: [["01","Explore options","Compare services or vehicles that fit your needs."],["02","Expert support","Get clear answers from people who know the details."],["03","Take the next step","Arrange a conversation, visit or service enquiry."]] },
+  { id: "nonprofit", terms: ["nonprofit", "non-profit", "charity", "foundation", "community organisation"], label: "Community & nonprofit", title: "Turn shared purpose into progress.", description: "Learn about the mission, the people involved and practical ways to take part.", cards: [["01","The mission","Understand the work and the people it serves."],["02","Community impact","Explore programmes, stories and ongoing work."],["03","Get involved","Find meaningful ways to contribute or connect."]] }
+];
+const FEATURE_RULES = [
+  { id: "booking", terms: ["online booking", "book online", "appointments", "reservations"], title: "Simple booking", description: "Make it easy to understand availability and plan the next step." },
+  { id: "delivery", terms: ["delivery", "same-day", "shipping"], title: "Delivery options", description: "Explain delivery areas, timing and what customers can expect." },
+  { id: "custom", terms: ["custom orders", "made to order", "personalised", "personalized"], title: "Made around you", description: "Show how customers can request a tailored option." },
+  { id: "membership", terms: ["membership", "memberships", "subscription"], title: "Membership options", description: "Present the ways people can join, participate or subscribe." },
+  { id: "consultation", terms: ["consultation", "consultations", "discovery call"], title: "Talk it through", description: "Give visitors a clear route to ask questions and discuss their needs." },
+  { id: "classes", terms: ["classes", "workshops", "lessons"], title: "Classes & workshops", description: "Help visitors discover sessions, formats and learning opportunities." },
+  { id: "testimonials", terms: ["testimonials", "reviews", "client stories"], title: "Real experiences", description: "Create a place for verified customer feedback and stories." },
+  { id: "faq", terms: ["faq", "frequently asked questions"], title: "Helpful answers", description: "Bring common questions and practical details together." }
+];
+function analyzeBrief(description, category) {
+  const text = description.toLowerCase();
+  const niche = NICHE_RULES.find(rule => includesAny(text, rule.terms)) || null;
+  const audienceMatch = description.match(/\b(?:for|serving|helping|built for|designed for)\s+(?:the\s+)?(small businesses|startups|founders|students|parents|families|creators|freelancers|professionals|local businesses|young learners|business owners|homeowners|travellers|travelers|pet owners|teams|restaurants|artists|photographers|brides|couples)\b/i);
+  const audience = audienceMatch ? audienceMatch[1].toLowerCase() : "";
+  const features = FEATURE_RULES.filter(rule => includesAny(text, rule.terms));
+  const style = includesAny(text, ["luxury","premium","elegant","refined"]) ? "luxury"
+    : includesAny(text, ["playful","fun","friendly","colourful","colorful"]) ? "playful"
+    : includesAny(text, ["minimal","minimalist","simple","clean","airy"]) ? "minimal"
+    : includesAny(text, ["bold","editorial","expressive","experimental"]) ? "editorial" : "balanced";
+  const objective = includesAny(text, ["sell","sales","buy","shop","purchase","products"]) ? "conversion"
+    : includesAny(text, ["book","booking","appointment","reservation","enquiry","inquiry","contact"]) ? "lead-generation"
+    : includesAny(text, ["teach","learn","course","education","guide"]) ? "learning" : "discovery";
+  return { niche: niche ? { id:niche.id,label:niche.label,title:niche.title,description:niche.description,cards:niche.cards } : null, audience, features:features.map(({id,title,description})=>({id,title,description})), style, objective };
+}
+
 function inferCategory(text) {
   return CATEGORIES.find(category => includesAny(text, category.terms))?.id || "business";
 }
@@ -72,15 +117,17 @@ function inferPages(text, category) {
 }
 
 function inferName(description, category) {
-  const named = description.match(/\b(?:for|called|named)\s+["']?([a-z0-9][a-z0-9 &'’-]{1,42})/i);
+  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][a-z0-9 &'’-]{1,42})/);
+  const forBrand = description.match(/\bfor\s+["']?([A-Z][a-z0-9 &'’-]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and)\b|[,.;!?]|$)/);
+  const named = called || forBrand;
   if (named) {
-    const cleaned = named[1].split(/\b(?:with|that|which|and|including|featuring)\b/i)[0].trim().replace(/[.,!?]+$/, "");
+    const cleaned = named[1].trim().replace(/[.,!?]+$/, "");
     if (cleaned.length >= 2) return titleCase(cleaned);
   }
   return ({ restaurant: "The Local Table", portfolio: "Creative Portfolio", ecommerce: "Everyday Goods", saas: "Northstar", agency: "Northstar Studio", blog: "The Journal", business: "Northstar Studio" })[category];
 }
 
-function getCopy(page, category) {
+function getCopy(page, category, plan) {
   const copy = {
     restaurant: {
       index: ["A table worth gathering around.", "Seasonal ingredients, generous hospitality and memorable moments. Welcome to your new favourite place.", "Explore the menu"],
@@ -124,10 +171,11 @@ function getCopy(page, category) {
     }
   };
   const fallback = ["A little more of what matters.", "Discover the people, ideas and details that make this experience different.", "Learn more"];
+  if (page === "index" && plan?.niche) return [plan.niche.title, plan.niche.description, category === "restaurant" ? "Explore the menu" : category === "ecommerce" ? "Explore the collection" : "Explore what we do"];
   return (copy[category] && copy[category][page]) || fallback;
 }
 
-function getCards(category, page) {
+function getCards(category, page, plan) {
   const data = {
     restaurant: page === "menu" ? [["01", "From the kitchen", "Seasonal plates made with ingredients at their best."], ["02", "Something to share", "A generous selection for the middle of the table."], ["03", "A sweet finish", "A little something to make the moment last."]] : [["01", "Seasonal ingredients", "Fresh, thoughtful ingredients chosen with care."], ["02", "Made with care", "A welcoming experience in every detail."], ["03", "Gather around", "Good food is even better when shared."]],
     portfolio: [["01", "Art direction", "Distinctive visual systems with a clear point of view."], ["02", "Digital experiences", "Useful, expressive work designed for real people."], ["03", "Selected experiments", "New ideas, explorations and work in progress."]],
@@ -137,11 +185,13 @@ function getCards(category, page) {
     agency: [["01", "Strategy", "Find the signal, define the opportunity and make a plan."], ["02", "Design", "Create clear, compelling experiences with purpose."], ["03", "Delivery", "Turn good ideas into work that makes a difference."]],
     business: [["01", "A clear plan", "Understand what matters and decide what comes next."], ["02", "Careful delivery", "Thoughtful work with quality built into every step."], ["03", "Ongoing support", "A dependable partner as your needs evolve."]]
   };
+  if (plan?.features?.length) return plan.features.slice(0, 3).map((feature, index) => [String(index + 1).padStart(2, "0"), feature.title, feature.description]);
+  if (plan?.niche?.cards && page !== "contact") return plan.niche.cards;
   return data[category] || data.business;
 }
 
-function renderCards(category, page) {
-  return getCards(category, page).map(item => '<article class="feature-card"><span class="card-number">' + item[0] + '</span><h3>' + escapeHtml(item[1]) + '</h3><p>' + escapeHtml(item[2]) + '</p><span class="card-arrow" aria-hidden="true">↗</span></article>').join("");
+function renderCards(category, page, plan) {
+  return getCards(category, page, plan).map(item => '<article class="feature-card"><span class="card-number">' + item[0] + '</span><h3>' + escapeHtml(item[1]) + '</h3><p>' + escapeHtml(item[2]) + '</p><span class="card-arrow" aria-hidden="true">↗</span></article>').join("");
 }
 
 
@@ -153,7 +203,7 @@ function renderCategoryHome(spec) {
     : spec.category === "ecommerce" ? (spec.pages.includes("products") ? "products.html" : contact)
     : spec.category === "portfolio" ? (spec.pages.includes("gallery") ? "gallery.html" : about)
     : spec.category === "saas" && spec.pages.includes("pricing") ? "pricing.html" : contact;
-  const copy = getCopy("index", spec.category);
+  const copy = getCopy("index", spec.category, spec.plan);
   const label = escapeHtml(spec.label.toUpperCase());
   if (spec.category === "restaurant") return '<div class="restaurant-home"><section class="restaurant-hero"><p class="eyebrow">EST. WITH CARE / ' + label + '</p><h1>' + escapeHtml(copy[0]) + '</h1><p>' + escapeHtml(copy[1]) + '</p><a class="button" href="' + target + '">Explore the menu ↗</a><div class="restaurant-plate" aria-hidden="true"><span>✳</span><small>FRESH · LOCAL · SEASONAL</small></div></section><section class="restaurant-menu"><div><p class="eyebrow">FROM OUR KITCHEN</p><h2>A menu with a sense of place.</h2><p>Seasonal favourites, made for sharing and savouring.</p></div><div class="menu-lines"><article><b>Something fresh</b><i>Seasonal selection</i></article><article><b>Something generous</b><i>Made to share</i></article><article><b>Something sweet</b><i>A lovely finish</i></article></div></section><section class="restaurant-story"><h2>Good food tastes better together.</h2><a class="button" href="' + about + '">Our story ↗</a></section></div>';
   if (spec.category === "portfolio") return '<div class="portfolio-home"><section class="portfolio-hero"><p class="eyebrow">INDEPENDENT CREATIVE PRACTICE / ' + label + '</p><h1>' + escapeHtml(copy[0]) + '</h1><div class="portfolio-intro"><p>' + escapeHtml(copy[1]) + '</p><a class="text-link" href="' + target + '">Explore selected work ↓</a></div><div class="portfolio-orbit" aria-hidden="true"><span>CREATE<br>WITH<br>INTENT</span></div></section><section class="portfolio-work"><div class="portfolio-section-head"><span>01 / SELECTED PROJECTS</span><a href="' + target + '">View all work ↗</a></div><div class="project-mosaic"><a class="project-tile project-tile-a" href="' + target + '"><span>01 — ART DIRECTION</span><strong>Shape<br>and form.</strong></a><a class="project-tile project-tile-b" href="' + target + '"><span>02 — DIGITAL</span><strong>New<br>perspectives.</strong></a><a class="project-tile project-tile-c" href="' + target + '"><span>03 — EXPERIMENT</span><strong>Ideas in<br>motion.</strong></a></div></section><section class="portfolio-about"><p class="eyebrow">02 / THE PRACTICE</p><h2>Thoughtful work starts with better questions.</h2><a class="text-link" href="' + about + '">More about the practice ↗</a></section></div>';
@@ -221,12 +271,12 @@ function getVariantStyles(spec) {
 
 function renderPage(path, spec) {
   const page = path === "index.html" ? "index" : path.replace(/\.html$/, "");
-  const copy = getCopy(page, spec.category);
+  const copy = getCopy(page, spec.category, spec.plan);
   const nav = spec.pages.map(id => '<a href="' + (id === "index" ? "index.html" : id + ".html") + '"' + (id === page ? ' aria-current="page"' : "") + '>' + escapeHtml(id === "index" ? "Home" : titleCase(id)) + '</a>').join("");
   const isHome = page === "index";
   const body = page === "contact"
     ? '<form class="contact-form" id="contact-form"><label>Your name<input name="name" autocomplete="name" required></label><label>Email address<input name="email" type="email" autocomplete="email" required></label><label>How can we help?<textarea name="message" rows="4" required></textarea></label><button class="button" type="submit">Send message <span aria-hidden="true">↗</span></button><p class="form-status" id="form-status" role="status">Demo form: no message is sent to a server.</p></form>'
-    : '<div class="feature-grid">' + renderCards(spec.category, page) + '</div>';
+    : '<div class="feature-grid">' + renderCards(spec.category, page, spec.plan) + '</div>';
   const visual = spec.layout === "split"
     ? '<div class="hero-art hero-art-' + spec.category + '" aria-hidden="true"><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="art-core"><span>' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span></div><div class="art-caption">' + escapeHtml(spec.label) + '<i> / 0' + (spec.variant + 1) + '</i></div></div>'
     : '<div class="hero-stamp" aria-hidden="true"><span>' + escapeHtml(spec.name.slice(0, 1).toUpperCase()) + '</span><small>MADE WITH INTENTION</small></div>';
@@ -254,13 +304,14 @@ export function createWebsiteProject(description, options = {}) {
   const themeId = options.theme && THEMES[options.theme] ? options.theme : inferTheme(text);
   const name = String(options.name || inferName(description, category)).trim().slice(0, 60) || "My Website";
   const pages = inferPages(text, category);
+  const plan = analyzeBrief(description, category);
   const seed = String(options.seed ?? "default");
   const hash = hashText(text + "::" + seed);
   const layout = includesAny(text, ["editorial", "magazine", "minimal", "typography", "story-led"]) ? "editorial"
     : includesAny(text, ["centered", "symmetrical", "simple", "minimalist"]) ? "centered"
     : "split";
   const variant = Number.isInteger(options.variant) ? ((options.variant % 4) + 4) % 4 : hash % 4;
-  const spec = { name, category, label: CATEGORIES.find(item => item.id === category)?.label || "Business website", theme: themeId, colors: THEMES[themeId], pages, layout, variant };
+  const spec = { name, category, label: plan.niche?.label || CATEGORIES.find(item => item.id === category)?.label || "Business website", theme: themeId, colors: THEMES[themeId], pages, layout, variant, plan };
   const files = [
     { path: "index.html", kind: "text", content: renderPage("index.html", spec) },
     ...pages.filter(page => page !== "index").map(page => ({ path: page + ".html", kind: "text", content: renderPage(page + ".html", spec) })),
