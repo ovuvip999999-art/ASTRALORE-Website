@@ -117,7 +117,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#run-preview").click();
   const generatedPreview=page.frameLocator("#preview-frame");
   await generatedPreview.locator("h1").waitFor({timeout:5000});
-  assert.match(await generatedPreview.locator("h1").textContent(),/Make your next move/);
+  assert.equal((await generatedPreview.locator("h1").textContent()).trim(),"A table worth gathering around.");
   await page.locator("#open-project-library").click();
   await page.waitForFunction(()=>document.querySelectorAll("#project-library-list .project-library-card").length===2,{timeout:5000});
   assert.equal(await page.locator("#project-library-list .project-library-card").count(),2,"Describe & Build must preserve the previous project and save the generated project separately");
