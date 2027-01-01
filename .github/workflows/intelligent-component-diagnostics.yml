@@ -32,4 +32,4 @@ jobs:
           npm install --no-save --no-package-lock playwright
           npx playwright install --with-deps chromium
       - name: Verify Studio diagnostics and repair interactions in Chromium
-        run: node tests/intelligent-component-studio.browser.test.mjs
+        run: node tests/intelligent-component-studio.browser.test.mjs && node tests/behavior-passport-code-intelligence.browser.test.mjs
