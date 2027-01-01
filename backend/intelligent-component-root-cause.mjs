@@ -106,7 +106,16 @@ export function analyzeRootCauses(files, diagnostics) {
       (byPath.get(target) || []).filter(candidate => candidate.severity === "error" && classify(candidate) !== "unclassified")
     );
     const affected = new Set([path]);
-    for (const [importer, targets] of graph) if (targets.has(path)) affected.add(importer);
+    const frontier = [path];
+    while (frontier.length) {
+      const dependency = frontier.shift();
+      for (const [importer, targets] of graph) {
+        if (targets.has(dependency) && !affected.has(importer)) {
+          affected.add(importer);
+          frontier.push(importer);
+        }
+      }
+    }
 
     const message = kind === "syntax"
       ? "A source syntax defect is likely the earliest cause; nearby compiler findings may be follow-on errors."
