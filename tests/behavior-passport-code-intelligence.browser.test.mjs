@@ -53,13 +53,13 @@ try {
   await page.waitForFunction(() => /TypeScript Compiler|Compiler unavailable/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 15000 });
   const compilerPanel = await page.locator("#bottom-problems").innerText();
   if (!/TypeScript Compiler/.test(compilerPanel)) throw new Error("Compiler failed to load in browser: " + compilerPanel);
-  await page.getByText(/TS\d+/).waitFor({ timeout: 10000 });
+  await page.waitForFunction(() => /TS\d+/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"), { timeout: 10000 });
   assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
 
   await editor.fill("const compilerMustCatchThis = 42;");
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
-  await page.getByText(/TypeScript Compiler/i).waitFor();
+  await page.waitForFunction(() => /TypeScript Compiler/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
   assert.deepEqual(pageErrors, []);
   console.log("PASS: compiler catches syntax errors the lightweight scanner misses and blocks preview until corrected");
 } finally {
