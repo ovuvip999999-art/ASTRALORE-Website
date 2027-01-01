@@ -48,6 +48,8 @@ on:
       - "backend/intelligent-component-repair.test.mjs"
       - "backend/intelligent-component-compiler.mjs"
       - "backend/intelligent-component-compiler.test.mjs"
+      - "backend/intelligent-component-root-cause.mjs"
+      - "backend/intelligent-component-root-cause.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
