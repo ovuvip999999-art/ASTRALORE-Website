@@ -49,6 +49,22 @@ try {
   await page.waitForFunction(() => document.querySelector("#code-editor").value === 'const message = "broken"\nconsole.log(message);');
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
   assert.equal(await editor.inputValue(), 'const message = "broken"\nconsole.log(message);');
+  await page.locator("#file-tree button[data-path]").filter({ hasText: "styles.css" }).click();
+  await editor.fill(".card { color: red;");
+  await page.waitForFunction(() => /UNCLOSED_DELIMITER/.test(document.querySelector("#bottom-problems")?.textContent || ""));
+  await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
+  await editor.fill("const atomicValue = 'unfinished");
+  await page.waitForFunction(() => !!document.querySelector("[data-code-repair-atomic-preview]"), { timeout: 10000 });
+  await page.locator("[data-code-repair-atomic-preview]").click();
+  await page.locator(".code-repair-file").nth(1).waitFor({ timeout: 5000 });
+  await page.locator("[data-code-repair-atomic-apply]").click();
+  await page.waitForFunction(() => !document.querySelector(".code-repair-preview"), { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelector("#bottom-problems")?.textContent.includes("Code Health · No issues found"), { timeout: 15000 });
+  assert.equal(await editor.inputValue(), "const atomicValue = 'unfinished'");
+  await page.locator("#file-tree button[data-path]").filter({ hasText: "styles.css" }).click();
+  assert.equal(await editor.inputValue(), ".card { color: red;}");
+  await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
+
 
   await editor.fill("const compilerMustCatchThis = ;");
   await page.waitForFunction(() => /TypeScript Compiler|Compiler unavailable/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 15000 });
