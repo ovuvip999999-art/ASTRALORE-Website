@@ -1,5 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
 import { createWebsiteProject } from "./website-studio-generator.mjs";
+import { selectDiverseCandidates } from "./website-studio-diversity.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "./website-studio-editor.mjs";
 import { formatDocumentAsync } from "./website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "./website-studio-visual.mjs";
@@ -368,7 +369,7 @@ $("layers-refresh").addEventListener("click",renderLayers);$("open-project-libra
  showVisualMenuRoot();
 }
 function showVisualMenuRoot(){document.querySelectorAll("[data-visual-menu-panel]").forEach(panel=>panel.hidden=true);$("visual-menu-root").hidden=false}function showVisualMenuCategory(category){const panel=document.querySelector(`[data-visual-menu-panel="${category}"]`);if(!panel)return;$("visual-menu-root").hidden=true;document.querySelectorAll("[data-visual-menu-panel]").forEach(item=>item.hidden=item!==panel);panel.querySelector("input,select,button:not([data-visual-menu-back])")?.focus({preventScroll:true})}document.querySelector(".visual-context-panel").addEventListener("click",e=>{const option=e.target.closest("[data-visual-menu-category]");if(option){showVisualMenuCategory(option.dataset.visualMenuCategory);return}if(e.target.closest("[data-visual-menu-back]"))showVisualMenuRoot()});$("visual-context-menu").addEventListener("click",()=>{const details=document.querySelector(".visual-context-panel");if(!selectedVisual||!details)return;details.open=!details.open;$("visual-context-menu").setAttribute("aria-expanded",String(details.open));if(details.open)showVisualMenuRoot()});$("choose-background-image").addEventListener("click",()=>$("background-image-file").click());$("choose-background-video").addEventListener("click",()=>$("background-video-file").click());$("background-image-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"image").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("background-video-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"video").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("visual-background-asset").addEventListener("change",()=>{if($("visual-background-asset").value)$("visual-background-video-asset").value="";applyVisualBackground()});$("visual-background-video-asset").addEventListener("change",()=>{if($("visual-background-video-asset").value)$("visual-background-asset").value="";applyVisualBackground()});$("apply-visual-spacing").addEventListener("click",applyVisualStyle);$("apply-visual-layout-border").addEventListener("click",applyVisualLayout);document.addEventListener("keydown",e=>{if(e.key==="Escape"){const details=document.querySelector(".visual-context-panel");if(details?.open){details.open=false;showVisualMenuRoot();$("visual-context-menu").setAttribute("aria-expanded","false")}}});
-function renderWebsiteCandidates(candidates){
+function renderWebsiteCandidates(candidates,diversityReport=null){
  const host=$("describe-build-candidate-grid"),section=$("describe-build-candidates"),insight=$("describe-build-understanding");
  host.replaceChildren();
  const plan=candidates[0]?.spec.plan||{},spec=candidates[0]?.spec||{};
@@ -378,6 +379,7 @@ function renderWebsiteCandidates(candidates){
  const values=[spec.label,spec.theme?spec.theme+" palette":"",plan.audience?"For "+plan.audience:"",plan.style?plan.style+" visual direction":"",plan.objective?plan.objective.replace("-"," "):"",...(plan.features||[]).map(feature=>feature.title)].filter(Boolean);
  values.forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag)});
  insight.append(insightTitle,tags);
+ if(diversityReport){const quality=document.createElement("span");quality.className="describe-build-diversity-summary";quality.textContent=diversityReport.evaluated+" layouts evaluated · "+diversityReport.selected+" distinct options selected";insight.append(quality)}
  candidates.forEach((candidate,index)=>{
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
@@ -420,13 +422,13 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const architectureFamilies=[[0,5],[1,3],[2,6],[4,7]]; // Select one direction from each distinct composition family for every batch.
-  const availableVariants=architectureFamilies.map(family=>family[Math.floor(Math.random()*family.length)]);
-  for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
-  const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
-  candidates.forEach(candidate=>validateProject(candidate.files));
+  const pool=Array.from({length:8},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
+  pool.forEach(candidate=>validateProject(candidate.files));
+  const selection=selectDiverseCandidates(pool,{limit:4,maxSimilarity:0.84});
+  if(selection.candidates.length!==4)throw new Error("The layout evaluator could not find four distinct, valid designs. Try refining your brief.");
+  const candidates=selection.candidates;
   generatedWebsiteCandidates=candidates;
-  renderWebsiteCandidates(candidates);
+  renderWebsiteCandidates(candidates,selection.report);
   button.textContent="Generate four new options";
  }catch(generationError){error.textContent=generationError.message||"Website generation failed."}
  finally{button.disabled=false;if(button.textContent==="Creating four directions…")button.textContent="Generate four options"}
