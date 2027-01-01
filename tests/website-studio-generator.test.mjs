@@ -373,7 +373,7 @@ test("fitness niche receives a semantic page blueprint with real section roles a
   const layouts = pages.map(html => html.match(/data-blueprint-layout="([^"]+)"/)?.[1]);
   assert.equal(new Set(layouts).size, 8, "All eight blueprints must remain independently addressable");
   const orders = pages.map(html => html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
-  assert.ok(new Set(orders).size >= 4, "Candidate blueprints must produce materially different semantic section orders");
+  assert.ok(new Set(orders).size >= 4, "Candidate blueprints must produce materially different semantic section orders: " + JSON.stringify(orders));
   const roleStyles = pages.map(html => html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "");
   assert.ok(roleStyles.every(style => style.includes("data-blueprint-role")), "Blueprint layouts must target semantic section roles, not only nth-child positions");
 });

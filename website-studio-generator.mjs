@@ -544,7 +544,7 @@ function applyPageBlueprint(spec, markup) {
   ];
   const remaining = content.slice(); const ordered = [];
   for (const role of orders[spec.variant % orders.length]) {
-    for (let i = remaining.length - 1; i >= 0; i--) if (remaining[i].role === role) ordered.push(remaining.splice(i, 1)[0]);
+    for (let i = 0; i < remaining.length;) { if (remaining[i].role === role) ordered.push(remaining.splice(i, 1)[0]); else i++; }
   }
   ordered.push(...remaining);
   const annotated = ordered.map((node, index) => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="' + node.role + '" data-blueprint-index="' + index + '"'));
