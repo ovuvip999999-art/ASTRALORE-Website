@@ -3,7 +3,7 @@ const STYLE_EXTENSIONS = /\.css$/i;
 const HTML_EXTENSIONS = /\.html?$/i;
 
 function normalizePath(value) {
-  return String(value || "").replace(/\/g, "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/");
+  return String(value || "").replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/");
 }
 
 function locationAt(source, offset) {
