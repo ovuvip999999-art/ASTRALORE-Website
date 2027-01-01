@@ -110,3 +110,36 @@ test("the same prompt can create distinct seeded design variations", () => {
   assert.match(secondHome, /variant-[0-3]/);
   assert.notEqual(first.spec.variant, second.spec.variant);
 });
+
+test("each supported category has four reproducible structural directions", () => {
+  const briefs = [
+    ["restaurant", "Create a restaurant website for Cedar House with a seasonal menu."],
+    ["portfolio", "Create a photographer portfolio with selected projects."],
+    ["ecommerce", "Create an online store for home goods and products."],
+    ["saas", "Create a SaaS software platform with a product dashboard."],
+    ["blog", "Create an editorial magazine with articles and stories."],
+    ["agency", "Create a creative agency website with services and case studies."]
+  ];
+  for (const [category, brief] of briefs) {
+    const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "stable-seed", variant }));
+    const repeated = createWebsiteProject(brief, { seed: "stable-seed", variant: 2 });
+    assert.deepEqual(variants[2].files, repeated.files, category + " variant must be reproducible");
+    assert.deepEqual(variants.map(item => item.spec.variant), [0, 1, 2, 3]);
+    const homepages = variants.map(item => item.files.find(file => file.path === "index.html").content);
+    const variantStyles = homepages.map((html, index) => {
+      assert.match(html, new RegExp('data-generator-variant="' + index + '"'));
+      assert.match(html, /@media\(max-width:760px\)/);
+      return html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
+    });
+    assert.equal(new Set(variantStyles).size, 4, category + " variants must change composition CSS");
+  }
+});
+
+test("candidate generation can preserve the original prompt while selecting a specific layout", () => {
+  const brief = "Create a warm restaurant website for Cedar House with a menu and contact page.";
+  const selected = createWebsiteProject(brief, { seed: "candidate-batch", variant: 3 });
+  assert.equal(selected.spec.category, "restaurant");
+  assert.equal(selected.spec.variant, 3);
+  assert.match(selected.files.find(file => file.path === "index.html").content, /data-generator-variant="3"/);
+  assert.match(selected.files.find(file => file.path === "index.html").content, /restaurant-plate/);
+});
