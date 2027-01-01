@@ -109,8 +109,16 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#describe-build-dialog").waitFor({state:"visible"});
   await page.locator("#describe-build-prompt").fill("Create a warm restaurant website for Cedar House with a menu, gallery, about and contact page.");
   await page.locator("#describe-build-generate").click();
+  await page.locator("#describe-build-candidates").waitFor({state:"visible",timeout:5000});
+  assert.equal(await page.locator(".generator-candidate").count(),4,"One prompt should produce four comparable design candidates");
+  const candidateFrames=await page.locator(".generator-candidate-preview").evaluateAll(frames=>frames.map(frame=>frame.getAttribute("srcdoc")||""));
+  assert.equal(candidateFrames.length,4);
+  for(let index=0;index<4;index++)assert.match(candidateFrames[index],new RegExp("variant-"+index),"Each candidate must use a distinct layout variant");
+  assert.equal(await page.locator("#describe-build-prompt").inputValue(),"Create a warm restaurant website for Cedar House with a menu, gallery, about and contact page.","The original prompt should remain available after generation");
+  await page.locator('.generator-candidate [data-generator-candidate="2"]').click();
   await page.locator("#describe-build-dialog").waitFor({state:"hidden",timeout:5000});
   await page.waitForFunction(()=>document.querySelector("#project-name")?.value==="Cedar House",{timeout:5000});
+  assert.match(await page.locator("#code-editor").inputValue(),/variant-2/,"Selecting a candidate should open that exact generated layout");
   for(const path of ["index.html","menu.html","gallery.html","about.html","contact.html","styles.css","app.js","README.md"]){
     await page.locator('#file-tree [data-path="'+encodeURIComponent(path)+'"]').waitFor({state:"visible",timeout:5000});
   }
