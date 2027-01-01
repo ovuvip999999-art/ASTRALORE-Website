@@ -207,11 +207,13 @@ test("Global toast notifications render above every editor and overlay layer",()
   assert.ok(css.includes("max-width:min(560px,calc(100vw - 32px))"));
 });
 
-test("Describe & Build offers four deliberately distinct layout families instead of a random subset",()=>{
-  assert.ok(js.includes("const architectureFamilies=[[0,5],[1,3],[2,6],[4,7]]"));
+test("Describe & Build evaluates eight architectures and selects four diverse, quality-scored options",()=>{
+  assert.ok(js.includes('import { selectDiverseCandidates } from "./website-studio-diversity.mjs";'));
   for(const label of ["Editorial · type-led","Asymmetric · offset","Bento · modular grid","Sidebar · split rail","Immersive · full-bleed","Magazine · layered","Dashboard · modular","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
-  assert.match(js,/const availableVariants=architectureFamilies\.map\(family=>family\[Math\.floor\(Math\.random\(\)\*family\.length\)\]\)/);
-  assert.match(js,/const candidates=availableVariants\.slice\(0,4\)\.map\(variant=>createWebsiteProject/);
+  assert.match(js,/Array\.from\(\{length:8\},\(_,variant\)=>createWebsiteProject/);
+  assert.match(js,/selectDiverseCandidates\(pool,\{limit:4,maxSimilarity:0\.84\}\)/);
+  assert.match(js,/const candidates=selection\.candidates/);
+  assert.match(js,/diversityReport\.evaluated\+" layouts evaluated/);
 });
 
 test("Describe & Build option previews execute only the generated local visual runtime in an isolated sandbox",()=>{
