@@ -57,8 +57,8 @@ test("rejects system messages, identity fields and unsafe privacy contracts",asy
 });
 
 test("rejects expired leases and model revision substitution",async()=>{
-  await assert.rejects(()=>executor().execute(await envelope(lease({expiresAt:now()}))),/LEASE_BINDING_INVALID/);
-  await assert.rejects(()=>executor().execute(await envelope(lease({modelRevision:"sha256:"+"b".repeat(64)}))),/LEASE_BINDING_INVALID/);
+  await assert.rejects(async()=>executor().execute(await envelope(lease({expiresAt:now()}))),/LEASE_BINDING_INVALID/);
+  await assert.rejects(async()=>executor().execute(await envelope(lease({modelRevision:"sha256:"+"b".repeat(64)}))),/LEASE_BINDING_INVALID/);
 });
 
 test("rejects replayed or invalid controller signatures",async()=>{
@@ -74,18 +74,22 @@ test("rejects replayed or invalid controller signatures",async()=>{
 test("passes an abort signal to the model runtime and respects caller cancellation",async()=>{
   const controller=new AbortController();
   let receivedSignal;
+  let startedResolve;
+  const started=new Promise(resolve=>{startedResolve=resolve;});
   const pending=executor((messages,options)=>{
     receivedSignal=options.signal;
+    startedResolve();
     return new Promise((resolve,reject)=>{
       options.signal.addEventListener("abort",()=>reject(options.signal.reason),{once:true});
     });
   }).execute(await envelope(lease()),{signal:controller.signal});
+  await started;
   controller.abort(new Error("caller cancelled"));
   await assert.rejects(()=>pending,/cancelled/);
   assert.equal(receivedSignal.aborted,true);
 });
 
 test("rejects empty or oversized model output",async()=>{
-  await assert.rejects(()=>executor(async()=>"  ").execute(await envelope(lease())),/OUTPUT_INVALID/);
-  await assert.rejects(()=>executor(async()=>"x".repeat(64_001)).execute(await envelope(lease())),/OUTPUT_INVALID/);
+  await assert.rejects(async()=>executor(async()=>"  ").execute(await envelope(lease())),/OUTPUT_INVALID/);
+  await assert.rejects(async()=>executor(async()=>"x".repeat(64_001)).execute(await envelope(lease())),/OUTPUT_INVALID/);
 });
