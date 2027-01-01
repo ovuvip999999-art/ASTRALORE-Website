@@ -1,0 +1,70 @@
+import assert from "node:assert/strict";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { extname, resolve, sep } from "node:path";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const { chromium } = require(process.env.PLAYWRIGHT_MODULE_PATH || "playwright");
+
+const root = process.cwd();
+const mime = { ".html":"text/html", ".js":"text/javascript", ".mjs":"text/javascript", ".css":"text/css" };
+const server = createServer(async (request, response) => {
+  try {
+    const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
+    if (pathname === "/__compiler/typescript.js") {
+      response.writeHead(200, { "content-type": "text/javascript" });
+      response.end(await readFile(resolve(root, "node_modules/typescript/lib/typescript.js")));
+      return;
+    }
+    const file = resolve(root, "." + pathname);
+    if (file !== root && !file.startsWith(root + sep)) throw new Error("Invalid path");
+    response.writeHead(200, { "content-type": mime[extname(file)] || "application/octet-stream" });
+    response.end(await readFile(file));
+  } catch {
+    response.writeHead(404);
+    response.end("Not found");
+  }
+});
+await new Promise(resolveListen => server.listen(0, "127.0.0.1", resolveListen));
+const address = server.address();
+const browser = await chromium.launch({ headless: true });
+try {
+  const page = await browser.newPage();
+  const pageErrors = [];
+  page.on("pageerror", error => pageErrors.push(error.message));
+  await page.addInitScript(() => { window.ASTRA_TYPESCRIPT_COMPILER_URL = "/__compiler/typescript.js"; });
+  await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`, { waitUntil: "domcontentloaded" });
+  page.on("dialog", dialog => dialog.accept("Code Intelligence regression"));
+  await page.locator("#new-starter").click();
+  await page.locator("#code-editor").waitFor();
+  await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
+  const editor = page.locator("#code-editor");
+  await editor.fill('const message = "broken\nconsole.log(message);');
+  await page.getByText(/line break before its closing quote/i).waitFor({ timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"));
+  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
+  await page.locator('[data-code-repair-preview]').first().click();
+  await page.locator('[data-code-repair-apply]').click();
+  await page.waitForFunction(() => document.querySelector("#code-editor").value === 'const message = "broken"\nconsole.log(message);');
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
+  assert.equal(await editor.inputValue(), 'const message = "broken"\nconsole.log(message);');
+
+  await editor.fill("const compilerMustCatchThis = ;");
+  await page.waitForFunction(() => /TypeScript Compiler|Compiler unavailable/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 15000 });
+  const compilerPanel = await page.locator("#bottom-problems").innerText();
+  if (!/TypeScript Compiler/.test(compilerPanel)) throw new Error("Compiler failed to load in browser: " + compilerPanel);
+  await page.waitForFunction(() => /TS\d+/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
+  await page.waitForFunction(() => /Root-cause analysis/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
+  assert.match(await page.locator("#bottom-problems").innerText(), /likely causes|syntax/i);
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"), { timeout: 10000 });
+  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
+
+  await editor.fill("const compilerMustCatchThis = 42;");
+  await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
+  await page.waitForFunction(() => /TypeScript Compiler/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
+  assert.deepEqual(pageErrors, []);
+  console.log("PASS: compiler catches syntax errors the lightweight scanner misses and blocks preview until corrected");
+} finally {
+  await browser.close();
+  await new Promise(resolveClose => server.close(resolveClose));
+}
