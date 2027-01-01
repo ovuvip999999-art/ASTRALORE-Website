@@ -173,8 +173,21 @@ function getCopy(page, category, plan) {
       about: ["People first. Always.", "We bring experience, care and a straightforward approach to every project.", "Our story"]
     }
   };
+  const tailoredPages = {
+    booking: ["Plan your next visit.", "Review the details, understand the next step and get in touch to arrange a time that works.", "Arrange a visit"],
+    classes: ["Find a session that fits.", "Explore the formats, schedules and experiences available to you.", "Explore classes"],
+    courses: ["A clearer path to learning.", "Explore learning options, useful resources and the next step in your development.", "Explore courses"],
+    resources: ["Useful ideas, all in one place.", "Browse practical guides, helpful information and resources to support your next step.", "Browse resources"],
+    locations: ["Find us, wherever you are.", "Explore location details and the best way to connect with the team.", "View locations"],
+    team: ["Meet the people behind it.", "Get to know the people, experience and care that shape this work.", "Meet the team"],
+    reviews: ["Experiences worth sharing.", "Explore feedback and stories from people who have worked with us.", "Read experiences"],
+    shipping: ["The practical details, clearly explained.", "Find information about delivery, shipping and returns before you order.", "View delivery details"],
+    faq: ["Good questions deserve clear answers.", "Find useful answers to the things people ask most often.", "Browse answers"]
+  };
   const fallback = ["A little more of what matters.", "Discover the people, ideas and details that make this experience different.", "Learn more"];
-  if (page === "index" && plan?.niche) return [plan.niche.title, plan.niche.description, category === "restaurant" ? "Explore the menu" : category === "ecommerce" ? "Explore the collection" : "Explore what we do"];
+  if (page === "index" && plan?.niche) return [plan.niche.title, plan.niche.description, plan.cta];
+  if (tailoredPages[page]) return tailoredPages[page];
+  if (plan?.niche && page === "services") return ["Support that fits your needs.", plan.niche.description, "Explore services"];
   return (copy[category] && copy[category][page]) || fallback;
 }
 
@@ -188,6 +201,18 @@ function getCards(category, page, plan) {
     agency: [["01", "Strategy", "Find the signal, define the opportunity and make a plan."], ["02", "Design", "Create clear, compelling experiences with purpose."], ["03", "Delivery", "Turn good ideas into work that makes a difference."]],
     business: [["01", "A clear plan", "Understand what matters and decide what comes next."], ["02", "Careful delivery", "Thoughtful work with quality built into every step."], ["03", "Ongoing support", "A dependable partner as your needs evolve."]]
   };
+  const pageCards = {
+    booking: [["01","Choose a time","Review available appointment information and decide what works."],["02","Prepare for your visit","Find the details you need before you arrive."],["03","Get in touch","Contact the team to confirm arrangements."]],
+    classes: [["01","Find your format","Explore different sessions and ways to take part."],["02","Know what to expect","Understand the structure and details before joining."],["03","Keep your rhythm","Find a schedule that works with your routine."]],
+    courses: [["01","Choose a pathway","Explore topics and learning options."],["02","Build understanding","Move through clear lessons and useful resources."],["03","Keep progressing","Return to your learning and build on what you know."]],
+    resources: [["01","Guides","Practical information to help you make informed decisions."],["02","Useful tools","Helpful starting points for common tasks."],["03","Further reading","Explore ideas and information in more depth."]],
+    locations: [["01","Visit","Find the details for planning an in-person visit."],["02","Connect","Choose the best way to reach the right team."],["03","Get directions","Check local information before setting out."]],
+    team: [["01","Experience","Learn about the skills and perspectives behind the work."],["02","Approach","Understand how the team works with people."],["03","Connect","Find the right person to speak with."]],
+    reviews: [["01","What people value","Explore feedback about the experience."],["02","Shared experiences","Read stories and perspectives from customers."],["03","Your questions","Get in touch if you need more detail."]],
+    shipping: [["01","Delivery","Understand delivery options and timing."],["02","Returns","Review the process for returns and exchanges."],["03","Need help?","Find the right support contact for an order."]],
+    faq: [["01","Getting started","Find answers about the first steps."],["02","Services & options","Understand what is available."],["03","More help","Know how to reach the team when you need it."]]
+  };
+  if (pageCards[page]) return pageCards[page];
   if (plan?.features?.length) return plan.features.slice(0, 3).map((feature, index) => [String(index + 1).padStart(2, "0"), feature.title, feature.description]);
   if (plan?.niche?.cards && page !== "contact") return plan.niche.cards;
   return data[category] || data.business;
