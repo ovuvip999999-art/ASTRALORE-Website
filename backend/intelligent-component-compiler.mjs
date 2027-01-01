@@ -59,7 +59,7 @@ declare var HTMLElement: any, Element: any, Node: any, Event: any, CustomEvent: 
 declare var HTMLInputElement: any, HTMLButtonElement: any, HTMLCanvasElement: any, SVGElement: any, CSS: any;
 declare var getComputedStyle: any, atob: any, btoa: any, performance: any, location: any, history: any, self: any;
 declare var Worker: any, WebSocket: any, WebAssembly: any, structuredClone: any, Math: any, JSON: any, Date: any, Error: any, TypeError: any;
-declare var RangeError: any, Map: any, Set: any, WeakMap: any, WeakSet: any, Reflect: any, Proxy: any, Intl: any, BigInt: any;
+declare var RangeError: any, Map: any, Set: any, WeakMap: any, WeakSet: any, Reflect: any, Proxy: any, Intl: any, BigInt: any, Array: any, Object: any, String: any, Number: any, Boolean: any, RegExp: any;
 declare namespace JSX { interface Element {} interface IntrinsicElements { [elementName: string]: any; } }
 declare module "*" { const imported: any; export = imported; }
 `;
