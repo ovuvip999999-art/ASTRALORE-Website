@@ -510,7 +510,7 @@ function blueprintRole(node) {
   if (/\b(nav|page-links)\b/.test(classes)) return 'navigation';
   if (/\b(hero|masthead|editorial-intro|editorial|feature-band|reverse-band)\b/.test(classes)) return 'hero';
   if (/\b(difference|impact|testimonial|review|proof|stats|progress|promise)\b/.test(classes)) return 'proof';
-  if (/\b(offering|program|course|service|product|menu|destination|work|project|card-grid|calendar|listing)\b/.test(classes)) return 'offerings';
+  if (/\b(offerings?|programs?|courses?|services?|products?|menus?|destinations?|work|projects?|card-grid|calendars?|listings?)\b/.test(classes)) return 'offerings';
   if (/\b(process|path|journey|visit|itinerary|steps|timeline|schedule)\b/.test(classes)) return 'process';
   if (/\b(next|cta|ways|contact|membership|pricing|action)\b/.test(classes)) return 'conversion';
   return 'feature';
