@@ -452,3 +452,16 @@ test("each Describe & Build candidate receives its own original SVG artwork comp
     assert.match(script, /artworkOverlay\.innerHTML=artworkVariants\[artVariant%artworkVariants\.length\]/);
   }
 });
+
+test("the four premium candidate architectures create visibly different semantic compositions",()=>{
+  const brief="Create a premium travel discovery website for curated journeys, destinations, itineraries and guest stories.";
+  const variants=[0,2,5,7];
+  const candidates=variants.map(variant=>createWebsiteProject(brief,{seed:"premium-four-way-proof",variant}));
+  assert.deepEqual(candidates.map(item=>item.spec.architecture),["editorial","bento","magazine","stacked"]);
+  const homes=candidates.map(item=>item.files.find(file=>file.path==="index.html").content);
+  const orders=homes.map(html=>html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
+  assert.equal(new Set(orders).size,4,"The four chosen directions must use four different semantic section orders");
+  const styles=homes.map(html=>html.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1]||"");
+  assert.equal(new Set(styles).size,4,"The four directions must have distinct responsive composition rules");
+  for(const html of homes) assert.match(html,/data-blueprint-layout="(editorial|bento|magazine|stacked)"/);
+});
