@@ -4,6 +4,7 @@ import { createRestrictedStaticProjectRunner } from "./restricted-static-project
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 import { createStaticProjectDiagnosticRecorder } from "./static-project-diagnostics.mjs";
+import { buildWebsiteCompositionPlan, auditWebsiteComposition } from "./website-composition-planner.mjs";
 
 function hasManifestShape(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4 || seen.has(value)) return false;
@@ -381,6 +382,8 @@ export async function createStaticProjectArtifact({
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
+      const compositionPlan = buildWebsiteCompositionPlan(userRequest, context.designSeed);
+      diagnostics.record({ stage: "DESIGN_COMPOSITION", type: "PLAN_SELECTED", ok: true, category: compositionPlan.category, architecture: compositionPlan.architecture, variant: compositionPlan.variant });
       let modelCallCount = 0;
       const callModel = async (prompt, stage, attempt) => {
         modelCallCount++;
@@ -422,6 +425,7 @@ export async function createStaticProjectArtifact({
       for (let attempt = 0; attempt < 3; attempt++) {
         const plannerRequest = [
           userRequest,
+          compositionPlan.prompt,
           fileContract,
           lastSafetyError ? (attempt === 2
             ? `FINAL COMPACT RECOVERY: Return ONLY {"files":[{"path":"index.html","content":"..."}]}. Generate 1-3 concise complete local source files. Do not return workflow steps, an empty files array, markdown, explanations, or tools.`
@@ -436,7 +440,7 @@ export async function createStaticProjectArtifact({
           const targetPaths = interactiveRequest ? ["index.html", "styles.css", "app.js"] : ["index.html", "styles.css"];
           const generatedFiles = [];
           for (const targetPath of targetPaths) {
-            const filePrompt = buildInitialProjectFileRequest(userRequest, targetPath, generatedFiles);
+            const filePrompt = [compositionPlan.prompt, buildInitialProjectFileRequest(userRequest, targetPath, generatedFiles)].join("\n\n");
             const fileResponse = await callModel(filePrompt, "SOURCE_FILE_GENERATION", generatedFiles.length + 1);
             const exactFile = extractSingleRepairFile(fileResponse, targetPath);
             if (!exactFile) throw new Error("Staged source generation did not return complete valid content for " + targetPath + ".");
@@ -545,7 +549,14 @@ export async function createStaticProjectArtifact({
             diagnostics.record({ stage: "STAGING", type: "SOURCE_VALIDATION", ok: false, code: "STATIC_SOURCE_VALIDATION_FAILED", message: String(stageError?.message || stageError).slice(0, 300) });
             throw stageError;
           }
-          const review = auditStaticProjectDesign(writeStep.files);
+          const visualReview = auditStaticProjectDesign(writeStep.files);
+          const compositionReview = context.designSeed ? auditWebsiteComposition(writeStep.files, compositionPlan) : { ok: true, checks: [], feedback: "" };
+          const review = Object.freeze({
+            ...visualReview,
+            ok: visualReview.ok && compositionReview.ok,
+            checks: [...(visualReview.checks || []), ...(compositionReview.checks || [])],
+            feedback: [visualReview.feedback, compositionReview.feedback].filter(Boolean).join(" ")
+          });
           designReview = review;
           diagnostics.record({ stage: "DESIGN_AUDIT", type: "QUALITY_CHECKS", ok: review.ok, attempt: attempt + 1, failedCheckIds: (review.checks || []).filter(item => !item.passed).map(item => item.label), passedCheckIds: (review.checks || []).filter(item => item.passed).map(item => item.label), files: writeStep.files });
           if (!review.ok) {

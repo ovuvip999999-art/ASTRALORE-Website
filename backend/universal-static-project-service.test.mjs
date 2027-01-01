@@ -591,3 +591,38 @@ test("deterministic CSS foundation repairs weak visual styles without replacing 
   assert.match(repaired[1].content, /@media/);
   assert.equal(auditStaticProjectDesign(repaired).ok, true);
 });
+
+
+test("Studio generation passes a prompt-aware composition plan and validates the generated DOM hierarchy", async () => {
+  let plannerRequest = "";
+  const { buildWebsiteCompositionPlan } = await import("./website-composition-planner.mjs");
+  const plan = buildWebsiteCompositionPlan("Create a luxury wedding invitation website with ceremony and venue details.", "studio-run-1");
+  const html = '<!doctype html><html><head><title>Wedding invitation</title><link rel="stylesheet" href="styles.css"></head><body><main data-site-archetype="wedding" data-layout-archetype="' + plan.architecture + '">' +
+    '<section data-section-role="invitation"><h1>Aarav &amp; Meera</h1></section>' +
+    '<section data-section-role="couple"><h2>Our story</h2></section>' +
+    '<section data-section-role="ceremony"><h2>Ceremony details</h2></section>' +
+    '<section data-section-role="events"><h2>Celebrations</h2></section>' +
+    '<section data-section-role="rsvp"><h2>RSVP</h2><p>Kindly respond by the requested date.</p></section></main></body></html>';
+  const css = ':root{--paper:#fffaf2;--ink:#29231d;--accent:#a85e3f}body{font-family:Georgia,serif;font-size:1rem;line-height:1.6;background:linear-gradient(135deg,#fffaf2,#eadccf)}main{display:grid;gap:2rem}section{border-radius:1rem;box-shadow:0 1rem 2rem rgba(0,0,0,.1)}main::before{content:"";display:block;height:2px;background:var(--accent)}@media(max-width:700px){main{display:flex;flex-direction:column}}';
+  const result = await createStaticProjectArtifact({
+    request: "Create a luxury wedding invitation website with ceremony and venue details.",
+    context: { designSeed: "studio-run-1" },
+    generatePlan: async ({ request }) => {
+      plannerRequest = request;
+      return JSON.stringify({ steps: [
+        { kind: "write_files", files: [
+          { path: "index.html", content: html },
+          { path: "styles.css", content: css }
+        ] },
+        { kind: "build" },
+        { kind: "test" }
+      ] });
+    }
+  });
+  assert.equal(result.ok, true, result.error);
+  assert.match(plannerRequest, /Recognised website intent: wedding/);
+  assert.match(plannerRequest, new RegExp("Selected layout architecture: " + plan.architecture));
+  assert.match(plannerRequest, /Required semantic section order/);
+  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_COMPOSITION"));
+  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_AUDIT" && item.ok));
+});

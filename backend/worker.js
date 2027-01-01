@@ -1822,7 +1822,7 @@ export default {
           request: projectRequest,
           generationStrategy: "file-by-file",
           diagnosticId: crypto.randomUUID(),
-          context: { userId: user.id },
+          context: { userId: user.id, designSeed: typeof body.designSeed === "string" ? body.designSeed.slice(0, 100) : "" },
           generatePlan: async ({ request: userRequest }) => {
             // Allow long-form project planning up to ten minutes; downstream stages keep their own bounds.
             const planned = await runAstraAiWithInferenceSlot({
