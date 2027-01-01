@@ -38,14 +38,6 @@ function collectCodeDiagnostics(){
  if(!project)return {diagnostics:[],errors:0};
  const textFiles=project.files.filter(file=>file.kind==="text"&&typeof file.content==="string");
  const report=analyzeProjectDiagnostics(textFiles),diagnostics=[...report.diagnostics];
- for(const file of textFiles){
-  if(!/\.(?:[cm]?js)$/i.test(file.path)||/^\s*(?:import|export)\s/m.test(file.content))continue;
-  try{new Function(file.content)}catch(error){
-   const match=String(error?.stack||error?.message||"").match(/<anonymous>:(\d+):(\d+)/);
-   const line=Number(error?.lineNumber||match?.[1]||1),column=Number(error?.columnNumber||match?.[2]||1);
-   diagnostics.push({id:file.path+":JAVASCRIPT_SYNTAX:"+line+":"+column,path:file.path,line,column,offset:0,code:"JAVASCRIPT_SYNTAX",rule:"javascript/parse",severity:"error",message:"JavaScript cannot be parsed: "+String(error?.message||error).split("\n")[0]});
-  }
- }
  const rank={error:0,warning:1,info:2};
  diagnostics.sort((a,b)=>(rank[a.severity]??3)-(rank[b.severity]??3)||a.path.localeCompare(b.path)||a.line-b.line);
  return {diagnostics,errors:diagnostics.filter(item=>item.severity==="error").length};
