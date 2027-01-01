@@ -5,6 +5,7 @@ on:
     paths:
       - "tools/layout_engine/**"
       - "website-studio-layout-renderer.mjs"
+      - "behavior-passport-studio.js"
       - "tests/website-studio-layout-renderer.test.mjs"
       - ".github/workflows/python-layout-engine.yml"
   pull_request:
@@ -30,7 +31,11 @@ jobs:
         run: |
           python tools/layout_engine/layout_engine.py "Premium travel website with cinematic destinations and booking" --seed ci > /tmp/layouts.json
           python -c "import json; d=json.load(open('/tmp/layouts.json')); assert d['selected_count']==4 and d['unique_archetypes']==4; print('4 distinct blueprints:', ', '.join(x['archetype'] for x in d['layouts']))"
-      - name: Validate browser renderer syntax
-        run: node --check website-studio-layout-renderer.mjs
+      - name: Validate browser renderer and Studio integration syntax
+        run: |
+          node --check website-studio-layout-renderer.mjs
+          node --check behavior-passport-studio.js
+      - name: Run Studio contract tests
+        run: node --test tests/behavior-passport-studio.test.mjs
       - name: Test eight independent HTML/CSS templates
         run: node --test tests/website-studio-layout-renderer.test.mjs
