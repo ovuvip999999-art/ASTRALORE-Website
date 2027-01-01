@@ -322,6 +322,7 @@ function render() {
   $("editor").value = file?.content || "";
   $("editor").disabled = !file;
   $("byte-count").textContent = file ? encoder.encode(file.content).byteLength + " bytes" : "0 bytes";
+  scheduleIntelligentDiagnostics();
 }
 function buildPreview() {
   saveEditor();
