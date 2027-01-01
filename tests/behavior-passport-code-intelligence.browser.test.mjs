@@ -80,9 +80,12 @@ try {
   await editor.fill("const compilerMustCatchThis = 42;");
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
   await page.waitForFunction(() => /TypeScript Compiler/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 10000 });
-  await page.locator("#preview-frame").evaluate(frame => frame.contentWindow.eval(
-    "parent.postMessage({source:'BP_STUDIO_PREVIEW',kind:'error',detail:'TypeError: runtime regression\\n    at render (http://localhost:5173/app.js:3:2)'}, '*')"
-  ));
+  const previewFrame = page.frames().find(frame => frame !== page.mainFrame());
+  await previewFrame.evaluate(() => parent.postMessage({
+    source: "BP_STUDIO_PREVIEW",
+    kind: "error",
+    detail: "TypeError: runtime regression\n    at render (http://localhost:5173/app.js:3:2)"
+  }, "*"));
   await page.waitForFunction(() => /RUNTIME_ERROR/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 5000 });
   await page.locator('[data-code-open="app.js"][data-code-line="3"]').waitFor({ timeout: 5000 });
   assert.deepEqual(pageErrors, []);
