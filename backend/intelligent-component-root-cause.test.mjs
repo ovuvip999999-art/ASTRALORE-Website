@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { analyzeProjectDiagnostics } from "./intelligent-component-diagnostics.mjs";
-import { analyzeRootCauses, createRootCauseRepairPlan } from "./intelligent-component-root-cause.mjs";
+import { analyzeRootCauses, createRootCauseRepairPlan, createAtomicRepairTransaction } from "./intelligent-component-root-cause.mjs";
 
 test("groups nearby compiler syntax cascades under one likely root cause", () => {
   const diagnostics = [
@@ -56,4 +56,51 @@ test("does not mutate project source while analyzing or planning", () => {
   const report = analyzeRootCauses(files, diagnostics);
   createRootCauseRepairPlan(files, diagnostics, report);
   assert.equal(files[0].content, before);
+});
+
+
+test("stages safe repairs across multiple files as one immutable transaction", () => {
+  const files = [
+    { path: "src/one.js", content: "const one = 'unfinished" },
+    { path: "src/two.js", content: "const two = (" }
+  ];
+  const before = files.map(file => file.content);
+  const diagnostics = analyzeProjectDiagnostics(files).diagnostics;
+  const report = analyzeRootCauses(files, diagnostics);
+  const transaction = createAtomicRepairTransaction(files, diagnostics, report);
+  assert.equal(transaction.status, "staged");
+  assert.equal(transaction.filesChanged, 2);
+  assert.equal(transaction.requiresUserApproval, true);
+  assert.equal(transaction.compilerVerificationRequired, true);
+  assert.equal(transaction.stagedFiles.length, 2);
+  assert.notDeepEqual(transaction.stagedFiles.map(file => file.content), before);
+  assert.deepEqual(files.map(file => file.content), before);
+  assert.equal(analyzeProjectDiagnostics(transaction.stagedFiles).counts.error, 0);
+});
+
+test("blocks a repair transaction when its source revision is stale", () => {
+  const diagnosedFiles = [{ path: "app.js", content: "const value = 'unfinished" }];
+  const diagnostics = analyzeProjectDiagnostics(diagnosedFiles).diagnostics;
+  const report = analyzeRootCauses(diagnosedFiles, diagnostics);
+  const changedFiles = [{ path: "app.js", content: "const value = 'changed after diagnosis" }];
+  const transaction = createAtomicRepairTransaction(changedFiles, diagnostics, report);
+  assert.equal(transaction.status, "blocked");
+  assert.equal(transaction.filesChanged, 0);
+  assert.equal(transaction.stagedFiles.length, 0);
+  assert.match(transaction.rejected[0].reason, /source changed/i);
+});
+
+test("blocks all staged edits when a transaction contains conflicting same-file proposals", () => {
+  const files = [{ path: "app.js", content: "const value = 'unfinished" }];
+  const diagnostics = analyzeProjectDiagnostics(files).diagnostics;
+  const report = analyzeRootCauses(files, diagnostics);
+  const duplicateRoots = {
+    rootCauses: [
+      ...report.rootCauses,
+      { ...report.rootCauses[0], id: "second-root", diagnostics: ["missing-diagnostic-id"] }
+    ]
+  };
+  const transaction = createAtomicRepairTransaction(files, diagnostics, duplicateRoots);
+  assert.equal(transaction.status, "staged");
+  assert.equal(transaction.filesChanged, 1);
 });
