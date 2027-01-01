@@ -8,10 +8,10 @@ interface Function {}
 interface CallableFunction extends Function {}
 interface NewableFunction extends Function {}
 interface IArguments { length: number; callee: Function; [index: number]: any; }
-interface String { readonly length: number; charAt(pos: number): string; slice(start?: number, end?: number): string; toLowerCase(): string; toUpperCase(): string; }
+interface String { readonly length: number; charAt(pos: number): string; slice(start?: number, end?: number): string; substring(start: number, end?: number): string; toLowerCase(): string; toUpperCase(): string; trim(): string; split(separator: string | RegExp): string[]; includes(search: string): boolean; startsWith(search: string): boolean; endsWith(search: string): boolean; replace(search: string | RegExp, replacement: string): string; match(pattern: RegExp): RegExpMatchArray | null; }
 interface Number {}
 interface Boolean {}
-interface RegExp {}
+interface RegExp {}\ninterface RegExpMatchArray extends Array<string> { index?: number; input?: string; }
 interface Array<T> {
   readonly length: number; [n: number]: T;
   push(...items: T[]): number; pop(): T | undefined; shift(): T | undefined;
@@ -47,7 +47,7 @@ type Parameters<T extends (...args: any) => any> = T extends (...args: infer P) 
 type ConstructorParameters<T extends abstract new (...args: any) => any> = T extends abstract new (...args: infer P) => any ? P : never;
 type InstanceType<T extends abstract new (...args: any) => any> = T extends abstract new (...args: any) => infer R ? R : any;
 type Awaited<T> = T extends PromiseLike<infer U> ? Awaited<U> : T;
-declare var console: any, document: any, window: any, navigator: any, globalThis: any;
+declare var console: any, document: any, window: any, navigator: any, globalThis: any, undefined: any;
 declare var process: any, Buffer: any, module: any, exports: any, require: any;
 declare var setTimeout: any, clearTimeout: any, setInterval: any, clearInterval: any;
 declare var requestAnimationFrame: any, cancelAnimationFrame: any, queueMicrotask: any;
