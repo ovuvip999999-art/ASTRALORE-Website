@@ -8,11 +8,9 @@ on:
       - "behavior-passport-studio.css"
       - "website-studio-routing.mjs"
       - "website-studio-generator.mjs"
-      - "tests/website-studio-generator.test.mjs"
       - "website-studio-editor.mjs"
       - "website-studio-visual.mjs"
       - "tests/behavior-passport-studio.test.mjs"
-      - "website-studio-generator.mjs"
       - "tests/website-studio-generator.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
   pull_request:
@@ -21,7 +19,9 @@ on:
       - "behavior-passport-studio.js"
       - "behavior-passport-studio.css"
       - "website-studio-routing.mjs"
+      - "website-studio-generator.mjs"
       - "tests/behavior-passport-studio.test.mjs"
+      - "tests/website-studio-generator.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
 jobs:
   validate:
