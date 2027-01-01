@@ -72,6 +72,9 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#background-image-file").setInputFiles({name:"hero.png",mimeType:"image/png",buffer:png});
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("assets/backgrounds/hero.png"),{timeout:5000});
   assert.ok((await page.locator("#code-editor").inputValue()).includes('background-image: url(&quot;assets/backgrounds/hero.png&quot;)'));
+  // Close the contextual menu before using editor history controls; its panel overlays the workspace.
+  await page.keyboard.press("Escape");
+  await page.locator(".visual-context-panel").waitFor({state:"hidden",timeout:3000});
   // Undo/redo must restore imported image assets together with their source references.
   await page.locator("#undo-edit").click();
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return !source.includes("assets/backgrounds/hero.png")},{timeout:5000});
