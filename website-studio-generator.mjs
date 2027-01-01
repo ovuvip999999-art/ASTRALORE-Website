@@ -119,8 +119,8 @@ function inferPages(text, category) {
 }
 
 function inferName(description, category, niche) {
-  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][a-z0-9 &'’-]{1,42})/);
-  const forBrand = description.match(/\bfor\s+["']?([A-Z][a-z0-9 &'’-]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and)\b|[,.;!?]|$)/);
+  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42})/);
+  const forBrand = description.match(/\bfor\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
   const named = called || forBrand;
   if (named) {
     const cleaned = named[1].trim().replace(/[.,!?]+$/, "");
@@ -325,10 +325,10 @@ export function createWebsiteProject(description, options = {}) {
   if (description.length > MAX_PROMPT_LENGTH) throw new Error("Website description must be 2,000 characters or fewer.");
   const text = description.trim().toLowerCase();
   const category = inferCategory(text);
-  const themeId = options.theme && THEMES[options.theme] ? options.theme : inferTheme(text);
-  const name = String(options.name || inferName(description, category)).trim().slice(0, 60) || "My Website";
-  const pages = inferPages(text, category);
   const plan = analyzeBrief(description, category);
+  const themeId = options.theme && THEMES[options.theme] ? options.theme : inferTheme(text);
+  const name = String(options.name || inferName(description, category, plan.niche)).trim().slice(0, 60) || "My Website";
+  const pages = inferPages(text, category);
   const seed = String(options.seed ?? "default");
   const hash = hashText(text + "::" + seed);
   const layout = includesAny(text, ["editorial", "magazine", "minimal", "typography", "story-led"]) ? "editorial"
