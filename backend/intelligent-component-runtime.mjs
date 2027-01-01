@@ -28,6 +28,7 @@ export function analyzeRuntimeError(detail, inputFiles = []) {
   ];
   let location = null;
   for (const frame of stack) {
+    if (/https?:\\/\\//i.test(frame) && !/https?:\\/\\/(?:localhost|127\\.0\\.0\\.1|0\\.0\\.0\\.0)(?::\\d+)?\\//i.test(frame)) continue;
     for (const pattern of patterns) {
       const match = frame.match(pattern);
       if (!match) continue;
