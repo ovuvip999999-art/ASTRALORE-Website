@@ -81,7 +81,7 @@ export async function loadTypeScriptCompiler(url = globalThis.ASTRA_TYPESCRIPT_C
         if (globalThis.ts && typeof globalThis.ts.createProgram === "function") resolve(globalThis.ts);
         else reject(new Error("The TypeScript compiler loaded without its compiler API."));
       };
-      script.onerror = () => reject(new Error("Could not load the TypeScript compiler. Check your connection and retry."));
+      script.onerror = () => { globalThis.__astraTypeScriptPromise = null; reject(new Error("Could not load the TypeScript compiler. Check your connection and retry.")); };
       document.head.append(script);
     });
   }
