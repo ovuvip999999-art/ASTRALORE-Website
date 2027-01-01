@@ -319,3 +319,27 @@ test("travel discovery language is recognised as a travel website", () => {
   assert.match(home, /travel-destination-grid/);
   assert.match(home, /travel-itinerary/);
 });
+
+
+test("eight layout directions stay structurally distinct for core categories and business niches", () => {
+  const cases = [
+    ["restaurant", "Create a restaurant website for Cedar House with a seasonal menu."],
+    ["portfolio", "Create a photographer portfolio with selected projects."],
+    ["ecommerce", "Create an online store for home goods and products."],
+    ["saas", "Create a SaaS software platform with a product dashboard."],
+    ["blog", "Create an editorial magazine with articles and stories."],
+    ["agency", "Create a creative agency website with services and case studies."],
+    ["fitness", "Create a yoga studio website with classes and memberships."],
+    ["education", "Create an online learning academy with courses and study plans."],
+    ["travel", "Create a travel discovery website for curated adventure trips."]
+  ];
+  for (const [kind, brief] of cases) {
+    const variants = Array.from({length:8},(_,variant)=>createWebsiteProject(brief,{seed:"eight-way-proof",variant}));
+    const html = variants.map(result=>result.files.find(file=>file.path==="index.html").content);
+    assert.deepEqual(variants.map(result=>result.spec.variant),[0,1,2,3,4,5,6,7]);
+    assert.equal(new Set(html).size,8,kind+" must render eight distinct homepage outputs");
+    const styles=html.map(page=>page.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1]);
+    assert.equal(new Set(styles).size,8,kind+" must produce eight distinct layout style sets");
+    for(const page of html) assert.doesNotMatch(page,/>undefined</);
+  }
+});
