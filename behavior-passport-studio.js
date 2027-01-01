@@ -260,6 +260,7 @@ async function generateDescribedProject(){
  const prompt=$("describe-build-prompt").value.trim(),error=$("describe-build-error"),button=$("describe-build-generate");
  error.textContent="";
  if(prompt.length<12||prompt.length>2000){error.textContent="Describe your website in 12–2,000 characters.";return}
+ generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
   const candidates=Array.from({length:4},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
