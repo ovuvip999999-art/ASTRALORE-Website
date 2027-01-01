@@ -44,6 +44,8 @@ on:
       - "backend/intelligent-component-diagnostics.test.mjs"
       - "backend/intelligent-component-repair.mjs"
       - "backend/intelligent-component-repair.test.mjs"
+      - "backend/intelligent-component-compiler.mjs"
+      - "backend/intelligent-component-compiler.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
