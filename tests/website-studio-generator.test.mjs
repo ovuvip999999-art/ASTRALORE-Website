@@ -210,7 +210,7 @@ test("four candidates for one niche change the actual niche homepage composition
   const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "niche-variants", variant }));
   const inlineStyles = variants.map((result, index) => {
     const html = result.files.find(file => file.path === "index.html").content;
-    assert.match(html, /class="niche-home niche-fitness"/);
+    assert.match(html, /class="niche-home niche-fitness(?:\\s|")/);
     const style = html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
     assert.ok(style?.includes(".niche-hero"));
     if (index === 3) assert.match(style, /@media\(max-width:760px\)/);
@@ -292,4 +292,30 @@ test("same-industry candidate variants change actual content architecture", () =
   assert.match(travelB, /travel-editorial/);
   assert.notEqual(educationA, educationB);
   assert.notEqual(travelA, travelB);
+});
+
+test("all remaining business niches have dedicated page architectures", () => {
+  const cases = [
+    ["beauty", "Create a beauty salon website with skincare treatments and appointments.", "beauty-service-list"],
+    ["events", "Create an event planner website for weddings and concerts.", "event-calendar"],
+    ["pets", "Create a pet care clinic website with veterinary services.", "pet-care-grid"],
+    ["automotive", "Create an automotive garage website for car repair and servicing.", "auto-service-grid"],
+    ["nonprofit", "Create a nonprofit charity website for community programmes.", "cause-impact"]
+  ];
+  const outputs = cases.map(([niche, brief, marker]) => {
+    const home = createWebsiteProject(brief, { seed: "niche-architecture", variant: 0 }).files.find(file => file.path === "index.html").content;
+    assert.match(home, new RegExp("niche-" + niche));
+    assert.ok(home.includes(marker), niche + " should render its own section architecture");
+    return home;
+  });
+  assert.equal(new Set(outputs).size, outputs.length);
+});
+
+test("travel discovery language is recognised as a travel website", () => {
+  const result = createWebsiteProject("Create a premium travel discovery website called Wanderwild for curated adventure trips and unusual travel experiences.", { seed: "travel-discovery", variant: 0 });
+  const home = result.files.find(file => file.path === "index.html").content;
+  assert.equal(result.spec.plan.niche.id, "travel");
+  assert.equal(result.name, "Wanderwild");
+  assert.match(home, /travel-destination-grid/);
+  assert.match(home, /travel-itinerary/);
 });
