@@ -93,3 +93,20 @@ test("category-specific design systems include responsive compositions", () => {
   assert.match(css, /restaurant-hero/);
   assert.match(css, /@media\(max-width:760px\)/);
 });
+
+
+test("the same prompt can create distinct seeded design variations", () => {
+  const brief = "Create a modern restaurant website for Cedar House with a menu and contact page.";
+  const first = createWebsiteProject(brief, { seed: "variation-one" });
+  const repeat = createWebsiteProject(brief, { seed: "variation-one" });
+  const second = createWebsiteProject(brief, { seed: "variation-two" });
+  assert.deepEqual(first.files, repeat.files);
+  assert.notDeepEqual(first.files, second.files);
+  const firstHome = first.files.find(file => file.path === "index.html").content;
+  const secondHome = second.files.find(file => file.path === "index.html").content;
+  assert.match(firstHome, /template-restaurant/);
+  assert.match(firstHome, /variant-[0-3]/);
+  assert.match(secondHome, /template-restaurant/);
+  assert.match(secondHome, /variant-[0-3]/);
+  assert.notEqual(first.spec.variant, second.spec.variant);
+});
