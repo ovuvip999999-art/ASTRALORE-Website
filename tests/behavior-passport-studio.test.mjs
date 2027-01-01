@@ -36,6 +36,14 @@ test("Editor identifies common web languages and reports cursor coordinates",()=
   assert.equal(languageForPath("src/App.tsx"),"TSX");
   assert.equal(languageForPath("styles.css"),"CSS");
   assert.equal(languageForPath("README"),"Plain text");
+  assert.equal(languageForPath("src/Page.vue"),"Vue");
+  assert.equal(languageForPath("src/Page.astro"),"Astro");
+  assert.equal(languageForPath("src/App.svelte"),"Svelte");
+  assert.equal(languageForPath("schema.graphql"),"GraphQL");
+  assert.equal(languageForPath("config.yaml"),"YAML");
+  assert.equal(languageForPath("config.toml"),"TOML");
+  assert.equal(languageForPath("query.sql"),"SQL");
+  assert.equal(languageForPath("scripts/build.sh"),"Shell");
   assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
 });
 test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
