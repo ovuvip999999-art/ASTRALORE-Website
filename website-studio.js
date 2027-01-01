@@ -1,5 +1,6 @@
 import { createWebsiteZip } from "./backend/website-zip.mjs";
 import { readWebsiteZip } from "./backend/website-zip-import.mjs";
+import { analyzeProjectDiagnostics } from "./backend/intelligent-component-diagnostics.mjs";
 const LIMITS = { files: 30, fileBytes: 64 * 1024, totalBytes: 512 * 1024 };
 const ALLOWED = new Set([".html", ".css", ".js", ".mjs", ".json", ".md", ".txt", ".svg"]);
 const starter = [
@@ -385,12 +386,73 @@ function runStaticChecks() {
     }
     if (doc.querySelector("form")) issues.push("REVIEW: forms are disabled in the sandbox.");
     if (doc.querySelector("iframe,object,embed")) issues.push("REVIEW: embedded content is blocked in the sandbox.");
-    const source = state.files.map(file => file.content).join("\n");
-    if (/\beval\s*\(|\bnew\s+Function\s*\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
+    const source = state.files.map(file => file.content).join("\\n");
+    if (/\\beval\\s*\\(|\\bnew\\s+Function\\s*\\(/.test(source)) issues.push("REVIEW: dynamic code construction detected; inspect manually.");
   }
-  $("project-checks").textContent = (issues.length ? issues : ["PASS: project structure and local references look consistent."]).join("\n");
-  setStatus(issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")) ? "Static checks found issues" : "Static checks complete", issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")));
+
+  const report = analyzeProjectDiagnostics(state.files);
+  const panel = $("project-checks");
+  panel.replaceChildren();
+  const summary = document.createElement("div");
+  summary.textContent = report.issueCount
+    ? "INTELLIGENT DIAGNOSTICS · " + report.issueCount + " finding(s) · " + report.counts.error + " error(s), " + report.counts.warning + " warning(s)"
+    : "INTELLIGENT DIAGNOSTICS · No supported source defects detected.";
+  panel.append(summary);
+
+  for (const item of report.diagnostics) {
+    const link = document.createElement("a");
+    link.href = "#";
+    link.dataset.diagnosticPath = item.path;
+    link.dataset.diagnosticLine = String(item.line);
+    link.dataset.diagnosticColumn = String(item.column);
+    link.textContent = item.severity.toUpperCase() + " · " + item.path + ":" + item.line + ":" + item.column + " · " + item.message;
+    link.style.display = "block";
+    link.style.marginTop = "7px";
+    link.style.color = item.severity === "error" ? "#ffb0bd" : "#d7c7a7";
+    link.style.textDecoration = "none";
+    panel.append(link);
+  }
+  for (const issue of issues) {
+    const row = document.createElement("div");
+    row.textContent = issue;
+    row.style.marginTop = "6px";
+    panel.append(row);
+  }
+  if (!report.issueCount && !issues.length) {
+    const pass = document.createElement("div");
+    pass.textContent = "PASS: project structure, supported syntax checks, and local references look consistent.";
+    pass.style.marginTop = "6px";
+    panel.append(pass);
+  }
+  const failed = issues.some(item => item.startsWith("ERROR") || item.startsWith("MISSING")) || report.counts.error > 0;
+  setStatus(failed ? "Diagnostics found issues" : "Diagnostics complete", failed);
+  return report;
 }
+
+let diagnosticsTimer = null;
+function scheduleIntelligentDiagnostics() {
+  clearTimeout(diagnosticsTimer);
+  diagnosticsTimer = setTimeout(() => {
+    try { runStaticChecks(); }
+    catch (error) { setStatus("Diagnostics unavailable: " + error.message, true); }
+  }, 350);
+}
+
+$("project-checks").addEventListener("click", event => {
+  const link = event.target.closest("a[data-diagnostic-path]");
+  if (!link) return;
+  event.preventDefault();
+  const fileButton = [...$("file-list").querySelectorAll("button")]
+    .find(button => button.textContent === link.dataset.diagnosticPath);
+  if (fileButton) fileButton.click();
+  const editor = $("editor");
+  const line = Math.max(1, Number(link.dataset.diagnosticLine) || 1);
+  const column = Math.max(1, Number(link.dataset.diagnosticColumn) || 1);
+  const lines = editor.value.split("\\n");
+  const offset = lines.slice(0, line - 1).reduce((total, value) => total + value.length + 1, 0) + column - 1;
+  editor.focus();
+  editor.setSelectionRange(Math.min(offset, editor.value.length), Math.min(offset + 1, editor.value.length));
+});
 
 async function importProjectZip(file) {
   if (!file || file.size > 520 * 1024) throw new Error("Choose a ZIP file no larger than 520 KiB.");
@@ -440,7 +502,7 @@ $("import-zip-input").addEventListener("change", async () => {
   } catch (error) { setStatus(error.message || "ZIP import failed", true); }
   finally { input.value = ""; }
 });
-$("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); });
+$("editor").addEventListener("input", () => { saveEditor(); setStatus("Saving locally…"); queueSave(); scheduleIntelligentDiagnostics(); });
 $("project-name").addEventListener("input", () => { setStatus("Saving project name…"); queueSave(); });
 $("project-picker").addEventListener("change", async () => {
   const value = $("project-picker").value;
@@ -558,6 +620,7 @@ $("project-name").addEventListener("change", () => { refreshProjectPicker().catc
     render();
     await storeProject();
     await refreshProjectPicker();
+    runStaticChecks();
     setStatus("Workspace restored on this device");
   } catch (error) {
     persistenceReady = true;
