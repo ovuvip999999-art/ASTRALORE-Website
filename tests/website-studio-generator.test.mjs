@@ -377,3 +377,18 @@ test("fitness niche receives a semantic page blueprint with real section roles a
   const roleStyles = pages.map(html => html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "");
   assert.ok(roleStyles.every(style => style.includes("data-blueprint-role")), "Blueprint layouts must target semantic section roles, not only nth-child positions");
 });
+
+
+test("fitness tracking prompts generate an analytics product instead of the coaching-site template", () => {
+  const analytics = createWebsiteProject("Create a fitness measurement and wellness tracking platform with assessment history, progress charts, activity records and analytics dashboard.", { seed: "fitness-mode", variant: 0 });
+  const coaching = createWebsiteProject("Create a premium fitness coaching studio website with personal training programs, group classes and membership options.", { seed: "fitness-mode", variant: 0 });
+  const analyticsHtml = analytics.files.find(file => file.path === "index.html").content;
+  const coachingHtml = coaching.files.find(file => file.path === "index.html").content;
+  assert.match(analyticsHtml, /class="fitness-dashboard"/);
+  assert.match(analyticsHtml, /class="fitness-metrics"/);
+  assert.match(analyticsHtml, /class="fitness-assessments"/);
+  assert.match(analyticsHtml, /class="fitness-activity"/);
+  assert.doesNotMatch(analyticsHtml, /class="fitness-programs"/);
+  assert.match(coachingHtml, /class="fitness-programs"/);
+  assert.doesNotMatch(coachingHtml, /class="fitness-metrics"/);
+});
