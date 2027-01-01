@@ -31,7 +31,7 @@ test("creates unique relative files and every generated page links to the shared
 });
 
 test("escapes user-provided site names instead of injecting markup", () => {
-  const result = createWebsiteProject('Create a business website for <img src=x onerror=alert(1)>');
+  const result = createWebsiteProject('Create a business website for a small local company.', { name: '<img src=x onerror=alert(1)>' });
   const home = result.files.find(file => file.path === "index.html").content;
   assert.ok(!home.includes('<img src=x onerror=alert(1)>'));
   assert.match(home, /&lt;img/);
