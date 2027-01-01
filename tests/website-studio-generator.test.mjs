@@ -65,16 +65,31 @@ test("same brief produces the same files while different briefs produce distinct
   assert.match(other.files.find(file => file.path === "index.html").content, /class="layout-editorial/);
 });
 
-test("home page includes a complete visual hierarchy and responsive design system", () => {
-  const result = createWebsiteProject("Create a modern business website for Northstar with services and contact.");
+test("different website categories generate structurally different homepages", () => {
+  const briefs = [
+    ["restaurant", "Create a restaurant website for Cedar House with a menu."],
+    ["portfolio", "Create a photographer portfolio with selected projects."],
+    ["ecommerce", "Create an online store selling home products."],
+    ["saas", "Create a SaaS software platform website with pricing."],
+    ["blog", "Create an editorial magazine blog with articles."],
+    ["agency", "Create a creative agency website for Northstar Studio."]
+  ];
+  const outputs = briefs.map(([category, brief]) => {
+    const html = createWebsiteProject(brief).files.find(file => file.path === "index.html").content;
+    assert.match(html, new RegExp(category === "ecommerce" ? "shop-home" : category === "saas" ? "saas-home" : category === "blog" ? "journal-home" : category === "agency" ? "agency-home" : category + "-home"));
+    assert.doesNotMatch(html, /class="hero"/);
+    return html;
+  });
+  assert.equal(new Set(outputs).size, outputs.length);
+});
+
+test("category-specific design systems include responsive compositions", () => {
+  const result = createWebsiteProject("Create a restaurant website for Cedar House.");
   const home = result.files.find(file => file.path === "index.html").content;
   const css = result.files.find(file => file.path === "styles.css").content;
-  assert.match(home, /class="hero"/);
-  assert.match(home, /class="intro-band"/);
-  assert.match(home, /class="feature-grid"/);
-  assert.match(home, /class="statement-band"/);
-  assert.match(home, /class="closing-content"/);
+  assert.match(home, /restaurant-hero/);
+  assert.match(home, /restaurant-menu/);
+  assert.match(home, /restaurant-plate/);
+  assert.match(css, /restaurant-hero/);
   assert.match(css, /@media\(max-width:760px\)/);
-  assert.match(css, /body\.layout-centered/);
-  assert.match(css, /body\.variant-2/);
 });
