@@ -16,6 +16,13 @@ on:
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "tests/behavior-passport-code-intelligence.browser.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
+      - "backend/intelligent-component-compiler.mjs"
+      - "backend/intelligent-component-compiler.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -32,6 +39,13 @@ on:
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
+      - "tests/behavior-passport-code-intelligence.browser.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
+      - "backend/intelligent-component-compiler.mjs"
+      - "backend/intelligent-component-compiler.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -46,13 +60,16 @@ jobs:
         run: node --check behavior-passport-app.js
       - name: Check Studio JavaScript syntax
         run: node --check behavior-passport-studio.js
+      - name: Install TypeScript compiler for local diagnostics tests
+        run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs
       - name: Install Playwright
-        run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1
+        run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1 typescript@5.7.3
       - name: Install Chromium
         run: /tmp/bp-playwright/node_modules/.bin/playwright install --with-deps chromium
       - name: Run real browser workflow tests
         env:
           PLAYWRIGHT_MODULE_PATH: /tmp/bp-playwright/node_modules/playwright
-        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs
+          NODE_PATH: /tmp/bp-playwright/node_modules
+        run: node --test tests/behavior-passport-browser.test.mjs tests/behavior-passport-studio.browser.test.mjs tests/behavior-passport-code-intelligence.browser.test.mjs

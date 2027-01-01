@@ -1,0 +1,38 @@
+name: Intelligent Component Diagnostics
+
+on:
+  push:
+    branches:
+      - feature/studio-intelligent-component-diagnostics
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Studio and diagnostics syntax
+        run: |
+          node --check website-studio.js
+          node --input-type=module --check < behavior-passport-studio.js
+          node --check backend/intelligent-component-diagnostics.mjs
+          node --check backend/intelligent-component-repair.mjs
+          node --check backend/intelligent-component-compiler.mjs
+      - name: Install TypeScript compiler for local diagnostics tests
+        run: npm install --no-save --no-package-lock typescript@5.7.3
+      - name: Run Intelligent Component diagnostics tests
+        run: node --test backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save --no-package-lock playwright typescript@5.7.3
+          npx playwright install --with-deps chromium
+      - name: Verify Studio diagnostics and repair interactions in Chromium
+        run: node tests/intelligent-component-studio.browser.test.mjs && node tests/behavior-passport-code-intelligence.browser.test.mjs
