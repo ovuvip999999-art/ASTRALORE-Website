@@ -41,7 +41,7 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char => ({
 }[char]));
 
 function includesAny(text, terms) {
-  return terms.some(term => text.includes(term));
+  return terms.some(term => term.includes(" ") ? text.includes(term) : new RegExp("\\b" + term + "\\b", "i").test(text));
 }
 
 function titleCase(value) {
@@ -119,7 +119,7 @@ function inferPages(text, category) {
 }
 
 function inferName(description, category, niche) {
-  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42})/);
+  const called = description.match(/\b(?:called|named)\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
   const forBrand = description.match(/\bfor\s+["']?([A-Z][A-Za-z0-9&'’ -]{1,42}?)(?=\s+(?:with|that|which|offering|providing|specializing|focused|and|who)\b|[,.;!?]|$)/);
   const named = called || forBrand;
   if (named) {
