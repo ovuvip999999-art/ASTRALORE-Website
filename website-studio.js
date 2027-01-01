@@ -506,7 +506,7 @@ $("ask-astra").addEventListener("click", async () => {
     const response = await fetch(projectEndpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Authorization": "Bearer " + accessToken },
-      body: JSON.stringify({ message: "Create a static website project from this request: " + prompt })
+      body: JSON.stringify({ message: "Create a static website project from this request: " + prompt, designSeed: crypto.randomUUID() })
     });
     const data = await response.json().catch(() => ({}));
     renderGenerationDiagnostics(data.diagnosticReport);
