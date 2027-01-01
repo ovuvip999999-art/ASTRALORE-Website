@@ -410,3 +410,28 @@ test("all website categories receive semantic page blueprints, not only niche te
     assert.match(html, /blueprint-composed/, prompt);
   }
 });
+
+
+test("generated websites include local premium motion, accessible reduced-motion behavior and category-aware artwork", () => {
+  const prompts = [
+    "Create a premium restaurant website with a seasonal menu and reservations.",
+    "Create a travel journal with destination stories and photography.",
+    "Create a fitness wellness studio website with class schedules.",
+    "Create an online store for sustainable home products."
+  ];
+  for (const prompt of prompts) {
+    const result = createWebsiteProject(prompt, { seed: "premium-visual-proof", variant: 2 });
+    const html = result.files.find(file => file.path === "index.html").content;
+    const css = result.files.find(file => file.path === "styles.css").content;
+    const js = result.files.find(file => file.path === "app.js").content;
+    assert.match(css, /premium-motion-ready/);
+    assert.match(css, /prefers-reduced-motion:reduce/);
+    assert.match(css, /studio-art-float/);
+    assert.match(js, /IntersectionObserver/);
+    assert.match(js, /prefers-reduced-motion: reduce/);
+    assert.match(js, /generated-visual/);
+    assert.match(js, /<svg viewBox=/);
+    assert.match(html, /<main>/);
+    assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/, "Generated visual runtime must not depend on remote image services");
+  }
+});
