@@ -420,7 +420,8 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const availableVariants=[0,2,5,7]; // Deliberately span four high-contrast composition families: editorial, bento, magazine and stacked.
+  const architectureFamilies=[[0,5],[1,3],[2,6],[4,7]]; // Select one direction from each distinct composition family for every batch.
+  const availableVariants=architectureFamilies.map(family=>family[Math.floor(Math.random()*family.length)]);
   for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
   const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
   candidates.forEach(candidate=>validateProject(candidate.files));
