@@ -209,7 +209,14 @@ function getVariantStyles(spec) {
     ]
   };
   const rules = patterns[spec.category] || patterns.business;
-  return rules[spec.variant] || rules[0];
+  const mobile = spec.category === "restaurant" ? ".restaurant-hero{display:flex;flex-direction:column;align-items:flex-start}.restaurant-plate{position:relative;right:auto;top:auto;bottom:auto;width:210px;margin:28px auto 0}"
+    : spec.category === "portfolio" ? ".portfolio-hero{display:flex;flex-direction:column;align-items:flex-start}.portfolio-orbit{position:relative;right:auto;top:auto;width:125px;margin:28px auto 0}.portfolio-intro{flex-direction:column;align-items:flex-start}"
+    : spec.category === "ecommerce" ? ".shop-hero{display:grid;grid-template-columns:1fr}.shop-hero-copy,.shop-product-stage{grid-column:1;grid-row:auto}.shop-product-stage{min-height:320px}"
+    : spec.category === "saas" ? ".saas-hero{display:grid;grid-template-columns:1fr}.saas-copy,.saas-dashboard{grid-column:1;grid-row:auto}.saas-dashboard{margin-top:20px}"
+    : spec.category === "blog" ? ".journal-masthead{display:block;text-align:left}.journal-feature{grid-template-columns:1fr}.journal-feature-art{min-height:300px}"
+    : spec.category === "agency" ? ".agency-hero{display:grid;grid-template-columns:1fr}.agency-hero>div,.agency-monogram{grid-column:1;grid-row:auto}.agency-monogram{width:70%;margin:25px auto}"
+    : ".hero{display:grid;grid-template-columns:1fr}.hero-copy-wrap,.hero-art{grid-column:1;grid-row:auto}.feature-grid{grid-template-columns:1fr}";
+  return (rules[spec.variant] || rules[0]) + "@media(max-width:760px){" + mobile + "}";
 }
 
 function renderPage(path, spec) {
