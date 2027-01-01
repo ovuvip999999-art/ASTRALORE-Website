@@ -534,3 +534,21 @@ button:disabled{cursor:not-allowed;opacity:.45}
 
 .code-compiler-status{margin:2px 0 9px;padding:7px 9px;border:1px solid #34485e;border-radius:6px;background:#182331;color:#b7c9dc;font-size:10px}
 .code-compiler-status.is-warning{border-color:#6b5938;background:#2a2419;color:#e2c58f}
+
+
+.code-root-cause-summary{display:grid;gap:9px;margin:0 0 12px;padding:12px;border:1px solid #35443d;border-radius:9px;background:#171e1b}
+.code-root-cause-summary>strong{font-size:11px;color:#d5e3da}
+.code-root-cause-summary>small{color:var(--muted);font-size:10px}
+.code-root-cause-summary>p{margin:0;color:var(--muted);font-size:11px}
+.code-root-cause{display:grid;gap:5px;padding:9px 10px;border:1px solid #303b35;border-radius:7px;background:#141a17}
+.code-root-cause>div{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.code-root-cause>div b{font-size:11px;text-transform:capitalize;color:#e0e8e2}
+.code-root-cause>div span{font:9px ui-monospace,monospace;letter-spacing:.07em;color:#b6c9bd}
+.code-root-cause p{margin:0;color:#aab6ae;font-size:10px;line-height:1.5}
+.code-root-cause small{color:#87958b;font-size:9px;overflow-wrap:anywhere}
+@media(max-width:650px){.code-root-cause-summary{padding:9px}.code-root-cause>div{align-items:flex-start;flex-direction:column;gap:3px}}
+
+
+/* Global notification layer: keep every toast above editors, panels and contextual overlays. */
+#toast.toast{position:fixed;z-index:20000;left:50%;bottom:max(20px,env(safe-area-inset-bottom));width:max-content;max-width:min(560px,calc(100vw - 32px));white-space:normal;overflow-wrap:anywhere;text-align:center;pointer-events:none;isolation:isolate;}
+#toast.toast.show{z-index:20000;opacity:1;visibility:visible;}

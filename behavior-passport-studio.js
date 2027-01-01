@@ -1,15 +1,20 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
 import { createWebsiteProject } from "./website-studio-generator.mjs";
+import { selectDiverseCandidates } from "./website-studio-diversity.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "./website-studio-editor.mjs";
+import { formatDocumentAsync } from "./website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "./website-studio-visual.mjs";
 import { visualMonitorScript } from "./website-studio-visual-monitor.mjs";
 import { analyzeProjectDiagnostics } from "./backend/intelligent-component-diagnostics.mjs";
 import { createSafeRepairProposal } from "./backend/intelligent-component-repair.mjs";
 import { loadTypeScriptCompiler, analyzeWithTypeScript } from "./backend/intelligent-component-compiler.mjs";
+import { analyzeRootCauses, createRootCauseRepairPlan, createAtomicRepairTransaction } from "./backend/intelligent-component-root-cause.mjs";
+import { analyzeRuntimeError } from "./backend/intelligent-component-runtime.mjs";
+import { analyzeBuildConfiguration } from "./backend/intelligent-component-build.mjs";
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
-let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0;
+let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0,pendingAtomicRepair=null,runtimeDiagnostic=null;
 const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
@@ -41,6 +46,7 @@ function collectCodeDiagnostics(){
  const textFiles=project.files.filter(file=>file.kind==="text"&&typeof file.content==="string");
  const report=analyzeProjectDiagnostics(textFiles),diagnostics=[...report.diagnostics];
  if(compilerReport.status==="ready"&&compilerReport.projectId===project.id)diagnostics.push(...compilerReport.diagnostics);
+ if(runtimeDiagnostic&&runtimeDiagnostic.projectId===project.id&&runtimeDiagnostic.revision===codeRevision)diagnostics.push(runtimeDiagnostic);
  const rank={error:0,warning:1,info:2};
  diagnostics.sort((a,b)=>(rank[a.severity]??3)-(rank[b.severity]??3)||a.path.localeCompare(b.path)||a.line-b.line);
  return {diagnostics,errors:diagnostics.filter(item=>item.severity==="error").length};
@@ -70,6 +76,14 @@ function renderCodeIntelligence(){
  const host=$("bottom-problems");if(!host)return;
  if(!project){host.textContent="Open a project to analyze its code.";return}
  const report=collectCodeDiagnostics(),issues=report.diagnostics;
+ const rootReport=analyzeRootCauses(project.files.filter(file=>file.kind==="text"),issues);
+ const repairPlan=createRootCauseRepairPlan(project.files.filter(file=>file.kind==="text"),issues,rootReport);
+ const atomicPlan=createAtomicRepairTransaction(project.files.filter(file=>file.kind==="text"),issues,rootReport);
+ const buildReport=analyzeBuildConfiguration(project.files.filter(file=>file.kind==="text"));
+ const buildMarkup='<section class="code-build-summary"><strong>Build configuration · '+esc(buildReport.framework)+' · '+esc(buildReport.status.replace(/-/g," "))+'</strong>'+(buildReport.buildCommand?'<p>Build script: <code>'+esc(buildReport.buildCommand)+'</code></p>':'')+(buildReport.diagnostics.length?buildReport.diagnostics.map(item=>'<p>'+esc(item.message)+'</p>').join(""):'<p>Static framework and build configuration checks passed.</p>')+'<small>'+esc(buildReport.limitations)+'</small></section>';
+ const rootMarkup=rootReport.rootCauses.length
+  ?'<section class="code-root-cause-summary"><strong>Root-cause analysis · '+rootReport.rootCauseCount+' likely causes</strong>'+rootReport.rootCauses.map(root=>'<article class="code-root-cause"><div><b>'+esc(root.kind.replace(/-/g," "))+'</b><span>'+esc(root.confidence.toUpperCase())+' confidence</span></div><p>'+esc(root.message)+'</p><small>'+esc(root.path)+':'+Number(root.line||1)+' · '+root.diagnostics.length+' related finding(s) · '+root.affectedFiles.length+' affected file(s)'+(root.upstreamFindings.length?' · '+root.upstreamFindings.length+' upstream finding(s)':'')+'</small></article>').join("")+'<small>'+repairPlan.steps.length+' deterministic repair step(s) available for review · '+repairPlan.manualReview.length+' finding group(s) need manual diagnosis</small>'+(atomicPlan.status==='staged'?'<a href="#" class="code-repair-link" data-code-repair-atomic-preview>Preview atomic repair · '+atomicPlan.filesChanged+' file(s)</a>':'')+'</section>'
+  :'<section class="code-root-cause-summary"><strong>Root-cause analysis</strong><p>No error root causes found by the available checks.</p></section>';
  const activeCompilerStatus=compilerReport.projectId===project.id?compilerReport.status:"idle";
  const compilerStatus=activeCompilerStatus==="ready"
   ?'<div class="code-compiler-status">TypeScript Compiler '+esc(compilerReport.version)+' · checked '+compilerReport.analyzedFiles+' source files · source stays on this device</div>'
@@ -78,11 +92,59 @@ function renderCodeIntelligence(){
    :activeCompilerStatus==="checking"
     ?'<div class="code-compiler-status">TypeScript Compiler · checking source locally…</div>'
     :'<div class="code-compiler-status">Compiler check runs before preview. Project source is never uploaded or executed by diagnostics.</div>';
- if(!issues.length){host.innerHTML=compilerStatus+'<div class="code-health-ok">Code Health · No issues found by the available checks.</div>';return}
- host.innerHTML=compilerStatus+'<div class="code-health-summary"><strong>'+report.errors+' errors</strong><span>'+issues.length+' total findings · live analysis</span></div>'+issues.map(issue=>{
+ if(!issues.length){host.innerHTML=compilerStatus+rootMarkup+buildMarkup+'<div class="code-health-ok">Code Health · No issues found by the available checks.</div>';return}
+ host.innerHTML=compilerStatus+rootMarkup+buildMarkup+'<div class="code-health-summary"><strong>'+report.errors+' errors</strong><span>'+issues.length+' total findings · live analysis</span></div>'+issues.map(issue=>{
   const proposal=createSafeRepairProposal(project.files.filter(file=>file.kind==="text"),issue.id);
   return '<article class="code-diagnostic"><div class="code-diagnostic-heading"><strong>'+esc(issue.message)+'</strong><span>'+esc(issue.severity.toUpperCase())+'</span></div><div class="code-diagnostic-location"><a href="#" data-code-open="'+esc(issue.path)+'" data-code-line="'+Number(issue.line||1)+'">'+esc(issue.path)+':'+Number(issue.line||1)+':'+Number(issue.column||1)+'</a> · '+esc(issue.code)+'</div>'+(proposal?'<a href="#" class="code-repair-link" data-code-repair-preview="'+esc(issue.id)+'">Preview safe correction</a>':'')+'</article>';
  }).join("");
+}
+function showAtomicRepairPreview(){
+ const files=project?.files.filter(file=>file.kind==="text")||[],issues=collectCodeDiagnostics().diagnostics;
+ const roots=analyzeRootCauses(files,issues),transaction=createAtomicRepairTransaction(files,issues,roots);
+ if(transaction.status!=="staged"){toast("Atomic repair blocked: source conflicts or new static errors were detected.");return}
+ pendingAtomicRepair={projectId:project.id,revision:codeRevision,transaction};
+ const host=$("bottom-problems");host.querySelector(".code-repair-preview")?.remove();
+ const panel=document.createElement("section");panel.className="code-repair-preview";
+ const title=document.createElement("strong");title.textContent="Atomic multi-file repair · "+transaction.filesChanged+" file(s)";
+ const note=document.createElement("p");note.textContent="All proposed changes are staged together. Lightweight static checks passed; the TypeScript compiler must also pass before the changes are kept.";
+ panel.append(title,note);
+ for(const step of transaction.steps){
+  const item=document.createElement("div");item.className="code-repair-file";
+  const heading=document.createElement("strong");heading.textContent=step.path+" · "+step.description;
+  const columns=document.createElement("div");columns.className="code-repair-columns";
+  const before=document.createElement("div"),after=document.createElement("div"),beforeLabel=document.createElement("span"),afterLabel=document.createElement("span"),beforeCode=document.createElement("pre"),afterCode=document.createElement("pre");
+  beforeLabel.textContent="BEFORE";afterLabel.textContent="AFTER";beforeCode.textContent=step.originalContent;afterCode.textContent=step.correctedContent;
+  before.append(beforeLabel,beforeCode);after.append(afterLabel,afterCode);columns.append(before,after);item.append(heading,columns);panel.append(item);
+ }
+ const actions=document.createElement("div");
+ actions.innerHTML='<a href="#" data-code-repair-atomic-apply>Apply all verified changes</a> <a href="#" data-code-repair-dismiss>Dismiss</a>';
+ panel.append(actions);host.append(panel);
+}
+async function applyAtomicRepair(){
+ const pending=pendingAtomicRepair;
+ if(!pending||!project||pending.projectId!==project.id||pending.revision!==codeRevision){pendingAtomicRepair=null;toast("Repair preview is stale. Run diagnostics again.");return}
+ const files=project.files.filter(file=>file.kind==="text"),issues=collectCodeDiagnostics().diagnostics,roots=analyzeRootCauses(files,issues);
+ const fresh=createAtomicRepairTransaction(files,issues,roots);
+ if(fresh.status!=="staged"||fresh.filesChanged!==pending.transaction.filesChanged){pendingAtomicRepair=null;toast("Repair rejected: the project changed after preview.");renderCodeIntelligence();return}
+ const changed=fresh.stagedFiles.filter(staged=>{const current=project.files.find(file=>file.path===staged.path);return current&&current.content!==staged.content});
+ const originals=changed.map(staged=>({path:staged.path,content:project.files.find(file=>file.path===staged.path).content}));
+ const previousCompilerReport=compilerReport;
+ if(!changed.length){pendingAtomicRepair=null;toast("No source changes remain to apply.");return}
+ for(const staged of changed){const current=project.files.find(file=>file.path===staged.path);current.content=staged.content}
+ codeRevision++;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project.id};
+ const verified=await refreshCompilerDiagnostics();
+ const remaining=collectCodeDiagnostics().diagnostics.filter(issue=>issue.severity==="error");
+ if(verified.status!=="ready"||remaining.length){
+  for(const original of originals){const current=project.files.find(file=>file.path===original.path);if(current)current.content=original.content}
+  codeRevision++;pendingAtomicRepair=null;compilerReport=previousCompilerReport;
+  renderCodeIntelligence();schedulePreview();toast(verified.status!=="ready"?"Repair rolled back: compiler verification was unavailable.":"Repair rolled back: compiler found remaining errors.");
+  return;
+ }
+ for(const original of originals)pushEditorHistory(original.path,original.content);
+ const active=project.files.find(file=>file.path===activePath);
+ if(active){$("code-editor").value=active.content;updateEditorPosition();syncCodeSurface();renderAutocomplete()}
+ pendingAtomicRepair=null;scheduleSave();renderCodeIntelligence();schedulePreview();
+ toast("All "+changed.length+" file repairs passed compiler verification. Undo is available.");
 }
 function showCodeRepairPreview(diagnosticId){
  const files=project?.files.filter(file=>file.kind==="text")||[],proposal=createSafeRepairProposal(files,diagnosticId);
@@ -132,7 +194,7 @@ function syncCodeSurface(){const editor=$("code-editor"),content=$("code-highlig
 function syncEditorScroll(){const editor=$("code-editor"),content=$("code-highlight-content"),gutter=$("code-line-gutter");content.style.transform="translate("+(-editor.scrollLeft)+"px,"+(-editor.scrollTop)+"px)";gutter.style.transform="translateY("+(-editor.scrollTop)+"px)"}
 function insertPair(editor,close){const start=editor.selectionStart,end=editor.selectionEnd,value=editor.value;setEditorValue(value.slice(0,start)+close+value.slice(end),start,start);}
 function setEditorValue(value,start,end){const editor=$("code-editor"),f=project?.files.find(x=>x.path===activePath);if(!f||f.kind!=="text")return;pushEditorHistory(f.path,f.content);editor.value=value;f.content=value;historyFor(f.path).last=value;updateHistoryButtons();editor.setSelectionRange(Math.min(start,value.length),Math.min(end,value.length));updateEditorPosition();syncCodeSurface();scheduleSave();schedulePreview()}
-function formatActiveDocument(){const editor=$("code-editor"),language=$("editor-language").textContent;if(editor.disabled)return;const result=formatDocument(editor.value,language);if(result.error){toast("Cannot format: "+result.error);return}if(result.unsupported){toast("Formatting is available for HTML, CSS and JSON files.");return}if(!result.changed||result.formatted===editor.value){toast("Already formatted.");return}setEditorValue(result.formatted,0,0);toast(language+" formatted locally.");}
+async function formatActiveDocument(){const editor=$("code-editor"),language=$("editor-language").textContent;if(editor.disabled)return;const source=editor.value;const button=$("format-document");if(button)button.disabled=true;try{const result=await formatDocumentAsync(source,language);if(result.error){toast("Cannot format: "+result.error);return}if(result.unsupported){toast("No safe formatter is available for this file type yet.");return}if(editor.value!==source){toast("Formatting cancelled because the document changed while the formatter was loading.");return}if(!result.changed||result.formatted===source){toast("Already formatted.");return}setEditorValue(result.formatted,0,0);toast(language+" formatted locally.");}finally{if(button)button.disabled=false}}
 function openFind(replace=false){$("find-tools").hidden=false;$("replace-tools").hidden=!replace;$("find-query").focus();$("find-query").select()}
 function closeFind(){$("find-tools").hidden=true;$("code-editor").focus()}
 function findNext(){const editor=$("code-editor"),query=$("find-query").value,match=findNextMatch(editor.value,query,editor.selectionEnd);if(!match){toast(query?"No matches found.":"Enter text to find.");return}editor.focus();editor.setSelectionRange(match.start,match.end);updateEditorPosition()}
@@ -274,12 +336,16 @@ function applyDirectMediaPatch(detail){if(!project||!detail||!isSafeVisualSelect
 function applyDirectStructurePatch(detail){if(!project||!detail||!isSafeVisualSelector(detail.selector)||!["delete","duplicate"].includes(detail.action))return;const file=project.files.find(f=>f.path===currentPreviewPath&&f.kind==="text");if(!file)return;const doc=new DOMParser().parseFromString(file.content,"text/html");let target=null;try{target=doc.querySelector(detail.selector)}catch{}if(!target||target===doc.body||["SCRIPT","STYLE","TEMPLATE","META","LINK"].includes(target.tagName)||(project.layerLocks||[]).includes(detail.selector)){toast("This element cannot be changed.");return}if(detail.action==="delete"){target.remove();selectedVisual=null;toast("Element removed from the page.")}else{const clone=target.cloneNode(true);clone.removeAttribute("id");target.after(clone);selectedVisual={selector:layerSelector(clone),tag:clone.tagName.toLowerCase(),text:(clone.textContent||"").trim().slice(0,100)};toast("Element duplicated.")}saveLayerDocument(doc);renderLayers();}
 function applyDirectTextPatch(detail){if(!project||!detail||!isSafeVisualSelector(detail.selector)||typeof detail.text!=="string"||detail.text.length>5000)return;const file=project.files.find(f=>f.path===currentPreviewPath&&f.kind==="text");if(!file)return;const doc=new DOMParser().parseFromString(file.content,"text/html");let target=null;try{target=doc.querySelector(detail.selector)}catch{}if(!target||target===doc.body||target.children.length||["SCRIPT","STYLE","TEMPLATE"].includes(target.tagName)||(project.layerLocks||[]).includes(detail.selector)){toast("Only unlocked plain-text elements can be edited inline.");return}target.textContent=detail.text;saveLayerDocument(doc);selectedVisual={selector:detail.selector,tag:target.tagName.toLowerCase(),text:detail.text.slice(0,100)};$("visual-selection").textContent="<"+selectedVisual.tag+"> · Text updated";renderLayers();toast("Text saved to project source.");}
 function setVisualEditMode(enabled){visualEditMode=!!enabled;$("visual-edit-toggle").textContent=visualEditMode?"Exit visual editing":"Visual edit";$("visual-edit-toggle").classList.toggle("active",visualEditMode);$("visual-edit-toggle").setAttribute("aria-pressed",String(visualEditMode));$("preview-frame").contentWindow?.postMessage({source:"BP_STUDIO_PARENT",kind:"visual-mode",enabled:visualEditMode},"*");$("preview-status").textContent=visualEditMode?"Visual editing enabled · click, drag, resize or double-click text":"Preview running · isolated sandbox";}
-function onMessage(e){if(e.source!==$("preview-frame").contentWindow||e.data?.source!=="BP_STUDIO_PREVIEW"||typeof e.data.kind!=="string")return;if(e.data.kind==="ready"){$("preview-status").textContent=visualEditMode?"Visual editing enabled · click, drag, resize or double-click text":"Preview running · isolated sandbox";$("preview-frame").contentWindow.postMessage({source:"BP_STUDIO_PARENT",kind:"visual-mode",enabled:visualEditMode},"*");logLine("info",e.data.detail)}else if(e.data.kind==="select"){const details=document.querySelector(".visual-context-panel");if(!e.data.detail){selectedVisual=null;if(details)details.open=false;configureVisualInspector(null);$("visual-context-menu").hidden=true;$("visual-context-menu").setAttribute("aria-expanded","false");$("visual-selection").textContent="Select an element in the preview";renderLayers();return}const detail=visualSelectionSummary(e.data.detail);if(!detail)return;selectedVisual=detail;configureVisualInspector(detail);if(details)details.open=false;$("visual-context-menu").hidden=true;$("visual-context-menu").setAttribute("aria-expanded","false");$("visual-selection").textContent="<"+detail.tag+">"+(detail.text?" · "+detail.text:"");visualAssetOptions();renderLayers();$("apply-visual-layout").disabled=false;$("visual-color").value=colorToHex(e.data.detail.color);$("visual-background").value=colorToHex(e.data.detail.backgroundColor);lastVisualBackgroundValue=$("visual-background").value;$("visual-font-size").value=parseFloat(e.data.detail.fontSize)||"";$("visual-padding").value=parseFloat(e.data.detail.padding)||"";$("visual-margin").value=parseFloat(e.data.detail.marginTop)||"";$("visual-border-radius").value=parseFloat(e.data.detail.borderRadius)||"";$("visual-text-align").value=["left","center","right","justify"].includes(e.data.detail.textAlign)?e.data.detail.textAlign:"left";$("visual-font-weight").value=["300","400","500","600","700","800","900"].includes(String(e.data.detail.fontWeight))?String(e.data.detail.fontWeight):"400";$("use-visual-margin").checked=false;$("use-visual-border-radius").checked=false;$("use-visual-text-align").checked=false;$("use-visual-font-weight").checked=false;$("use-visual-color").checked=true;$("use-visual-background").checked=!/^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(e.data.detail.backgroundColor||"");$("use-visual-font-size").checked=true;$("use-visual-padding").checked=true;$("apply-visual-style").disabled=(project?.layerLocks||[]).includes(detail.selector)}else if(e.data.kind==="context-menu"||e.data.kind==="selection-geometry"){const details=document.querySelector(".visual-context-panel"),rect=e.data.detail?.rect,frame=$("preview-frame").getBoundingClientRect();if(details&&rect){const width=360,gap=10,roomLeft=frame.left>=width+gap+12,roomRight=window.innerWidth-frame.right>=width+gap+12,left=roomLeft?frame.left-width-gap:roomRight?frame.right+gap:Math.max(12,Math.min(window.innerWidth-width-12,frame.left+rect.left)),panelHeight=Math.min(window.innerHeight*.72,720),top=Math.max(12,Math.min(window.innerHeight-panelHeight-12,frame.top+rect.top));details.style.position="fixed";details.style.left=left+"px";details.style.top=top+"px";details.style.right="auto";if(e.data.kind==="context-menu"){details.open=true;showVisualMenuRoot();}}}else if(e.data.kind==="visual-edit")applyDirectVisualPatch(e.data.detail);else if(e.data.kind==="visual-media-adjust")applyDirectMediaPatch(e.data.detail);else if(e.data.kind==="visual-text")applyDirectTextPatch(e.data.detail);else if(e.data.kind==="visual-structure")applyDirectStructurePatch(e.data.detail);else if(e.data.kind==="styled"){toast("Visual style applied to the project source.")}else if(e.data.kind==="navigate"&&typeof e.data.detail==="string"){buildPreview(e.data.detail)}else if(e.data.kind==="error"){$("preview-frame").srcdoc="";$("preview-status").textContent="Preview stopped · runtime error detected";logLine("error",e.data.detail);const item=document.createElement("article");item.className="code-diagnostic";const title=document.createElement("strong");title.textContent="Runtime error";const detail=document.createElement("p");detail.textContent=String(e.data.detail||"Unknown runtime error");const note=document.createElement("span");note.textContent="Preview stopped because the project raised a runtime error.";item.append(title,detail,note);$("bottom-problems").append(item);switchBottom("problems")}}
+function onMessage(e){if(e.source!==$("preview-frame").contentWindow||e.data?.source!=="BP_STUDIO_PREVIEW"||typeof e.data.kind!=="string")return;if(e.data.kind==="ready"){$("preview-status").textContent=visualEditMode?"Visual editing enabled · click, drag, resize or double-click text":"Preview running · isolated sandbox";$("preview-frame").contentWindow.postMessage({source:"BP_STUDIO_PARENT",kind:"visual-mode",enabled:visualEditMode},"*");logLine("info",e.data.detail)}else if(e.data.kind==="select"){const details=document.querySelector(".visual-context-panel");if(!e.data.detail){selectedVisual=null;if(details)details.open=false;configureVisualInspector(null);$("visual-context-menu").hidden=true;$("visual-context-menu").setAttribute("aria-expanded","false");$("visual-selection").textContent="Select an element in the preview";renderLayers();return}const detail=visualSelectionSummary(e.data.detail);if(!detail)return;selectedVisual=detail;configureVisualInspector(detail);if(details)details.open=false;$("visual-context-menu").hidden=true;$("visual-context-menu").setAttribute("aria-expanded","false");$("visual-selection").textContent="<"+detail.tag+">"+(detail.text?" · "+detail.text:"");visualAssetOptions();renderLayers();$("apply-visual-layout").disabled=false;$("visual-color").value=colorToHex(e.data.detail.color);$("visual-background").value=colorToHex(e.data.detail.backgroundColor);lastVisualBackgroundValue=$("visual-background").value;$("visual-font-size").value=parseFloat(e.data.detail.fontSize)||"";$("visual-padding").value=parseFloat(e.data.detail.padding)||"";$("visual-margin").value=parseFloat(e.data.detail.marginTop)||"";$("visual-border-radius").value=parseFloat(e.data.detail.borderRadius)||"";$("visual-text-align").value=["left","center","right","justify"].includes(e.data.detail.textAlign)?e.data.detail.textAlign:"left";$("visual-font-weight").value=["300","400","500","600","700","800","900"].includes(String(e.data.detail.fontWeight))?String(e.data.detail.fontWeight):"400";$("use-visual-margin").checked=false;$("use-visual-border-radius").checked=false;$("use-visual-text-align").checked=false;$("use-visual-font-weight").checked=false;$("use-visual-color").checked=true;$("use-visual-background").checked=!/^rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+\s*,\s*0(?:\.0+)?\s*\)$/i.test(e.data.detail.backgroundColor||"");$("use-visual-font-size").checked=true;$("use-visual-padding").checked=true;$("apply-visual-style").disabled=(project?.layerLocks||[]).includes(detail.selector)}else if(e.data.kind==="context-menu"||e.data.kind==="selection-geometry"){const details=document.querySelector(".visual-context-panel"),rect=e.data.detail?.rect,frame=$("preview-frame").getBoundingClientRect();if(details&&rect){const width=360,gap=10,roomLeft=frame.left>=width+gap+12,roomRight=window.innerWidth-frame.right>=width+gap+12,left=roomLeft?frame.left-width-gap:roomRight?frame.right+gap:Math.max(12,Math.min(window.innerWidth-width-12,frame.left+rect.left)),panelHeight=Math.min(window.innerHeight*.72,720),top=Math.max(12,Math.min(window.innerHeight-panelHeight-12,frame.top+rect.top));details.style.position="fixed";details.style.left=left+"px";details.style.top=top+"px";details.style.right="auto";if(e.data.kind==="context-menu"){details.open=true;showVisualMenuRoot();}}}else if(e.data.kind==="visual-edit")applyDirectVisualPatch(e.data.detail);else if(e.data.kind==="visual-media-adjust")applyDirectMediaPatch(e.data.detail);else if(e.data.kind==="visual-text")applyDirectTextPatch(e.data.detail);else if(e.data.kind==="visual-structure")applyDirectStructurePatch(e.data.detail);else if(e.data.kind==="styled"){toast("Visual style applied to the project source.")}else if(e.data.kind==="navigate"&&typeof e.data.detail==="string"){buildPreview(e.data.detail)}else if(e.data.kind==="error"){$("preview-frame").srcdoc="";$("preview-status").textContent="Preview stopped · runtime error detected";logLine("error",e.data.detail);const mapped=analyzeRuntimeError(e.data.detail,project?.files.filter(file=>file.kind==="text")||[]);runtimeDiagnostic={id:"runtime:"+project?.id+":"+codeRevision,path:mapped.path||currentPreviewPath,line:mapped.line||1,column:mapped.column||1,offset:0,code:mapped.code,severity:"error",message:mapped.message,runtimeStack:mapped.stack,confidence:mapped.confidence,sourceMapped:mapped.mapped,explanation:mapped.explanation,projectId:project?.id||null,revision:codeRevision};renderCodeIntelligence();switchBottom("problems")}}
 async function boot(){db=await openDB();const rows=await allProjects();project=rows.sort((a,b)=>(b.updatedAt||0)-(a.updatedAt||0))[0]||null;if(project){validateProject(project.files);render();renderCodeIntelligence();setStatus("Restored from this device")}else render();document.documentElement.dataset.studioReady="true"}
 
 $("bottom-problems").addEventListener("click",event=>{
  const open=event.target.closest("[data-code-open]");
  if(open){event.preventDefault();openFile(open.dataset.codeOpen);const editor=$("code-editor"),line=Math.max(1,Number(open.dataset.codeLine)||1),offset=editor.value.split("\n").slice(0,line-1).join("\n").length+(line>1?1:0);editor.focus();editor.setSelectionRange(offset,offset);return}
+ const atomicPreview=event.target.closest("[data-code-repair-atomic-preview]");
+ if(atomicPreview){event.preventDefault();showAtomicRepairPreview();return}
+ const atomicApply=event.target.closest("[data-code-repair-atomic-apply]");
+ if(atomicApply){event.preventDefault();applyAtomicRepair();return}
  const preview=event.target.closest("[data-code-repair-preview]");
  if(preview){event.preventDefault();showCodeRepairPreview(preview.dataset.codeRepairPreview);return}
  const apply=event.target.closest("[data-code-repair-apply]");
@@ -303,7 +369,7 @@ $("layers-refresh").addEventListener("click",renderLayers);$("open-project-libra
  showVisualMenuRoot();
 }
 function showVisualMenuRoot(){document.querySelectorAll("[data-visual-menu-panel]").forEach(panel=>panel.hidden=true);$("visual-menu-root").hidden=false}function showVisualMenuCategory(category){const panel=document.querySelector(`[data-visual-menu-panel="${category}"]`);if(!panel)return;$("visual-menu-root").hidden=true;document.querySelectorAll("[data-visual-menu-panel]").forEach(item=>item.hidden=item!==panel);panel.querySelector("input,select,button:not([data-visual-menu-back])")?.focus({preventScroll:true})}document.querySelector(".visual-context-panel").addEventListener("click",e=>{const option=e.target.closest("[data-visual-menu-category]");if(option){showVisualMenuCategory(option.dataset.visualMenuCategory);return}if(e.target.closest("[data-visual-menu-back]"))showVisualMenuRoot()});$("visual-context-menu").addEventListener("click",()=>{const details=document.querySelector(".visual-context-panel");if(!selectedVisual||!details)return;details.open=!details.open;$("visual-context-menu").setAttribute("aria-expanded",String(details.open));if(details.open)showVisualMenuRoot()});$("choose-background-image").addEventListener("click",()=>$("background-image-file").click());$("choose-background-video").addEventListener("click",()=>$("background-video-file").click());$("background-image-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"image").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("background-video-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"video").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("visual-background-asset").addEventListener("change",()=>{if($("visual-background-asset").value)$("visual-background-video-asset").value="";applyVisualBackground()});$("visual-background-video-asset").addEventListener("change",()=>{if($("visual-background-video-asset").value)$("visual-background-asset").value="";applyVisualBackground()});$("apply-visual-spacing").addEventListener("click",applyVisualStyle);$("apply-visual-layout-border").addEventListener("click",applyVisualLayout);document.addEventListener("keydown",e=>{if(e.key==="Escape"){const details=document.querySelector(".visual-context-panel");if(details?.open){details.open=false;showVisualMenuRoot();$("visual-context-menu").setAttribute("aria-expanded","false")}}});
-function renderWebsiteCandidates(candidates){
+function renderWebsiteCandidates(candidates,diversityReport=null){
  const host=$("describe-build-candidate-grid"),section=$("describe-build-candidates"),insight=$("describe-build-understanding");
  host.replaceChildren();
  const plan=candidates[0]?.spec.plan||{},spec=candidates[0]?.spec||{};
@@ -313,18 +379,21 @@ function renderWebsiteCandidates(candidates){
  const values=[spec.label,spec.theme?spec.theme+" palette":"",plan.audience?"For "+plan.audience:"",plan.style?plan.style+" visual direction":"",plan.objective?plan.objective.replace("-"," "):"",...(plan.features||[]).map(feature=>feature.title)].filter(Boolean);
  values.forEach(value=>{const tag=document.createElement("span");tag.textContent=value;tags.append(tag)});
  insight.append(insightTitle,tags);
+ if(diversityReport){const quality=document.createElement("span");quality.className="describe-build-diversity-summary";quality.textContent=diversityReport.evaluated+" layouts evaluated · "+diversityReport.selected+" distinct options selected";tags.append(quality)}
  candidates.forEach((candidate,index)=>{
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
-  const direction=document.createElement("span");direction.textContent=candidate.spec.label+" · "+(candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
+  const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
-  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","");frame.loading="lazy";
+  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
   const css=candidate.files.find(file=>file.path==="styles.css").content;
-  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script[^>]*>[\s\S]*?<\/script>/gi,"");
+  const appJs=candidate.files.find(file=>file.path==="app.js")?.content||"";
+  const safeAppJs=appJs.replace(/<\/script/gi,"<\\x3c/script");
+  frame.srcdoc=html.replace('<link rel="stylesheet" href="styles.css">',"<style>"+css+"</style>").replace(/<script src="app\.js"><\/script>/i,"<script>"+safeAppJs+"</script>");
   const foot=document.createElement("div");foot.className="generator-candidate-foot";
-  const note=document.createElement("p");note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · editable source";
+  const note=document.createElement("p");const qualityScore=diversityReport?.qualityScores?.[index]?.score;note.textContent=candidate.spec.theme+" theme · "+candidate.spec.pages.length+" pages · "+(Number.isFinite(qualityScore)?qualityScore+"/100 quality · ":"")+"editable source";
   const choose=document.createElement("button");choose.type="button";choose.className="button primary";choose.textContent="Use this design";choose.dataset.generatorCandidate=String(index);
   foot.append(note,choose);card.append(head,frame,foot);host.append(card);
  });
@@ -353,12 +422,13 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const availableVariants=Array.from({length:8},(_,variant)=>variant);
-  for(let i=availableVariants.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[availableVariants[i],availableVariants[j]]=[availableVariants[j],availableVariants[i]];}
-  const candidates=availableVariants.slice(0,4).map(variant=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
-  candidates.forEach(candidate=>validateProject(candidate.files));
+  const pool=Array.from({length:8},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
+  pool.forEach(candidate=>validateProject(candidate.files));
+  const selection=selectDiverseCandidates(pool,{limit:4,maxSimilarity:0.80});
+  if(selection.candidates.length!==4)throw new Error("The layout evaluator could not find four distinct, valid designs. Try refining your brief.");
+  const candidates=selection.candidates;
   generatedWebsiteCandidates=candidates;
-  renderWebsiteCandidates(candidates);
+  renderWebsiteCandidates(candidates,selection.report);
   button.textContent="Generate four new options";
  }catch(generationError){error.textContent=generationError.message||"Website generation failed."}
  finally{button.disabled=false;if(button.textContent==="Creating four directions…")button.textContent="Generate four options"}

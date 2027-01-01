@@ -1,7 +1,7 @@
-name: Behavior Passport workspace validation
+name: Behavior Passport workspace validation # V2 atomic repair regression gate
 on:
   push:
-    branches: [feature/behavior-passport-core-mvp, feature/behavior-passport-private-local-audit, feature/behavior-passport-studio-foundation]
+    branches: [feature/behavior-passport-core-mvp, feature/behavior-passport-private-local-audit, feature/behavior-passport-studio-foundation, feature/studio-intelligent-component-v2]
     paths:
       - "workspace.html"
       - "behavior-passport-app.js"
@@ -13,6 +13,7 @@ on:
       - "behavior-passport-github.js"
       - "behavior-passport-studio.html"
       - "behavior-passport-studio.js"
+      - "website-studio-formatters.mjs"
       - "behavior-passport-studio.css"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/behavior-passport-studio.browser.test.mjs"
@@ -23,6 +24,12 @@ on:
       - "backend/intelligent-component-repair.test.mjs"
       - "backend/intelligent-component-compiler.mjs"
       - "backend/intelligent-component-compiler.test.mjs"
+      - "backend/intelligent-component-root-cause.mjs"
+      - "backend/intelligent-component-root-cause.test.mjs"
+      - "backend/intelligent-component-runtime.mjs"
+      - "backend/intelligent-component-runtime.test.mjs backend/intelligent-component-build.test.mjs"
+      - "backend/intelligent-component-build.mjs"
+      - "backend/intelligent-component-build.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -46,6 +53,12 @@ on:
       - "backend/intelligent-component-repair.test.mjs"
       - "backend/intelligent-component-compiler.mjs"
       - "backend/intelligent-component-compiler.test.mjs"
+      - "backend/intelligent-component-root-cause.mjs"
+      - "backend/intelligent-component-root-cause.test.mjs"
+      - "backend/intelligent-component-runtime.mjs"
+      - "backend/intelligent-component-runtime.test.mjs"
+      - "backend/intelligent-component-build.mjs"
+      - "backend/intelligent-component-build.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -59,11 +72,13 @@ jobs:
       - name: Check browser JavaScript syntax
         run: node --check behavior-passport-app.js
       - name: Check Studio JavaScript syntax
-        run: node --check behavior-passport-studio.js
+        run: |
+          node --check behavior-passport-studio.js
+          node --check website-studio-formatters.mjs
       - name: Install TypeScript compiler for local diagnostics tests
         run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs backend/intelligent-component-root-cause.test.mjs backend/intelligent-component-runtime.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1 typescript@5.7.3
       - name: Install Chromium

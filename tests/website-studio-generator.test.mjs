@@ -435,3 +435,33 @@ test("generated websites include local premium motion, accessible reduced-motion
     assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/, "Generated visual runtime must not depend on remote image services");
   }
 });
+
+
+test("each Describe & Build candidate receives its own original SVG artwork composition", () => {
+  const brief = "Create a premium travel discovery website for curated adventure trips.";
+  const candidates = Array.from({ length: 8 }, (_, variant) =>
+    createWebsiteProject(brief, { seed: "artwork-diversity", variant })
+  );
+  const scripts = candidates.map(candidate => candidate.files.find(file => file.path === "app.js").content);
+  const markers = scripts.map(script => script.match(/const artVariant=(\d+);/)?.[1]);
+  assert.deepEqual(markers, ["0","1","2","3","4","5","6","7"]);
+  assert.equal(new Set(scripts).size, 8, "Each candidate must carry a distinct generated artwork selection");
+  for (const script of scripts) {
+    assert.match(script, /data-artwork-variation/);
+    assert.ok(script.includes('createElementNS("http:"+"//www.w3.org/2000/svg","g")'));
+    assert.match(script, /artworkOverlay\.innerHTML=artworkVariants\[artVariant%artworkVariants\.length\]/);
+  }
+});
+
+test("the four premium candidate architectures create visibly different semantic compositions",()=>{
+  const brief="Create a premium travel discovery website for curated journeys, destinations, itineraries and guest stories.";
+  const variants=[0,2,5,7];
+  const candidates=variants.map(variant=>createWebsiteProject(brief,{seed:"premium-four-way-proof",variant}));
+  assert.deepEqual(candidates.map(item=>item.spec.architecture),["editorial","bento","magazine","stacked"]);
+  const homes=candidates.map(item=>item.files.find(file=>file.path==="index.html").content);
+  const orders=homes.map(html=>html.match(/data-blueprint-order="([^"]+)"/)?.[1]);
+  assert.equal(new Set(orders).size,4,"The four chosen directions must use four different semantic section orders");
+  const styles=homes.map(html=>html.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1]||"");
+  assert.equal(new Set(styles).size,4,"The four directions must have distinct responsive composition rules");
+  for(const html of homes) assert.match(html,/data-blueprint-layout="(editorial|bento|magazine|stacked)"/);
+});

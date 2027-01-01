@@ -121,6 +121,8 @@ jobs:
           node --check astra-cloud-auth.js
           node --check astra-cloud-store.js
           node --check astra-config.js
+      - name: Install compiler test dependency
+        run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Test document retrieval
         run: node --test backend/*.test.mjs backend/isolated-runner/*.test.mjs
       - name: Check patch whitespace

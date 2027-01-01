@@ -1,8 +1,8 @@
 const EXTENSIONS = new Map([
-  ["html","HTML"],["htm","HTML"],["css","CSS"],["scss","SCSS"],["less","LESS"],
+  ["html","HTML"],["htm","HTML"],["xml","XML"],["svg","SVG"],["vue","Vue"],["component.html","HTML"],["astro","Astro"],["svelte","Svelte"],["css","CSS"],["scss","SCSS"],["less","LESS"],
   ["js","JavaScript"],["mjs","JavaScript"],["cjs","JavaScript"],["jsx","JSX"],
   ["ts","TypeScript"],["tsx","TSX"],["json","JSON"],["md","Markdown"],
-  ["mdx","MDX"],["xml","XML"],["svg","SVG"],["yaml","YAML"],["yml","YAML"],
+  ["mdx","MDX"],["yaml","YAML"],["yml","YAML"],["toml","TOML"],["sql","SQL"],["graphql","GraphQL"],["gql","GraphQL"],["sh","Shell"],["bash","Shell"],
   ["toml","TOML"],["py","Python"],["sh","Shell"],["sql","SQL"],["txt","Plain text"]
 ]);
 

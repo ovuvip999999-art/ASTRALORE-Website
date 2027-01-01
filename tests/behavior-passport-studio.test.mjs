@@ -1,5 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
+import { formatterLanguageSupport, formatDocumentAsync } from "../website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
@@ -35,6 +36,14 @@ test("Editor identifies common web languages and reports cursor coordinates",()=
   assert.equal(languageForPath("src/App.tsx"),"TSX");
   assert.equal(languageForPath("styles.css"),"CSS");
   assert.equal(languageForPath("README"),"Plain text");
+  assert.equal(languageForPath("src/Page.vue"),"Vue");
+  assert.equal(languageForPath("src/Page.astro"),"Astro");
+  assert.equal(languageForPath("src/App.svelte"),"Svelte");
+  assert.equal(languageForPath("schema.graphql"),"GraphQL");
+  assert.equal(languageForPath("config.yaml"),"YAML");
+  assert.equal(languageForPath("config.toml"),"TOML");
+  assert.equal(languageForPath("query.sql"),"SQL");
+  assert.equal(languageForPath("scripts/build.sh"),"Shell");
   assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
 });
 test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
@@ -87,7 +96,7 @@ test("Editor syntax surface and gutter remain in the single local workspace",()=
   for(const token of ["syncCodeSurface","syncEditorScroll","highlightCode","lineNumbers","matchingPair","persist().then"])assert.ok(js.includes(token));
   assert.match(css,/\.tok-keyword/);
   assert.match(css,/\.code-line-gutter/);
-  assert.doesNotMatch(html,/monaco-editor|codemirror|cdn\\./i);
+  assert.doesNotMatch(html,/monaco-editor|codemirror|cdn\./i);
 });
 
 test("Offline autocomplete offers contextual HTML, CSS and JavaScript completions",()=>{
@@ -165,3 +174,52 @@ test("Visual editor uses nested category menus rather than one long settings lis
 
 test("Background media adjustment controls are removed while direct canvas editing remains",()=>{for(const id of ["visual-bg-x","visual-bg-y","visual-bg-scale","apply-visual-image-adjust"])assert.equal(html.includes('id="'+id+'"'),false);assert.match(js,/function applyDirectMediaPatch/);assert.ok(js.includes('visual-media-adjust'));assert.ok(visualMonitorScript.includes("pointerdown"));assert.ok(visualMonitorScript.includes("keydown"));assert.ok(visualMonitorScript.includes("if(node===el)"),"Background video adjustment must only activate when the container itself is targeted");assert.ok(visualMonitorScript.includes("e.ctrlKey||e.metaKey"),"Browser zoom gestures must not be intercepted as media scaling");assert.ok(js.includes("function checkpointProjectHistory"));assert.match(js,/checkpointProjectHistory\(\);project\.files\.push/);});
 test("Video file picker accepts common extensions and MIME-less Windows file selections",()=>{assert.match(html,/accept="video\/\*,\.mp4,\.m4v,\.webm,\.ogv,\.ogg"/);assert.match(js,/detectedMime=file\.type\|\|/);assert.match(js,/mp4:"video\/mp4"/);assert.match(js,/mime:detectedMime/);});
+
+test("Expanded formatter supports modern web, data, documentation and configuration languages",()=>{
+  for(const language of ["JavaScript","JSX","TypeScript","TSX","CSS","SCSS","LESS","HTML","XML","SVG","Vue","Angular","Markdown","MDX","YAML","GraphQL","Astro","Svelte","TOML","Shell","SQL"]) {
+    assert.ok(formatterLanguageSupport().includes(language), language+" should have a formatter");
+  }
+  assert.ok(formatterLanguageSupport().includes("SQL"));
+});
+test("Expanded formatter rejects invalid JSON without mutating the original source",async()=>{
+  const source='{"broken":}';
+  const result=await formatDocumentAsync(source,"JSON");
+  assert.equal(result.formatted,source);
+  assert.equal(result.changed,false);
+  assert.ok(result.error);
+});
+test("Expanded formatter safely reports unsupported languages instead of guessing",async()=>{
+  const source="print('hello')";
+  const result=await formatDocumentAsync(source,"Python");
+  assert.equal(result.unsupported,true);
+  assert.equal(result.formatted,source);
+});
+test("Format command awaits formatter and protects edits made during formatter loading",()=>{
+  assert.match(js,/async function formatActiveDocument/);
+  assert.match(js,/await formatDocumentAsync\(source,language\)/);
+  assert.match(js,/Formatting cancelled because the document changed while the formatter was loading/);
+  assert.match(js,/No safe formatter is available for this file type yet/);
+});
+
+test("Global toast notifications render above every editor and overlay layer",()=>{
+  assert.ok(css.includes("#toast.toast{position:fixed;z-index:20000;"));
+  assert.ok(css.includes("#toast.toast.show{z-index:20000;opacity:1;visibility:visible;}"));
+  assert.ok(css.includes("max-width:min(560px,calc(100vw - 32px))"));
+});
+
+test("Describe & Build evaluates eight architectures and selects four diverse, quality-scored options",()=>{
+  assert.ok(js.includes('import { selectDiverseCandidates } from "./website-studio-diversity.mjs";'));
+  for(const label of ["Editorial · type-led","Asymmetric · offset","Bento · modular grid","Sidebar · split rail","Immersive · full-bleed","Magazine · layered","Dashboard · modular","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
+  assert.match(js,/Array\.from\(\{length:8\},\(_,variant\)=>createWebsiteProject/);
+  assert.match(js,/selectDiverseCandidates\(pool,\{limit:4,maxSimilarity:0\.80\}\)/);
+  assert.match(js,/const candidates=selection\.candidates/);
+  assert.match(js,/diversityReport\.evaluated\+" layouts evaluated/);
+});
+
+test("Describe & Build option previews execute only the generated local visual runtime in an isolated sandbox",()=>{
+  assert.match(js,/frame\.setAttribute\("sandbox","allow-scripts"\)/);
+  assert.match(js,/const appJs=candidate\.files\.find\(file=>file\.path==="app\.js"\)/);
+  assert.match(js,/const safeAppJs=appJs\.replace/);
+  assert.ok(js.includes('safeAppJs+"</script>"'));
+  assert.doesNotMatch(js,/sandbox","allow-scripts allow-same-origin/);
+});
