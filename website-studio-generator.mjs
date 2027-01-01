@@ -267,7 +267,7 @@ function renderNicheHome(spec) {
     const listing='<section class="estate-listings"><div class="estate-heading"><p class="eyebrow">A FEW PLACES TO BEGIN</p><h2>Spaces with a story to tell.</h2></div><div class="estate-property-grid">'+properties+'</div></section>';
     const guidance='<section class="estate-guidance"><div><p class="eyebrow">LOCAL KNOWLEDGE, CLEAR GUIDANCE</p><h2>A considered move, from first look to keys.</h2></div><ol><li>01 / Understand your brief</li><li>02 / Explore the right places</li><li>03 / Make your next move</li></ol></section>';
     const variants=[heroEstate+search+listing+guidance,search+'<section class="estate-editorial"><p class="eyebrow">THE RIGHT PLACE CHANGES EVERYTHING</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+listing+guidance,listing+heroEstate+guidance+search,guidance+heroEstate+listing+search];
-    return '<div class="niche-home estate-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-real-estate estate-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "beauty") {
     const services=cards.map((card,index)=>'<a class="beauty-service" href="'+contact+'"><span>0'+(index+1)+'</span><b>'+escapeHtml(card[1])+'</b><small>'+escapeHtml(card[2])+'</small><i>↗</i></a>').join("");
@@ -275,7 +275,7 @@ function renderNicheHome(spec) {
     const menu='<section class="beauty-menu"><div><p class="eyebrow">THE SERVICE EDIT</p><h2>Choose your kind of care.</h2><p>Thoughtful treatments and services, with the details made clear.</p></div><div class="beauty-service-list">'+services+'</div></section>';
     const ritual='<section class="beauty-ritual"><span>THE EXPERIENCE</span><h2>Arrive as you are. Leave feeling renewed.</h2><p>Personal attention, a considered approach and space to make the visit your own.</p></section>';
     const variants=[heroBeauty+menu+ritual,'<section class="beauty-editorial"><p class="eyebrow">A LITTLE SPACE, JUST FOR YOU</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+ritual+menu,menu+heroBeauty+ritual,ritual+heroBeauty+menu];
-    return '<div class="niche-home beauty-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-beauty beauty-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "events") {
     const eventCards=cards.map((card,index)=>'<article class="event-card"><span>EXPERIENCE / 0'+(index+1)+'</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p><a href="'+contact+'">Discover details ↗</a></article>').join("");
@@ -283,7 +283,7 @@ function renderNicheHome(spec) {
     const calendar='<section class="event-calendar"><div><p class="eyebrow">WHAT&#39;S COMING TOGETHER</p><h2>Experiences worth looking forward to.</h2></div><div class="event-card-grid">'+eventCards+'</div></section>';
     const process='<section class="event-process"><span>FROM FIRST IDEA TO THE BIG DAY</span><ol><li><b>01</b> Imagine the occasion</li><li><b>02</b> Shape the details</li><li><b>03</b> Bring everyone together</li></ol></section>';
     const variants=[heroEvent+calendar+process,calendar+'<section class="event-editorial"><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+process,process+heroEvent+calendar,heroEvent+process+calendar];
-    return '<div class="niche-home event-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-events event-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "pets") {
     const care=cards.map((card,index)=>'<article><span>CARE / 0'+(index+1)+'</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p></article>').join("");
@@ -291,7 +291,7 @@ function renderNicheHome(spec) {
     const services='<section class="pet-care"><div><p class="eyebrow">CARE THAT MEETS THEM WHERE THEY ARE</p><h2>Support for every stage.</h2></div><div class="pet-care-grid">'+care+'</div></section>';
     const steps='<section class="pet-visit"><span>YOUR VISIT, MADE SIMPLE</span><ol><li>01 / Tell us what you need</li><li>02 / Meet the care team</li><li>03 / Find the right next step</li></ol><a href="'+contact+'">Plan a visit ↗</a></section>';
     const variants=[heroPet+services+steps,'<section class="pet-editorial"><p class="eyebrow">GOOD CARE STARTS WITH LISTENING</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+steps+services,services+heroPet+steps,steps+heroPet+services];
-    return '<div class="niche-home pet-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-pets pet-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "automotive") {
     const services=cards.map((card,index)=>'<article><span>0'+(index+1)+' / SERVICE</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p><a href="'+contact+'">Learn more ↗</a></article>').join("");
@@ -299,7 +299,7 @@ function renderNicheHome(spec) {
     const serviceSection='<section class="auto-services"><div><p class="eyebrow">WHAT WE CAN HELP WITH</p><h2>Good service starts with clarity.</h2></div><div class="auto-service-grid">'+services+'</div></section>';
     const journey='<section class="auto-journey"><span>THE ROAD AHEAD</span><ol><li>01 / Tell us what you need</li><li>02 / Get clear recommendations</li><li>03 / Move forward with confidence</li></ol></section>';
     const variants=[heroAuto+serviceSection+journey,'<section class="auto-editorial"><p class="eyebrow">READY FOR WHAT&#39;S NEXT?</p><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+journey+serviceSection,serviceSection+heroAuto+journey,journey+heroAuto+serviceSection];
-    return '<div class="niche-home auto-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-automotive auto-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   if (niche.id === "nonprofit") {
     const programs=cards.map((card,index)=>'<article><span>PROGRAMME / 0'+(index+1)+'</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p></article>').join("");
@@ -308,7 +308,7 @@ function renderNicheHome(spec) {
     const programSection='<section class="cause-programs"><div><p class="eyebrow">THE WORK IN ACTION</p><h2>Every contribution has a place.</h2></div><div class="cause-program-grid">'+programs+'</div></section>';
     const ways='<section class="cause-ways"><p class="eyebrow">BE PART OF THE CHANGE</p><h2>There is more than one way to make a difference.</h2><a class="button" href="'+contact+'">Find your way to help ↗</a></section>';
     const variants=[heroCause+impact+programSection+ways,impact+'<section class="cause-editorial"><h1>'+escapeHtml(niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section>'+programSection+ways,programSection+heroCause+impact+ways,ways+heroCause+programSection+impact];
-    return '<div class="niche-home cause-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
+    return '<div class="niche-home niche-nonprofit cause-home">'+variants[spec.variant]+difference+next+'<nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
   }
   const educationCourseItems = plan.offerings.length ? plan.offerings.map(item=>[item,"A guided course with clear lessons and practical checkpoints."]) : niche.cards.map(card=>[card[1],card[2]]);
   const educationCourses = educationCourseItems.map((item,index)=>'<article class="education-course"><span>COURSE 0'+(index+1)+'</span><h3>'+escapeHtml(titleCase(item[0]))+'</h3><p>'+escapeHtml(item[1])+'</p><a href="'+(spec.pages.includes("courses")?"courses.html":contact)+'">Explore course ↗</a></article>').join("");
