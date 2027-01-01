@@ -1,6 +1,7 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
+import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
 const html=await readFile(new URL("../behavior-passport-studio.html",import.meta.url),"utf8"),js=await readFile(new URL("../behavior-passport-studio.js",import.meta.url),"utf8"),css=await readFile(new URL("../behavior-passport-studio.css",import.meta.url),"utf8");
 test("Studio mounts a separate local-first workspace without replacing legacy Behavior Passport",()=>{for(const id of ["new-blank","new-starter","folder-import","add-page","add-folder","project-name","file-tree","code-editor","preview-frame","page-select","export-project","bottom-problems","bottom-console"])assert.match(html,new RegExp('id="'+id+'"'));assert.match(html,/sandbox="allow-scripts"/);assert.match(html,/No account · No API key/);assert.match(js,/indexedDB\.open\(DB,1\)/);for(const token of ["function createProject","function addFile","function addPage","function addFolder","function renameFile","function deleteFile","function buildPreview","function zipProject","function importFiles"])assert.ok(js.includes(token));assert.doesNotMatch(js,/\beval\s*\(/);assert.doesNotMatch(js,/\bnew\s+Function\s*\(/)});
@@ -50,6 +51,9 @@ test("Professional editor controls and keyboard workflows are mounted in the uni
 
 test("Visual inspector accepts only constrained source selectors and safe style values",()=>{
   assert.equal(isSafeVisualSelector("body > main:nth-of-type(1) > h1:nth-of-type(1)"),true);
+  assert.equal(isSafeVisualSelector("#hero"),true);
+  assert.equal(isSafeVisualSelector("body > main.hero > button.primary"),true);
+  assert.equal(isSafeVisualSelector("body > main.hero > button:not(.primary)"),false);
   assert.equal(isSafeVisualSelector("body > *"),false);
   assert.equal(isSafeVisualSelector("body > img:nth-of-type(1) > script"),false);
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"red",fontSize:24,padding:300}),{color:"#ffffff",fontSize:"24px"});
@@ -57,14 +61,15 @@ test("Visual inspector accepts only constrained source selectors and safe style 
   assert.deepEqual(normalizeVisualStyles({margin:200,borderRadius:120,textAlign:"inherit",fontWeight:100}),{});
   assert.deepEqual(normalizeVisualStyles({fontSize:"",padding:""}),{});
   assert.deepEqual(normalizeVisualStyles({color:"#ffffff",backgroundColor:"#000000",fontSize:20,padding:10,useBackground:false,usePadding:false}),{color:"#ffffff",fontSize:"20px"});
-  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world "}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world"});
+  assert.deepEqual(visualSelectionSummary({selector:"body > p:nth-of-type(1)",tag:"P",text:"  Hello   world ",identity:{id:"cta",className:"primary",alt:"",name:"",type:"button",href:"/go"}}),{selector:"body > p:nth-of-type(1)",tag:"p",text:"Hello world",identity:{id:"cta",className:"primary",alt:"",name:"",type:"button",href:"/go"}});
   assert.equal(visualSelectionSummary({selector:"body > *",tag:"script"}),null);
 });
 test("Visual inspector is integrated into the existing preview and saves styles to source",()=>{
-  for(const id of ["visual-selection","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
-  for(const token of ["visualSelectionSummary","normalizeVisualStyles","function applyVisualStyle","selectedVisual=null","send('select'","marginTop:getComputedStyle(el).marginTop","e.data.kind!=='style'"])assert.ok(js.includes(token));
+  for(const id of ["visual-selection","visual-context-menu","visual-width","visual-height","visual-display","visual-gap","visual-align","visual-justify","visual-border-width","visual-border-style","visual-border-color","visual-object-fit","visual-image-asset","visual-background-asset","apply-visual-layout","visual-color","visual-background","visual-font-size","visual-padding","visual-margin","visual-border-radius","visual-text-align","visual-font-weight","use-visual-color","use-visual-background","use-visual-font-size","use-visual-padding","use-visual-margin","use-visual-border-radius","use-visual-text-align","use-visual-font-weight","apply-visual-style"])assert.ok(html.includes('id="'+id+'"'));
+  for(const token of ["visualSelectionSummary","normalizeVisualStyles","visual-context-menu","aria-expanded","function applyVisualStyle","selectedVisual=null","function applyDirectVisualPatch","function applyDirectTextPatch","function applyVisualLayout","function insertVisualElement","visualAssetOptions","visual-background-asset","querySelectorAll(\"[style]\")","visualMonitorScript","function resolveVisualSourceTarget","selected element to the source"])assert.ok(js.includes(token));for(const token of ["send(\"select\"","marginTop:getComputedStyle(el).marginTop","e.data.kind===\"style\"","pointerdown","visual-edit","visual-text"])assert.ok(visualMonitorScript.includes(token));
 });
 
+test("Background media controls import local image and video files and write selected-element source",()=>{for(const id of ["visual-background-video-asset","choose-background-image","choose-background-video","background-image-file","background-video-file"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function applyVisualBackground","function importVisualBackground","data-studio-background-video","assets/backgrounds/","video/mp4","image/png","Project would exceed the 100 MB asset limit"])assert.ok(js.includes(token));assert.match(js,/layer\.autoplay=true/);assert.match(js,/layer\.loop=true/);assert.match(js,/layer\.muted=true/);assert.match(js,/layer\.playsInline=true/);});
 test("Editor syntax highlighting safely escapes source and highlights common tokens offline",()=>{
   const highlighted=highlightCode('<h1 class="hero">Hello</h1>',"HTML");
   assert.match(highlighted,/tok-tag/);
@@ -132,3 +137,31 @@ test("Layer locks remain attached to their elements after reordering",()=>{asser
 
 
 test("Layer drag-and-drop supports safe nesting with cycle and container guards",()=>{assert.match(js,/function canContainLayer/);assert.match(js,/source\.contains\(target\)/);assert.match(js,/target\.appendChild\(source\)/);assert.match(js,/placement===\"inside\"/);assert.match(js,/Drop inside a container layer/);assert.match(js,/placement=ratio<\.25\?\"before\":ratio>\.75\?\"after\":\"inside\"/);assert.match(css,/\.layer-row\.drop-inside/);assert.match(css,/prefers-reduced-motion/)});
+
+
+test("Direct canvas editing supports eight resize handles, keyboard nudging and safe structure actions",()=>{
+  assert.ok(visualMonitorScript.includes('for(const pos of ["n","ne","e","se","s","sw","w","nw"])'));
+  assert.ok(visualMonitorScript.includes('e.key==="ArrowLeft"'));
+  assert.ok(visualMonitorScript.includes('e.key==="Delete"'));
+  assert.ok(visualMonitorScript.includes('send("visual-structure"'));
+  assert.match(js,/function applyDirectStructurePatch/);
+  assert.match(js,/detail.action==="delete"/);
+  assert.match(js,/target.after\(clone\)/);
+  assert.match(js,/key==="translate"/);
+});
+
+
+test("Visual editing options are consolidated inside the selected-element three-dot menu",()=>{
+  assert.ok(html.includes('id="visual-context-menu"'));
+  assert.ok(html.includes('class="advanced-visual-controls visual-context-panel"'));
+  assert.doesNotMatch(html,/<summary>Advanced style controls<\/summary>/);
+  assert.match(js,/visual-context-panel/);
+  assert.match(js,/e\.key===\"Escape\"/);
+  assert.match(css,/\.visual-context-panel\[open\]/);
+  assert.match(css,/\.visual-inspector\{position:relative\}/);
+});
+
+test("Visual editor uses nested category menus rather than one long settings list",()=>{for(const category of ["text","background","spacing","layout","border-image","add"])assert.ok(html.includes('data-visual-menu-category="'+category+'"'));assert.match(js,/function showVisualMenuCategory/);assert.match(js,/function showVisualMenuRoot/);assert.match(js,/data-visual-menu-back/);assert.match(css,/\.visual-menu-option/);assert.match(css,/\.visual-menu-subpanel\[hidden\]/)});
+
+test("Background media adjustment controls are removed while direct canvas editing remains",()=>{for(const id of ["visual-bg-x","visual-bg-y","visual-bg-scale","apply-visual-image-adjust"])assert.equal(html.includes('id="'+id+'"'),false);assert.match(js,/function applyDirectMediaPatch/);assert.ok(js.includes('visual-media-adjust'));assert.ok(visualMonitorScript.includes("pointerdown"));assert.ok(visualMonitorScript.includes("keydown"));assert.ok(visualMonitorScript.includes("if(node===el)"),"Background video adjustment must only activate when the container itself is targeted");assert.ok(visualMonitorScript.includes("e.ctrlKey||e.metaKey"),"Browser zoom gestures must not be intercepted as media scaling");assert.ok(js.includes("function checkpointProjectHistory"));assert.match(js,/checkpointProjectHistory\(\);project\.files\.push/);});
+test("Video file picker accepts common extensions and MIME-less Windows file selections",()=>{assert.match(html,/accept="video\/\*,\.mp4,\.m4v,\.webm,\.ogv,\.ogg"/);assert.match(js,/detectedMime=file\.type\|\|/);assert.match(js,/mp4:"video\/mp4"/);assert.match(js,/mime:detectedMime/);});

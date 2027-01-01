@@ -1,5 +1,5 @@
 const COLOR = /^#[0-9a-f]{6}$/i;
-const SELECTOR = /^body(?:\s*>\s*[a-z][a-z0-9-]*:nth-of-type\([1-9]\d*\))*$/i;
+const SELECTOR = /^(?:body|#[A-Za-z_][A-Za-z0-9_-]*)(?:\s*>\s*(?:[a-z][a-z0-9-]*(?:\.[A-Za-z_][A-Za-z0-9_-]*)+(?::nth-of-type\([1-9]\d*\))?|[a-z][a-z0-9-]*:nth-of-type\([1-9]\d*\)|#[A-Za-z_][A-Za-z0-9_-]*))*$/i;
 
 export function isSafeVisualSelector(value) {
   return typeof value === "string" && value.length <= 500 && SELECTOR.test(value);
@@ -27,5 +27,11 @@ export function visualSelectionSummary(input = {}) {
   const tag = String(input.tag || "").toLowerCase();
   if (!/^[a-z][a-z0-9-]{0,30}$/.test(tag)) return null;
   const text = String(input.text || "").replace(/\s+/g, " ").trim().slice(0, 100);
-  return { selector: input.selector, tag, text };
+  const raw = input.identity && typeof input.identity === "object" ? input.identity : {};
+  const identity = {};
+  for (const key of ["id", "className", "alt", "name", "type", "href"]) {
+    const value = raw[key];
+    if (typeof value === "string" && value.length <= 300) identity[key] = value;
+  }
+  return { selector: input.selector, tag, text, identity };
 }
