@@ -465,3 +465,45 @@ test("the four premium candidate architectures create visibly different semantic
   assert.equal(new Set(styles).size,4,"The four directions must have distinct responsive composition rules");
   for(const html of homes) assert.match(html,/data-blueprint-layout="(editorial|bento|magazine|stacked)"/);
 });
+
+test("all eight premium compositions are strongly differentiated across every generation category", () => {
+  const prompts = [
+    "Create a premium restaurant website with a seasonal menu and reservations.",
+    "Create a premium photographer portfolio with selected projects and a contact page.",
+    "Create a premium online store for handcrafted home products and collections.",
+    "Create a premium SaaS platform website with product features, analytics and pricing.",
+    "Create a premium editorial magazine with stories and articles.",
+    "Create a premium creative agency website with services and case studies.",
+    "Create a premium fitness studio website with coaching, classes and member stories.",
+    "Create a premium travel discovery website with destinations, itineraries and booking."
+  ];
+  const expected = ["editorial","asymmetric","bento","sidebar","immersive","magazine","dashboard","stacked"];
+  for (const prompt of prompts) {
+    const outputs = expected.map((architecture, variant) => {
+      const project = createWebsiteProject(prompt, { seed: "premium-composition-contract", variant });
+      const html = project.files.find(file => file.path === "index.html").content;
+      const style = html.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "";
+      assert.match(html, new RegExp('data-premium-composition="' + architecture + '"'), prompt + " / " + architecture);
+      assert.ok(style.includes("/* premium-composition:" + architecture + " */"), prompt + " / " + architecture);
+      assert.ok(style.includes("data-blueprint-role"), "Composition must target semantic regions, not just colors");
+      assert.match(style, /@media\\(max-width:760px\\)/, "Every composition needs mobile adaptation");
+      return style;
+    });
+    assert.equal(new Set(outputs).size, 8, "All eight compositions must have distinct structural CSS for: " + prompt);
+  }
+});
+
+test("premium composition recipes preserve the original generator's premium visual and interaction systems", () => {
+  const project = createWebsiteProject("Create a premium travel discovery website with curated journeys, destination stories and booking enquiries.", { variant: 4 });
+  const html = project.files.find(file => file.path === "index.html").content;
+  const css = project.files.find(file => file.path === "styles.css").content;
+  const app = project.files.find(file => file.path === "app.js").content;
+  assert.match(html, /class="site-header"/);
+  assert.match(html, /class="site-footer"/);
+  assert.match(html, /<script src="app\\.js"><\\/script>/);
+  assert.match(css, /premium-motion-ready/);
+  assert.match(css, /prefers-reduced-motion:reduce/);
+  assert.match(app, /IntersectionObserver/);
+  assert.match(app, /generated-visual/);
+  assert.match(app, /menu-toggle/);
+});
