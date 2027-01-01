@@ -78,22 +78,34 @@ const FEATURE_RULES = [
   { id: "testimonials", terms: ["testimonials", "reviews", "client stories"], title: "Real experiences", description: "Create a place for verified customer feedback and stories." },
   { id: "faq", terms: ["faq", "frequently asked questions"], title: "Helpful answers", description: "Bring common questions and practical details together." }
 ];
+function splitBriefItems(value) {
+  return String(value || "").split(/,|\s+and\s+|\s*&\s*/i).map(item => item.trim().replace(/[.?!]+$/, "").trim()).filter(item => item.length >= 2 && item.length <= 64).slice(0, 6);
+}
+function extractBriefList(description, patterns) {
+  for (const pattern of patterns) { const match = description.match(pattern); if (match?.[1]) { const items = splitBriefItems(match[1]); if (items.length) return items; } }
+  return [];
+}
+function extractBrandVoice(description) {
+  const match = description.match(/\b(?:brand\s+)?(?:voice|tone)\s*(?:should be|:|is|of)?\s*([a-z][a-z ,&-]{2,70}?)(?=[.;!?\n]|\s+(?:with|and the website|for the website)\b|$)/i);
+  return match ? match[1].trim().replace(/\s+/g, " ") : "";
+}
+
 function analyzeBrief(description, category) {
   const text = description.toLowerCase();
   const niche = NICHE_RULES.find(rule => includesAny(text, rule.terms)) || null;
   const audienceMatch = description.match(/\b(?:for|serving|helping|built for|designed for)\s+(?:the\s+)?(small businesses|startups|founders|students|parents|families|creators|freelancers|busy professionals|professionals|local businesses|young learners|business owners|homeowners|travellers|travelers|pet owners|teams|restaurants|artists|photographers|brides|couples)\b/i);
   const audience = audienceMatch ? audienceMatch[1].toLowerCase() : "";
   const features = FEATURE_RULES.filter(rule => includesAny(text, rule.terms));
-  const style = includesAny(text, ["luxury","premium","elegant","refined"]) ? "luxury"
-    : includesAny(text, ["playful","fun","friendly","colourful","colorful"]) ? "playful"
-    : includesAny(text, ["minimal","minimalist","simple","clean","airy"]) ? "minimal"
-    : includesAny(text, ["bold","editorial","expressive","experimental"]) ? "editorial" : "balanced";
-  const objective = includesAny(text, ["sell","sales","buy","shop","purchase","products"]) ? "conversion"
-    : includesAny(text, ["book","booking","appointment","reservation","enquiry","inquiry","contact"]) ? "lead-generation"
-    : includesAny(text, ["teach","learn","course","education","guide"]) ? "learning" : "discovery";
+  const offeringsKind = /\b(?:products?|items?|goods|collection)\s*(?:include|such as|:)|\b(?:selling|sell|featuring)\s+/i.test(description) || ["restaurant","ecommerce"].includes(category) ? "products" : "services";
+  const offerings = extractBriefList(description, [/\b(?:services?|products?|offerings?|menu items?)\s*(?:include|such as|:|are)\s+([^.;!?\n]+)/i,/\b(?:offering|offers|providing|provides|selling|sells|speciali[sz]ing in|featuring)\s+([^.;!?\n]+)/i]);
+  const differentiators = extractBriefList(description, [/\b(?:known for|stands out for|unique because|our difference is|differentiators? include)\s+([^.;!?\n]+)/i]);
+  const requestedSections = extractBriefList(description, [/\b(?:sections?|include sections?|pages?)\s*:\s*([^.;!?\n]+)/i]);
+  const voice = extractBrandVoice(description);
+  const style = includesAny(text, ["luxury","premium","elegant","refined"]) ? "luxury" : includesAny(text, ["playful","fun","friendly","colourful","colorful"]) ? "playful" : includesAny(text, ["minimal","minimalist","simple","clean","airy"]) ? "minimal" : includesAny(text, ["bold","editorial","expressive","experimental"]) ? "editorial" : "balanced";
+  const objective = includesAny(text, ["sell","sales","buy","shop","purchase","products"]) ? "conversion" : includesAny(text, ["book","booking","appointment","reservation","enquiry","inquiry","contact"]) ? "lead-generation" : includesAny(text, ["teach","learn","course","education","guide"]) ? "learning" : "discovery";
   const cta = objective === "conversion" ? "Explore the collection" : objective === "lead-generation" ? "Start a conversation" : objective === "learning" ? "Explore learning" : "Discover more";
   const nichePlan = niche ? { id:niche.id,label:niche.label,title:niche.title,description:niche.description + (audience ? " Designed for " + audience + "." : ""),cards:niche.cards } : null;
-  return { niche:nichePlan, audience, features:features.map(({id,title,description})=>({id,title,description})), style, objective, cta };
+  return { niche:nichePlan, audience, features:features.map(({id,title,description})=>({id,title,description})), offerings, offeringsKind, differentiators, requestedSections, voice, style, objective, cta };
 }
 
 function inferCategory(text) {
@@ -212,6 +224,7 @@ function getCards(category, page, plan) {
     shipping: [["01","Delivery","Understand delivery options and timing."],["02","Returns","Review the process for returns and exchanges."],["03","Need help?","Find the right support contact for an order."]],
     faq: [["01","Getting started","Find answers about the first steps."],["02","Services & options","Understand what is available."],["03","More help","Know how to reach the team when you need it."]]
   };
+  if ((page === "services" || page === "products" || page === "menu") && plan?.offerings?.length) return plan.offerings.map((item,index)=>[String(index+1).padStart(2,"0"),titleCase(item),"Explore "+item+" with "+(plan.audience?"an approach designed for "+plan.audience:"thoughtful details and clear next steps")+"."]);
   if (pageCards[page]) return pageCards[page];
   if (plan?.features?.length) return plan.features.slice(0, 3).map((feature, index) => [String(index + 1).padStart(2, "0"), feature.title, feature.description]);
   if (plan?.niche?.cards && page !== "contact") return plan.niche.cards;
@@ -225,10 +238,13 @@ function renderCards(category, page, plan) {
 
 function renderNicheHome(spec) {
   const plan = spec.plan;
-  const cards = plan.features.length ? plan.features.slice(0, 3).map((feature, index) => [String(index + 1).padStart(2, "0"), feature.title, feature.description]) : plan.niche.cards;
+  const cards = plan.offerings?.length ? plan.offerings.map((item,index)=>[String(index+1).padStart(2,"0"),titleCase(item),"A considered "+(plan.offeringsKind==="products"?"part of the "+spec.name+" collection.":"offering from "+spec.name+", shaped around what you need.")]) : plan.features.length ? plan.features.slice(0,3).map((feature,index)=>[String(index+1).padStart(2,"0"),feature.title,feature.description]) : plan.niche.cards;
   const contact = spec.pages.includes("contact") ? "contact.html" : "about.html";
-  const links = spec.pages.filter(page => page !== "index").slice(0, 4).map(page => '<a href="' + page + '.html">' + escapeHtml(titleCase(page)) + ' ↗</a>').join("");
-  return '<div class="niche-home niche-' + escapeHtml(plan.niche.id) + '"><section class="niche-hero"><div class="niche-hero-copy"><p class="eyebrow">' + escapeHtml(plan.niche.label.toUpperCase()) + ' / ' + escapeHtml(spec.name.toUpperCase()) + '</p><h1>' + escapeHtml(plan.niche.title) + '</h1><p>' + escapeHtml(plan.niche.description) + '</p><div class="niche-actions"><a class="button" href="' + contact + '">' + escapeHtml(plan.cta) + ' ↗</a>' + (spec.pages.includes("services") ? '<a class="text-link" href="services.html">Explore services ↓</a>' : '') + '</div></div><div class="niche-visual" aria-hidden="true"><span class="niche-visual-index">FIELD NOTES / 01</span><strong>' + escapeHtml(spec.name.slice(0,1).toUpperCase()) + '</strong><span class="niche-visual-caption">' + escapeHtml(plan.niche.label) + '</span></div></section><section class="niche-offerings"><div class="niche-section-heading"><p class="eyebrow">BUILT AROUND YOUR NEEDS</p><h2>What matters, made clear.</h2></div><div class="niche-card-grid">' + cards.map(card => '<article><span>' + escapeHtml(card[0]) + '</span><h3>' + escapeHtml(card[1]) + '</h3><p>' + escapeHtml(card[2]) + '</p></article>').join("") + '</div></section><section class="niche-next"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Start with what you need.</h2></div><a class="button" href="' + contact + '">' + escapeHtml(plan.cta) + ' ↗</a></section><nav class="niche-page-links" aria-label="Explore more">' + links + '</nav></div>';
+  const links = spec.pages.filter(page=>page!=="index").slice(0,6).map(page=>'<a href="'+page+'.html">'+escapeHtml(titleCase(page))+' ↗</a>').join("");
+  const heroDescription = plan.offerings?.length ? plan.niche.description+" Explore "+plan.offerings.map(titleCase).join(", ")+" from "+spec.name+"." : plan.niche.description;
+  const difference = plan.differentiators?.length ? '<section class="niche-difference"><p class="eyebrow">WHAT SETS US APART</p><ul>'+plan.differentiators.map(item=>'<li>'+escapeHtml(titleCase(item))+'</li>').join("")+'</ul></section>' : "";
+  const voice = plan.voice ? '<p class="niche-voice">BRAND VOICE / '+escapeHtml(plan.voice.toUpperCase())+'</p>' : "";
+  return '<div class="niche-home niche-'+escapeHtml(plan.niche.id)+'"><section class="niche-hero"><div class="niche-hero-copy"><p class="eyebrow">'+escapeHtml(plan.niche.label.toUpperCase())+' / '+escapeHtml(spec.name.toUpperCase())+'</p><h1>'+escapeHtml(plan.niche.title)+'</h1><p>'+escapeHtml(heroDescription)+'</p>'+voice+'<div class="niche-actions"><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a>'+(spec.pages.includes("services")?'<a class="text-link" href="services.html">Explore services ↓</a>':'')+'</div></div><div class="niche-visual" aria-hidden="true"><span class="niche-visual-index">FIELD NOTES / 01</span><strong>'+escapeHtml(spec.name.slice(0,1).toUpperCase())+'</strong><span class="niche-visual-caption">'+escapeHtml(plan.niche.label)+'</span></div></section><section class="niche-offerings"><div class="niche-section-heading"><p class="eyebrow">BUILT AROUND YOUR NEEDS</p><h2>'+(plan.offeringsKind==="products"?"Explore the collection.":"What we can help with.")+'</h2></div><div class="niche-card-grid">'+cards.map(card=>'<article><span>'+escapeHtml(card[0])+'</span><h3>'+escapeHtml(card[1])+'</h3><p>'+escapeHtml(card[2])+'</p></article>').join("")+'</div></section>'+difference+'<section class="niche-next"><div><p class="eyebrow">YOUR NEXT STEP</p><h2>Start with what you need.</h2></div><a class="button" href="'+contact+'">'+escapeHtml(plan.cta)+' ↗</a></section><nav class="niche-page-links" aria-label="Explore more">'+links+'</nav></div>';
 }
 
 function getBriefStyles(spec) {
@@ -360,6 +376,11 @@ export function createWebsiteProject(description, options = {}) {
   const themeId = options.theme && THEMES[options.theme] ? options.theme : inferTheme(text);
   const name = String(options.name || inferName(description, category, plan.niche)).trim().slice(0, 60) || "My Website";
   const pages = inferPages(text, category);
+  if (plan.offerings.length && !pages.includes(plan.offeringsKind)) pages.splice(1, 0, plan.offeringsKind);
+  for (const section of plan.requestedSections) {
+    const pageId = section.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+    if (/^[a-z][a-z0-9-]{1,24}$/.test(pageId) && !pages.includes(pageId) && pages.length < 8) pages.splice(pages.length - 1, 0, pageId);
+  }
   const seed = String(options.seed ?? "default");
   const hash = hashText(text + "::" + seed);
   const layout = includesAny(text, ["editorial", "magazine", "minimal", "typography", "story-led"]) ? "editorial"
