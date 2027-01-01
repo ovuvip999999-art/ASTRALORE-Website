@@ -26,6 +26,8 @@ jobs:
           node --check backend/intelligent-component-diagnostics.mjs
           node --check backend/intelligent-component-repair.mjs
           node --check backend/intelligent-component-compiler.mjs
+      - name: Install TypeScript compiler for local diagnostics tests
+        run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Run Intelligent Component diagnostics tests
         run: node --test backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs
       - name: Install browser test runtime
