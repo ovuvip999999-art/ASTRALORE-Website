@@ -138,26 +138,54 @@ export function analyzeWithTypeScript(ts, inputFiles) {
     types: [],
     allowNonTsExtensions: true
   };
-  const host = ts.createCompilerHost(options, true);
-  const originalGetSourceFile = host.getSourceFile.bind(host);
-  host.getCurrentDirectory = () => "/";
-  host.getCanonicalFileName = fileName => normalize(fileName);
-  host.fileExists = fileName => virtualFiles.has("/" + normalize(fileName)) || virtualFiles.has(normalize(fileName)) || false;
-  host.readFile = fileName => virtualFiles.get("/" + normalize(fileName)) ?? virtualFiles.get(normalize(fileName));
-  host.getSourceFile = (fileName, languageVersion, onError, shouldCreateNewSourceFile) => {
-    const content = host.readFile(fileName);
-    if (content !== undefined) return ts.createSourceFile(fileName, content, languageVersion, true);
-    return originalGetSourceFile(fileName, languageVersion, onError, shouldCreateNewSourceFile);
+  const absolutePath = value => {
+    const path = normalize(value);
+    return path.startsWith("/") ? path : "/" + path;
   };
-  host.writeFile = () => {};
-  host.resolveModuleNames = (moduleNames, containingFile) => moduleNames.map(moduleName => {
-    const resolved = ts.resolveModuleName(moduleName, containingFile, options, host).resolvedModule;
-    if (resolved) return resolved;
-    if (!moduleName.startsWith(".") && !moduleName.startsWith("/")) {
-      return { resolvedFileName: "/__astra_external.d.ts", extension: ts.Extension.Dts, isExternalLibraryImport: true };
-    }
-    return undefined;
-  });
+  const host = {
+    getCurrentDirectory: () => "/",
+    getCanonicalFileName: fileName => absolutePath(fileName),
+    useCaseSensitiveFileNames: () => true,
+    getNewLine: () => "\n",
+    getDefaultLibFileName: () => "/__astra_globals.d.ts",
+    writeFile: () => {},
+    fileExists: fileName => virtualFiles.has(absolutePath(fileName)),
+    readFile: fileName => virtualFiles.get(absolutePath(fileName)),
+    directoryExists: directoryName => {
+      const prefix = absolutePath(directoryName).replace(/\/$/, "") + "/";
+      return [...virtualFiles.keys()].some(fileName => fileName.startsWith(prefix));
+    },
+    getDirectories: () => [],
+    realpath: fileName => absolutePath(fileName),
+    getSourceFile: (fileName, languageVersion, onError) => {
+      const path = absolutePath(fileName);
+      const content = virtualFiles.get(path);
+      if (content === undefined) {
+        onError?.("Source file not found in the in-memory project: " + path);
+        return undefined;
+      }
+      return ts.createSourceFile(path, content, languageVersion, true);
+    },
+    resolveModuleNames: (moduleNames, containingFile) => moduleNames.map(moduleName => {
+      if (!moduleName.startsWith(".") && !moduleName.startsWith("/")) return undefined;
+      const containingDirectory = absolutePath(containingFile).slice(0, absolutePath(containingFile).lastIndexOf("/") + 1);
+      const base = moduleName.startsWith("/") ? absolutePath(moduleName) : absolutePath(containingDirectory + moduleName);
+      const candidates = [base];
+      if (!/\.[a-z0-9]+$/i.test(base)) {
+        for (const extension of [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".d.ts"]) candidates.push(base + extension);
+        for (const extension of [".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".d.ts"]) candidates.push(base.replace(/\/$/, "") + "/index" + extension);
+      }
+      const resolvedFileName = candidates.find(candidate => virtualFiles.has(candidate));
+      if (!resolvedFileName) return undefined;
+      const extension = resolvedFileName.endsWith(".tsx") ? ts.Extension.Tsx
+        : resolvedFileName.endsWith(".jsx") ? ts.Extension.Jsx
+        : resolvedFileName.endsWith(".js") ? ts.Extension.Js
+        : resolvedFileName.endsWith(".mjs") ? ts.Extension.Mjs
+        : resolvedFileName.endsWith(".cjs") ? ts.Extension.Cjs
+        : ts.Extension.Ts;
+      return { resolvedFileName, extension, isExternalLibraryImport: false };
+    })
+  };
 
   const rootNames = ["/__astra_globals.d.ts", ...analyzed.map(file => "/" + file.path)];
   const program = ts.createProgram({ rootNames, options, host });
