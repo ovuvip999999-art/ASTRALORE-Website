@@ -204,3 +204,17 @@ test("keeps niche content and the chosen design variation deterministic", () => 
   assert.equal(first.spec.plan.niche.id, "fitness");
   assert.equal(first.spec.variant, 3);
 });
+
+test("four candidates for one niche change the actual niche homepage composition", () => {
+  const brief = "Create a premium yoga studio website for busy professionals with online booking and memberships.";
+  const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "niche-variants", variant }));
+  const inlineStyles = variants.map((result, index) => {
+    const html = result.files.find(file => file.path === "index.html").content;
+    assert.match(html, /class="niche-home niche-fitness"/);
+    const style = html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
+    assert.ok(style?.includes(".niche-hero"));
+    if (index === 3) assert.match(style, /@media\(max-width:760px\)/);
+    return style;
+  });
+  assert.equal(new Set(inlineStyles).size, 4, "Niche candidates must have four visibly different hero compositions");
+});
