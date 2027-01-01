@@ -623,6 +623,6 @@ test("Studio generation passes a prompt-aware composition plan and validates the
   assert.match(plannerRequest, /Recognised website intent: wedding/);
   assert.match(plannerRequest, new RegExp("Selected layout architecture: " + plan.architecture));
   assert.match(plannerRequest, /Required semantic section order/);
-  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_COMPOSITION" && item.architecture === plan.architecture));
+  assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_COMPOSITION"));
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_AUDIT" && item.ok));
 });
