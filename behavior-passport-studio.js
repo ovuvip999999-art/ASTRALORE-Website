@@ -6,11 +6,11 @@ import { visualMonitorScript } from "./website-studio-visual-monitor.mjs";
 import { analyzeProjectDiagnostics } from "./backend/intelligent-component-diagnostics.mjs";
 import { createSafeRepairProposal } from "./backend/intelligent-component-repair.mjs";
 import { loadTypeScriptCompiler, analyzeWithTypeScript } from "./backend/intelligent-component-compiler.mjs";
-import { analyzeRootCauses, createRootCauseRepairPlan } from "./backend/intelligent-component-root-cause.mjs";
+import { analyzeRootCauses, createRootCauseRepairPlan, createAtomicRepairTransaction } from "./backend/intelligent-component-root-cause.mjs";
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
-let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0;
+let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0,pendingAtomicRepair=null;
 const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
@@ -73,8 +73,9 @@ function renderCodeIntelligence(){
  const report=collectCodeDiagnostics(),issues=report.diagnostics;
  const rootReport=analyzeRootCauses(project.files.filter(file=>file.kind==="text"),issues);
  const repairPlan=createRootCauseRepairPlan(project.files.filter(file=>file.kind==="text"),issues,rootReport);
+ const atomicPlan=createAtomicRepairTransaction(project.files.filter(file=>file.kind==="text"),issues,rootReport);
  const rootMarkup=rootReport.rootCauses.length
-  ?'<section class="code-root-cause-summary"><strong>Root-cause analysis · '+rootReport.rootCauseCount+' likely causes</strong>'+rootReport.rootCauses.map(root=>'<article class="code-root-cause"><div><b>'+esc(root.kind.replace(/-/g," "))+'</b><span>'+esc(root.confidence.toUpperCase())+' confidence</span></div><p>'+esc(root.message)+'</p><small>'+esc(root.path)+':'+Number(root.line||1)+' · '+root.diagnostics.length+' related finding(s) · '+root.affectedFiles.length+' affected file(s)'+(root.upstreamFindings.length?' · '+root.upstreamFindings.length+' upstream finding(s)':'')+'</small></article>').join("")+'<small>'+repairPlan.steps.length+' deterministic repair step(s) available for review · '+repairPlan.manualReview.length+' finding group(s) need manual diagnosis</small></section>'
+  ?'<section class="code-root-cause-summary"><strong>Root-cause analysis · '+rootReport.rootCauseCount+' likely causes</strong>'+rootReport.rootCauses.map(root=>'<article class="code-root-cause"><div><b>'+esc(root.kind.replace(/-/g," "))+'</b><span>'+esc(root.confidence.toUpperCase())+' confidence</span></div><p>'+esc(root.message)+'</p><small>'+esc(root.path)+':'+Number(root.line||1)+' · '+root.diagnostics.length+' related finding(s) · '+root.affectedFiles.length+' affected file(s)'+(root.upstreamFindings.length?' · '+root.upstreamFindings.length+' upstream finding(s)':'')+'</small></article>').join("")+'<small>'+repairPlan.steps.length+' deterministic repair step(s) available for review · '+repairPlan.manualReview.length+' finding group(s) need manual diagnosis</small>'+(atomicPlan.status==='staged'?'<a href="#" class="code-repair-link" data-code-repair-atomic-preview>Preview atomic repair · '+atomicPlan.filesChanged+' file(s)</a>':'')+'</section>'
   :'<section class="code-root-cause-summary"><strong>Root-cause analysis</strong><p>No error root causes found by the available checks.</p></section>';
  const activeCompilerStatus=compilerReport.projectId===project.id?compilerReport.status:"idle";
  const compilerStatus=activeCompilerStatus==="ready"
@@ -89,6 +90,53 @@ function renderCodeIntelligence(){
   const proposal=createSafeRepairProposal(project.files.filter(file=>file.kind==="text"),issue.id);
   return '<article class="code-diagnostic"><div class="code-diagnostic-heading"><strong>'+esc(issue.message)+'</strong><span>'+esc(issue.severity.toUpperCase())+'</span></div><div class="code-diagnostic-location"><a href="#" data-code-open="'+esc(issue.path)+'" data-code-line="'+Number(issue.line||1)+'">'+esc(issue.path)+':'+Number(issue.line||1)+':'+Number(issue.column||1)+'</a> · '+esc(issue.code)+'</div>'+(proposal?'<a href="#" class="code-repair-link" data-code-repair-preview="'+esc(issue.id)+'">Preview safe correction</a>':'')+'</article>';
  }).join("");
+}
+function showAtomicRepairPreview(){
+ const files=project?.files.filter(file=>file.kind==="text")||[],issues=collectCodeDiagnostics().diagnostics;
+ const roots=analyzeRootCauses(files,issues),transaction=createAtomicRepairTransaction(files,issues,roots);
+ if(transaction.status!=="staged"){toast("Atomic repair blocked: source conflicts or new static errors were detected.");return}
+ pendingAtomicRepair={projectId:project.id,revision:codeRevision,transaction};
+ const host=$("bottom-problems");host.querySelector(".code-repair-preview")?.remove();
+ const panel=document.createElement("section");panel.className="code-repair-preview";
+ const title=document.createElement("strong");title.textContent="Atomic multi-file repair · "+transaction.filesChanged+" file(s)";
+ const note=document.createElement("p");note.textContent="All proposed changes are staged together. Lightweight static checks passed; the TypeScript compiler must also pass before the changes are kept.";
+ panel.append(title,note);
+ for(const step of transaction.steps){
+  const item=document.createElement("div");item.className="code-repair-file";
+  const heading=document.createElement("strong");heading.textContent=step.path+" · "+step.description;
+  const columns=document.createElement("div");columns.className="code-repair-columns";
+  const before=document.createElement("div"),after=document.createElement("div"),beforeLabel=document.createElement("span"),afterLabel=document.createElement("span"),beforeCode=document.createElement("pre"),afterCode=document.createElement("pre");
+  beforeLabel.textContent="BEFORE";afterLabel.textContent="AFTER";beforeCode.textContent=step.originalContent;afterCode.textContent=step.correctedContent;
+  before.append(beforeLabel,beforeCode);after.append(afterLabel,afterCode);columns.append(before,after);item.append(heading,columns);panel.append(item);
+ }
+ const actions=document.createElement("div");
+ actions.innerHTML='<a href="#" data-code-repair-atomic-apply>Apply all verified changes</a> <a href="#" data-code-repair-dismiss>Dismiss</a>';
+ panel.append(actions);host.append(panel);
+}
+async function applyAtomicRepair(){
+ const pending=pendingAtomicRepair;
+ if(!pending||!project||pending.projectId!==project.id||pending.revision!==codeRevision){pendingAtomicRepair=null;toast("Repair preview is stale. Run diagnostics again.");return}
+ const files=project.files.filter(file=>file.kind==="text"),issues=collectCodeDiagnostics().diagnostics,roots=analyzeRootCauses(files,issues);
+ const fresh=createAtomicRepairTransaction(files,issues,roots);
+ if(fresh.status!=="staged"||fresh.filesChanged!==pending.transaction.filesChanged){pendingAtomicRepair=null;toast("Repair rejected: the project changed after preview.");renderCodeIntelligence();return}
+ const changed=fresh.stagedFiles.filter(staged=>{const current=project.files.find(file=>file.path===staged.path);return current&&current.content!==staged.content});
+ const originals=changed.map(staged=>({path:staged.path,content:project.files.find(file=>file.path===staged.path).content}));
+ if(!changed.length){pendingAtomicRepair=null;toast("No source changes remain to apply.");return}
+ for(const staged of changed){const current=project.files.find(file=>file.path===staged.path);current.content=staged.content}
+ codeRevision++;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project.id};
+ const verified=await refreshCompilerDiagnostics();
+ const remaining=collectCodeDiagnostics().diagnostics.filter(issue=>issue.severity==="error");
+ if(verified.status!=="ready"||remaining.length){
+  for(const original of originals){const current=project.files.find(file=>file.path===original.path);if(current)current.content=original.content}
+  codeRevision++;pendingAtomicRepair=null;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project.id};
+  renderCodeIntelligence();schedulePreview();toast(verified.status!=="ready"?"Repair rolled back: compiler verification was unavailable.":"Repair rolled back: compiler found remaining errors.");
+  return;
+ }
+ for(const original of originals)pushEditorHistory(original.path,original.content);
+ const active=project.files.find(file=>file.path===activePath);
+ if(active){$("code-editor").value=active.content;updateEditorPosition();syncCodeSurface();renderAutocomplete()}
+ pendingAtomicRepair=null;scheduleSave();renderCodeIntelligence();schedulePreview();
+ toast("All "+changed.length+" file repairs passed compiler verification. Undo is available.");
 }
 function showCodeRepairPreview(diagnosticId){
  const files=project?.files.filter(file=>file.kind==="text")||[],proposal=createSafeRepairProposal(files,diagnosticId);
@@ -286,6 +334,10 @@ async function boot(){db=await openDB();const rows=await allProjects();project=r
 $("bottom-problems").addEventListener("click",event=>{
  const open=event.target.closest("[data-code-open]");
  if(open){event.preventDefault();openFile(open.dataset.codeOpen);const editor=$("code-editor"),line=Math.max(1,Number(open.dataset.codeLine)||1),offset=editor.value.split("\n").slice(0,line-1).join("\n").length+(line>1?1:0);editor.focus();editor.setSelectionRange(offset,offset);return}
+ const atomicPreview=event.target.closest("[data-code-repair-atomic-preview]");
+ if(atomicPreview){event.preventDefault();showAtomicRepairPreview();return}
+ const atomicApply=event.target.closest("[data-code-repair-atomic-apply]");
+ if(atomicApply){event.preventDefault();applyAtomicRepair();return}
  const preview=event.target.closest("[data-code-repair-preview]");
  if(preview){event.preventDefault();showCodeRepairPreview(preview.dataset.codeRepairPreview);return}
  const apply=event.target.closest("[data-code-repair-apply]");
