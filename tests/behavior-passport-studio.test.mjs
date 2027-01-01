@@ -1,5 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
+import { formatterLanguageSupport, formatDocumentAsync } from "../website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
@@ -165,3 +166,29 @@ test("Visual editor uses nested category menus rather than one long settings lis
 
 test("Background media adjustment controls are removed while direct canvas editing remains",()=>{for(const id of ["visual-bg-x","visual-bg-y","visual-bg-scale","apply-visual-image-adjust"])assert.equal(html.includes('id="'+id+'"'),false);assert.match(js,/function applyDirectMediaPatch/);assert.ok(js.includes('visual-media-adjust'));assert.ok(visualMonitorScript.includes("pointerdown"));assert.ok(visualMonitorScript.includes("keydown"));assert.ok(visualMonitorScript.includes("if(node===el)"),"Background video adjustment must only activate when the container itself is targeted");assert.ok(visualMonitorScript.includes("e.ctrlKey||e.metaKey"),"Browser zoom gestures must not be intercepted as media scaling");assert.ok(js.includes("function checkpointProjectHistory"));assert.match(js,/checkpointProjectHistory\(\);project\.files\.push/);});
 test("Video file picker accepts common extensions and MIME-less Windows file selections",()=>{assert.match(html,/accept="video\/\*,\.mp4,\.m4v,\.webm,\.ogv,\.ogg"/);assert.match(js,/detectedMime=file\.type\|\|/);assert.match(js,/mp4:"video\/mp4"/);assert.match(js,/mime:detectedMime/);});
+
+test("Expanded formatter supports modern web, data, documentation and configuration languages",()=>{
+  for(const language of ["JavaScript","JSX","TypeScript","TSX","CSS","SCSS","LESS","HTML","XML","SVG","Vue","Angular","Markdown","MDX","YAML","GraphQL","Astro","Svelte","TOML","Shell","SQL"]) {
+    assert.ok(formatterLanguageSupport().includes(language), language+" should have a formatter");
+  }
+  assert.ok(formatterLanguageSupport().includes("SQL"));
+});
+test("Expanded formatter rejects invalid JSON without mutating the original source",async()=>{
+  const source='{"broken":}';
+  const result=await formatDocumentAsync(source,"JSON");
+  assert.equal(result.formatted,source);
+  assert.equal(result.changed,false);
+  assert.ok(result.error);
+});
+test("Expanded formatter safely reports unsupported languages instead of guessing",async()=>{
+  const source="print('hello')";
+  const result=await formatDocumentAsync(source,"Python");
+  assert.equal(result.unsupported,true);
+  assert.equal(result.formatted,source);
+});
+test("Format command awaits formatter and protects edits made during formatter loading",()=>{
+  assert.match(js,/async function formatActiveDocument/);
+  assert.match(js,/await formatDocumentAsync\(source,language\)/);
+  assert.match(js,/Formatting cancelled because the document changed while the formatter was loading/);
+  assert.match(js,/No safe formatter is available for this file type yet/);
+});
