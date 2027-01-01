@@ -138,14 +138,14 @@ test("repairs a missing control-flow parenthesis at the block boundary", () => {
       "",
       "const result = calculateTotal(50, 3);",
       "console.log(result);"
-    ].join("\\n")
+    ].join("\n")
   }];
   const diagnostics = analyzeProjectDiagnostics(files).diagnostics;
   const report = analyzeRootCauses(files, diagnostics);
   const plan = createRootCauseRepairPlan(files, diagnostics, report);
   assert.equal(plan.steps.length, 1);
-  assert.match(plan.steps[0].description, /missing closing '\\)'/);
-  assert.match(plan.steps[0].correctedContent, /if \\(subtotal > 100\\) \\{/);
+  assert.match(plan.steps[0].description, /missing closing '\)'/);
+  assert.match(plan.steps[0].correctedContent, /if \(subtotal > 100\) \{/);
   assert.equal(analyzeProjectDiagnostics([{ ...files[0], content: plan.steps[0].correctedContent }]).counts.error, 0);
   assert.equal(files[0].content.includes("if (subtotal > 100 {"), true);
 });
