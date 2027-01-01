@@ -217,6 +217,6 @@ test("Describe & Build option previews execute only the generated local visual r
   assert.match(js,/frame\.setAttribute\("sandbox","allow-scripts"\)/);
   assert.match(js,/const appJs=candidate\.files\.find\(file=>file\.path==="app\.js"\)/);
   assert.match(js,/const safeAppJs=appJs\.replace/);
-  assert.match(js,/replace\(\/\<script src="app\\.js"/);
+  assert.ok(js.includes('safeAppJs+"</script>"'));
   assert.doesNotMatch(js,/sandbox","allow-scripts allow-same-origin/);
 });
