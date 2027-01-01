@@ -96,8 +96,8 @@ function analyzeBrief(description, category) {
   const audienceMatch = description.match(/\b(?:for|serving|helping|built for|designed for)\s+(?:the\s+)?(small businesses|startups|founders|students|parents|families|creators|freelancers|busy professionals|professionals|local businesses|young learners|business owners|homeowners|travellers|travelers|pet owners|teams|restaurants|artists|photographers|brides|couples)\b/i);
   const audience = audienceMatch ? audienceMatch[1].toLowerCase() : "";
   const features = FEATURE_RULES.filter(rule => includesAny(text, rule.terms));
-  const offeringsKind = /\b(?:products?|items?|goods|collection)\s*(?:include|such as|:)|\b(?:selling|sell|featuring)\s+/i.test(description) || ["restaurant","ecommerce"].includes(category) ? "products" : "services";
-  const offerings = extractBriefList(description, [/\b(?:services?|products?|offerings?|menu items?)\s*(?:include|such as|:|are)\s+([^.;!?\n]+)/i,/\b(?:offering|offers|providing|provides|selling|sells|speciali[sz]ing in|featuring)\s+([^.;!?\n]+)/i]);
+  const offeringsKind = /\b(?:products?|items?|goods|collection)\s*(?:include|such as|:)/i.test(description) || ["restaurant","ecommerce"].includes(category) ? "products" : "services";
+  const offerings = extractBriefList(description, [/\b(?:services?|products?|offerings?|menu items?)\s*(?:include|such as|:|are)\s+([^.;!?\n]+)/i,/\b(?:offering|offers|providing|provides|speciali[sz]ing in)\s+([^.;!?\n]+)/i]);
   const differentiators = extractBriefList(description, [/\b(?:known for|stands out for|unique because|our difference is|differentiators? include)\s+([^.;!?\n]+)/i]);
   const requestedSections = extractBriefList(description, [/\b(?:sections?|include sections?|pages?)\s*:\s*([^.;!?\n]+)/i]);
   const voice = extractBrandVoice(description);
@@ -380,7 +380,7 @@ export function createWebsiteProject(description, options = {}) {
   if (plan.offerings.length && !pages.includes(plan.offeringsKind)) pages.splice(1, 0, plan.offeringsKind);
   for (const section of plan.requestedSections) {
     const pageId = section.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-    if (/^[a-z][a-z0-9-]{1,24}$/.test(pageId) && !pages.includes(pageId) && pages.length < 8) pages.splice(pages.length - 1, 0, pageId);
+    if (/^[a-z][a-z0-9-]{1,24}$/.test(pageId) && !pages.includes(pageId)) { if (pages.length >= 8) pages.splice(pages.length - 2, 1); pages.splice(pages.length - 1, 0, pageId); }
   }
   const seed = String(options.seed ?? "default");
   const hash = hashText(text + "::" + seed);
