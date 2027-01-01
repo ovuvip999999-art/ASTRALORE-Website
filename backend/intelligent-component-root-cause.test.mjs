@@ -78,7 +78,7 @@ test("stages safe repairs across multiple files as one immutable transaction", (
   assert.equal(analyzeProjectDiagnostics(transaction.stagedFiles).counts.error, 0);
 });
 
-test("blocks a repair transaction when its source revision is stale", () => {
+test("blocks a repair transaction when its diagnosis no longer matches the current file", () => {
   const diagnosedFiles = [{ path: "app.js", content: "const value = 'unfinished" }];
   const diagnostics = analyzeProjectDiagnostics(diagnosedFiles).diagnostics;
   const report = analyzeRootCauses(diagnosedFiles, diagnostics);
@@ -87,10 +87,10 @@ test("blocks a repair transaction when its source revision is stale", () => {
   assert.equal(transaction.status, "blocked");
   assert.equal(transaction.filesChanged, 0);
   assert.equal(transaction.stagedFiles.length, 0);
-  assert.match(transaction.rejected[0].reason, /source changed/i);
+  assert.equal(transaction.manualReview.length, 1);
 });
 
-test("blocks all staged edits when a transaction contains conflicting same-file proposals", () => {
+test("deduplicates repeated same-file proposals into one staged edit", () => {
   const files = [{ path: "app.js", content: "const value = 'unfinished" }];
   const diagnostics = analyzeProjectDiagnostics(files).diagnostics;
   const report = analyzeRootCauses(files, diagnostics);
