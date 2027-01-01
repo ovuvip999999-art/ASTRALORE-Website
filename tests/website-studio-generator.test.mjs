@@ -210,7 +210,7 @@ test("four candidates for one niche change the actual niche homepage composition
   const variants = [0, 1, 2, 3].map(variant => createWebsiteProject(brief, { seed: "niche-variants", variant }));
   const inlineStyles = variants.map((result, index) => {
     const html = result.files.find(file => file.path === "index.html").content;
-    assert.match(html, /class="niche-home niche-fitness fitness-home"/);
+    assert.match(html, /class="niche-home niche-fitness fitness-home layout-architecture-/);
     const style = html.match(/<style data-generator-variant="[0-3]">([\s\S]*?)<\/style>/)?.[1];
     assert.ok(style?.includes(".niche-hero"));
     if (index === 3) assert.match(style, /@media\(max-width:760px\)/);
@@ -342,4 +342,18 @@ test("eight layout directions stay structurally distinct for core categories and
     assert.equal(new Set(styles).size,8,kind+" must produce eight distinct layout style sets");
     for(const page of html) assert.doesNotMatch(page,/>undefined</);
   }
+});
+
+test("fitness niche uses eight genuinely different structural layout architectures", () => {
+  const brief = "Create a fitness measurement and wellness tracking platform with assessment history, progress charts and activity records.";
+  const results = Array.from({ length: 8 }, (_, variant) => createWebsiteProject(brief, { seed: "fitness-architecture-proof", variant }));
+  const names = results.map(result => result.files.find(file => file.path === "index.html").content.match(/data-layout-architecture="([^"]+)"/)?.[1]);
+  assert.deepEqual(names, ["editorial", "asymmetric", "bento", "sidebar", "immersive", "magazine", "dashboard", "stacked"]);
+  assert.equal(new Set(names).size, 8, "Every candidate must select a distinct architecture");
+  const styles = results.map(result => result.files.find(file => file.path === "index.html").content.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "");
+  assert.equal(new Set(styles).size, 8, "Each architecture must have its own structural CSS");
+  assert.ok(styles.some(style => /grid-template-columns:repeat\\(12/.test(style)), "Bento architecture must use a 12-column composition");
+  assert.ok(styles.some(style => /position:sticky/.test(style)), "Sidebar architecture must create a pinned side composition");
+  assert.ok(styles.some(style => /min-height:88vh/.test(style)), "Immersive architecture must create a full-screen opening composition");
+  assert.ok(styles.some(style => /nth-child\\(2n\\)/.test(style)), "Stacked architecture must create alternating section geometry");
 });
