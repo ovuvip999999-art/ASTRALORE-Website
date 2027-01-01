@@ -1,5 +1,6 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
-import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";\nimport { formatterLanguageSupport, formatDocumentAsync } from "../website-studio-formatters.mjs";
+import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
+import { formatterLanguageSupport, formatDocumentAsync } from "../website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
@@ -35,14 +36,18 @@ test("Editor identifies common web languages and reports cursor coordinates",()=
   assert.equal(languageForPath("src/App.tsx"),"TSX");
   assert.equal(languageForPath("styles.css"),"CSS");
   assert.equal(languageForPath("README"),"Plain text");
-  assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
+  assert.deepEqual(lineColumn("one
+two",5),{line:2,column:2});
 });
 test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
   assert.deepEqual(findNextMatch("Alpha beta alpha","alpha",6),{start:11,end:16});
   assert.deepEqual(replaceAllText("a+b A+B","a+b","x"),{value:"x x",count:2});
-  const indented=indentSelection("one\ntwo",0,7);
-  assert.equal(indented.value,"  one\n  two");
-  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\ntwo");
+  const indented=indentSelection("one
+two",0,7);
+  assert.equal(indented.value,"  one
+  two");
+  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one
+two");
 });
 test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
   for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
@@ -78,7 +83,11 @@ test("Editor syntax highlighting safely escapes source and highlights common tok
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
   assert.equal(highlightCode("plain <text>","Plain text"),"plain &lt;text&gt;");
-  assert.equal(lineNumbers("a\nb\nc"),"1\n2\n3");
+  assert.equal(lineNumbers("a
+b
+c"),"1
+2
+3");
   assert.equal(matchingPair("{"),"}");
   assert.equal(matchingPair("x"),"");
 });
@@ -108,11 +117,23 @@ test("Autocomplete dropdown is integrated with keyboard navigation and local edi
 
 test("Offline formatter formats HTML, CSS and JSON without remote services",()=>{
   const htmlResult=formatDocument("<main><h1>Hello</h1><p>World</p></main>","HTML");
-  assert.equal(htmlResult.formatted,"<main>\n  <h1>Hello</h1>\n  <p>World</p>\n</main>\n");
+  assert.equal(htmlResult.formatted,"<main>
+  <h1>Hello</h1>
+  <p>World</p>
+</main>
+");
   const cssResult=formatDocument(".card{color:red;display:flex}","CSS");
-  assert.equal(cssResult.formatted,".card {\n  color: red;\n  display: flex;\n}\n");
+  assert.equal(cssResult.formatted,".card {
+  color: red;
+  display: flex;
+}
+");
   const jsonResult=formatDocument('{"name":"Nova","enabled":true}',"JSON");
-  assert.equal(jsonResult.formatted,'{\n  "name": "Nova",\n  "enabled": true\n}\n');
+  assert.equal(jsonResult.formatted,'{
+  "name": "Nova",
+  "enabled": true
+}
+');
 });
 test("Formatter reports invalid JSON and unsupported languages without changing source",()=>{
   const invalid=formatDocument('{"broken":}',"JSON");
@@ -129,7 +150,8 @@ test("Format command is available in the editor and keyboard shortcut",()=>{
   assert.match(js,/scheduleSave/);
 });
 
-test("Page layer panel provides hierarchy, selection, visibility, locking, rename and sibling ordering",()=>{for(const id of ["layers-list","preview-frame"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function renderLayers","function handleLayerAction","function layerSelector","data-layer-select","data-layer-action","select-layer","layerLocks","data-studio-layer-name"])assert.ok(js.includes(token));assert.match(css,/\.layer-panel/);assert.match(css,/\.layer-row/);assert.match(js,/This layer is locked/);assert.ok(js.includes("currentPreviewPath=route;\nrenderPageSelect();renderLayers();"))});
+test("Page layer panel provides hierarchy, selection, visibility, locking, rename and sibling ordering",()=>{for(const id of ["layers-list","preview-frame"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function renderLayers","function handleLayerAction","function layerSelector","data-layer-select","data-layer-action","select-layer","layerLocks","data-studio-layer-name"])assert.ok(js.includes(token));assert.match(css,/\.layer-panel/);assert.match(css,/\.layer-row/);assert.match(js,/This layer is locked/);assert.ok(js.includes("currentPreviewPath=route;
+renderPageSelect();renderLayers();"))});
 
 test("Layer tree supports collapsible nested groups and drag reordering among siblings",()=>{assert.match(js,/collapsedLayers=new Set/);assert.match(js,/data-layer-toggle/);assert.match(js,/function handleLayerDrop/);assert.match(js,/draggable=/);assert.match(js,/addEventListener\("dragstart"/);assert.match(js,/addEventListener\("dragover"/);assert.match(js,/addEventListener\("drop"/);assert.match(js,/source\.parentElement!==target\.parentElement/);assert.match(css,/\.layer-disclosure/);assert.match(css,/\.drop-before/);assert.match(css,/\.drop-after/)});
 
