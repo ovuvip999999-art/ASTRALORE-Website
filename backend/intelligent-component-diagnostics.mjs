@@ -3,7 +3,7 @@ const STYLE_EXTENSIONS = /\.css$/i;
 const HTML_EXTENSIONS = /\.html?$/i;
 
 function normalizePath(value) {
-  return String(value || "").replace(/\\/g, "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/");
+  return String(value || "").replace(/\/g, "/").replace(/^\.\//, "").replace(/\/{2,}/g, "/");
 }
 
 function locationAt(source, offset) {
@@ -155,7 +155,7 @@ function scanLocalReferences(files, htmlEntries) {
     ];
     for (const match of refs) {
       const raw = match[1].split(/[?#]/, 1)[0];
-      if (!raw || /^(?:[a-z]+:|\\/\\/|#|data:|blob:)/i.test(raw)) continue;
+      if (!raw || /^(?:[a-z]+:|\/\/|#|data:|blob:)/i.test(raw)) continue;
       const parts = ((raw.startsWith("/") ? "" : base) + raw).split("/");
       const normalized = [];
       for (const part of parts) {
