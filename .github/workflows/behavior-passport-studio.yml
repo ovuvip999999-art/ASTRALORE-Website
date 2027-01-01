@@ -12,6 +12,10 @@ on:
       - "website-studio-visual.mjs"
       - "tests/behavior-passport-studio.test.mjs"
       - "tests/website-studio-generator.test.mjs"
+      - "backend/intelligent-component-diagnostics.mjs"
+      - "backend/intelligent-component-diagnostics.test.mjs"
+      - "backend/intelligent-component-repair.mjs"
+      - "backend/intelligent-component-repair.test.mjs"
       - ".github/workflows/behavior-passport-studio.yml"
   pull_request:
     paths:
@@ -34,4 +38,4 @@ jobs:
       - name: Check Studio JavaScript syntax
         run: node --check behavior-passport-studio.js
       - name: Run Studio contract tests
-        run: node --test tests/behavior-passport-studio.test.mjs tests/website-studio-generator.test.mjs
+        run: node --test tests/behavior-passport-studio.test.mjs tests/website-studio-generator.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs
