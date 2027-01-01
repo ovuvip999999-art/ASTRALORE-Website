@@ -387,7 +387,7 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
   const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed",minimal:"Minimal · whitespace",split:"Split-screen · narrative",storefront:"Storefront · product grid"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
-  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
+  const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.name="generator-candidate-"+index;frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
   const previewStage=document.createElement("div");previewStage.className="generator-candidate-preview-stage";
   frame.style.width="1280px";frame.style.height="1000px";previewStage.append(frame);
   if(candidatePreviewObserver)candidatePreviewObserver.observe(previewStage);
