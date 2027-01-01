@@ -26,7 +26,9 @@ on:
       - "backend/intelligent-component-root-cause.mjs"
       - "backend/intelligent-component-root-cause.test.mjs"
       - "backend/intelligent-component-runtime.mjs"
-      - "backend/intelligent-component-runtime.test.mjs"
+      - "backend/intelligent-component-runtime.test.mjs backend/intelligent-component-build.test.mjs"
+      - "backend/intelligent-component-build.mjs"
+      - "backend/intelligent-component-build.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -54,6 +56,8 @@ on:
       - "backend/intelligent-component-root-cause.test.mjs"
       - "backend/intelligent-component-runtime.mjs"
       - "backend/intelligent-component-runtime.test.mjs"
+      - "backend/intelligent-component-build.mjs"
+      - "backend/intelligent-component-build.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
