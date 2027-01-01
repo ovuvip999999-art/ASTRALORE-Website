@@ -20,7 +20,6 @@ const PARSERS = {
   JSX: ["babel", ["babel", "estree"]],
   TypeScript: ["typescript", ["typescript"]],
   TSX: ["typescript", ["typescript"]],
-  JSON5: ["json5", ["babel"]],
   CSS: ["css", ["postcss"]],
   SCSS: ["scss", ["postcss"]],
   LESS: ["less", ["postcss"]],
@@ -39,7 +38,14 @@ const PARSERS = {
   Shell: ["sh", ["sh"]]
 };
 const formatterPromises = new Map();
-let sqlFormatterPromise;\nfunction loadSqlFormatter() {\n  if (!sqlFormatterPromise) sqlFormatterPromise = import("https://esm.sh/sql-formatter@15.5.2?bundle").catch(error => { sqlFormatterPromise = null; throw new Error("Could not load the SQL formatter. Check your connection and retry. " + error.message); });\n  return sqlFormatterPromise;\n}
+let sqlFormatterPromise;
+function loadSqlFormatter() {
+  if (!sqlFormatterPromise) sqlFormatterPromise = import("https://esm.sh/sql-formatter@15.5.2?bundle").catch(error => {
+    sqlFormatterPromise = null;
+    throw new Error("Could not load the SQL formatter. Check your connection and retry. " + error.message);
+  });
+  return sqlFormatterPromise;
+}
 
 function pluginModule(name) {
   if (!formatterPromises.has(name)) {
