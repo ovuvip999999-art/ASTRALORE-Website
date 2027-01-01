@@ -209,7 +209,7 @@ monitor.textContent=visualMonitorScript;
 doc.head.append(monitor);
 $("preview-frame").srcdoc="<!doctype html>"+doc.documentElement.outerHTML;
 $("preview-status").textContent=(page.missing?"Route not found; showing fallback · ":"Opening ")+route+search+hash+" · isolated preview"+(compilerReport.status==="ready"?" · compiler checked": " · basic checks only");
-$("bottom-problems").textContent=diagnostics.length?diagnostics.join("\n"):"No missing local assets detected.";
+renderCodeIntelligence();if(diagnostics.length){const assetNotice=document.createElement("div");assetNotice.className="code-compiler-status";assetNotice.textContent=diagnostics.join("\n");$("bottom-problems").append(assetNotice);}
 switchBottom("problems");
 }function schedulePreview(){clearTimeout(previewTimer);previewTimer=setTimeout(buildPreview,550)}
 function switchBottom(name){document.querySelectorAll(".bottom-tab").forEach(b=>b.classList.toggle("active",b.dataset.bottom===name));document.querySelectorAll(".bottom-content").forEach(el=>el.hidden=el.id!=="bottom-"+name)}
