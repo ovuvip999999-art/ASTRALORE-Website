@@ -600,7 +600,7 @@ test("Studio generation passes a prompt-aware composition plan and validates the
   const html = '<!doctype html><html><head><title>Wedding invitation</title><link rel="stylesheet" href="styles.css"></head><body><main data-site-archetype="wedding" data-layout-archetype="' + plan.architecture + '" data-composition-signature="' + plan.blueprint.signature + '">' +
     plan.sectionOrder.map(role => '<section data-section-role="' + role + '"><h2>' + role + '</h2></section>').join("") +
     '</main></body></html>';
-  const css = ':root{--paper:#fffaf2;--astra-composition-signature:"' + plan.blueprint.signature + '"}body{font-family:Georgia,serif;line-height:1.6}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2rem}section{position:relative;border-radius:1rem}';
+  const css = ':root{--paper:#fffaf2;--ink:#29231d;--accent:#a85e3f;--astra-composition-signature:"' + plan.blueprint.signature + '"}body{font-family:Georgia,serif;line-height:1.6;background:linear-gradient(135deg,#fffaf2,#eadccf)}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2rem}section{position:relative;border-radius:1rem;box-shadow:0 1rem 2rem rgba(0,0,0,.1)}main::before{content:"";display:block;height:2px;background:var(--accent)}@media(max-width:700px){main{display:flex;flex-direction:column}}';
   const result = await createStaticProjectArtifact({
     request: "Create a luxury wedding invitation website with ceremony and venue details.",
     context: { designSeed: "studio-run-1" },
