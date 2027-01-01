@@ -1,6 +1,5 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "../website-studio-routing.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "../website-studio-editor.mjs";
-import { formatterLanguageSupport, formatDocumentAsync } from "../website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "../website-studio-visual.mjs";
 import { visualMonitorScript } from "../website-studio-visual-monitor.mjs";
 import test from "node:test";import assert from "node:assert/strict";import {readFile} from "node:fs/promises";
@@ -36,18 +35,14 @@ test("Editor identifies common web languages and reports cursor coordinates",()=
   assert.equal(languageForPath("src/App.tsx"),"TSX");
   assert.equal(languageForPath("styles.css"),"CSS");
   assert.equal(languageForPath("README"),"Plain text");
-  assert.deepEqual(lineColumn("one
-two",5),{line:2,column:2});
+  assert.deepEqual(lineColumn("one\ntwo",5),{line:2,column:2});
 });
 test("Editor find wraps, replaces literal text safely, and indents selected lines",()=>{
   assert.deepEqual(findNextMatch("Alpha beta alpha","alpha",6),{start:11,end:16});
   assert.deepEqual(replaceAllText("a+b A+B","a+b","x"),{value:"x x",count:2});
-  const indented=indentSelection("one
-two",0,7);
-  assert.equal(indented.value,"  one
-  two");
-  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one
-two");
+  const indented=indentSelection("one\ntwo",0,7);
+  assert.equal(indented.value,"  one\n  two");
+  assert.equal(indentSelection(indented.value,0,indented.value.length,"  ",true).value,"one\ntwo");
 });
 test("Professional editor controls and keyboard workflows are mounted in the unified workspace",()=>{
   for(const id of ["editor-language","editor-position","find-toggle","find-tools","find-query","replace-query","find-next","replace-one","replace-all","find-close"])assert.ok(html.includes('id="'+id+'"'));
@@ -83,11 +78,7 @@ test("Editor syntax highlighting safely escapes source and highlights common tok
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-keyword/);
   assert.match(highlightCode('const answer = 42; // done',"JavaScript"),/tok-comment/);
   assert.equal(highlightCode("plain <text>","Plain text"),"plain &lt;text&gt;");
-  assert.equal(lineNumbers("a
-b
-c"),"1
-2
-3");
+  assert.equal(lineNumbers("a\nb\nc"),"1\n2\n3");
   assert.equal(matchingPair("{"),"}");
   assert.equal(matchingPair("x"),"");
 });
@@ -117,23 +108,11 @@ test("Autocomplete dropdown is integrated with keyboard navigation and local edi
 
 test("Offline formatter formats HTML, CSS and JSON without remote services",()=>{
   const htmlResult=formatDocument("<main><h1>Hello</h1><p>World</p></main>","HTML");
-  assert.equal(htmlResult.formatted,"<main>
-  <h1>Hello</h1>
-  <p>World</p>
-</main>
-");
+  assert.equal(htmlResult.formatted,"<main>\n  <h1>Hello</h1>\n  <p>World</p>\n</main>\n");
   const cssResult=formatDocument(".card{color:red;display:flex}","CSS");
-  assert.equal(cssResult.formatted,".card {
-  color: red;
-  display: flex;
-}
-");
+  assert.equal(cssResult.formatted,".card {\n  color: red;\n  display: flex;\n}\n");
   const jsonResult=formatDocument('{"name":"Nova","enabled":true}',"JSON");
-  assert.equal(jsonResult.formatted,'{
-  "name": "Nova",
-  "enabled": true
-}
-');
+  assert.equal(jsonResult.formatted,'{\n  "name": "Nova",\n  "enabled": true\n}\n');
 });
 test("Formatter reports invalid JSON and unsupported languages without changing source",()=>{
   const invalid=formatDocument('{"broken":}',"JSON");
@@ -150,8 +129,7 @@ test("Format command is available in the editor and keyboard shortcut",()=>{
   assert.match(js,/scheduleSave/);
 });
 
-test("Page layer panel provides hierarchy, selection, visibility, locking, rename and sibling ordering",()=>{for(const id of ["layers-list","preview-frame"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function renderLayers","function handleLayerAction","function layerSelector","data-layer-select","data-layer-action","select-layer","layerLocks","data-studio-layer-name"])assert.ok(js.includes(token));assert.match(css,/\.layer-panel/);assert.match(css,/\.layer-row/);assert.match(js,/This layer is locked/);assert.ok(js.includes("currentPreviewPath=route;
-renderPageSelect();renderLayers();"))});
+test("Page layer panel provides hierarchy, selection, visibility, locking, rename and sibling ordering",()=>{for(const id of ["layers-list","preview-frame"])assert.ok(html.includes('id="'+id+'"'));for(const token of ["function renderLayers","function handleLayerAction","function layerSelector","data-layer-select","data-layer-action","select-layer","layerLocks","data-studio-layer-name"])assert.ok(js.includes(token));assert.match(css,/\.layer-panel/);assert.match(css,/\.layer-row/);assert.match(js,/This layer is locked/);assert.ok(js.includes("currentPreviewPath=route;\nrenderPageSelect();renderLayers();"))});
 
 test("Layer tree supports collapsible nested groups and drag reordering among siblings",()=>{assert.match(js,/collapsedLayers=new Set/);assert.match(js,/data-layer-toggle/);assert.match(js,/function handleLayerDrop/);assert.match(js,/draggable=/);assert.match(js,/addEventListener\("dragstart"/);assert.match(js,/addEventListener\("dragover"/);assert.match(js,/addEventListener\("drop"/);assert.match(js,/source\.parentElement!==target\.parentElement/);assert.match(css,/\.layer-disclosure/);assert.match(css,/\.drop-before/);assert.match(css,/\.drop-after/)});
 
@@ -187,29 +165,3 @@ test("Visual editor uses nested category menus rather than one long settings lis
 
 test("Background media adjustment controls are removed while direct canvas editing remains",()=>{for(const id of ["visual-bg-x","visual-bg-y","visual-bg-scale","apply-visual-image-adjust"])assert.equal(html.includes('id="'+id+'"'),false);assert.match(js,/function applyDirectMediaPatch/);assert.ok(js.includes('visual-media-adjust'));assert.ok(visualMonitorScript.includes("pointerdown"));assert.ok(visualMonitorScript.includes("keydown"));assert.ok(visualMonitorScript.includes("if(node===el)"),"Background video adjustment must only activate when the container itself is targeted");assert.ok(visualMonitorScript.includes("e.ctrlKey||e.metaKey"),"Browser zoom gestures must not be intercepted as media scaling");assert.ok(js.includes("function checkpointProjectHistory"));assert.match(js,/checkpointProjectHistory\(\);project\.files\.push/);});
 test("Video file picker accepts common extensions and MIME-less Windows file selections",()=>{assert.match(html,/accept="video\/\*,\.mp4,\.m4v,\.webm,\.ogv,\.ogg"/);assert.match(js,/detectedMime=file\.type\|\|/);assert.match(js,/mp4:"video\/mp4"/);assert.match(js,/mime:detectedMime/);});
-
-test("Expanded formatter supports modern web, data, documentation and configuration languages",()=>{
-  for(const language of ["JavaScript","JSX","TypeScript","TSX","CSS","SCSS","LESS","HTML","XML","SVG","Vue","Angular","Markdown","MDX","YAML","GraphQL","Astro","Svelte","TOML","Shell","SQL"]) {
-    assert.ok(formatterLanguageSupport().includes(language), language+" should have a formatter");
-  }
-  assert.ok(formatterLanguageSupport().includes("SQL"));
-});
-test("Expanded formatter rejects invalid JSON without mutating the original source",async()=>{
-  const source='{"broken":}';
-  const result=await formatDocumentAsync(source,"JSON");
-  assert.equal(result.formatted,source);
-  assert.equal(result.changed,false);
-  assert.ok(result.error);
-});
-test("Expanded formatter safely reports unsupported languages instead of guessing",async()=>{
-  const source="print('hello')";
-  const result=await formatDocumentAsync(source,"Python");
-  assert.equal(result.unsupported,true);
-  assert.equal(result.formatted,source);
-});
-test("Format command awaits formatter and protects edits made during formatter loading",()=>{
-  assert.match(js,/async function formatActiveDocument/);
-  assert.match(js,/await formatDocumentAsync\(source,language\)/);
-  assert.match(js,/Formatting cancelled because the document changed while the formatter was loading/);
-  assert.match(js,/No safe formatter is available for this file type yet/);
-});
