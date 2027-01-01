@@ -25,6 +25,8 @@ on:
       - "backend/intelligent-component-compiler.test.mjs"
       - "backend/intelligent-component-root-cause.mjs"
       - "backend/intelligent-component-root-cause.test.mjs"
+      - "backend/intelligent-component-runtime.mjs"
+      - "backend/intelligent-component-runtime.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
   pull_request:
     paths:
@@ -50,6 +52,8 @@ on:
       - "backend/intelligent-component-compiler.test.mjs"
       - "backend/intelligent-component-root-cause.mjs"
       - "backend/intelligent-component-root-cause.test.mjs"
+      - "backend/intelligent-component-runtime.mjs"
+      - "backend/intelligent-component-runtime.test.mjs"
       - ".github/workflows/behavior-passport-validation.yml"
 jobs:
   validate:
@@ -67,7 +71,7 @@ jobs:
       - name: Install TypeScript compiler for local diagnostics tests
         run: npm install --no-save --no-package-lock typescript@5.7.3
       - name: Run workspace and module tests
-        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs backend/intelligent-component-root-cause.test.mjs
+        run: node --test tests/behavior-passport-workspace.test.mjs tests/behavior-passport-local-audit.test.mjs tests/behavior-passport-studio.test.mjs backend/intelligent-component-diagnostics.test.mjs backend/intelligent-component-repair.test.mjs backend/intelligent-component-compiler.test.mjs backend/intelligent-component-root-cause.test.mjs backend/intelligent-component-runtime.test.mjs
       - name: Install Playwright
         run: npm install --prefix /tmp/bp-playwright --no-save --no-package-lock playwright@1.56.1 typescript@5.7.3
       - name: Install Chromium
