@@ -143,3 +143,47 @@ test("candidate generation can preserve the original prompt while selecting a sp
   assert.match(selected.files.find(file => file.path === "index.html").content, /data-generator-variant="3"/);
   assert.match(selected.files.find(file => file.path === "index.html").content, /restaurant-plate/);
 });
+
+test("interprets niche, audience, requested features and visual direction for a fitness studio", () => {
+  const brief = "Create a premium yoga studio website for busy professionals with online booking, class schedules and membership options.";
+  const result = createWebsiteProject(brief, { seed: "fitness-brief", variant: 1 });
+  const home = result.files.find(file => file.path === "index.html").content;
+  assert.equal(result.spec.category, "business");
+  assert.equal(result.spec.plan.niche.id, "fitness");
+  assert.equal(result.spec.plan.audience, "professionals");
+  assert.equal(result.spec.plan.style, "luxury");
+  assert.ok(result.spec.pages.includes("booking"));
+  assert.ok(result.spec.pages.includes("classes"));
+  assert.match(home, /niche-fitness/);
+  assert.match(home, /busy professionals/);
+  assert.match(home, /Simple booking/);
+  assert.match(home, /Membership options/);
+  assert.match(home, /style-luxury/);
+  assert.match(home, /niche-visual/);
+  assert.match(home, /@media\(max-width:760px\)/);
+});
+
+test("different business niches produce purpose-built homepage structures and content", () => {
+  const fitness = createWebsiteProject("Create a yoga studio website with classes and memberships.");
+  const property = createWebsiteProject("Create a real estate agency website with property listings and enquiries.");
+  const school = createWebsiteProject("Create an online education academy with courses and resources.");
+  const fitnessHome = fitness.files.find(file => file.path === "index.html").content;
+  const propertyHome = property.files.find(file => file.path === "index.html").content;
+  const schoolHome = school.files.find(file => file.path === "index.html").content;
+  assert.match(fitnessHome, /niche-fitness/);
+  assert.match(fitnessHome, /Personal coaching/);
+  assert.match(propertyHome, /niche-real-estate/);
+  assert.match(propertyHome, /Explore properties/);
+  assert.match(schoolHome, /niche-education/);
+  assert.match(schoolHome, /Structured learning/);
+  assert.notEqual(fitnessHome, propertyHome);
+  assert.notEqual(propertyHome, schoolHome);
+});
+
+test("uses explicit brand names and escapes them in generated markup", () => {
+  const result = createWebsiteProject("Create a luxury beauty salon called <script>alert(1)</script> with online booking.");
+  assert.match(result.name, /script/);
+  const home = result.files.find(file => file.path === "index.html").content;
+  assert.doesNotMatch(home, /<script>alert\(1\)<\/script>/);
+  assert.match(home, /style-luxury/);
+});
