@@ -97,11 +97,10 @@ export function selectDiverseCandidates(candidates, options = {}) {
       if (comparisons.length && maxSeen >= maxSimilarity) continue;
       if (utility > bestUtility) { bestUtility = utility; bestIndex = i; }
     }
-    if (bestIndex < 0) {
-      const fallbackIndex = ranked.findIndex(item => !selected.some(chosen => chosen.report.fingerprint.architecture === item.report.fingerprint.architecture));
-      if (fallbackIndex < 0) break;
-      bestIndex = fallbackIndex;
-    }
+    // Never relax the similarity ceiling just to fill all preview slots.
+    // Showing fewer genuinely different options is better than presenting a
+    // near-duplicate with a different architecture label.
+    if (bestIndex < 0) break;
     const [chosen] = ranked.splice(bestIndex, 1);
     chosen.report.similarityToSelected = selected.length
       ? Math.max(...selected.map(item => compareLayoutSimilarity(chosen.candidate, item.candidate)))
