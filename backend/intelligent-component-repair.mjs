@@ -38,11 +38,11 @@ export function createSafeRepairProposal(files, diagnosticId) {
     // require parser-level intent and must remain manual-review cases.
     if (issue.delimiter === "(") {
       const prefix = file.content.slice(0, issue.offset);
-      const control = prefix.match(/\\b(if|while|for|switch|catch)\\s*\\($/);
+      const control = prefix.match(/\b(if|while|for|switch|catch)\s*\($/);
       const block = file.content.indexOf("{", issue.offset + 1);
       if (control && block !== -1) {
         const condition = file.content.slice(issue.offset + 1, block);
-        if (!condition.includes(")") && /^[\\s\\w$.,!?<>=&|+\\-*/%;:]*$/.test(condition)) {
+        if (!condition.includes(")") && /^[\s\w$.,!?<>=&|+\-*/%;:]*$/.test(condition)) {
           const correctedContent = file.content.slice(0, block) + ")" + file.content.slice(block);
           const verified = analyzeProjectDiagnostics([{ ...file, content: correctedContent }]);
           if (verified.counts.error < report.counts.error) {
