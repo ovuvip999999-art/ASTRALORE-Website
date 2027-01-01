@@ -513,3 +513,21 @@ button:disabled{cursor:not-allowed;opacity:.45}
 .describe-build-understanding>strong{font-size:11px;letter-spacing:.01em}
 .describe-build-insight-tags{display:flex;flex-wrap:wrap;gap:7px}
 .describe-build-insight-tags span{padding:6px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:10px;text-transform:capitalize}
+
+.code-health-ok{padding:12px 14px;border:1px solid var(--line);border-radius:9px;color:var(--muted);font-size:12px}
+.code-health-summary{display:flex;align-items:center;gap:12px;padding:8px 2px 12px;color:var(--muted);font-size:11px}
+.code-health-summary strong{color:#d77b70;font-size:12px}
+.code-diagnostic{display:grid;gap:7px;padding:12px 13px;margin:0 0 8px;border:1px solid var(--line);border-radius:9px;background:var(--surface)}
+.code-diagnostic-heading{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.code-diagnostic-heading>span{font-size:9px;letter-spacing:.08em;color:#d77b70}
+.code-diagnostic-location{font-size:10px;color:var(--muted)}
+.code-diagnostic-location a,.code-repair-link,.code-repair-preview a{color:var(--accent,#789b8b);text-decoration:underline;text-underline-offset:3px}
+.code-repair-link{width:max-content;font-size:11px;font-weight:650}
+.code-repair-preview{display:grid;gap:10px;margin-top:12px;padding:13px;border:1px solid var(--accent,#789b8b);border-radius:10px;background:var(--surface)}
+.code-repair-preview>p{margin:0;color:var(--muted);font-size:11px}
+.code-repair-columns{display:grid;grid-template-columns:1fr 1fr;gap:10px;min-width:0}
+.code-repair-columns>div{min-width:0}
+.code-repair-columns span{font-size:9px;letter-spacing:.1em;color:var(--muted)}
+.code-repair-columns pre{max-height:180px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;padding:9px;border:1px solid var(--line);border-radius:7px;background:var(--panel);font:10px/1.5 ui-monospace,monospace}
+.code-diagnostic p{margin:0;color:var(--muted);font-size:11px;overflow-wrap:anywhere}
+@media(max-width:650px){.code-repair-columns{grid-template-columns:1fr}}
