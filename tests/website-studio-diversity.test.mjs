@@ -16,12 +16,12 @@ test("candidate evaluator scores real generated sites and exposes actionable qua
 
 test("four selected candidates have different architecture families and low structural similarity", () => {
   const batch = makeBatch();
-  const result = selectDiverseCandidates(batch, { limit: 4, maxSimilarity: 0.84 });
+  const result = selectDiverseCandidates(batch, { limit: 4, maxSimilarity: 0.80 });
   assert.equal(result.candidates.length, 4);
   assert.equal(new Set(result.candidates.map(candidate => candidate.spec.architecture)).size, 4);
   for (let i = 0; i < result.candidates.length; i++) {
     for (let j = i + 1; j < result.candidates.length; j++) {
-      assert.ok(compareLayoutSimilarity(result.candidates[i], result.candidates[j]) < 0.84);
+      assert.ok(compareLayoutSimilarity(result.candidates[i], result.candidates[j]) < 0.80);
     }
   }
   assert.equal(result.report.selected, 4);
@@ -40,4 +40,13 @@ test("candidate selection does not mutate source candidates", () => {
   const before = batch.map(candidate => candidate.spec.variant);
   selectDiverseCandidates(batch, { limit: 4 });
   assert.deepEqual(batch.map(candidate => candidate.spec.variant), before);
+});
+
+test("near-identical markup and styling are rejected even when their architecture labels differ", () => {
+  const [base, alternative] = makeBatch();
+  const nearDuplicate = { ...base, spec: { ...base.spec, architecture: "invented-distinct-label" } };
+  assert.ok(compareLayoutSimilarity(base, nearDuplicate) >= 0.80);
+  const result = selectDiverseCandidates([base, nearDuplicate, alternative], { limit: 2, maxSimilarity: 0.80 });
+  assert.ok(!result.candidates.includes(nearDuplicate));
+  assert.equal(result.candidates.length, 2);
 });
