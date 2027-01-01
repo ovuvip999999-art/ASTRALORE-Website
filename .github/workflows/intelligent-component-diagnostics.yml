@@ -1,0 +1,27 @@
+name: Intelligent Component Diagnostics
+
+on:
+  push:
+    branches:
+      - feature/studio-intelligent-component-diagnostics
+
+permissions:
+  contents: read
+
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check Studio and diagnostics syntax
+        run: |
+          node --check website-studio.js
+          node --check backend/intelligent-component-diagnostics.mjs
+      - name: Run Intelligent Component diagnostics tests
+        run: node --test backend/intelligent-component-diagnostics.test.mjs
