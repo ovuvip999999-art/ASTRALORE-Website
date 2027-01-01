@@ -1,6 +1,7 @@
 import { resolveProjectReference, resolvePageEntry, listHtmlPages } from "./website-studio-routing.mjs";
 import { createWebsiteProject } from "./website-studio-generator.mjs";
 import { selectDiverseCandidates } from "./website-studio-diversity.mjs";
+import { renderLayoutDocument } from "./website-studio-layout-renderer.mjs";
 import { languageForPath, lineColumn, findNextMatch, replaceAllText, indentSelection, highlightCode, lineNumbers, matchingPair, autocompleteSuggestions, formatDocument } from "./website-studio-editor.mjs";
 import { formatDocumentAsync } from "./website-studio-formatters.mjs";
 import { isSafeVisualSelector, normalizeVisualStyles, visualSelectionSummary } from "./website-studio-visual.mjs";
@@ -369,6 +370,43 @@ $("layers-refresh").addEventListener("click",renderLayers);$("open-project-libra
  showVisualMenuRoot();
 }
 function showVisualMenuRoot(){document.querySelectorAll("[data-visual-menu-panel]").forEach(panel=>panel.hidden=true);$("visual-menu-root").hidden=false}function showVisualMenuCategory(category){const panel=document.querySelector(`[data-visual-menu-panel="${category}"]`);if(!panel)return;$("visual-menu-root").hidden=true;document.querySelectorAll("[data-visual-menu-panel]").forEach(item=>item.hidden=item!==panel);panel.querySelector("input,select,button:not([data-visual-menu-back])")?.focus({preventScroll:true})}document.querySelector(".visual-context-panel").addEventListener("click",e=>{const option=e.target.closest("[data-visual-menu-category]");if(option){showVisualMenuCategory(option.dataset.visualMenuCategory);return}if(e.target.closest("[data-visual-menu-back]"))showVisualMenuRoot()});$("visual-context-menu").addEventListener("click",()=>{const details=document.querySelector(".visual-context-panel");if(!selectedVisual||!details)return;details.open=!details.open;$("visual-context-menu").setAttribute("aria-expanded",String(details.open));if(details.open)showVisualMenuRoot()});$("choose-background-image").addEventListener("click",()=>$("background-image-file").click());$("choose-background-video").addEventListener("click",()=>$("background-video-file").click());$("background-image-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"image").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("background-video-file").addEventListener("change",e=>importVisualBackground(e.target.files?.[0],"video").catch(error=>toast(error.message)).finally(()=>{e.target.value=""}));$("visual-background-asset").addEventListener("change",()=>{if($("visual-background-asset").value)$("visual-background-video-asset").value="";applyVisualBackground()});$("visual-background-video-asset").addEventListener("change",()=>{if($("visual-background-video-asset").value)$("visual-background-asset").value="";applyVisualBackground()});$("apply-visual-spacing").addEventListener("click",applyVisualStyle);$("apply-visual-layout-border").addEventListener("click",applyVisualLayout);document.addEventListener("keydown",e=>{if(e.key==="Escape"){const details=document.querySelector(".visual-context-panel");if(details?.open){details.open=false;showVisualMenuRoot();$("visual-context-menu").setAttribute("aria-expanded","false")}}});
+const LAYOUT_ARCHETYPE_ORDER=["editorial","immersive","asymmetric","bento","magazine","minimal","split","storefront"];
+function createLayoutDrivenProject(description,variant){
+ const generated=createWebsiteProject(description,{seed:"astralore-structural-layout-v1",variant});
+ const archetype=LAYOUT_ARCHETYPE_ORDER[((variant%LAYOUT_ARCHETYPE_ORDER.length)+LAYOUT_ARCHETYPE_ORDER.length)%LAYOUT_ARCHETYPE_ORDER.length];
+ const plan=generated.spec.plan||{};
+ const features=(plan.features||[]).map(feature=>({title:feature.title,body:feature.description||("Explore "+feature.title.toLowerCase()+" through a thoughtfully designed experience.")}));
+ const requested=(plan.requestedSections||[]).map(title=>({title,body:"Discover the details, stories and useful information about "+String(title).toLowerCase()+"."}));
+ const defaults=[
+  {title:"Discover more",body:"Explore the ideas, places and experiences that make this offering distinctive."},
+  {title:"Made with purpose",body:"A closer look at the details, people and thinking behind every experience."},
+  {title:"What makes it different",body:"Thoughtful choices and useful details come together in one considered experience."},
+  {title:"Stories and perspectives",body:"See how others discover, use and enjoy what matters to them."},
+  {title:"Take the next step",body:"Find the right starting point and make your next move with confidence."}
+ ];
+ const sections=[...features,...requested];
+ const seen=new Set();
+ const unique=sections.filter(section=>{const key=String(section.title||"").toLowerCase();if(!key||seen.has(key))return false;seen.add(key);return true;});
+ while(unique.length<5)unique.push(defaults[unique.length]);
+ const styleFile=generated.files.find(file=>file.path==="styles.css");
+ const home=renderLayoutDocument({archetype},{
+  title:generated.name,
+  subtitle:plan.audience?("A considered experience created for "+plan.audience+"."):(plan.objective?String(plan.objective).replace(/-/g," "):"Discover a more considered way to explore what matters."),
+  cta:plan.cta||"Explore now",
+  sections:unique.slice(0,7),
+  existingCss:styleFile?.content||""
+ });
+ generated.files=generated.files.map(file=>{
+  if(file.path==="index.html")return {...file,content:home.html};
+  if(file.path==="styles.css")return {...file,content:home.css};
+  return file;
+ });
+ generated.spec.architecture=archetype;
+ generated.spec.variant=variant;
+ generated.summary+=" The homepage uses the "+archetype+" structural composition.";
+ return generated;
+}
+
 function renderWebsiteCandidates(candidates,diversityReport=null){
  const host=$("describe-build-candidate-grid"),section=$("describe-build-candidates"),insight=$("describe-build-understanding");
  host.replaceChildren();
@@ -384,7 +422,7 @@ function renderWebsiteCandidates(candidates,diversityReport=null){
   const card=document.createElement("article");card.className="generator-candidate";
   const head=document.createElement("div");head.className="generator-candidate-head";
   const title=document.createElement("strong");title.textContent="Option "+String(index+1).padStart(2,"0");
-  const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
+  const direction=document.createElement("span");const architectureLabels={editorial:"Editorial · type-led",asymmetric:"Asymmetric · offset",bento:"Bento · modular grid",sidebar:"Sidebar · split rail",immersive:"Immersive · full-bleed",magazine:"Magazine · layered",dashboard:"Dashboard · modular",stacked:"Stacked · framed",minimal:"Minimal · whitespace",split:"Split-screen · narrative",storefront:"Storefront · product grid"};direction.textContent=candidate.spec.label+" · "+(architectureLabels[candidate.spec.architecture]||candidate.spec.architecture||("layout "+(candidate.spec.variant+1)));
   head.append(title,direction);
   const frame=document.createElement("iframe");frame.className="generator-candidate-preview";frame.title="Preview of design option "+(index+1);frame.setAttribute("sandbox","allow-scripts");frame.loading="lazy";
   const html=candidate.files.find(file=>file.path==="index.html").content;
@@ -422,7 +460,7 @@ async function generateDescribedProject(){
  generatedWebsiteCandidates=[];$("describe-build-candidates").hidden=true;$("describe-build-candidate-grid").replaceChildren();
  button.disabled=true;button.textContent="Creating four directions…";
  try{
-  const pool=Array.from({length:8},(_,variant)=>createWebsiteProject(prompt,{seed:crypto.randomUUID(),variant}));
+  const pool=Array.from({length:8},(_,variant)=>createLayoutDrivenProject(prompt,variant));
   pool.forEach(candidate=>validateProject(candidate.files));
   const selection=selectDiverseCandidates(pool,{limit:4,maxSimilarity:0.80});
   if(selection.candidates.length!==4)throw new Error("The layout evaluator could not find four distinct, valid designs. Try refining your brief.");
