@@ -384,7 +384,7 @@ test("fitness tracking prompts generate an analytics product instead of the coac
   const coaching = createWebsiteProject("Create a premium fitness coaching studio website with personal training programs, group classes and membership options.", { seed: "fitness-mode", variant: 0 });
   const analyticsHtml = analytics.files.find(file => file.path === "index.html").content;
   const coachingHtml = coaching.files.find(file => file.path === "index.html").content;
-  assert.match(analyticsHtml, /class="[^"]*\\bfitness-dashboard\\b/);
+  assert.match(analyticsHtml, /class="[^"]*\bfitness-dashboard\b/);
   assert.match(analyticsHtml, /class="fitness-metrics"/);
   assert.match(analyticsHtml, /class="fitness-assessments"/);
   assert.match(analyticsHtml, /class="fitness-activity"/);
