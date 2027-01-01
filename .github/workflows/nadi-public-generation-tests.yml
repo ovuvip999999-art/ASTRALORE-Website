@@ -9,6 +9,7 @@ on:
       - "backend/community-compute/public-generation-policy.test.mjs"
       - "backend/community-compute/inference-worker-runtime.mjs"
       - "backend/community-compute/inference-worker-runtime.test.mjs"
+      - "backend/community-compute/worker-protocol.mjs"
       - ".github/workflows/nadi-public-generation-tests.yml"
   pull_request:
     branches:
