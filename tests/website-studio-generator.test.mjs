@@ -392,3 +392,21 @@ test("fitness tracking prompts generate an analytics product instead of the coac
   assert.match(coachingHtml, /class="fitness-programs"/);
   assert.doesNotMatch(coachingHtml, /class="fitness-metrics"/);
 });
+
+
+test("all website categories receive semantic page blueprints, not only niche templates", () => {
+  const prompts = [
+    "Create a modern restaurant website with a seasonal menu, chef story and reservations.",
+    "Create a premium creative portfolio for a product designer with selected work and contact details.",
+    "Create a SaaS platform website with product features, analytics dashboard and pricing plans.",
+    "Create an online store for handmade home goods with product collections and a brand story."
+  ];
+  for (const prompt of prompts) {
+    const result = createWebsiteProject(prompt, { seed: "category-blueprint", variant: 5 });
+    const html = result.files.find(file => file.path === "index.html").content;
+    assert.match(html, /data-blueprint-version="1"/, prompt);
+    assert.match(html, /data-blueprint-layout="(editorial|asymmetric|bento|sidebar|immersive|magazine|dashboard|stacked)"/, prompt);
+    assert.match(html, /data-blueprint-role="hero"/, prompt);
+    assert.match(html, /blueprint-composed/, prompt);
+  }
+});

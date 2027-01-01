@@ -527,8 +527,8 @@ function blueprintRole(node) {
 }
 
 function applyPageBlueprint(spec, markup) {
-  if (!spec.plan?.niche || !markup.includes('class="niche-home')) return markup;
-  const opening = /<div\b[^>]*\bclass=["'][^"']*\bniche-home\b[^"']*["'][^>]*>/i.exec(markup);
+  if (!markup.includes('<div') || !markup.includes('class=')) return markup;
+  const opening = /<div\b[^>]*\bclass=["'][^"']+["'][^>]*>/i.exec(markup);
   if (!opening) return markup;
   const divToken = /<\/?div\b[^>]*>/gi; divToken.lastIndex = opening.index;
   let depth = 0, closeStart = -1, closeEnd = -1, match;
@@ -560,13 +560,12 @@ function applyPageBlueprint(spec, markup) {
   const annotated = ordered.map((node, index) => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="' + node.role + '" data-blueprint-index="' + index + '"'));
   const finalNodes = annotated.concat(navigation.map(node => node.html.replace(/^<([a-z][a-z0-9:-]*)\b/i, '<$1 data-blueprint-role="navigation" data-blueprint-index="' + ordered.length + '"')));
   const architecture = LAYOUT_ARCHITECTURES[spec.variant] || 'editorial';
-  const rootOpen = opening[0].replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
+  const rootOpen = opening[0].replace(/class=["']([^"']*)["']/, 'class="$1 blueprint-composed layout-architecture-' + spec.variant + '"').replace(/>$/, ' data-blueprint-version="1" data-blueprint-layout="' + architecture + '" data-blueprint-order="' + ordered.map(node => node.role).join(',') + '">');
   return markup.slice(0, opening.index) + rootOpen + finalNodes.join('') + markup.slice(closeStart);
 }
 
 function getBlueprintCompositionStyles(spec) {
-  if (!spec.plan?.niche) return '';
-  const root = '.niche-home[data-blueprint-version="1"]';
+  const root = '.blueprint-composed[data-blueprint-version="1"]';
   const role = name => root + '>[data-blueprint-role="' + name + '"]';
   const layouts = [
     role('hero') + '{padding-top:clamp(76px,10vw,140px);padding-bottom:clamp(76px,10vw,140px)}' + role('offerings') + '{max-width:1080px;margin-left:auto;margin-right:auto}' + role('proof') + '{border-top:1px solid var(--line)}',
