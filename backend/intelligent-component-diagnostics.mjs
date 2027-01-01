@@ -69,13 +69,15 @@ function scanDelimiters(source, path, language) {
     }
     if (ch === ")" || ch === "]" || ch === "}") {
       const expected = ch === ")" ? "(" : ch === "]" ? "[" : "{";
-      const opening = stack.pop();
+      const opening = stack[stack.length - 1];
       if (!opening || opening.ch !== expected) {
         issues.push(diagnostic({
           path, source, offset: i, code: "MISMATCHED_DELIMITER",
           rule: language + "/balanced-delimiters",
           message: "Unexpected closing '" + ch + "'. Check the surrounding " + language + " syntax."
         }));
+      } else {
+        stack.pop();
       }
     }
   }
