@@ -435,3 +435,20 @@ test("generated websites include local premium motion, accessible reduced-motion
     assert.doesNotMatch(js, /https?:\/\/(?!www\.w3\.org)/, "Generated visual runtime must not depend on remote image services");
   }
 });
+
+
+test("each Describe & Build candidate receives its own original SVG artwork composition", () => {
+  const brief = "Create a premium travel discovery website for curated adventure trips.";
+  const candidates = Array.from({ length: 8 }, (_, variant) =>
+    createWebsiteProject(brief, { seed: "artwork-diversity", variant })
+  );
+  const scripts = candidates.map(candidate => candidate.files.find(file => file.path === "app.js").content);
+  const markers = scripts.map(script => script.match(/const artVariant=(\d+);/)?.[1]);
+  assert.deepEqual(markers, ["0","1","2","3","4","5","6","7"]);
+  assert.equal(new Set(scripts).size, 8, "Each candidate must carry a distinct generated artwork selection");
+  for (const script of scripts) {
+    assert.match(script, /data-artwork-variation/);
+    assert.match(script, /createElementNS\("http:\/\/www\.w3\.org\/2000\/svg","g"\)/);
+    assert.match(script, /artworkOverlay\.innerHTML=artworkVariants\[artVariant%artworkVariants\.length\]/);
+  }
+});
