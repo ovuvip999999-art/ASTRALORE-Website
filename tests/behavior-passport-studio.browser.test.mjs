@@ -124,7 +124,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   assert.match(interpretedBrief,/warm palette/i,"The gallery should show the inferred visual palette");
   const candidateFrames=await page.locator(".generator-candidate-preview").evaluateAll(frames=>frames.map(frame=>frame.getAttribute("srcdoc")||""));
   assert.equal(candidateFrames.length,4);
-  const candidateVariants=candidateFrames.map(frame=>frame.match(/data-generator-variant="(\\d+)"/)?.[1]);
+  const candidateVariants=candidateFrames.map(frame=>frame.match(/data-generator-variant="(\d+)"/)?.[1]);
   assert.ok(candidateVariants.every(variant=>variant!==undefined),"Every candidate should expose its generated variant");
   assert.equal(new Set(candidateVariants).size,4,"Each generation should offer four distinct layout variants");
   assert.equal(await page.locator("#describe-build-prompt").inputValue(),"Create a warm restaurant website for Cedar House with a menu, gallery, about and contact page.","The original prompt should remain available after generation");
