@@ -653,9 +653,10 @@ function renderScript() {
 const reduceMotion=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 const motionTargets=[...document.querySelectorAll(".hero-copy-wrap,.hero-art,.hero-stamp,.intro-band,.section-heading,.feature-card,.statement-band,.closing-content,.site-footer")];
 motionTargets.forEach((node,index)=>{node.dataset.motion="";node.style.setProperty("--motion-delay",Math.min(index%4,3)*85+"ms");});
+let observer=null;
 if(!reduceMotion&&"IntersectionObserver" in window){
   document.documentElement.classList.add("premium-motion-ready");
-  const observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add("is-visible");observer.unobserve(entry.target);}}),{threshold:.12,rootMargin:"0px 0px -36px 0px"});
+  observer=new IntersectionObserver(entries=>entries.forEach(entry=>{if(entry.isIntersecting){entry.target.classList.add("is-visible");observer.unobserve(entry.target);}}),{threshold:.12,rootMargin:"0px 0px -36px 0px"});
   motionTargets.forEach(node=>observer.observe(node));
 }else{motionTargets.forEach(node=>node.classList.add("is-visible"));}
 const hero=document.querySelector("main .hero,main .niche-hero,main .restaurant-hero,main .portfolio-hero,main .shop-hero,main .saas-hero");
