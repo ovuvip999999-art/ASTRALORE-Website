@@ -120,3 +120,40 @@ test("traces transitive affected files through multi-hop import chains", () => {
     "src/components/card.js", "src/data/model.js", "src/page.js"
   ]);
 });
+
+
+test("repairs a missing control-flow parenthesis at the block boundary", () => {
+  const files = [{
+    path: "app.js",
+    content: [
+      "function calculateTotal(price, quantity) {",
+      "  const subtotal = price * quantity;",
+      "",
+      "  if (subtotal > 100 {",
+      "    return subtotal * 0.9;",
+      "  }",
+      "",
+      "  return subtotal;",
+      "}",
+      "",
+      "const result = calculateTotal(50, 3);",
+      "console.log(result);"
+    ].join("\\n")
+  }];
+  const diagnostics = analyzeProjectDiagnostics(files).diagnostics;
+  const report = analyzeRootCauses(files, diagnostics);
+  const plan = createRootCauseRepairPlan(files, diagnostics, report);
+  assert.equal(plan.steps.length, 1);
+  assert.match(plan.steps[0].description, /missing closing '\\)'/);
+  assert.match(plan.steps[0].correctedContent, /if \\(subtotal > 100\\) \\{/);
+  assert.equal(analyzeProjectDiagnostics([{ ...files[0], content: plan.steps[0].correctedContent }]).counts.error, 0);
+  assert.equal(files[0].content.includes("if (subtotal > 100 {"), true);
+});
+
+test("does not guess when a control-flow condition contains nested object syntax", async () => {
+  const { createSafeRepairProposal } = await import("./intelligent-component-repair.mjs");
+  const files = [{ path: "app.js", content: "if (check({ enabled: true }) {" }];
+  const issue = analyzeProjectDiagnostics(files).diagnostics.find(item => item.code === "UNCLOSED_DELIMITER" && item.delimiter === "(");
+  assert.ok(issue);
+  assert.equal(createSafeRepairProposal(files, issue.id), null);
+});
