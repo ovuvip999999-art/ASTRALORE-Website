@@ -1,0 +1,36 @@
+name: NADI Public Generation Policy Tests
+
+on:
+  push:
+    branches:
+      - feature/nadi-public-generation-orchestrator
+    paths:
+      - "backend/community-compute/public-generation-policy.mjs"
+      - "backend/community-compute/public-generation-policy.test.mjs"
+      - ".github/workflows/nadi-public-generation-tests.yml"
+  pull_request:
+    branches:
+      - feature/nadi-control-plane-e2e
+    paths:
+      - "backend/community-compute/public-generation-policy.mjs"
+      - "backend/community-compute/public-generation-policy.test.mjs"
+      - ".github/workflows/nadi-public-generation-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  policy-and-control-plane-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Syntax validation
+        run: node --check backend/community-compute/public-generation-policy.mjs
+      - name: Public generation privacy and routing tests
+        run: node --test backend/community-compute/public-generation-policy.test.mjs backend/community-compute/nadi-control-plane.e2e.test.mjs
