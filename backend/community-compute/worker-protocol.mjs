@@ -230,7 +230,7 @@ export function rankCommunityWorkerCandidates(workers, options = {}) {
   return candidates.slice(0, limit);
 }
 
-function normalizeMessages(messages) {
+function randomProtocolNonce() {\n  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(24));\n  return Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("");\n}\n\nfunction normalizeMessages(messages) {
   if (!Array.isArray(messages) || messages.length === 0 ||
       messages.length > ASTRA_COMMUNITY_WORKER_LIMITS.maxMessages) {
     throw new TypeError("messages must contain between 1 and 32 items.");
