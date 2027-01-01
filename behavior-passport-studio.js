@@ -9,7 +9,7 @@ import { loadTypeScriptCompiler, analyzeWithTypeScript } from "./backend/intelli
 (() => {
 "use strict";
 const DB="behavior-passport-studio-v1",STORE="projects",MAX_FILES=2000,MAX_FILE=64*1024*1024,MAX_TOTAL=100*1024*1024;
-let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:""},codeRevision=0,compilerRun=0,compilerTimer=0;
+let compilerReport={status:"idle",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:null},codeRevision=0,compilerRun=0,compilerTimer=0;
 const $=id=>document.getElementById(id);let generatedWebsiteCandidates=[];let db,project=null,activePath=null,openTabs=[],saveTimer=0,previewTimer=0,toastTimer=0,consoleLines=[],currentPreviewPath="index.html",collapsedFolders=new Set(),collapsedLayers=new Set(),selectedVisual=null,lastVisualBackgroundValue=null,draggedLayer=null,visualEditMode=false;
 const starterFiles=[
 {path:"index.html",kind:"text",content:"<!doctype html>\n<html lang=\"en\">\n<head>\n  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\n  <title>My first website</title>\n  <link rel=\"stylesheet\" href=\"styles.css\">\n</head>\n<body>\n  <main class=\"hero\">\n    <p class=\"eyebrow\">MY FIRST PROJECT</p>\n    <h1>Hello, universe.</h1>\n    <p>Edit this page and watch your changes appear in the preview.</p>\n    <button id=\"hello-button\">Try me</button>\n  </main>\n  <script src=\"app.js\"></script>\n</body>\n</html>"},
@@ -40,7 +40,7 @@ function collectCodeDiagnostics(){
  if(!project)return {diagnostics:[],errors:0};
  const textFiles=project.files.filter(file=>file.kind==="text"&&typeof file.content==="string");
  const report=analyzeProjectDiagnostics(textFiles),diagnostics=[...report.diagnostics];
- if(compilerReport.status==="ready")diagnostics.push(...compilerReport.diagnostics);
+ if(compilerReport.status==="ready"&&compilerReport.projectId===project.id)diagnostics.push(...compilerReport.diagnostics);
  const rank={error:0,warning:1,info:2};
  diagnostics.sort((a,b)=>(rank[a.severity]??3)-(rank[b.severity]??3)||a.path.localeCompare(b.path)||a.line-b.line);
  return {diagnostics,errors:diagnostics.filter(item=>item.severity==="error").length};
@@ -49,15 +49,15 @@ async function refreshCompilerDiagnostics(){
  if(!project)return compilerReport;
  const run=++compilerRun,revision=codeRevision,projectId=project.id;
  const files=project.files.filter(file=>file.kind==="text"&&typeof file.content==="string").map(file=>({path:file.path,content:file.content}));
- compilerReport={status:"checking",diagnostics:[],version:"",analyzedFiles:0,error:""};
+ compilerReport={status:"checking",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId};
  try{
   const ts=await loadTypeScriptCompiler();
   const result=analyzeWithTypeScript(ts,files);
   if(run!==compilerRun||revision!==codeRevision||project?.id!==projectId)return compilerReport;
-  compilerReport={status:"ready",diagnostics:[...result.diagnostics],version:result.version,analyzedFiles:result.analyzedFiles,error:""};
+  compilerReport={status:"ready",diagnostics:[...result.diagnostics],version:result.version,analyzedFiles:result.analyzedFiles,error:"",projectId};
  }catch(error){
   if(run!==compilerRun||revision!==codeRevision||project?.id!==projectId)return compilerReport;
-  compilerReport={status:"unavailable",diagnostics:[],version:"",analyzedFiles:0,error:error?.message||"Compiler unavailable"};
+  compilerReport={status:"unavailable",diagnostics:[],version:"",analyzedFiles:0,error:error?.message||"Compiler unavailable",projectId};
  }
  renderCodeIntelligence();
  return compilerReport;
@@ -70,11 +70,11 @@ function renderCodeIntelligence(){
  const host=$("bottom-problems");if(!host)return;
  if(!project){host.textContent="Open a project to analyze its code.";return}
  const report=collectCodeDiagnostics(),issues=report.diagnostics;
- const compilerStatus=compilerReport.status==="ready"
+ const activeCompilerStatus=compilerReport.projectId===project.id?compilerReport.status:"idle";\n const compilerStatus=activeCompilerStatus==="ready"
   ?'<div class="code-compiler-status">TypeScript Compiler '+esc(compilerReport.version)+' · checked '+compilerReport.analyzedFiles+' source files · source stays on this device</div>'
-  :compilerReport.status==="unavailable"
+  :activeCompilerStatus==="unavailable"
    ?'<div class="code-compiler-status is-warning">Compiler unavailable · showing basic static checks only. '+esc(compilerReport.error)+'</div>'
-   :compilerReport.status==="checking"
+   :activeCompilerStatus==="checking"
     ?'<div class="code-compiler-status">TypeScript Compiler · checking source locally…</div>'
     :'<div class="code-compiler-status">Compiler check runs before preview. Project source is never uploaded or executed by diagnostics.</div>';
  if(!issues.length){host.innerHTML=compilerStatus+'<div class="code-health-ok">Code Health · No issues found by the available checks.</div>';return}
@@ -96,7 +96,7 @@ function applyCodeRepair(diagnosticId){
  if(!proposal)return;
  const file=project.files.find(item=>item.path===proposal.path);
  if(!file||file.content!==proposal.originalContent)return;
- const previous=file.content;file.content=proposal.correctedContent;codeRevision++;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:""};
+ const previous=file.content;file.content=proposal.correctedContent;codeRevision++;compilerReport={status:"pending",diagnostics:[],version:"",analyzedFiles:0,error:"",projectId:project?.id||null};
  const remaining=collectCodeDiagnostics().diagnostics.filter(item=>item.path===file.path&&item.severity==="error");
  if(remaining.length){file.content=previous;renderCodeIntelligence();toast("Repair rejected: verification found remaining errors.");return}
  pushEditorHistory(file.path,previous);
