@@ -173,6 +173,119 @@ export function buildWebsiteCompositionPlan(prompt, generationSeed = "") {
   });
 }
 
+
+const COMPOSITION_STYLE_START = "/* ASTRA COMPOSITION ENGINE START */";
+const COMPOSITION_STYLE_END = "/* ASTRA COMPOSITION ENGINE END */";
+
+export function applyWebsiteCompositionStyles(files, plan) {
+  if (!Array.isArray(files) || !plan?.category || !plan?.architecture || !plan?.blueprint?.signature) return files;
+  const next = files.map(file => ({ ...file }));
+  const entryIndex = next.findIndex(file => /(^|\/)index\.html?$/i.test(String(file?.path || "")));
+  if (entryIndex < 0) return next;
+  let cssIndex = next.findIndex(file => /(^|\/)styles\.css$/i.test(String(file?.path || "")));
+  if (cssIndex < 0) cssIndex = next.findIndex(file => /\.css$/i.test(String(file?.path || "")));
+  if (cssIndex < 0) {
+    next.push({ path: "styles.css", content: "" });
+    cssIndex = next.length - 1;
+  }
+  const entry = next[entryIndex];
+  const stylesheetPath = next[cssIndex].path;
+  const relativeStylesheet = String(stylesheetPath).replace(/^[.][/]/, "");
+  if (!/<link\b[^>]*\brel\s*=\s*["']stylesheet["'][^>]*>/i.test(entry.content)) {
+    const link = '<link rel="stylesheet" href="' + relativeStylesheet + '">';
+    entry.content = /<\/head\s*>/i.test(entry.content)
+      ? entry.content.replace(/<\/head\s*>/i, link + "\n</head>")
+      : link + "\n" + entry.content;
+  }
+  const root = 'main[data-site-archetype="' + plan.category + '"][data-layout-archetype="' + plan.architecture + '"]';
+  const role = name => root + ' > [data-section-role="' + name + '"]';
+  const roles = names => names.map(role).join(",");
+  const hero = roles(["hero","editorial-intro","poster-hero","invitation","statement","cover","masthead","typographic-hero","campaign","menu-board","destination-atlas","event-calendar","course-catalog","project-wall"]);
+  const proof = roles(["proof","testimonials","reviews","outcomes","metrics","recognition","guest-stories","impact"]);
+  const offerings = roles(["programs","courses","collections","featured-products","menu","destinations","selected-work","services","latest-articles","product-grid","experience","signature-dishes","learning-paths","lineup","schedule"]);
+  const process = roles(["process","journey","itinerary","events","ceremony","timeline","field-notes","teaching-method","approach","brand-story","curriculum"]);
+  const conversion = roles(["booking","planning","rsvp","enrol","tickets","registration","contact","newsletter","actions","reservation","enquiry","location"]);
+  const navigation = roles(["navigation","sidebar-navigation","filters","categories","departments"]);
+  const topology = String(plan.blueprint.topology || "").toLowerCase();
+  let layout = "";
+  if (topology.includes("asymmetric")) {
+    layout = root + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:clamp(18px,2.8vw,38px);align-items:start}' +
+      hero + '{grid-column:1/span 8;min-height:clamp(520px,68vh,780px);align-self:center}' +
+      proof + '{grid-column:9/-1;align-self:end;padding:clamp(20px,3vw,38px);background:var(--surface-alt,rgba(120,120,120,.08))}' +
+      offerings + '{grid-column:1/span 7}' + process + '{grid-column:8/-1}' +
+      conversion + '{grid-column:2/span 10;padding:clamp(28px,5vw,64px);border-block:1px solid var(--accent,currentColor)}';
+  } else if (topology.includes("split-screen")) {
+    layout = root + '{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(280px,.95fr);gap:clamp(18px,3vw,42px);align-items:stretch}' +
+      hero + '{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1.1fr) minmax(260px,.9fr);gap:clamp(24px,5vw,72px);align-items:center;min-height:68vh}' +
+      offerings + '{grid-column:1;padding:clamp(24px,4vw,52px);background:var(--surface,transparent)}' +
+      proof + '{grid-column:2;align-self:center;padding:clamp(24px,4vw,52px);background:var(--surface-alt,transparent)}' +
+      process + '{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}' +
+      conversion + '{grid-column:1/-1;padding:clamp(30px,5vw,68px);border:1px solid var(--accent,currentColor)}';
+  } else if (topology.includes("modular bento")) {
+    layout = root + '{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;align-items:stretch}' +
+      hero + '{grid-column:1/-1;min-height:54vh;padding:clamp(32px,6vw,80px);background:var(--surface-alt,transparent);border:1px solid var(--line,currentColor)}' +
+      offerings + '{grid-column:span 7;min-height:360px;padding:clamp(24px,4vw,48px);background:var(--surface,transparent);border:1px solid var(--line,currentColor)}' +
+      proof + '{grid-column:span 5;padding:clamp(24px,4vw,48px);background:var(--surface-alt,transparent)}' +
+      process + '{grid-column:span 5;padding:clamp(24px,4vw,48px);border:1px solid var(--line,currentColor)}' +
+      conversion + '{grid-column:span 7;padding:clamp(28px,4vw,54px);background:var(--surface,transparent);border:1px solid var(--accent,currentColor)}';
+  } else if (topology.includes("full-bleed")) {
+    layout = root + '{display:block;width:100%;max-width:none;padding-inline:0;overflow:hidden}' +
+      hero + '{width:100vw;max-width:none;min-height:88svh;margin-inline:calc(50% - 50vw);padding:clamp(90px,14vw,180px) max(7vw,calc((100vw - 1240px)/2));display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(145deg,var(--surface-alt,rgba(120,120,120,.16)),transparent)}' +
+      offerings + '{width:min(1160px,88%);margin:clamp(70px,10vw,130px) auto;padding:clamp(24px,4vw,54px)}' +
+      proof + '{width:100%;padding:clamp(60px,9vw,110px) 8vw;background:var(--surface-alt,transparent)}' +
+      process + '{width:min(1080px,86%);margin:80px auto}' +
+      conversion + '{width:100%;padding:clamp(60px,9vw,110px) 8vw;background:var(--surface,transparent)}';
+  } else if (topology.includes("persistent navigation rail")) {
+    layout = root + '{display:grid;grid-template-columns:minmax(190px,260px) minmax(0,1fr);gap:clamp(22px,4vw,56px);align-items:start}' +
+      navigation + '{grid-column:1;position:sticky;top:24px;align-self:start;padding:24px 0;border-right:1px solid var(--line,currentColor)}' +
+      hero + '{grid-column:2;grid-row:1/span 2;min-height:60vh;padding:clamp(28px,5vw,66px);background:var(--surface-alt,transparent)}' +
+      offerings + '{grid-column:2;padding:clamp(24px,4vw,48px);background:var(--surface,transparent)}' +
+      proof + ',' + process + '{grid-column:1;padding:22px 0;border-top:1px solid var(--line,currentColor)}' +
+      conversion + '{grid-column:2;padding:clamp(28px,4vw,54px);border:1px solid var(--accent,currentColor)}';
+  } else if (topology.includes("catalogue grid")) {
+    layout = root + '{display:grid;grid-template-columns:minmax(180px,.28fr) minmax(0,.72fr);gap:clamp(22px,4vw,58px);align-items:start}' +
+      hero + '{grid-column:1/-1;min-height:52vh;padding:clamp(38px,7vw,90px);background:var(--surface-alt,transparent)}' +
+      navigation + '{grid-column:1;position:sticky;top:24px;align-self:start;padding:22px;background:var(--surface,transparent);border:1px solid var(--line,currentColor)}' +
+      offerings + '{grid-column:2;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}' +
+      proof + '{grid-column:1/-1;padding:clamp(28px,5vw,62px);background:var(--surface-alt,transparent)}' +
+      process + '{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}' +
+      conversion + '{grid-column:1/-1;padding:clamp(28px,5vw,62px);border-block:1px solid var(--accent,currentColor)}';
+  } else {
+    layout = root + '{display:block;width:min(980px,88%);margin-inline:auto}' +
+      hero + '{min-height:64vh;padding:clamp(80px,12vw,150px) 0;display:flex;flex-direction:column;justify-content:center;border-bottom:1px solid var(--line,currentColor)}' +
+      offerings + '{width:86%;margin:clamp(60px,9vw,110px) 0 clamp(60px,9vw,110px) auto;padding:clamp(24px,4vw,52px);background:var(--surface,transparent)}' +
+      proof + '{width:72%;margin:0 auto clamp(60px,9vw,110px) 0;padding:clamp(26px,4vw,54px);border-left:2px solid var(--accent,currentColor)}' +
+      process + '{width:82%;margin:0 auto clamp(60px,9vw,110px) auto}' +
+      conversion + '{padding:clamp(30px,5vw,66px);background:var(--surface-alt,transparent);border-block:1px solid var(--line,currentColor)}';
+  }
+  const categoryTreatment = plan.category === "wedding" || plan.category === "restaurant" || plan.category === "editorial"
+    ? root + ' h1,' + root + ' h2{font-family:Georgia,"Times New Roman",serif;font-weight:500;letter-spacing:-.055em}'
+    : plan.category === "dashboard"
+      ? root + ' [data-section-role="metrics"],' + root + ' [data-section-role="overview"]{font-variant-numeric:tabular-nums;background:var(--surface-alt,transparent);padding:clamp(20px,3vw,36px)}'
+      : plan.category === "portfolio"
+        ? root + ' [data-section-role="selected-work"],' + root + ' [data-section-role="project-mosaic"],' + root + ' [data-section-role="project-wall"]{gap:clamp(14px,2vw,26px)}'
+        : "";
+  const density = String(plan.blueprint.density || "").toLowerCase().includes("compact")
+    ? "gap:clamp(12px,1.6vw,22px)"
+    : "gap:clamp(22px,4vw,54px)";
+  const block = [
+    COMPOSITION_STYLE_START,
+    "/* Deterministic topology: " + topology + " | architecture: " + plan.architecture + " */",
+    root + '{--astra-composition-signature:"' + plan.blueprint.signature + '";--astra-composition-gap:clamp(22px,4vw,54px);}',
+    root + '> *{min-width:0}',
+    layout,
+    categoryTreatment,
+    "@media(max-width:760px){" + root + '{display:block;width:100%;max-width:100%;padding-inline:6vw}' + root + '>[data-section-role]{width:100%;max-width:100%;min-height:0;margin:0 0 26px;padding:clamp(22px,6vw,38px)}' + hero + '{min-height:0;padding-top:70px;padding-bottom:70px}' + offerings + '{display:block}' + process + '{display:block}' + navigation + '{position:static;border:0;padding:0}' + "}",
+    COMPOSITION_STYLE_END
+  ].filter(Boolean).join("\n");
+  let css = String(next[cssIndex].content || "");
+  const start = css.indexOf(COMPOSITION_STYLE_START);
+  const end = css.indexOf(COMPOSITION_STYLE_END);
+  if (start >= 0 && end >= start) css = css.slice(0, start) + css.slice(end + COMPOSITION_STYLE_END.length);
+  next[cssIndex] = { ...next[cssIndex], content: css.trimEnd() + "\n\n" + block + "\n" };
+  return next;
+}
+
 export function auditWebsiteComposition(files, plan) {
   const entry = (Array.isArray(files) ? files : []).find(file =>
     /(^|\/)index\.html?$/i.test(String(file?.path || ""))
