@@ -218,3 +218,42 @@ test("four candidates for one niche change the actual niche homepage composition
   });
   assert.equal(new Set(inlineStyles).size, 4, "Niche candidates must have four visibly different hero compositions");
 });
+
+
+test("extracts custom offerings and uses them in homepage and dedicated pages", () => {
+  const brief = "Create a premium bakery website for Cedar House, specializing in sourdough loaves, cardamom buns and custom celebration cakes. Make the brand voice warm and confident.";
+  const result = createWebsiteProject(brief, { variant: 2, seed: "bakery-custom" });
+  const home = result.files.find(file => file.path === "index.html").content;
+  const offeringsPage = result.files.find(file => file.path === "products.html")?.content || "";
+  assert.deepEqual(result.spec.plan.offerings, ["sourdough loaves", "cardamom buns", "custom celebration cakes"]);
+  assert.equal(result.spec.plan.voice, "warm and confident");
+  assert.ok(result.spec.pages.includes("products"));
+  assert.match(home, /Sourdough Loaves/);
+  assert.match(home, /Cardamom Buns/);
+  assert.match(offeringsPage, /Custom Celebration Cakes/);
+});
+
+test("extracts service lists, differentiators and explicitly requested sections", () => {
+  const brief = "Build a consultancy for Cedar House. Services include product strategy, team workshops and growth planning. Known for practical advice and measurable outcomes. Brand voice: direct, thoughtful and optimistic. Sections: case studies, resources and contact.";
+  const result = createWebsiteProject(brief, { seed: "consultancy-brief", variant: 1 });
+  const home = result.files.find(file => file.path === "index.html").content;
+  assert.deepEqual(result.spec.plan.offerings, ["product strategy", "team workshops", "growth planning"]);
+  assert.deepEqual(result.spec.plan.differentiators, ["practical advice", "measurable outcomes"]);
+  assert.deepEqual(result.spec.plan.requestedSections, ["case studies", "resources", "contact"]);
+  assert.equal(result.spec.plan.voice, "direct, thoughtful and optimistic");
+  assert.match(home, /Product Strategy/);
+  assert.match(home, /WHAT SETS US APART/);
+  assert.match(home, /Practical Advice/);
+  assert.ok(result.spec.pages.includes("case-studies"));
+  assert.ok(result.spec.pages.includes("resources"));
+});
+
+test("custom brief extraction remains deterministic and safely escaped", () => {
+  const brief = 'Create a studio named Cedar House offering "custom <script>work</script>" and design audits. Known for careful research.';
+  const first = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
+  const second = createWebsiteProject(brief, { seed: "safe-brief", variant: 3 });
+  assert.deepEqual(first.files, second.files);
+  const home = first.files.find(file => file.path === "index.html").content;
+  assert.doesNotMatch(home, /<script>work<\/script>/);
+  assert.match(home, /&lt;script&gt;work/);
+});
