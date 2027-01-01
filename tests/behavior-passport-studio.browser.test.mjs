@@ -33,10 +33,10 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   // same stable element before opening the next contextual editor operation.
   await preview.locator("#hello-button").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"#hello-button",tag:"button",text:el.innerText,identity:{id:el.id,className:el.className,alt:"",name:"",type:el.getAttribute("type")||"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
   await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
-  // Recreate the selected-element overlay after the preview rebuild so its trigger is visible.
-  await preview.locator("#hello-button").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  // Rebuilds create a fresh iframe. Select the element through the real visual-edit
+  // interaction so the iframe recreates its own overlay and three-dot trigger.
+  await preview.locator("#hello-button").click();
   await preview.locator("#__studio_visual_more").waitFor({state:"visible",timeout:3000});
-  // Re-open the contextual menu before navigating categories.
   await preview.locator("#__studio_visual_more").click();
   await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="text"]').click();
