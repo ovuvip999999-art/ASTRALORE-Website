@@ -102,6 +102,24 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator('[data-insert-element="image"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes('alt="New image"'),{timeout:5000});
 
+  // Add Element writes a real event function into the linked project JavaScript file.
+  await preview.locator("main").click();
+  await preview.locator("#__studio_visual_more").click({force:true});
+  await page.locator('[data-visual-menu-category="add"]').click();
+  await page.locator("#visual-behavior-name").fill("handleVisualAction");
+  await page.locator("#visual-behavior-event").selectOption("click");
+  await page.locator("#visual-behavior-code").fill('element.textContent = "Function saved and executed";');
+  await page.locator('[data-insert-element="button"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("data-astra-visual-action")&&document.querySelector("#visual-behavior-file")?.textContent.endsWith(".js"),{timeout:5000});
+  const actionFile=(await page.locator("#visual-behavior-file").textContent()).trim();
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').waitFor({state:"visible",timeout:5000});
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("function handleVisualAction(event, element)")&&document.querySelector("#code-editor")?.value.includes('element.textContent = "Function saved and executed";'),{timeout:5000});
+  await page.locator("#run-preview").click();
+  const behaviourButton=preview.locator('[data-astra-visual-action]');
+  await behaviourButton.waitFor({state:"visible",timeout:5000});
+  await behaviourButton.click();
+  await behaviourButton.waitForFunction(el=>el.textContent==="Function saved and executed",{timeout:5000});
   // Local image and video files are copied into the project and saved into the selected element source.
    await preview.locator("main").click();
    await preview.locator("#__studio_visual_more").click();
