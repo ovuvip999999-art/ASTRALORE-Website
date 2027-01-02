@@ -569,3 +569,8 @@ button:disabled{cursor:not-allowed;opacity:.45}
 
 /* Add Element behaviour editor */
 .visual-behavior-editor{display:grid;gap:8px;margin-top:13px;padding:12px;border:1px solid #34423b;border-radius:10px;background:linear-gradient(145deg,rgba(26,38,33,.96),rgba(18,25,29,.98))}.visual-behavior-editor>label:not(.visual-behavior-enable){font-size:11px;color:#bdc9c2;font-weight:600}.visual-behavior-enable{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;color:#e2eee7}.visual-behavior-editor input:not([type=checkbox]),.visual-behavior-editor select,.visual-behavior-editor textarea{width:100%;min-width:0;border:1px solid #3a4841;border-radius:7px;background:#0f1715;color:#e7eee9;padding:8px;font:inherit;font-size:11px}.visual-behavior-editor textarea{font-family:ui-monospace,SFMono-Regular,Consolas,monospace;line-height:1.55;resize:vertical;tab-size:2}.visual-behavior-help,.visual-behavior-destination{margin:0;color:#9aa9a0;font-size:10px;line-height:1.5}.visual-behavior-destination strong{display:block;margin-top:3px;color:#b9dbc7;overflow-wrap:anywhere;font-weight:600}.visual-behavior-enable input{accent-color:#7eb89a}
+
+
+/* Selected-element actions */
+.visual-element-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.visual-element-actions .button{min-height:30px;padding:6px 10px;font-size:10px}.visual-element-actions .button:disabled{opacity:.42;cursor:not-allowed}.visual-element-actions .danger{color:#e6a19a;border-color:#69413e}.visual-element-actions .danger:not(:disabled):hover{background:#382321;border-color:#a45f57}
+@media(max-width:520px){.visual-inspector-heading{align-items:flex-start;flex-wrap:wrap}.visual-element-actions{width:100%}}
