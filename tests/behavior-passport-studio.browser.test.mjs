@@ -100,8 +100,9 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await preview.locator("main").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
   await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="add"]').click();
-  await page.locator('[data-insert-element="section"]').click();
-  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
+  await page.locator("#visual-add-behavior").uncheck();
+  await page.locator('[data-visual-menu-panel="add"] [data-insert-element="section"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),null,{timeout:5000});
   // Re-select the inserted section through Layers and open its contextual editor
   // explicitly, matching the deterministic selection path used above.
   await page.locator('[data-layer-select]').filter({hasText:"New section"}).last().click();
