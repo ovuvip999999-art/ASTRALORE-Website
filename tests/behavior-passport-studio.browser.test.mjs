@@ -118,6 +118,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator("#run-preview").click();
   const behaviourButton=preview.locator('[data-astra-visual-action]');
   await behaviourButton.waitFor({state:"visible",timeout:5000});
+  await page.locator("#visual-edit-toggle").click(); // Exit selection mode so the page receives the real click.
   await behaviourButton.click();
   await page.waitForTimeout(150);assert.equal((await behaviourButton.textContent()).trim(),"Function saved and executed","The saved project function should execute when its new element is clicked.");
   await page.locator("#visual-edit-toggle").click();await behaviourButton.click();
