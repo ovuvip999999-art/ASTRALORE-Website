@@ -120,6 +120,13 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await behaviourButton.waitFor({state:"visible",timeout:5000});
   await behaviourButton.click();
   await page.waitForTimeout(150);assert.equal((await behaviourButton.textContent()).trim(),"Function saved and executed","The saved project function should execute when its new element is clicked.");
+  await page.locator("#save-visual-element").click();
+  await page.waitForFunction(()=>document.querySelector("#save-state")?.textContent.includes("Saved on this device"),{timeout:5000});
+  page.once("dialog",dialog=>dialog.accept());
+  await page.locator("#delete-visual-element").click();
+  await page.waitForFunction(()=>!document.querySelector("#code-editor")?.value.includes("data-astra-visual-action"),{timeout:5000});
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').click();
+  await page.waitForFunction(()=>!document.querySelector("#code-editor")?.value.includes("ASTRA VISUAL ACTION START"),{timeout:5000});
   // Local image and video files are copied into the project and saved into the selected element source.
    await preview.locator("main").click();
    await preview.locator("#__studio_visual_more").click();
