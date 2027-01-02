@@ -65,6 +65,27 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return doc.querySelector("#hello-button")?.style.getPropertyValue("background-color")==="transparent"&&doc.querySelector("#hello-button")?.style.getPropertyPriority("background-color")==="important"},{timeout:5000});
   await page.locator("#visual-background").evaluate(el=>{el.value="#00ff00";el.dispatchEvent(new Event("input",{bubbles:true}));el.dispatchEvent(new Event("change",{bubbles:true}))});assert.equal(await page.locator("#use-visual-background").isChecked(),true,"Choosing a background color should re-enable the background property");await page.locator("#apply-visual-background-only").click();
   await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return doc.querySelector("#hello-button")?.style.backgroundColor==="rgb(0, 255, 0)"},{timeout:5000});
+  // Visual Edit V2: gradient backgrounds and breakpoint-specific layout overrides.
+  await page.locator("#visual-background-mode").selectOption("gradient");
+  await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return doc.querySelector("#hello-button")?.style.backgroundImage.includes("linear-gradient")},{timeout:5000});
+  await page.locator("#viewport").selectOption("768px");
+  await page.waitForFunction(()=>document.querySelector("#visual-breakpoint-status")?.textContent.includes("tablet"));
+  await preview.locator("#hello-button").click();
+  await preview.locator("#__studio_visual_more").waitFor({state:"visible",timeout:3000});
+  await preview.locator("#__studio_visual_more").click();
+  await page.locator('[data-visual-menu-category="layout"]').click();
+  await page.locator("#visual-width").fill("420px");
+  await page.locator("#apply-visual-layout").click();
+  await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (min-width:681px) and (max-width:1024px)")&&source.includes("width:420px")},{timeout:5000});
+  await page.locator("#viewport").selectOption("390px");
+  await page.waitForFunction(()=>document.querySelector("#visual-breakpoint-status")?.textContent.includes("mobile"));
+  await preview.locator("#hello-button").click();
+  await preview.locator("#__studio_visual_more").waitFor({state:"visible",timeout:3000});
+  await preview.locator("#__studio_visual_more").click();
+  await page.locator('[data-visual-menu-category="layout"]').click();
+  await page.locator("#visual-width").fill("310px");
+  await page.locator("#apply-visual-layout").click();
+  await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (max-width:680px)")&&source.includes("width:310px")&&source.includes("width:420px")},{timeout:5000});
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
   await preview.locator("main").click();
