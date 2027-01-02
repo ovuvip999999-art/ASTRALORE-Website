@@ -93,10 +93,9 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (max-width:680px)")&&source.includes("width:310px")&&source.includes("width:420px")},{timeout:5000});
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
-  // Select the main container explicitly before opening its contextual menu.
-  // A plain click can hit an overlay or a child at the narrow mobile viewport,
-  // leaving the previous element selected and making this insertion test flaky.
-  await preview.locator("main").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"main",tag:"main",text:el.innerText.slice(0,100),identity:{id:el.id,className:el.className,alt:"",name:"",type:"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
+  // Select the main container through the real Layers UI. Bare tag selectors
+  // are intentionally rejected by the visual-selection safety validator.
+  await page.locator('[data-layer-select="body > main:nth-of-type(1)"]').click();
   await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<main>"),{timeout:3000});
   await preview.locator("main").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
   await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
