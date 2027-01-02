@@ -13,7 +13,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));const address=server.address(),browser=await chromium.launch({headless:true}),context=await browser.newContext({acceptDownloads:true}),page=await context.newPage(),errors=[],consoleErrors=[],failedRequests=[];page.on("pageerror",e=>errors.push({message:e.message,stack:e.stack}));page.on("console",m=>{if(m.type()==="error")consoleErrors.push({text:m.text(),location:m.location()})});page.on("requestfailed",req=>failedRequests.push(req.url()+" :: "+(req.failure()?.errorText||"failed")));await page.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  try{
   await page.addInitScript(()=>{window.__studioBootErrors=[];window.addEventListener("error",event=>window.__studioBootErrors.push({message:event.message,filename:event.filename,lineno:event.lineno,colno:event.colno}));});
-  await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`,{waitUntil:"domcontentloaded"});await page.waitForFunction(()=>Boolean(document.documentElement.dataset.studioReady),{timeout:10000}).catch(()=>{});assert.match(await page.locator("script[type=module]").getAttribute("src"),/behavior-passport-studio\.js\?v=12$/,"Studio JavaScript asset version must be bumped when the workspace bundle changes");assert.match(await page.locator("link[rel=stylesheet]").getAttribute("href"),/behavior-passport-studio\.css\?v=10$/,"Studio stylesheet asset version must be bumped with the workspace UI");assert.equal(await page.locator("html").getAttribute("data-studio-ready"),"true","Studio boot failed. pageerrors="+JSON.stringify(errors)+" window="+JSON.stringify(await page.evaluate(()=>window.__studioBootErrors||[]))+" console="+JSON.stringify(consoleErrors)+" requests="+JSON.stringify(failedRequests));
+  await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`,{waitUntil:"domcontentloaded"});await page.waitForFunction(()=>Boolean(document.documentElement.dataset.studioReady),{timeout:10000}).catch(()=>{});assert.match(await page.locator("script[type=module]").getAttribute("src"),/behavior-passport-studio\.js\?v=21$/,"Studio JavaScript asset version must be bumped when the workspace bundle changes");assert.match(await page.locator("link[rel=stylesheet]").getAttribute("href"),/behavior-passport-studio\.css\?v=12$/,"Studio stylesheet asset version must be bumped with the workspace UI");assert.equal(await page.locator("html").getAttribute("data-studio-ready"),"true","Studio boot failed. pageerrors="+JSON.stringify(errors)+" window="+JSON.stringify(await page.evaluate(()=>window.__studioBootErrors||[]))+" console="+JSON.stringify(consoleErrors)+" requests="+JSON.stringify(failedRequests));
   await page.locator("#describe-build-open").click();
   await page.locator("#describe-build-prompt").fill("Create a premium yoga studio website for busy professionals with class schedules and membership options.");
   await page.locator("#describe-build-generate").click();
@@ -45,6 +45,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await preview.locator("#hello-button").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"#hello-button",tag:"button",text:el.innerText,identity:{id:el.id,className:el.className,alt:"",name:"",type:el.getAttribute("type")||"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
   await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
   await preview.locator("#hello-button").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="text"]').click();await page.locator("#visual-color").fill("#ff0000");await page.locator("#use-visual-font-size").uncheck();await page.locator("#apply-visual-style").click();await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("color: rgb(255, 0, 0)"),{timeout:5000});await page.waitForFunction(()=>document.querySelector("#preview-frame")?.srcdoc.includes("color: rgb(255, 0, 0)"),{timeout:5000});await preview.locator("#hello-button").waitFor();assert.equal(await preview.locator("#hello-button").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");assert.notEqual(await preview.locator("h1").evaluate(el=>getComputedStyle(el).color),"rgb(255, 0, 0)");
   // A source update rebuilds the preview and clears its previous selection. Re-select the
   // same stable element before opening the next contextual editor operation.
@@ -70,38 +71,81 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>{const doc=new DOMParser().parseFromString(document.querySelector("#code-editor")?.value||"","text/html");return doc.querySelector("#hello-button")?.style.backgroundImage.includes("linear-gradient")},{timeout:5000});
   await page.locator("#viewport").selectOption("768px");
   await page.waitForFunction(()=>document.querySelector("#visual-breakpoint-status")?.textContent.includes("tablet"));
-  await preview.locator("#hello-button").click();
-  await preview.locator("#__studio_visual_more").waitFor({state:"visible",timeout:3000});
-  await preview.locator("#__studio_visual_more").click();
+  await preview.locator("#hello-button").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"#hello-button",tag:"button",text:el.innerText,identity:{id:el.id,className:el.className,alt:"",name:"",type:el.getAttribute("type")||"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
+  await preview.locator("#hello-button").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-visual-menu-panel="layout"]')?.hidden===false&&document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator("#visual-width").fill("420px");
-  await page.locator("#apply-visual-layout").click();
+  await page.locator("#apply-visual-layout").evaluate(el=>{if(el.disabled)throw new Error("Apply layout is disabled");el.click()});
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (min-width:681px) and (max-width:1024px)")&&source.includes("width:420px")},{timeout:5000});
   await page.locator("#viewport").selectOption("390px");
   await page.waitForFunction(()=>document.querySelector("#visual-breakpoint-status")?.textContent.includes("mobile"));
-  await preview.locator("#hello-button").click();
-  await preview.locator("#__studio_visual_more").waitFor({state:"visible",timeout:3000});
-  await preview.locator("#__studio_visual_more").click();
+  await preview.locator("#hello-button").evaluate(el=>{const cs=getComputedStyle(el),r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"select",detail:{selector:"#hello-button",tag:"button",text:el.innerText,identity:{id:el.id,className:el.className,alt:"",name:"",type:el.getAttribute("type")||"",href:""},rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height},color:cs.color,backgroundColor:cs.backgroundColor,fontSize:cs.fontSize,padding:cs.padding,marginTop:cs.marginTop,borderRadius:cs.borderRadius,textAlign:cs.textAlign,fontWeight:cs.fontWeight}},"*")});
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<button>"),{timeout:3000});
+  await preview.locator("#hello-button").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-visual-menu-panel="layout"]')?.hidden===false&&document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator("#visual-width").fill("310px");
-  await page.locator("#apply-visual-layout").click();
+  await page.locator("#apply-visual-layout").evaluate(el=>{if(el.disabled)throw new Error("Apply layout is disabled");el.click()});
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (max-width:680px)")&&source.includes("width:310px")&&source.includes("width:420px")},{timeout:5000});
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
-  await preview.locator("main").click();
-  await preview.locator("#__studio_visual_more").click({force:true});
+  // Select the main container through the real Layers UI. Bare tag selectors
+  // are intentionally rejected by the visual-selection safety validator.
+  await page.locator('[data-layer-select="body > main:nth-of-type(1)"]').click();
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<main>"),{timeout:3000});
+  await preview.locator("main").evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="add"]').click();
-  await page.locator('[data-insert-element="section"]').click();
-  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
-  await preview.locator("section").last().click();
-  await preview.locator("#__studio_visual_more").click();
+  await page.locator("#visual-add-behavior").uncheck();
+  await page.locator('[data-visual-menu-panel="add"] [data-insert-element="section"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),null,{timeout:5000});
+  // Re-select the inserted section through Layers and open its contextual editor
+  // explicitly, matching the deterministic selection path used above.
+  await page.locator('[data-layer-select]').filter({hasText:"New section"}).last().click();
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<section>"),{timeout:3000});
+  await preview.locator("section").last().evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').click();
+  await page.waitForFunction(()=>document.querySelector('[data-visual-menu-panel="layout"]')?.hidden===false&&document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   assert.equal(await page.locator('[data-visual-menu-panel="layout"]').isVisible(),true);
   await page.locator('[data-visual-menu-panel="layout"] [data-visual-menu-back]').click();
   await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="image"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes('alt="New image"'),{timeout:5000});
 
+  // Add Element writes a real event function into the linked project JavaScript file.
+  await preview.locator("main").click();
+  await preview.locator("#__studio_visual_more").click({force:true});
+  await page.locator('[data-visual-menu-category="add"]').click();
+  await page.locator("#visual-behavior-name").fill("handleVisualAction");
+  await page.locator("#visual-behavior-event").selectOption("click");
+  await page.locator("#visual-add-behavior").check();
+   await page.locator("#visual-behavior-code").fill('element.textContent = "Function saved and executed";');
+  await page.locator('[data-insert-element="button"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("data-astra-visual-action")&&document.querySelector("#visual-behavior-file")?.textContent.endsWith(".js"),{timeout:5000});
+  const actionFile=(await page.locator("#visual-behavior-file").textContent()).trim();
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').waitFor({state:"visible",timeout:5000});
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').click();
+  await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("function handleVisualAction(event, element)")&&document.querySelector("#code-editor")?.value.includes('element.textContent = "Function saved and executed";'),{timeout:5000});
+  await page.locator("#run-preview").click();
+  const behaviourButton=preview.locator('[data-astra-visual-action]');
+  await behaviourButton.waitFor({state:"visible",timeout:5000});
+  await page.locator("#visual-edit-toggle").click(); // Exit selection mode so the page receives the real click.
+  await behaviourButton.click();
+  await page.waitForTimeout(150);assert.equal((await behaviourButton.textContent()).trim(),"Function saved and executed","The saved project function should execute when its new element is clicked.");
+  await page.locator("#visual-edit-toggle").click();await behaviourButton.click();
+  await page.waitForFunction(()=>document.querySelector("#save-visual-element")?.disabled===false,{timeout:5000});
+  await page.locator("#save-visual-element").click();
+  await page.waitForFunction(()=>document.querySelector("#save-state")?.textContent.includes("Saved on this device"),{timeout:5000});
+  page.once("dialog",dialog=>dialog.accept());
+  await page.locator("#delete-visual-element").click();
+  await page.waitForFunction(()=>!document.querySelector("#code-editor")?.value.includes("data-astra-visual-action"),{timeout:5000});
+  await page.locator('#file-tree [data-path="'+encodeURIComponent(actionFile)+'"]').click();
+  await page.waitForFunction(()=>!document.querySelector("#code-editor")?.value.includes("ASTRA VISUAL ACTION START"),{timeout:5000});
   // Local image and video files are copied into the project and saved into the selected element source.
    await preview.locator("main").click();
    await preview.locator("#__studio_visual_more").click();

@@ -34,16 +34,18 @@ try {
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.addInitScript(() => { window.ASTRA_TYPESCRIPT_COMPILER_URL = "/__compiler/typescript.js"; });
   await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.documentElement.dataset.studioReady === "true", { timeout: 10000 });
   page.on("dialog", dialog => dialog.accept("Code Intelligence regression"));
   await page.locator("#new-starter").click();
   await page.locator("#code-editor").waitFor();
   await page.locator(".code-build-summary").waitFor({ timeout: 5000 });
   await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
   const editor = page.locator("#code-editor");
+  const lastGoodPreview = await page.locator("#preview-frame").getAttribute("srcdoc");
   await editor.fill('const message = "broken\nconsole.log(message);');
   await page.getByText(/line break before its closing quote/i).waitFor({ timeout: 5000 });
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"));
-  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
+  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), lastGoodPreview, "A syntax error must not blank the last working preview.");
   await page.locator('[data-code-repair-preview]').first().click();
   await page.locator('[data-code-repair-apply]').click();
   await page.waitForFunction(() => document.querySelector("#code-editor").value === 'const message = "broken"\nconsole.log(message);');
@@ -67,6 +69,7 @@ try {
   await page.locator("#file-tree button[data-path]").filter({ hasText: "app.js" }).click();
 
 
+  const lastGoodPreviewBeforeCompilerError = await page.locator("#preview-frame").getAttribute("srcdoc");
   await editor.fill("const compilerMustCatchThis = ;");
   await page.waitForFunction(() => /TypeScript Compiler|Compiler unavailable/.test(document.querySelector("#bottom-problems")?.textContent || ""), { timeout: 15000 });
   const compilerPanel = await page.locator("#bottom-problems").innerText();
@@ -76,7 +79,7 @@ try {
   await page.locator(".code-root-cause").first().waitFor({ timeout: 5000 });
   assert.match(await page.locator(".code-root-cause").first().innerText(), /syntax/i);
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview blocked"), { timeout: 10000 });
-  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), "");
+  assert.equal(await page.locator("#preview-frame").getAttribute("srcdoc"), lastGoodPreviewBeforeCompilerError, "Compiler errors must preserve the last working preview.");
 
   await editor.fill("const compilerMustCatchThis = 42;");
   await page.waitForFunction(() => document.querySelector("#preview-status")?.textContent.includes("Preview running"), { timeout: 10000 });
