@@ -120,6 +120,8 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await behaviourButton.waitFor({state:"visible",timeout:5000});
   await behaviourButton.click();
   await page.waitForTimeout(150);assert.equal((await behaviourButton.textContent()).trim(),"Function saved and executed","The saved project function should execute when its new element is clicked.");
+  await page.locator("#visual-edit-toggle").click();await behaviourButton.click();
+  await page.waitForFunction(()=>document.querySelector("#save-visual-element")?.disabled===false,{timeout:5000});
   await page.locator("#save-visual-element").click();
   await page.waitForFunction(()=>document.querySelector("#save-state")?.textContent.includes("Saved on this device"),{timeout:5000});
   page.once("dialog",dialog=>dialog.accept());
