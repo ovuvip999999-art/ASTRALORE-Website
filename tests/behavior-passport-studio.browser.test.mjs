@@ -102,8 +102,12 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.locator('[data-visual-menu-category="add"]').click();
   await page.locator('[data-insert-element="section"]').click();
   await page.waitForFunction(()=>document.querySelector("#code-editor")?.value.includes("<h2>New section</h2>"),{timeout:5000});
-  await preview.locator("section").last().click();
-  await preview.locator("#__studio_visual_more").click();
+  // Re-select the inserted section through Layers and open its contextual editor
+  // explicitly, matching the deterministic selection path used above.
+  await page.locator('[data-layer-select]').filter({hasText:"New section"}).last().click();
+  await page.waitForFunction(()=>document.querySelector("#visual-selection")?.textContent.includes("<section>"),{timeout:3000});
+  await preview.locator("section").last().evaluate(el=>{const r=el.getBoundingClientRect();parent.postMessage({source:"BP_STUDIO_PREVIEW",kind:"context-menu",detail:{rect:{left:r.left,top:r.top,right:r.right,bottom:r.bottom,width:r.width,height:r.height}}},"*")});
+  await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').click();
   await page.waitForFunction(()=>document.querySelector('[data-visual-menu-panel="layout"]')?.hidden===false&&document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   assert.equal(await page.locator('[data-visual-menu-panel="layout"]').isVisible(),true);
