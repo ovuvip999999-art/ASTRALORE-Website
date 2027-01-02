@@ -524,7 +524,7 @@ test("previously generic industries receive distinct semantic homepage architect
   const homes = cases.map(([niche, brief, marker]) => {
     const result = createWebsiteProject(brief, { seed: "industry-architecture", variant: 0 });
     const home = result.files.find(file => file.path === "index.html").content;
-    const style = home.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "";
+    const style = home.match(/<style data-generator-variant="[0-7]">([\s\S]*?)<\/style>/)?.[1] || "";
     assert.equal(result.spec.plan.niche.id, niche, brief);
     assert.ok(home.includes(marker), niche + " must render its own semantic homepage");
     assert.ok(style.includes("." + marker), niche + " must include its own layout styles");
