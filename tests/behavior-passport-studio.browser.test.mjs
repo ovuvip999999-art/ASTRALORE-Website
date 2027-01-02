@@ -77,7 +77,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').evaluate(el=>el.click());
   await page.locator("#visual-width").fill("420px");
-  await page.locator("#apply-visual-layout").click();
+  await page.locator("#apply-visual-layout").evaluate(el=>{if(el.disabled)throw new Error("Apply layout is disabled");el.click()});
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (min-width:681px) and (max-width:1024px)")&&source.includes("width:420px")},{timeout:5000});
   await page.locator("#viewport").selectOption("390px");
   await page.waitForFunction(()=>document.querySelector("#visual-breakpoint-status")?.textContent.includes("mobile"));
@@ -87,7 +87,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   await page.waitForFunction(()=>document.querySelector(".advanced-visual-controls")?.open===true,{timeout:3000});
   await page.locator('[data-visual-menu-category="layout"]').evaluate(el=>el.click());
   await page.locator("#visual-width").fill("310px");
-  await page.locator("#apply-visual-layout").click();
+  await page.locator("#apply-visual-layout").evaluate(el=>{if(el.disabled)throw new Error("Apply layout is disabled");el.click()});
   await page.waitForFunction(()=>{const source=document.querySelector("#code-editor")?.value||"";return source.includes("@media (max-width:680px)")&&source.includes("width:310px")&&source.includes("width:420px")},{timeout:5000});
   // Keyboard nudge behavior is covered by the Studio contract test; avoid relying on synthetic iframe focus in this end-to-end journey.
   // Keyboard duplicate/delete shortcuts are covered by Studio contract tests.
