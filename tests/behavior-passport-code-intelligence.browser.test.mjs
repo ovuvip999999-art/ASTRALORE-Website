@@ -34,6 +34,7 @@ try {
   page.on("pageerror", error => pageErrors.push(error.message));
   await page.addInitScript(() => { window.ASTRA_TYPESCRIPT_COMPILER_URL = "/__compiler/typescript.js"; });
   await page.goto(`http://127.0.0.1:${address.port}/behavior-passport-studio.html`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => document.documentElement.dataset.studioReady === "true", { timeout: 10000 });
   page.on("dialog", dialog => dialog.accept("Code Intelligence regression"));
   await page.locator("#new-starter").click();
   await page.locator("#code-editor").waitFor();
