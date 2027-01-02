@@ -222,3 +222,5 @@ test("Describe & Build option previews execute only the generated local visual r
   assert.ok(js.includes('safeAppJs+"</script>"'));
   assert.doesNotMatch(js,/sandbox","allow-scripts allow-same-origin/);
 });
+
+test("Visual Edit V2 exposes responsive breakpoints and advanced background controls",()=>{for(const value of ["data-breakpoint=\\"desktop\\"","data-breakpoint=\\"tablet\\"","data-breakpoint=\\"mobile\\"","visual-breakpoint-status","visual-background-mode","visual-gradient-start","visual-gradient-end","visual-gradient-angle","visual-background-x","visual-background-y","visual-background-size","visual-overlay-color","visual-overlay-opacity"])assert.ok(html.includes(value));for(const token of ["activeVisualBreakpoint","applyResponsiveVisualStyles","applyVisualBackgroundV2","setVisualBreakpoint"])assert.ok(js.includes(token));assert.match(css,/visualPanelEnter/);assert.match(css,/prefers-reduced-motion/);});
