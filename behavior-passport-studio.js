@@ -373,7 +373,7 @@ function visualBehaviorScriptTarget(doc,htmlFile){
 }
 function createVisualActionSource(id,name,eventName,body){
  const selector='[data-astra-visual-action="'+id+'"]';
- return "\n\n/* ASTRA VISUAL ACTION START "+id+" */\nfunction "+name+"(event, element) {\n"+body.split("\n").map(line=>"  "+line).join("\n")+"\n}\ndocument.addEventListener("+JSON.stringify(eventName)+", function(event) {\n  const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;\n  const element = origin?.closest("+JSON.stringify(selector)+");\n  if (!element) return;\n  try { "+name+"(event, element); }\n  catch (error) { console.error("ASTRALORE visual action failed: "+name, error); }\n});\n/* ASTRA VISUAL ACTION END "+id+" */\n";
+ return "\n\n/* ASTRA VISUAL ACTION START "+id+" */\nfunction "+name+"(event, element) {\n"+body.split("\n").map(line=>"  "+line).join("\n")+"\n}\ndocument.addEventListener("+JSON.stringify(eventName)+", function(event) {\n  const origin = event.target?.nodeType === 1 ? event.target : event.target?.parentElement;\n  const element = origin?.closest("+JSON.stringify(selector)+");\n  if (!element) return;\n  try { "+name+"(event, element); }\n  catch (error) { console.error('ASTRALORE visual action failed: '+name, error); }\n});\n/* ASTRA VISUAL ACTION END "+id+" */\n";
 }
 function uniqueVisualActionName(value,source){const base=String(value||"handleNewElement").replace(/[^A-Za-z0-9_$]/g,"").replace(/^[^A-Za-z_$]+/,"").slice(0,48)||"handleNewElement";let name=base,index=2;while(new RegExp("\\bfunction\\s+"+name.replace(/[$]/g,"\\$")+"\\s*\\(").test(source))name=base+index++;return name}
 function insertVisualElement(kind){
