@@ -507,3 +507,28 @@ test("premium composition recipes preserve the original generator's premium visu
   assert.match(app, /generated-visual/);
   assert.match(app, /menu-toggle/);
 });
+
+
+test("previously generic industries receive distinct semantic homepage architectures", () => {
+  const cases = [
+    ["healthcare", "Create a dental clinic website with care pathways and appointment enquiries.", "ih-health"],
+    ["finance", "Create a financial planning and wealth management firm website.", "ih-finance"],
+    ["architecture", "Create an architecture studio website with residential and interior design projects.", "ih-architecture"],
+    ["legal", "Create a law firm website covering legal services and client enquiries.", "ih-legal"],
+    ["hospitality", "Create a boutique hotel website with rooms and guest experiences.", "ih-hospitality"],
+    ["technology", "Create a cybersecurity technology startup website for its platform.", "ih-tech"],
+    ["fashion", "Create a premium streetwear fashion brand website with a new collection.", "ih-fashion"],
+    ["sports", "Create a football sports academy website with training programmes.", "ih-sports"],
+    ["music", "Create a music label website for artists and new releases.", "ih-music"]
+  ];
+  const homes = cases.map(([niche, brief, marker]) => {
+    const result = createWebsiteProject(brief, { seed: "industry-architecture", variant: 0 });
+    const home = result.files.find(file => file.path === "index.html").content;
+    const style = home.match(/<style data-generator-variant="[0-7]">([\\s\\S]*?)<\\/style>/)?.[1] || "";
+    assert.equal(result.spec.plan.niche.id, niche, brief);
+    assert.ok(home.includes(marker), niche + " must render its own semantic homepage");
+    assert.ok(style.includes("." + marker), niche + " must include its own layout styles");
+    return home;
+  });
+  assert.equal(new Set(homes).size, cases.length, "Different industries must not collapse to one generic business homepage");
+});
