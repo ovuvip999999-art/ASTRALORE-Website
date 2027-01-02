@@ -379,13 +379,43 @@ function uniqueVisualActionName(value,source){const base=String(value||"handleNe
 function insertVisualElement(kind){
  if(!project||!selectedVisual||!isSafeVisualSelector(selectedVisual.selector)){toast("Select a container or element on the canvas first.");return}
  if((project.layerLocks||[]).includes(selectedVisual.selector)){toast("Unlock this layer before inserting.");return}
- const file=project.files.find(f=>f.path===currentPreviewPath&&f.kind==="text"),doc=file&&new DOMParser().parseFromString(file.content,"text/html");let target=null;try{target=doc?.querySelector(selectedVisual.selector)}catch{}if(!target||["SCRIPT","STYLE","TEMPLATE","IMG","INPUT","BR","HR"].includes(target.tagName))target=target?.parentElement;if(!target||target===doc.body)return;
- let node;if(kind==="section"){node=doc.createElement("section");node.innerHTML="<h2>New section</h2><p>Add your content here.</p>"}else if(kind==="heading"){node=doc.createElement("h2");node.textContent="New heading"}else if(kind==="paragraph"){node=doc.createElement("p");node.textContent="Add your text here."}else if(kind==="button"){node=doc.createElement("button");node.type="button";node.textContent="New button"}else if(kind==="image"){node=doc.createElement("img");node.alt="New image";node.style.maxWidth="100%";node.style.height="auto"}else return;
- if(["SECTION","MAIN","ARTICLE","DIV","HEADER","FOOTER","NAV","BODY"].includes(target.tagName))target.append(node);else target.after(node);let behaviorPath=null;
- if($("visual-add-behavior").checked){const eventName=$("visual-behavior-event").value,allowed=["click","submit","change","input"];if(!allowed.includes(eventName)){toast("Choose a supported event.");return}const body=$("visual-behavior-code").value.trim();if(!body){toast("Write the function code or turn off JavaScript behaviour.");return}const actionId="astra-action-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);const scriptTarget=visualBehaviorScriptTarget(doc,file),name=uniqueVisualActionName($("visual-behavior-name").value,scriptTarget.file.content);node.setAttribute("data-astra-visual-action",actionId);node.setAttribute("data-astra-visual-event",eventName);pushEditorHistory(scriptTarget.file.path,scriptTarget.file.content);scriptTarget.file.content+=createVisualActionSource(actionId,name,eventName,body);behaviorPath=scriptTarget.file.path;$("visual-behavior-name").value=name}
- pushEditorHistory(file.path,file.content);file.content="<!doctype html>\n"+doc.documentElement.outerHTML;
+ const file=project.files.find(f=>f.path===currentPreviewPath&&f.kind==="text");
+ if(!file){toast("Could not find the source file for the current preview page.");return}
+ const doc=new DOMParser().parseFromString(file.content,"text/html");
+ let target=resolveVisualSourceTarget(doc,selectedVisual);
+ if(!target||target===doc.body){toast("Could not match the selected preview element to the page source. Refresh the preview and select it again.");return}
+ if(["SCRIPT","STYLE","TEMPLATE","IMG","INPUT","BR","HR"].includes(target.tagName))target=target.parentElement;
+ if(!target||target===doc.body){toast("Choose an element inside a page container before inserting.");return}
+ let node;
+ if(kind==="section"){node=doc.createElement("section");node.innerHTML="<h2>New section</h2><p>Add your content here.</p>"}
+ else if(kind==="heading"){node=doc.createElement("h2");node.textContent="New heading"}
+ else if(kind==="paragraph"){node=doc.createElement("p");node.textContent="Add your text here."}
+ else if(kind==="button"){node=doc.createElement("button");node.type="button";node.textContent="New button"}
+ else if(kind==="image"){node=doc.createElement("img");node.alt="New image";node.style.maxWidth="100%";node.style.height="auto"}
+ else return;
+ if(["SECTION","MAIN","ARTICLE","DIV","HEADER","FOOTER","NAV","BODY"].includes(target.tagName))target.append(node);else target.after(node);
+ let behaviorPath=null;
+ if($("visual-add-behavior").checked){
+  const eventName=$("visual-behavior-event").value,allowed=["click","submit","change","input"];
+  if(!allowed.includes(eventName)){toast("Choose a supported event.");return}
+  const body=$("visual-behavior-code").value.trim();
+  if(!body){toast("Write the function code or turn off JavaScript behaviour.");return}
+  const actionId="astra-action-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,7);
+  const scriptTarget=visualBehaviorScriptTarget(doc,file),name=uniqueVisualActionName($("visual-behavior-name").value,scriptTarget.file.content);
+  node.setAttribute("data-astra-visual-action",actionId);node.setAttribute("data-astra-visual-event",eventName);
+  pushEditorHistory(scriptTarget.file.path,scriptTarget.file.content);
+  scriptTarget.file.content+=createVisualActionSource(actionId,name,eventName,body);
+  behaviorPath=scriptTarget.file.path;$("visual-behavior-name").value=name;
+ }
+ pushEditorHistory(file.path,file.content);
+ file.content="<!doctype html>\n"+doc.documentElement.outerHTML;
  openFile(file.path);
- if(behaviorPath)$("visual-behavior-file").textContent=behaviorPath;scheduleSave();schedulePreview();renderTree();renderTabs();selectedVisual={selector:layerSelector(node),tag:node.tagName.toLowerCase(),text:(node.textContent||"").slice(0,100)};updateVisualElementActions();visualAssetOptions();renderLayers();$("apply-visual-layout").disabled=false;$("visual-selection").textContent="<"+selectedVisual.tag+"> · Added";toast(behaviorPath?"Element and function saved to "+behaviorPath:kind+" element added to source.");
+ if(behaviorPath)$("visual-behavior-file").textContent=behaviorPath;
+ scheduleSave();schedulePreview();renderTree();renderTabs();
+ selectedVisual={selector:layerSelector(node),tag:node.tagName.toLowerCase(),text:(node.textContent||"").slice(0,100)};
+ updateVisualElementActions();visualAssetOptions();renderLayers();
+ $("apply-visual-layout").disabled=false;$("visual-selection").textContent="<"+selectedVisual.tag+"> · Added";
+ toast(behaviorPath?"Element and function saved to "+behaviorPath:kind+" element added to source.");
 }
 
 function findSelectedVisualAction(){
