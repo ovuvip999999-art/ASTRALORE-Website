@@ -119,7 +119,7 @@ test("Studio browser journey: create, edit, preview, reload and export",async()=
   const behaviourButton=preview.locator('[data-astra-visual-action]');
   await behaviourButton.waitFor({state:"visible",timeout:5000});
   await behaviourButton.click();
-  await behaviourButton.waitForFunction(el=>el.textContent==="Function saved and executed",{timeout:5000});
+  await page.waitForTimeout(150);assert.equal((await behaviourButton.textContent()).trim(),"Function saved and executed","The saved project function should execute when its new element is clicked.");
   // Local image and video files are copied into the project and saved into the selected element source.
    await preview.locator("main").click();
    await preview.locator("#__studio_visual_more").click();
