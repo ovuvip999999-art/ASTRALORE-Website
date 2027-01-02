@@ -4,7 +4,7 @@ import { createRestrictedStaticProjectRunner } from "./restricted-static-project
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
 import { auditStaticProjectFunctionality } from "./static-project-functionality-quality.mjs";
 import { createStaticProjectDiagnosticRecorder } from "./static-project-diagnostics.mjs";
-import { buildWebsiteCompositionPlan, auditWebsiteComposition } from "./website-composition-planner.mjs";
+import { buildWebsiteCompositionPlan, auditWebsiteComposition, applyWebsiteCompositionStyles } from "./website-composition-planner.mjs";
 
 function hasManifestShape(value, depth = 0, seen = new Set()) {
   if (!value || typeof value !== "object" || Array.isArray(value) || depth > 4 || seen.has(value)) return false;
@@ -378,11 +378,13 @@ export async function createStaticProjectArtifact({
   let designReview = null;
   let functionalityReview = null;
   const diagnostics = createStaticProjectDiagnosticRecorder({ diagnosticId: diagnosticId || context.diagnosticId || "static-project-" + Date.now() });
+  let activeCompositionPlan = null;
   diagnostics.record({ stage: "REQUEST", type: "START", ok: true });
   const pipeline = createUniversalCreationPipeline({
     discoverTools: async () => [],
     planProject: async ({ request: userRequest }) => {
       const compositionPlan = buildWebsiteCompositionPlan(userRequest, context.designSeed);
+      activeCompositionPlan = context.designSeed ? compositionPlan : null;
       diagnostics.record({ stage: "DESIGN_COMPOSITION", type: "PLAN_SELECTED", ok: true, category: compositionPlan.category, architecture: compositionPlan.architecture, variant: compositionPlan.variant });
       let modelCallCount = 0;
       const callModel = async (prompt, stage, attempt) => {
@@ -785,8 +787,25 @@ export async function createStaticProjectArtifact({
     createWorkspace: async () => ({
       files: [],
       async writeFiles(files) {
-        this.files.push(...files);
-        return { written: files.length };
+        const composedFiles = activeCompositionPlan
+          ? applyWebsiteCompositionStyles(files, activeCompositionPlan)
+          : files;
+        if (activeCompositionPlan) {
+          const compositionAudit = auditWebsiteComposition(composedFiles, activeCompositionPlan);
+          diagnostics.record({
+            stage: "COMPOSITION_RENDER",
+            type: "DETERMINISTIC_LAYOUT_APPLICATION",
+            ok: compositionAudit.ok,
+            category: activeCompositionPlan.category,
+            architecture: activeCompositionPlan.architecture,
+            topology: activeCompositionPlan.blueprint.topology,
+            failedCheckIds: compositionAudit.checks.filter(check => !check.passed).map(check => check.id),
+            files: composedFiles
+          });
+          if (!compositionAudit.ok) throw new Error("Deterministic composition render failed its structural audit: " + compositionAudit.feedback);
+        }
+        this.files.push(...composedFiles);
+        return { written: composedFiles.length, compositionApplied: Boolean(activeCompositionPlan) };
       }
     }),
     buildProject: async ({ workspace }) => {

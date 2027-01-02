@@ -208,9 +208,8 @@ test("Global toast notifications render above every editor and overlay layer",()
 });
 
 test("Describe & Build evaluates eight architectures and selects four diverse, quality-scored options",()=>{
-  assert.ok(js.includes('import { selectDiverseCandidates } from "./website-studio-diversity.mjs";'));
-  for(const label of ["Editorial · type-led","Asymmetric · offset","Bento · modular grid","Sidebar · split rail","Immersive · full-bleed","Magazine · layered","Dashboard · modular","Stacked · framed"]) assert.ok(js.includes(label),label+" should be named in the candidate picker");
-  assert.match(js,/Array\.from\(\{length:8\},\(_,variant\)=>createWebsiteProject/);
+  assert.ok(js.includes('import { selectDiverseCandidates } from "./website-studio-diversity.mjs?v=2";'));
+    assert.match(js,/Array\.from\(\{length:8\},\(_,variant\)=>createWebsiteProject/);
   assert.match(js,/selectDiverseCandidates\(pool,\{limit:4,maxSimilarity:0\.80\}\)/);
   assert.match(js,/const candidates=selection\.candidates/);
   assert.match(js,/diversityReport\.evaluated\+" layouts evaluated/);

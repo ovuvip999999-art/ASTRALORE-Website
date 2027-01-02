@@ -3,6 +3,7 @@ import vm from "node:vm";
 import assert from "node:assert/strict";
 import { createStaticProjectArtifact, ensureStaticProjectDesignFoundation } from "./universal-static-project-service.mjs";
 import { auditStaticProjectDesign } from "./static-project-design-quality.mjs";
+import { buildWebsiteCompositionPlan } from "./website-composition-planner.mjs";
 
 test("creates a statically validated project without connected apps or external tools", async () => {
   let offeredTools = null;
@@ -622,4 +623,31 @@ test("Studio generation passes a prompt-aware composition plan and validates the
   assert.match(plannerRequest, /Required semantic section order/);
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_COMPOSITION"));
   assert.ok(result.diagnosticReport.timeline.some(item => item.stage === "DESIGN_AUDIT" && item.ok));
+});
+
+test("static website generation applies the deterministic composition renderer before delivery", async () => {
+  const request = "Create a premium travel discovery website with destinations, curated journeys, field notes, guest stories and planning enquiries.";
+  const designSeed = "website-studio-second-generation-path";
+  const plan = buildWebsiteCompositionPlan(request, designSeed);
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Travel</title><link rel="stylesheet" href="styles.css"></head><body><main data-site-archetype="' +
+    plan.category + '" data-layout-archetype="' + plan.architecture + '" data-composition-signature="' + plan.blueprint.signature + '">' +
+    plan.sectionOrder.map(role => '<section data-section-role="' + role + '"><h2>' + role + '</h2><p>Explore a considered travel experience.</p></section>').join("") +
+    '</main></body></html>';
+  const css = ':root{--astra-composition-signature:"' + plan.blueprint.signature + '";--ink:#18221e;--accent:#9a6b4f}*{box-sizing:border-box}body{font-family:Georgia,serif;line-height:1.6;background:linear-gradient(135deg,#fff,#eee)}main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:1rem;border-radius:1rem;box-shadow:0 1rem 2rem #0002}section{position:relative;border-radius:1rem}@media(max-width:760px){main{display:flex;flex-direction:column}}';
+  const result = await createStaticProjectArtifact({
+    request,
+    context: { designSeed },
+    generatePlan: async () => JSON.stringify({ files: [
+      { path: "index.html", content: html },
+      { path: "styles.css", content: css }
+    ] })
+  });
+  assert.equal(result.ok, true, result.error);
+  const finalCss = result.artifact.files.find(file => file.path === "styles.css").content;
+  assert.ok(finalCss.includes("ASTRA COMPOSITION ENGINE START"));
+  assert.ok(finalCss.includes(plan.blueprint.topology));
+  assert.ok(finalCss.includes(plan.blueprint.signature));
+  const renderEvent = result.diagnosticReport.timeline.find(item => item.stage === "COMPOSITION_RENDER");
+  assert.equal(renderEvent?.ok, true);
+  assert.equal(renderEvent?.type, "DETERMINISTIC_LAYOUT_APPLICATION");
 });

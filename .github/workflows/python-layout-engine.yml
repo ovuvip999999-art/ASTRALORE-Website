@@ -1,0 +1,66 @@
+name: Python layout research engine
+on:
+  push:
+    branches: [feature/python-assisted-layout-engine]
+    paths:
+      - "tools/layout_engine/**"
+      - "backend/universal-static-project-service.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/website-composition-planner.test.mjs"
+      - "backend/website-composition-planner.mjs"
+      - "website-studio-layout-renderer.mjs"
+      - "website-studio-generator.mjs"
+      - "website-studio-diversity.mjs"
+      - "tests/website-studio-generator.test.mjs"
+      - "tests/website-studio-diversity.test.mjs"
+      - "behavior-passport-studio.js"
+      - "tests/behavior-passport-studio.test.mjs"
+      - "tests/website-studio-layout-renderer.test.mjs"
+      - ".github/workflows/python-layout-engine.yml"
+  pull_request:
+    paths:
+      - "tests/website-studio-diversity.test.mjs"
+      - "website-studio-diversity.mjs"
+      - "backend/universal-static-project-service.test.mjs"
+      - "backend/universal-static-project-service.mjs"
+      - "backend/website-composition-planner.test.mjs"
+      - "backend/website-composition-planner.mjs"
+      - "tools/layout_engine/**"
+      - "website-studio-layout-renderer.mjs"
+      - "tests/website-studio-layout-renderer.test.mjs"
+      - "website-studio-generator.mjs"
+      - "tests/website-studio-generator.test.mjs"
+      - ".github/workflows/python-layout-engine.yml"
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run Python layout engine tests
+        run: python -m unittest discover -s tools/layout_engine -p "test_*.py" -v
+      - name: Validate JSON blueprint contract
+        run: |
+          python tools/layout_engine/layout_engine.py "Premium travel website with cinematic destinations and booking" --seed ci > /tmp/layouts.json
+          python -c "import json; d=json.load(open('/tmp/layouts.json')); assert d['selected_count']==4 and d['unique_archetypes']==4; print('4 distinct blueprints:', ', '.join(x['archetype'] for x in d['layouts']))"
+      - name: Validate browser renderer and Studio integration syntax
+        run: |
+          node --check website-studio-layout-renderer.mjs
+          node --check behavior-passport-studio.js
+          node --check backend/website-composition-planner.mjs
+          node --check backend/universal-static-project-service.mjs
+      - name: Run Studio contract tests
+        run: node --test tests/behavior-passport-studio.test.mjs
+      - name: Test native premium website generation and composition recipes
+        run: |
+          node --test tests/website-studio-generator.test.mjs
+          node --test tests/website-studio-diversity.test.mjs
+          node --test backend/website-composition-planner.test.mjs
+          node --test backend/universal-static-project-service.test.mjs
+      - name: Test eight independent HTML/CSS templates
+        run: node --test tests/website-studio-layout-renderer.test.mjs

@@ -25,11 +25,21 @@ function layoutFingerprint(candidate) {
   if (/min-height\s*:\s*\d+vh/.test(source)) visual.push("viewport-height");
   if (/border\s*:\s*\d+px/.test(source)) visual.push("framed");
   if (/@media\s*\(/.test(source)) visual.push("responsive");
+  const compositionProperties = new Set(["display","grid-template-columns","grid-template-rows","grid-column","grid-row","width","max-width","min-height","height","margin","margin-left","margin-right","padding","position","background","border","text-align","font-family","font-size","align-items","justify-content"]);
+  const composition = unique([...source.matchAll(/([^{}]+)\{([^{}]*)\}/g)]
+    .filter(match => /blueprint-composed|data-blueprint-role|niche-home\[data-layout-architecture/.test(match[1]))
+    .flatMap(match => match[2].split(";").map(declaration => {
+      const split = declaration.indexOf(":");
+      if (split < 0) return "";
+      const property = declaration.slice(0, split).trim().toLowerCase();
+      const value = declaration.slice(split + 1).trim().toLowerCase().replace(/\s+/g, " ");
+      return compositionProperties.has(property) ? match[1].trim().replace(/\s+/g, " ") + "|" + property + ":" + value : "";
+    }).filter(Boolean)));
   const sections = (html.match(/<section\b/gi) || []).length;
   const headings = (html.match(/<h[1-6]\b/gi) || []).length;
   const ctas = (html.match(/<(?:a|button)\b[^>]*(?:class=["'][^"']*(?:button|cta|primary)[^"']*["']|\bid=["'][^"']*(?:button|cta)[^"']*["'])/gi) || []).length;
   const images = (html.match(/<img\b/gi) || []).length;
-  return { architecture, roles, roleOrder, visual: unique(visual), sections, headings, ctas, images };
+  return { architecture, roles, roleOrder, visual: unique(visual), composition, sections, headings, ctas, images };
 }
 
 function jaccard(left, right) {
@@ -54,7 +64,9 @@ export function compareLayoutSimilarity(left, right) {
   const roles = jaccard(a.roles, b.roles);
   const order = orderSimilarity(a.roleOrder, b.roleOrder);
   const visual = jaccard(a.visual, b.visual);
-  return Math.min(1, Math.max(0, architecture * 0.18 + roles * 0.24 + order * 0.32 + visual * 0.26));
+  const composition = jaccard(a.composition, b.composition);
+  // A renamed architecture with identical markup and CSS remains a near-duplicate.
+  return Math.min(1, Math.max(0, architecture * 0.10 + roles * 0.14 + order * 0.14 + visual * 0.14 + composition * 0.48));
 }
 
 export function evaluateWebsiteCandidate(candidate) {
@@ -97,11 +109,10 @@ export function selectDiverseCandidates(candidates, options = {}) {
       if (comparisons.length && maxSeen >= maxSimilarity) continue;
       if (utility > bestUtility) { bestUtility = utility; bestIndex = i; }
     }
-    if (bestIndex < 0) {
-      const fallbackIndex = ranked.findIndex(item => !selected.some(chosen => chosen.report.fingerprint.architecture === item.report.fingerprint.architecture));
-      if (fallbackIndex < 0) break;
-      bestIndex = fallbackIndex;
-    }
+    // Never relax the similarity ceiling just to fill all preview slots.
+    // Showing fewer genuinely different options is better than presenting a
+    // near-duplicate with a different architecture label.
+    if (bestIndex < 0) break;
     const [chosen] = ranked.splice(bestIndex, 1);
     chosen.report.similarityToSelected = selected.length
       ? Math.max(...selected.map(item => compareLayoutSimilarity(chosen.candidate, item.candidate)))
